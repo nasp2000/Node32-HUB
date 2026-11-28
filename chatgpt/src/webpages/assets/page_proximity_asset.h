@@ -181,8 +181,7 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
       <p class='note'><span data-i18n='proxStopsHint'>Daily planned stops (e.g. lunch break) excluded from Availability — planned busy time (ISO 22400-2). Unused rows stay off: an empty list keeps the current behavior.</span></p>
       <div id='stop-rows' style='margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center'></div>
     </div>
-
-  
+  </div>
 
   <!-- OEE Configuration -->
   <div data-prox-tab='oee' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
@@ -250,6 +249,12 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
     <div style='display:flex;gap:10px;justify-content:center;flex-wrap:wrap'>
       <button class='btn' onclick='oeeApply()' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxOeeApplyBtn' data-i18n-title='proxOeeTipApply' title='Apply OEE changes (included in Save)'>Apply Changes</button>
       <button class='btn-reset' onclick='oeeDefaults()' style='padding:8px 20px;font-size:13px;font-weight:600' data-i18n='proxOeeDefaultsBtn' data-i18n-title='proxOeeTipDefaults' title='Reset all OEE parameters to factory defaults'>Defaults</button>
+    </div>
+
+    <!-- Test of the automatic shift-end report (uses the EMAILDAY recipients) -->
+    <div style='text-align:center;margin-top:16px'>
+      <button class='btn' id='btn-test-email' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxTestEmailBtn' title='Send a test shift-day report email now'>&#9993; Send Test Email</button>
+      <div id='test-email-result' style='margin-top:8px;font-size:12px;color:#94a3b8'></div>
     </div>
   </div>
 

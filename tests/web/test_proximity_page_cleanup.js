@@ -24,6 +24,25 @@ test('the other tabs are intact', function () {
   ok(/data-prox-tab='config'/.test(asset), 'config tab');
   ok(/data-prox-tab='shift'/.test(asset), 'shifts tab');
   ok(/data-prox-tab='oee'/.test(asset), 'oee tab');
+  ok(/id='btn-test-email'/.test(asset), 'test e-mail button');
+});
+
+test('every tab panel is a sibling (OEE used to end up nested in Shift and vanished)', function () {
+  var start = asset.indexOf('R"rawliteral(');
+  var end = asset.indexOf(')rawliteral"', start);
+  ok(start >= 0 && end > start, 'page raw literal found');
+  var html = asset.slice(start, end).replace(/<script\b[\s\S]*?<\/script>/g, '');
+  var names = ['status', 'config', 'shift', 'oee'];
+  var depths = names.map(function (name) {
+    var at = html.indexOf("data-prox-tab='" + name + "'");
+    ok(at > 0, 'panel ' + name + ' present');
+    var before = html.slice(0, at);
+    var opens = (before.match(/<div\b/g) || []).length;
+    var closes = (before.match(/<\/div>/g) || []).length;
+    return opens - closes;
+  });
+  ok(depths.every(function (d) { return d === depths[0]; }),
+     'panels at different depths: ' + JSON.stringify(depths));
 });
 
 console.log('\n' + passed + '/' + (passed + failed) + ' passed');
