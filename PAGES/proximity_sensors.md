@@ -64,8 +64,9 @@ main.page > div.wrap
  │     `proxTipColState`) document this per-mode behaviour.
  ├ TAB Config      — field-help, cfg table #cb,
  │                   [TCA9554] Relay DO names block (#do-names-block, 8DI8DO only)
- ├ TAB Shifts      — enable/auto-reset checkboxes, shifts/day select, time slots
- ├ TAB OEE         — status table #oee-sb (A/P/Q/OEE + Running + Stopped + Scrap) + Reset All, formulas ref, params table #oee-cb, [💾 Apply Changes]/[Defaults] and [✉ Send Test Email]
+ ├ TAB Shifts      — enable/auto-reset checkboxes, shifts/day select, time slots,
+ │                   planned stops, shift-end report block (#shiftday-emails + [✉ Send Test Email])
+ ├ TAB OEE         — status table #oee-sb (A/P/Q/OEE + Running + Stopped + Scrap) + Reset All, formulas ref, params table #oee-cb, [💾 Apply Changes]/[Defaults]
   └ Footer          — "Show: N channels" select (#visCh) + [💾 Save]
 ```
 
@@ -128,7 +129,7 @@ table but the rows stay in the help; Mult./Gate/Scrap/Relay-DO rows added).
 | Shifts per day | `shnsl` | select 1/2/3 (default 3) → re-renders slot editors |
 | Shift start times | `sh_h<j>` / `sh_m<j>` | hour 0–23 : minute 0–59, `j = 0…nSlots-1` |
 | Planned stops (use + start/end) | `pst_use<k>` + `pst_sh/sm/eh/em<k>` | 4 fixed rows (`k = 0…3`); only checked rows are sent as `shift.stops:[{sh,sm,eh,em}]`; unchecked rows never reach the server |
-| Shift-day report recipients | — | the automatic shift-end report uses the **EMAILDAY** extras (`/recipients`); the old `shiftday-emails` field was removed from this page and its stored value is merged once into the EMAILDAY list |
+| Shift-end report recipients | `shiftday-emails` | comma-separated recipients of the automatic shift-end CSV e-mail; sent **together with** the EMAILDAY extras. This page keeps the field because the Waveshare/OEE pack has no `/recipients` page (`ENABLE_PAGE_RECIPIENTS 0`), so it is the only place to configure those addresses |
 | Visible channels | `visCh` | select 1–8, persisted in `localStorage['prox_visCh']`; filters rows in Status + Config tables |
 | Relay DO names (TCA9554) | `doName0…doName7` | text max 16, block visible only when expander present |
 
@@ -143,7 +144,8 @@ table but the rows stay in the help; Mult./Gate/Scrap/Relay-DO rows added).
 | ⟳ Reset All OEE | `oeeResetAll()` | confirm → `POST /api/proximity/oee-reset?ch=i` for each row (`Promise.all`); `proximityResetOee()` captures live counters as new baselines + restarts elapsed (OEE window restarts WITHOUT zeroing counts) |
 | Apply Changes (OEE) | `oeeApply()` | copies OEE-tab edits into pending `_oeeCfg` + mirrors gate/scrap into config table; **not persisted** until global Save |
 | Defaults (OEE) | `oeeDefaults()` | restores form defaults (tp=0, om=0, gate/scrap=none) |
-| 💾 Save | `saveAll()` | saves everything: channels + shift (+TCA map/names) |
+| ✉ Send Test Email | listener on `#btn-test-email` | `POST /api/proximity/test-email`; result in `#test-email-result`; recipients = `shiftday-emails` + EMAILDAY extras (Shifts tab) |
+| 💾 Save | `saveAll()` | saves everything: channels + shift + shift-end report emails (+TCA map/names) |
 
 Dead code: `resetAll()` (asset line 638) exists but **no button calls it** (see findings).
 
@@ -154,7 +156,7 @@ Dead code: `resetAll()` (asset line 638) exists but **no button calls it** (see 
 - **Polling**: `fetchData()` every **2 s** → `GET /api/proximity`; pauses on
   `document.hidden`; consecutive errors shown as `(error n)` near the title.
   Every 3rd tick also refreshes OEE status (`GET /api/proximity/oee`).
-- **Load-on-start**: `loadCfg()` (config table), `loadShiftCfg()`,
+- **Load-on-start**: `loadCfg()` (config table), `loadShiftCfg()`, `loadShiftdayEmails()`,
   `loadTca9554Relay()` (silent probe — no-op on boards without `/api/do/status`),
   `_initOeeTab()`.
 - **Save flow** (`saveAll()`):
@@ -184,15 +186,15 @@ Handlers: `handlers_unified/proximity_handler.cpp`. All JSON; errors use
 | `/api/proximity/config` | GET | full config incl. `dgi` (board default pin), `fixedPins` (true on 8DI8DO) |
 | `/api/proximity/config` | POST | JSON `{channels:[…]}` — legacy single-section save |
 | `/api/proximity/shift-config` | GET/POST | `{en,ar,nSlots,slots:[{h,m}],stops:[{sh,sm,eh,em}],emails}` (max 3 slots, max 6 stops). POST validates stops (HH 0–23, MM 0–59, start ≠ end, no pairwise overlap incl. overnight wrap) → 400 otherwise; only present sections are applied. **POST keeps the running shift when the layout did not change** (`proxShiftLayoutEqual()`: enable flag + slots only) — saving the form to change e-mails, planned stops or the auto-reset flag no longer re-baselines; a real slot/enable change still re-baselines and logs it as WARN (`layout changed -> running shift re-baselined`), the unchanged case logs `layout unchanged, running shift kept` |
-| `/api/proximity/shiftday-emails` | GET/POST | **legacy**: the field is no longer shown; the automatic report and the test e-mail use the EMAILDAY extras |
+| `/api/proximity/shiftday-emails` | GET/POST | `{emails}` — recipients of the automatic shift-end report (shown in the Shifts tab); the report/test e-mail sends to this list **plus** the EMAILDAY extras |
 | `/api/proximity/tca9554` | GET/POST | relay map per channel (only `BOARD_HAS_TCA9554_DO`) |
-| `/api/proximity/save-all` | POST | **unified save**: `{channels, shift:{en,ar,nSlots,slots,stops}[, emails][, tca]}` — single atomic write; 400 if neither shift nor emails present; invalid stops → 400. `emails` is legacy (the UI no longer sends it) |
+| `/api/proximity/save-all` | POST | **unified save**: `{channels, shift:{en,ar,nSlots,slots,stops}, emails[, tca]}` — single atomic write; 400 if neither shift nor emails present; invalid stops → 400. `emails` written only when the key is present (an absent key never clears the list) |
 | `/api/proximity/reset?ch=` | POST | reset one channel's counters (+persist counters) |
 | `/api/proximity/reset-all` | POST | reset all channels |
 | `/api/proximity/reset-total?ch=` | POST | reset lifetime totals |
 | `/api/proximity/oee` | GET | computed A/P/Q/OEE per channel, shift window + day-so-far window (`day_oee/day_a/day_p/day_q` + `day_run/day_planned/day_elapsed` for the donut, see §9) |
 | `/api/proximity/oee-reset?ch=` | POST | clear OEE baselines for channel |
-| `/api/proximity/test-email` | POST | [✉ Send Test Email] on the OEE tab: send a shift-day test email to the **EMAILDAY** extras (checks: recipients configured, email+WIFI ok, storage ok, NTP synced, today's SD folder exists) — when the FTP cycle holds the SD exclusivity mutex answers `sd_busy` fast instead of interleaving |
+| `/api/proximity/test-email` | POST | [✉ Send Test Email] on the Shifts tab: send a shift-day test email to the `shiftday-emails` list **plus** the EMAILDAY extras (checks: recipients configured, email+WIFI ok, storage ok, NTP synced, today's SD folder exists) — when the FTP cycle holds the SD exclusivity mutex answers `sd_busy` fast instead of interleaving |
 | `/api/proximity/shift-history?days=` | GET | reads SD CSVs (`days` 1–30, default 7), last 20 `shift_end` rows per day — per-day SD access is short-mutex-guarded; answers `{"error":"sd_busy"}` during the FTP cycle |
 | `/api/proximity/events` | GET | **stub — returns empty structure** (findings) |
 | `/api/proximity-chart-files/-cols/-data` | GET | merged chart data for charts page (needs `getChartsPageEnabled()` + `ENABLE_PROXIMITY_CHARTS`): persisted `.chart` file (SD, or identical-path LittleFS mirror) + volatile 1-min PSRAM ring tail (~30 min, always on, no configuration), one stride budget over the union — always minute-fresh on either backend. The ring tail is bounded by `untilTs` = end of the requested day, so the live samples never leak into a PAST date's series (that leak made the dashboard delta chain jump across the gap and paint ~235k into one hour) |
@@ -258,8 +260,8 @@ Order at boot: `_proxRtcRestore()` → else `loadProximityCounters()` → (power
   auto-reset counters, appends `shift_end` CSV rows (per-shift deltas) and
   `shift_boundary` rows (absolute snapshot at the transition) under
   `/SDNAME/PROXIMITY_DD-MM-YYYY/PROXIMITY_DD-MM-YYYY.csv`, sends shift-end email to
-  the EMAILDAY extras (+ body built by `proximityBuildShiftEmailBody()`; a legacy
-  `shiftday_emails` value is still merged while it exists). Slots are
+  the page's `shiftday_emails` list plus the EMAILDAY extras (+ body built by
+  `proximityBuildShiftEmailBody()`). Slots are
   **always normalized to ascending start time** by `proximitySortShiftSlots()`
   (`proximity_manager.h`), applied on load (`applyShiftFromObj`) and on every
   `proximitySetShiftConfig()` — all detection/duration geometry assumes sorted
@@ -567,7 +569,7 @@ Order at boot: `_proxRtcRestore()` → else `loadProximityCounters()` → (power
 `proxCfgCol*`, `proxTip*` (tooltips), `proxField*` (incl. `proxFieldHelpHtml`), `proxDoNamesTitle`,
 `proxStateOn/Off` (live ●ON/○OFF cell), `proxLoading`, `proxNoChannels`,
 `proxNoChannelsCfg`, `proxNoOeeData`,
-`proxShift*` (incl. `proxStopsTitle/Hint/Use`, `proxTipStops`), `proxTestEmail*`, `proxOee*` (incl. `proxOeeColRun/Stop`,
+`proxShift*` (incl. `proxStopsTitle/Hint/Use`, `proxTipStops`), `proxReportTitle/Hint/Emails/EmailsHint`, `proxTipReportEmails`, `proxTestEmail*`, `proxOee*` (incl. `proxOeeColRun/Stop`,
 `proxOeeColComponent/Formula`, `proxOeeFormulasHtml`, `proxOeeTipRun/Stop`), `proxShow`, `proxCh1…8`,
 `proxConfigSaved`, `proxErr*`, `proxConfirmResetCh/All`, `btnSave`.
 Firmware-side strings are mostly raw literals (e.g. `Prox: DI%d reset via web`).

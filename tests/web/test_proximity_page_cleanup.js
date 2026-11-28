@@ -13,11 +13,17 @@ function test(name, fn) {
 }
 function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
 
-test('no SHIFTDAY command, field or loader left in the page', function () {
+test('no SHIFTDAY command left in the page', function () {
   ok(!/SHIFTDAY/.test(asset), 'SHIFTDAY text still present');
-  ok(!/shiftday-emails/.test(asset), 'shiftday-emails input still present');
   ok(!/data-prox-tab='shiftday'/.test(asset), 'shiftday tab still present');
-  ok(!/loadShiftdayEmails/.test(asset), 'loader still present');
+});
+
+test('the shift-end report recipients stay editable (this pack has no /recipients page)', function () {
+  ok(/id='shiftday-emails'/.test(asset), 'recipients input missing');
+  ok(/loadShiftdayEmails\(\)/.test(asset), 'loader missing');
+  ok(/emails:\(document\.getElementById\('shiftday-emails'\)\.value/.test(asset),
+     'save payload no longer sends the recipients');
+  ok(/proxReportEmails/.test(asset), 'recipients label missing');
 });
 
 test('the other tabs are intact', function () {

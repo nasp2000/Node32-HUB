@@ -181,6 +181,23 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
       <p class='note'><span data-i18n='proxStopsHint'>Daily planned stops (e.g. lunch break) excluded from Availability — planned busy time (ISO 22400-2). Unused rows stay off: an empty list keeps the current behavior.</span></p>
       <div id='stop-rows' style='margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center'></div>
     </div>
+
+    <!-- Shift-end report recipients (automatic at shift end; this pack has no /recipients page) -->
+    <div style='margin-top:14px;border:1px solid #1e3a8a;border-radius:6px;padding:12px'>
+      <strong style='font-size:13px;color:#93c5fd' data-i18n='proxReportTitle'>📨 Shift-end report</strong>
+      <p class='note' data-i18n='proxReportHint'>The shift CSV is sent automatically at the end of every shift to the emails below — there is no command to type. These addresses are added to the EMAILDAY recipients.</p>
+      <div style='margin-top:10px'>
+        <label for='shiftday-emails' style='display:block;font-weight:bold;color:#60a5fa;margin-bottom:8px' data-i18n='proxReportEmails'>📨 Destination Emails:</label>
+        <input type='text' id='shiftday-emails' placeholder='email1@example.com, email2@example.com'
+               style='width:100%;padding:8px;border:1px solid #3b82f6;border-radius:4px;font-size:13px;background:#0a1929;color:#e0e7ff;box-sizing:border-box'
+               data-i18n-title='proxTipReportEmails' title='Shift-end report recipients (comma-sep.)'>
+        <div style='margin-top:6px;font-size:11px;color:#94a3b8;font-style:italic' data-i18n='proxReportEmailsHint'>💡 Separate multiple emails with commas. These recipients receive the automatic shift-end CSV report.</div>
+      </div>
+      <div style='margin-top:12px;text-align:center'>
+        <button class='btn' id='btn-test-email' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxTestEmailBtn' title='Send a test shift-day report email now'>&#9993; Send Test Email</button>
+        <div id='test-email-result' style='margin-top:8px;font-size:12px;color:#94a3b8'></div>
+      </div>
+    </div>
   </div>
 
   <!-- OEE Configuration -->
@@ -249,12 +266,6 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
     <div style='display:flex;gap:10px;justify-content:center;flex-wrap:wrap'>
       <button class='btn' onclick='oeeApply()' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxOeeApplyBtn' data-i18n-title='proxOeeTipApply' title='Apply OEE changes (included in Save)'>Apply Changes</button>
       <button class='btn-reset' onclick='oeeDefaults()' style='padding:8px 20px;font-size:13px;font-weight:600' data-i18n='proxOeeDefaultsBtn' data-i18n-title='proxOeeTipDefaults' title='Reset all OEE parameters to factory defaults'>Defaults</button>
-    </div>
-
-    <!-- Test of the automatic shift-end report (uses the EMAILDAY recipients) -->
-    <div style='text-align:center;margin-top:16px'>
-      <button class='btn' id='btn-test-email' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxTestEmailBtn' title='Send a test shift-day report email now'>&#9993; Send Test Email</button>
-      <div id='test-email-result' style='margin-top:8px;font-size:12px;color:#94a3b8'></div>
     </div>
   </div>
 
@@ -479,7 +490,8 @@ function saveAll(){
   }
   var payload={
     channels:chs,
-    shift:{en:document.getElementById('shen').checked,ar:document.getElementById('shar').checked,nSlots:nSlots,slots:slots,stops:stops}
+    shift:{en:document.getElementById('shen').checked,ar:document.getElementById('shar').checked,nSlots:nSlots,slots:slots,stops:stops},
+    emails:(document.getElementById('shiftday-emails').value||'').trim()
   };
   if(_tcaAvailable){
     var map=[];
@@ -592,6 +604,13 @@ function loadShiftCfg(){
 
 // Planned-stop rows: checkbox + start/end time. Only checked rows are sent;
 // an unchecked row never reaches the server (no zero-length ambiguity).
+function loadShiftdayEmails(){
+  fetch('/api/proximity/shiftday-emails', {cache:'no-store'})
+    .then(function(r){return r.json();})
+    .then(function(d){document.getElementById('shiftday-emails').value=d.emails||'';})
+    .catch(function(){});
+}
+
 function renderPlannedStops(){
   const cont=document.getElementById('stop-rows');
   if(!cont) return;
@@ -828,6 +847,7 @@ function _initOeeTab() { loadOeeCfg(); loadOeeData(); }
 
 loadCfg();
 loadShiftCfg();
+loadShiftdayEmails();
 loadTca9554Relay();
 _initOeeTab();
 var _proxPollTimer=null;

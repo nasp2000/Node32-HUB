@@ -219,6 +219,6 @@ gathers the whole day:
   automatic shift-end sensor report also uses this list now.
 - **No fallback command**: a stored `SENSORDAY`/`SHIFTDAY` slot is not retried by the day-report
   journal (only EMAILDAY/LOGDAY are recognised).
-- **Automatic shift-end report** (OEE/proximity packs): keeps its own per-shift trigger but sends
-  to the **EMAILDAY** extras; its old `shiftday-emails` list was migrated/merged and removed from
-  the `/proximity` page.
+- **Automatic shift-end report** (OEE/proximity packs): keeps its own per-shift trigger and its
+  own recipient list (the `shiftday-emails` field on the `/proximity` Shifts tab, because that
+  pack has no `/recipients` page); the send goes to that list **plus** the EMAILDAY extras.
