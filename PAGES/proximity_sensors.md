@@ -140,7 +140,6 @@ table but the rows stay in the help; Mult./Gate/Scrap/Relay-DO rows added).
 |---|---|---|
 | 🏠 Home | link `/` | first child of `.wrap` |
 | Reset (per status row) | `resetCh(i)` | `customConfirm("Reset DI%d?")` → `POST /api/proximity/reset?ch=i` → refresh; **restarts the channel's elapsed window** (`_countStartMs[i]=now`) **and its shift baselines** (OEE inputs restart at 0 and grow — no clamping against stale values), so counts, OEE metrics and the Elapsed column reset together; the DAY keeps pre-reset production (carried into day accumulators — Day OEE/donut always span the whole day) |
-| ☑ Send Test Email | inline listener | `POST /api/proximity/test-email`; result shown in `#test-email-result` |
 | ⟳ Reset All OEE | `oeeResetAll()` | confirm → `POST /api/proximity/oee-reset?ch=i` for each row (`Promise.all`); `proximityResetOee()` captures live counters as new baselines + restarts elapsed (OEE window restarts WITHOUT zeroing counts) |
 | Apply Changes (OEE) | `oeeApply()` | copies OEE-tab edits into pending `_oeeCfg` + mirrors gate/scrap into config table; **not persisted** until global Save |
 | Defaults (OEE) | `oeeDefaults()` | restores form defaults (tp=0, om=0, gate/scrap=none) |
@@ -193,7 +192,7 @@ Handlers: `handlers_unified/proximity_handler.cpp`. All JSON; errors use
 | `/api/proximity/reset-total?ch=` | POST | reset lifetime totals |
 | `/api/proximity/oee` | GET | computed A/P/Q/OEE per channel, shift window + day-so-far window (`day_oee/day_a/day_p/day_q` + `day_run/day_planned/day_elapsed` for the donut, see §9) |
 | `/api/proximity/oee-reset?ch=` | POST | clear OEE baselines for channel |
-| `/api/proximity/test-email` | POST | send a shift-day test email to the **EMAILDAY** extras (checks: recipients configured, email+WIFI ok, storage ok, NTP synced, today's SD folder exists) — when the FTP cycle holds the SD exclusivity mutex answers `sd_busy` fast instead of interleaving |
+| `/api/proximity/test-email` | POST | API only (the page button went with the SHIFTDAY tab): send a shift-day test email to the **EMAILDAY** extras (checks: recipients configured, email+WIFI ok, storage ok, NTP synced, today's SD folder exists) — when the FTP cycle holds the SD exclusivity mutex answers `sd_busy` fast instead of interleaving |
 | `/api/proximity/shift-history?days=` | GET | reads SD CSVs (`days` 1–30, default 7), last 20 `shift_end` rows per day — per-day SD access is short-mutex-guarded; answers `{"error":"sd_busy"}` during the FTP cycle |
 | `/api/proximity/events` | GET | **stub — returns empty structure** (findings) |
 | `/api/proximity-chart-files/-cols/-data` | GET | merged chart data for charts page (needs `getChartsPageEnabled()` + `ENABLE_PROXIMITY_CHARTS`): persisted `.chart` file (SD, or identical-path LittleFS mirror) + volatile 1-min PSRAM ring tail (~30 min, always on, no configuration), one stride budget over the union — always minute-fresh on either backend. The ring tail is bounded by `untilTs` = end of the requested day, so the live samples never leak into a PAST date's series (that leak made the dashboard delta chain jump across the gap and paint ~235k into one hour) |
