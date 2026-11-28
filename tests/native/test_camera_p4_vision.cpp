@@ -59,6 +59,14 @@ TEST_CASE("burst names: label_idx.jpg zero-padded") {
     CHECK(std::string(out) == "gear_050.jpg");
 }
 
+TEST_CASE("PPA failure policy: disable only after N consecutive non-completions") {
+    CHECK(cameraVisionPpaShouldDisable(0) == false);
+    CHECK(cameraVisionPpaShouldDisable(1) == false);
+    CHECK(cameraVisionPpaShouldDisable(CAM_VISION_PPA_MAX_FAILS - 1) == false);
+    CHECK(cameraVisionPpaShouldDisable(CAM_VISION_PPA_MAX_FAILS) == true);
+    CHECK(cameraVisionPpaShouldDisable(255) == true);
+}
+
 TEST_CASE("320x320 crop math: cover-fit + center") {
     uint16_t cw, ch, ox, oy;
     // 1920x1080 landscape: crop width to 1080x1080, centered

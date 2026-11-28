@@ -20,6 +20,7 @@
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <freertos/semphr.h>
 #include "camera_p4_backend.h"   // raw/JPEG capture, geometry
 #include "camera_manager.h"      // cameraIsReady(), cameraStreamIsActive()
 #include "camera_config.h"       // CameraConfig (mode/thresh mirror source)
@@ -40,6 +41,12 @@ static inline void p4VisLog(const String &msg, int level = INFO) {
 #else
 #define P4_HAVE_PPA 0
 #endif
+
+// P1 (docs/esp32-p4-repos-analise.md): ESP-IDF's blocking SRM mode waits on its
+// completion semaphore with no timeout, so a transaction that never completes
+// parks the vision task for good. Bound the wait and stop the hook after
+// repeated failures. An SRM pass is a few ms; 250 ms is a bound, not a deadline.
+#define P4_VIS_PPA_TIMEOUT_MS  250
 
 // ---- Module state ---------------------------------------------------------------
 static TaskHandle_t s_task = nullptr;
@@ -63,6 +70,8 @@ static uint32_t s_skipLogMs = 0;
 #if P4_HAVE_PPA
 static ppa_client_handle_t s_ppa = nullptr;
 static bool s_ppaOk = false;
+static SemaphoreHandle_t s_ppaDone = nullptr;   // given from the PPA completion ISR
+static uint8_t s_ppaFails = 0;                  // consecutive timeouts / refused submits
 #endif
 
 bool p4VisionPpaReady() {
@@ -73,13 +82,39 @@ bool p4VisionPpaReady() {
 #endif
 }
 
+#if P4_HAVE_PPA
+// Completion callback: ESP-IDF calls the client's done_cb from the dma2d RX-EOF
+// ISR (ppa_core.c), so only a semaphore give belongs here.
+static bool p4VisionPpaDoneIsr(ppa_client_handle_t client, ppa_event_data_t* eventData, void* userData) {
+    (void)client;
+    (void)eventData;
+    BaseType_t woken = pdFALSE;
+    if (userData) xSemaphoreGiveFromISR((SemaphoreHandle_t)userData, &woken);
+    return woken == pdTRUE;
+}
+
+// A timeout and a refused submit are the same failure: with one pending slot,
+// ESP_FAIL means the previous job still holds it and never completed. After
+// CAM_VISION_PPA_MAX_FAILS in a row the hook disables itself and says so once.
+static void p4VisionPpaFailed() {
+    if (s_ppaFails < 255) s_ppaFails++;
+    if (!cameraVisionPpaShouldDisable(s_ppaFails)) return;
+    s_ppaOk = false;
+    char buf[96];
+    snprintf(buf, sizeof(buf),
+             "[CAM-P4/VIS] PPA SRM not completing (%ux) - preprocess off until reboot",
+             (unsigned)s_ppaFails);
+    p4VisLog(buf, WARN);
+}
+#endif
+
 bool p4VisionPpa320(const uint8_t* uyvy, uint16_t w, uint16_t h, uint8_t* out320) {
     if (!uyvy || !out320 || w == 0 || h == 0) return false;
 #if !P4_HAVE_PPA
     (void)w; (void)h;
     return false;
 #else
-    if (!s_ppaOk || !s_ppa) return false;
+    if (!s_ppaOk || !s_ppa || !s_ppaDone) return false;
     if (w > 1920 || w < 80 || h < 80) return false;  // video-class only
     uint16_t cw, ch, ox, oy;
     cameraVisionCropFor320(w, h, &cw, &ch, &ox, &oy);
@@ -103,8 +138,20 @@ bool p4VisionPpa320(const uint8_t* uyvy, uint16_t w, uint16_t h, uint8_t* out320
     cfg.scale_y = (float)ch / CAM_VISION_IN_H;
     cfg.mirror_x = false;
     cfg.mirror_y = false;
-    cfg.mode = PPA_TRANS_MODE_BLOCKING;
-    return ppa_do_scale_rotate_mirror(s_ppa, &cfg) == ESP_OK;
+    // P1: non-blocking + completion ISR + bounded wait. Drop a completion left
+    // by a job that timed out earlier so it can't be taken for this one's (only
+    // reachable once the hook is already failing; it disables after 3).
+    while (xSemaphoreTake(s_ppaDone, 0) == pdTRUE) {}
+    cfg.mode = PPA_TRANS_MODE_NON_BLOCKING;
+    cfg.user_data = s_ppaDone;
+    esp_err_t err = ppa_do_scale_rotate_mirror(s_ppa, &cfg);
+    if (err == ESP_OK &&
+        xSemaphoreTake(s_ppaDone, pdMS_TO_TICKS(P4_VIS_PPA_TIMEOUT_MS)) == pdTRUE) {
+        s_ppaFails = 0;
+        return true;
+    }
+    if (err == ESP_OK || err == ESP_FAIL) p4VisionPpaFailed();
+    return false;
 #endif
 }
 
@@ -162,10 +209,22 @@ static void p4VisionTask(void*) {
         ppa_client_config_t cc;
         memset(&cc, 0, sizeof(cc));
         cc.oper_type = PPA_OPERATION_SRM;
-        if (ppa_register_client(&cc, &s_ppa) == ESP_OK && s_ppa) {
-            s_ppaOk = true;
-            p4VisLog("[CAM-P4/VIS] PPA SRM client ready (320x320 HW preprocess)", INFO);
+        s_ppaDone = xSemaphoreCreateBinary();
+        if (!s_ppaDone) {
+            p4VisLog("[CAM-P4/VIS] PPA done semaphore failed (preprocess off)", WARN);
+        } else if (ppa_register_client(&cc, &s_ppa) == ESP_OK && s_ppa) {
+            ppa_event_callbacks_t cbs = {};
+            cbs.on_trans_done = p4VisionPpaDoneIsr;
+            if (ppa_client_register_event_callbacks(s_ppa, &cbs) == ESP_OK) {
+                s_ppaOk = true;
+                p4VisLog("[CAM-P4/VIS] PPA SRM client ready (320x320 HW preprocess)", INFO);
+            } else {
+                ppa_unregister_client(s_ppa);
+                s_ppa = nullptr;
+                p4VisLog("[CAM-P4/VIS] PPA callback registration failed (preprocess off)", WARN);
+            }
         } else {
+            s_ppa = nullptr;
             p4VisLog("[CAM-P4/VIS] PPA client failed (preprocess off)", WARN);
         }
     }
@@ -239,6 +298,9 @@ static void p4VisionTask(void*) {
         // of a dead 0. The model run itself is the next task.
         bool armed = (s_mode != CAM_VISION_OFF);
         if (!armed) { s_inferX10 = 0; continue; }
+        // P1: once the PPA has been declared dead (or never registered), stop
+        // dequeueing a 1080p frame every second for a pass that cannot run.
+        if (!p4VisionPpaReady()) { s_inferX10 = 0; continue; }
         if (cameraStreamIsActive() || cameraRecordActive()) {
             s_inferX10 = 0;
             if (now - s_skipLogMs > 10000) {
@@ -279,6 +341,8 @@ static void p4VisionTask(void*) {
             uint32_t fpsX10 = dt > 0 ? 10000UL / dt : 100;
             if (fpsX10 > 100) fpsX10 = 100;
             s_inferX10 = s_inferX10 ? (s_inferX10 * 3 + fpsX10) / 4 : fpsX10;  // EMA
+        } else {
+            s_inferX10 = 0;   // preprocess not running: the pill must not show stale fps
         }
     }
 }

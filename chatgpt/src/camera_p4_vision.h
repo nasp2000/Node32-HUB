@@ -103,6 +103,18 @@ static inline void cameraVisionCropFor320(uint16_t sw, uint16_t sh,
     *offY = (sh > *cropH) ? (uint16_t)((sh - *cropH) / 2) : 0;
 }
 
+// --- PPA preprocess failure policy -----------------------------------------------
+// A timeout, or a submit refused because the previous job still holds the
+// client's only pending slot, means the SRM pass did not complete. After this
+// many in a row the hook disables itself (docs/esp32-p4-repos-analise.md, P1).
+// Pure decision so it is testable off-target; the 250 ms wait and the disable
+// itself live in camera_p4_vision.cpp.
+#define CAM_VISION_PPA_MAX_FAILS 3
+
+static inline bool cameraVisionPpaShouldDisable(uint8_t consecutiveFails) {
+    return consecutiveFails >= CAM_VISION_PPA_MAX_FAILS;
+}
+
 // --- Counters --------------------------------------------------------------------
 // RAM-resident OK/NOK totals + last annotated path (foundation: persistence
 // is a follow-up once real models produce meaningful counts).

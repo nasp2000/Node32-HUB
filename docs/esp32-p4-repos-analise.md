@@ -385,8 +385,8 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado. Ordem = ganho por unidade de esforço; "S/M/L" é
-esforço de engenharia, não prazo.
+Nada disto está implementado — **excepto P1 (2026-11-28)**; as restantes não.
+Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -403,7 +403,7 @@ esforço de engenharia, não prazo.
 | P11 | Painel DSI/HDMI num pack P4 | Funcionalidade nova | L | Alto (hardware) |
 | P12 | Tooling: recovery partition, build reprodutível | Updates mais seguros | M/L | Médio |
 
-### P1 — Timeout no PPA da visão (S) — recomendada primeiro
+### P1 — Timeout no PPA da visão (S) — implementado (2026-11-28)
 
 `camera_p4_vision.cpp:106` usa `PPA_TRANS_MODE_BLOCKING`. O BMDS documenta que, numa
 situação em que o PPA não completa (entrada YUV *full-range* 4:2:0), o modo
@@ -415,6 +415,15 @@ Proposta: passar a `PPA_TRANS_MODE_NON_BLOCKING` com callback + semáforo e time
 (100–250 ms), contar timeouts e, após N consecutivos, marcar `s_ppaOk=false` e
 registar **uma** mensagem (com `bypassDedup`) no monitor. Validar com o burst de
 dataset e com stream a 1080p.
+
+**Implementação.** `camera_p4_vision.cpp`: SRM não-bloqueante com semáforo binário
+dado no callback de conclusão (ISR do dma2d RX-EOF), espera limitada a **250 ms** e
+**3 falhas consecutivas** (timeout ou `ESP_FAIL`, que com uma única slot pendente
+significa que o job anterior ainda a segura) → `s_ppaOk=false` e um único WARN com
+`bypassDedup`. A task deixa de desenqueuear um frame 1080p por segundo quando o PPA
+está morto, e o pill de preprocess cai a 0 em vez de mostrar fps antigo. A decisão
+`cameraVisionPpaShouldDisable()` ficou no header puro com teste nativo. Falta a
+validação em bancada (burst + stream 1080p) — este ambiente não tem hardware.
 
 ### P2 — Robustez do RX Ethernet (M)
 
