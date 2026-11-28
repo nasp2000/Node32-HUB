@@ -177,8 +177,8 @@ a.r:hover{color:#a5f3fc;border-bottom-color:#a5f3fc}
 <tr><td><span class="m p">POST</span></td><td class="r">/api/proximity/reset-all</td><td class="ds" data-i18n='apiRefDescAProximityResetAll'>Resets all counters</td></tr>
 <tr><td><span class="m g">GET</span></td><td class="r">/api/proximity/shift-config</td><td class="ds" data-i18n='apiRefDescAProximityShiftConfig'>Shift configuration</td></tr>
 <tr><td><span class="m p">POST</span></td><td class="r">/api/proximity/shift-config</td><td class="ds" data-i18n='apiRefDescAProximityShiftConfig02'>Saves the shift configuration</td></tr>
-<tr><td><span class="m g">GET</span></td><td class="r">/api/proximity/shiftday-emails</td><td class="ds" data-i18n='apiRefDescAProximityShiftdayEmails'>Email list for SHIFTDAY</td></tr>
-<tr><td><span class="m p">POST</span></td><td class="r">/api/proximity/shiftday-emails</td><td class="ds" data-i18n='apiRefDescAProximityShiftdayEmails02'>Saves SHIFTDAY emails</td></tr>
+<tr><td><span class="m g">GET</span></td><td class="r">/api/proximity/shiftday-emails</td><td class="ds" data-i18n='apiRefDescAProximityShiftdayEmails'>Shift-day report emails</td></tr>
+<tr><td><span class="m p">POST</span></td><td class="r">/api/proximity/shiftday-emails</td><td class="ds" data-i18n='apiRefDescAProximityShiftdayEmails02'>Saves the shift-day report emails</td></tr>
 <tr><td><span class="m g">GET</span></td><td class="r">/api/proximity-chart-files</td><td class="ds" data-i18n='apiRefDescAProximityChartFiles'>Proximity chart files on SD</td></tr>
 <tr><td><span class="m g">GET</span></td><td class="r">/api/proximity-chart-cols</td><td class="ds" data-i18n='apiRefDescAProximityChartCols'>Proximity chart columns</td></tr>
 <tr><td><span class="m g">GET</span></td><td class="r">/api/proximity-chart-data</td><td class="ds" data-i18n='apiRefDescAProximityChartData'>Proximity chart data</td></tr>

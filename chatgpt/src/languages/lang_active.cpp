@@ -90,7 +90,7 @@ const LangStrings LANG_PT PROGMEM = {
     /* emailOeeShiftPieces*/ "Pe\xc3\xa7as do turno at\xc3\xa9 agora: ",
     // Shift email subject tags
     /* emailShiftEndTag   */ "FimTurno",
-    /* emailShiftDayTest  */ "Teste - ShiftDay",
+    /* emailShiftDayTest  */ "Teste - relatório de turno",
 
     // --- OLED screen labels ---
     /* screenBoot           */ "ESP32 a iniciar",
@@ -330,7 +330,7 @@ const LangStrings LANG_EN PROGMEM = {
     /* emailOeeShiftPieces*/ "Shift pieces so far: ",
     // Shift email subject tags
     /* emailShiftEndTag   */ "ShiftEnd",
-    /* emailShiftDayTest  */ "Test - ShiftDay",
+    /* emailShiftDayTest  */ "Test - shift-day report",
 
     // --- OLED screen labels ---
     /* screenBoot           */ "ESP32 starting",

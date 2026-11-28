@@ -64,14 +64,10 @@ static inline void help_renderBasic(HelpEmitFn emit) {
   emit(String(F("  LED ON|OFF | LED? — onboard led control")));
   emit(String(F("  REBOOT")));
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
-  emit(String(F("  EMAILDAY [DD-MM-YYYY] — send day files")));
+  emit(String(F("  EMAILDAY [DD-MM-YYYY] — send the whole day (data + sensor history)")));
   emit(String(F("    ex: EMAILDAY | EMAILDAY 29-12-2025")));
-#endif
-#if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
   emit(String(F("  LOGDAY [DD-MM-YYYY] — send log for date (SD/PSRAM)")));
   emit(String(F("    ex: LOGDAY | LOGDAY 28-02-2026")));
-  emit(String(F("  SENSORDAY [DD-MM-YYYY] — send sensor history (SD/PSRAM)")));
-  emit(String(F("    ex: SENSORDAY | SENSORDAY 01-03-2026")));
 #endif
 #if ENABLE_TELNET==1
   emit(String(F("  TELNET ON|OFF | TELNET?")));

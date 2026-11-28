@@ -1421,7 +1421,7 @@ String emailDayFolderPath = "";
 String emailDaySubject = "";
 String emailDayBody = "";
 String emailDayShiftEmails = "";  // Extra recipients for SHIFTDAY (set by startEmailDayAsync)
-String emailDayCmdExtra = "";    // Per-command extra recipients (EMAILDAY/LOGDAY/SENSORDAY); set by caller before startEmailDayAsync
+String emailDayCmdExtra = "";    // Per-command extra recipients (EMAILDAY/LOGDAY); set by caller before startEmailDayAsync
 
 // Safe cleanup for a stuck/dead EMAILDAY send. Never vTaskDeletes (a live task
 // holding mutexes must not be killed — mutexes have timeouts, so a fresh send
@@ -1775,7 +1775,7 @@ bool startEmailDayAsync(const String &folderPath, const String &subject, const S
     emailDaySubject = subject;
     emailDayBody = body;
 
-    // T24: body .txt file (EMAILDAY/LOGDAY/SENSORDAY/SHIFTDAY, send
+    // T24: body .txt file (EMAILDAY/LOGDAY, send
     // time), SD or LittleFS. SHIFTEND skips: T8b already writes the dated
     // turno_data (turnoN_YYYY-MM-DD_HH-MM.txt) with the same body.
     {

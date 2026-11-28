@@ -182,24 +182,12 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
       <div id='stop-rows' style='margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center'></div>
     </div>
 
-    <!-- SHIFTDAY email recipients -->
+    <!-- shift-day report recipients (automatic at shift end) -->
   </div>
   <div data-prox-tab='shiftday' style='margin-top:20px;border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a'>
     <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='proxShiftdayTitle'>⌨️ Shift-day report emails</h2>
     <div style='margin-bottom:12px;padding:8px 12px;background:#064e3b;border-left:4px solid #10b981;border-radius:4px;font-size:12px;color:#d1fae5' data-i18n='proxShiftdayHint'>
-      💡 Use this command on the Scheduled Commands pages to send the shift CSV by email.
-    </div>
-    <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:12px;margin:12px 0;font-size:13px;color:#e0e7ff;border-radius:4px'>
-      <div style='display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap'>
-        <div style='flex:1;min-width:180px'>
-          <strong style='color:#60a5fa'>📅 SHIFTDAY</strong> <span data-i18n='proxShiftdaySends'>— Sends current day's shift CSV by email</span>
-          <div style='margin-top:4px;color:#cbd5e1;font-size:12px'><span data-i18n='proxShiftdayExample'>Example:</span> <code style='background:#0f172a;padding:2px 6px;border-radius:3px;color:#38bdf8'>shiftday</code></div>
-        </div>
-        <div style='flex:1;min-width:180px'>
-          <strong style='color:#60a5fa'>📅 SHIFTDAY [date]</strong> <span data-i18n='proxShiftdaySendsDate'>— Sends shift CSV for a specific date</span>
-          <div style='margin-top:4px;color:#cbd5e1;font-size:12px'><span data-i18n='proxShiftdayExample'>Example:</span> <code style='background:#0f172a;padding:2px 6px;border-radius:3px;color:#38bdf8'>shiftday 28-03-2026</code></div>
-        </div>
-      </div>
+      💡 The shift-day CSV is sent automatically at the end of each shift to the emails below — there is no command to type.
     </div>
     <div style='margin-top:16px'>
       <label for='shiftday-emails' style='display:block;font-weight:bold;color:#60a5fa;margin-bottom:8px' data-i18n='proxShiftdayEmails'>📨 Destination Emails:</label>
@@ -209,7 +197,7 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
       <div style='margin-top:6px;font-size:11px;color:#94a3b8;font-style:italic' data-i18n='proxShiftdayEmailsHint'>💡 Separate multiple emails with commas. These recipients are added to the global recipients configured in the Email section.</div>
     </div>
     <div style='margin-top:16px;text-align:center'>
-      <button class='btn' id='btn-test-email' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxTestEmailBtn' title='Send a test ShiftDay email now'>&#9993; Send Test Email</button>
+      <button class='btn' id='btn-test-email' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxTestEmailBtn' title='Send a test shift-day report email now'>&#9993; Send Test Email</button>
       <div id='test-email-result' style='margin-top:8px;font-size:12px;color:#94a3b8'></div>
     </div>
   </div>

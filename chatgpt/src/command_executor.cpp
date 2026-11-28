@@ -22,7 +22,6 @@
 
 extern ConfigManager configManager;
 #include "sd_layout.h"   // standard flat day-file paths (all packs)
-#include "sensor_day_report.h"  // T23: ShiftEnd-style SensorDay body (pure, native-tested)
 #include "flash_fallback_store.h" // no-SD LittleFS remap for day commands (stub when disabled)
 extern volatile bool _rs232PortInitialized;
 #if ENABLE_WIFI == 1

@@ -1,6 +1,6 @@
 // email_day_dedupe.h — duplicate-send guard for startEmailDayAsync (header-only).
 //
-// One funnel serves EMAILDAY/LOGDAY/SENSORDAY/SHIFTDAY/test sends. Scheduler
+// One funnel serves EMAILDAY/LOGDAY/test sends. Scheduler
 // double-fires, journal races and API double-clicks all land here, so this is
 // the single choke point: the same (folder, subject) is never started twice
 // inside EMAILDAY_RESEND_WINDOW_MS (observed doubles were 60-120 s apart;

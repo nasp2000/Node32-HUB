@@ -305,7 +305,7 @@ static void handleSchedulerAndReboot() {
     processDailyRebootSlots();
 
 #if ENABLE_SCHEDULER==1 && (ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)
-    // Day-report fallback: retry EMAILDAY/LOGDAY/SENSORDAY/SHIFTDAY ~20min later
+    // Day-report fallback: retry EMAILDAY/LOGDAY ~20min later
     // if the scheduled send failed or a reboot/panic skipped it. Throttled to
     // ~15s; per-entry spacing (20min) and idempotency are enforced in the journal.
     {

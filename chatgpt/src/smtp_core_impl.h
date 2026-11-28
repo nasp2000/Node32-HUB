@@ -1794,7 +1794,7 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
     // .chart binary files NEVER ride emails (any type, any pack): they only
     // feed the graphs/OEE charts — the human-readable CSVs carry the data
     // (live .24 2026-10-14: the .chart attachment is the prime suspect for
-    // the SENSORDAY send PANIC; LOGDAY .txt sends clean).
+    // the sensor-day send PANIC; LOGDAY .txt sends clean).
     auto isAllowedEmailDayAttachment = [](const String &fileName) -> bool {
         String lowerName = fileName;
         lowerName.toLowerCase();

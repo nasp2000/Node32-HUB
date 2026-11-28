@@ -5,7 +5,7 @@
 //   PAGE_SDCARD            settings sections (status, save-data, auto cleanup)
 //   PAGE_SDCARD_PART2      Save button + message + closing tags
 //
-// The EMAILDAY/LOGDAY/SENSORDAY help card used to sit between the two. It was
+// The day-command help card used to sit between the two. It was
 // removed on request (2026-11-28): those commands are about e-mail recipients,
 // so their examples live on /recipients only.
 //
