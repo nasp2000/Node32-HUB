@@ -160,7 +160,7 @@ a:not(.btn):hover { color: var(--accent); }
 .chip {
   padding: 7px 12px;
   border: 1px solid var(--frame);
-  border-radius: 999px;
+  border-radius: 2px;
   background: transparent;
   color: var(--ink-2);
   font: 500 .84rem/1 var(--sans);
@@ -211,8 +211,23 @@ a:not(.btn):hover { color: var(--accent); }
   color: var(--ink-2);
   letter-spacing: .01em;
 }
-.spec b { color: var(--ink-2); font-weight: 500; }
-.spec .ok { color: var(--ok); }
+.spec b { color: var(--ink-3); font-weight: 600; text-transform: uppercase; font-size: .68rem; letter-spacing: .08em; }
+.spec .ok {
+  color: var(--ink);
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+  padding: 1px 9px 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.spec .ok::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+}
 
 .actions {
   grid-column: 2;
@@ -241,6 +256,11 @@ a:not(.btn):hover { color: var(--accent); }
 .btn--ghost { background: transparent; color: var(--ink); border-color: #3a453f; }
 .btn--ghost:hover { background: var(--paper-2); border-color: var(--ink); color: var(--ink); }
 .btn i { font-style: normal; font-family: var(--mono); opacity: .9; }
+.actions .btn--ghost, .actions .btn--accent {
+  padding: 7px 12px;
+  font-size: .78rem;
+  font-weight: 500;
+}
 /* the global a:hover must never repaint a button's label on its dark ground */
 a.btn, a.btn:hover, a.btn:focus-visible { color: var(--paper); }
 a.btn--ghost, a.btn--ghost:hover, a.btn--ghost:focus-visible { color: var(--ink); }
