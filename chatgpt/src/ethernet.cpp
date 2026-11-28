@@ -108,6 +108,38 @@
 #include <WiFi.h>
 #include <esp_wifi.h>
 
+// ---- P2: EMAC RX wedge detection (docs/esp32-p4-repos-analise.md) ----------
+// IDF 5.5 has no esp_eth stats API for this MAC (no RMON counters), so frames
+// are counted at the netif input/linkoutput hooks. The DFF poke is tied to
+// ESP-IDF 5.5.x: there, emac_hal_init_dma_default() enables RX flushing
+// (emac_ll_flush_recv_frame_enable(..., true)); re-check it on an IDF move.
+#include <esp_idf_version.h>
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0) && \
+    ESP_IDF_VERSION <  ESP_IDF_VERSION_VAL(6, 0, 0) && \
+    __has_include("soc/emac_dma_struct.h")
+#define ETH_DFF_FIX 1
+#include "soc/emac_dma_struct.h"
+#else
+#define ETH_DFF_FIX 0
+#endif
+
+#if __has_include(<lwip/netif.h>) && __has_include(<esp_netif.h>) && \
+    __has_include(<esp_netif_net_stack.h>)
+#define ETH_HAVE_LWIP_COUNTERS 1
+#include <lwip/netif.h>
+#include <lwip/pbuf.h>
+#include <esp_netif.h>
+#include <esp_netif_net_stack.h>
+#else
+#define ETH_HAVE_LWIP_COUNTERS 0
+#endif
+
+#include "ethernet_rx_watchdog.h"
+
+// Active HTML sessions (webpage_state.cpp): a session stays fresh for 30 s
+// after its last request, so >0 means a client was really using the box.
+extern volatile int activeHtmlSessions;
+
 #define EthernetClient      WiFiClient
 #define EthernetServer      WiFiServer
 // EthernetChunkedPrint (defined in ethernet_bootstrap_response.h) wraps
@@ -176,6 +208,111 @@ static void ethernetDirectBootLog(const String &msg) {
     line += msg;
     directLogPrintln(line);
     ethBootLogPush(line.c_str());
+}
+
+// ---- P2: EMAC RX wedge detection --------------------------------------------
+// With "flush received frames" on (DFF=0) and a 256 B RX FIFO, an RX ring that
+// runs dry under a flood can stop delivering frames until reboot. The watchdog
+// reinitialises the EMAC only when a wedge is provable: frames reached lwIP
+// before, RX has been frozen for ETH_RX_STALL_MS, we transmitted recently (so a
+// peer is waiting on us) and a web client was active recently. An idle link
+// never triggers it.
+static volatile uint32_t _ethRxFrames = 0;
+static volatile uint32_t _ethTxFrames = 0;
+static uint32_t _ethRxPrev = 0;
+static uint32_t _ethTxPrev = 0;
+static unsigned long _ethRxLastMs = 0;
+static unsigned long _ethTxLastMs = 0;
+static unsigned long _ethClientLastMs = 0;
+static bool _ethRxSeen = false;
+
+static void ethernetForceReinitNow();   // defined after taskReinitEthernet
+
+#if ETH_HAVE_LWIP_COUNTERS
+static err_t (*_ethPrevInput)(struct pbuf*, struct netif*) = nullptr;
+static err_t (*_ethPrevLinkOutput)(struct netif*, struct pbuf*) = nullptr;
+
+static err_t ethernetCountRx(struct pbuf* p, struct netif* n) {
+    _ethRxFrames = _ethRxFrames + 1u;
+    return _ethPrevInput ? _ethPrevInput(p, n) : ERR_OK;
+}
+static err_t ethernetCountTx(struct netif* n, struct pbuf* p) {
+    _ethTxFrames = _ethTxFrames + 1u;
+    return _ethPrevLinkOutput ? _ethPrevLinkOutput(n, p) : ERR_IF;
+}
+#endif
+
+// Wrap the ETH netif's input/linkoutput once per (re)init. If ETH.begin()
+// recreated the netif, the new driver pointers are saved before replacing them.
+static bool ethernetInstallLwipCounters() {
+#if ETH_HAVE_LWIP_COUNTERS
+    esp_netif_t* nif = esp_netif_get_handle_from_ifkey("ETH_DEF");
+    struct netif* n = nif ? (struct netif*)esp_netif_get_netif_impl(nif) : nullptr;
+    if (!n) return false;
+    if (n->input && n->input != ethernetCountRx) {
+        _ethPrevInput = n->input;
+        n->input = ethernetCountRx;
+    }
+    if (n->linkoutput && n->linkoutput != ethernetCountTx) {
+        _ethPrevLinkOutput = n->linkoutput;
+        n->linkoutput = ethernetCountTx;
+    }
+    return n->input == ethernetCountRx && n->linkoutput == ethernetCountTx;
+#else
+    return false;
+#endif
+}
+
+// Arm at (re)init: the counters may already hold the previous session's
+// traffic, so take them as the baseline and wait for fresh RX.
+static void ethernetRxWatchdogArm() {
+    _ethRxPrev = _ethRxFrames;
+    _ethTxPrev = _ethTxFrames;
+    _ethRxLastMs = _ethTxLastMs = _ethClientLastMs = millis();
+    _ethRxSeen = false;
+}
+
+static void ethernetRxWatchdogTick(unsigned long now) {
+    uint32_t rx = _ethRxFrames;
+    uint32_t tx = _ethTxFrames;
+    if (rx != _ethRxPrev) { _ethRxPrev = rx; _ethRxLastMs = now; _ethRxSeen = true; }
+    if (tx != _ethTxPrev) { _ethTxPrev = tx; _ethTxLastMs = now; }
+    if (activeHtmlSessions > 0) _ethClientLastMs = now;
+    if (!ethRxWatchdogShouldReinit((uint32_t)now,
+                                   (uint32_t)_ethRxLastMs,
+                                   (uint32_t)_ethTxLastMs,
+                                   (uint32_t)_ethClientLastMs,
+                                   _ethRxSeen)) {
+        return;
+    }
+    char buf[112];
+    snprintf(buf, sizeof(buf),
+             "ETH (RMII): RX frozen %lus with TX active (rx=%lu tx=%lu) - forcing reinit",
+             (now - _ethRxLastMs) / 1000UL,
+             (unsigned long)rx, (unsigned long)tx);
+    sendVirtualMessage(String(buf), WARN);
+    ethernetRxWatchdogArm();   // one trigger per stall
+    ethernetForceReinitNow();
+}
+
+// P2: IDF 5.5.5's emac_hal_init_dma_default() enables flushing of received
+// frames (DFF=0) because the 256 B RX FIFO cannot store-and-forward
+// (components/hal/emac_hal.c -> emac_ll_flush_recv_frame_enable(..., true)).
+// With DFF=0 an empty RX ring under a flood can wedge the receiver for good
+// (BMDS measured EMAC_DEBUG=0x340 in that state). DFF=1 stops the flush:
+// P4 + ESP-IDF 5.5.x only, verified by readback and logged for the bench.
+static void ethernetApplyRxNoFlush() {
+#if ETH_DFF_FIX
+    bool before = EMAC_DMA.dmaoperation_mode.dis_flush_recv_frames;
+    EMAC_DMA.dmaoperation_mode.dis_flush_recv_frames = 1;
+    bool after = EMAC_DMA.dmaoperation_mode.dis_flush_recv_frames;
+    char line[48];
+    snprintf(line, sizeof(line), "EMAC DFF %u -> %u", before ? 1u : 0u, after ? 1u : 0u);
+    ethernetDirectBootLog(line);
+    if (!after) {
+        sendVirtualMessage(F("ETH (RMII): EMAC DFF did not stick (RX flush still on)"), WARN);
+    }
+#endif
 }
 
 static void ethernetLogNoLinkBackgroundThrottled() {
@@ -370,6 +507,13 @@ void ethernetBegin() {
         return;
     }
 
+    // P2: no RX flush + frame counters for the RX wedge watchdog.
+    ethernetApplyRxNoFlush();
+    if (!ethernetInstallLwipCounters()) {
+        ethernetDirectBootLog(F("RX watchdog: lwIP counters unavailable"));
+    }
+    ethernetRxWatchdogArm();
+
     // Wait up to 15 s for link-up and a valid DHCP/static IP.
     unsigned long deadline = millis() + 15000UL;
     while (millis() < deadline) {
@@ -407,6 +551,21 @@ static void taskReinitEthernet(void* param) {
     vTaskDelete(nullptr);
 }
 
+// Schedule the same reinit task the retry loop uses (idempotent). Shared by the
+// retry path and the P2 RX watchdog so a wedge recovers without a reboot.
+static void ethernetForceReinitNow() {
+    _ethStatus = -1;
+    _ethHttpServerStarted = false;
+    if (_ethReinitTaskRunning) return;
+    _ethReinitTaskRunning = true;
+    BaseType_t r = xTaskCreatePinnedToCore(
+        taskReinitEthernet, "eth_ri", 8192, nullptr, 1, nullptr, 0);
+    if (r != pdPASS) {
+        _ethReinitTaskRunning = false;
+        sendVirtualMessage(F("ETH (RMII): failed to create reinit task (heap?)"), ERROR);
+    }
+}
+
 void ethernetLoop() {
     static unsigned long _lastLinkCheckMs    = 0;
     static unsigned long _lastRetryMs        = 0;
@@ -417,14 +576,8 @@ void ethernetLoop() {
     if (_ethStatus != 0) {
         if (!_ethReinitTaskRunning && (now - _lastRetryMs >= RETRY_INTERVAL_MS)) {
             _lastRetryMs = now;
-            _ethReinitTaskRunning = true;
             ethernetLogNoLinkBackgroundThrottled();
-            BaseType_t r = xTaskCreatePinnedToCore(
-                taskReinitEthernet, "eth_ri", 8192, nullptr, 1, nullptr, 0);
-            if (r != pdPASS) {
-                _ethReinitTaskRunning = false;
-                sendVirtualMessage(F("ETH (RMII): failed to create reinit task (heap?)"), ERROR);
-            }
+            ethernetForceReinitNow();
         }
         return;
     }
@@ -455,6 +608,9 @@ void ethernetLoop() {
             return;
         }
         // No Ethernet.maintain() needed: lwIP handles DHCP renewal internally.
+
+        // P2: RX liveness while a client is waiting on us.
+        ethernetRxWatchdogTick(now);
     }
 
     extern void manageSerialOutput();

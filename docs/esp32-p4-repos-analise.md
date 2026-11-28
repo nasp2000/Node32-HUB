@@ -364,8 +364,9 @@ evidência:
 ## 4. O que o nosso core P4 realmente configura
 
 Do `sdkconfig` que acompanha o core Arduino P4 instalado
-(`~/.platformio/packages/framework-arduinoespressif32-libs/esp32p4/sdkconfig`), para
-as propostas assentarem em factos e não em suposições:
+(`~/.platformio/packages/framework-arduinoespressif32-libs/esp32p4/sdkconfig`;
+o build P4 usa a variante `esp32p4_es`, com os mesmos valores), para as propostas
+assentarem em factos e não em suposições:
 
 | Opção | Valor no nosso core | Implicação |
 |---|---|---|
@@ -385,7 +386,7 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1 (2026-11-28)**; as restantes não.
+Nada disto está implementado — **excepto P1 e P2 (2026-11-28)**; as restantes não.
 Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
@@ -425,7 +426,7 @@ está morto, e o pill de preprocess cai a 0 em vez de mostrar fps antigo. A deci
 `cameraVisionPpaShouldDisable()` ficou no header puro com teste nativo. Falta a
 validação em bancada (burst + stream 1080p) — este ambiente não tem hardware.
 
-### P2 — Robustez do RX Ethernet (M)
+### P2 — Robustez do RX Ethernet (M) — implementado (2026-11-28)
 
 Três factos do BMDS aplicáveis ao nosso IP101: (a) com *flush* ligado (DFF=0,
 escolha do IDF) uma fila de RX vazia sob flood encrava o receptor para sempre;
@@ -447,6 +448,33 @@ IP válido, zero RX". Proposta em duas partes:
 
 Validar com flood UDP/HTTP pequeno (`iperf`/`ab`) e com a página aberta; medir
 antes/depois. Não mexer no mapa de pinos.
+
+**Implementação.** Confirmado no IDF **5.5.5**: `components/hal/emac_hal.c`
+(`emac_hal_init_dma_default`) chama `emac_ll_flush_recv_frame_enable(..., true)`,
+que escreve `dis_flush_recv_frames = !enable` → **DFF=0 (flush ligado)**. Em
+`ethernet.cpp`, depois do `ETH.begin()`:
+
+- **DFF**: `EMAC_DMA.dmaoperation_mode.dis_flush_recv_frames = 1`, guardado por
+  target P4 **e** `ESP_IDF_VERSION` 5.5.x (`ETH_DFF_FIX`) e pela existência de
+  `soc/emac_dma_struct.h`; o valor antes/depois vai para o boot log e um WARN se
+  não pegar. Não aplica noutra versão de IDF sem re-confirmar o `emac_hal.c`.
+- **Contador RX/TX**: o IDF 5.5 não expõe `esp_eth` stats e este MAC não tem
+  contadores RMON, por isso os frames são contados nos hooks `netif->input` /
+  `netif->linkoutput` do netif `ETH_DEF` (instalados/re-instalados depois de cada
+  `ETH.begin()`). É o primeiro ponto depois do driver — exactamente o caminho que
+  encrava.
+- **Watchdog**: decisão em `ethernet_rx_watchdog.h` (pura, testada nativamente):
+  dispara quando já houve RX desde o (re)init, o RX está parado ≥ **60 s**, houve
+  TX nos últimos **30 s** (alguém à espera de resposta) e uma sessão web esteve
+  activa nos últimos **90 s** (`activeHtmlSessions`). Um link ocioso, sem cliente
+  nem TX, nunca dispara. Ao disparar: WARN com os contadores e reinit imediato
+  pelo mesmo caminho do retry (`ethernetForceReinitNow`).
+
+Limite honesto: um encravamento que apanhe o link **ocioso** e em que o pedido
+seguinte do browser nunca chega não é observável passivamente (o RX morreu e o
+nosso lado não tem a quem responder); fica para o próximo TX que espere ACK. A
+validação de bancada (flood UDP/HTTP com a página aberta, antes/depois) continua
+pendente — este ambiente não tem hardware.
 
 ### P3 — Orçamento de imagem no build (S)
 
