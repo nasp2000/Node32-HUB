@@ -23,8 +23,8 @@
            python-version: "3.12"
        - name: Install dependencies
          run: pip install -r tests/requirements.txt
-       - name: PSRAM guards
-         run: python -m pytest tests/test_psram_guards.py -v
+       - name: Python static tests (PSRAM guards + image budget)
+         run: python -m pytest tests/test_psram_guards.py tests/test_image_size_gate.py -v
 
    # ── Native C++ unit tests (modbus CRC, charset, string utils, etc.) ──
    native:

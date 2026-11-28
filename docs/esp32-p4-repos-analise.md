@@ -386,8 +386,9 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1 e P2 (2026-11-28)**; as restantes não.
-Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
+Nada disto está implementado — **excepto P1, P2 e P3 (2026-11-28)**; as restantes
+não. Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não
+prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -476,7 +477,7 @@ nosso lado não tem a quem responder); fica para o próximo TX que espere ACK. A
 validação de bancada (flood UDP/HTTP com a página aberta, antes/depois) continua
 pendente — este ambiente não tem hardware.
 
-### P3 — Orçamento de imagem no build (S)
+### P3 — Orçamento de imagem no build (S) — implementado (2026-11-28)
 
 O BMDS tem um `check_sizes` que falha o build quando o bootloader passa dos 24 KB
 (segundo o próprio `esp32p4.md`). Nós temos uma app de 3,46 MB numa partição de 5 MB
@@ -484,6 +485,21 @@ e nenhum gate. Proposta: um passo `pre`/`post` (ou extensão do
 `validate_version.py`/`rename_firmware.py`) que leia o `firmware.bin` do env e falhe
 acima de, por exemplo, 4,7 MiB (aviso a 4,5 MiB), imprimindo o valor num relatório
 por env. É barato, não toca em runtime e evita descobrir o problema num OTA.
+
+**Implementação.** `chatgpt/scripts/check_image_size.py`, registado como
+`post:scripts/check_image_size.py` nas três listas de `extra_scripts`
+(base, S3 Touch7 e P4). Lê o `firmware.bin` do env, o slot `app` de
+`partitions.csv` (o menor, 5 MiB) e imprime uma linha por env:
+
+```
+[image] OK esp32p4cam: 3.46 MiB / 4.70 MiB limit (69.2% slot 5.00 MiB) | warn > 4.50 | fail > 4.70
+```
+
+O limite efectivo é `min(4,7 MiB, slot)` e o aviso também é limitado ao slot, para
+uma partição mais pequena não ter um aviso acima do próprio tecto. Falha o build
+(`RuntimeError` no post action) acima do limite; aviso não falha. A política é pura
+(`evaluate`) e tem testes pytest em `tests/test_image_size_gate.py` (limites
+exclusivos 4,5/4,7, slot mais pequeno, slot entre os dois, `partitions.csv` real).
 
 ### P4 — Disciplina de PSRAM (M)
 
