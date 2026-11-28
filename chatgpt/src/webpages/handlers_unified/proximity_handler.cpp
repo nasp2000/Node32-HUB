@@ -885,10 +885,16 @@ void handleProximityShiftHistoryGet(HttpRequest& req, HttpResponse& res) {
 // ========== POST /api/proximity/test-email =====================================
 void handleProximityTestEmailPost(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    // Trigger a SHIFTDAY email: sends today's proximity CSV folder to shiftday_emails.
+    // Test of the automatic shift-end report: the recipients are the EMAILDAY
+    // extras (a legacy shiftday_emails value is still merged while it exists).
     ProximityShiftConfig sc = proximityGetShiftConfig();
-    if (sc.shiftday_emails[0] == '\0') {
-        res.sendJson(F("{\"ok\":false,\"msg\":\"No shiftday emails configured\"}"));
+    String dayExtras = configManager.getEmaildayExtraEmails();
+    if (sc.shiftday_emails[0] != '\0') {
+        if (dayExtras.length() == 0) dayExtras = String(sc.shiftday_emails);
+        else if (dayExtras.indexOf(sc.shiftday_emails) < 0) dayExtras += String(",") + String(sc.shiftday_emails);
+    }
+    if (dayExtras.length() == 0) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"No EMAILDAY recipients configured\"}"));
         return;
     }
     if (!isEmailConfiguredAndWifiConnected()) {
@@ -933,7 +939,7 @@ void handleProximityTestEmailPost(HttpRequest& req, HttpResponse& res) {
 
     extern bool startEmailDayAsync(const String&, const String&, const String&);
     extern String emailDayCmdExtra;
-    emailDayCmdExtra = "";
+    emailDayCmdExtra = dayExtras;
     String subject = L(activeLang->emailShiftDayTest) + String(F(" - ")) + dateSuf;
     // Same body format as the auto shift-end email, showing the running shift up to now.
     uint32_t pieces = 0;

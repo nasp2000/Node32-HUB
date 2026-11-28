@@ -32,12 +32,10 @@ static const char PROXIMITY_TABS_JS[] PROGMEM = R"JSTABS(
         var sLive = document.querySelector('[data-prox-tab="status"]');
         var sCfg  = document.querySelector('[data-prox-tab="config"]');
         var sSh   = document.querySelector('[data-prox-tab="shift"]');
-        var sCmd  = document.querySelector('[data-prox-tab="shiftday"]');
         var sOee  = document.querySelector('[data-prox-tab="oee"]');
         if (sLive) tabs.push({label:'Status', i18n:'proxTabStatus', section:sLive});
         if (sCfg)  tabs.push({label:'Config', i18n:'proxTabConfig', section:sCfg});
         if (sSh)   tabs.push({label:'Shifts', i18n:'proxTabShifts', section:sSh});
-        if (sCmd)  tabs.push({label:'Shiftday', i18n:'proxTabShiftday', section:sCmd});
         if (sOee)  tabs.push({label:'OEE', i18n:'proxTabOEE', section:sOee});
         if (tabs.length < 2) return;
 

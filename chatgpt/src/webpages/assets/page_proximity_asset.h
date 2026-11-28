@@ -182,25 +182,7 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
       <div id='stop-rows' style='margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center'></div>
     </div>
 
-    <!-- shift-day report recipients (automatic at shift end) -->
-  </div>
-  <div data-prox-tab='shiftday' style='margin-top:20px;border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a'>
-    <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='proxShiftdayTitle'>⌨️ Shift-day report emails</h2>
-    <div style='margin-bottom:12px;padding:8px 12px;background:#064e3b;border-left:4px solid #10b981;border-radius:4px;font-size:12px;color:#d1fae5' data-i18n='proxShiftdayHint'>
-      💡 The shift-day CSV is sent automatically at the end of each shift to the emails below — there is no command to type.
-    </div>
-    <div style='margin-top:16px'>
-      <label for='shiftday-emails' style='display:block;font-weight:bold;color:#60a5fa;margin-bottom:8px' data-i18n='proxShiftdayEmails'>📨 Destination Emails:</label>
-      <input type='text' id='shiftday-emails' placeholder='email1@example.com, email2@example.com'
-             style='width:100%;padding:8px;border:1px solid #3b82f6;border-radius:4px;font-size:13px;background:#0a1929;color:#e0e7ff;box-sizing:border-box'
-             data-i18n-title='proxTipShiftdayEmails' title='CSV report recipients (comma-sep.)'>
-      <div style='margin-top:6px;font-size:11px;color:#94a3b8;font-style:italic' data-i18n='proxShiftdayEmailsHint'>💡 Separate multiple emails with commas. These recipients are added to the global recipients configured in the Email section.</div>
-    </div>
-    <div style='margin-top:16px;text-align:center'>
-      <button class='btn' id='btn-test-email' style='padding:8px 20px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s' data-i18n='proxTestEmailBtn' title='Send a test shift-day report email now'>&#9993; Send Test Email</button>
-      <div id='test-email-result' style='margin-top:8px;font-size:12px;color:#94a3b8'></div>
-    </div>
-  </div>
+  
 
   <!-- OEE Configuration -->
   <div data-prox-tab='oee' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
@@ -492,8 +474,7 @@ function saveAll(){
   }
   var payload={
     channels:chs,
-    shift:{en:document.getElementById('shen').checked,ar:document.getElementById('shar').checked,nSlots:nSlots,slots:slots,stops:stops},
-    emails:(document.getElementById('shiftday-emails').value||'').trim()
+    shift:{en:document.getElementById('shen').checked,ar:document.getElementById('shar').checked,nSlots:nSlots,slots:slots,stops:stops}
   };
   if(_tcaAvailable){
     var map=[];
@@ -628,12 +609,6 @@ function renderPlannedStops(){
   cont.innerHTML=h;
 }
 
-function loadShiftdayEmails(){
-  fetch('/api/proximity/shiftday-emails', {cache:'no-store'})
-    .then(function(r){return r.json();})
-    .then(function(d){document.getElementById('shiftday-emails').value=d.emails||'';})
-    .catch(function(){});
-}
 
 // --- TCA9554 relay DO column ---
 // Silently injected when /api/do/status returns 200 (8DI8DO board).
@@ -848,7 +823,6 @@ function _initOeeTab() { loadOeeCfg(); loadOeeData(); }
 
 loadCfg();
 loadShiftCfg();
-loadShiftdayEmails();
 loadTca9554Relay();
 _initOeeTab();
 var _proxPollTimer=null;

@@ -5,6 +5,7 @@
 #include "commands.h"
 #include "CommandRegistry.h"
 #include "ConfigManager.h"
+#include "sensor_day_report.h"  // shift-end style sensor summary (EMAILDAY body)
 #include "languages/lang_active.h"
 #include "log.h"
 
@@ -607,8 +608,16 @@ static bool handleEmailDay(const String& cmdLine, const String& upperCmd) {
                 extern SensorConfigManager sensorConfigManager;
                 sensorConfigManager.getHistory().periodicFlushToSD(sensorConfigManager.getConfig());
                 if (!storageListFiles(String(_sl)).empty()) {
+                    // Same summary the old SENSORDAY carried (min/avg/max + ASCII
+                    // bars), built from the day CSV; fall back to the plain body.
+                    String sensorBody = body;
+                    String csvData = sensorConfigManager.getHistory().exportDayCSV(String(_sl), sensorConfigManager.getConfig());
+                    if (csvData.length() > 0) {
+                        std::string b = sensorDayBuildFromCsv(std::string(csvData.c_str()), std::string(_sl));
+                        if (!b.empty()) sensorBody = String(b.c_str());
+                    }
                     extern void emailDayQueueSource(const String&, const String&, const String&);
-                    emailDayQueueSource(String(_sl), subject, body);
+                    emailDayQueueSource(String(_sl), subject, sensorBody);
                 }
 #endif
                 sendVirtualMessage(String(F("EMAILDAY: iniciado em background")), COMMAND_RESPONSE);

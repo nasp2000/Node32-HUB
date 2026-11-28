@@ -3219,7 +3219,15 @@ static void _proxShiftTick(uint32_t nowMs) {    ProximityShiftConfig sc = proxim
         // Auto-email: send today's proximity CSV folder when shiftday_emails are configured.
         // Distinguish the guard failures so a missed 6h email is traceable in the
         // Serial + Web monitor logs (each skip path logs with bypassDedup=true).
-        if (sc.shiftday_emails[0] != '\0' && isEmailConfiguredAndWifiConnected() && storageIsAvailable()) {
+        // Recipients are the EMAILDAY extras now (the SHIFTDAY command and its
+        // own list were removed); a legacy shiftday_emails value is still merged
+        // once so an existing configuration keeps receiving the report.
+        String dayExtras = configManager.getEmaildayExtraEmails();
+        if (sc.shiftday_emails[0] != '\0') {
+            if (dayExtras.length() == 0) dayExtras = String(sc.shiftday_emails);
+            else if (dayExtras.indexOf(sc.shiftday_emails) < 0) dayExtras += String(",") + String(sc.shiftday_emails);
+        }
+        if (dayExtras.length() > 0 && isEmailConfiguredAndWifiConnected() && storageIsAvailable()) {
             time_t rawNow = time(nullptr);
             if (rawNow > 1000000000L) {
                 // Folder + subject use the pre-boundary context: at a
@@ -3263,7 +3271,7 @@ static void _proxShiftTick(uint32_t nowMs) {    ProximityShiftConfig sc = proxim
                     // T8: reuse the prebuilt shiftEndBody (identical inputs) — the
                     // email send itself is unchanged.
                     String body = shiftEndBody;
-                    emailDayCmdExtra = "";
+                    emailDayCmdExtra = dayExtras;
                     if (startEmailDayAsync(csvPath, subject, body)) {
                         sendVirtualMessage(String(F("Prox: shift-end email started -> ")) + String(dateSuf), INFO);
                     } else {
@@ -3274,8 +3282,8 @@ static void _proxShiftTick(uint32_t nowMs) {    ProximityShiftConfig sc = proxim
 #endif
             }
         } else {
-            if (sc.shiftday_emails[0] == '\0') {
-                sendVirtualMessage(F("Prox: shift-end email skipped, no shiftday emails configured"), INFO, false, true);
+            if (dayExtras.length() == 0) {
+                sendVirtualMessage(F("Prox: shift-end email skipped, no EMAILDAY recipients configured"), INFO, false, true);
             } else if (!isEmailConfiguredAndWifiConnected()) {
                 sendVirtualMessage(F("Prox: shift-end email skipped, email not configured or no network"), WARN, false, true);
             } else {
