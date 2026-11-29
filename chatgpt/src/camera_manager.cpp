@@ -49,6 +49,12 @@ static TaskHandle_t  s_initTaskHandle = nullptr;
 // P1: sensor XCLK the driver is actually running (MHz), 0 = not clocking / N/A.
 // The saved preference may differ between a POST and the next camera start.
 static uint8_t       s_activeXclkMhz = 0;
+// P2: DMA buffers the driver was opened with (0 = not initialised) and the
+// lifetime count of fb_get() calls that came back empty. A rising counter with
+// delivered fps below the requested rate is exactly the starvation the extra
+// buffers are meant to remove, so the status publishes both.
+static uint8_t       s_activeFbCount = 0;
+static volatile uint32_t s_fbNullCount = 0;
 
 // Init/stop serialisation. cameraBeginAsync() runs on the loop task
 // (boot auto-start) AND the HTTP task (page Start button) on different cores:
@@ -166,17 +172,16 @@ static framesize_t clampFrameSize(framesize_t fs) {
 }
 
 static uint8_t computeFbCount(framesize_t fs) {
-    if (!psramFound()) return 1;
-
+    // P2: the count is a memory trade, decided in one place (cameraFbCount in
+    // camera_resolution.h, native-tested): 4 at <= SVGA, 3 at XGA+ when PSRAM
+    // still has > 5 MB free, else 2, and 1 without PSRAM at all.
     // Spend PSRAM on DMA buffers to keep internal heap free and the
-    // GRAB_LATEST pipeline smooth (MJPEG2SD runs 4). Heaps stay roomy for
-    // WiFi/TLS/SMTP stacks, which is where the speed comes from.
-    uint32_t freePs = ESP.getFreePsram();
-    const uint32_t MB4 = 4UL * 1024UL * 1024UL;
-    const uint32_t MB6 = 6UL * 1024UL * 1024UL;
-    if ((int)fs >= (int)FRAMESIZE_XGA) return (freePs > MB4) ? 2 : 1;
-    if ((int)fs >= (int)FRAMESIZE_VGA) return 3;
-    return (freePs > MB6) ? 4 : 3;
+    // GRAB_LATEST pipeline smooth (the reference build runs 4). Heaps stay
+    // roomy for WiFi/TLS/SMTP stacks, which is where the speed comes from.
+    if (!psramFound()) return CAM_FB_COUNT_DRAM;
+    uint16_t w = 640, h = 480;
+    cameraSensorFrameSizeDims((uint8_t)fs, w, h);
+    return cameraFbCount((uint32_t)w * (uint32_t)h, 1, (uint32_t)ESP.getFreePsram());
 }
 
 static uint8_t recommendedMaxFps(framesize_t fs) {
@@ -564,6 +569,7 @@ bool cameraBegin() {
 
     s_ready = true;
     s_activeXclkMhz = xclkMhz;  // what the driver is really clocking (P1)
+    s_activeFbCount = hw.fb_count;  // buffers the driver really owns (P2)
     camLog("[CAM] Camera init OK");
     sensor_t* det = esp_camera_sensor_get();
     if (det) {
@@ -983,6 +989,11 @@ bool cameraStreamIsActive()   { return s_streamActive; }
 // camera is stopped, and always 0 on P4 — MIPI/UVC have their own clock).
 uint8_t cameraXclkActiveMhz() { return s_activeXclkMhz; }
 
+// P2: DMA buffers in flight (0 stopped / N/A on P4) and the lifetime count of
+// fb_get() calls that returned NULL (driver had no free buffer).
+uint8_t  cameraFbCountActive() { return s_activeFbCount; }
+uint32_t cameraFbNullCount()   { return s_fbNullCount; }
+
 // Heartbeat for the recorder's idle pump: millis() of the last frame the
 // staging pump handed to the MJPEG recorder (0 = never). cameraRecordTick()
 // only captures on its own when this is stale, so a running staging pump is
@@ -1120,6 +1131,7 @@ void cameraStop() {
     // way to actually park the capture engine between sessions.
     esp_camera_deinit();
     s_activeXclkMhz = 0;  // no clock running (P1): status must not claim a value
+    s_activeFbCount = 0;  // no buffers held (P2)
 #endif
     camLog("[CAM] Stopped");
 }
@@ -1324,7 +1336,9 @@ camera_fb_t* cameraCaptureFrame() {
     }
     return fb;
 #else
-    return esp_camera_fb_get();
+    camera_fb_t* fb = esp_camera_fb_get();
+    if (!fb) s_fbNullCount++;   // P2 diagnostics: driver had no free buffer
+    return fb;
 #endif
 }
 
@@ -1370,12 +1384,9 @@ bool cameraGrabFileFrame(uint8_t** outCopy, size_t* outLen, uint32_t timeoutMs) 
     // be freed under the next grab — so the copy-out allocation is required,
     // not churn. The win for the photo path is the capture slot in
     // cameraCaptureFrame() (no staging alloc of its own).
-    camera_fb_t* fb =
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
-        cameraCaptureFrame();
-#else
-        esp_camera_fb_get();
-#endif
+    // Same entry point as the pump: on S3 it is esp_camera_fb_get() + the
+    // fb_get-NULL counter (P2 diagnostics), on P4 it is the ESPVideo capture.
+    camera_fb_t* fb = cameraCaptureFrame();
     if (!fb) return false;
     uint8_t* copy = (uint8_t*)(psramFound() ? ps_malloc(fb->len) : malloc(fb->len));
     if (!copy) { esp_camera_fb_return(fb); return false; }

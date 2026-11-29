@@ -1,6 +1,7 @@
 #pragma once
 // camera_resolution.h — pure-C "WxH" resolution parsing + OV5647 MIPI mode
-// table + the sensor XCLK policy (P1: 10 / 16 / 20 MHz, default 10).
+// table + the sensor XCLK policy (P1: 10 / 16 / 20 MHz, default 10) and the
+// DMA frame-buffer count (P2).
 // Zero Arduino/ESP dependencies so native (doctest) tests can include
 // it directly; the P4 firmware uses the same table as camera_p4_backend.cpp.
 #include <stdint.h>
@@ -198,6 +199,38 @@ static inline uint8_t cameraXclkClampMhz(int mhz) {
 // Hz for camera_config_t.xclk_freq_hz (esp_camera takes an integer Hz value).
 static inline uint32_t cameraXclkHz(uint8_t mhz) {
     return (uint32_t)cameraXclkClampMhz((int)mhz) * 1000000UL;
+}
+
+// --- DMA frame buffers (P2, docs/esp32-cam-mjpeg2sd-analise.md §4) ----------
+// esp_camera keeps N decoded buffers in a queue; with CAMERA_GRAB_LATEST the
+// consumer always gets the newest one. One buffer means fb_get() *is* the
+// capture (it blocks until the sensor finishes a frame), so the pump loses its
+// slack and a slow encode/consumer shows up as missing frames. The reference
+// build runs 4 buffers; we ran 2-3 at ≥VGA and 1-2 at ≥XGA.
+//
+// The count is a memory trade, not a rate: each buffer is roughly one JPEG of
+// the sensor's geometry, so the XGA+ class only gets 3 when PSRAM has room.
+// `freePsram` is the value seen at init, BEFORE any buffer exists.
+//
+//   no PSRAM           -> 1  (DRAM only: one buffer, the safe minimum)
+//   <= SVGA (480 k px) -> 4
+//   >= XGA  (786 k px) -> 3 when free > 5 MB, else 2
+//
+// The gap between SVGA and XGA holds no sensor mode, so `> SVGA px` is the
+// exact boundary of the documented rule.
+#define CAM_FB_COUNT_DRAM       1
+#define CAM_FB_COUNT_SMALL      4
+#define CAM_FB_COUNT_LARGE      3
+#define CAM_FB_COUNT_LARGE_LOW  2
+#define CAM_FB_SMALL_MAX_PIXELS (800UL * 600UL)
+#define CAM_FB_PSRAM_MIN_LARGE  (5UL * 1024UL * 1024UL)
+
+static inline uint8_t cameraFbCount(uint32_t pixels, int psramAvailable,
+                                    uint32_t freePsram) {
+    if (!psramAvailable) return CAM_FB_COUNT_DRAM;
+    if (pixels <= CAM_FB_SMALL_MAX_PIXELS) return CAM_FB_COUNT_SMALL;
+    return (freePsram > CAM_FB_PSRAM_MIN_LARGE) ? CAM_FB_COUNT_LARGE
+                                                : CAM_FB_COUNT_LARGE_LOW;
 }
 
 #ifdef __cplusplus

@@ -137,6 +137,13 @@ void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
     // lets the page hide the control instead of showing a dead one.
     doc["xclk"] = (int)cameraGetConfig().xclk_mhz;
     doc["xclkActive"] = (int)cameraXclkActiveMhz();
+    // P2 (DMA frame buffers): how many buffers the driver owns and how many
+    // fb_get() calls came back empty. Together with streamFps they are the
+    // before/after proof for the 4-buffer change; psramFree shows the budget
+    // the XGA+ rule (3 only above 5 MB) is applied to.
+    doc["fbCount"] = (int)cameraFbCountActive();
+    doc["fbNull"] = cameraFbNullCount();
+    doc["psramFree"] = (uint32_t)ESP.getFreePsram();
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
     doc["xclkAvail"] = false;
 #else

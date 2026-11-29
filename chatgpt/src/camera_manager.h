@@ -113,6 +113,14 @@ uint16_t cameraStreamFps();
 // both (`xclk` = saved, `xclkActive` = this).
 uint8_t cameraXclkActiveMhz();
 
+// P2 (DMA frame buffers): buffers the driver was opened with (4 at <= SVGA,
+// 3/2 at XGA+, 1 without PSRAM; 0 while stopped or on P4) and the lifetime
+// count of fb_get() calls that returned NULL. `fbNull` rising while the
+// delivered fps sits below the requested one is the starvation the extra
+// buffers remove — the pair is what makes the change measurable.
+uint8_t  cameraFbCountActive();
+uint32_t cameraFbNullCount();
+
 // Monotonic MJPEG frames served in the current stream session (0 after stop).
 // Diagnostics: proves frames actually flow (curl: read twice, must increase).
 uint32_t cameraStreamFramesSentTotal();

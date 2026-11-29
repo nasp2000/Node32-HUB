@@ -248,6 +248,15 @@ commit.
 
 ### P2 — 4 framebuffers (3 em XGA+) com verificação de PSRAM · ~1 h · ganho médio
 
+**Estado: implementado na fonte (2026-11-29, item T44-P2).** `computeFbCount()`
+passou a delegar em `cameraFbCount()` (`camera_resolution.h`, pura e testada):
+sem PSRAM → 1; ≤ SVGA → 4; XGA+ → 3 só com PSRAM **> 5 MB** livres, senão 2
+(limite estrito). O status ganhou `fbCount` (buffers abertos), `fbNull`
+(`fb_get()==NULL` ao longo da vida) e `psramFree` — o par que torna a mudança
+mensurável. O antes/depois de fps só existe depois de uma OTA: o baseline de
+referência no .9 é **6,3 fps a VGA/q12/fps20** (P1), com `fbCount` a ler 2–3 no
+build antigo.
+
 - **Onde**: `computeFbCount` (`camera_manager.cpp:165`).
 - **Como**: ≤SVGA → 4; XGA+ → 3 se `ESP.getFreePsram() > 5 MB`, senão 2;
   manter 1 no modo DRAM.

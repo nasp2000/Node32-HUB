@@ -238,3 +238,36 @@ TEST_CASE("xclk: Hz conversion is exact MHz and never zero") {
     CHECK(cameraXclkHz(33) == 10000000UL);
     CHECK(cameraXclkHz(255) == 10000000UL);
 }
+
+// --- P2: DMA frame-buffer count (camera_resolution.h) -------------------
+TEST_CASE("fb count: 4 at or below SVGA, whatever PSRAM says") {
+    const uint32_t MB = 1024UL * 1024UL;
+    // The small class always gets the reference build's 4 buffers: the JPEGs
+    // are tiny, so even a 2 MB PSRAM board can afford them.
+    CHECK(cameraFbCount(640u * 480u, 1, 7u * MB) == 4);
+    CHECK(cameraFbCount(800u * 600u, 1, 3u * MB) == 4);   // SVGA = the boundary
+    CHECK(cameraFbCount(320u * 240u, 1, 6u * MB) == 4);
+    CHECK(cameraFbCount(96u * 96u, 1, 2u * MB) == 4);
+    // One pixel over the boundary is the large class, not the small one.
+    CHECK(cameraFbCount(CAM_FB_SMALL_MAX_PIXELS + 1u, 1, 7u * MB) == 3);
+}
+
+TEST_CASE("fb count: XGA+ gets 3 only above 5 MB free, else 2") {
+    const uint32_t MB = 1024UL * 1024UL;
+    CHECK(CAM_FB_PSRAM_MIN_LARGE == 5u * MB);
+    CHECK(cameraFbCount(1024u * 768u, 1, 5u * MB + 1u) == 3);   // just above
+    CHECK(cameraFbCount(1024u * 768u, 1, 5u * MB) == 2);        // exactly 5 MB = not enough
+    CHECK(cameraFbCount(1024u * 768u, 1, 4u * MB) == 2);
+    CHECK(cameraFbCount(1600u * 1200u, 1, 2u * MB) == 2);       // tight board
+    CHECK(cameraFbCount(1600u * 1200u, 1, 7u * MB) == 3);
+    CHECK(cameraFbCount(2592u * 1944u, 1, 7u * MB) == 3);       // 5MP with room
+    CHECK(cameraFbCount(2592u * 1944u, 1, 4u * MB) == 2);       // 5MP, no room
+}
+
+TEST_CASE("fb count: without PSRAM it is always 1 (DRAM buffer)") {
+    const uint32_t MB = 1024UL * 1024UL;
+    CHECK(cameraFbCount(640u * 480u, 0, 0) == 1);
+    CHECK(cameraFbCount(640u * 480u, 0, 8u * MB) == 1);   // freePsram ignored
+    CHECK(cameraFbCount(2592u * 1944u, 0, 8u * MB) == 1);
+    CHECK(CAM_FB_COUNT_DRAM == 1);
+}
