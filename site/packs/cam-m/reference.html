@@ -47,6 +47,36 @@
 
   <div class="product-body" id="main">
     <div>
+      <h2 id="hardware">Hardware and pinout</h2>
+      <p>A camera devkit wired for DVP: the pin names below are silkscreened on the board. Nothing else is required to start streaming.</p>
+      <div class="callout">
+        <p style="margin:0 0 8px"><b>What you need</b></p>
+        <ul style="margin:0">
+          <li>ESP32-S3 N16R8 devkit with the DVP camera connector</li>
+          <li>OV2640 (tested) — OV3660 and OV5640 use the same 24-pin ribbon</li>
+          <li>microSD card for recording</li>
+          <li>optional SSD1306 OLED on the I²C pins</li>
+        </ul>
+      </div>
+      <table class="opts">
+        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
+        <tr><td data-label="Signal">Camera XCLK</td><td data-label="GPIO"><code>15</code></td><td data-label="Connector or note">CAM_XCLK on the ribbon</td></tr>
+        <tr><td data-label="Signal">Camera SDA (SIOD)</td><td data-label="GPIO"><code>4</code></td><td data-label="Connector or note">CAM_SIOD</td></tr>
+        <tr><td data-label="Signal">Camera SCL (SIOC)</td><td data-label="GPIO"><code>5</code></td><td data-label="Connector or note">CAM_SIOC</td></tr>
+        <tr><td data-label="Signal">Camera D0</td><td data-label="GPIO"><code>11</code></td><td data-label="Connector or note">CAM_Y2, silkscreen label</td></tr>
+        <tr><td data-label="Signal">Camera D1</td><td data-label="GPIO"><code>9</code></td><td data-label="Connector or note">CAM_Y3</td></tr>
+        <tr><td data-label="Signal">Camera D2</td><td data-label="GPIO"><code>8</code></td><td data-label="Connector or note">CAM_Y4</td></tr>
+        <tr><td data-label="Signal">Camera D3</td><td data-label="GPIO"><code>10</code></td><td data-label="Connector or note">CAM_Y5</td></tr>
+        <tr><td data-label="Signal">Camera D4</td><td data-label="GPIO"><code>12</code></td><td data-label="Connector or note">CAM_Y6</td></tr>
+        <tr><td data-label="Signal">Camera D5</td><td data-label="GPIO"><code>18</code></td><td data-label="Connector or note">CAM_Y7</td></tr>
+        <tr><td data-label="Signal">Camera D6</td><td data-label="GPIO"><code>17</code></td><td data-label="Connector or note">CAM_Y8</td></tr>
+        <tr><td data-label="Signal">Camera D7</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">CAM_Y9</td></tr>
+        <tr><td data-label="Signal">Camera VSYNC</td><td data-label="GPIO"><code>6</code></td><td data-label="Connector or note">CAM_VSYNC</td></tr>
+        <tr><td data-label="Signal">Camera HREF</td><td data-label="GPIO"><code>7</code></td><td data-label="Connector or note">CAM_HREF</td></tr>
+        <tr><td data-label="Signal">Camera PCLK</td><td data-label="GPIO"><code>13</code></td><td data-label="Connector or note">CAM_PCLK</td></tr>
+        <tr><td data-label="Signal">Status LED</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">on-board WS2812, not a lamp output</td></tr>
+      </table>
+
       <h2 id="capture">1. Capture</h2>
       <p>Frame size, compression and exposure on the <b>Cam</b> tab.</p>
       <table class="opts">
@@ -113,6 +143,7 @@
       </div>
 
       <ul class="toc">
+        <li><a href="#hardware">Hardware and pinout</a></li>
         <li><a href="#capture">1. Capture</a></li>
         <li><a href="#picture">2. Picture</a></li>
         <li><a href="#recording">3. Recording</a></li>

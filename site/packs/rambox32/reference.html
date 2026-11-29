@@ -48,6 +48,30 @@
   <div class="product-body" id="main">
     <div>
 
+      <h2 id="hardware">Hardware and pinout</h2>
+      <p>One RS232 port and, optionally, a small OLED. The DB9 jumper is the only non-obvious part.</p>
+      <div class="callout">
+        <p style="margin:0 0 8px"><b>What you need</b></p>
+        <ul style="margin:0">
+          <li>ESP32-S3 N16R8 devkit</li>
+          <li>MAX3232 module (or SZFYD) for the ±12 V RS232 side</li>
+          <li>DB9 cable to the clock — pins 9 and 5 jumpered</li>
+          <li>optional SSD1306 OLED on I²C</li>
+        </ul>
+      </div>
+      <table class="opts">
+        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
+        <tr><td data-label="Signal">UART2 RX</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">to MAX3232 R1OUT</td></tr>
+        <tr><td data-label="Signal">UART2 TX</td><td data-label="GPIO"><code>17</code></td><td data-label="Connector or note">to MAX3232 T1IN</td></tr>
+        <tr><td data-label="Signal">RTS (SZFYD boards)</td><td data-label="GPIO"><code>18</code></td><td data-label="Connector or note">asserts DSR/DTR — only needed with the SZFYD module</td></tr>
+        <tr><td data-label="Signal">OLED SDA</td><td data-label="GPIO"><code>21</code></td><td data-label="Connector or note">I²C0</td></tr>
+        <tr><td data-label="Signal">OLED SCL</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">I²C0</td></tr>
+        <tr><td data-label="Signal">DB9 pin 2 (TX)</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">MAX3232 T1OUT</td></tr>
+        <tr><td data-label="Signal">DB9 pin 3 (RX)</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">MAX3232 R1IN</td></tr>
+        <tr><td data-label="Signal">DB9 pin 5 (GND)</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">MAX3232 GND</td></tr>
+        <tr><td data-label="Signal">DB9 pin 9</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">jumpered to pin 5, or the clock stays silent</td></tr>
+      </table>
+
       <h2 id="wiring">Wiring the DB9</h2>
       <div class="callout">
         <p>The Unikon clock only transmits while it sees that jumper: pin 9 is the signal it watches, and pin 5 is ground. Without it the bus stays silent and the page shows no data — this is the first thing to check when the clock does not answer.</p>
@@ -197,6 +221,7 @@
       </div>
 
       <ul class="toc">
+        <li><a href="#hardware">Hardware and pinout</a></li>
         <li><a href="#wiring">Wiring the DB9</a></li>
         <li><a href="#module">1. Which clock</a></li>
         <li><a href="#polling">2. Polling and profile</a></li>

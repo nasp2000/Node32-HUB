@@ -47,6 +47,31 @@
 
   <div class="product-body" id="main">
     <div>
+      <h2 id="hardware">Hardware and pinout</h2>
+      <p>Everything is on the Waveshare board: eight isolated inputs, eight relays behind an I²C expander, wired Ethernet.</p>
+      <div class="callout">
+        <p style="margin:0 0 8px"><b>What you need</b></p>
+        <ul style="margin:0">
+          <li>Waveshare ESP32-S3-POE-ETH-8DI-8DO</li>
+          <li>8 inductive proximity sensors (or dry contacts) on the isolated inputs</li>
+          <li>PoE injector or 24 V supply, per the board</li>
+          <li>microSD card for the CSV history</li>
+        </ul>
+      </div>
+      <table class="opts">
+        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
+        <tr><td data-label="Signal">Input CH0 … CH7</td><td data-label="GPIO"><code>4 · 5 · 6 · 7 · 8 · 9 · 10 · 11</code></td><td data-label="Connector or note">Waveshare DI terminals, isolated</td></tr>
+        <tr><td data-label="Signal">Relays DO1 … DO8</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">TCA9554 expander at 0x20 on I²C, not direct GPIO</td></tr>
+        <tr><td data-label="Signal">W5500 SPI MOSI</td><td data-label="GPIO"><code>13</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
+        <tr><td data-label="Signal">W5500 MISO</td><td data-label="GPIO"><code>14</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
+        <tr><td data-label="Signal">W5500 SCLK</td><td data-label="GPIO"><code>15</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
+        <tr><td data-label="Signal">W5500 CS</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
+        <tr><td data-label="Signal">W5500 RST</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
+        <tr><td data-label="Signal">W5500 INT</td><td data-label="GPIO"><code>12</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
+        <tr><td data-label="Signal">I²C SDA / SCL</td><td data-label="GPIO"><code>42 / 41</code></td><td data-label="Connector or note">RTC DS3231 (0x68) and TCA9554 (0x20)</td></tr>
+        <tr><td data-label="Signal">RS485 TX / RX (UART1)</td><td data-label="GPIO"><code>17 / 18</code></td><td data-label="Connector or note">Modbus header, auto-direction module</td></tr>
+      </table>
+
       <h2 id="channels">1. Channels</h2>
       <p>Each of the eight channels is configured independently on the <b>Config</b> tab.</p>
       <table class="opts">
@@ -104,6 +129,7 @@
       </div>
 
       <ul class="toc">
+        <li><a href="#hardware">Hardware and pinout</a></li>
         <li><a href="#channels">1. Channels</a></li>
         <li><a href="#oee">2. OEE</a></li>
         <li><a href="#tabs">3. The tabs</a></li>

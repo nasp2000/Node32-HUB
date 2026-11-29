@@ -79,13 +79,24 @@
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Field">Station</td><td data-label="Values">any saved station</td><td data-label="What it does">What plays.</td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-toggle"/></svg></td><td data-label="Field">Enabled</td><td data-label="Values">on · off</td><td data-label="What it does">Keeps the slot without deleting it.</td></tr>
       </table>
-      <h2 id="hardware">4. Hardware</h2>
+      <h2 id="hardware">Hardware and pinout</h2>
+      <p>An I²S DAC and a speaker; the pins below are the ones the firmware drives.</p>
+      <div class="callout">
+        <p style="margin:0 0 8px"><b>What you need</b></p>
+        <ul style="margin:0">
+          <li>ESP32-S3 N16R8 devkit</li>
+          <li>UDA1334A I²S DAC module</li>
+          <li>amplifier and speakers, or powered speakers</li>
+          <li>microSD card for the library (optional but recommended)</li>
+        </ul>
+      </div>
       <table class="opts">
-        <tr><th class="ico"></th><th>Item</th><th>Detail</th></tr>
-        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Item">Board</td><td data-label="Detail">ESP32-S3 N16R8 — PSRAM buffers the stream.</td></tr>
-        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-select"/></svg></td><td data-label="Item">Output</td><td data-label="Detail">I2S to a UDA1334A DAC, line out to an amplifier.</td></tr>
-        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Item">Storage</td><td data-label="Detail">microSD for the library and the playlists.</td></tr>
-        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-select"/></svg></td><td data-label="Item">Network</td><td data-label="Detail">Wi-Fi, or Ethernet on boards that have it.</td></tr>
+        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
+        <tr><td data-label="Signal">I²S BCLK</td><td data-label="GPIO"><code>41</code></td><td data-label="Connector or note">UDA1334A BCLK</td></tr>
+        <tr><td data-label="Signal">I²S LRCK (WSEL)</td><td data-label="GPIO"><code>42</code></td><td data-label="Connector or note">UDA1334A WSEL</td></tr>
+        <tr><td data-label="Signal">I²S DIN</td><td data-label="GPIO"><code>19</code></td><td data-label="Connector or note">UDA1334A DIN, ESP32 data out</td></tr>
+        <tr><td data-label="Signal">DAC power</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">3V3 and GND, keep the DAC ground next to the ESP32 ground</td></tr>
+        <tr><td data-label="Signal">OLED SDA / SCL</td><td data-label="GPIO"><code>21 / 48</code></td><td data-label="Connector or note">optional status display</td></tr>
       </table>
 
     </div>
@@ -101,6 +112,7 @@
       </div>
 
       <ul class="toc">
+        <li><a href="#hardware">Hardware and pinout</a></li>
         <li><a href="#transport">1. Transport</a></li>
         <li><a href="#sources">2. Where the audio comes from</a></li>
         <li><a href="#alarms">3. Alarms</a></li>
