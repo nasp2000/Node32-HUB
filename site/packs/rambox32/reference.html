@@ -50,15 +50,26 @@
 
       <h2 id="hardware">Hardware and pinout</h2>
       <p>One RS232 port and, optionally, a small OLED. The DB9 jumper is the only non-obvious part.</p>
-      <div class="callout">
-        <p style="margin:0 0 8px"><b>What you need</b></p>
-        <ul style="margin:0">
-          <li>ESP32-S3 N16R8 devkit</li>
-          <li>MAX3232 module (or SZFYD) for the ±12 V RS232 side</li>
-          <li>DB9 cable to the clock — pins 9 and 5 jumpered</li>
-          <li>optional SSD1306 OLED on I²C</li>
-        </ul>
-      </div>
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
+      <table class="opts">
+        <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
+        <tr><td data-label="Item">ESP32-S3 N16R8 devkit</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
+        <tr><td data-label="Item">MAX3232 module (or SZFYD)</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">converts the 3V3 UART to RS232 levels</td></tr>
+        <tr><td data-label="Item">DB9 female connector + cable to the clock</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">pins 2, 3, 5 used; 9 jumpered to 5</td></tr>
+        <tr><td data-label="Item">Jumper wire inside the DB9 shell</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">pin 9 to pin 5, or the clock never answers</td></tr>
+        <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash</td></tr>
+        <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display</td></tr>
+      </table>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Solder the jumper between pins 9 and 5 inside the DB9 shell and check continuity with a multimeter.</li>
+        <li>Wire GPIO16 to the MAX3232 R1OUT and GPIO17 to T1IN.</li>
+        <li>Wire T1OUT to DB9 pin 2, R1IN to pin 3, and GND to pin 5.</li>
+        <li>Power the devkit over USB, flash, then join <code>NODE32-HUB</code> and set Wi-Fi.</li>
+        <li>On the RAMBOX page pick the module, enable the clock and press <b>Poll now</b> to confirm the bus.</li>
+      </ol>
+
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">UART2 RX</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">to MAX3232 R1OUT</td></tr>

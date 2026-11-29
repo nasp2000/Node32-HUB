@@ -49,15 +49,25 @@
     <div>
       <h2 id="hardware">Hardware and pinout</h2>
       <p>Everything is on the Waveshare board: eight isolated inputs, eight relays behind an I²C expander, wired Ethernet.</p>
-      <div class="callout">
-        <p style="margin:0 0 8px"><b>What you need</b></p>
-        <ul style="margin:0">
-          <li>Waveshare ESP32-S3-POE-ETH-8DI-8DO</li>
-          <li>8 inductive proximity sensors (or dry contacts) on the isolated inputs</li>
-          <li>PoE injector or 24 V supply, per the board</li>
-          <li>microSD card for the CSV history</li>
-        </ul>
-      </div>
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
+      <table class="opts">
+        <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
+        <tr><td data-label="Item">Waveshare ESP32-S3-POE-ETH-8DI-8DO</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
+        <tr><td data-label="Item">Inductive proximity sensors or dry contacts</td><td data-label="Qty" style="white-space:nowrap">1–8</td><td data-label="Notes">one per machine; the inputs are isolated</td></tr>
+        <tr><td data-label="Item">PoE injector or 24 V supply</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">as the board requires</td></tr>
+        <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">CSV history</td></tr>
+        <tr><td data-label="Item">Ethernet cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board is wired by default</td></tr>
+      </table>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Mount the board in the cabinet and connect the Ethernet cable (PoE) or the supply.</li>
+        <li>Wire each sensor to an isolated input: CH0 to CH7 are GPIO 4, 5, 6, 7, 8, 9, 10, 11.</li>
+        <li>Wire the relays from the board's DO terminals — they sit behind the TCA9554 expander, not on GPIO.</li>
+        <li>Insert the microSD card, open the board's address and log in as <code>root</code> / <code>root</code>.</li>
+        <li>Set the channel mode, the multiplier/divider for your part, then the shift window and targets.</li>
+      </ol>
+
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Input CH0 … CH7</td><td data-label="GPIO"><code>4 · 5 · 6 · 7 · 8 · 9 · 10 · 11</code></td><td data-label="Connector or note">Waveshare DI terminals, isolated</td></tr>

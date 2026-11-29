@@ -76,15 +76,25 @@
       </table>
       <h2 id="hardware">Hardware and pinout</h2>
       <p>There is nothing to wire on the GPIO side: the controller is reached through the board's USB host port. The pins below are the storage and expansion buses.</p>
-      <div class="callout">
-        <p style="margin:0 0 8px"><b>What you need</b></p>
-        <ul style="margin:0">
-          <li>ESP32-P4 Module DEV-KIT (its C6 provides Wi-Fi)</li>
-          <li>USB-A port on the kit (CH334F hub) and a USB cable to the controller</li>
-          <li>GRBL controller with a CH340 bridge (tested)</li>
-          <li>microSD card for the file library</li>
-        </ul>
-      </div>
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
+      <table class="opts">
+        <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
+        <tr><td data-label="Item">ESP32-P4 Module DEV-KIT</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for; its C6 provides Wi-Fi</td></tr>
+        <tr><td data-label="Item">USB cable from the kit's Type-A host port to the controller</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">USB-A to USB-B, or the controller's own cable</td></tr>
+        <tr><td data-label="Item">GRBL controller with a CH340 bridge</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested with CH340</td></tr>
+        <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">file library; PSRAM is the fallback</td></tr>
+        <tr><td data-label="Item">USB-C cable for the P4 itself</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">flashing and power</td></tr>
+      </table>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Insert the microSD card in the P4 kit.</li>
+        <li>Connect the controller to the Type-A host port — not to the USB-C programming port.</li>
+        <li>Flash the P4 over USB-C, then join <code>NODE32-HUB</code> and set Wi-Fi.</li>
+        <li>Open <code>/grbl-controller</code> and check the USB-CDC panel shows the controller.</li>
+        <li>Upload a file, jog to the origin and run a dry job with the spindle off.</li>
+      </ol>
+
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">USB-CDC over the Type-A host port, CH340/CH341</td></tr>

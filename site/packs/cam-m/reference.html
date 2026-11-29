@@ -49,15 +49,26 @@
     <div>
       <h2 id="hardware">Hardware and pinout</h2>
       <p>A camera devkit wired for DVP: the pin names below are silkscreened on the board. Nothing else is required to start streaming.</p>
-      <div class="callout">
-        <p style="margin:0 0 8px"><b>What you need</b></p>
-        <ul style="margin:0">
-          <li>ESP32-S3 N16R8 devkit with the DVP camera connector</li>
-          <li>OV2640 (tested) — OV3660 and OV5640 use the same 24-pin ribbon</li>
-          <li>microSD card for recording</li>
-          <li>optional SSD1306 OLED on the I²C pins</li>
-        </ul>
-      </div>
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
+      <table class="opts">
+        <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
+        <tr><td data-label="Item">ESP32-S3 N16R8 devkit with the DVP camera connector</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
+        <tr><td data-label="Item">OV2640 camera module (24-pin ribbon)</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested; OV3660 and OV5640 use the same ribbon</td></tr>
+        <tr><td data-label="Item">microSD card, 8 GB or more</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">video and photos; class 10 or better</td></tr>
+        <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash; a charge-only cable will not work</td></tr>
+        <tr><td data-label="Item">5 V supply</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the devkit's USB is enough on the bench</td></tr>
+        <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display</td></tr>
+      </table>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Seat the camera ribbon in the devkit connector, contacts facing the board, and close the latch.</li>
+        <li>Insert the microSD card.</li>
+        <li>Connect the OLED to 3V3, GND, SDA 21 and SCL 48 — only if you are using one.</li>
+        <li>Power over USB and flash; the board raises <code>NODE32-HUB</code> and you configure it at <code>192.168.4.1</code>.</li>
+        <li>Open the camera page and confirm the live view before setting motion or recording.</li>
+      </ol>
+
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Camera XCLK</td><td data-label="GPIO"><code>15</code></td><td data-label="Connector or note">CAM_XCLK on the ribbon</td></tr>
