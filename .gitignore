@@ -38,6 +38,7 @@ artifacts/
 Docs/
 docs/
 agente/docs/
+agents/docs/
 Others/
 chatgpt.code-workspace
 flash_fix.bat
