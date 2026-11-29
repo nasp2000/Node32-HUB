@@ -107,6 +107,12 @@ void cameraStreamFrameSent();
 // Returns frames sent in the last second (rolling), 0 if no stream.
 uint16_t cameraStreamFps();
 
+// P1: sensor XCLK (MHz) the driver is actually clocking right now — 0 while the
+// camera is stopped and always 0 on P4 (MIPI/UVC carry their own clock). The
+// saved preference can differ until the next camera start; the API reports
+// both (`xclk` = saved, `xclkActive` = this).
+uint8_t cameraXclkActiveMhz();
+
 // Monotonic MJPEG frames served in the current stream session (0 after stop).
 // Diagnostics: proves frames actually flow (curl: read twice, must increase).
 uint32_t cameraStreamFramesSentTotal();

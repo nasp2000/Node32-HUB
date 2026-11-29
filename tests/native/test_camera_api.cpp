@@ -106,6 +106,7 @@ struct ApiCfg {
     bool mot_lamp_auto = false;
     int mot_roi_x = 0, mot_roi_y = 0, mot_roi_w = 0, mot_roi_h = 0;
     int lamp = 0;
+    int xclk = 10;   // P1: sensor XCLK MHz (10 default / 16 / 20)
     int source = 0;  // 0=native, 1=USB UVC (P4 only, ignored on S3)
 };
 
@@ -154,6 +155,14 @@ static bool applyConfigPostImpl(const std::function<std::string(const std::strin
     if (!val("motion_roi_w").empty()) { c.mot_roi_w = clampI(atoi(val("motion_roi_w").c_str()), 0, 40); changed = true; }
     if (!val("motion_roi_h").empty()) { c.mot_roi_h = clampI(atoi(val("motion_roi_h").c_str()), 0, 30); changed = true; }
     if (!val("lamp").empty())           { c.lamp = clampI(atoi(val("lamp").c_str()), 0, 15); changed = true; }
+    // P1: sensor XCLK mirrors cameraXclkClampMhz — only 16/20 survive, every
+    // other value (0 = auto included) resolves to the 10 MHz default rather
+    // than reaching the driver as a random clock.
+    if (!val("xclk").empty()) {
+        int v = atoi(val("xclk").c_str());
+        c.xclk = (v == 16 || v == 20) ? v : 10;
+        changed = true;
+    }
     if (!val("source").empty())         { c.source = clampI(atoi(val("source").c_str()), 0, 1); changed = true; }
     return changed;
 }
@@ -382,4 +391,38 @@ TEST_CASE("motion_action: json nested object maps alongside other motion fields"
     CHECK(c.mot_sens == 60);
     CHECK(c.mot_action == 1);
     CHECK(c.mot_stop == 10);            // untouched default
+}
+
+// --- P1: sensor XCLK (10 default / 16 / 20, everything else -> 10) ------
+TEST_CASE("xclk: form + json carry 10/16/20 and clamp the rest to the default") {
+    ApiCfg c;
+    // Unset body leaves the stored preference alone.
+    CHECK(applyConfigPost("quality=20", c) == true);
+    CHECK(c.xclk == 10);
+    // Documented steps round-trip through both body encodings.
+    CHECK(applyConfigPost("xclk=20", c) == true);
+    CHECK(c.xclk == 20);
+    CHECK(applyConfigPostJson("{\"xclk\":16}", c) == true);
+    CHECK(c.xclk == 16);
+    CHECK(applyConfigPost("xclk=10", c) == true);
+    CHECK(c.xclk == 10);
+}
+
+TEST_CASE("xclk: out-of-range and zero never wrap (0 = auto -> 10)") {
+    ApiCfg c;
+    CHECK(applyConfigPost("xclk=0", c) == true);
+    CHECK(c.xclk == 10);          // "auto": we do not silently jump to 20
+    CHECK(applyConfigPost("xclk=8", c) == true);
+    CHECK(c.xclk == 10);
+    CHECK(applyConfigPost("xclk=21", c) == true);
+    CHECK(c.xclk == 10);
+    CHECK(applyConfigPost("xclk=255", c) == true);
+    CHECK(c.xclk == 10);          // no uint8 wrap to a valid step
+    CHECK(applyConfigPost("xclk=-4", c) == true);
+    CHECK(c.xclk == 10);
+    // A bad value still counts as a change (so apply/persist runs) but the
+    // stored value is the safe one.
+    ApiCfg d;
+    CHECK(applyConfigPost("xclk=abc", d) == true);
+    CHECK(d.xclk == 10);
 }

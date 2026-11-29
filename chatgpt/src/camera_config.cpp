@@ -20,11 +20,12 @@ bool cameraConfigLoad(CameraConfig& cfg) {
     File f = LittleFS.open(CAM_CFG_PATH, "r");
     if (!f) return false;
 
-    // PSRAM doc sized for the full schema: 22 top-level keys + 14-key
-    // "motion" object. ArduinoJson v6 needs ~16 B/pair + key strings
-    // (~950 B total); the old 896 B overflowed silently once lamp/auto_mode/
-    // cooldown/lamp_auto/total_events were added — save wrote truncated JSON,
-    // load failed parse, every boot fell back to defaults (CAM-39).
+    // PSRAM doc sized for the full schema: the page's 34 keys + the 13-key
+    // "motion" object (P1 added xclk_mhz). ArduinoJson v6 needs ~16 B/pair
+    // (~800 B total plus the copied label string); the old 896 B overflowed
+    // silently once lamp/auto_mode/cooldown/lamp_auto/total_events were added —
+    // save wrote truncated JSON, load failed parse, every boot fell back to
+    // defaults (CAM-39).
     SpiRamJsonDocument doc(1536);
     DeserializationError err = deserializeJson(doc, f);
     f.close();
@@ -54,6 +55,9 @@ bool cameraConfigLoad(CameraConfig& cfg) {
     cfg.timelapse_secs = doc["timelapse_secs"] | cfg.timelapse_secs;
     cfg.auto_mode      = doc["auto_mode"]      | cfg.auto_mode;
     cfg.lamp           = doc["lamp"]           | cfg.lamp;
+    // P1: the sensor clock is a closed set (10/16/20); a stale or crafted value
+    // resolves to the default instead of clocking the sensor at an odd rate.
+    cfg.xclk_mhz       = cameraXclkClampMhz((int)(doc["xclk_mhz"] | (int)cfg.xclk_mhz));
     cfg.source         = doc["source"]         | cfg.source;
     cfg.p4_res_w       = doc["p4_res_w"]       | cfg.p4_res_w;
     cfg.p4_res_h       = doc["p4_res_h"]       | cfg.p4_res_h;
@@ -116,6 +120,7 @@ bool cameraConfigSave(const CameraConfig& cfg) {
     doc["timelapse_secs"] = cfg.timelapse_secs;
     doc["auto_mode"]      = cfg.auto_mode;
     doc["lamp"]           = cfg.lamp;
+    doc["xclk_mhz"]       = cfg.xclk_mhz;
     doc["source"]         = cfg.source;
     doc["p4_res_w"]       = cfg.p4_res_w;
     doc["p4_res_h"]       = cfg.p4_res_h;

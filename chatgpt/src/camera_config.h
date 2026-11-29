@@ -13,6 +13,7 @@
 #include "esp_camera.h"  // S3: framework framesize_t (sensor_map adds nothing here)
 #endif
 #include "camera_motion.h"  // MotionConfig
+#include "camera_resolution.h"  // CAM_XCLK_* (sensor clock policy, pure)
 
 #define CAM_CFG_PATH      "/config/camera.json"
 #define CAM_CFG_TMP_PATH  "/config/camera.json.tmp"
@@ -48,6 +49,12 @@ struct CameraConfig {
     // 0=off, 1=photo (snapshot-ready), 2=video (dashcam), 3=motion, 4=timelapse
     uint8_t     auto_mode;
     uint8_t     lamp;            // Onboard lamp brightness 0–15 (0=off; no-op when CAM_PIN_LAMP<0)
+    // P1: sensor XCLK in MHz — 10 (default), 16 or 20; anything else resolves
+    // to the default (cameraXclkClampMhz). It changes the DVP pixel clock, so
+    // it only takes effect on the NEXT camera start (esp_camera_init builds the
+    // timing); /api/camera/status reports the live value in `xclkActive`.
+    // Ignored on P4 (MIPI/UVC carry their own clock; status says xclkAvail=false).
+    uint8_t     xclk_mhz;
     uint8_t     source;          // Capture source: 0=native (DVP/S3, CSI/P4), 1=USB UVC (P4 only, ignored on S3)
     uint16_t    p4_res_w;        // P4 MIPI override width (0=auto: framesize dims, lenient)
     uint16_t    p4_res_h;        // P4 MIPI override height (0=auto)
@@ -93,6 +100,7 @@ inline CameraConfig cameraConfigDefaults() {
     c.motion         = motionConfigDefaults();
     c.auto_mode      = 0;
     c.lamp           = 0;
+    c.xclk_mhz       = CAM_XCLK_DEFAULT_MHZ;
     c.source         = 0;
     c.p4_res_w       = 0;
     c.p4_res_h       = 0;

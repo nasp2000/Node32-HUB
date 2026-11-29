@@ -1,6 +1,7 @@
 #pragma once
 // camera_resolution.h — pure-C "WxH" resolution parsing + OV5647 MIPI mode
-// table. Zero Arduino/ESP dependencies so native (doctest) tests can include
+// table + the sensor XCLK policy (P1: 10 / 16 / 20 MHz, default 10).
+// Zero Arduino/ESP dependencies so native (doctest) tests can include
 // it directly; the P4 firmware uses the same table as camera_p4_backend.cpp.
 #include <stdint.h>
 
@@ -168,6 +169,35 @@ static inline int cameraResolveP4OutputDims(uint16_t override_w, uint16_t overri
     *out_w = 800;
     *out_h = 800;
     return 0;
+}
+
+// --- Sensor XCLK (P1, docs/esp32-cam-mjpeg2sd-analise.md §4) ----------------
+// XCLK is the DVP pixel clock the S3 sensor is fed; it bounds the frame rate
+// for a given framesize. The reference build runs it at 20 MHz (README, OV2640
+// a 20 MHz: VGA 20 fps) while this board has run 10 MHz since CAM-40 and
+// measured VGA ~13 at the same size — the missing factor ~1.5-2.
+//
+// 10 MHz stays the DEFAULT: the value is opt-in and must be proven on a real
+// board first (a silent dual-core freeze was correlated with 20 MHz while
+// Wi-Fi STA runs, which is why the clock was pinned in the first place).
+//
+// Only the documented steps are accepted; everything else — 0 = "auto", a stale
+// value from a newer build, a crafted POST — resolves to the default instead of
+// clocking the sensor at some odd rate. 16 MHz is the middle step: it still
+// divides 80 MHz exactly (80/5) and is the first thing to try on a board that
+// shows instability at 20.
+#define CAM_XCLK_MIN_MHZ     10
+#define CAM_XCLK_MAX_MHZ     20
+#define CAM_XCLK_DEFAULT_MHZ 10
+
+static inline uint8_t cameraXclkClampMhz(int mhz) {
+    if (mhz == 16 || mhz == 20) return (uint8_t)mhz;
+    return CAM_XCLK_DEFAULT_MHZ;   // covers 10, 0 and every invalid value
+}
+
+// Hz for camera_config_t.xclk_freq_hz (esp_camera takes an integer Hz value).
+static inline uint32_t cameraXclkHz(uint8_t mhz) {
+    return (uint32_t)cameraXclkClampMhz((int)mhz) * 1000000UL;
 }
 
 #ifdef __cplusplus

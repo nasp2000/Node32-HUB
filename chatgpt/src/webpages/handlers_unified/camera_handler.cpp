@@ -130,6 +130,18 @@ void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
     }
 #endif
     doc["maxFrameSize"] = cameraDetectedMaxFrameSize();
+    // P1 (sensor XCLK): `xclk` is the saved preference, `xclkActive` what the
+    // driver is really clocking — they differ only between a POST and the next
+    // camera start (the DVP timing is built inside esp_camera_init). On P4 both
+    // are meaningless (MIPI/UVC carry their own clock) and `xclkAvail=false`
+    // lets the page hide the control instead of showing a dead one.
+    doc["xclk"] = (int)cameraGetConfig().xclk_mhz;
+    doc["xclkActive"] = (int)cameraXclkActiveMhz();
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
+    doc["xclkAvail"] = false;
+#else
+    doc["xclkAvail"] = true;
+#endif
     doc["streamFps"] = cameraStreamFps();
     doc["streamFrames"] = cameraStreamFramesSentTotal();
 #if ENABLE_SDCARD==1
@@ -286,6 +298,14 @@ void handleCameraConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["auto_mode"]      = cfg.auto_mode;
     doc["lamp"]           = cfg.lamp;
     doc["lampAvail"]      = cameraLampAvailable();
+    // P1: sensor clock preference + where it applies (P4: nowhere).
+    doc["xclk"]           = cfg.xclk_mhz;
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
+    doc["xclkAvail"]      = false;
+#else
+    doc["xclkAvail"]      = true;
+    doc["xclkActive"]     = cameraXclkActiveMhz();
+#endif
     doc["source"]         = cfg.source;
     // Fase 1 (Tarefa 5, CAM_P4 only): codec select + bitrate; h264Avail tells
     // the Rec tab whether the Codec block applies (P4 MIPI + HW encoder).
@@ -409,6 +429,11 @@ void handleCameraConfigPost(HttpRequest& req, HttpResponse& res) {
     if (val("timelapse_secs").length()) { cfg.timelapse_secs = (uint16_t)clampI(intval("timelapse_secs", cfg.timelapse_secs), 0, 3600); changed = true; }
     if (val("auto_mode").length())      { cfg.auto_mode = (uint8_t)clampI(intval("auto_mode", cfg.auto_mode), 0, 4); changed = true; }
     if (val("lamp").length())           { cfg.lamp = (uint8_t)clampI(intval("lamp", cfg.lamp), 0, 15); changed = true; }
+    // P1: sensor XCLK — only the proven steps (10/16/20) are accepted; every
+    // other value resolves to the safe default instead of clocking the sensor
+    // at an unknown rate. Applies on the next camera start (see
+    // cameraApplyConfig) and is a persisted no-op on P4.
+    if (val("xclk").length())           { cfg.xclk_mhz = cameraXclkClampMhz(intval("xclk", cfg.xclk_mhz)); changed = true; }
     if (val("source").length())         { cfg.source = (uint8_t)clampI(intval("source", cfg.source), 0, 1); changed = true; }
     // Fase 1 (Tarefa 5): codec select (MJPEG default; H.264 opt-in, P4-only)
     // + bitrate 1000–8000 kbps. Off-P4 any H.264 ask folds to MJPEG.

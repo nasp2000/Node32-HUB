@@ -224,6 +224,15 @@ Ordenadas por ganho/esforço. Cada uma diz o que mexer, o risco e como provar.
 
 ### P1 — XCLK configurável (10 / 16 / 20 MHz), default medido · ~1 h · ganho maior
 
+**Estado: implementado na fonte (2026-11-29, commit do item T44-P1).** É
+API-only de propósito: `POST /api/camera/config xclk=16|20` persiste e o valor
+entra no próximo Start (`/api/camera/status` → `xclk`/`xclkActive`/`xclkAvail`);
+o controlo na página vai no mesmo item que a primeira OTA, porque mexer no
+layout obriga a refrescar `PAGES/desktop/camera.png` e essa imagem só se captura
+de um build a correr na board. O default continua **10 MHz** até haver soak —
+o freeze S3 é o risco e a decisão de subir o default exige medição, não um
+commit.
+
 - **Onde**: `camera_config.h` (campo `xclk_mhz`), `camera_manager.cpp:441`,
   `/api/camera/config`, `PAGES/camera.md`, `PINOUT.html` não muda (não é GPIO).
 - **Como**: `hw.xclk_freq_hz = clamp(cfg.xclk_mhz, 10, 20) * 1e6`; default 10 até

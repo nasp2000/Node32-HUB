@@ -207,3 +207,34 @@ TEST_CASE("P4 preset targets resolve to exact output dims") {
     CHECK(cameraResolveP4OutputDims(800, 640, 800, 800, &w, &h) == 1);
     CHECK(w == 800); CHECK(h == 640);     // vga/fast/eco
 }
+
+// --- P1: sensor XCLK policy (camera_resolution.h) ----------------------
+TEST_CASE("xclk: documented steps pass, every other value falls back to 10") {
+    // The three proven steps go through unchanged.
+    CHECK(cameraXclkClampMhz(10) == 10);
+    CHECK(cameraXclkClampMhz(16) == 16);
+    CHECK(cameraXclkClampMhz(20) == 20);
+    // 0 is the "auto"/unset value the API may see; anything outside the set
+    // (a stale build, a crafted POST, a wrapped byte) resolves to the default
+    // instead of clocking the sensor at an unknown rate.
+    CHECK(cameraXclkClampMhz(0) == CAM_XCLK_DEFAULT_MHZ);
+    CHECK(cameraXclkClampMhz(8) == CAM_XCLK_DEFAULT_MHZ);
+    CHECK(cameraXclkClampMhz(21) == CAM_XCLK_DEFAULT_MHZ);
+    CHECK(cameraXclkClampMhz(255) == CAM_XCLK_DEFAULT_MHZ);
+    CHECK(cameraXclkClampMhz(-1) == CAM_XCLK_DEFAULT_MHZ);
+    // The default itself must be the safe (10 MHz) end, never the risky one.
+    CHECK(CAM_XCLK_DEFAULT_MHZ == 10);
+    CHECK(CAM_XCLK_MIN_MHZ <= CAM_XCLK_DEFAULT_MHZ);
+    CHECK(CAM_XCLK_DEFAULT_MHZ <= CAM_XCLK_MAX_MHZ);
+}
+
+TEST_CASE("xclk: Hz conversion is exact MHz and never zero") {
+    CHECK(cameraXclkHz(10) == 10000000UL);
+    CHECK(cameraXclkHz(16) == 16000000UL);
+    CHECK(cameraXclkHz(20) == 20000000UL);
+    // Same fallback as the clamp — an invalid preference must not reach the
+    // driver as 0 Hz (esp_camera would refuse the init).
+    CHECK(cameraXclkHz(0) == 10000000UL);
+    CHECK(cameraXclkHz(33) == 10000000UL);
+    CHECK(cameraXclkHz(255) == 10000000UL);
+}

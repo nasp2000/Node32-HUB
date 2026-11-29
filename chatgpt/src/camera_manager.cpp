@@ -46,6 +46,9 @@ static CameraConfig s_config       = {};
 static bool         s_configLoaded = false;
 static volatile bool s_initInProgress = false;
 static TaskHandle_t  s_initTaskHandle = nullptr;
+// P1: sensor XCLK the driver is actually running (MHz), 0 = not clocking / N/A.
+// The saved preference may differ between a POST and the next camera start.
+static uint8_t       s_activeXclkMhz = 0;
 
 // Init/stop serialisation. cameraBeginAsync() runs on the loop task
 // (boot auto-start) AND the HTTP task (page Start button) on different cores:
@@ -435,10 +438,15 @@ bool cameraBegin() {
     hw.pin_sccb_scl = CAM_PIN_SIOC;
     hw.pin_pwdn     = CAM_PIN_PWDN;
     hw.pin_reset    = CAM_PIN_RESET;
-    // S3 freeze workaround: 10 MHz XCLK halves the LCD_CAM/GDMA burst rate
-    // into PSRAM (silent dual-core freeze correlated with camera DMA activity
-    // while Wi-Fi STA runs; 80 MHz / 10 MHz is an integer divisor).
-    hw.xclk_freq_hz = 10000000;
+    // Sensor XCLK (P1): a persisted choice of 10 (default) / 16 / 20 MHz.
+    // 10 MHz stays the default because the silent dual-core freeze that pinned
+    // this value was correlated with 20 MHz + Wi-Fi STA (CAM-40); the clamp and
+    // the Hz conversion live in camera_resolution.h so the API, the driver and
+    // the native test share one policy. This is the only place the driver is
+    // told the clock — changing it live is not possible (the DVP timing is
+    // built inside esp_camera_init), hence "next camera start".
+    const uint8_t xclkMhz = cameraXclkClampMhz((int)s_config.xclk_mhz);
+    hw.xclk_freq_hz = cameraXclkHz(xclkMhz);
     framesize_t requestedFs = clampFrameSize(s_config.framesize);
 
     // Low-PSRAM safe mode: cap resolution and FPS to keep camera init stable.
@@ -555,6 +563,7 @@ bool cameraBegin() {
     s_streamCacheValid = false;
 
     s_ready = true;
+    s_activeXclkMhz = xclkMhz;  // what the driver is really clocking (P1)
     camLog("[CAM] Camera init OK");
     sensor_t* det = esp_camera_sensor_get();
     if (det) {
@@ -563,8 +572,9 @@ bool cameraBegin() {
                  (int)det->id.PID, cameraGetDetectedModel(), cameraDetectedMaxFrameSize());
         camLog(spid);
     }
-    char diag[80];
-    snprintf(diag, sizeof(diag), "[CAM] heap=%uKB psram=%uKB", ESP.getFreeHeap() / 1024, ESP.getFreePsram() / 1024);
+    char diag[96];
+    snprintf(diag, sizeof(diag), "[CAM] heap=%uKB psram=%uKB xclk=%uMHz",
+             ESP.getFreeHeap() / 1024, ESP.getFreePsram() / 1024, (unsigned)xclkMhz);
     camLog(diag);
     // Initialise motion detector with config loaded above.
     cameraMotionBegin(s_config.motion);
@@ -969,6 +979,10 @@ void cameraLoop() {
 bool cameraIsReady()          { return s_ready; }
 bool cameraStreamIsActive()   { return s_streamActive; }
 
+// P1: MHz the esp_camera driver is really clocking the sensor at (0 when the
+// camera is stopped, and always 0 on P4 — MIPI/UVC have their own clock).
+uint8_t cameraXclkActiveMhz() { return s_activeXclkMhz; }
+
 // Heartbeat for the recorder's idle pump: millis() of the last frame the
 // staging pump handed to the MJPEG recorder (0 = never). cameraRecordTick()
 // only captures on its own when this is stale, so a running staging pump is
@@ -1105,6 +1119,7 @@ void cameraStop() {
     // correlated trigger for the silent dual-core freeze; deinit is the only
     // way to actually park the capture engine between sessions.
     esp_camera_deinit();
+    s_activeXclkMhz = 0;  // no clock running (P1): status must not claim a value
 #endif
     camLog("[CAM] Stopped");
 }
@@ -1171,6 +1186,15 @@ bool cameraApplyConfig(const CameraConfig& cfg) {
 #endif
     // Lamp applies live (no sensor reinit needed).
     cameraLampApply(s_config.lamp);
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    // P1: the sensor clock is built into esp_camera_init(), so a live change
+    // cannot reach the running driver. Persist it and say so — silently
+    // ignoring it is what makes a bench read the wrong number.
+    if (s_ready && s_activeXclkMhz &&
+        cameraXclkClampMhz((int)s_config.xclk_mhz) != s_activeXclkMhz) {
+        camLog("[CAM] XCLK change takes effect on the next camera start");
+    }
+#endif
     // Re-arm the continuous mode if auto_mode was (re)selected while live.
     if (s_config.auto_mode != 0) cameraArmAutoMode();
     return true;
