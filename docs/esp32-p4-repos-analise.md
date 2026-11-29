@@ -386,8 +386,9 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1–P8 (2026-11-29)**; as restantes não.
-Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
+Nada disto está implementado — **excepto P1–P8 (2026-11-29) e P9 avaliado
+(não aplicável por agora)**; as restantes não. Ordem = ganho por unidade de
+esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -399,7 +400,7 @@ Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não p
 | P6 | Cache de `millis()`/`micros()` nos caminhos P4 | Alguns % de CPU no loop e no pump | S | Muito baixo |
 | P7 | Verificar FIFO do USB-Serial/JTAG | Consola de comandos fiável | S→M | Baixo |
 | P8 | Regra "FS atrás de hub" documentada | Evita beco sem saída num pack futuro | S | Nenhum |
-| P9 | PIE/SIMD para kernels de visão | Só se o profiling mostrar CPU-bound | M/L | Médio |
+| P9 | PIE/SIMD para kernels de visão | **Não aplicável agora** (sem kernel CPU-bound; ver §5) | — | — |
 | P10 | `/api/selftest` PASS/WARN/FAIL nos packs P4 | Diagnóstico de campo sem PC | M | Baixo |
 | P11 | Painel DSI/HDMI num pack P4 | Funcionalidade nova | L | Alto (hardware) |
 | P12 | Tooling: recovery partition, build reprodutível | Updates mais seguros | M/L | Médio |
@@ -636,9 +637,40 @@ segundo × µs/chamada medidos.
   Hoje não há hub em nenhum pack/placa nossa (root port directa). Se um pack P4
   ganhar hub com FS/LS: avaliar TinyUSB host (DWC2 faz splits) em vez de forçar
   o IDF, num item próprio com regressão de todos os dispositivos.
-- **P9 (M/L)** — PIE só depois de profiling: CFG=3 uma vez no boot, buffers internos
-  com `MALLOC_CAP_DMA` (nunca `INTERNAL` a seco — pode devolver LP RAM), sem float,
-  nunca em ISR, e kernels com gémeo escalar + teste byte a byte. PPA/2D-DMA primeiro.
+- **P9 (M/L) — não aplicável por agora (2026-11-29)**. Percorrido o caminho quente
+  da visão: não existe hoje nenhum kernel de pixéis em CPU para vectorizar.
+
+  - **Vision hook** (`camera_p4_vision.cpp`): por passagem (1 Hz) copia o frame
+    UYVY para staging (≈4,15 MB/1080p, `memcpy` sequencial), faz **PPA SRM**
+    (crop+scale 320×320, hardware) e deixa o modelo para a próxima tarefa. Zero
+    processamento de pixéis em CPU.
+  - **Captura/stream** (`camera_p4_backend.cpp`): ISP/CSI → PPA/JPEG codec em
+    hardware; o caminho UVC MJPEG é um `memcpy` do frame para o slot.
+  - **Gravação** (`camera_record.cpp`): escrita em SD de blocos de 16 KB (I/O-bound).
+  - **H.264** (`camera_p4_h264_enc.cpp`): o único passe CPU sobre pixéis é o
+    `cameraH264PackUyvy()` (UYVY → O_UYY_E_VYY/YUYV, 2 B/px lidos + 1,5 B/px
+    escritos = ≈7,3 MB/frame a 1080p). A 6 fps são ≈44 MB/s — dentro dos tectos
+    medidos (CPU lê PSRAM a 70–84 MB/s; cópia ≈28 MB/s por sentido), logo é
+    **memory-bound**, não compute-bound. PIE reduz instruções, não bytes; o ganho
+    esperado é nulo e a prioridade certa seria PPA/2D-DMA, não SIMD. Além disso
+    não é um kernel de visão (corre só durante gravação H.264).
+
+  O repack escalar acima já é uma função pura com teste byte a byte
+  (`tests/native/test_camera_p4_h264.cpp`: bloco 2×2 → `[U Y0 Y1 V Y2 Y3]`,
+  stride `aw*3`, swap YUYV, sem overrun) — é a referência para uma futura
+  variante PIE.
+
+  Reabrir P9 **só com números de bancada** que mostrem um kernel CPU-bound (ex.:
+  pré/pós-processamento do modelo `.espdl`: normalização, argmax/NMS; ou o repack
+  H.264 se subir de fps e o profiling o apontar como gargalo). Nesse caso, a
+  disciplina do §4c: CFG=3 uma vez no boot (nunca à volta do kernel), buffers
+  internos com `MALLOC_CAP_DMA` (nunca `INTERNAL` a seco — pode devolver LP RAM),
+  sem float, nunca em ISR, gémeo escalar + teste byte a byte, e **hardware loop
+  proibido em rev < 3**. PPA/2D-DMA primeiro.
+
+  Medição em hardware (ciclos por frame no repack/staging) fica pendente — este
+  ambiente não tem placa; o orçamento acima usa os tamanhos do código e os tectos
+  medidos pelo BMDS.
 - **P10 (M)** — `/api/selftest` não destrutivo (PSRAM alloc/free, escrita/leitura de
   16 KB no SD, frame CSI, presença de dispositivo USB, ping) devolvendo
   PASS/WARN/FAIL/SKIP, mostrado no ecrã System do pack. Forma copiada do demo Olimex;
