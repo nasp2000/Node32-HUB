@@ -377,6 +377,18 @@ que o filler usa para decidir reenvios.
 
 ### P6 — Segundo viewer admitido · depende de P2+P4 · ~½ dia
 
+**Estado: implementado na fonte (2026-11-29, item T44-P6).** `CAM_MAX_MJPEG_CLIENTS`
+= 2. O que o P4 tornou possível foi mais do que "subir a constante": no caminho
+refcount havia **um** mailbox, por isso dois viewers competiam pelo mesmo frame e
+o segundo ficava congelado no primeiro — cada viewer passou a ter mailbox próprio
+(`s_mailboxSlot[CAM_MAX_MJPEG_CLIENTS]`), e o pump enche só os vazios (um frame
+pode ter N referências). O orçamento de buffers passou a
+`camFbKeepLatest(fbCount, viewers)` = `fb_count ≥ viewers + 2`: a ≤SVGA (4 fbs)
+cabem os 2 viewers com cache de foto; a XGA+ (3 fbs) o cache cede, e um snapshot
+a streamar pode responder 503 nesse caso. O anel do P4 continua writer + 2 pinned
++ 1 slack. A medição (2 viewers 10 min, `minFreeHeap` > 60 KB, ambos > 5 fps a
+800×640) exige OTA; se falhar, o valor volta a 1 e este parágrafo diz porquê.
+
 - Subir `CAM_MAX_MJPEG_CLIENTS` para 2 e medir. Eles servem web + NVR; nós
   recusamos. A política já está isolada em `camera_stream_policy.h` (rollback =
   voltar a 1) e o ring de 3 slots já suporta writer + 2 pinned + 1 slack.

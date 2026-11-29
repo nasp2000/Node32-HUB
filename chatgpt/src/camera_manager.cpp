@@ -135,8 +135,9 @@ static uint32_t       s_framesSentTotal = 0;  // monotonic MJPEG frames served
 // into the ring above (which does not even get allocated here). `s_fbRefs` is
 // the pure bookkeeping (camera_stream_slots.h), `s_fbPtr` maps a table slot to
 // the frame, `s_latestSlot` is the retained newest frame (photo cache / one-shot
-// readers) and `s_mailboxSlot` the single frame waiting for the viewer.
-// Publish happens only when the mailbox is empty; a pin takes the mailbox over
+// readers) and `s_mailboxSlot[]` one pending frame PER VIEWER (P6: the count is
+// CAM_MAX_MJPEG_CLIENTS, so a slow viewer cannot starve the other one).
+// Publish fills only the empty mailboxes; a pin takes any pending mailbox over
 // (or retains the latest) and the last release returns the buffer to the driver
 // with esp_camera_fb_return() — from whichever task dropped the last reference,
 // which esp32-camera supports (its fb pool is a queue; the reference build does
@@ -144,9 +145,18 @@ static uint32_t       s_framesSentTotal = 0;  // monotonic MJPEG frames served
 static CamFbRefTable    s_fbRefs;
 static camera_fb_t*     s_fbPtr[CAM_FB_REF_SLOTS] = {nullptr};
 static int              s_latestSlot  = -1;
-static int              s_mailboxSlot = -1;
-static uint32_t         s_mailboxGen  = 0;
+static int              s_mailboxSlot[CAM_MAX_MJPEG_CLIENTS];
+static uint32_t         s_mailboxGen[CAM_MAX_MJPEG_CLIENTS];
 static volatile uint8_t s_fbHeldNow   = 0;   // diagnostics: frames held now
+
+// Mailbox slots are "empty" at -1; a static array would start at 0, which is a
+// valid table slot, so the empty state is set explicitly at init/session start.
+static void camFbResetMailboxes() {
+    for (int m = 0; m < CAM_MAX_MJPEG_CLIENTS; m++) {
+        s_mailboxSlot[m] = -1;
+        s_mailboxGen[m] = 0;
+    }
+}
 
 // The table is tiny and touched from two cores (pump on core 1, reader on
 // core 0/AsyncTCP), so it is guarded by a spinlock: the critical sections do
@@ -164,7 +174,9 @@ static camera_fb_t* camFbReleaseLocked(int slot) {
     camera_fb_t* fb = s_fbPtr[slot];
     s_fbPtr[slot] = nullptr;
     if (s_latestSlot == slot) s_latestSlot = -1;
-    if (s_mailboxSlot == slot) s_mailboxSlot = -1;
+    for (int m = 0; m < CAM_MAX_MJPEG_CLIENTS; m++) {
+        if (s_mailboxSlot[m] == slot) { s_mailboxSlot[m] = -1; s_mailboxGen[m] = 0; }
+    }
     s_fbHeldNow = camFbRefHeld(&s_fbRefs);
     return fb;
 }
@@ -196,21 +208,24 @@ static void camFbPublish(camera_fb_t* fb, uint32_t nowMs) {
         const uint32_t gen = s_cacheGen;
 
         // 1) Photo cache ("latest", one-shot readers). Kept only when the
-        // buffer budget allows it: with fb_count 2 a viewer pin + latest would
-        // hold every driver buffer and fb_get() would starve. With 3-4 there
-        // is always one free for the DMA engine.
-        const bool keepLatest = (s_activeFbCount >= 3);
+        // buffer budget allows it: viewers + latest + one DMA buffer must fit in
+        // fb_count, otherwise the driver runs out of buffers and fb_get()
+        // starves (P6: camFbKeepLatest()).
+        const bool keepLatest = camFbKeepLatest(s_activeFbCount, CAM_MAX_MJPEG_CLIENTS);
         if (keepLatest) camFbRefRetain(&s_fbRefs, slot);
         const int oldLatest = s_latestSlot;
         s_latestSlot = keepLatest ? slot : -1;
 
-        // 2) Viewer mailbox: only when empty (MJPEG2SD rule) — a slow viewer
-        // drops frames instead of pinning the pump.
-        if (s_mailboxSlot < 0) {
-            camFbRefRetain(&s_fbRefs, slot);
-            s_mailboxSlot = slot;
-            s_mailboxGen = gen;
-            handed = true;
+        // 2) One mailbox per viewer, filled only while empty (MJPEG2SD rule) —
+        // a slow viewer drops frames instead of pinning the pump, and cannot
+        // starve the other viewer (its own mailbox is independent).
+        for (int m = 0; m < CAM_MAX_MJPEG_CLIENTS; m++) {
+            if (s_mailboxSlot[m] < 0) {
+                camFbRefRetain(&s_fbRefs, slot);
+                s_mailboxSlot[m] = slot;
+                s_mailboxGen[m] = gen;
+                handed = true;
+            }
         }
 
         s_streamCacheValid = true;
@@ -243,8 +258,7 @@ static void camFbDropAll() {
     }
     camFbRefReset(&s_fbRefs);
     s_latestSlot = -1;
-    s_mailboxSlot = -1;
-    s_mailboxGen = 0;
+    camFbResetMailboxes();
     s_fbHeldNow = 0;
     portEXIT_CRITICAL(&s_fbMux);
     for (int i = 0; i < CAM_FB_REF_SLOTS; i++) {
@@ -691,10 +705,12 @@ bool cameraBegin() {
         s_streamCacheMux = xSemaphoreCreateMutex();
     }
     // Create binary semaphore for frame-ready notification.
-    // Binary, initially empty (0). Posted by cameraLoop() after each cache update.
+    // Binary, initially empty (0). Posted by the capture task after each publish.
     if (!s_frameSema) {
         s_frameSema = xSemaphoreCreateBinary();
     }
+    // P4/P6: no frame is retained and every viewer mailbox starts empty.
+    camFbDropAll();
     s_streamCacheValid = false;
 
     s_ready = true;
@@ -1686,13 +1702,17 @@ const uint8_t* cameraStreamFramePin(CamStreamPin* pin, uint32_t afterGen) {
     const uint8_t* ptr = nullptr;
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
     portENTER_CRITICAL(&s_fbMux);
-    const int slot = s_mailboxSlot;
-    if (camFbRefValid(&s_fbRefs, slot) && s_fbPtr[slot] && s_fbPtr[slot]->len > 0) {
-        s_mailboxSlot = -1;             // the pin owns the mailbox reference now
-        ptr = s_fbPtr[slot]->buf;
-        pin->slot = (uint8_t)slot;
-        pin->gen  = s_mailboxGen;
-        pin->len  = s_fbPtr[slot]->len;
+    // Every viewer takes one pending mailbox: the pump fills one per viewer, so
+    // two viewers each get their own reference to the same frame (P6).
+    for (int m = 0; m < CAM_MAX_MJPEG_CLIENTS && !ptr; m++) {
+        const int slot = s_mailboxSlot[m];
+        if (camFbRefValid(&s_fbRefs, slot) && s_fbPtr[slot] && s_fbPtr[slot]->len > 0) {
+            s_mailboxSlot[m] = -1;      // this pin owns the mailbox reference now
+            ptr = s_fbPtr[slot]->buf;
+            pin->slot = (uint8_t)slot;
+            pin->gen  = s_mailboxGen[m];
+            pin->len  = s_fbPtr[slot]->len;
+        }
     }
     s_fbHeldNow = camFbRefHeld(&s_fbRefs);
     portEXIT_CRITICAL(&s_fbMux);

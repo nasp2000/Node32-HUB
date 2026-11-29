@@ -8,31 +8,33 @@
 #include "../../chatgpt/src/camera_stream_policy.h"
 #include "../../chatgpt/src/camera_stream_slots.h"  // ring size vs cap
 
-TEST_CASE("viewer admission: strict single viewer, the 2nd gets 503 (CAM-91)") {
-    CHECK(CAM_MAX_MJPEG_CLIENTS == 1);
+TEST_CASE("viewer admission: two viewers, the 3rd gets 503 (P6)") {
+    CHECK(CAM_MAX_MJPEG_CLIENTS == 2);
     CHECK(CAM_MAX_MJPEG_CLIENTS < CAM_STREAM_SLOTS);  // writer always keeps a slot
-    CHECK(cameraStreamAdmit(0));        // the one viewer is admitted
-    CHECK_FALSE(cameraStreamAdmit(1));  // a concurrent 2nd gets 503 "Stream busy"
-    CHECK_FALSE(cameraStreamAdmit(2));
+    CHECK(cameraStreamAdmit(0));        // both viewers are admitted
+    CHECK(cameraStreamAdmit(1));
+    CHECK_FALSE(cameraStreamAdmit(2));  // the 3rd gets 503 "Stream busy"
+    CHECK_FALSE(cameraStreamAdmit(3));
     CHECK_FALSE(cameraStreamAdmit(9));  // zombie leftovers never over-admit
 }
 
-// The second viewer must be refused on the spot — no waiting for the 20 s
-// zombie timeout, no counter reset, no second stream. This is the exact
-// decision the /cam/stream route now takes before touching the camera.
-TEST_CASE("route admission: 2nd viewer gets immediate 503 Stream busy (P1)") {
-    // First viewer, no previous bytes: admitted.
+// The 3rd viewer must be refused on the spot — no waiting for the 20 s zombie
+// timeout, no counter reset, no third stream. This is the exact decision the
+// /cam/stream route takes before touching the camera.
+TEST_CASE("route admission: 3rd viewer gets immediate 503 Stream busy (P6)") {
+    // First and second viewer: admitted.
     CHECK(cameraStreamAdmission(0, 0, false) == CAM_STREAM_ADMIT);
-    // Second viewer arrives while the first is streaming: busy, even if the
-    // last byte was long ago in absolute terms (live stream keeps pumping).
-    CHECK(cameraStreamAdmission(1, 0, true) == CAM_STREAM_BUSY);
-    CHECK(cameraStreamAdmission(1, 1000, true) == CAM_STREAM_BUSY);
-    CHECK(cameraStreamAdmission(1, CAM_STREAM_ZOMBIE_MS, true) == CAM_STREAM_BUSY);
+    CHECK(cameraStreamAdmission(1, 1000, true) == CAM_STREAM_ADMIT);
+    // Third arrives while two stream: busy, even if the last byte was long ago
+    // in absolute terms (a live stream keeps pumping).
+    CHECK(cameraStreamAdmission(2, 0, true) == CAM_STREAM_BUSY);
+    CHECK(cameraStreamAdmission(2, 1000, true) == CAM_STREAM_BUSY);
+    CHECK(cameraStreamAdmission(2, CAM_STREAM_ZOMBIE_MS, true) == CAM_STREAM_BUSY);
     CHECK(cameraStreamAdmission(9, 1234, true) == CAM_STREAM_BUSY);
-    // Only a counted viewer with no bytes for >20 s is evicted and re-admits.
-    CHECK(cameraStreamAdmission(1, CAM_STREAM_ZOMBIE_MS + 1, true) == CAM_STREAM_EVICT_ZOMBIES);
+    // Only counted viewers with no bytes for >20 s are evicted and re-admit.
+    CHECK(cameraStreamAdmission(2, CAM_STREAM_ZOMBIE_MS + 1, true) == CAM_STREAM_EVICT_ZOMBIES);
     // No byte timestamp at all (fresh boot) never evicts.
-    CHECK(cameraStreamAdmission(1, 0, false) == CAM_STREAM_BUSY);
+    CHECK(cameraStreamAdmission(2, 0, false) == CAM_STREAM_BUSY);
 }
 
 TEST_CASE("pump gate: runs for a viewer, an H.264 session or a MJPEG recording") {
@@ -189,4 +191,20 @@ TEST_CASE("filler: slow producer keeps the socket alive below the 500 ms poll") 
     // Degenerate fps never divides by zero (period 0 -> 1 ms).
     CHECK_FALSE(camFillerResend(0, 0, 0));
     CHECK(camFillerResend(0, 5, 0));
+}
+
+// --- P6: frame budget per viewer ------------------------------------------
+TEST_CASE("fb budget: latest only when viewers + latest + DMA fit in fb_count") {
+    // <= 800x600: P2 opens 4 buffers -> 2 viewers + latest + DMA = 4, fits.
+    CHECK(camFbKeepLatest(4, CAM_MAX_MJPEG_CLIENTS));
+    CHECK(camFbKeepLatest(5, CAM_MAX_MJPEG_CLIENTS));
+    // XGA+ on a tight board: 3 buffers cannot hold 2 viewers + latest + DMA,
+    // so the photo cache is what gives (photos while streaming then 503).
+    CHECK_FALSE(camFbKeepLatest(3, CAM_MAX_MJPEG_CLIENTS));
+    CHECK_FALSE(camFbKeepLatest(2, CAM_MAX_MJPEG_CLIENTS));
+    // One viewer keeps the old rule (P4): 3 buffers are enough.
+    CHECK(camFbKeepLatest(3, 1));
+    CHECK_FALSE(camFbKeepLatest(2, 1));
+    // The ref table must be able to hold the mailboxes plus the latest.
+    CHECK(CAM_FB_REF_SLOTS >= CAM_MAX_MJPEG_CLIENTS + 2);
 }

@@ -130,13 +130,12 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
     return RESPONSE_TRY_AGAIN;
 }
 
-// Active MJPEG viewer count. Each viewer pins the shared cache only while its
-// frame is being sent (zero-copy), so no extra capture or per-viewer copy.
-// Single-viewer policy: the cache has ONE slot and is only republished while
-// no viewer holds a pin, so a second viewer starves the publish path — on the
-// P4 CAM (v1.120) that measured 0.5-1 fps with freeHeap 37-43 KB / maxAlloc
-// 2-4 KB and ended in a panic. Extras get 503 until the per-viewer slot ring
-// replaces this cache (see camera_stream_policy.h).
+// Active MJPEG viewer count. Each viewer pins the published frame only while it
+// is being sent (zero-copy), so no extra capture or per-viewer copy.
+// Two-viewer policy (P6): on S3 every viewer has its own mailbox holding a
+// reference on the driver's buffer, and the P4 ring keeps writer + 2 pinned +
+// 1 slack — so a slow viewer no longer starves the other one. The 3rd gets 503
+// (CAM_MAX_MJPEG_CLIENTS in camera_stream_policy.h, rollback = 1).
 static volatile int s_mjpegClients = 0;
 // ACK timeout for long-lived MJPEG responses (CAM-67): AsyncClient aborts a
 // connection whose sent data goes unacknowledged for
@@ -146,7 +145,7 @@ static volatile int s_mjpegClients = 0;
 // at 168 s mid-transfer). 30 s survives real-world stalls; genuinely dead
 // clients are still reaped by the 20 s zombie eviction, so slots cannot leak.
 
-// Diagnostics for /api/camera/status (proves single-viewer policy live).
+// Diagnostics for /api/camera/status (proves the viewer policy live).
 int cameraStreamClients() {
     return s_mjpegClients;
 }
@@ -282,9 +281,11 @@ static auto fillAviPlayBuffer = [](AviPlayState* s, uint8_t* buf, size_t maxLen)
     registerPageGet("/cam/stream", [&context](AsyncWebServerRequest* req) {
         if (!context.ensureBasicAuth(req)) { req->send(401); return; }
         if (!cameraIsReady()) { req->send(503, "text/plain", "Camera not ready"); return; }
-        // Viewer policy: CAM_MAX_MJPEG_CLIENTS (1). Each viewer owns a private
-        // pump state fed from the shared cache — no extra captures, ~1 frameBuf
-        // in PSRAM each. Extras get 503 instead of starving WiFi/heap.
+        // Viewer policy: CAM_MAX_MJPEG_CLIENTS (2). Each viewer owns a private
+        // pump state fed from the published frame — no extra captures. On S3 a
+        // viewer costs a REFERENCE on the driver's buffer (P4), not a copy; the
+        // P4 ring gives each viewer one of its 3 slots. Extras get 503 instead
+        // of starving WiFi/heap.
         // Zombie eviction (CAM-63): dead TCP without FIN leaks slots, so every
         // in-page retry 503s forever and only a full refresh (page unload
         // closes the browser sockets) recovers. A live stream always moves

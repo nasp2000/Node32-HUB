@@ -26,17 +26,27 @@
 
 #include <stdint.h>
 
-// Maximum simultaneous MJPEG viewers: ONE (CAM-91, decision of 2026-11-21).
-// The 3-slot ring (CAM-76) made a second viewer survivable, and it was measured
-// working on the .18 (1.16 + 2.32 fps at 1080p, 5.57 + 5.40 at 800x640), but a
-// two-viewer 1080p window still drops min_free_heap to ~35 KB and this pack
-// stays on Arduino with one consumer by decision, so the strict single-viewer
-// lock is the honest setting: the 2nd concurrent request gets an immediate
-// 503 "Stream busy" from the route instead of competing for heap.
+// Maximum simultaneous MJPEG viewers: TWO (P6, 2026-11-29).
 //
-// Rollback is the whole change: raising this constant back to 2 re-admits the
-// second viewer (the ring already supports writer + 2 pinned + 1 slack).
-#define CAM_MAX_MJPEG_CLIENTS 1
+// CAM-91 had locked this to 1 with the shared ring: a two-viewer 1080p window
+// dropped min_free_heap to ~35 KB on the P4. Two things changed since:
+//   * the S3 path no longer copies frames into a ring (P4) - a viewer holds a
+//     REFERENCE on the driver's own buffer, so a second viewer costs references,
+//     not a second frame copy;
+//   * each viewer now has its own mailbox (CAM_MAX_MJPEG_CLIENTS of them), so
+//     one slow viewer can no longer starve the other.
+// The ring that remains (P4/ESPVideo) has 3 slots: writer + 2 pinned + 1 slack,
+// which is exactly what CAM-76 designed it for, so `CAM_MAX_MJPEG_CLIENTS <
+// CAM_STREAM_SLOTS` still holds.
+//
+// Budget rule (camera_manager.cpp): the "latest" photo reference is only kept
+// when fb_count >= CAM_MAX_MJPEG_CLIENTS + 2 (two viewers + latest + one buffer
+// for the DMA engine). With fb_count 4 at <= SVGA that holds; at XGA+ (3) the
+// latest is dropped so the two viewers plus DMA still fit.
+//
+// Rollback is the whole change: setting this back to 1 re-admits one viewer and
+// the 2nd gets the immediate 503 "Stream busy" again.
+#define CAM_MAX_MJPEG_CLIENTS 2
 
 // Admission test for a new /cam/stream viewer. `current` is the number of
 // viewers already attached (zombie eviction is handled by the caller).
@@ -44,8 +54,8 @@ static inline bool cameraStreamAdmit(int current) {
     return current < CAM_MAX_MJPEG_CLIENTS;
 }
 
-// Full route decision, kept pure so the native test proves the second viewer
-// is really refused (503 "Stream busy"), not just that the numeric cap is 1.
+// Full route decision, kept pure so the native test proves the THIRD viewer
+// is really refused (503 "Stream busy"), not just that the numeric cap is 2.
 // A counted viewer that moves no bytes for 20 s is a dead TCP socket without
 // FIN (CAM-63); only then are the slots reset and the newcomer admitted.
 #define CAM_STREAM_ZOMBIE_MS 20000UL
@@ -223,4 +233,13 @@ static inline bool camFillerResend(uint32_t quietMs, uint32_t sinceSendMs,
     if (periodMs == 0) periodMs = 1;
     if (quietMs >= CAM_FILLER_STOPPED_PERIODS * periodMs) return true;  // stopped
     return sinceSendMs >= camFillerKeepaliveMs(periodMs);               // paced
+}
+
+// --- P6: frame budget for the viewers (camera_manager.cpp) -------------------
+// The S3 refcount path holds: one reference per pending viewer mailbox, one
+// "latest" reference (photo cache / one-shot readers) and one buffer that the
+// DMA engine is filling. Keeping the latest is only safe when the driver owns
+// enough buffers for all three; otherwise the photo cache is what gives.
+static inline bool camFbKeepLatest(uint8_t fbCount, uint8_t viewers) {
+    return (int)fbCount >= (int)viewers + 2;
 }
