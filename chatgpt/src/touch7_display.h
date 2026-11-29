@@ -30,8 +30,11 @@
 
 // Peer tiles (viewer): 2 default, 4 max.
 #define TOUCH7_PEERS_MAX 4
-#define TOUCH7_TILE_W 320
-#define TOUCH7_TILE_H 180
+// Picture size inside a 384x182 peer tile, drawn 1:1: 320x180 at the old
+// 224/256 lv_image scale, so decoding straight into this size removes the
+// per-redraw resample (touch7_blit.h plans the crop).
+#define TOUCH7_TILE_W 280
+#define TOUCH7_TILE_H 157
 
 class Touch7Display {
 public:

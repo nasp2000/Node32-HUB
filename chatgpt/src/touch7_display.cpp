@@ -17,6 +17,7 @@
 #include <esp_partition.h>    // esp_partition_find_first
 #include <time.h>
 #include <esp_cache.h>
+#include <esp_heap_caps.h> // render report: free internal RAM / PSRAM
 #include <freertos/FreeRTOS.h> // T7-29: flash lock + VSYNC task-notify
 #include <freertos/task.h>
 #include <freertos/semphr.h>
@@ -84,7 +85,23 @@ bool touch7PeerFetchFull(uint8_t idx, uint16_t* buf, uint16_t w, uint16_t h);
 static volatile TaskHandle_t s_vsyncTask = nullptr;
 // Anti-tearing state (declared early: used by touch7FlushCb below).
 static bool s_doubleFb = false;
+// DIRECT rendering: LVGL renders only the invalidated areas into the buffer
+// that is not on the glass and copies them to the other one, so a flush call
+// is one sub-rectangle of a full-screen buffer (not the whole screen).
+static bool s_directMode = false;
 static const uint8_t* s_lastFb = nullptr;
+
+// Render report, filled by the flush and the REFR events and printed once a
+// minute from tick(). `px` is the number that proves partial redraw on the
+// bench: with FULL rendering every refresh presented 800*480 = 384 000 px,
+// with DIRECT it follows the invalidated areas.
+static uint32_t s_renderFlushes = 0;
+static uint32_t s_renderPx = 0;
+static uint32_t s_refrCount = 0;
+static uint32_t s_refrUsAcc = 0;
+static uint32_t s_refrUsMax = 0;
+static uint32_t s_refrStartUs = 0;
+static uint32_t s_lastReportMs = 0;
 
 // T7-29 cross-task flash lock. Flash writers on other tasks hold this while
 // the cache is suspended; the flush try-locks through FB switch + VSYNC
@@ -104,25 +121,33 @@ IRAM_ATTR static bool touch7VsyncCb(void* user_data) {
 }
 
 static void touch7FlushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
-    // Redraw-rate instrumentation (v9 dropped the public invalidation-area
-    // list, so the per-area buckets from v8 are gone).
-    static unsigned long s_flushes = 0, s_flushRepMs = 0;
-    s_flushes++;
-    unsigned long nowMs = millis();
-    if (s_flushRepMs == 0) s_flushRepMs = nowMs;
-    if (nowMs - s_flushRepMs >= 60000UL) {
-        s_flushRepMs = nowMs;
-        T7LOG("render flushes=%lu/60s idle=%lus dim=%d saver=%d",
-              s_flushes, touch7PirIdleSec() / 1UL, touch7Display.isDimmed() ? 1 : 0,
-              touch7Display.isSaverShown() ? 1 : 0);
-        s_flushes = 0;
-    }
-    // Coherency: the CPU writes through the data cache, the RGB GDMA bypasses
-    // it — write back each flushed area before it is scanned out.
     int w = area->x2 - area->x1 + 1;
     int h = area->y2 - area->y1 + 1;
-    esp_cache_msync(px_map, (size_t)w * (size_t)h * sizeof(lv_color_t),
-                    ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+    if (w <= 0 || h <= 0) {
+        lv_display_flush_ready(disp);
+        return;
+    }
+    s_renderFlushes++;
+    s_renderPx += (uint32_t)w * (uint32_t)h;
+    // Coherency: the CPU writes through the data cache, and a DMA-direct panel
+    // (bounce off) bypasses it — write the presented area back. With the
+    // 10-line bounce buffer the panel's own copy reads through the cache, so
+    // this is belt and braces, and it must stay cheap: with DIRECT the area is
+    // the changed rectangle, not the screen. In DIRECT mode px_map is the base
+    // of the whole buffer, so the area's first row has to be offset by hand;
+    // its rows are not contiguous, so the span runs to the last row's end.
+    const size_t pxBytes = sizeof(lv_color_t);
+    const uint8_t* syncPtr = px_map;
+    size_t syncLen = (size_t)w * (size_t)h * pxBytes;
+    int msyncFlags = ESP_CACHE_MSYNC_FLAG_DIR_C2M;
+    if (s_directMode) {
+        const size_t stride = (size_t)TOUCH7_WIDTH_PX * pxBytes;
+        syncPtr = px_map + (size_t)area->y1 * stride + (size_t)area->x1 * pxBytes;
+        syncLen = (size_t)(h - 1) * stride + (size_t)w * pxBytes;
+        // An area starts on an arbitrary pixel: let the cache layer align it.
+        msyncFlags |= ESP_CACHE_MSYNC_FLAG_UNALIGNED;
+    }
+    esp_cache_msync((void*)syncPtr, syncLen, msyncFlags);
     // Anti-tearing (T7-29, double-FB only): present the freshly-rendered
     // buffer with an FB switch and wait for the VSYNC that confirms it took
     // effect. Keep the cross-task lock through that confirmation so captures
@@ -151,6 +176,55 @@ static void touch7FlushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px
         }
     }
     lv_display_flush_ready(disp);
+}
+
+// LVGL refresh timing: REFR_START..REFR_READY covers the draw of every
+// invalidated area plus the flush (msync, FB switch, VSYNC confirmation).
+static void t7RefrStartCb(lv_event_t* e) {
+    (void)e;
+    s_refrStartUs = (uint32_t)micros();
+}
+
+static void t7RefrReadyCb(lv_event_t* e) {
+    (void)e;
+    const uint32_t d = (uint32_t)micros() - s_refrStartUs;
+    s_refrCount++;
+    s_refrUsAcc += d;
+    if (d > s_refrUsMax) s_refrUsMax = d;
+}
+
+// One line a minute (called from tick): what the last window really drew, so a
+// redraw regression shows on the monitor instead of in the eye. `px` is the
+// sum of the flushed rectangles; at 384 000 a refresh the screen is being
+// redrawn whole (FULL), far below it only the changed cards were painted.
+static void t7RenderReport(uint32_t dtMs) {
+    const uint32_t avgUs = s_refrCount ? s_refrUsAcc / s_refrCount : 0;
+    const uint32_t rate = dtMs ? (uint32_t)((uint64_t)s_refrCount * 1000ULL / dtMs) : 0;
+    T7LOG("render %s %luHz refr=%lu px=%lu flush=%lu avg=%lums max=%lums iram=%uK psram=%uK "
+          "idle=%lus dim=%d saver=%d",
+          s_directMode ? "direct" : (s_doubleFb ? "full" : "partial"),
+          (unsigned long)rate, (unsigned long)s_refrCount, (unsigned long)s_renderPx,
+          (unsigned long)s_renderFlushes, (unsigned long)(avgUs / 1000UL),
+          (unsigned long)(s_refrUsMax / 1000UL),
+          (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+          (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+          (unsigned long)(touch7PirIdleSec() / 1UL), touch7Display.isDimmed() ? 1 : 0,
+          touch7Display.isSaverShown() ? 1 : 0);
+    s_renderFlushes = 0;
+    s_renderPx = 0;
+    s_refrCount = 0;
+    s_refrUsAcc = 0;
+    s_refrUsMax = 0;
+}
+
+// Set a label only when its text really differs. A label that is given the
+// same string still invalidates itself, and every invalidation is a redraw;
+// the periodic jobs (clock, agora, weather, peers) call these unconditionally.
+static void t7LabelSet(lv_obj_t* lbl, const char* text) {
+    if (!lbl || !text) return;
+    const char* cur = lv_label_get_text(lbl);
+    if (cur && strcmp(cur, text) == 0) return;
+    lv_label_set_text(lbl, text);
 }
 
 static void touch7TouchCb(lv_indev_t* drv, lv_indev_data_t* data) {
@@ -596,7 +670,7 @@ static void evtBright(lv_event_t* e) {
     if (IM && IM->cfgBrightValue) {
         char value[24];
         snprintf(value, sizeof(value), "%d%%", v);
-        lv_label_set_text(IM->cfgBrightValue, value);
+        t7LabelSet(IM->cfgBrightValue, value);
     }
 }
 
@@ -605,7 +679,7 @@ static void evtBrightAuto(lv_event_t* e) {
     (void)e;
     if (touch7ConfigManager.updateFromJsonDeferred(String(F("{\"backlight_auto\":true}")))) {
         touch7Display.setBrightManual(false);
-        if (IM && IM->cfgBrightValue) lv_label_set_text(IM->cfgBrightValue, "AUTO");
+        if (IM && IM->cfgBrightValue) t7LabelSet(IM->cfgBrightValue, "AUTO");
     }
 }
 #endif
@@ -700,8 +774,10 @@ bool Touch7Display::begin() {
     log_i("[TOUCH7] step 5: board init done");
     im->lcd = im->board->getLCD();
     // T7-34: match the vendor anti-tearing demo (avoid-tearing mode 1):
-    // 2 framebuffers + FULL refresh + bounce buffer (board header, W*10) at
-    // 16 MHz. The FB switch calls gdma_hal_append (flash) and the bounce ISR
+    // 2 framebuffers + bounce buffer (board header, W*10) at 16 MHz. LVGL
+    // runs DIRECT over those two buffers (round R1), so a change repaints
+    // only the card that changed while the swap below still presents whole
+    // frames. The FB switch calls gdma_hal_append (flash) and the bounce ISR
     // reads PSRAM, so NO flash op may run while the panel streams: config
     // writes are deferred (ConfigManager loop) and flash-touching handlers
     // suspend the panel (Touch7PanelHold).
@@ -729,15 +805,22 @@ bool Touch7Display::begin() {
         Serial.println(F("[TOUCH7] single framebuffer (FB1 alloc failed)"));
     }
     // LVGL v9 display: the RGB panel framebuffers are the draw buffers.
-    // FULL render mode + two buffers = anti-tearing swap (T7-29); PARTIAL with
-    // one buffer degrades to the old tearing behaviour.
+    // DIRECT render mode + two buffers: LVGL renders only the invalidated
+    // areas into the buffer that is off the glass and copies them into the
+    // other one, so a label change no longer repaints 800x480 (F1 in
+    // agents/docs/touch7-espscreen-analise.md). The FB switch + VSYNC wait in
+    // the flush keeps the T7-29 anti-tearing swap.
+    s_directMode = s_doubleFb;
     s_disp = lv_display_create(TOUCH7_WIDTH_PX, TOUCH7_HEIGHT_PX);
     lv_display_set_flush_cb(s_disp, touch7FlushCb);
     lv_display_set_user_data(s_disp, im->lcd);
     lv_display_set_buffers(s_disp, fb0, s_doubleFb ? fb1 : nullptr,
                            TOUCH7_WIDTH_PX * TOUCH7_HEIGHT_PX * sizeof(lv_color_t),
-                           s_doubleFb ? LV_DISPLAY_RENDER_MODE_FULL
+                           s_doubleFb ? LV_DISPLAY_RENDER_MODE_DIRECT
                                       : LV_DISPLAY_RENDER_MODE_PARTIAL);
+    // Redraw cost report (see t7RenderReport): refreshes and their duration.
+    lv_display_add_event_cb(s_disp, t7RefrStartCb, LV_EVENT_REFR_START, nullptr);
+    lv_display_add_event_cb(s_disp, t7RefrReadyCb, LV_EVENT_REFR_READY, nullptr);
     im->disp = s_disp;
     if (s_doubleFb) {
         // VSYNC-completion notify target = this (loop) task; the panel
@@ -768,6 +851,7 @@ bool Touch7Display::begin() {
         ? touch7ClampInt(touch7ConfigManager.getConfig().backlight_pct, 5, 100) : 85;
     setBrightness((uint8_t)((bootBrightness * 255) / 100));
     s_lastTickMs = millis();
+    s_lastReportMs = millis();
     T7LOG("step 7: ready");
     log_i("[TOUCH7] step 7: ready 800x480 LVGL9");
     Serial.println(F("[TOUCH7] ready 800x480 LVGL9"));
@@ -806,6 +890,12 @@ void Touch7Display::tick() {
     if (now - s_lastAutoMs >= 5000) {
         s_lastAutoMs = now;
         autoBrightness();
+    }
+    // Once a minute: what the last window drew (see t7RenderReport).
+    if (s_lastReportMs == 0) s_lastReportMs = now;
+    if (now - s_lastReportMs >= 60000UL) {
+        t7RenderReport(now - s_lastReportMs);
+        s_lastReportMs = now;
     }
 }
 
@@ -849,44 +939,36 @@ void Touch7Display::showStatus(const String& line1, const String& line2, const S
     // Status bar is 32 px: keep the network line compact (no wrap).
     String short1 = line1;
     if (short1.length() > 64) short1 = short1.substring(0, 61) + "...";
-    lv_label_set_text(IM->statusWifi, short1.c_str());
-    lv_label_set_text(IM->cfgSys, line2.c_str());
-    lv_label_set_text(IM->agoraSys, line3.c_str());
+    t7LabelSet(IM->statusWifi, short1.c_str());
+    t7LabelSet(IM->cfgSys, line2.c_str());
+    t7LabelSet(IM->agoraSys, line3.c_str());
 }
 
 void Touch7Display::showToast(const String& l1, const String& l2, const String& l3) {
     if (!_ready || !IM) return;
     String t = l1 + "\n" + l2;
     if (l3.length()) t += "\n" + l3;
-    lv_label_set_text(IM->toast, t.c_str());
-    lv_obj_set_hidden(IM->toast, false);
+    t7LabelSet(IM->toast, t.c_str());
+    if (lv_obj_is_hidden(IM->toast)) lv_obj_set_hidden(IM->toast, false);
 }
 
 void Touch7Display::hideToast() {
     if (!_ready || !IM) return;
-    lv_obj_set_hidden(IM->toast, true);
+    if (!lv_obj_is_hidden(IM->toast)) lv_obj_set_hidden(IM->toast, true);
 }
 
 void Touch7Display::setAgora(float tempC, float humPct, float pressHpa, float lux,
                              int condCode, bool isDay) {
     if (!_ready || !IM) return;
     char b[64];
-    // T7-25: single-FB streaming tears on every redraw — only touch labels
-    // whose text actually changed (1 s jobs call this unconditionally).
-    static char s_temp[64] = "", s_meta[96] = "";
+    // T7-25: the 1 s job calls this unconditionally. t7LabelSet skips a
+    // label whose text did not change, so an unchanged reading costs no redraw
+    // (FULL rendered the whole screen for it; DIRECT only the card).
     snprintf(b, sizeof(b), "%.1f C", tempC);
-    if (strcmp(b, s_temp) != 0) {
-        strncpy(s_temp, b, sizeof(s_temp) - 1);
-        s_temp[sizeof(s_temp) - 1] = '\0';
-        lv_label_set_text(IM->agoraTemp, b);
-        lv_label_set_text(IM->statusTemp, b);
-    }
+    t7LabelSet(IM->agoraTemp, b);
+    t7LabelSet(IM->statusTemp, b);
     snprintf(b, sizeof(b), "Hum %.0f%%   Press %.0fhPa   Lux %.0f", humPct, pressHpa, lux);
-    if (strcmp(b, s_meta) != 0) {
-        strncpy(s_meta, b, sizeof(s_meta) - 1);
-        s_meta[sizeof(s_meta) - 1] = '\0';
-        lv_label_set_text(IM->agoraMeta, b);
-    }
+    t7LabelSet(IM->agoraMeta, b);
     Touch7CondGroup g = touch7CondGroup(condCode);
     if (g != IM->iconGroup || isDay != IM->iconDay) {
         IM->iconGroup = g;
@@ -911,20 +993,20 @@ void Touch7Display::setWeatherNow(float tempC, float humPct, float pressureHpa,
                                   const String& place, const String& sunset) {
     if (!_ready || !IM) return;
     setAgora(tempC, humPct, pressureHpa, 0.0f, condCode, isDay);
-    lv_label_set_text(IM->agoraSub, condition.c_str());
+    t7LabelSet(IM->agoraSub, condition.c_str());
 
     char details[96];
     snprintf(details, sizeof(details), "Hum %.0f%%  Press %.0f hPa", humPct, pressureHpa);
-    lv_label_set_text(IM->agoraMeta, details);
+    t7LabelSet(IM->agoraMeta, details);
     snprintf(details, sizeof(details), L(activeLang->touch7LocalSunset).c_str(),
              place.c_str(), sunset.c_str());
-    lv_label_set_text(IM->agoraSys, details);
+    t7LabelSet(IM->agoraSys, details);
 }
 
 void Touch7Display::setForecast(const String& todayLine, const String dayLines[5]) {
     if (!_ready || !IM) return;
-    lv_label_set_text(IM->prevToday, todayLine.c_str());
-    for (int i = 0; i < 5; i++) lv_label_set_text(IM->prevDays[i], dayLines[i].c_str());
+    t7LabelSet(IM->prevToday, todayLine.c_str());
+    for (int i = 0; i < 5; i++) t7LabelSet(IM->prevDays[i], dayLines[i].c_str());
 }
 
 uint16_t* Touch7Display::peerTileBuffer(uint8_t idx) {
@@ -940,19 +1022,19 @@ void Touch7Display::invalidatePeerTile(uint8_t idx) {
 void Touch7Display::setPeerStatus(uint8_t idx, const String& name, const String& status, bool live) {
     if (!_ready || !IM || idx >= TOUCH7_PEERS_MAX) return;
     String t = name + "\n" + status + (live ? "" : "\nOFFLINE");
-    lv_label_set_text(IM->peerLbl[idx], t.c_str());
+    t7LabelSet(IM->peerLbl[idx], t.c_str());
 }
 
 void Touch7Display::setWifiInfo(const String& info) {
     if (!_ready || !IM) return;
-    lv_label_set_text(IM->cfgWifi, info.c_str());
+    t7LabelSet(IM->cfgWifi, info.c_str());
 }
 
 void Touch7Display::setClockNow(const String& hhmm, const String& date) {
     if (!_ready || !IM) return;
-    lv_label_set_text(IM->statusClock, hhmm.c_str());
+    t7LabelSet(IM->statusClock, hhmm.c_str());
     String s = hhmm + "\n" + date;
-    lv_label_set_text(IM->saverClock, s.c_str());
+    t7LabelSet(IM->saverClock, s.c_str());
 }
 
 void Touch7Display::applyTheme(uint8_t theme) {
@@ -1289,9 +1371,10 @@ bool Touch7Display::resumePanelAfterWrite() {
             break;
         }
         lv_display_set_user_data(s_disp, im->lcd);
+        s_directMode = s_doubleFb;
         lv_display_set_buffers(s_disp, fb0, s_doubleFb ? fb1 : nullptr,
                                TOUCH7_WIDTH_PX * TOUCH7_HEIGHT_PX * sizeof(lv_color_t),
-                               s_doubleFb ? LV_DISPLAY_RENDER_MODE_FULL
+                               s_doubleFb ? LV_DISPLAY_RENDER_MODE_DIRECT
                                           : LV_DISPLAY_RENDER_MODE_PARTIAL);
         if (s_indev) lv_indev_set_user_data(s_indev, im->touch);
         s_vsyncTask = s_doubleFb ? xTaskGetCurrentTaskHandle() : nullptr;
@@ -1474,7 +1557,8 @@ void Touch7Display::buildUi() {
         im->peerDsc[i].data = (const uint8_t*)im->peerBuf[i];
         im->peerImg[i] = lv_image_create(im->peerTile[i]);
         lv_image_set_src(im->peerImg[i], &im->peerDsc[i]);
-        lv_image_set_scale(im->peerImg[i], 224);
+        // 1:1: the decoder lands on TOUCH7_TILE_W x TOUCH7_TILE_H itself
+        // (touch7_blit.h), so LVGL never resamples the tile on a redraw.
         lv_obj_set_pos(im->peerImg[i], 6, 4);
         im->peerLbl[i] = t7Label(im->peerTile[i], &lv_font_montserrat_12, 290, 10, 90);
         lv_label_set_text(im->peerLbl[i], "---");
@@ -1684,7 +1768,7 @@ void Touch7Display::refreshClock() {
     if (_clockStyle == 1 && now >= 1000000000L) {
         static const char* wd[] = {"DOM","SEG","TER","QUA","QUI","SEX","SAB"};
         String s = String(wd[ti.tm_wday % 7]) + " " + String(date);
-        lv_label_set_text(IM->saverSub, s.c_str());
+        t7LabelSet(IM->saverSub, s.c_str());
     }
     // Analog saver face (styles 3-4): rotate hands; style 4 adds minute arc.
     if (_clockStyle >= 3 && now >= 1000000000L) {
@@ -1714,22 +1798,14 @@ void Touch7Display::refreshAgora() {
         int code = touch7WeatherHasData() ? touch7WeatherCode() : 1;
         bool isDay = touch7WeatherHasData() ? touch7WeatherIsDay() : true;
         setAgora(cfg.last_temp_avg, cfg.last_humidity, cfg.last_pressure_hpa, lux, code, isDay);
-        // T7-25: only touch labels whose text actually changed (1 s job).
-        static char s_agoraSub[96] = "", s_saverSub[96] = "";
+        // T7-25: t7LabelSet skips a label whose text did not change, so
+        // this 1 s job costs no redraw while the reading is steady.
         char sub[96];
         snprintf(sub, sizeof(sub), "Min %.1f  Max %.1f", cfg.last_temp_avg - 1.0f, cfg.last_temp_avg + 1.0f);
-        if (strcmp(sub, s_agoraSub) != 0) {
-            strncpy(s_agoraSub, sub, sizeof(s_agoraSub) - 1);
-            s_agoraSub[sizeof(s_agoraSub) - 1] = '\0';
-            lv_label_set_text(IM->agoraSub, sub);
-        }
+        t7LabelSet(IM->agoraSub, sub);
         if (_clockStyle != 1) {
             snprintf(sub, sizeof(sub), "%.1fC  %.0f%%", cfg.last_temp_avg, cfg.last_humidity);
-            if (strcmp(sub, s_saverSub) != 0) {
-                strncpy(s_saverSub, sub, sizeof(s_saverSub) - 1);
-                s_saverSub[sizeof(s_saverSub) - 1] = '\0';
-                lv_label_set_text(IM->saverSub, sub);
-            }
+            t7LabelSet(IM->saverSub, sub);
         }
     }
 #endif
@@ -1752,7 +1828,7 @@ void Touch7Display::autoBrightness() {
     if (IM->cfgBrightValue) {
         char value[24];
         snprintf(value, sizeof(value), "AUTO %d%%", pct);
-        lv_label_set_text(IM->cfgBrightValue, value);
+        t7LabelSet(IM->cfgBrightValue, value);
     }
 #endif
 }

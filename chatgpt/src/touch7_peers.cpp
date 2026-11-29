@@ -7,6 +7,7 @@
 #include <ArduinoJson.h>
 #include <JPEGDecoder.h>
 #include "psram_helpers.h"
+#include "touch7_blit.h"
 #include "touch7_config.h"
 #include "touch7_display.h"
 #include "touch7_peers_logic.h"
@@ -102,42 +103,42 @@ static bool fetchSnapshot(const Touch7Peer& p) {
     return true;
 }
 
-// Blit the decoded JPEG (in JpegDec state) into a buffer with decimation.
+// Blit the decoded JPEG (streamed in JpegDec state) into a buffer with the
+// tile's own picture size. The fit is planned in touch7_blit.h (pure, unit
+// tested): the frame fills the width and is cropped from the top — the same
+// picture the old integer decimation + lv_image_set_scale(224) produced — but
+// lands 1:1, so LVGL no longer resamples it on every redraw. Nearest
+// neighbour, done with a 16.16 cursor (no division per pixel).
 static void blitTile(uint16_t* tile, uint16_t tw, uint16_t th) {
     if (!tile) {
         JpegDec.abort();
         return;
     }
-    uint16_t iw = (uint16_t)JpegDec.width;
-    uint16_t ih = (uint16_t)JpegDec.height;
-    int step = 1;
-    while ((iw / (step + 1) >= tw) && (ih / (step + 1) >= th)) step++;
-    if (step < 1) step = 1;
-    // Clear target first (letterbox).
+    const Touch7BlitPlan plan =
+        touch7BlitPlan((uint16_t)JpegDec.width, (uint16_t)JpegDec.height, tw, th);
+    if (!plan.dw || !plan.dh) {
+        JpegDec.abort();
+        return;
+    }
+    // Clear target first (letterbox + a short frame never leaves old pixels).
     for (uint32_t i = 0; i < (uint32_t)tw * th; i++) tile[i] = 0x0000;
-    uint16_t dw = iw / (uint16_t)step;
-    uint16_t dh = ih / (uint16_t)step;
-    if (dw > tw) dw = tw;
-    if (dh > th) dh = th;
-    uint16_t ox = (tw - dw) / 2;
-    uint16_t oy = (th - dh) / 2;
     while (JpegDec.read()) {
-        uint16_t mx = (uint16_t)JpegDec.MCUx;
-        uint16_t my = (uint16_t)JpegDec.MCUy;
-        uint16_t mw = (uint16_t)JpegDec.MCUWidth;
-        uint16_t mh = (uint16_t)JpegDec.MCUHeight;
-        uint16_t* img = JpegDec.pImage;
+        const uint32_t mx = JpegDec.MCUx;
+        const uint32_t my = JpegDec.MCUy;
+        const uint32_t mw = JpegDec.MCUWidth;
+        const uint32_t mh = JpegDec.MCUHeight;
+        const uint16_t* img = JpegDec.pImage;
         if (!img) continue;
-        for (uint16_t y = 0; y < mh; y += (uint16_t)step) {
-            uint32_t sy = (uint32_t)my + y;
-            uint16_t dy = (uint16_t)(sy / (uint32_t)step);
-            if (dy >= dh) break;
-            for (uint16_t x = 0; x < mw; x += (uint16_t)step) {
-                uint32_t sx = (uint32_t)mx + x;
-                uint16_t dx = (uint16_t)(sx / (uint32_t)step);
-                if (dx >= dw) break;
-                tile[(oy + dy) * tw + (ox + dx)] =
-                    img[y * mw + x];
+        for (uint32_t y = 0; y < mh; y++) {
+            const uint32_t sy = my + y;
+            if (sy >= plan.src_h) break;  // below the crop: the rest is dropped
+            const uint32_t dy = touch7BlitAt(sy, plan.src_h, plan.dh) + plan.oy;
+            const uint16_t* row = img + (size_t)y * mw;
+            Touch7BlitRun xr = touch7BlitRun(mx, plan.src_w, plan.dw);
+            for (uint32_t x = 0; x < mw; x++) {
+                const uint32_t dx = touch7BlitNext(xr);
+                if (dx >= plan.dw) break;
+                tile[(size_t)dy * tw + plan.ox + dx] = row[x];
             }
         }
     }
