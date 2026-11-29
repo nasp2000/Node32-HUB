@@ -90,6 +90,7 @@
         <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">library and playlists; not needed for internet radio</td></tr>
         <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash</td></tr>
       </table>
+      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <code>PINOUT.html</code> (n16r8, RADIO section) and <code>board_pins.h</code>.</p>
 
       <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
       <ol class="steps">
@@ -104,6 +105,7 @@
         <tr><td data-label="Signal">I²S BCLK</td><td data-label="GPIO"><code>41</code></td><td data-label="Connector or note">UDA1334A BCLK</td></tr>
         <tr><td data-label="Signal">I²S LRCK (WSEL)</td><td data-label="GPIO"><code>42</code></td><td data-label="Connector or note">UDA1334A WSEL</td></tr>
         <tr><td data-label="Signal">I²S DIN</td><td data-label="GPIO"><code>19</code></td><td data-label="Connector or note">UDA1334A DIN, ESP32 data out</td></tr>
+        <tr><td data-label="Signal">MUTE</td><td data-label="GPIO"><code>1</code></td><td data-label="Connector or note">optional — HIGH silences the DAC</td></tr>
         <tr><td data-label="Signal">DAC power</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">3V3 and GND, keep the DAC ground next to the ESP32 ground</td></tr>
         <tr><td data-label="Signal">OLED SDA / SCL</td><td data-label="GPIO"><code>21 / 48</code></td><td data-label="Connector or note">optional status display</td></tr>
       </table>

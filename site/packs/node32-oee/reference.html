@@ -58,6 +58,7 @@
         <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">CSV history</td></tr>
         <tr><td data-label="Item">Ethernet cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board is wired by default</td></tr>
       </table>
+      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <code>PINOUT.html</code> (Waveshare 8DI8DO tab) and <code>board_pins.h</code>.</p>
 
       <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
       <ol class="steps">
@@ -80,6 +81,12 @@
         <tr><td data-label="Signal">W5500 INT</td><td data-label="GPIO"><code>12</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
         <tr><td data-label="Signal">I²C SDA / SCL</td><td data-label="GPIO"><code>42 / 41</code></td><td data-label="Connector or note">RTC DS3231 (0x68) and TCA9554 (0x20)</td></tr>
         <tr><td data-label="Signal">RS485 TX / RX (UART1)</td><td data-label="GPIO"><code>17 / 18</code></td><td data-label="Connector or note">Modbus header, auto-direction module</td></tr>
+        <tr><td data-label="Signal">SD clock</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">SD_SCLK, on-board slot</td></tr>
+        <tr><td data-label="Signal">SD command</td><td data-label="GPIO"><code>47</code></td><td data-label="Connector or note">SD_MOSI / CMD</td></tr>
+        <tr><td data-label="Signal">SD data 0</td><td data-label="GPIO"><code>45</code></td><td data-label="Connector or note">SD_MISO / D0</td></tr>
+        <tr><td data-label="Signal">SD data 3</td><td data-label="GPIO"><code>21</code></td><td data-label="Connector or note">SD_DAT3, held high</td></tr>
+        <tr><td data-label="Signal">Buzzer</td><td data-label="GPIO"><code>46</code></td><td data-label="Connector or note">on-board active buzzer</td></tr>
+        <tr><td data-label="Signal">RS232 header</td><td data-label="GPIO"><code>43 / 44</code></td><td data-label="Connector or note">TXD / RXD on the header, UART2 repurposed</td></tr>
       </table>
 
       <h2 id="channels">1. Channels</h2>
