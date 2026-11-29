@@ -1049,26 +1049,26 @@ var _tdkProgRateV = 600, _tdkProgRateI = 1.3;
 var _tdkProgTemplates = {
   ramp: { name:'Ramp test', tick:2, repeat:1, outOff:true,
     limits:{ vmax:20, imax:0.5, pmax:20, whmax:5 },
-    steps:[ {v:0,i:0.1,ramp:0,hold:5,until:0,uv:0,stable:0},
-            {v:10,i:0.1,ramp:20,hold:10,until:0,uv:0,stable:0},
-            {v:0,i:0.1,ramp:20,hold:5,until:0,uv:0,stable:0} ] },
+    steps:[ {v:0,i:0.1,ramp:0,hold:5,until:0,until_val:0,stable:0},
+            {v:10,i:0.1,ramp:20,hold:10,until:0,until_val:0,stable:0},
+            {v:0,i:0.1,ramp:20,hold:5,until:0,until_val:0,stable:0} ] },
   cccv: { name:'CC-CV charge', tick:2, repeat:1, outOff:true,
     limits:{ vmax:15, imax:1, pmax:15, whmax:20 },
-    steps:[ {v:0,i:0.5,ramp:5,hold:5,until:0,uv:0,stable:0},
-            {v:13.8,i:0.5,ramp:30,hold:0,until:1,uv:0.05,stable:20},
-            {v:13.8,i:0.05,ramp:10,hold:30,until:0,uv:0,stable:0} ] },
+    steps:[ {v:0,i:0.5,ramp:5,hold:5,until:0,until_val:0,stable:0},
+            {v:13.8,i:0.5,ramp:30,hold:0,until:1,until_val:0.05,stable:20},
+            {v:13.8,i:0.05,ramp:10,hold:30,until:0,until_val:0,stable:0} ] },
   burn: { name:'Burn-in', tick:5, repeat:1, outOff:true,
     limits:{ vmax:15, imax:0.5, pmax:10, whmax:50 },
-    steps:[ {v:0,i:0.5,ramp:10,hold:5,until:0,uv:0,stable:0},
-            {v:12,i:0.5,ramp:20,hold:600,until:0,uv:0,stable:0} ] },
+    steps:[ {v:0,i:0.5,ramp:10,hold:5,until:0,until_val:0,stable:0},
+            {v:12,i:0.5,ramp:20,hold:600,until:0,until_val:0,stable:0} ] },
   cycle: { name:'Charge / discharge', tick:2, repeat:3, outOff:true,
     limits:{ vmax:15, imax:1, pmax:15, whmax:40 },
-    steps:[ {v:14,i:0.5,ramp:10,hold:60,until:0,uv:0,stable:0},
-            {v:0,i:0.5,ramp:10,hold:30,until:0,uv:0,stable:0} ] }
+    steps:[ {v:14,i:0.5,ramp:10,hold:60,until:0,until_val:0,stable:0},
+            {v:0,i:0.5,ramp:10,hold:30,until:0,until_val:0,stable:0} ] }
 };
 
 function _tdkNum(id){var e=document.getElementById(id);return e?(parseFloat(e.value)||0):0;}
-function _tdkSetVal(id,v,dec){var e=document.getElementById(id);if(e){e.value=Number(v).toFixed(dec===undefined?2:dec);}}
+function _tdkSetVal(id,v,dec){var e=document.getElementById(id);if(e){var n=Number(v);if(!isFinite(n))n=0;e.value=n.toFixed(dec===undefined?2:dec);}}
 
 function tdkNudge(id,dir){
   var el=document.getElementById(id); if(!el) return;
@@ -1152,7 +1152,7 @@ function _tdkProgPaint(p){
     _tdkSetVal('pgi'+i,Math.min(st.i,_tdkProgRateI),3);
     _tdkSetVal('pgr'+i,st.ramp,0);
     _tdkSetVal('pgh'+i,st.hold,0);
-    _tdkSetVal('pgu'+i,st.until_val,2);
+    _tdkSetVal('pgu'+i,(st.until_val!==undefined?st.until_val:(st.uv!==undefined?st.uv:0)),2);
     _tdkSetVal('pgs'+i,st.stable,0);
     var u=document.getElementById('pgun'+i); if(u)u.value=String(st.until||0);
   }

@@ -245,6 +245,13 @@ TEST_CASE("TDK page: Program tab edits every value with steppers, never typing")
     }
 }
 
+TEST_CASE("TDK page: program templates carry the threshold under the key the editor reads") {
+    const std::string html = page();
+    CHECK(html.find("until:1,until_val:0.05,stable:20") != std::string::npos);  // CC-CV
+    CHECK(html.find("uv:0.05") == std::string::npos);
+    CHECK(html.find("if(!isFinite(n))n=0") != std::string::npos);              // no NaN in a stepper
+}
+
 TEST_CASE("TDK page: Live chart draws the programmed targets dashed") {
     const std::string html = page();
     CHECK(html.find("function _tdkProgTargetAt(") != std::string::npos);
