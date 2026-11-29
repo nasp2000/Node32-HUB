@@ -56,7 +56,7 @@ Endpoints (todos registados uma vez, servidos nas duas interfaces):
 | POST | `/api/tdk-lambda-csv-flush` | força a gravação das linhas em buffer (LittleFS) |
 | GET | `/api/tdk-program` | `{success,exists,program}` — programa guardado (JSON canónico) ou `program:null` |
 | POST | `/api/tdk-program` | corpo `{"program":{…}}` (ou o objecto só): valida contra a gama da fonte e os limites, grava em `tdklambda.json` (`program_json`) e substitui o programa em RAM. `400` com a razão exacta; recusa com um programa a correr |
-| POST | `/api/tdk-program-start` | arranca o programa guardado; `409` com a razão (módulo desligado, modo escuta, escrita desligada, teste de linha, linha ocupada, sem programa, link nunca respondeu) |
+| POST | `/api/tdk-program-start` | arranca o programa guardado; `409` com a razão (módulo desligado, modo escuta, escrita desligada, teste de linha a correr, programa a correr, sem programa, link nunca respondeu). Um poll pendente não bloqueia: o primeiro comando do programa espera pelo slot |
 | POST | `/api/tdk-program-stop` | aborta já; envia `OUT 0` quando o programa tem "desligar no fim" |
 
 ---

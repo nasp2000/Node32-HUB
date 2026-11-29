@@ -1474,7 +1474,10 @@ bool tdkLambdaProgramStart(char* err, size_t errLen) {
         tdkProgSetErr(err, errLen, perr);
         return false;
     }
-    if (s_pending != P_NONE) { tdkProgSetErr(err, errLen, "line busy: wait for the pending reply"); return false; }
+    // A pending poll reply does not block the start: progTick() waits for the
+    // slot (and the normal poll stops) before its first command, and the reply
+    // is parsed by the usual state machine. Refusing here made the page fail
+    // right after a poll cycle with "line busy" for no benefit.
     // No proof the supply is there (never answered and no recent read): refuse
     // instead of running blind. The run itself aborts after two missed reads.
     const uint32_t now = millis();
