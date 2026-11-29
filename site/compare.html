@@ -36,45 +36,80 @@
 
         <tr>
           <td data-label="Pack"><a href="packs/cam-m.html"><b>Cam-M</b></a></td>
-          <td data-label="Board">ESP32-S3 N16R8</td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
           <td data-label="Network">Wi-Fi · <code>cam-m.local</code></td>
           <td data-label="Interfaces">DVP camera, microSD, I²C (OLED optional)</td>
           <td data-label="Sensors and peripherals">OV2640 · OV3660 · OV5640</td>
-          <td data-label="Storage">microSD + PSRAM</td>
+          <td data-label="Storage">microSD + PSRAM + LittleFS</td>
         </tr>
         <tr>
           <td data-label="Pack"><a href="packs/gcodesender.html"><b>GcodeSender</b></a></td>
-          <td data-label="Board">ESP32-P4</td>
+          <td data-label="Board">ESP32-P4 Module DEV-KIT</td>
           <td data-label="Network">Wi-Fi</td>
           <td data-label="Interfaces">USB Host (CH340/CH341), microSD</td>
           <td data-label="Sensors and peripherals">GRBL controllers and diode lasers</td>
-          <td data-label="Storage">microSD + PSRAM</td>
+          <td data-label="Storage">microSD + PSRAM + LittleFS</td>
         </tr>
         <tr>
           <td data-label="Pack"><a href="packs/harmonica.html"><b>Harmonica Box</b></a></td>
-          <td data-label="Board">ESP32-S3 N16R8</td>
-          <td data-label="Network">Wi-Fi, or Ethernet on boards that have it</td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="Network">Wi-Fi</td>
           <td data-label="Interfaces">I²S to UDA1334A, microSD</td>
           <td data-label="Sensors and peripherals">none — sources are HTTP, UPnP and the card</td>
-          <td data-label="Storage">microSD + PSRAM</td>
+          <td data-label="Storage">microSD + PSRAM + LittleFS</td>
         </tr>
         <tr>
           <td data-label="Pack"><a href="packs/node32-oee.html"><b>Node32-OEE</b></a></td>
-          <td data-label="Board">Waveshare ESP32-S3 8DI8DO (PoE)</td>
-          <td data-label="Network">Ethernet only — no Wi-Fi</td>
+          <td data-label="Board">Waveshare ESP32-S3-POE-ETH-8DI-8DO</td>
+          <td data-label="Network">Wi-Fi + Ethernet (PoE)</td>
           <td data-label="Interfaces">8 isolated digital inputs, 8 relays, microSD</td>
           <td data-label="Sensors and peripherals">inductive proximity sensors, dry contacts</td>
-          <td data-label="Storage">microSD</td>
+          <td data-label="Storage">microSD + LittleFS</td>
         </tr>
         <tr>
           <td data-label="Pack"><a href="packs/rambox32.html"><b>Rambox32</b></a></td>
-          <td data-label="Board">ESP32-S3 N16R8</td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
           <td data-label="Network">Wi-Fi · <code>rambox32.local</code></td>
           <td data-label="Interfaces">RS232 UART2 9600 8N1 (MAX3232), I²C (OLED optional)</td>
           <td data-label="Sensors and peripherals">Unikon Champ/Profi, Bricon modules <em>(experimental)</em></td>
-          <td data-label="Storage">internal flash (configuration only)</td>
+          <td data-label="Storage">microSD + LittleFS</td>
         </tr>
         </table>
+
+      <h2 style="margin-top:44px">Recommended hardware, as tested</h2>
+      <table class="opts opts--wide">
+        <tr><th>Pack</th><th>Board</th><th>What was on the bench</th><th>Not yet verified</th></tr>
+        <tr>
+          <td data-label="Pack"><b>Cam-M</b></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit, 8 MB PSRAM</td>
+          <td data-label="What was on the bench">OV2640 camera on the DVP bus, microSD card</td>
+          <td data-label="Not yet verified">OV3660 and OV5640 are supported in code but were not bench-verified here</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>Rambox32</b></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="What was on the bench">MAX3232 (or SZFYD) on UART2 with the DB9 jumper, Unikon Champ and Profi</td>
+          <td data-label="Not yet verified"><b>Bricon was never tested on real hardware</b> — the driver comes from a capture of the vendor DLL</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>Harmonica Box</b></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="What was on the bench">UDA1334A I2S DAC, microSD card, UPnP server on the LAN</td>
+          <td data-label="Not yet verified">Ethernet is not built in this pack</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>GcodeSender</b></td>
+          <td data-label="Board">ESP32-P4 Module DEV-KIT, Wi-Fi through its C6</td>
+          <td data-label="What was on the bench">CH340 GRBL controller on the USB-A port, microSD card</td>
+          <td data-label="Not yet verified">CH341 boards are handled by the same driver but were not tried here</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>Node32-OEE</b></td>
+          <td data-label="Board">Waveshare ESP32-S3-POE-ETH-8DI-8DO</td>
+          <td data-label="What was on the bench">Inductive proximity sensors on the isolated inputs, microSD card, PoE</td>
+          <td data-label="Not yet verified">This board has no native USB CDC — debug over the RS232 header</td>
+        </tr>
+      </table>
 
       <h2 style="margin-top:44px">The same on all five</h2>
       <ul>
