@@ -607,3 +607,8 @@ a.zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   table { page-break-inside: auto; }
   a { color: #111; text-decoration: none; }
 }
+
+/* the comparison table needs the whole sheet */
+.sheet--wide { max-width: 1360px; }
+.opts--wide th, .opts--wide td { padding-right: 22px; font-size: .95rem; }
+.opts--wide td:first-child { white-space: normal; }

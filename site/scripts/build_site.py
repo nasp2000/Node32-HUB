@@ -132,6 +132,7 @@ RELEASES_PAGE = """<!doctype html>
     <a class="wordmark" href="./">Node32<span>-HUB</span></a>
     <nav>
       <a href="./#packs">Packs</a>
+      <a href="compare.html">Compare</a>
       <a href="install.html">Flash</a>
       <a href="releases.html">Releases</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare the five packs — Node32-HUB</title>
+<meta name="description" content="Cam-M, Rambox32, Harmonica Box, GcodeSender and Node32-OEE side by side: board, network, interfaces, sensors, storage and updates.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet sheet--wide">
+
+  <header class="masthead">
+    <a class="wordmark" href="./">Node32<span>-HUB</span></a>
+    <nav>
+      <a href="./#packs">Packs</a>
+      <a href="compare.html" aria-current="page">Compare</a>
+      <a href="install.html">Flash</a>
+      <a href="releases.html">Releases</a>
+      <a href="search.html">Search</a>
+    </nav>
+  </header>
+
+  <section class="product-head">
+    <h1>Compare</h1>
+    <p>Five packs, one codebase. The differences that decide a purchase are the board, the interfaces and what the device is allowed to do — everything else is shared.</p>
+  </section>
+
+  <div id="main" style="margin:36px 0 0">
+      <table class="opts opts--wide">
+        <tr>
+          <th>Pack</th><th>Board</th><th>Network</th><th>Interfaces</th><th>Sensors and peripherals</th><th>Storage</th>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/cam-m.html"><b>Cam-M</b></a></td>
+          <td data-label="Board">ESP32-S3 N16R8</td>
+          <td data-label="Network">Wi-Fi · <code>cam-m.local</code></td>
+          <td data-label="Interfaces">DVP camera, microSD, I²C (OLED optional)</td>
+          <td data-label="Sensors and peripherals">OV2640 · OV3660 · OV5640</td>
+          <td data-label="Storage">microSD + PSRAM</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/rambox32.html"><b>Rambox32</b></a></td>
+          <td data-label="Board">ESP32-S3 N16R8</td>
+          <td data-label="Network">Wi-Fi · <code>rambox32.local</code></td>
+          <td data-label="Interfaces">RS232 UART2 9600 8N1 (MAX3232), I²C (OLED optional)</td>
+          <td data-label="Sensors and peripherals">Unikon Champ/Profi, Bricon modules <em>(experimental)</em></td>
+          <td data-label="Storage">internal flash (configuration only)</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/harmonica.html"><b>Harmonica Box</b></a></td>
+          <td data-label="Board">ESP32-S3 N16R8</td>
+          <td data-label="Network">Wi-Fi, or Ethernet on boards that have it</td>
+          <td data-label="Interfaces">I²S to UDA1334A, microSD</td>
+          <td data-label="Sensors and peripherals">none — sources are HTTP, UPnP and the card</td>
+          <td data-label="Storage">microSD + PSRAM</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/gcodesender.html"><b>GcodeSender</b></a></td>
+          <td data-label="Board">ESP32-P4</td>
+          <td data-label="Network">Wi-Fi</td>
+          <td data-label="Interfaces">USB Host (CH340/CH341), microSD</td>
+          <td data-label="Sensors and peripherals">GRBL controllers and diode lasers</td>
+          <td data-label="Storage">microSD + PSRAM</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/node32-oee.html"><b>Node32-OEE</b></a></td>
+          <td data-label="Board">Waveshare ESP32-S3 8DI8DO (PoE)</td>
+          <td data-label="Network">Ethernet only — no Wi-Fi</td>
+          <td data-label="Interfaces">8 isolated digital inputs, 8 relays, microSD</td>
+          <td data-label="Sensors and peripherals">inductive proximity sensors, dry contacts</td>
+          <td data-label="Storage">microSD</td>
+        </tr>
+      </table>
+
+      <h2 style="margin-top:44px">The same on all five</h2>
+      <ul>
+        <li>Pages for <b>status, files, monitor, network, access, email and OTA</b> — one implementation, shared.</li>
+        <li><b>Images signed with RSA-2048</b> and verified before boot; a wrong-board or modified binary is refused.</li>
+        <li><b>No cloud, no account, no companion app</b> — everything runs on the board and in your browser.</li>
+        <li><b>MIT first-party code</b>, with the LGPL sources and relinkable objects shipped next to every release.</li>
+        <li><b>USB and OTA updates</b> keep the configuration and the stored data.</li>
+      </ul>
+
+      <h2>How to choose in one line</h2>
+      <ul>
+        <li><b>Something to watch</b> → Cam-M.</li>
+        <li><b>A clock to read at the loft</b> → Rambox32.</li>
+        <li><b>Something to listen to</b> → Harmonica Box.</li>
+        <li><b>A machine to drive</b> → GcodeSender (needs the P4).</li>
+        <li><b>Machines to count and measure</b> → Node32-OEE (needs the 8DI8DO).</li>
+      </ul>
+  </div>
+
+  <p style="margin:34px 0 0;color:var(--ink-2);max-width:70ch">Board first, then the job. Each pack page lists the wiring and the screenshots; its reference lists every setting. <a href="install.html">How to flash</a> · <a href="releases.html">Releases</a></p>
+
+  <footer class="foot">
+    <span>MIT first-party · LGPL compliance bundle with every release</span>
+    <span><a href="https://github.com/nasp2000/Node32-HUB/blob/main/RELEASES.md">Source per release</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
