@@ -32,7 +32,7 @@ S3 Camera resolution (sensor resList or framesize table) · fps · quality ·
           brightness/contrast/saturation (−2…+2) · mirror/flip/lamp · SAVE
 S4 FTP    server / remote folder / last send / counters · SEND NOW · TEST ·
           recent uploads
-S5 System shared block (summary / firmware / log) + restart
+S5 System shared block (summary / firmware / log) + restart + self-test
 msg/bar   status line
 nav       ← · n / 3 · →
 ```

@@ -67,6 +67,10 @@ var API = {
   '/api/status': { wifi_rssi: -55, ip_address: '192.168.1.9', free_heap: 210000 },
   '/api/sd-status': { status: 'ok', total_bytes: 31716278272, used_bytes: 85409792 },
   '/api/serial-monitor': { messages: [{ data: '[CAM] stream client 1' }], current_seq: 1 },
+  '/api/selftest': { success: true, supported: true, overall: 'WARN',
+                     checks: [ { id: 'psram', level: 'PASS' }, { id: 'sd', level: 'PASS' },
+                               { id: 'csi', level: 'SKIP' }, { id: 'usb', level: 'SKIP' },
+                               { id: 'ping', level: 'WARN' } ] },
   '/api/restart': { success: true }
 };
 
@@ -200,6 +204,20 @@ async function run() {
       ok(doc.getElementById('muFw').textContent.indexOf('v1.120') >= 0, 'firmware');
       is(doc.querySelectorAll('#gmSYS .subt').length, 6, '3 tabs + 3 log controls');
       ok(doc.getElementById('muReboot') !== null, 'restart button');
+    });
+
+    await test('the system screen runs the self-test and shows PASS/WARN/FAIL/SKIP', async function () {
+      g.cmSetStep(5);
+      await wait(dom, 300);
+      var btn = doc.getElementById('muSelfTest');
+      ok(btn !== null, 'self-test button');
+      var ran = win.MPSystem.runSelfTest();
+      await wait(dom, 250);
+      is(await ran, true, 'self-test ran');
+      var txt = doc.getElementById('muSelfTestOut').textContent;
+      ok(txt.indexOf('WARN') >= 0, 'overall level shown');
+      ok(txt.indexOf('PSRAM PASS') >= 0, 'per-check level shown');
+      ok(txt.indexOf('CSI SKIP') >= 0, 'skipped check shown');
     });
 
     await test('full screen fills the page and comes back', function () {

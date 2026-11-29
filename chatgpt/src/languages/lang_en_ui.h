@@ -3345,6 +3345,8 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "gmSysMonitorLink": "Serial monitor",
   "gmSysAccessLink": "Access / sessions",
   "gmSysReboot": "Restart",
+  "gmSysSelfTest": "Self-test",
+  "gmSysSelfTestNa": "Self-test is available on P4 packs.",
   "gmSysRestarting": "Restarting the controller…",
   "gmSysBlocked": "A job is running — stop it before restarting.",
   "gmSysBack": "Back to the wizard",

@@ -19,6 +19,8 @@ const char MOBILE_SYSTEM_HTML[] PROGMEM = R"MPSYS(
       <div class="tile"><span class="k" data-i18n="gmSysSdFree">SD card</span><b id="muSd">--</b></div>
       <div class="tile"><span class="k" data-i18n="gmSysWifi">WiFi</span><b id="muWifi">--</b></div>
     </div>
+    <button type="button" class="btn" id="muSelfTest" data-i18n="gmSysSelfTest">Self-test</button>
+    <div class="note" id="muSelfTestOut">--</div>
     <button type="button" class="reboot" id="muReboot" data-i18n="gmSysReboot">Restart</button>
   </div>
 
@@ -64,6 +66,8 @@ window.MPSystem = (function () {
     psram: document.getElementById('muPsram'),
     sd: document.getElementById('muSd'),
     wifi: document.getElementById('muWifi'),
+    selfTestBtn: document.getElementById('muSelfTest'),
+    selfTestOut: document.getElementById('muSelfTestOut'),
     reboot: document.getElementById('muReboot'),
     otaCur: document.getElementById('muOtaCur'),
     otaPick: document.getElementById('muOtaPick'),
@@ -119,6 +123,35 @@ window.MPSystem = (function () {
     setText(el.sd, sdFree > 0 ? (MU.fmtSize(sdFree) + ' ' + MU.t('gmSysFree', 'free')) : '--');
     if (el.sd && sd.total_bytes) el.sd.title = MU.fmtSize(sd.total_bytes) + ' total';
     setText(el.wifi, (sys.wifi_rssi !== undefined) ? (String(sys.wifi_rssi) + ' dBm') : '--');
+  }
+
+  // P10: run the firmware's non-destructive self-test and show the compact
+  // per-check levels in the Summary pane. The P4-only endpoint answers
+  // supported:false elsewhere, so the button is harmless on other packs.
+  async function runSelfTest() {
+    if (!el.selfTestOut) return false;
+    if (el.selfTestBtn) el.selfTestBtn.disabled = true;
+    setText(el.selfTestOut, '...');
+    try {
+      var r = await MU.get('/api/selftest');
+      var d = r.body || {};
+      if (!d.supported) {
+        setText(el.selfTestOut, MU.t('gmSysSelfTestNa', 'Self-test is available on P4 packs.'));
+        return false;
+      }
+      var parts = [];
+      var checks = Array.isArray(d.checks) ? d.checks : [];
+      for (var i = 0; i < checks.length; i++) {
+        parts.push(String(checks[i].id || '?').toUpperCase() + ' ' + String(checks[i].level || 'SKIP'));
+      }
+      setText(el.selfTestOut, String(d.overall || '--') + (parts.length ? ' · ' + parts.join(' · ') : ''));
+      return true;
+    } catch (e) {
+      setText(el.selfTestOut, 'FAIL');
+      return false;
+    } finally {
+      if (el.selfTestBtn) el.selfTestBtn.disabled = false;
+    }
   }
 
   async function refreshLog() {
@@ -259,6 +292,7 @@ window.MPSystem = (function () {
     if (el.tabOta) el.tabOta.addEventListener('click', function () { tab('ota'); });
     if (el.tabLog) el.tabLog.addEventListener('click', function () { tab('log'); });
     if (el.reboot) el.reboot.addEventListener('click', reboot);
+    if (el.selfTestBtn) el.selfTestBtn.addEventListener('click', runSelfTest);
     if (el.otaPick) el.otaPick.addEventListener('click', pickOta);
     if (el.otaFile) el.otaFile.addEventListener('change', function () {
       st.otaFile = (el.otaFile.files && el.otaFile.files[0]) || null;
@@ -291,6 +325,7 @@ window.MPSystem = (function () {
   return {
     open: open, close: close, tab: tab,
     refresh: refreshSummary, refreshLog: refreshLog,
+    runSelfTest: runSelfTest,
     reboot: reboot, setBlocker: setBlocker,
     _state: st
   };

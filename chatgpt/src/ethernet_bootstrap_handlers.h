@@ -4016,6 +4016,15 @@ static void ethernetHandleSelfTestGet(EthernetClient& client) {
     ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
 }
 
+// GET /api/selftest - non-destructive P4 self-test (Ethernet version)
+#include "webpages/handlers_unified/selftest_run_handler.h"
+static void ethernetHandleSelfTestRunGet(EthernetClient& client) {
+    HttpRequest hreq;
+    HttpResponse hresp;
+    handleSelfTestRunGet(hreq, hresp);
+    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
+}
+
 // GET /api/test-manifest - Test contract for the AI agent (Ethernet version)
 #include "webpages/handlers_unified/test_manifest_handler.h"
 static void ethernetHandleTestManifestGet(EthernetClient& client) {

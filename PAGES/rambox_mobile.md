@@ -28,7 +28,7 @@ S1 Status   tiles: clock, fancier, race, arrivals, RS232, last poll · SYNC CLOC
 S2 Arrivals sub-tabs Arrivals | Pombal | Races · ↻ reload · ✉ resend email · ✕ clear
 S3 Config   Bricon/Unikon · polling ON/OFF · interval · Serial CLOCK|MANUAL ·
             RS232 ON/OFF · baud · parity · data/stop · SAVE
-S4 System   shared block (summary / firmware / log / restart)
+S4 System   shared block (summary / firmware / log / restart / self-test)
 nav         ← · n / 4 · →
 ```
 

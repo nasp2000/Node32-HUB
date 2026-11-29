@@ -46,7 +46,7 @@ renders) captured and verified — **the desktop inventory is complete, 50 of 50
 | File | Contents |
 |---|---|
 | `chatgpt/src/webpages/assets/mobile_common_asset.cpp` | `MOBILE_COMMON_CSS` (root column, strip, tiles, list/rows, actions, nav, chips, option rows, message bar, log) + `MOBILE_COMMON_JS` (`window.MU`: `t/tf/get/post/fmtSize/fmtEta/msg/arm/strip/swipe` + the 250 ms tap guard) |
-| `chatgpt/src/webpages/assets/mobile_system_asset.cpp` | `MOBILE_SYSTEM_HTML` + `MOBILE_SYSTEM_JS` (`window.MPSystem`): summary tiles, **OTA**, **log**, **restart**; `MPSystem.open()/close()` by the host page, `setBlocker(fn)` to veto a restart |
+| `chatgpt/src/webpages/assets/mobile_system_asset.cpp` | `MOBILE_SYSTEM_HTML` + `MOBILE_SYSTEM_JS` (`window.MPSystem`): summary tiles, **self-test** (`/api/selftest`), **OTA**, **log**, **restart**; `MPSystem.open()/close()` by the host page, `setBlocker(fn)` to veto a restart |
 
 A pack page = its own screens (inside `<div id="gm" class="mp">`) + the shared
 blocks, streamed in this order by the pack renderer:
@@ -60,7 +60,7 @@ shell → window.PACK_NAME → MOBILE_COMMON_CSS → <pack>_HEAD → MOBILE_SYST
 
 | Image | Screen |
 |---|---|
-| `common_system_summary.png` | **System → Summary**: firmware, uptime, heap, PSRAM, SD free, WiFi + **Restart** (OK/Cancel) |
+| `common_system_summary.png` | **System → Summary**: firmware, uptime, heap, PSRAM, SD free, WiFi + **Self-test** (`/api/selftest`, PASS/WARN/FAIL/SKIP line) + **Restart** (OK/Cancel) |
 | `common_system_firmware.png` | **System → Firmware (OTA)**: current version, pick `.bin`, progress |
 | `common_system_log.png` | **System → Log** (serial monitor) with Pause / Clear / Bottom |
 

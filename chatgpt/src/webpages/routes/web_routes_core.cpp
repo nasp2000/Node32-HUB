@@ -15,6 +15,7 @@
 #include "../handlers_unified/health_handler.h"
 #include "../handlers_unified/i2c_scan_handler.h"
 #include "../handlers_unified/selftest_handler.h"
+#include "../handlers_unified/selftest_run_handler.h"
 #include "../handlers_unified/test_manifest_handler.h"
 #include "route_registry_api.h"
 #include "../handlers/heavy_api_request_guard.h"
@@ -208,6 +209,7 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
     registerApiRoute("GET", "/api/health", handleHealthGet);
     registerApiRoute("GET", "/api/i2c-scan", handleI2cScanGet);
     registerApiRoute("GET", "/api/self-test", handleSelfTestGet);
+    registerApiRoute("GET", "/api/selftest", handleSelfTestRunGet);
     registerApiRoute("GET", "/api/test-manifest", handleTestManifestGet);
 
 #ifdef ENABLE_DEBUG_API

@@ -386,9 +386,8 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1–P8 (2026-11-29) e P9 avaliado
-(não aplicável por agora)**; as restantes não. Ordem = ganho por unidade de
-esforço; "S/M/L" é esforço de engenharia, não prazo.
+Nada disto está implementado — **excepto P1–P10 (2026-11-29)**; as restantes não.
+Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -401,7 +400,7 @@ esforço; "S/M/L" é esforço de engenharia, não prazo.
 | P7 | Verificar FIFO do USB-Serial/JTAG | Consola de comandos fiável | S→M | Baixo |
 | P8 | Regra "FS atrás de hub" documentada | Evita beco sem saída num pack futuro | S | Nenhum |
 | P9 | PIE/SIMD para kernels de visão | **Não aplicável agora** (sem kernel CPU-bound; ver §5) | — | — |
-| P10 | `/api/selftest` PASS/WARN/FAIL nos packs P4 | Diagnóstico de campo sem PC | M | Baixo |
+| P10 | `/api/selftest` PASS/WARN/FAIL/SKIP nos packs P4 | **Implementado** (System → Summary + API) | M | Baixo |
 | P11 | Painel DSI/HDMI num pack P4 | Funcionalidade nova | L | Alto (hardware) |
 | P12 | Tooling: recovery partition, build reprodutível | Updates mais seguros | M/L | Médio |
 
@@ -671,10 +670,27 @@ segundo × µs/chamada medidos.
   Medição em hardware (ciclos por frame no repack/staging) fica pendente — este
   ambiente não tem placa; o orçamento acima usa os tamanhos do código e os tectos
   medidos pelo BMDS.
-- **P10 (M)** — `/api/selftest` não destrutivo (PSRAM alloc/free, escrita/leitura de
-  16 KB no SD, frame CSI, presença de dispositivo USB, ping) devolvendo
-  PASS/WARN/FAIL/SKIP, mostrado no ecrã System do pack. Forma copiada do demo Olimex;
-  o nosso `audit_device.py` continua a ser o teste de rede.
+- **P10 (M) — implementado (2026-11-29)**. `GET /api/selftest` corre cinco checagens
+  não destrutivas e devolve `overall` + `checks[]` com PASS/WARN/FAIL/SKIP
+  (`selftest_result.h`, testado nativamente; FAIL > WARN > PASS > SKIP, e SKIP nunca
+  baixa o resultado):
+
+  - **PSRAM**: aloca 1 MiB, escreve/verifica um padrão de 32 bits, liberta.
+  - **SD**: escreve 16 KiB em `/SELFTEST.TMP`, relê, compara e apaga (sob o mutex
+    de SD); sem cartão → SKIP, ocupado → WARN.
+  - **CSI**: um frame JPEG descartável via `cameraP4Capture()` (1,5 s); com stream
+    ou gravação activos → SKIP, para nunca perturbar vídeo.
+  - **USB**: conta CDC (`usbHostGetDevice`) + UVC (`cameraP4UsbPresent`); nada
+    ligado → SKIP (não é avaria).
+  - **Ping**: dois ICMP ao gateway da interface activa (`esp_ping`); sem resposta
+    → WARN (ICMP é frequentemente filtrado), sem IP → SKIP.
+
+  No telemóvel, o ecrã System → Summary ganhou o botão **Self-test** e uma linha
+  `overall · PSRAM PASS · SD PASS · CSI SKIP · USB PASS · PING PASS`
+  (`common_system_summary.png` actualizado; `PAGES/selftest.md` documenta o
+  endpoint, os limites e os efeitos). Fora do P4 a rota responde
+  `supported:false`. Tudo é limitado no tempo (~5 s no pior caso) e não persiste
+  nada. O `audit_device.py` continua a ser o teste de rede a partir de fora.
 - **P11 (L)** — painel MIPI-DSI/HDMI num pack P4: usar o exemplo Olimex como ponto de
   partida (timings, ST7701, framebuffer RGB888 em PSRAM), mas converter por área com
   PPA/2D-DMA em vez de CPU, e orçamentar 20% de margem de lane rate sobre os pixéis.

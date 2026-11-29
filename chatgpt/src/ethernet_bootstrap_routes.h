@@ -589,6 +589,8 @@ static bool ethernetBootstrapHandleClient() {
         ethernetHandleHeapSnapshotGet(client);
     } else if (method == F("GET") && path == F("/api/self-test")) {
         ethernetHandleSelfTestGet(client);
+    } else if (method == F("GET") && path == F("/api/selftest")) {
+        ethernetHandleSelfTestRunGet(client);
     } else if (method == F("GET") && path == F("/api/test-manifest")) {
         ethernetHandleTestManifestGet(client);
     #if ENABLE_MODBUS==1

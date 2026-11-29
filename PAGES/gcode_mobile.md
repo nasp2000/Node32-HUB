@@ -26,7 +26,7 @@ with big readouts and everything reachable with the thumb.
    (UNLOCK / RESUME JOB).
 4. **Jog** — X/Y cross + Z row + `0,0` centre, per-axis zero, HOME/UNLOCK/RESET,
    MDI line.
-5. **System** — firmware/uptime/heap/PSRAM/SD/WiFi, **OTA upload**, **serial log**
+5. **System** — firmware/uptime/heap/PSRAM/SD/WiFi, **self-test** (`/api/selftest`), **OTA upload**, **serial log**
    and **restart** (shared block, see §11).
 
 ---
