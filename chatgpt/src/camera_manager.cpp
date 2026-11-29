@@ -55,6 +55,9 @@ static uint8_t       s_activeXclkMhz = 0;
 // buffers are meant to remove, so the status publishes both.
 static uint8_t       s_activeFbCount = 0;
 static volatile uint32_t s_fbNullCount = 0;
+// P3: capture cadence window (inter-frame interval mean/stddev) and the
+// dedicated pump task handle (nullptr = creation failed, loop() keeps pumping).
+static CamPumpJitter s_pumpJitter = {};
 
 // Init/stop serialisation. cameraBeginAsync() runs on the loop task
 // (boot auto-start) AND the HTTP task (page Start button) on different cores:
@@ -67,6 +70,8 @@ static portMUX_TYPE s_camMux = portMUX_INITIALIZER_UNLOCKED;
 // Forward declaration (defined below cameraBegin; also part of the public API).
 void cameraArmAutoMode();
 void cameraLampApply(uint8_t level);
+// P3: capture task, created once per boot from the first successful init.
+static void ensureCameraPumpTask();
 
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
 // Fase 1 (Tarefa 5): file-scope staging ctx so the raw UYVY writer can be a
@@ -381,6 +386,7 @@ static bool cameraBeginP4() {
     s_streamCacheValid = false;
 
     s_ready = true;
+    ensureCameraPumpTask();  // P3: capture gets its own task from the first frame
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
     // CAM-84: colour pipeline for the MIPI source. The ISP device is not part
     // of the USB path, so only apply it when the sensor pipeline came up.
@@ -570,6 +576,7 @@ bool cameraBegin() {
     s_ready = true;
     s_activeXclkMhz = xclkMhz;  // what the driver is really clocking (P1)
     s_activeFbCount = hw.fb_count;  // buffers the driver really owns (P2)
+    ensureCameraPumpTask();  // P3: capture gets its own task from the first frame
     camLog("[CAM] Camera init OK");
     sensor_t* det = esp_camera_sensor_get();
     if (det) {
@@ -742,37 +749,53 @@ static size_t streamCacheBytesFor(framesize_t fs) {
     return need;
 }
 
-void cameraLoop() {
-    if (!s_ready) return;
+// ── Capture pump (P3): own task, fixed cadence ─────────────────────────────
+// What the pump must serve this pass. cameraPumpTask() and cameraLoop()'s gate
+// both read it, so the two always agree on who owns the frame.
+struct CamPumpDemand {
+    bool h264;      // H.264 session (P4 raw tap / encoder)
+    bool mjpegRec;  // MJPEG recording active (may run with no viewer)
+    bool rec;       // ...and it rides on this pump (not self-paced)
+    bool any;       // any consumer needs frames this pass
+};
 
-    // P6: one clock read for this pump pass (the P4 clock costs ~0.8 us a call;
-    // the capture polls below need fresh time, this pass-level value doesn't).
-    uint32_t nowMs = millis();
-
-    // The single-pump path below serves BOTH the live MJPEG cache and the
-    // H.264 raw tap (one dequeue feeds the MJPEG cache and the `.264` file).
-    // A H.264 session therefore has to run it even with no viewer attached:
-    // otherwise the encoder is only reached while streaming, and recording
-    // without a viewer drops to a handful of frames (observed: 6 in 15 s).
-    bool pumpForH264 = false;
+static CamPumpDemand cameraPumpDemand() {
+    CamPumpDemand d = {};
+    // The single-pump path serves BOTH the live MJPEG cache and the H.264 raw
+    // tap (one dequeue feeds the MJPEG cache and the `.264` file). A H.264
+    // session therefore has to run it even with no viewer attached: otherwise
+    // the encoder is only reached while streaming, and recording without a
+    // viewer drops to a handful of frames (observed: 6 in 15 s).
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && ENABLE_SDCARD==1
-    pumpForH264 = cameraRecordIsH264();
+    d.h264 = cameraRecordIsH264();
 #endif
     // MJPEG recording with no viewer has to run this pump too. Previously it
     // was fed by the recorder's own idle pump (one capture + JPEG encode in
     // cameraRecordTick): measured 5.75 fps at 800x640 against 12 fps for the
     // same camera through this staging path. Both feed the same recorder; the
     // idle pump now only acts as a fallback (see cameraLoopPumpFeedMs()).
-    bool recMjpeg = false;
-    bool pumpForRec = false;
 #if ENABLE_SDCARD==1
-    recMjpeg = cameraRecordActive() && !cameraRecordIsH264();
+    d.mjpegRec = cameraRecordActive() && !cameraRecordIsH264();
 #endif
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && ENABLE_SDCARD==1
     // Dashcam/timelapse pump their own frames from cameraRecordTick — feeding
     // them here too would queue every frame twice.
-    pumpForRec = recMjpeg && !cameraRecordSelfPaced();
+    d.rec = d.mjpegRec && !cameraRecordSelfPaced();
 #endif
+    d.any = cameraPumpNeeded(s_streamActive, d.h264, d.rec);
+    return d;
+}
+
+// One capture pass. Runs on cameraPumpTask (prio 6, core 1): P3 moved the
+// cadence off loop(), so SD writes, flash RPC, storage switching or any other
+// pack work can no longer stretch the frame interval. The body below is the
+// pre-P3 cameraLoop() pump, unchanged.
+static void cameraPumpTick(uint32_t nowMs) {
+    if (!s_ready) return;
+    const CamPumpDemand d = cameraPumpDemand();
+    const bool pumpForH264 = d.h264;
+    const bool pumpForRec  = d.rec;
+    const bool recMjpeg    = d.mjpegRec;
     (void)recMjpeg;    // feed below is compiled out without SD
     (void)pumpForRec;  // S3 keeps its own idle pump (same feed, other feeder)
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && ENABLE_SDCARD==1
@@ -806,13 +829,12 @@ void cameraLoop() {
                 }
             }
         }
-        // Motion sampling keeps its tick; the rest of the loop is either
-        // stream-only or served by the generic idle pump below.
-        cameraMotionTick(nowMs);
+        // Motion sampling keeps its own tick, now driven by cameraLoop()
+        // (P3): the pump task only captures.
         return;
     }
 #endif
-    if (cameraPumpNeeded(s_streamActive, pumpForH264, pumpForRec)) {
+    if (d.any) {
         // Pre-capture frames on core 1 (loop task) so the AsyncTCP task on core 0
         // never needs to call esp_camera_fb_get() — that would block WiFi/TCP and
         // make all other web pages inaccessible.
@@ -898,6 +920,11 @@ void cameraLoop() {
                 srcLen = fb->len;
             }
 #endif
+            // P3 diagnostics: one sample per captured frame (both boards), so
+            // the mean/stddev in status describe the capture cadence and not
+            // the network. What happens to the frame afterwards is irrelevant.
+            if (src && srcLen > 0) camPumpJitterPush(&s_pumpJitter, nowMs);
+
             // Recorder feed happens BEFORE the cache publish and outside its
             // size condition: a pinned cache (or no cache at all — recording
             // with no viewer) must never starve the file. H.264 sessions take
@@ -945,14 +972,71 @@ void cameraLoop() {
 #endif
             }
         }
-        // Streaming/H.264 keeps the early return: motion sampling stays paused
-        // (it reconfigures the sensor, which would tear the JPEG pipeline).
-        // A MJPEG recording on its own still needs the recorder tick below
-        // (rotation, ring drain, photo saver), so it falls through instead.
-        if (s_streamActive || pumpForH264) return;
     }
+}
 
-    // Background tasks below only run when stream is inactive.
+// P3: the capture task. Priority 6 puts the sensor above loop() (prio 1) and
+// above the HTTP work, and pinning to core 1 leaves core 0 to AsyncTCP/Wi-Fi.
+// vTaskDelayUntil re-arms to the live fps every pass.
+#define CAM_PUMP_STACK 8192
+#define CAM_PUMP_PRIO  6
+
+static TaskHandle_t s_pumpTask = nullptr;
+
+static void cameraPumpTask(void*) {
+    TickType_t lastWake = xTaskGetTickCount();
+    for (;;) {
+        // Live fps: a UI change applies on the next frame, no re-init.
+        const uint32_t periodMs = s_ready ? camPumpPeriodMs(s_config.fps) : 200UL;
+        TickType_t period = pdMS_TO_TICKS(periodMs);
+        if (period < 1) period = 1;
+        if (s_ready) cameraPumpTick(millis());
+        if ((TickType_t)(xTaskGetTickCount() - lastWake) >= period) {
+            // The pass overran its period (long exposure, slow encode, SD
+            // stall): vTaskDelayUntil would return immediately and a prio-6
+            // loop would starve loop()/IDLE on core 1 (TG1WDT). Yield one tick
+            // and re-anchor instead of spinning.
+            vTaskDelay(1);
+            lastWake = xTaskGetTickCount();
+        } else {
+            vTaskDelayUntil(&lastWake, period);
+        }
+    }
+}
+
+// Idempotent, one task per boot. It is never deleted: cameraStop() flips
+// s_ready and the task parks at a slow tick, so no capture can race a driver
+// deinit through a task teardown.
+static void ensureCameraPumpTask() {
+    if (s_pumpTask) return;
+    if (xTaskCreatePinnedToCore(cameraPumpTask, "camPump", CAM_PUMP_STACK, nullptr,
+                                CAM_PUMP_PRIO, &s_pumpTask, 1) != pdPASS) {
+        s_pumpTask = nullptr;   // cameraLoop() picks the pump back up
+        camLog("[CAM] capture task not started - pump falls back to loop()", WARN);
+    } else {
+        camLog("[CAM] capture task started (core 1, prio 6)", INFO);
+    }
+}
+
+void cameraLoop() {
+    if (!s_ready) return;
+
+    // P6: one clock read per pass (the P4 clock costs ~0.8 us a call).
+    const uint32_t nowMs = millis();
+    const CamPumpDemand d = cameraPumpDemand();
+
+    // Fallback: no dedicated task (creation failed) — keep the pre-P3 shape,
+    // capturing here with the same internal fps throttle.
+    if (!s_pumpTask) cameraPumpTick(nowMs);
+
+    // H.264 without a viewer: the pump owns the sensor; the loop only keeps
+    // motion sampling alive (it used to ride the shared pump pass).
+    if (d.h264 && !s_streamActive) { cameraMotionTick(nowMs); return; }
+    // Streaming pauses the background work: motion sampling reconfigures the
+    // sensor, which tears the JPEG pipeline.
+    if (d.any && s_streamActive) return;
+
+    // Background tasks below only run when the stream is inactive.
 
     // Keep camera polling bounded so web routes stay responsive under load.
     static uint32_t s_lastCameraLoopMs = 0;
@@ -969,7 +1053,7 @@ void cameraLoop() {
     // path resumes it on demand, so viewers/snapshots/recording are unaffected.
     // CAM-90: only a real consumer keeps the pipeline awake; the idle park
     // gate is the caller's knowledge, not the dequeue heartbeat.
-    cameraP4IdleParkTick(nowMs, s_streamActive || pumpForH264 || pumpForRec);
+    cameraP4IdleParkTick(nowMs, d.any);
     // MIPI stall re-sync (CAM-62): loop task only, self-throttled to one
     // session restart per 10 s. Recovers a sensor that stops delivering
     // (e.g. marginal mode) instead of wedging every later capture in DQBUF.
@@ -993,6 +1077,12 @@ uint8_t cameraXclkActiveMhz() { return s_activeXclkMhz; }
 // fb_get() calls that returned NULL (driver had no free buffer).
 uint8_t  cameraFbCountActive() { return s_activeFbCount; }
 uint32_t cameraFbNullCount()   { return s_fbNullCount; }
+
+// P3: capture cadence over the last frames of the current session (mean and
+// population stddev of the interval between captured frames, in ms).
+void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples) {
+    camPumpJitterStats(&s_pumpJitter, meanMs, sdMs, samples);
+}
 
 // Heartbeat for the recorder's idle pump: millis() of the last frame the
 // staging pump handed to the MJPEG recorder (0 = never). cameraRecordTick()
@@ -1086,6 +1176,7 @@ bool cameraStreamStart() {
     }
     s_publishCursor = -1;
     s_lastStreamCaptureMs = 0;
+    camPumpJitterReset(&s_pumpJitter);  // P3: fresh cadence window per session
     return true;
 }
 
@@ -1095,6 +1186,7 @@ void cameraStreamStop() {
     s_cachePublishMs = 0;  // cached frame is stale after stop (CAM-64)
     streamFpsWindowReset(&s_fpsWin);
     s_framesSentTotal = 0;
+    camPumpJitterReset(&s_pumpJitter);  // P3: no session, no cadence claim
     // Buffer stays allocated for next stream session to avoid repeated malloc/free.
 }
 

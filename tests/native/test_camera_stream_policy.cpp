@@ -48,3 +48,103 @@ TEST_CASE("feed predicate: only MJPEG sessions take pump frames as JPEG") {
     CHECK(cameraPumpFeedsRecorder(true));
     CHECK_FALSE(cameraPumpFeedsRecorder(false));  // H.264 takes the raw tap
 }
+
+// --- P3: dedicated capture task — cadence + jitter window -----------------
+TEST_CASE("pump period: follows fps, clamped to 1..30") {
+    CHECK(camPumpPeriodMs(30) == 33);    // 1000/30, integer ms
+    CHECK(camPumpPeriodMs(20) == 50);
+    CHECK(camPumpPeriodMs(12) == 83);
+    CHECK(camPumpPeriodMs(10) == 100);
+    CHECK(camPumpPeriodMs(1) == 1000);
+    CHECK(camPumpPeriodMs(0) == 1000);   // 0 is invalid: slowest, never a spin
+    CHECK(camPumpPeriodMs(31) == 33);    // above the cap -> 30
+    CHECK(camPumpPeriodMs(255) == 33);
+    CHECK(CAM_PUMP_FPS_MAX == 30);
+}
+
+TEST_CASE("jitter: empty window reports 0/0/0") {
+    CamPumpJitter j;
+    camPumpJitterReset(&j);
+    uint32_t mean = 1, sd = 1;
+    uint8_t n = 9;
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(mean == 0);
+    CHECK(sd == 0);
+    CHECK(n == 0);
+    // Null pointers are tolerated (the status builder always passes all three).
+    camPumpJitterStats(&j, nullptr, nullptr, nullptr);
+}
+
+TEST_CASE("jitter: regular cadence has zero deviation, jitter is measured") {
+    CamPumpJitter j;
+    camPumpJitterReset(&j);
+    // Four frames 100 ms apart: mean 100, stddev 0 (the P3 target state).
+    uint32_t t = 1000;
+    camPumpJitterPush(&j, t);
+    for (int i = 0; i < 4; i++) { t += 100; camPumpJitterPush(&j, t); }
+    uint32_t mean = 0, sd = 0; uint8_t n = 0;
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == 4);
+    CHECK(mean == 100);
+    CHECK(sd == 0);
+    // Alternating 90/110 keeps the same mean but shows a 10 ms deviation —
+    // this is the loop()-jitter signature P3 removes.
+    camPumpJitterReset(&j);
+    t = 0;
+    camPumpJitterPush(&j, t);
+    const uint32_t steps[] = {90, 110, 90, 110, 90, 110};
+    for (uint32_t s : steps) { t += s; camPumpJitterPush(&j, t); }
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == 6);
+    CHECK(mean == 100);
+    CHECK(sd == 10);
+}
+
+TEST_CASE("jitter: a stall is not cadence — it re-anchors instead of polluting") {
+    CamPumpJitter j;
+    camPumpJitterReset(&j);
+    camPumpJitterPush(&j, 0);        // first frame: anchors, records nothing
+    camPumpJitterPush(&j, 100);      // 100 ms -> recorded
+    camPumpJitterPush(&j, 20000);    // 19.9 s stall -> ignored, re-anchored
+    camPumpJitterPush(&j, 20100);    // 100 ms -> recorded
+    uint32_t mean = 0, sd = 0; uint8_t n = 0;
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == 2);
+    CHECK(mean == 100);
+    CHECK(sd == 0);
+    // Same timestamp twice (a duplicate) is not an interval either.
+    camPumpJitterReset(&j);
+    camPumpJitterPush(&j, 5);
+    camPumpJitterPush(&j, 5);
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == 0);
+}
+
+TEST_CASE("jitter: window keeps the newest 32 intervals and survives millis wrap") {
+    CamPumpJitter j;
+    camPumpJitterReset(&j);
+    uint32_t t = 0;
+    camPumpJitterPush(&j, t);
+    for (int i = 0; i < 40; i++) { t += 50; camPumpJitterPush(&j, t); }
+    uint32_t mean = 0, sd = 0; uint8_t n = 0;
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == CAM_PUMP_JITTER_SAMPLES);
+    CHECK(mean == 50);
+    CHECK(sd == 0);
+    // millis() wraps: 0xFFFFFFF0 -> 0x10 is an interval of 32 ms, not 4 billion.
+    camPumpJitterReset(&j);
+    camPumpJitterPush(&j, 0xFFFFFFF0u);
+    camPumpJitterPush(&j, 0x00000010u);
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == 1);
+    CHECK(mean == 32);
+}
+
+TEST_CASE("isqrt: exact for squares, nearest below otherwise") {
+    CHECK(camPumpIsqrt(0) == 0);
+    CHECK(camPumpIsqrt(1) == 1);
+    CHECK(camPumpIsqrt(2) == 1);
+    CHECK(camPumpIsqrt(99) == 9);
+    CHECK(camPumpIsqrt(100) == 10);
+    CHECK(camPumpIsqrt(10000) == 100);
+}

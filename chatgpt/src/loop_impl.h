@@ -79,7 +79,8 @@ void loop() {
 #endif
 #if ENABLE_CAMERA==1
     cameraMaybeAutoStart(); // Task 3: boot auto-start when auto_mode != 0 (no-op otherwise)
-    cameraLoop(); // Phase 2: motion polling and timelapse tick (Phase 1: no-op)
+    cameraLoop(); // Non-critical camera ticks only (record/motion/park): the
+                  // capture pump runs on its own task (cameraPumpTask, P3).
     healthModuleAlive(HEALTH_ID_CAMERA);
 #endif
 #if ENABLE_UNIKON == 1

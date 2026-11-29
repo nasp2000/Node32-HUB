@@ -270,6 +270,18 @@ build antigo.
 
 ### P3 — Tarefa de captura dedicada · ~½ dia · ganho médio, cauda grande
 
+**Estado: implementado na fonte (2026-11-29, item T44-P3).** `cameraPumpTick()`
+(captura + publish + feed do gravador) saiu de `cameraLoop()` e corre em
+`cameraPumpTask` — prio 6, core 1, 8 KB, `vTaskDelayUntil`, período relido do
+fps a cada passagem. `cameraLoop()` (chamado de `loop_impl.h:82`) ficou só com
+os ticks não-críticos; o gate `CamPumpDemand` mantém as duas metades de acordo.
+Rede de segurança contra o pior caso de uma tarefa prio-6: passagem que excede
+o período faz `vTaskDelay(1)` em vez de spin (TG1WDT), e falha de criação volta
+ao pump dentro do loop. O jitter passou a ser medido no dispositivo
+(`capIntervalMs`/`capJitterMs`/`capIntervalN`, janela de 32 intervalos amostrada
+na captura) — antes só existia medição externa, que inclui a rede. O
+antes/depois depende de OTA.
+
 - **Onde**: `camera_manager.cpp` (`cameraLoop` → `cameraPumpTask`), `loop_impl.h:82`
   passa a apenas acordar ticks não-críticos (`cameraRecordTick`, motion).
 - **Como**: `xTaskCreatePinnedToCore(..., prio 6, core 1)` com `vTaskDelayUntil`

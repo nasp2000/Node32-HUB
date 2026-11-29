@@ -121,6 +121,14 @@ uint8_t cameraXclkActiveMhz();
 uint8_t  cameraFbCountActive();
 uint32_t cameraFbNullCount();
 
+// P3 (dedicated capture task): cadence of the frames actually captured in the
+// current session — mean and population standard deviation of the interval
+// between captures, in ms, plus how many samples the window holds (max 32).
+// 0/0/0 while nothing was captured. This is the number that proves the pump no
+// longer inherits loop()'s jitter (network jitter is not included: the sample
+// is taken at capture time, before the MJPEG publish).
+void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples);
+
 // Monotonic MJPEG frames served in the current stream session (0 after stop).
 // Diagnostics: proves frames actually flow (curl: read twice, must increase).
 uint32_t cameraStreamFramesSentTotal();

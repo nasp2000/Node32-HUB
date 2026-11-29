@@ -144,6 +144,17 @@ void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
     doc["fbCount"] = (int)cameraFbCountActive();
     doc["fbNull"] = cameraFbNullCount();
     doc["psramFree"] = (uint32_t)ESP.getFreePsram();
+    // P3 (dedicated capture task): cadence of the captured frames (ms). The
+    // sample is taken at capture time, so network jitter is not included — it
+    // is the number that shows whether the pump still inherits loop()'s jitter.
+    {
+        uint32_t capMean = 0, capSd = 0;
+        uint8_t capN = 0;
+        cameraPumpJitterStats(&capMean, &capSd, &capN);
+        doc["capIntervalMs"] = capMean;
+        doc["capJitterMs"] = capSd;
+        doc["capIntervalN"] = (int)capN;
+    }
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
     doc["xclkAvail"] = false;
 #else

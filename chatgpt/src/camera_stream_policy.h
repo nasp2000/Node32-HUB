@@ -97,3 +97,95 @@ static inline bool cameraRecordIdlePumpDue(uint32_t nowMs,
     if (lastPumpFeedMs == 0) return true;  // never fed by the staging pump
     return (uint32_t)(nowMs - lastPumpFeedMs) >= CAM_REC_PUMP_FALLBACK_MS;
 }
+
+// --- Capture cadence (P3, docs/esp32-cam-mjpeg2sd-analise.md §4) ------------
+// Period the dedicated capture task re-arms to. The task re-reads the live fps
+// every pass, so changing it in the UI takes effect on the next frame (the
+// sensor keeps its mode — no re-init).
+#define CAM_PUMP_FPS_MAX 30
+
+static inline uint32_t camPumpPeriodMs(uint8_t fps) {
+    if (fps < 1) fps = 1;
+    if (fps > CAM_PUMP_FPS_MAX) fps = CAM_PUMP_FPS_MAX;
+    return 1000UL / (uint32_t)fps;
+}
+
+// Rolling inter-frame interval stats (mean + standard deviation, ms) over the
+// last N captured frames — the number P3 exists to move, and the only way to
+// tell "the camera is slow" from "the camera is irregular".
+//
+// Reading is best-effort: a status poll concurrent with one push may include
+// that sample. Every slot is a 32-bit aligned value written atomically, so the
+// reader always sees a real interval, never a partially written one.
+#define CAM_PUMP_JITTER_SAMPLES 32
+#define CAM_PUMP_JITTER_MAX_MS  10000UL   // beyond this it is a stall, not cadence
+
+struct CamPumpJitter {
+    uint32_t iv[CAM_PUMP_JITTER_SAMPLES];
+    uint32_t last;      // millis() of the previous capture
+    uint8_t  n;         // valid intervals held
+    uint8_t  head;      // next slot to write
+    // Timestamp 0 is legal (a capture in the first millisecond after boot), so
+    // "no previous frame" needs its own flag instead of a zero sentinel.
+    uint8_t  haveLast;
+};
+
+static inline void camPumpJitterReset(CamPumpJitter* j) {
+    if (!j) return;
+    j->last = 0;
+    j->n = 0;
+    j->head = 0;
+    j->haveLast = 0;
+}
+
+// Feed one capture timestamp. A one-frame stall (> 10 s, e.g. a session that
+// just restarted) is not cadence: it re-anchors `last` and records nothing.
+static inline void camPumpJitterPush(CamPumpJitter* j, uint32_t nowMs) {
+    if (!j) return;
+    const uint32_t prev = j->last;
+    const uint8_t had = j->haveLast;
+    j->last = nowMs;
+    j->haveLast = 1;
+    if (!had) return;                            // first frame of the session
+    const uint32_t iv = nowMs - prev;            // wraps correctly at rollover
+    if (iv == 0 || iv > CAM_PUMP_JITTER_MAX_MS) return;
+    j->iv[j->head] = iv;
+    j->head = (uint8_t)((j->head + 1) % CAM_PUMP_JITTER_SAMPLES);
+    if (j->n < CAM_PUMP_JITTER_SAMPLES) j->n++;
+}
+
+// Integer square root (Newton), used for the stddev. n <= ~100 s in ms, so the
+// unsigned 32-bit range is plenty.
+static inline uint32_t camPumpIsqrt(uint32_t v) {
+    if (v < 2) return v;
+    uint32_t x = v;
+    uint32_t y = (x + 1) / 2;
+    while (y < x) {
+        x = y;
+        y = (x + v / x) / 2;
+    }
+    return x;
+}
+
+// Mean and population stddev of the intervals held (0/0/0 when empty).
+static inline void camPumpJitterStats(const CamPumpJitter* j, uint32_t* meanMs,
+                                      uint32_t* sdMs, uint8_t* samples) {
+    if (meanMs) *meanMs = 0;
+    if (sdMs) *sdMs = 0;
+    if (samples) *samples = 0;
+    if (!j || j->n == 0) return;
+    uint32_t sum = 0;
+    uint64_t sumSq = 0;
+    for (uint8_t i = 0; i < j->n; i++) {
+        const uint32_t v = j->iv[i];
+        sum += v;
+        sumSq += (uint64_t)v * (uint64_t)v;
+    }
+    const uint32_t n = j->n;
+    const uint32_t mean = sum / n;
+    int64_t var = (int64_t)(sumSq / n) - (int64_t)mean * (int64_t)mean;
+    if (var < 0) var = 0;   // integer rounding must never produce a negative
+    if (meanMs) *meanMs = mean;
+    if (sdMs) *sdMs = camPumpIsqrt((uint32_t)var);
+    if (samples) *samples = (uint8_t)n;
+}
