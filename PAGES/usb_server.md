@@ -19,6 +19,13 @@
 
 Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices**, and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout). Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
 
+> **Hub rule (P8):** FS/LS devices must sit on a P4 **root port**. Behind a
+> high-speed hub the ESP-IDF 5.5 host stack has no transaction translator, so
+> they do not work; an FS isochronous camera behind a hub is impossible by USB
+> 2.0 specification. HS devices behind an HS hub are fine. If a pack ever needs
+> FS/LS behind a hub, evaluate TinyUSB host instead of forcing the IDF stack.
+> Details: `docs/usb-host-hub-p4.md`.
+
 ---
 
 ## 2. Access & routing

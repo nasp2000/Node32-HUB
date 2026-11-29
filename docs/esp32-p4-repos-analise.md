@@ -386,7 +386,7 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1–P7 (2026-11-29)**; as restantes não.
+Nada disto está implementado — **excepto P1–P8 (2026-11-29)**; as restantes não.
 Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
@@ -625,10 +625,17 @@ segundo × µs/chamada medidos.
   `chatgpt.ino` (`#error` se P4 com CDC_ON_BOOT=1; `static_assert` do transporte).
   Se algum dia for preciso input no USB-C: escrita directa à FIFO (como o BMDS)
   ou mudar de IDF, e medir em bancada sob flood de log — não usar o LL actual.
-- **P8 (S)** — documentar (PAGES/WEB_PAGES_REFERENCE ou `docs/`) que **FS atrás de
-  hub HS não funciona** na stack de host do IDF (sem *split transactions*) e que
-  isoc FS atrás de hub é impossível por especificação. Se um pack P4 ganhar hub
-  (USB server), avaliar TinyUSB host em vez de tentar forçar o IDF.
+- **P8 (S) — verificado (2026-11-29)** — regra escrita em
+  `docs/usb-host-hub-p4.md` e referida em `PAGES/usb_server.md`. O IDF 5.5 que
+  usamos tem `CONFIG_USB_HOST_HUBS_SUPPORTED=y` e `HUB_MULTI_LEVEL=y`, mas a
+  documentação oficial do driver de hubs diz: **"No Transaction Translator layer
+  (No FS/LS Devices support when a Hub is attached to HS Host)"** — sem TT não há
+  *split transactions*, pelo que FS/LS atrás de hub HS não funciona. Isoc FS
+  atrás de hub é impossível por especificação (o TT só trata
+  control/bulk/interrupt); o nosso `camera_p4_usb_isoc.h` já recusa esse caso.
+  Hoje não há hub em nenhum pack/placa nossa (root port directa). Se um pack P4
+  ganhar hub com FS/LS: avaliar TinyUSB host (DWC2 faz splits) em vez de forçar
+  o IDF, num item próprio com regressão de todos os dispositivos.
 - **P9 (M/L)** — PIE só depois de profiling: CFG=3 uma vez no boot, buffers internos
   com `MALLOC_CAP_DMA` (nunca `INTERNAL` a seco — pode devolver LP RAM), sem float,
   nunca em ISR, e kernels com gémeo escalar + teste byte a byte. PPA/2D-DMA primeiro.
