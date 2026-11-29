@@ -44,6 +44,28 @@ static inline bool cameraStreamAdmit(int current) {
     return current < CAM_MAX_MJPEG_CLIENTS;
 }
 
+// Full route decision, kept pure so the native test proves the second viewer
+// is really refused (503 "Stream busy"), not just that the numeric cap is 1.
+// A counted viewer that moves no bytes for 20 s is a dead TCP socket without
+// FIN (CAM-63); only then are the slots reset and the newcomer admitted.
+#define CAM_STREAM_ZOMBIE_MS 20000UL
+
+enum CamStreamAdmission {
+    CAM_STREAM_ADMIT = 0,
+    CAM_STREAM_BUSY = 1,
+    CAM_STREAM_EVICT_ZOMBIES = 2,
+};
+
+static inline CamStreamAdmission cameraStreamAdmission(int current,
+                                                      uint32_t sinceLastByteMs,
+                                                      bool haveLastByte) {
+    if (cameraStreamAdmit(current)) return CAM_STREAM_ADMIT;
+    if (haveLastByte && sinceLastByteMs > CAM_STREAM_ZOMBIE_MS) {
+        return CAM_STREAM_EVICT_ZOMBIES;
+    }
+    return CAM_STREAM_BUSY;
+}
+
 // Should cameraLoop() run the capture/staging pump this pass?
 //   streaming  : a viewer is attached (frames also feed the shared cache)
 //   h264Session: an H.264 recording is active (raw tap / encoder pump)

@@ -271,14 +271,18 @@ static auto fillAviPlayBuffer = [](AviPlayState* s, uint8_t* buf, size_t maxLen)
         // bytes — fresh or re-sent frames — so no bytes for 20 s means the
         // counted viewers are gone: reset the counter (live response objects
         // keep working untouched) and accept the newcomer.
-        if (!cameraStreamAdmit(s_mjpegClients)) {
-            if (s_lastMjpegByteMs != 0 && (millis() - s_lastMjpegByteMs) > 20000UL) {
-                directLogPrintln("[CAM] Stream slots stale 20s: evicting zombie viewers");
-                s_mjpegClients = 0;
-            } else {
-                req->send(503, "text/plain", "Stream busy");
-                return;
-            }
+        uint32_t sinceLastByteMs = s_lastMjpegByteMs ? (millis() - s_lastMjpegByteMs) : 0;
+        switch (cameraStreamAdmission(s_mjpegClients, sinceLastByteMs, s_lastMjpegByteMs != 0)) {
+          case CAM_STREAM_ADMIT:
+            break;
+          case CAM_STREAM_EVICT_ZOMBIES:
+            directLogPrintln("[CAM] Stream slots stale 20s: evicting zombie viewers");
+            s_mjpegClients = 0;
+            break;
+          case CAM_STREAM_BUSY:
+          default:
+            req->send(503, "text/plain", "Stream busy");
+            return;
         }
 
         // Latency/throughput: disable Nagle for this viewer so every chunked
