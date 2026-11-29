@@ -897,8 +897,8 @@ void cameraLoop() {
                 if (s_streamCacheMux && xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(10)) == pdTRUE) {
                     // Publish into the next slot nobody is sending from. A
                     // pinned slot is never overwritten, but a pinned ring no
-                    // longer blocks publishing: with 3 slots a second viewer
-                    // still gets fresh frames (CAM-76).
+                    // longer blocks publishing: with 3 slots a slow viewer
+                    // keeps its frame while new ones land elsewhere (CAM-76).
                     int idx = camStreamPickWriteSlot(s_slotRefs, CAM_STREAM_SLOTS, s_publishCursor);
                     if (idx >= 0) {
                         memcpy(s_streamCache + (size_t)idx * s_streamSlotCap, src, srcLen);

@@ -53,9 +53,9 @@ TEST_CASE("reader slot: newest strictly after the viewer's generation") {
     CHECK(camStreamPickNewest(gens, CAM_STREAM_SLOTS, 0xFFFFFFFFu) == -1);
 }
 
-TEST_CASE("ring shape: 3 slots is what the 2-viewer policy needs") {
-    // 1 writer + 2 viewers + 1 slack, so a viewer can always keep the frame it
-    // is sending while new ones land elsewhere.
+TEST_CASE("ring shape: 3 slots keep one viewer pinned without stalling") {
+    // 1 writer + 1 pinned viewer (CAM-91) + 1 slack, so a slow viewer always
+    // keeps the frame it is sending while new ones land elsewhere.
     CHECK(CAM_STREAM_SLOTS == 3);
     int refs[CAM_STREAM_SLOTS] = {1, 1, 0};
     CHECK(camStreamPickWriteSlot(refs, CAM_STREAM_SLOTS, 1) == 2);
