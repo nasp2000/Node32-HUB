@@ -536,7 +536,7 @@ void cameraMotionTick(uint32_t nowMs) {
                     const CameraConfig& cfg = cameraGetConfig();
                     uint16_t w, h;
                     cameraGetOutputDimensions(w, h);
-                    if (cameraRecordStart(cfg.fps, (uint8_t)cfg.framesize, w, h, "MOT")) {
+                    if (cameraRecordStart(cameraEffectiveFps(), (uint8_t)cfg.framesize, w, h, "MOT")) {
                         s_ownRecording = true;
                     }
                 }

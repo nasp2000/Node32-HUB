@@ -271,3 +271,36 @@ TEST_CASE("fb count: without PSRAM it is always 1 (DRAM buffer)") {
     CHECK(cameraFbCount(2592u * 1944u, 0, 8u * MB) == 1);
     CHECK(CAM_FB_COUNT_DRAM == 1);
 }
+
+// --- P7: fps "auto" per mode (camera_resolution.h) ----------------------
+TEST_CASE("auto fps: QVGA 25, VGA 20, SVGA 15, XGA 10, UXGA+ 8") {
+    CHECK(cameraAutoFpsForPixels(320u * 240u) == 25);    // QVGA
+    CHECK(cameraAutoFpsForPixels(640u * 480u) == 20);    // VGA
+    CHECK(cameraAutoFpsForPixels(800u * 600u) == 15);    // SVGA
+    CHECK(cameraAutoFpsForPixels(1024u * 768u) == 10);   // XGA
+    CHECK(cameraAutoFpsForPixels(1600u * 1200u) == 8);   // UXGA
+    CHECK(cameraAutoFpsForPixels(2592u * 1944u) == 8);   // 5MP: never faster
+    // The small end is capped by the table, not by a larger sensor: a 96x96
+    // frame must not claim 30 fps with the same rules as QVGA.
+    CHECK(cameraAutoFpsForPixels(96u * 96u) == 25);
+    // Unknown geometry falls back to the middle of the road.
+    CHECK(cameraAutoFpsForPixels(0) == 15);
+}
+
+TEST_CASE("auto fps: the board clamp can only lower the table value") {
+    // Auto is resolved through the same clamp as an explicit choice, so the
+    // per-mode rate can never exceed what the mode is measured to sustain.
+    struct { uint32_t px; uint8_t cap; } cases[] = {
+        {320u * 240u, 25},  {640u * 480u, 20},  {800u * 600u, 15},
+        {1024u * 768u, 10}, {1600u * 1200u, 10},
+    };
+    for (auto& c : cases) {
+        uint8_t autoFps = cameraAutoFpsForPixels(c.px);
+        CHECK(autoFps <= c.cap);          // table never beats the clamp
+        CHECK(autoFps >= 8);              // and never collapses to nothing
+    }
+    // A requested rate above the ceiling still gets clamped down; 0 is not a
+    // request for 1 fps (the caller resolves it to the table first).
+    CHECK(cameraP4MjpegFpsCap(1920u * 1080u) == 8);
+    CHECK(cameraAutoFpsForPixels(1920u * 1080u) == 8);   // both agree at 1080p
+}

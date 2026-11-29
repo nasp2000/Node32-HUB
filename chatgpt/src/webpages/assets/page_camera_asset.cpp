@@ -646,7 +646,7 @@ body{
       </div>
       <div class='rw'><label>Resolution</label><select id='selFr' onchange='cfg()' title='Camera resolution' data-i18n-title='camTipResolution'><option value='6'>320x240</option><option value='10'>640x480</option><option value='11'>800x600</option><option value='12'>1024x768</option><option value='13'>1280x720</option><option value='14'>1280x1024</option><option value='15'>1600x1200</option><option value='16'>1920x1080</option><option value='19'>2048x1536</option><option value='24'>2592x1944</option></select></div>
       <div class='rw'><label>Quality</label><input type='range' id='slQ' min='4' max='63' value='20' oninput='cfg()' title='Image quality (lower=better)' data-i18n-title='camTipQuality'><span class='v' id='vQ'>20</span></div>
-      <div class='rw'><label>FPS</label><input type='range' id='selFps' min='1' max='30' value='12' oninput='cfg()' title='Frames per second' data-i18n-title='camTipFps'><span class='v' id='vFps'>12</span></div>
+      <div class='rw'><label>FPS</label><input type='range' id='selFps' min='0' max='30' value='12' oninput='cfg()' title='Frames per second - 0 = auto (sensor rate for the mode)' data-i18n-title='camTipFps'><span class='v' id='vFps'>12</span></div>
       <div class='rw'><label>Gain ceiling</label><select id='slGc' onchange='cfg()' title='AGC gain ceiling' data-i18n-title='camTipGainCeil'><option value='0'>2x</option><option value='1'>4x</option><option value='2'>8x</option><option value='3'>16x</option><option value='4'>32x</option><option value='5'>64x</option><option value='6'>128x</option></select></div>
       <div class='rw'><label>Special FX</label><select id='selSfx' onchange='cfg()' title='Special effect filter' data-i18n-title='camTipFx'><option value='0'>None</option><option value='1'>Neg</option><option value='2'>Gray</option><option value='3'>Red</option><option value='4'>Green</option><option value='5'>Blue</option><option value='6'>Sepia</option></select></div>
       <div class='rw'><label>White balance</label><select id='selWb' onchange='cfg()' title='White balance mode' data-i18n-title='camTipWb'><option value='0'>Auto</option><option value='1'>Sun</option><option value='2'>Cloud</option><option value='3'>Off</option><option value='4'>Home</option></select></div>
@@ -788,7 +788,11 @@ body{
 </div>
 
 <script>
-var R=false,T=null,PollMs=5000,NotReadyStrikes=0;
+var R=false,T=null,PollMs=5000,NotReadyStrikes=0,LastEffFps=0;
+// P7: fps 0 means "auto" - the firmware then follows the sensor rate for the
+// current mode and reports it as `fps` (with `fpsAuto`). The slider shows the
+// resolved number so the choice is not a mystery.
+function fpsLabel(v,eff){return (parseInt(v,10)===0)?('Auto ('+(eff||'?')+')'):String(v);}
 function $(i){return document.getElementById(i)}
 
 function showPsec(btn,id){
@@ -983,6 +987,7 @@ function upd(d){
     var fmax=(d.fpsMaxH264!==undefined&&$('selCodec')&&$('selCodec').value==='1')?d.fpsMaxH264:d.fpsMax;
     if(sf){sf.max=fmax;if(parseInt(sf.value,10)>fmax){sf.value=fmax;cfg()}}
   }
+  if(d&&d.fps!==undefined&&d.fpsAuto){LastEffFps=d.fps;if($('selFps')&&parseInt($('selFps').value,10)===0&&$('vFps'))$('vFps').textContent=fpsLabel(0,LastEffFps)}
   var starting=d&&d.initInProgress&&!on;
   $('bToggle').className='b '+(on?'b-rec':(starting?'':'b-green'));
   $('bToggle').innerHTML=on?'&#9632; <span data-i18n="camStop">Stop</span>':(starting?'&#9632; <span data-i18n="camInit">Starting…</span>':'&#9654; <span data-i18n="camStart">Start</span>');
@@ -1086,7 +1091,7 @@ function pCfg(b){
 function cfg(){
   var q=$('slQ').value,br=$('slBr').value,ct=$('slCt').value,sa=$('slSa').value;
   if($('vQ'))$('vQ').textContent=q;if($('vBr'))$('vBr').textContent=br;if($('vCt'))$('vCt').textContent=ct;if($('vSa'))$('vSa').textContent=sa;
-  if($('vFps'))$('vFps').textContent=$('selFps').value;if($('vAeL'))$('vAeL').textContent=$('slAeL').value;
+  if($('vFps'))$('vFps').textContent=fpsLabel($('selFps').value,LastEffFps);if($('vAeL'))$('vAeL').textContent=$('slAeL').value;
   var ag=$('slAgcG').value;if($('vAgcG'))$('vAgcG').textContent=(parseInt(ag)+1)+'x';
   if($('vAecV'))$('vAecV').textContent=$('slAecV').value;
   var aec2El=$('chkAec2');
@@ -1310,7 +1315,8 @@ function loadCfg(){
       }else $('selFr').value=c.framesize;
     }
     if($('slQ'))$('slQ').value=c.quality;if($('vQ'))$('vQ').textContent=c.quality;
-    if($('selFps'))$('selFps').value=c.fps;if($('vFps'))$('vFps').textContent=c.fps;
+    if(c.fpsEffective!==undefined)LastEffFps=c.fpsEffective;
+    if($('selFps'))$('selFps').value=c.fps;if($('vFps'))$('vFps').textContent=fpsLabel(c.fps,LastEffFps);
     if($('slBr'))$('slBr').value=c.brightness;if($('vBr'))$('vBr').textContent=c.brightness;
     if($('slCt'))$('slCt').value=c.contrast;if($('vCt'))$('vCt').textContent=c.contrast;
     if($('slSa'))$('slSa').value=c.saturation;if($('vSa'))$('vSa').textContent=c.saturation;

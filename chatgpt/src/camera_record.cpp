@@ -1575,14 +1575,14 @@ void cameraRecordTick(uint32_t nowMs) {
             // Start a new file.
             uint16_t w, h;
             cameraGetOutputDimensions(w, h);
-            if (cameraRecordStart(cfg.fps, (uint8_t)cfg.framesize, w, h, "DASH")) {
+            if (cameraRecordStart(cameraEffectiveFps(), (uint8_t)cfg.framesize, w, h, "DASH")) {
                 s_dashOwn = true;
             }
             s_lastFrameMs = nowMs;
         } else {
             // Append one frame at the configured target FPS.
             // Single pump (see timelapse): cache when live, direct when idle.
-            uint32_t intervalMs = (cfg.fps > 0) ? (1000UL / cfg.fps) : 67UL;
+            uint32_t intervalMs = 1000UL / max((uint8_t)1, cameraEffectiveFps());
             intervalMs *= cameraRecordBackpressureScale();
             if ((nowMs - s_lastFrameMs) >= intervalMs) {
                 s_lastFrameMs = nowMs;

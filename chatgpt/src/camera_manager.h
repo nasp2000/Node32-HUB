@@ -129,6 +129,11 @@ uint32_t cameraFbNullCount();
 // is taken at capture time, before the MJPEG publish).
 void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples);
 
+// P7: the concrete capture rate in use (1..30). `cameraGetConfig().fps` is the
+// stored preference and may be 0 (= auto, follow the framesize); the pump, the
+// AVI header, the H.264 GOP and the filler pacing all use this number.
+uint8_t cameraEffectiveFps();
+
 // P5a: millis() of the last published frame (0 = nothing published yet). The
 // MJPEG filler compares it with the frame period to decide whether a duplicate
 // re-send means "producer stopped" or is just a keepalive.

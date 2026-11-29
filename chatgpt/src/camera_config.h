@@ -22,7 +22,7 @@
 struct CameraConfig {
     framesize_t framesize;    // FRAMESIZE_* enum value (e.g. FRAMESIZE_VGA = 8)
     uint8_t     quality;      // JPEG compression (0–63; lower = better quality, larger file)
-    uint8_t     fps;          // Target capture FPS (1–30)
+    uint8_t     fps;          // Target capture FPS: 1–30, or 0 = auto (P7)
     int8_t      brightness;   // Sensor brightness (-2 to +2)
     int8_t      contrast;     // Sensor contrast (-2 to +2)
     int8_t      saturation;   // Sensor saturation (-2 to +2)
@@ -78,7 +78,10 @@ inline CameraConfig cameraConfigDefaults() {
     CameraConfig c;
     c.framesize   = FRAMESIZE_QVGA;
     c.quality     = 20;
-    c.fps         = 12;
+    // P7: 0 = auto - follow the sensor rate for the mode (QVGA 25, VGA 20,
+    // SVGA 15, XGA 10, UXGA 8). The explicit default used to be 12, which made
+    // a VGA board look half as fast as the reference build.
+    c.fps         = 0;
     c.brightness  = 0;
     c.contrast    = 0;
     c.saturation  = 0;

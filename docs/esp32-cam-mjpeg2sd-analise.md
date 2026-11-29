@@ -397,6 +397,16 @@ a streamar pode responder 503 nesse caso. O anel do P4 continua writer + 2 pinne
 
 ### P7 — fps "auto" e default por framesize · ~1 h · ganho imediato de percepção
 
+**Estado: implementado na fonte (2026-11-29, item T44-P7).** `fps = 0` passou a
+significar "a taxa do sensor para o modo" (`cameraAutoFpsForPixels()`: QVGA 25,
+VGA 20, SVGA 15, XGA 10, UXGA+ 8), resolvida por `cameraFpsForMode()` e **ainda
+clampada** pelo tecto medido — a tabela nunca excede o clamp, só pode ser baixada.
+O default de fábrica mudou de 12 para 0, por isso um VGA arranca a 20 como o build
+de referência. Todos os consumidores de um número (pump, AVI, dashcam, H.264,
+filler) usam `cameraEffectiveFps()`, e `s_config.fps` guarda o 0 para que mudar de
+modo volte a resolver. UI: slider 0–30 com `Auto (N)` e a mesma opção no select da
+`/m`. A prova a VGA (POST `fps=0` → status `fps=20`) exige OTA.
+
 - `fps = 0` → usar a taxa do sensor para o modo (tabela nossa, não a deles):
   QVGA 25, VGA 20, SVGA 15, XGA 10, UXGA 8, com o clamp a mandar. UI mostra
   "Auto (20)".

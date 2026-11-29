@@ -632,6 +632,11 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
     if (!el.fps) return;
     el.fps.innerHTML = '';
     var max = Math.max(1, Math.min(30, Number(st.fpsMax) || 30));
+    // P7: fps 0 = auto (the firmware follows the sensor rate for the mode).
+    var ao = document.createElement('option');
+    ao.value = '0';
+    ao.textContent = 'Auto (' + (Number(st.info && st.info.fps) || Number(st.cfg && st.cfg.fpsEffective) || '?') + ')';
+    el.fps.appendChild(ao);
     for (var v = 1; v <= max; v++) {
       var o = document.createElement('option');
       o.value = String(v);
@@ -702,6 +707,7 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
         el.res.value = String(c.framesize);
       }
     }
+    // P7: 0 is a real option now ("Auto"); only a missing value falls back.
     if (el.fps) el.fps.value = String(c.fps !== undefined ? c.fps : 15);
     if (el.quality) { el.quality.value = String(c.quality !== undefined ? c.quality : 12); }
     if (el.qualityVal) el.qualityVal.textContent = el.quality ? el.quality.value : '--';

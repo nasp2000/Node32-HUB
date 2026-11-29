@@ -55,6 +55,10 @@ static uint8_t       s_activeXclkMhz = 0;
 // buffers are meant to remove, so the status publishes both.
 static uint8_t       s_activeFbCount = 0;
 static volatile uint32_t s_fbNullCount = 0;
+// P7: the rate the pump really runs. `s_config.fps` is the stored preference
+// (0 = auto = follow the mode); this is always a concrete 1..30 value and is
+// what every consumer must use.
+static uint8_t       s_effectiveFps = 12;
 // P3: capture cadence window (inter-frame interval mean/stddev) and the
 // dedicated pump task handle (nullptr = creation failed, loop() keeps pumping).
 static CamPumpJitter s_pumpJitter = {};
@@ -297,6 +301,7 @@ static void ensureConfigLoaded() {
     if (s_configLoaded) return;
     cameraConfigLoad(s_config);
     s_configLoaded = true;
+    s_effectiveFps = cameraFpsForMode(s_config.fps, s_config.framesize);
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
     // Fase 5: boot mirror — persisted vision mode arms the task hook.
     p4VisionSetMode(s_config.vision_mode);
@@ -332,6 +337,20 @@ static uint8_t recommendedMaxFps(framesize_t fs) {
     if (fs == FRAMESIZE_SVGA) return 15;
     if (fs == FRAMESIZE_VGA) return 20;
     return 25;
+}
+
+// P7: resolve the stored preference into a real rate. `0` means "auto": the
+// per-mode table in camera_resolution.h, then the board clamp (which on the P4
+// follows the live geometry/source and therefore must run after it is up).
+static uint8_t cameraFpsForMode(uint8_t requested, framesize_t fs) {
+    uint8_t base = requested;
+    if (base == 0) {
+        uint16_t w = 640, h = 480;
+        cameraSensorFrameSizeDims((uint8_t)fs, w, h);
+        base = cameraAutoFpsForPixels((uint32_t)w * (uint32_t)h);
+    }
+    if (base == 0) base = 1;
+    return cameraClampFps(fs, base);
 }
 
 uint8_t cameraClampFps(framesize_t fs, uint8_t requested) {
@@ -459,7 +478,10 @@ static bool cameraBeginP4() {
 
     framesize_t requestedFs = clampFrameSize(s_config.framesize);
     uint8_t maxFps = recommendedMaxFps(requestedFs);
+    // P7: only a concrete preference is clamped/persisted; auto (0) is resolved
+    // into s_effectiveFps and must stay 0 on disk.
     if (s_config.fps > maxFps) s_config.fps = maxFps;
+    s_effectiveFps = cameraFpsForMode(s_config.fps, requestedFs);
 
     uint16_t w = 640, h = 480;
     cameraSensorFrameSizeDims((uint8_t)requestedFs, w, h);
@@ -609,6 +631,9 @@ bool cameraBegin() {
 
     uint8_t maxFps = recommendedMaxFps(requestedFs);
     if (s_config.fps > maxFps) s_config.fps = maxFps;
+    // P7: run the resolved rate (auto follows the mode that was actually
+    // opened, including the VGA fallback below).
+    s_effectiveFps = cameraFpsForMode(s_config.fps, requestedFs);
 
     if (requestedFs != s_config.framesize) {
         s_config.framesize = requestedFs;
@@ -931,7 +956,7 @@ static void cameraPumpTick(uint32_t nowMs) {
     // dequeue straight into the encoder. Nothing else consumes a JPEG frame
     // in this state, and encoding it was the slow part.
     if (pumpForH264 && !s_streamActive) {
-        uint32_t intervalMs = 1000UL / max((uint8_t)1, s_config.fps);
+        uint32_t intervalMs = 1000UL / max((uint8_t)1, s_effectiveFps);
         if (s_lastH264PumpMs == 0 || (nowMs - s_lastH264PumpMs) >= intervalMs) {
             s_lastH264PumpMs = nowMs;
             uint16_t rw = 0, rh = 0;
@@ -966,7 +991,7 @@ static void cameraPumpTick(uint32_t nowMs) {
         // Pre-capture frames on core 1 (loop task) so the AsyncTCP task on core 0
         // never needs to call esp_camera_fb_get() — that would block WiFi/TCP and
         // make all other web pages inaccessible.
-        uint32_t intervalMs = 1000UL / max((uint8_t)1, s_config.fps);
+        uint32_t intervalMs = 1000UL / max((uint8_t)1, s_effectiveFps);
         if (s_lastStreamCaptureMs == 0 || (nowMs - s_lastStreamCaptureMs) >= intervalMs) {
             s_lastStreamCaptureMs = nowMs;
 
@@ -1119,7 +1144,7 @@ static void cameraPumpTask(void*) {
     TickType_t lastWake = xTaskGetTickCount();
     for (;;) {
         // Live fps: a UI change applies on the next frame, no re-init.
-        const uint32_t periodMs = s_ready ? camPumpPeriodMs(s_config.fps) : 200UL;
+        const uint32_t periodMs = s_ready ? camPumpPeriodMs(s_effectiveFps) : 200UL;
         TickType_t period = pdMS_TO_TICKS(periodMs);
         if (period < 1) period = 1;
         if (s_ready) cameraPumpTick(millis());
@@ -1215,6 +1240,11 @@ uint32_t cameraFbNullCount()   { return s_fbNullCount; }
 void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples) {
     camPumpJitterStats(&s_pumpJitter, meanMs, sdMs, samples);
 }
+
+// P7: the concrete capture rate in use (1..30). `cameraGetConfig().fps` is the
+// stored preference, where 0 means auto; every consumer that needs a number
+// (pump period, AVI header, H.264 GOP, filler pacing) must use this.
+uint8_t cameraEffectiveFps() { return s_effectiveFps; }
 
 // P5a: millis() of the last published frame (0 = nothing published in this
 // session). Lets the MJPEG filler tell "the producer is alive, just between
@@ -1420,7 +1450,9 @@ bool cameraApplyConfig(const CameraConfig& cfg) {
     const CameraConfig previous = s_config;
     s_config = cfg;
     s_config.framesize = clampFrameSize(s_config.framesize);
-    s_config.fps = cameraClampFps(s_config.framesize, s_config.fps);
+    // P7: fps 0 = auto, kept as 0 on disk; anything else is clamped as before.
+    if (s_config.fps != 0) s_config.fps = cameraClampFps(s_config.framesize, s_config.fps);
+    s_effectiveFps = cameraFpsForMode(s_config.fps, s_config.framesize);
     if (!s_ready) {
         cameraConfigSave(s_config);  // sensor apply runs on the next init
         return true;

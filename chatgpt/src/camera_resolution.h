@@ -236,3 +236,19 @@ static inline uint8_t cameraFbCount(uint32_t pixels, int psramAvailable,
 #ifdef __cplusplus
 }
 #endif
+
+// --- P7: fps "auto" (sensor rate per mode) ---------------------------------
+// `fps = 0` in the config means "follow the mode", not "1 fps": the UI shows
+// "Auto (N)" and the firmware runs N. These are OUR measured/target rates per
+// framesize class (the reference build starts a VGA board at 20 fps and ours
+// started at 12, which made the product look slower than it is).
+// The board clamp (cameraClampFps / cameraP4FpsMax) still wins afterwards, so
+// an auto value can only be lowered, never pushed past the measured ceiling.
+static inline uint8_t cameraAutoFpsForPixels(uint32_t pixels) {
+    if (pixels == 0) return 15;                        // unknown geometry
+    if (pixels <= 320UL * 240UL) return 25;            // QVGA
+    if (pixels <= 640UL * 480UL) return 20;            // VGA
+    if (pixels <= 800UL * 600UL) return 15;            // SVGA
+    if (pixels <= 1024UL * 768UL) return 10;           // XGA
+    return 8;                                          // UXGA and above
+}

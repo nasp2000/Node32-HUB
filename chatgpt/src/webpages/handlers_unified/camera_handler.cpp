@@ -135,6 +135,10 @@ void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
     // camera start (the DVP timing is built inside esp_camera_init). On P4 both
     // are meaningless (MIPI/UVC carry their own clock) and `xclkAvail=false`
     // lets the page hide the control instead of showing a dead one.
+    // P7: `fps` is the rate in use; `fpsAuto` says the stored preference is
+    // "auto" (0) so the page can render "Auto (N)" instead of a number.
+    doc["fps"] = (int)cameraEffectiveFps();
+    doc["fpsAuto"] = (cameraGetConfig().fps == 0);
     doc["xclk"] = (int)cameraGetConfig().xclk_mhz;
     doc["xclkActive"] = (int)cameraXclkActiveMhz();
     // P2 (DMA frame buffers): how many buffers the driver owns and how many
@@ -297,7 +301,9 @@ void handleCameraConfigGet(HttpRequest& req, HttpResponse& res) {
     SpiRamJsonDocument doc(1536);
     doc["framesize"]   = (int)cfg.framesize;
     doc["quality"]     = cfg.quality;
-    doc["fps"]         = cfg.fps;
+    doc["fps"]         = cfg.fps;              // stored preference: 0 = auto (P7)
+    doc["fpsAuto"]     = (cfg.fps == 0);
+    doc["fpsEffective"] = (int)cameraEffectiveFps();
     doc["brightness"]  = cfg.brightness;
     doc["contrast"]    = cfg.contrast;
     doc["saturation"]  = cfg.saturation;
@@ -442,7 +448,8 @@ void handleCameraConfigPost(HttpRequest& req, HttpResponse& res) {
 
     if (val("framesize").length())  { int fs = intval("framesize", cfg.framesize); if (fs >= 0 && fs <= (int)FRAMESIZE_5MP) { cfg.framesize = (framesize_t)fs; changed = true; } }
     if (val("quality").length())    { cfg.quality = (uint8_t)clampI(intval("quality", cfg.quality), 0, 63); changed = true; }
-    if (val("fps").length())        { cfg.fps = (uint8_t)clampI(intval("fps", cfg.fps), 1, 30); changed = true; }
+    // P7: fps 0 = auto (follow the mode). 1-30 stays an explicit choice.
+    if (val("fps").length())        { cfg.fps = (uint8_t)clampI(intval("fps", cfg.fps), 0, 30); changed = true; }
     if (val("brightness").length()) { cfg.brightness = (int8_t)clampI(intval("brightness", cfg.brightness), -2, 2); changed = true; }
     if (val("contrast").length())   { cfg.contrast = (int8_t)clampI(intval("contrast", cfg.contrast), -2, 2); changed = true; }
     if (val("saturation").length()) { cfg.saturation = (int8_t)clampI(intval("saturation", cfg.saturation), -2, 2); changed = true; }
@@ -713,7 +720,7 @@ void handleCameraRecordingStartPost(HttpRequest& req, HttpResponse& res) {
     CameraConfig cfg = cameraGetConfig();
     // Clamp fps to the stable budget for this resolution so the AVI header
     // duration matches what the sensor can actually deliver.
-    uint8_t recFps = cameraClampFps(cfg.framesize, cfg.fps);
+    uint8_t recFps = cameraClampFps(cfg.framesize, cameraEffectiveFps());
     uint16_t w, h;
     cameraGetOutputDimensions(w, h);
     CameraRecordStartResult cause = CAM_REC_OK;
@@ -726,7 +733,7 @@ void handleCameraRecordingStartPost(HttpRequest& req, HttpResponse& res) {
             res.sendJson(F("{\"success\":false,\"message\":\"H.264 needs the P4 MIPI source\"}"));
             return;
         }
-        uint8_t h264Fps = cameraH264FpsClamp(cfg.fps ? cfg.fps : 12);
+        uint8_t h264Fps = cameraH264FpsClamp(cameraEffectiveFps());
         if (!cameraRecordStartH264(h264Fps, cfg.framesize, w, h, cfg.h264_bitrate,
                                    cfg.h264_container, "M", &cause)) {
             String body = F("{\"success\":false,\"message\":\"");
