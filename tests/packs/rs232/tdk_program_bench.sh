@@ -45,6 +45,14 @@ sim "tdk.load 220"; sim "tdk.out off"; sim "tdk.noise 0.005"; sim "tdk.slew 2000
 sleep 3   # let the simulator finish applying its own commands
 cfg "enabled=1&listen=0&allow_write=1&poll=0"
 send "DVC%3F"; sleep 2
+# The program ramps from the setpoint the hub last read: wait until that is the
+# simulator's 0 V, otherwise the first ramp starts from the previous run's value.
+for i in $(seq 1 8); do
+  VSET=$(status | python3 -c "import sys,json;print(round(json.load(sys.stdin)['values']['vSet'],2))" 2>/dev/null)
+  awk "BEGIN{exit !($VSET < 0.2)}" && break
+  send "DVC%3F"; sleep 1
+done
+echo "  start setpoint: ${VSET:-?} V"
 
 PROG='{"program":{"name":"Bench ramp","tick_ms":1000,"repeat":1,"out_off_end":true,
  "limits":{"vmax":12,"imax":0.5,"pmax":12,"whmax":1},
