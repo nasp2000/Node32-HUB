@@ -133,6 +133,7 @@ RELEASES_PAGE = """<!doctype html>
     <nav>
       <a href="./#packs">Packs</a>
       <a href="compare.html">Compare</a>
+      <a href="pinout.html">Pinout</a>
       <a href="install.html">Flash</a>
       <a href="releases.html">Releases</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
@@ -343,6 +344,7 @@ CHANGES_PAGE = """<!doctype html>
     <a class="wordmark" href="../../">Node32<span>-HUB</span></a>
     <nav>
       <a href="../../#packs">Packs</a>
+      <a href="../../pinout.html">Pinout</a>
       <a href="../../install.html">Flash</a>
       <a href="../../releases.html">Releases</a>
       <a href="../../search.html">Search</a>
@@ -379,6 +381,42 @@ CHANGES_PAGE = """<!doctype html>
 </body>
 </html>
 """
+
+
+def publish_pinout(tree):
+    """Copy the repo's PINOUT.html (single hardware truth) to /pinout.html.
+
+    The source file stays where it is, light and self-contained; the published copy
+    gets the site's dark skin and a bar back to the rest of the site.
+    """
+    src = os.path.join(ROOT, "PINOUT.html")
+    if not os.path.isfile(src):
+        return 0
+    s = open(src, encoding="utf-8-sig").read()
+
+    s = s.replace(
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<meta name="description" content="Every Node32-HUB board, pack and GPIO: pins, buses, '
+        'conflicts and wiring for the ESP32-S3 and ESP32-P4 builds.">\n'
+        '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">\n'
+        '<link rel="stylesheet" href="assets/pinout.css">',
+        1,
+    )
+    bar = (
+        '<div class="pc-bar">'
+        '<a class="pc-home" href="index.html">Node32<span>-HUB</span></a>'
+        '<a href="index.html#packs">Packs</a>'
+        '<a href="compare.html">Compare</a>'
+        '<a href="install.html">Flash</a>'
+        '<a href="releases.html">Releases</a>'
+        '<span class="pc-spacer"></span>'
+        '<a href="https://github.com/nasp2000/Node32-HUB/blob/main/PINOUT.html">Source file</a>'
+        "</div>"
+    )
+    s = re.sub(r"(<body[^>]*>)", r"\1\n" + bar, s, count=1)
+    open(os.path.join(tree, "pinout.html"), "w", encoding="utf-8").write(s)
+    return 1
 
 
 def write_sitemap(tree):
@@ -485,6 +523,7 @@ def main():
     n_idx = build_search_index(out, variants)
     n_changes = write_changes_pages(out, variants, releases) if releases else 0
     n_links = link_changes(out, variants) if releases else 0
+    n_pin = publish_pinout(out)
     n_canon = add_canonical(out)
     n_pages = write_sitemap(out)
     n_webp = make_webp(out)
@@ -492,6 +531,7 @@ def main():
 
     log(f">>> versions refreshed in {n_ver} pages")
     log(f">>> releases.html: {n_rel} packs ({len(data)} with a release)")
+    log(f">>> pinout.html: {n_pin} page (from PINOUT.html)")
     log(f">>> search index: {n_idx} entries")
     log(f">>> changelog: {n_changes} pages, {n_links} pack pages linked")
     log(f">>> canonical: {n_canon} pages; sitemap: {n_pages} pages, robots.txt")

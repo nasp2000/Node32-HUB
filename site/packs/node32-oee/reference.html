@@ -31,6 +31,7 @@
     <nav>
       <a href="../../#packs">Packs</a>
       <a href="../../compare.html">Compare</a>
+      <a href="../../pinout.html">Pinout</a>
       <a href="../../install.html">Flash</a>
       <a href="../../search.html">Search</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
@@ -47,6 +48,8 @@
 
   <div class="product-body" id="main">
     <div>
+      
+
       <h2 id="hardware">Hardware and pinout</h2>
       <p>Everything is on the Waveshare board: eight isolated inputs, eight relays behind an I²C expander, wired Ethernet.</p>
       <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
@@ -58,18 +61,8 @@
         <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">CSV history</td></tr>
         <tr><td data-label="Item">Ethernet cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board is wired by default</td></tr>
       </table>
-      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <code>PINOUT.html</code> (Waveshare 8DI8DO tab) and <code>board_pins.h</code>.</p>
-
-      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
-      <ol class="steps">
-        <li>Mount the board in the cabinet and connect the Ethernet cable (PoE) or the supply.</li>
-        <li>Wire each sensor to an isolated input: CH0 to CH7 are GPIO 4, 5, 6, 7, 8, 9, 10, 11.</li>
-        <li>Wire the relays from the board's DO terminals — they sit behind the TCA9554 expander, not on GPIO.</li>
-        <li>Insert the microSD card, open the board's address and log in as <code>root</code> / <code>root</code>.</li>
-        <li>Set the channel mode, the multiplier/divider for your part, then the shift window and targets.</li>
-      </ol>
-
-      <table class="opts">
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Pinout</h3>
+<table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Input CH0 … CH7</td><td data-label="GPIO"><code>4 · 5 · 6 · 7 · 8 · 9 · 10 · 11</code></td><td data-label="Connector or note">Waveshare DI terminals, isolated</td></tr>
         <tr><td data-label="Signal">Relays DO1 … DO8</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">TCA9554 expander at 0x20 on I²C, not direct GPIO</td></tr>
@@ -88,6 +81,17 @@
         <tr><td data-label="Signal">Buzzer</td><td data-label="GPIO"><code>46</code></td><td data-label="Connector or note">on-board active buzzer</td></tr>
         <tr><td data-label="Signal">RS232 header</td><td data-label="GPIO"><code>43 / 44</code></td><td data-label="Connector or note">TXD / RXD on the header, UART2 repurposed</td></tr>
       </table>
+      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <a href="../../pinout.html">PINOUT.html</a> (Waveshare 8DI8DO tab) and <code>board_pins.h</code>.</p>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Mount the board in the cabinet and connect the Ethernet cable (PoE) or the supply.</li>
+        <li>Wire each sensor to an isolated input: CH0 to CH7 are GPIO 4, 5, 6, 7, 8, 9, 10, 11.</li>
+        <li>Wire the relays from the board's DO terminals — they sit behind the TCA9554 expander, not on GPIO.</li>
+        <li>Insert the microSD card, open the board's address and log in as <code>root</code> / <code>root</code>.</li>
+        <li>Set the channel mode, the multiplier/divider for your part, then the shift window and targets.</li>
+      </ol>
+
 
       <h2 id="channels">1. Channels</h2>
       <p>Each of the eight channels is configured independently on the <b>Config</b> tab.</p>
@@ -151,7 +155,6 @@
         <li><a href="#oee">2. OEE</a></li>
         <li><a href="#tabs">3. The tabs</a></li>
         <li><a href="#alerts">4. Alerts and history</a></li>
-
       </ul>
     </aside>
   </div>

@@ -23,6 +23,7 @@
     <nav>
       <a href="../#packs">Packs</a>
       <a href="../compare.html">Compare</a>
+      <a href="../pinout.html">Pinout</a>
       <a href="../install.html">Flash</a>
       <a href="../search.html">Search</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
@@ -62,6 +63,16 @@
         <figure><a class="zoom" href="../assets/img/gcodesender/files.png" target="_blank" rel="noopener" title="GcodeSender file explorer listing G-code files on the SD card (opens full size)"><img src="../assets/img/gcodesender/files.png" alt="GcodeSender file explorer listing G-code files on the SD card" loading="lazy"></a><figcaption>Files on the SD card</figcaption></figure>
       </div>
 
+            <figure class="shot">
+        <a class="zoom" href="../assets/img/gcodesender.png" target="_blank" rel="noopener" title="The GcodeSender control panel with toolpath preview, workspace, console and USB-CDC link (opens full size)"><img src="../assets/img/gcodesender.png" alt="The GcodeSender control panel with toolpath preview, workspace, console and USB-CDC link" loading="lazy"></a>
+        <figcaption>Control panel: preview, workspace, console and the USB-CDC link to the controller.</figcaption>
+      </figure>
+
+<figure class="shot">
+        <a class="zoom" href="../assets/img/gcodesender/board.jpg" target="_blank" rel="noopener" title="ESP32-P4 board with the USB Host port used to reach the controller (opens full size)"><img src="../assets/img/gcodesender/board.jpg" alt="ESP32-P4 board with the USB Host port used to reach the controller" loading="lazy"></a>
+        <figcaption>The P4's USB Host port is what reaches the controller — no PC in between.</figcaption>
+      </figure>
+
       <h2>Install</h2>
       <ol>
         <li>Flash <code>firmware.bin</code> over USB with the <a href="https://github.com/nasp2000/webflasher_Node32-HUB">WebFlasher</a> (the P4 has its own port), or update at <code>/ota</code>. Full guide: <a href="../install.html">how to flash</a>.</li>
@@ -78,20 +89,14 @@
         <li><b>Not</b> — no parallel port, no SD-less long jobs.</li>
       </ul>
 
-      <figure class="shot">
-        <a class="zoom" href="../assets/img/gcodesender.png" target="_blank" rel="noopener" title="The GcodeSender control panel with toolpath preview, workspace, console and USB-CDC link (opens full size)"><img src="../assets/img/gcodesender.png" alt="The GcodeSender control panel with toolpath preview, workspace, console and USB-CDC link" loading="lazy"></a>
-        <figcaption>Control panel: preview, workspace, console and the USB-CDC link to the controller.</figcaption>
-      </figure>
+      <p class="note" style="margin-top:10px"><a href="gcodesender/reference.html#hardware"><b>Bill of materials, pinout and assembly →</b></a></p>
 
-      <figure class="shot">
-        <a class="zoom" href="../assets/img/gcodesender/board.jpg" target="_blank" rel="noopener" title="ESP32-P4 board with the USB Host port used to reach the controller (opens full size)"><img src="../assets/img/gcodesender/board.jpg" alt="ESP32-P4 board with the USB Host port used to reach the controller" loading="lazy"></a>
-        <figcaption>The P4's USB Host port is what reaches the controller — no PC in between.</figcaption>
-      </figure>
-    </div>
+</div>
 
     <aside class="aside">
       <div class="dl">
-        <h2>Download v1.120</h2>
+
+<h2>Download v1.120</h2>
         <p class="ver">ESP32-P4, OTA-signed</p>
         <a class="btn" href="https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc">Firmware + flash files</a>
         <a class="btn btn--ghost" href="https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc" style="margin-top:8px">Compliance bundle</a>

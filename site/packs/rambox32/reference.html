@@ -31,6 +31,7 @@
     <nav>
       <a href="../../#packs">Packs</a>
       <a href="../../compare.html">Compare</a>
+      <a href="../../pinout.html">Pinout</a>
       <a href="../../install.html">Flash</a>
       <a href="../../search.html">Search</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
@@ -48,6 +49,8 @@
   <div class="product-body" id="main">
     <div>
 
+      
+
       <h2 id="hardware">Hardware and pinout</h2>
       <p>One RS232 port and, optionally, a small OLED. The DB9 jumper is the only non-obvious part.</p>
       <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
@@ -60,18 +63,8 @@
         <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash</td></tr>
         <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display</td></tr>
       </table>
-      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <code>PINOUT.html</code> (n16r8, RAMBOX section) and <code>board_pins.h</code>.</p>
-
-      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
-      <ol class="steps">
-        <li>Solder the jumper between pins 9 and 5 inside the DB9 shell and check continuity with a multimeter.</li>
-        <li>Wire GPIO16 to the MAX3232 R1OUT and GPIO17 to T1IN.</li>
-        <li>Wire T1OUT to DB9 pin 2, R1IN to pin 3, and GND to pin 5.</li>
-        <li>Power the devkit over USB, flash, then join <code>NODE32-HUB</code> and set Wi-Fi.</li>
-        <li>On the RAMBOX page pick the module, enable the clock and press <b>Poll now</b> to confirm the bus.</li>
-      </ol>
-
-      <table class="opts">
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Pinout</h3>
+<table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">UART2 RX</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">to MAX3232 R1OUT</td></tr>
         <tr><td data-label="Signal">UART2 TX</td><td data-label="GPIO"><code>17</code></td><td data-label="Connector or note">to MAX3232 T1IN</td></tr>
@@ -84,7 +77,7 @@
         <tr><td data-label="Signal">DB9 pin 9</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">jumpered to pin 5, or the clock stays silent</td></tr>
       </table>
 
-      <h2 id="wiring">Wiring the DB9</h2>
+      <h3 id="wiring">Wiring the DB9</h3>
       <div class="callout">
         <p>The Unikon clock only transmits while it sees that jumper: pin 9 is the signal it watches, and pin 5 is ground. Without it the bus stays silent and the page shows no data — this is the first thing to check when the clock does not answer.</p>
 
@@ -116,6 +109,20 @@
         </div>
 
       </div>
+
+<p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <a href="../../pinout.html">PINOUT.html</a> (N16R8, RAMBOX tab) and <code>board_pins.h</code>.</p>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Solder the jumper between pins 9 and 5 inside the DB9 shell and check continuity with a multimeter.</li>
+        <li>Wire GPIO16 to the MAX3232 R1OUT and GPIO17 to T1IN.</li>
+        <li>Wire T1OUT to DB9 pin 2, R1IN to pin 3, and GND to pin 5.</li>
+        <li>Power the devkit over USB, flash, then join <code>NODE32-HUB</code> and set Wi-Fi.</li>
+        <li>On the RAMBOX page pick the module, enable the clock and press <b>Poll now</b> to confirm the bus.</li>
+      </ol>
+
+
+      
       <h2 id="module">1. Which clock are you talking to</h2>
       <p>One module at a time. Enabling one disables the other, and the RS232 profile switches with it.</p>
       <table class="opts">
@@ -235,8 +242,8 @@
       <ul class="toc">
         <li><a href="#hardware">Hardware and pinout</a></li>
         <li><a href="#wiring">Wiring the DB9</a></li>
-        <li><a href="#module">1. Which clock</a></li>
-        <li><a href="#polling">2. Polling and profile</a></li>
+        <li><a href="#module">1. Which clock are you talking to</a></li>
+        <li><a href="#polling">2. Polling and the serial profile</a></li>
         <li><a href="#unikon">3. Unikon</a></li>
         <li><a href="#bricon">4. Bricon (experimental)</a></li>
         <li><a href="#buttons">5. Buttons</a></li>

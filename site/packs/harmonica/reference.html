@@ -31,6 +31,7 @@
     <nav>
       <a href="../../#packs">Packs</a>
       <a href="../../compare.html">Compare</a>
+      <a href="../../pinout.html">Pinout</a>
       <a href="../../install.html">Flash</a>
       <a href="../../search.html">Search</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
@@ -47,6 +48,37 @@
 
   <div class="product-body" id="main">
     <div>
+<h2 id="hardware">Hardware and pinout</h2>
+      <p>An I²S DAC and a speaker; the pins below are the ones the firmware drives.</p>
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
+      <table class="opts">
+        <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
+        <tr><td data-label="Item">ESP32-S3 N16R8 devkit</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
+        <tr><td data-label="Item">UDA1334A I²S DAC module</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested; any I²S DAC with the same pins works</td></tr>
+        <tr><td data-label="Item">Amplifier and speakers, or powered speakers</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the DAC output is line level</td></tr>
+        <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">library and playlists; not needed for internet radio</td></tr>
+        <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash</td></tr>
+      </table>
+      <h3 style="margin:26px 0 10px;font-size:1.05rem">Pinout</h3>
+<table class="opts">
+        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
+        <tr><td data-label="Signal">I²S BCLK</td><td data-label="GPIO"><code>41</code></td><td data-label="Connector or note">UDA1334A BCLK</td></tr>
+        <tr><td data-label="Signal">I²S LRCK (WSEL)</td><td data-label="GPIO"><code>42</code></td><td data-label="Connector or note">UDA1334A WSEL</td></tr>
+        <tr><td data-label="Signal">I²S DIN</td><td data-label="GPIO"><code>19</code></td><td data-label="Connector or note">UDA1334A DIN, ESP32 data out</td></tr>
+        <tr><td data-label="Signal">MUTE</td><td data-label="GPIO"><code>1</code></td><td data-label="Connector or note">optional — HIGH silences the DAC</td></tr>
+        <tr><td data-label="Signal">DAC power</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">3V3 and GND, keep the DAC ground next to the ESP32 ground</td></tr>
+        <tr><td data-label="Signal">OLED SDA / SCL</td><td data-label="GPIO"><code>21 / 48</code></td><td data-label="Connector or note">optional status display</td></tr>
+      </table>
+      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <a href="../../pinout.html">PINOUT.html</a> (N16R8, RADIO tab) and <code>board_pins.h</code>.</p>
+
+      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <ol class="steps">
+        <li>Wire BCLK 41, WSEL 42 and DIN 19 from the devkit to the DAC.</li>
+        <li>Power the DAC from 3V3 and tie its ground next to the devkit ground.</li>
+        <li>Connect the DAC line out to the amplifier or powered speakers.</li>
+        <li>Flash, join <code>NODE32-HUB</code>, set Wi-Fi, then add a station URL or browse UPnP.</li>
+      </ol>
+
       <h2 id="transport">1. Transport</h2>
       <table class="opts">
         <tr><th class="ico"></th><th>Control</th><th>What it does</th></tr>
@@ -79,36 +111,9 @@
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Field">Station</td><td data-label="Values">any saved station</td><td data-label="What it does">What plays.</td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-toggle"/></svg></td><td data-label="Field">Enabled</td><td data-label="Values">on · off</td><td data-label="What it does">Keeps the slot without deleting it.</td></tr>
       </table>
-      <h2 id="hardware">Hardware and pinout</h2>
-      <p>An I²S DAC and a speaker; the pins below are the ones the firmware drives.</p>
-      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
-      <table class="opts">
-        <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
-        <tr><td data-label="Item">ESP32-S3 N16R8 devkit</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
-        <tr><td data-label="Item">UDA1334A I²S DAC module</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested; any I²S DAC with the same pins works</td></tr>
-        <tr><td data-label="Item">Amplifier and speakers, or powered speakers</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the DAC output is line level</td></tr>
-        <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">library and playlists; not needed for internet radio</td></tr>
-        <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash</td></tr>
-      </table>
-      <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <code>PINOUT.html</code> (n16r8, RADIO section) and <code>board_pins.h</code>.</p>
+      
 
-      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
-      <ol class="steps">
-        <li>Wire BCLK 41, WSEL 42 and DIN 19 from the devkit to the DAC.</li>
-        <li>Power the DAC from 3V3 and tie its ground next to the devkit ground.</li>
-        <li>Connect the DAC line out to the amplifier or powered speakers.</li>
-        <li>Flash, join <code>NODE32-HUB</code>, set Wi-Fi, then add a station URL or browse UPnP.</li>
-      </ol>
 
-      <table class="opts">
-        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
-        <tr><td data-label="Signal">I²S BCLK</td><td data-label="GPIO"><code>41</code></td><td data-label="Connector or note">UDA1334A BCLK</td></tr>
-        <tr><td data-label="Signal">I²S LRCK (WSEL)</td><td data-label="GPIO"><code>42</code></td><td data-label="Connector or note">UDA1334A WSEL</td></tr>
-        <tr><td data-label="Signal">I²S DIN</td><td data-label="GPIO"><code>19</code></td><td data-label="Connector or note">UDA1334A DIN, ESP32 data out</td></tr>
-        <tr><td data-label="Signal">MUTE</td><td data-label="GPIO"><code>1</code></td><td data-label="Connector or note">optional — HIGH silences the DAC</td></tr>
-        <tr><td data-label="Signal">DAC power</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">3V3 and GND, keep the DAC ground next to the ESP32 ground</td></tr>
-        <tr><td data-label="Signal">OLED SDA / SCL</td><td data-label="GPIO"><code>21 / 48</code></td><td data-label="Connector or note">optional status display</td></tr>
-      </table>
 
     </div>
 
@@ -127,8 +132,6 @@
         <li><a href="#transport">1. Transport</a></li>
         <li><a href="#sources">2. Where the audio comes from</a></li>
         <li><a href="#alarms">3. Alarms</a></li>
-        <li><a href="#hardware">4. Hardware</a></li>
-
       </ul>
     </aside>
   </div>
