@@ -122,6 +122,13 @@ static volatile uint32_t s_lastPumpFeedMs = 0;
 // Stream consumers (MJPEG callback, RTSP, etc.) take it to sleep until a new frame arrives.
 static SemaphoreHandle_t s_frameSema = nullptr;
 
+// Rolling FPS counter — incremented by cameraStreamFrameSent(), read by cameraStreamFps().
+// Uses a generation counter to avoid double-counting when the same cached frame is sent twice.
+static StreamFpsWindow s_fpsWin = {0, 0, 0};
+static uint32_t       s_fpsLastGen      = 0;
+static uint32_t       s_cacheGen        = 0;
+static uint32_t       s_framesSentTotal = 0;  // monotonic MJPEG frames served
+
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
 // ── Refcounted frames (P4, S3 path) ─────────────────────────────────────────
 // The driver's own JPEG buffers are handed to the readers; nothing is copied
@@ -271,13 +278,6 @@ static void p4CapSlotReleaseFrame(camera_fb_t* fb) {
     if (fb) free(fb);
 }
 #endif // TARGET_BOARD_P4
-
-// Rolling FPS counter — incremented by cameraStreamFrameSent(), read by cameraStreamFps().
-// Uses a generation counter to avoid double-counting when the same cached frame is sent twice.
-static StreamFpsWindow s_fpsWin = {0, 0, 0};
-static uint32_t       s_fpsLastGen      = 0;
-static uint32_t       s_cacheGen        = 0;
-static uint32_t       s_framesSentTotal = 0;  // monotonic MJPEG frames served
 
 static void ensureConfigLoaded() {
     if (s_configLoaded) return;
