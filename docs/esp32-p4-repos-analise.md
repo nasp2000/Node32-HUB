@@ -386,7 +386,7 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1–P6 (2026-11-29)**; as restantes não.
+Nada disto está implementado — **excepto P1–P7 (2026-11-29)**; as restantes não.
 Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
@@ -613,10 +613,18 @@ segundo × µs/chamada medidos.
 
 ### P7–P12 — resumo
 
-- **P7 (S→M)** — testar a consola USB-Serial/JTAG sob log intenso com input: se se
-  confirmar a perda de bytes de RX (FIFO partilhada, `write_txfifo` com RMW no P4),
-  escrever a FIFO directamente ou privilegiar UART0/Telnet para comandos. Aplicável
-  ao nosso requisito de "tudo chega ao monitor".
+- **P7 (S→M) — verificado (2026-11-29)** — o RMW existe, mas não no nosso caminho.
+  O header instalado do core (`framework-arduinoespressif32-libs/esp32p4_es/
+  include/hal/esp32p4/include/hal/usb_serial_jtag_ll.h:142`) escreve a FIFO com
+  `HAL_FORCE_MODIFY_U32_REG_FIELD`. No P4 os dois envs têm
+  `ARDUINO_USB_CDC_ON_BOOT=0` (e `ARDUINO_USB_MODE=0`, host), pelo que o `Serial`
+  do Arduino é **UART0** (FIFO/ISR própria) e o USB-Serial/JTAG só serve
+  ROM/esptool + consola secundária do IDF (ESP_LOG/pânico, só saída). Comandos:
+  UART0 (`loop_impl.h`), Telnet e web. Regra codificada em `console_transport.h`
+  (`consoleAllowsCommands`, teste nativo) e guarda de compilação no
+  `chatgpt.ino` (`#error` se P4 com CDC_ON_BOOT=1; `static_assert` do transporte).
+  Se algum dia for preciso input no USB-C: escrita directa à FIFO (como o BMDS)
+  ou mudar de IDF, e medir em bancada sob flood de log — não usar o LL actual.
 - **P8 (S)** — documentar (PAGES/WEB_PAGES_REFERENCE ou `docs/`) que **FS atrás de
   hub HS não funciona** na stack de host do IDF (sem *split transactions*) e que
   isoc FS atrás de hub é impossível por especificação. Se um pack P4 ganhar hub

@@ -4,7 +4,28 @@
 size_t getArduinoLoopTaskStackSize() { return 16384; }
 
 #include "src/feature_flags.h"
+#include "src/console_transport.h"
 #include "src/psram_helpers.h"
+
+// P7: the P4 USB-Serial/JTAG has one TX/RX data register and the ESP-IDF 5.5
+// LL our core ships (hal/esp32p4/include/hal/usb_serial_jtag_ll.h) writes it
+// with HAL_FORCE_MODIFY_U32_REG_FIELD: a TX byte sent while input waits destroys
+// that RX byte. P4 builds keep Serial on UART0; commands go over UART0/Telnet/web
+// and USB-Serial/JTAG stays ROM/esptool + panic output.
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && \
+    defined(ARDUINO_USB_CDC_ON_BOOT) && ARDUINO_USB_CDC_ON_BOOT
+#error "P4: ARDUINO_USB_CDC_ON_BOOT must stay 0 (Serial=UART0); USB-Serial/JTAG cannot carry commands (RMW FIFO). See docs/esp32-p4-repos-analise.md P7."
+#endif
+
+#if defined(ARDUINO_USB_CDC_ON_BOOT)
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
+static_assert(consoleAllowsCommands(consoleSerialTransport(ARDUINO_USB_CDC_ON_BOOT != 0), true),
+              "P4 console: Serial must be UART0 (see P7)");
+#else
+static_assert(consoleAllowsCommands(consoleSerialTransport(ARDUINO_USB_CDC_ON_BOOT != 0), false),
+              "console: the selected Serial transport cannot carry commands");
+#endif
+#endif
 #include "src/network_access_point.h"
 #include "src/network_hybrid_manager.h"
 #include "src/structures.h"
