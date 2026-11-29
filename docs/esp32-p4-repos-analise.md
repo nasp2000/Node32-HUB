@@ -386,8 +386,9 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1–P10 (2026-11-29)**; as restantes não.
-Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
+Nada disto está implementado — **excepto P1–P10 (2026-11-29)**; P11 está
+**bloqueado por hardware** (plano no §5) e P12 está pendente. Ordem = ganho por
+unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -401,7 +402,7 @@ Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não p
 | P8 | Regra "FS atrás de hub" documentada | Evita beco sem saída num pack futuro | S | Nenhum |
 | P9 | PIE/SIMD para kernels de visão | **Não aplicável agora** (sem kernel CPU-bound; ver §5) | — | — |
 | P10 | `/api/selftest` PASS/WARN/FAIL/SKIP nos packs P4 | **Implementado** (System → Summary + API) | M | Baixo |
-| P11 | Painel DSI/HDMI num pack P4 | Funcionalidade nova | L | Alto (hardware) |
+| P11 | Painel DSI/HDMI num pack P4 | **Bloqueado por hardware** (sem painel; plano §5) | L | Alto |
 | P12 | Tooling: recovery partition, build reprodutível | Updates mais seguros | M/L | Médio |
 
 ### P1 — Timeout no PPA da visão (S) — implementado (2026-11-28)
@@ -691,10 +692,53 @@ segundo × µs/chamada medidos.
   endpoint, os limites e os efeitos). Fora do P4 a rota responde
   `supported:false`. Tudo é limitado no tempo (~5 s no pior caso) e não persiste
   nada. O `audit_device.py` continua a ser o teste de rede a partir de fora.
-- **P11 (L)** — painel MIPI-DSI/HDMI num pack P4: usar o exemplo Olimex como ponto de
-  partida (timings, ST7701, framebuffer RGB888 em PSRAM), mas converter por área com
-  PPA/2D-DMA em vez de CPU, e orçamentar 20% de margem de lane rate sobre os pixéis.
-  Só com hardware e pack decididos; implica SBOM/licenças.
+- **P11 (L) — BLOQUEADO por hardware (2026-11-29)**. Nenhum pack/placa P4 nosso
+  tem painel MIPI-DSI (nem bridge HDMI); o exemplo Olimex é para um painel
+  (ST7701 480×640) e uma placa (ESP32-P4-PC com LT8912B) que não temos. Sem o
+  painel físico não se validam init, timings nem sinal, e um driver escrito às
+  cegas seria código morto. **Não foi adicionado scaffold/flag sem consumidor**;
+  ficou só o plano e um aviso em `screen/display_profiles.h`.
+
+  O que a referência dá (OLIMEX/ESP32-P4-PC @e0c1712a, exemplo Arduino
+  `ESP32-P4-PC-MIPI-LCD-Arduino`):
+
+  - ST7701 **480×640**, caminho **RGB888**, framebuffer de **921 600 B em PSRAM**
+    (PSRAM obrigatória: sem ela o arranque pára em `lcd.dsi: no memory for frame
+    buffer`).
+  - **1 lane DSI a 500 Mbps**, DPI a **16 MHz**. Naquela placa DSI e HDMI
+    partilham as lanes, sem mux: usa-se um ou outro.
+  - Arduino core **3.3.8** + `ESP32_Display_Panel` **1.0.4** + LVGL **8.4** (não 9).
+    O LVGL desenha RGB565 e o port local converte **cada área suja** para RGB888 na
+    CPU antes de copiar para o framebuffer — é exactamente o que o P11 quer evitar.
+  - Duas revisões do painel: V1 tem expander PCA9536 (0x41) para reset/backlight;
+    V2 não. A selecção é um `#define` no board config do esp_panel.
+
+  Plano para quando houver painel + pack (não executar sem os dois):
+
+  1. **Perfil** em `screen/display_profiles.h` (geometria, lanes, lane rate, DPI,
+     reset/backlight, sequência de init do painel) + `view_*.h`/renderer gráfico.
+     A camada actual (`ScreenManager` + views) é texto/cartões e não desenha pixéis.
+  2. **Driver** `esp_lcd_mipi_dsi` (IDF 5.5) + init do painel; framebuffer em PSRAM.
+     RGB565 ocupa metade (460 800 B a 480×640) mas obriga a conversão na saída;
+     RGB888 evita-a e ocupa 921 600 B (a 800×480 sobe para 1 152 000 B; a 1280×720,
+     2 764 800 B — orçamentar com o resto da PSRAM do pack).
+  3. **Conversão por área suja com PPA SRM ou 2D-DMA**, nunca CPU (o exemplo Olimex
+     converte na CPU). 2D-DMA: juntar peças num job (≈150 µs de overhead por job) e
+     respeitar x/larguras em colunas de 4 pixéis; PPA: factores em 16 avos e
+     bilinear (bom para fotos, mau para pixel art).
+  4. **DSI**: margem de **lane rate ≥ 20%** sobre os pixéis; `vid_hline_time` é a
+     linha inteira em lane byte clocks (arredondar o total, dar a diferença ao front
+     porch); a referência da PLL do PHY em rev 1.x faz múltiplos de 40/20 Mbps.
+  5. **Validar em bancada**: underruns, tearing, sinal; lembrar que DSI e HDMI são
+     mutuamente exclusivos quando partilham lanes.
+  6. **SBOM/licenças** se entrar `esp_panel`/LVGL: `ESP32_Display_Panel`
+     (Apache-2.0), `ESP32_IO_Expander` (Apache-2.0), `esp-lib-utils` (Apache-2.0),
+     LVGL 8.4 (MIT) — versões pinadas, `SBOM.md`/`THIRD_PARTY_NOTICES` e
+     `validate_third_party.py --strict`, como qualquer dependência nova.
+  7. **Não** copiar timings do Olimex para outro painel nem adicionar um
+     `SCREEN_TYPE`/flag sem pack e painel: init e timings são do painel.
+
+  Desbloqueia com: painel + carrier/board com DSI (ou HDMI) e um pack que o use.
 - **P12 (M/L)** — recovery partition (1–1,5 MB) que aplica um update interrompido,
   como o `ota_1` do BMDS; e build reprodutível com `-ffile-prefix-map`. O nosso OTA
   já é assinado; o recovery é o que falta para updates à prova de corte de energia.

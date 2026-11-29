@@ -7,6 +7,14 @@
 //   1. Append a new DISPLAY_* id + profile branch below.
 //   2. If the layout differs, add a renderer in view_*.h + one line in
 //      view_selector.h. Core (ScreenManager) and pack code stay untouched.
+//
+// P4 MIPI-DSI/HDMI: NOT implemented. P11 is blocked on hardware (no panel and no
+// P4 pack with a DSI connector); init/timings are panel-specific and cannot be
+// validated blind. When both exist, the plan is in
+// docs/esp32-p4-repos-analise.md §P11: a profile here (geometry, lanes, lane
+// rate, DPI clock, reset/backlight, panel init), a PSRAM framebuffer, per-area
+// conversion with PPA/2D-DMA (not CPU), >=20% lane-rate margin, and SBOM/licence
+// work for esp_panel/LVGL. Do not add a SCREEN_TYPE branch without the panel.
 
 #include "feature_flags.h"
 
