@@ -76,6 +76,9 @@ void cameraArmAutoMode();
 void cameraLampApply(uint8_t level);
 // P3: capture task, created once per boot from the first successful init.
 static void ensureCameraPumpTask();
+// P7: resolve the stored fps preference (0 = auto) into a concrete rate. Defined
+// next to cameraClampFps(), needed by ensureConfigLoaded() far above it.
+static uint8_t cameraFpsForMode(uint8_t requested, framesize_t fs);
 
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
 // Fase 1 (Tarefa 5): file-scope staging ctx so the raw UYVY writer can be a
