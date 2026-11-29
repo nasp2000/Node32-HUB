@@ -1,21 +1,21 @@
 // camera_motion.cpp — Grayscale-diff motion detection for the ESP32 camera.
 //
-// Strategy to avoid a JPEG decoder:
-//   esp_camera supports PIXFORMAT_GRAYSCALE natively.  However the live stream
-//   and recording both need PIXFORMAT_JPEG.  Switching pixel formats requires
-//   calling esp_camera_deinit / esp_camera_init which is too slow for loop().
+// P8 (docs/esp32-cam-mjpeg2sd-analise.md): the S3 sampler no longer touches the
+// sensor. It used to switch the sensor to PIXFORMAT_GRAYSCALE at FRAMESIZE_96X96,
+// throw one frame away, grab another and restore the mode — two frames and a
+// reconfiguration per sample, which cost ~50 ms and forced the detector to be
+// PAUSED while a viewer was attached (a sensor reconfig would tear the JPEG
+// pipeline).
 //
-//   Instead we use a *second capture* approach:
-//     - The sensor is reconfigured to a small thumbnail resolution (FRAMESIZE_96X96)
-//       + PIXFORMAT_GRAYSCALE only for the motion sample.
-//     - After grabbing and processing the grayscale frame, the sensor is switched
-//       back to the user's configured format and resolution.
-//     - This takes ~50 ms total and happens at most every N loop iterations
-//       (adaptive sampling), so the overhead on the main frame pipeline is minimal.
+// Now it decodes the JPEG that is already in memory — the published stream frame
+// when live, one direct capture when idle — scaled down by the JPEG decoder
+// (`jpg2rgb565(..., JPEG_IMAGE_SCALE_1_8)`) and box-filters it into the same
+// MOTION_THUMB_W×MOTION_THUMB_H thumb (camera_motion_jpeg.h, native-tested).
+// No format switch, no extra frame, no pause: motion detection runs with a
+// viewer attached, which is what the reference build does.
 //
-//   If the sensor does not support dual-format mode (some OV2640 firmware revisions),
-//   we fall back to averaging every 8th row/column of the JPEG bitstream to
-//   estimate luma variance, which is cheaper but less accurate.
+// Sampling stays adaptive (MotionConfig cadence, 1 sample every N ms/frames).
+// The P4 backend keeps its own UYVY thumb path (cameraP4CaptureGrayThumb).
 
 #include "camera_motion.h"
 
@@ -27,10 +27,15 @@
 #include "camera_p4_backend.h"  // P4: fb shim (no esp_camera); sensor switch unavailable
 #else
 #include "esp_camera.h"
+#include "img_converters.h"  // P8: jpg2rgb565() with a decoder scale (esp32-camera)
 #endif
-#include "camera_manager.h"   // cameraIsReady(), cameraGetConfig()
+#include "camera_manager.h"   // cameraIsReady(), cameraGetConfig(), pin/unpin
+// Logging rule: warnings must reach the Web Serial Monitor, not just Serial.
+extern void sendVirtualMessage(const String &msg, int msgType, bool alreadyFormatted, bool bypassDedup);
 #include "camera_config.h"
+#include "camera_motion_jpeg.h"  // P8: JPEG dims/scale + RGB565 box downsample (pure)
 #include "direct_log.h"
+#include "log.h"              // LogLevel (WARN) for the decode-failure line
 #include "psram_helpers.h"    // psramFound(), ps_malloc()
 #if ENABLE_SDCARD==1
 #include "camera_record.h"    // cameraRecordStart/Frame/Finish/Active, cameraMotionSnapSave
@@ -71,9 +76,10 @@ static uint8_t  s_frameCounter   = 0;   // counts raw cameraMotionTick() calls
 static uint8_t  s_idleSkip       = 4;   // check 1 in (skip+1) when idle (~600 ms at 120 ms loop throttle)
 static uint8_t  s_activeSkip     = 1;   // check every other frame when motion active
 
-// Sampling guard: true while the sensor is switched to PIXFORMAT_GRAYSCALE
-// for the motion thumbnail (captureGrayscaleThumb window, ~50-100 ms).
-// Direct JPEG captures (photo/snapshot/record tick) must wait or skip here.
+// Sampling guard. P8: the S3 sampler no longer reconfigures the sensor (it
+// decodes the JPEG that is already there), so there is no window to protect any
+// more — this stays false and cameraMotionSamplingActive() keeps its meaning for
+// the callers that still check it (snapshot/record no longer have to wait).
 static volatile bool s_sampling = false;
 
 // Recording ownership: true only when THIS module started the session.
@@ -186,12 +192,13 @@ static uint32_t computeDiff(const uint8_t* a, const uint8_t* b, uint8_t* diff,
 }
 
 // ---------------------------------------------------------------------------
-// Grayscale capture
+// Thumbnail capture
 // ---------------------------------------------------------------------------
 
-// Capture a single FRAMESIZE_96X96 PIXFORMAT_GRAYSCALE frame.
-// Temporarily switches sensor configuration; restores afterwards.
-// Returns true and fills thumbBuf[MOTION_THUMB_PIX] on success.
+// Fill thumbBuf[MOTION_THUMB_PIX] with a 40x30 grayscale thumb.
+// P4: the live UYVY frame is downsampled. S3 (P8): the JPEG in memory is decoded
+// at a decoder scale and box-filtered — no sensor switch, so it also runs while
+// a viewer is attached. Returns false when no frame/JPEG was available.
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
 // P4 (ESPVideo backend) has no sensor pixformat switch API, so the S3-style
 // dedicated grayscale capture is impossible. Instead the live UYVY stream
@@ -202,38 +209,66 @@ static bool captureGrayscaleThumb(uint8_t* thumbBuf) {
     return cameraP4CaptureGrayThumb(thumbBuf, MOTION_THUMB_W, MOTION_THUMB_H, 1000);
 }
 #else
+// Reusable RGB565 staging buffer for the scaled decode (PSRAM): 800x600 at 1/8
+// is 100x75x2 = 15 KB, 2592x1944 at 1/8 is 324x243x2 = 158 KB.
+static uint8_t* s_thumbStage = nullptr;
+static size_t   s_thumbStageCap = 0;
+static bool     s_thumbWarned = false;
+
 static bool captureGrayscaleThumb(uint8_t* thumbBuf) {
-    sensor_t* s = esp_camera_sensor_get();
-    if (!s) return false;
-
-    // Open the sampling window BEFORE touching sensor registers so concurrent
-    // direct captures (photo/snapshot/record tick on the HTTP task) can wait.
-    s_sampling = true;
-
-    // Save current format and size so we can restore them.
-    const CameraConfig& cfg = cameraGetConfig();
-
-    s->set_pixformat(s, PIXFORMAT_GRAYSCALE);
-    s->set_framesize(s, FRAMESIZE_96X96);  // smallest square — fast grab
-
-    // Discard one frame to let the sensor adjust.
-    camera_fb_t* discard = esp_camera_fb_get();
-    if (discard) esp_camera_fb_return(discard);
-
-    // Grab the actual grayscale frame.
-    camera_fb_t* fb = esp_camera_fb_get();
-    bool ok = false;
-    if (fb && fb->format == PIXFORMAT_GRAYSCALE && fb->len >= 96u * 96u) {
-        downsampleGray(fb->buf, fb->width, fb->height, thumbBuf);
-        ok = true;
+    // P8: decode the JPEG we already have. Live: the frame the stream just
+    // published (pinned for the decode, no copy of our own). Idle: one direct
+    // capture. Either way the sensor keeps JPEG + its current mode.
+    const uint8_t* jpg = nullptr;
+    size_t jpgLen = 0;
+    CamStreamPin pin{};
+    bool fromCache = false;
+    if (cameraStreamIsActive()) {
+        const uint8_t* p = cameraStreamLatestPin(&pin);
+        if (!p || pin.len == 0) return false;   // nothing published yet this tick
+        jpg = p;
+        jpgLen = pin.len;
+        fromCache = true;
     }
+    camera_fb_t* fb = nullptr;
+    if (!fromCache) {
+        fb = cameraCaptureFrame();
+        if (!fb) return false;
+        jpg = fb->buf;
+        jpgLen = fb->len;
+    }
+
+    bool ok = false;
+    uint16_t w = 0, h = 0;
+    if (jpg && jpgLen && cameraJpegDims(jpg, jpgLen, &w, &h)) {
+        const uint8_t shift = cameraJpegScaleShift(w, h, MOTION_THUMB_W, MOTION_THUMB_H);
+        const uint16_t sw = (uint16_t)(w >> shift);
+        const uint16_t sh = (uint16_t)(h >> shift);
+        const size_t need = (size_t)sw * sh * 2u;
+        if (sw >= MOTION_THUMB_W && sh >= MOTION_THUMB_H && need) {
+            if (!s_thumbStage || s_thumbStageCap < need) {
+                if (s_thumbStage) { free(s_thumbStage); s_thumbStage = nullptr; }
+                s_thumbStage = (uint8_t*)(psramFound() ? ps_malloc(need) : malloc(need));
+                s_thumbStageCap = s_thumbStage ? need : 0;
+            }
+            if (s_thumbStage) {
+                esp_jpeg_image_scale_t sc = JPEG_IMAGE_SCALE_0;
+                if (shift == 3) sc = JPEG_IMAGE_SCALE_1_8;
+                else if (shift == 2) sc = JPEG_IMAGE_SCALE_1_4;
+                else if (shift == 1) sc = JPEG_IMAGE_SCALE_1_2;
+                if (jpg2rgb565(jpg, jpgLen, s_thumbStage, sc)) {
+                    cameraDownsampleRgb565(s_thumbStage, sw, sh, thumbBuf,
+                                           MOTION_THUMB_W, MOTION_THUMB_H);
+                    ok = true;
+                } else if (!s_thumbWarned) {
+                    s_thumbWarned = true;   // one line, not one per sample
+                    sendVirtualMessage("[MOTION] JPEG decode failed, sampling skipped", WARN, false, true);
+                }
+            }
+        }
+    }
+    if (fromCache) cameraStreamFrameUnpin(pin.slot);
     if (fb) esp_camera_fb_return(fb);
-
-    // Restore JPEG + original framesize.
-    s->set_pixformat(s, PIXFORMAT_JPEG);
-    s->set_framesize(s, cfg.framesize);
-
-    s_sampling = false;
     return ok;
 }
 #endif // !TARGET_BOARD_P4

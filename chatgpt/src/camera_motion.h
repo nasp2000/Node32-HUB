@@ -4,11 +4,11 @@
 // Algorithm overview:
 //   1. Captured JPEG is fed through cameraMotionUpdate().
 //   2. The frame is decoded to an internal 40x30 grayscale thumbnail (PSRAM or heap).
-//      Downscaling is done with a simple averaging box filter over the JPEG YCbCr luma.
-//      NOTE: we operate on the raw JPEG byte stream using a lightweight 1-pass
-//      average of every (W/40 * H/30) pixel block — no JPEG library needed at runtime
-//      because esp_camera already provides a raw fb in PIXFORMAT_JPEG, but we obtain
-//      a separate PIXFORMAT_GRAYSCALE frame only when the motion task fires (see .cpp).
+//      P8: the JPEG that is already in memory (the published stream frame when a
+//      viewer is attached, one direct capture when idle) is decoded at the
+//      smallest decoder scale that still covers the thumb (jpg2rgb565 with
+//      JPEG_IMAGE_SCALE_1_8) and box-filtered — no sensor reconfiguration, so the
+//      detector also runs while streaming (see camera_motion_jpeg.h).
 //   3. Absolute-difference sum between current and previous thumbnail is computed.
 //      If the sum >= (sensitivity * MOTION_THUMB_PIXELS) the frame is flagged as
 //      "changed".
@@ -121,10 +121,10 @@ size_t cameraMotionBuildDiffJpeg(uint8_t* buf, size_t outBufLen);
 // Reset state (clear thumbnails and event counters).
 void cameraMotionReset();
 
-// True while a grayscale sampling window is open (sensor temporarily
-// switched to PIXFORMAT_GRAYSCALE for the motion thumbnail). Direct
-// JPEG captures taken in this window would return a 96x96 grayscale frame:
-// photo/snapshot/record paths must wait or skip while this is true.
+// True while a sensor-reconfiguration sampling window is open. Since P8 the S3
+// sampler decodes the JPEG instead of switching the sensor, so this is always
+// false there (the P4 backend keeps its own path); the callers keep the guard
+// for boards/paths that still need it.
 // Safe to call from any task (loop + HTTP).
 bool cameraMotionSamplingActive();
 

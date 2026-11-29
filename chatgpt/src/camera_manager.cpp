@@ -1192,9 +1192,11 @@ void cameraLoop() {
     // H.264 without a viewer: the pump owns the sensor; the loop only keeps
     // motion sampling alive (it used to ride the shared pump pass).
     if (d.h264 && !s_streamActive) { cameraMotionTick(nowMs); return; }
-    // Streaming pauses the background work: motion sampling reconfigures the
-    // sensor, which tears the JPEG pipeline.
-    if (d.any && s_streamActive) return;
+    // Streaming pauses the background work — except motion sampling: since P8
+    // it decodes the JPEG the stream just published instead of reconfiguring the
+    // sensor, so it no longer tears the pipeline and runs with a viewer attached
+    // (the whole point of P8).
+    if (d.any && s_streamActive) { cameraMotionTick(nowMs); return; }
 
     // Background tasks below only run when the stream is inactive.
 

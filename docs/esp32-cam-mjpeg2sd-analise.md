@@ -415,6 +415,17 @@ modo volte a resolver. UI: slider 0–30 com `Auto (N)` e a mesma opção no sel
 
 ### P8 — Movimento a partir do JPEG, sem trocar pixformat · 1–2 dias · paridade funcional
 
+**Estado: implementado na fonte (2026-11-29, item T44-P8).** O S3 descodifica o
+JPEG que já está em memória (frame publicado com viewer, captura directa em idle)
+com `jpg2rgb565` à escala mais pequena que ainda cobre os 40×30 (1/8: 800×600 →
+100×75) e box-filter para o thumb — `camera_motion_jpeg.h`, puro e nativo. Sem
+reconfigurar o sensor: o detector deixou de ser pausado com um viewer ligado
+(`cameraLoop` já não regressa antes do tick de movimento). O caminho P4 (UYVY)
+fica como estava. Prova em HW (detecção a disparar com viewer ligado sem queda de
+fps) exige OTA. Nota do bench: o estímulo de config com viewer ligado ainda
+wedga o pipeline (CAM-96) — não é deste item, mas condiciona qualquer teste que
+mude a config a meio de um stream.
+
 - **Onde**: `camera_motion.cpp` (`captureGrayscaleThumb` no S3).
 - **Como**: descodificar o JPEG do stream em escala (o `esp_jpeg_image_scale` do
   IDF, ou o `esp_new_jpg` que eles usam como opção mais rápida) para o thumb,
