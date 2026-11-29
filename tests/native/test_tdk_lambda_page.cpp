@@ -211,6 +211,8 @@ TEST_CASE("TDK page: Program tab edits every value with steppers, never typing")
     CHECK(html.find("function _tdkStepper(") != std::string::npos);
     CHECK(html.find("function tdkProgSave(") != std::string::npos);
     CHECK(html.find("function tdkProgStatus(") != std::string::npos);
+    // Cancel in the arm dialog must NOT start the run.
+    CHECK(html.find("function(ok){if(ok)go();}") != std::string::npos);
     CHECK(html.find("/api/tdk-program-start") != std::string::npos);
     CHECK(html.find("/api/tdk-program-stop") != std::string::npos);
     CHECK(html.find("/api/tdk-program'") != std::string::npos);

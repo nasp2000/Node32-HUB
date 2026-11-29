@@ -1281,7 +1281,7 @@ function tdkProgRun(){
       }).catch(function(){tdkProgMsg(_tdkT('tdkProgNet','network error'),true);});
     });
   };
-  if(window.customConfirm){window.customConfirm(msg,go);}else{go();}
+  if(window.customConfirm){window.customConfirm(msg,function(ok){if(ok)go();});}else{if(window.confirm(msg))go();}
 }
 
 function tdkProgStop(){

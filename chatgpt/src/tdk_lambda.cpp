@@ -867,10 +867,16 @@ void progTick(uint32_t now) {
     // Energy + hard limits on every new measured sample.
     if (s_values.valid && s_values.lastUpdateMs != 0 &&
         s_values.lastUpdateMs != s_progRun.lastEnergyMs) {
-        const uint32_t dt = s_values.lastUpdateMs - s_progRun.lastEnergyMs;
-        s_progRun.energyWh = tdkProgEnergyAdd(s_progRun.energyWh, s_values.vMeas,
-                                              s_values.iMeas, dt);
-        s_progRun.lastEnergyMs = s_values.lastUpdateMs;
+        if (s_progRun.lastEnergyMs == 0) {
+            // First sample of the run: start the clock here, never integrate
+            // from a pre-run timestamp (that would invent up to 30 s of Wh).
+            s_progRun.lastEnergyMs = s_values.lastUpdateMs;
+        } else {
+            const uint32_t dt = s_values.lastUpdateMs - s_progRun.lastEnergyMs;
+            s_progRun.energyWh = tdkProgEnergyAdd(s_progRun.energyWh, s_values.vMeas,
+                                                  s_values.iMeas, dt);
+            s_progRun.lastEnergyMs = s_values.lastUpdateMs;
+        }
         char why[24];
         if (tdkProgLimitBreach(s_prog, s_values.vMeas, s_values.iMeas,
                                s_progRun.energyWh, why, sizeof(why))) {
