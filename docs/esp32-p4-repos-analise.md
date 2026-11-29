@@ -387,8 +387,9 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 ## 5. Propostas ordenadas por ganho/esforço
 
 Nada disto está implementado — **excepto P1–P10 (2026-11-29)**; P11 está
-**bloqueado por hardware** (plano no §5) e P12 está pendente. Ordem = ganho por
-unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
+**bloqueado por hardware** (plano no §5) e P12 está **parcial** (prefix-map feito;
+recovery e builds bit-idênticos bloqueados, ver §5). Ordem = ganho por unidade de
+esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -403,7 +404,7 @@ unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 | P9 | PIE/SIMD para kernels de visão | **Não aplicável agora** (sem kernel CPU-bound; ver §5) | — | — |
 | P10 | `/api/selftest` PASS/WARN/FAIL/SKIP nos packs P4 | **Implementado** (System → Summary + API) | M | Baixo |
 | P11 | Painel DSI/HDMI num pack P4 | **Bloqueado por hardware** (sem painel; plano §5) | L | Alto |
-| P12 | Tooling: recovery partition, build reprodutível | Updates mais seguros | M/L | Médio |
+| P12 | Tooling: recovery partition, build reprodutível | **Parcial**: prefix-map feito; recovery e bit-idêntico bloqueados | M/L | Médio |
 
 ### P1 — Timeout no PPA da visão (S) — implementado (2026-11-28)
 
@@ -739,9 +740,28 @@ segundo × µs/chamada medidos.
      `SCREEN_TYPE`/flag sem pack e painel: init e timings são do painel.
 
   Desbloqueia com: painel + carrier/board com DSI (ou HDMI) e um pack que o use.
-- **P12 (M/L)** — recovery partition (1–1,5 MB) que aplica um update interrompido,
-  como o `ota_1` do BMDS; e build reprodutível com `-ffile-prefix-map`. O nosso OTA
-  já é assinado; o recovery é o que falta para updates à prova de corte de energia.
+- **P12 (M/L) — parcial (2026-11-29)**. **Build reprodutível**: implementado o
+  `-ffile-prefix-map` (`scripts/reproducible_flags.py`, carregado em todas as
+  envs), que troca o prefixo da árvore de build por `/node32-hub` no debug info e
+  em `__FILE__`. Isto é um pré-requisito, não builds bit-idênticos: o firmware
+  ainda embute `__DATE__`/`__TIME__` (`FIRMWARE_BUILD_DATETIME`, mostrado na UI e
+  nos headers de ficheiro). Provar reprodutibilidade exige fixar
+  `SOURCE_DATE_EPOCH`, tratar esses carimbos e comparar dois builds em árvores
+  diferentes num job de CI próprio — fica **bloqueado nessa parte**, documentado.
+
+  **Recovery partition (1–1,5 MB) — bloqueada, não implementada.** O OTA actual já
+  é seguro contra um upload interrompido: é A/B (`app0`/`app1`), a imagem é
+  assinada/verificada e o `otadata` só muda no fim — um corte deixa a app antiga a
+  arrancar. O rollback do IDF está ligado
+  (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`) e a app marca-se válida no boot
+  (`otaMarkBootValid()`), cobrindo o caso "a nova app não arranca". Uma recovery
+  como a do BMDS é uma **terceira app** (1–1,5 MB) + política de boot (contador de
+  crashes/otadata), um firmware de recovery próprio e validação em hardware; muda
+  `partitions.csv` (não vai por OTA, obriga a flash completo) e rouba ~1,5 MB ao
+  LittleFS. Sem esse firmware e sem hardware seria espaço reservado morto — por
+  isso a tabela de partições não foi tocada. Desbloqueia com: decisão de produto
+  (recovery vs só rollback A/B), firmware de recovery, alteração de partições num
+  flash completo e teste de corte de energia.
 
 ## 6. Limites desta análise
 
