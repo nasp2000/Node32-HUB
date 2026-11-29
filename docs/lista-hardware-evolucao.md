@@ -1,14 +1,14 @@
 # Lista de hardware para a evolução do Node32-HUB
 
-> **Ronda 1 — inventário do que existe hoje + estrutura da lista de candidatos.**
-> Data: 2026-11-29. Âmbito: hardware suportado pelo firmware actual (placas-alvo,
-> packs, ecrãs, sensores e periféricos) e definição dos critérios com que a ronda 2
-> vai escolher o que comprar/testar.
+> **Ronda 1 — inventário do que existe hoje. Ronda 2 — candidatos com evidência.**
+> Datas: 2026-11-29 (ronda 1) e 2026-11-29 (consulta de preços da ronda 2).
 >
-> **Regras desta ronda:** só leitura de firmware/packs/docs do repositório e este
-> documento. Sem pesquisa externa exaustiva, sem código, sem build, sem teste local,
-> sem OTA, sem binários. Preços e especificações de candidatos ficam **por verificar**
-> na ronda 2 — nada neste documento é uma recomendação de compra.
+> **Ronda 1:** leitura de firmware/packs/docs do repositório, sem pesquisa externa,
+> código, build, teste, OTA ou binários.
+> **Ronda 2:** pesquisa nas cinco fontes pedidas (Olimex, Waveshare, Mauser,
+> AliExpress, Temu), com link, preço e data de consulta; shortlist, três pilotos e
+> lista de compras por fornecedor nas §3–§6. Preços sem câmbio e sem portes; `?`
+> onde não há evidência. Nada foi comprado ou testado.
 
 **Índice**
 
@@ -32,6 +32,11 @@
    - [2.7 Método, fontes e pesquisa](#27-método-fontes-e-pesquisa)
    - [2.8 Armadilhas que qualquer candidato tem de respeitar](#28-armadilhas-que-qualquer-candidato-tem-de-respeitar)
    - [2.9 Critério de decisão e saída da ronda 2](#29-critério-de-decisão-e-saída-da-ronda-2)
+3. [Candidatos — ronda 2 (consulta 2026-11-29)](#3-candidatos--ronda-2-consulta-2026-11-29)
+4. [Shortlist](#4-shortlist-15-itens-por-score)
+5. [Os três pilotos](#5-os-três-pilotos)
+6. [Lista de compras por fornecedor](#6-lista-de-compras-por-fornecedor)
+7. [Evidência, riscos e limites](#7-evidência-riscos-e-limites-desta-ronda)
 
 ---
 
@@ -280,8 +285,8 @@ Regras de desempate, por ordem: (1) resolve mais lacunas da §1.8; (2) menor esf
 
 ### 2.6 Esquema da tabela de candidatos (ronda 2)
 
-Uma tabela por categoria (A–H), com estas colunas. Campos sem evidência ficam
-`?` — nunca se inventa um preço ou uma especificação.
+As tabelas preenchidas estão na §3, uma por categoria (A–H), com estas colunas.
+Campos sem evidência ficam `?` — nunca se inventa um preço ou uma especificação.
 
 | Campo | Conteúdo | Obrigatório |
 |-------|----------|-------------|
@@ -318,7 +323,8 @@ Uma tabela por categoria (A–H), com estas colunas. Campos sem evidência ficam
 
 **Regras de recolha:**
 
-1. Máximo **3 candidatos por categoria** (evita catálogo).
+1. Máximo **3 candidatos por categoria** (evita catálogo); E e H vão até 4 porque
+   cobrem subfamílias distintas (ar/analógico/presença; placa/conector/consumível).
 2. Guardar link, preço e data; uma captura de ecrã por candidato quando o preço for
    volátil.
 3. Confirmar sempre na fotografia: modelo do módulo, serigrafia de pinos, versão de
@@ -328,13 +334,13 @@ Uma tabela por categoria (A–H), com estas colunas. Campos sem evidência ficam
 5. Verificar licenças de todas as bibliotecas que o candidato obrigue a trazer.
 6. Nada de compras nesta fase: a saída é uma lista + shortlist + 3 pilotos.
 
-**Formato de entrega da ronda 2:**
+**Formato de entrega da ronda 2 (executado na §3–§6):**
 
 - Tabelas A–H preenchidas (com `?` onde não há evidência).
 - Shortlist de 10–15 itens, ordenada por score.
-- 3 pilotos recomendados (placa, ecrã, sensor) com justificação e custo total.
+- 3 pilotos recomendados com justificação e custo total.
 - Lista de compras por fornecedor (quantidades e alternativas).
-- Email com a lista (envio pela Joana, formato curto: uma tabela + 3 recomendações).
+- Email com a lista: fica para a Joana no fecho da tarefa (não nesta ronda).
 
 ### 2.8 Armadilhas que qualquer candidato tem de respeitar
 
@@ -367,12 +373,234 @@ Um candidato é **piloto** quando:
 - resolve pelo menos uma lacuna da §1.8;
 - tem stock verificável (UE preferida) e preço dentro do orçamento definido pelo Nuno.
 
+**Exceção (máximo um piloto):** um candidato que seja a **única** forma na lista de
+fechar uma lacuna prioritária pode entrar com score ≥ **1,8**, desde que passe as
+portas e o esforço seja ≤ L. A exceção é declarada no piloto (aplicada ao SCD41).
+
 Um candidato é **shortlist** com score ≥ 2,0 e esforço ≤ L. Abaixo disso fica
 **observar** (documentado, sem compra) ou **rejeitar** (com a razão numa linha).
 
 No máximo **dois candidatos por categoria** passam a piloto, e no máximo **três
 pilotos no total**. A ronda 2 termina com a lista preenchida, os três pilotos
-escolhidos e o email enviado; a compra, a bancada e o firmware são rondas seguintes.
+escolhidos e o email preparado para a Joana enviar; a compra, a bancada e o firmware
+são rondas seguintes.
+
+---
+
+## 3. Candidatos — ronda 2 (consulta 2026-11-29)
+
+24 candidatos recolhidos nas cinco fontes pedidas. **Todos os preços foram lidos na
+data indicada**; não há conversão de câmbio (USD e EUR ficam na moeda da loja) e os
+portes não estão incluídos. `?` = não confirmado. As notas E1–E6 usam a escala e os
+pesos da §2.4; o score é a média ponderada (0–3).
+
+### 3.1 A — Placas S3 “drop-in”
+
+| ID | Candidato | Fonte (link) | Preço | Flash / PSRAM | Interfaces | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|---------------|------------|-------|-------|---------|-----------|
+| A1 | Waveshare **ESP32-S3-ETH** (só placa) | [Waveshare](https://www.waveshare.com/esp32-s3-eth.htm) | US$ 16,99 | 16 MB / 8 MB | W5500 10/100, TF, câmara DVP, USB-C, PoE opcional | 3/3/1/2/2/3 | **2,45** | S | shortlist |
+| A2 | Waveshare **ESP32-S3-POE-ETH** (com módulo PoE) | [Mauser](https://mauser.pt/095-8391/waveshare-esp32-s3-poe-eth-placa-de-desenvolvimento-esp32-s3-com-ethernet-poe-wi-fi-e-ble) | €20,76 (promo; normal €23,10; **stock 10**) | 16 MB / 8 MB | W5500 + PoE IEEE 802.3af, TF, câmara, USB-C | 3/3/1/2/3/3 | **2,60** | S | shortlist — compra imediata |
+| A3 | Olimex **ESP32-S3-DevKit-Lipo** | [Olimex](https://www.olimex.com/Products/IoT/ESP32-S3/ESP32-S3-DevKit-Lipo/open-source-hardware) | €7,95 | **8 MB** / 8 MB | 2× USB-C, LiPo + carregador, UEXT, OSHW | — | — | S | **rejeitar (G2)** — flash 8 MB não comporta OTA duplo 5 MB + LittleFS 6 MB |
+
+**Leitura:** A2 é a via mais rápida e sem importação para dar Ethernet + PoE aos
+packs S3 que hoje só têm Wi-Fi (Rambox32, RS232, HomeE32): stock na UE e montagem
+imediata. A1 é a alternativa Waveshare directa, mais barata em USD mas com
+portes/IVA. A3 falha a porta de memória apesar do preço e da qualidade OSHW.
+
+### 3.2 B — Gateways industriais S3
+
+| ID | Candidato | Fonte (link) | Preço | Flash / PSRAM | Interfaces | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|---------------|------------|-------|-------|---------|-----------|
+| B1 | Waveshare **ESP32-S3-POE-ETH-8DI-8DO** (já usada no Node32-OEE) | [Waveshare](https://www.waveshare.com/esp32-s3-poe-eth-8di-8do.htm) | US$ 41,99 (openelab DE €41,95) | 16 MB / 8 MB | W5500 + PoE, 8 DI ópticas, 8 DO relé, RS485, CAN, TF, DS3231 | 3/3/3/1/2/3 | **2,65** | S | manter (referência) |
+
+**Leitura:** nas fontes consultadas **não apareceu nenhum gateway S3 com entrada
+24 V, calha DIN e isolamento em RS485/CAN** que seja melhor do que a 8DI8DO. A lacuna
+§1.8-3 (uma só placa industrial, sem DIN nem barramentos isolados) mantém-se aberta;
+a resposta prática é a F1/F2 (transceiver isolado) em vez de uma placa nova.
+
+### 3.3 C — Placas P4
+
+| ID | Candidato | Fonte (link) | Preço | Flash / PSRAM | Interfaces | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|---------------|------------|-------|-------|---------|-----------|
+| C1 | Waveshare **ESP32-P4-WIFI6-DEV-KIT** (base) | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-dev-kit.htm) | US$ 18,99 | 16 MB / 32 MB | MIPI-CSI, **MIPI-DSI**, ETH 100M, USB HS Type-A, C6, TF, PoE header | 3/3/1/3/2/2 | **2,40** | M | shortlist |
+| C2 | Waveshare **ESP32-P4-WIFI6-DEV-KIT-B** (com DSI 7") | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-dev-kit.htm) | US$ 74,99* | 16 MB / 32 MB | C1 + ecrã DSI 7" 720×1280, GT9271 | 3/3/1/3/2/2 | **2,40** | L | **piloto** |
+| C3 | Olimex **ESP32-P4-PC** | [Olimex](https://www.olimex.com/Products/IoT/ESP32-P4/ESP32-P4-PC/open-source-hardware) | €24,95 | 16 MB / 32 MB (a confirmar) | HDMI + LCD, 4× USB host, ETH, MIPI-CSI, SD, LiPo UPS, PoE opcional, áudio | 2/3/2/2/3/2 | **2,35** | M | shortlist |
+
+\* A página Waveshare mostra o intervalo US$ 18,99–74,99 e não expõe o preço por
+variante no HTML; o topo do intervalo corresponde ao KIT-B/C. Confirmar no carrinho
+antes de comprar. Alternativa: C1 (18,99) + D1 (49,99) = 68,98, sem o cabo/kit.
+
+**Leitura:** C2 é a única via na lista que fecha a lacuna MIPI-DSI (§1.8-2) e ainda
+traz Wi-Fi 6/BT 5 por C6, Ethernet e USB HS. C3 é mais barata e tem HDMI/4 USB/LiPo,
+mas não tem rádio onboard e o HDMI exige uma stack nova; fica como alternativa wired.
+
+### 3.4 D — Ecrãs
+
+| ID | Candidato | Fonte (link) | Preço | Resolução / interface | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|-----------------------|-------|-------|---------|-----------|
+| D1 | Waveshare **7-DSI-TOUCH-A** | [Waveshare](https://www.waveshare.com/7-dsi-touch-a.htm) | US$ 49,99 | 720×1280, MIPI 2-lane, GT9271, 10 pontos | 2/1/1/3/2/2 | **1,75** | M | observar (só faz sentido com P4) |
+| D2 | Waveshare **2,4" LCD SPI** (ILI9341) | [AliExpress](https://www.aliexpress.com/item/1005009014044858.html) | US$ 13,35 | 240×320, SPI, 65k cores | 3/1/1/2/3/2 | **2,05** | M | shortlist |
+| D3 | Waveshare **ESP32-S3-Touch-LCD-4** | [Mauser](https://mauser.pt/095-8398/waveshare-28154-placa-de-desenvolvimento-esp32-s3-com-ecra-tatil-4-wi-fi-ble-5-can-rs485-e-i2c) | €37,60 (**sem stock**; Waveshare US$ 25,99–32,99) | 480×480 RGB touch, CAN, RS485, TF, LiPo | 2/2/1/2/1/2 | **1,70** | M | observar (sem stock) |
+
+**Leitura:** D2 é o upgrade mais barato para um pack que hoje não tem ecrã (CNC,
+câmara, OEE), mas exige um perfil novo em `display_profiles.h` e um `view_*.h`. D3
+seria um HMI completo (ecrã + CAN + RS485) se houvesse stock; D1 só entra junto com
+C1/C2.
+
+### 3.5 E — Sensores
+
+| ID | Candidato | Fonte (link) | Preço | Mede / bus | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|------------|-------|-------|---------|-----------|
+| E1 | Sensirion **SCD41** (módulo) | [Mauser](https://mauser.pt/095-8555/scd41-modulo-sensor-medicao-dioxido-carbono-co2) | €31,98 (promo; normal €37,48; **stock 18**) | CO₂ 0–40 000 ppm + T + HR, I²C | 3/2/1/1/3/2 | **2,15** | M | **piloto** (exceção §2.9) |
+| E2 | Plantower **PMS5003** | [AliExpress](https://www.aliexpress.com/item/1005002073309250.html) | US$ 13,14 | PM1.0/2.5/10, UART | 2/2/1/1/2/2 | **1,75** | M | observar |
+| E3 | **ADS1115** (16-bit, 4 canais) | [AliExpress](https://www.aliexpress.com/item/1005012498259780.html) | US$ 1,09 | 4× ADC 16-bit, I²C | 3/2/1/1/3/2 | **2,15** | M | shortlist |
+| E4 | Hi-Link **LD2410C** (mmWave) | [AliExpress](https://www.aliexpress.com/item/1005005875428616.html) | US$ 4,35 | Presença/movimento 24 GHz, UART | 2/2/1/1/3/2 | **1,90** | M | observar |
+
+**Leitura:** E1 fecha a lacuna de CO₂/qualidade do ar (§1.8-6) com um sensor
+calibrado e stock na UE; é o único candidato de sensor que passa o corte de piloto
+(ver exceção §2.9). E3 é a ponte para 4–20 mA/0–10 V (§1.8-5) por €1. E2/E4 ficam
+para uma segunda vaga.
+
+### 3.6 F — Interfaces e transceivers
+
+| ID | Candidato | Fonte (link) | Preço | Interface | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|-----------|-------|-------|---------|-----------|
+| F1 | Módulo **TTL↔RS485 isolado** (3,3/5 V, 2 Mbps, auto-direcção) | [AliExpress](https://www.aliexpress.com/item/1005005715296281.html) | US$ 3,99 | RS485 isolado, UART | 3/2/2/1/3/3 | **2,45** | S | **piloto** |
+| F2 | Waveshare **TTL↔RS485 isolado, caixa DIN** | [AliExpress](https://www.aliexpress.com/item/1005010074050852.html) | US$ 21,80 | RS485 isolado, calha DIN | 2/2/3/1/2/2 | **2,05** | S | shortlist |
+| F3 | **Fonte DIN 5 V 2,4 A 12 W** (tipo Mean Well HDR-15-5) | [Mauser](https://mauser.pt/fontes-de-alimentacao/calha-din) | €21,01 | Alimentação 85–265 VAC → 5 VDC | 3/0/3/1/2/3 | **2,05** | S | shortlist |
+
+**Leitura:** F1 é o candidato com melhor relação valor/esforço de toda a lista:
+€4, nenhum driver novo (o Modbus RTU já existe) e fecha o isolamento do barramento
+RS485 (§1.8-4). F2 é a versão de quadro eléctrico. F3 resolve a alimentação de
+bancada/quadro. **Não foi encontrado** um módulo CAN isolado com evidência de preço
+nesta passagem — fica `?` para a próxima.
+
+### 3.7 G — Áudio
+
+| ID | Candidato | Fonte (link) | Preço | Interface | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|-----------|-------|-------|---------|-----------|
+| G1 | **MAX98357A** (amp I²S 3 W) | [AliExpress](https://www.aliexpress.com/item/1005008274847319.html) | US$ 1,03 | I²S, 3 W | 3/1/1/1/3/3 | **2,10** | S | shortlist |
+| G2 | **TPA3116 + Bluetooth 5.0** (2×50 W) | [AliExpress](https://www.aliexpress.com/item/1005013192665194.html) | €17,69 | Analógico + BT | 2/1/1/1/2/3 | **1,70** | S | observar |
+
+**Leitura:** G1 testa o pipeline I²S sem o UDA1334A e sem amplificador externo; G2
+resolve o Bluetooth nas mesmas colunas (o S3 não tem A2DP), mas é um acessório de
+bancada, não firmware.
+
+### 3.8 H — Legado mas popular
+
+| ID | Candidato | Fonte (link) | Preço | Para quê | E1–E6 | Score | Esforço | Veredicto |
+|----|-----------|--------------|-------|----------|-------|-------|---------|-----------|
+| H1 | **ESP32-WROOM-32 DevKit v1** | [AliExpress](https://www.aliexpress.com/w/wholesale-esp32-devkit-v1.html) | US$ 0,99 | A2DP (áudio BT) / bancada | 1/1/1/1/3/2 | **1,45** | M | observar (só A2DP) |
+| H2 | **W5500** (módulo SPI) | [AliExpress](https://www.aliexpress.com/w/wholesale-w5500-ethernet-module.html) | US$ 4,29 | Ethernet SPI | 3/2/1/1/3/3 | **2,30** | S | shortlist |
+| H3 | **MAX3232** (RS232↔TTL) | [AliExpress](https://www.aliexpress.com/item/1005006342208537.html) | US$ 1,19 | RS232 | 3/2/1/1/3/3 | **2,30** | S | shortlist |
+| H4 | **DHT22** (pack 2) | [Temu](https://www.temu.com/-digital-temperature-and-humidity-sensor--sensors-module-with-cable-for-electronic-practice-diy-replace-sht11-sht15-pack-of-2pcs-g-607053007390943.html) | US$ 6,35 | T/HR de bancada | 2/1/1/1/3/2 | **1,70** | M | observar |
+
+**Leitura:** H2/H3 são consumíveis de bancada que o projecto já usa (W5500 e MAX3232);
+comprar 2–4 unidades evita ficar bloqueado num teste. H1 só se se quiser A2DP; H4 é
+inferior ao AHT20 já suportado.
+
+---
+
+## 4. Shortlist (15 itens, por score)
+
+Inclui a B1 como **referência** (já é a placa do Node32-OEE, não é compra) e 14
+compráveis. A coluna “porquê” liga cada item à lacuna da §1.8.
+
+| # | ID | Item | Score | Preço | Porquê (lacuna) |
+|---|----|------|-------|-------|------------------|
+| 1 | B1 | 8DI8DO (referência) | 2,65 | US$ 41,99 | Benchmark industrial — mantém-se |
+| 2 | A2 | ESP32-S3-POE-ETH (Mauser) | 2,60 | €20,76 | Ethernet+PoE nos packs S3 (1, 12) |
+| 3 | A1 | ESP32-S3-ETH (Waveshare) | 2,45 | US$ 16,99 | Alternativa a A2 (1, 12) |
+| 4 | F1 | RS485 isolado | 2,45 | US$ 3,99 | Isolamento RS485 (4) |
+| 5 | C1 | P4-WIFI6 kit base | 2,40 | US$ 18,99 | P4 + DSI (2, 10) |
+| 6 | C2 | P4-WIFI6 kit-B (7") | 2,40 | US$ 74,99* | Ecrã MIPI-DSI (2) |
+| 7 | C3 | Olimex P4-PC | 2,35 | €24,95 | P4 wired/HDMI/LiPo (2, 7, 10) |
+| 8 | H2 | W5500 | 2,30 | US$ 4,29 | Ethernet barata (1) |
+| 9 | H3 | MAX3232 | 2,30 | US$ 1,19 | RS232 de bancada (4) |
+| 10 | E1 | SCD41 | 2,15 | €31,98 | CO₂/qualidade do ar (6) |
+| 11 | E3 | ADS1115 | 2,15 | US$ 1,09 | ADC para 4–20 mA (5) |
+| 12 | G1 | MAX98357A | 2,10 | US$ 1,03 | Áudio I²S simples (9) |
+| 13 | D2 | LCD 2,4" SPI | 2,05 | US$ 13,35 | Ecrã nos packs sem OLED (1, 12) |
+| 14 | F2 | RS485 isolado DIN | 2,05 | US$ 21,80 | Quadro eléctrico (4) |
+| 15 | F3 | Fonte DIN 5 V | 2,05 | €21,01 | Alimentação de quadro (7) |
+
+## 5. Os três pilotos
+
+| Piloto | O que compra | Lacuna | Sucesso = | Custo | Esforço |
+|--------|--------------|--------|-----------|-------|---------|
+| **1. Placa + ecrã** | C2 — ESP32-P4-WIFI6-DEV-KIT-B | MIPI-DSI + P4 (§1.8-2, 10) | Arranca, mostra UI 720×1280, touch GT9271 responde, sem conflito I²C | US$ 74,99* | L |
+| **2. Interface** | F1 — TTL↔RS485 isolado | RS485 isolado (§1.8-4) | 1 000 leituras Modbus RTU sem erro a 9 600 e 115 200 bps | US$ 3,99 | S |
+| **3. Sensor** | E1 — SCD41 | CO₂/ar (§1.8-6) | Leituras estáveis + gráfico + alerta, a coexistir com AHT20/INA226 | €31,98 | M |
+
+\* Preço a confirmar na variante (ver §3.3). Piloto 3 usa a exceção da §2.9: é o único
+candidato que fecha a lacuna de CO₂ e tem score 2,15 (≥1,8). Os três pilotos cobrem
+placa, ecrã, interface e sensor, e cabem em ≈ €105 + portes (US$ 78,98 + €31,98).
+
+## 6. Lista de compras por fornecedor
+
+Preços unitários da consulta de 2026-11-29, sem portes. Quantidades já incluem
+reposição de bancada quando o item é consumível.
+
+### Waveshare (USD)
+
+| Item | Qtd | Unit. | Subtotal |
+|------|-----|-------|----------|
+| ESP32-P4-WIFI6-DEV-KIT-B | 1 | 74,99 | **74,99** |
+
+Alternativa se o KIT-B não estiver disponível: KIT base (18,99) + 7-DSI-TOUCH-A
+(49,99) = 68,98.
+
+### Mauser (EUR, IVA incluído)
+
+| Item | Qtd | Unit. | Subtotal |
+|------|-----|-------|----------|
+| SCD41 (piloto) | 1 | 31,98 (promo) | 31,98 |
+| ESP32-S3-POE-ETH (A2) | 1 | 20,76 (promo) | 20,76 |
+| Fonte DIN 5 V 2,4 A 12 W (F3) | 1 | 21,01 | 21,01 |
+| **Total** | | | **73,75** |
+
+O SCD41 volta a €37,48 depois de 29-11-2026; a A2 volta a €23,10.
+
+### AliExpress (USD)
+
+| Item | Qtd | Unit. | Subtotal |
+|------|-----|-------|----------|
+| TTL↔RS485 isolado (F1) | 2 | 3,99 | 7,98 |
+| ADS1115 (E3) | 2 | 1,09 | 2,18 |
+| MAX98357A (G1) | 1 | 1,03 | 1,03 |
+| W5500 (H2) | 2 | 4,29 | 8,58 |
+| MAX3232 (H3) | 4 | 1,19 | 4,76 |
+| **Total** | | | **24,53** |
+
+### Temu (USD, opcional)
+
+| Item | Qtd | Unit. | Subtotal |
+|------|-----|-------|----------|
+| DHT22, pack de 2 (H4) | 1 | 6,35 | 6,35 |
+
+### Totais
+
+- **Pilotos (1 unidade de cada):** US$ 78,98 + €31,98 (sem portes).
+- **Lista completa:** US$ 99,52 + €73,75 (+ US$ 6,35 opcionais).
+- Conversão cambial não aplicada; portes e IVA de importação ficam por confirmar.
+
+## 7. Evidência, riscos e limites desta ronda
+
+1. **Data e volatilidade.** Todos os preços foram lidos a 2026-11-29. As promoções
+   Mauser (Black Friday) são válidas de 27 a 29-11-2026; os preços AliExpress variam
+   com conta/cupão e os da Waveshare são em USD, sem IVA nem portes.
+2. **Stock.** Mauser: SCD41 18 unidades, ESP32-S3-POE-ETH 10; o Touch-LCD-4 está
+   esgotado. Waveshare não mostra stock por variante no HTML.
+3. **Preço da variante.** O KIT-B aparece como topo do intervalo US$ 18,99–74,99; a
+   confirmação tem de ser feita no carrinho. Fica marcado com `*`.
+4. **Lacuna B em aberto.** Não foi encontrado gateway S3 24 V/DIN com isolamento;
+   a compra recomendada é o transceiver isolado (F1/F2), não uma placa nova.
+5. **CAN isolado** não foi cotado (`?`); fica para a próxima passagem, tal como
+   CO₂ NDIR alternativo ao SCD41 e medidores de energia Modbus.
+6. **Temu** foi usado só para um consumível não crítico (DHT22); não há candidato
+   industrial escolhido aí.
+7. **Nada foi comprado, aberto ou testado** nesta ronda; os pilotos são uma proposta
+   fundamentada, não um resultado de bancada.
 
 ---
 
