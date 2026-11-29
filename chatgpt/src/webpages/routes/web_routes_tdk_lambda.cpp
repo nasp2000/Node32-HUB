@@ -26,6 +26,10 @@ void registerTdkLambdaRoutes(AsyncWebServer& server, const WebRouteContext& cont
     registerApiRoute("POST", "/api/tdk-lambda-csv-flush",  handleTdkLambdaCsvFlushPost);
     registerApiRoute("POST", "/api/tdk-lambda-selftest",   handleTdkLambdaSelfTestPost);
     registerApiRoute("POST", "/api/tdk-lambda-rs232-defaults", handleTdkLambdaRs232DefaultsPost);
+    registerApiRoute("GET",  "/api/tdk-program",           handleTdkProgramGet);
+    registerApiRoute("POST", "/api/tdk-program",           handleTdkProgramPost);
+    registerApiRoute("POST", "/api/tdk-program-start",     handleTdkProgramStartPost);
+    registerApiRoute("POST", "/api/tdk-program-stop",      handleTdkProgramStopPost);
 
 #if ENABLE_TDK_LAMBDA == 1
     registerPageGet("/tdk-lambda", [&context](AsyncWebServerRequest* request) {

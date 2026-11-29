@@ -1434,6 +1434,18 @@ public:
         return true;
     }
 
+    // Program sequencer: the page's program is stored as one JSON blob inside
+    // tdklambda.json (small, validated by tdkLambdaProgramSetJson before save).
+    String getTdkLambdaProgramJson() { return _tdkStr("program_json", ""); }
+    bool setTdkLambdaProgramJson(const String& json) {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) {
+            config["tdklambda"].to<JsonObject>();
+        }
+        config["tdklambda"]["program_json"] = json;
+        markDirtyAndScheduleSave();
+        return true;
+    }
+
     bool setTdkLambda(bool poll, int pollSec, bool csv, const String& csvFormat = String("sensor")) {
         if (pollSec < 60) pollSec = 60;   // 1 min floor, same as the getter
         if (pollSec > 3600) pollSec = 3600;

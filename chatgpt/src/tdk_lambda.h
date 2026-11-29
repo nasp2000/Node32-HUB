@@ -13,6 +13,7 @@
 #include <Arduino.h>
 #include "feature_flags.h"
 #include "tdk_lambda_scpi.h"   // pure parsers/helpers (dependency-free)
+#include "tdk_program.h"       // program model + maths (pure, native-tested)
 
 #if ENABLE_TDK_LAMBDA == 1
 
@@ -111,6 +112,22 @@ struct TdkStatus {
     uint8_t  selfTestFail;
     char     selfTestVerdict[12];  // "" | "ok" | "partial" | "no reply"
     char     selfTestDetail[96];   // "IDN? ok · REV? ok · ..."
+    // Program sequencer (Program tab). The run state is RAM only: a reboot
+    // never resumes a program.
+    char     progState[10];       // idle | running | done | aborted
+    char     progName[TDK_PROG_NAME_LEN];
+    uint8_t  progStep;            // 1-based, 0 when idle
+    uint8_t  progSteps;
+    uint8_t  progRepeat;          // 1-based
+    uint8_t  progRepeats;
+    uint32_t progStepMs;
+    uint32_t progRunMs;
+    uint32_t progRunAgeMs;        // 0 = no run yet (chart overlay anchor)
+    float    progTargetV;
+    float    progTargetI;
+    float    progEnergyWh;
+    uint32_t progTotalMs;         // estimated duration of the saved program
+    char     progReason[40];      // abort reason / completion note
 };
 
 void tdkLambdaBegin();
@@ -154,5 +171,19 @@ void tdkLambdaSetLimits(float vMin, float vMax, float iMax, bool enabled);
 void tdkLambdaApplyProfile(const char* mode, const char* vCmd, const char* iCmd,
                            const char* stateCmd, const char* map,
                            float scaleV, float scaleI, float offV, float offI);
+// ── program sequencer ─────────────────────────────────────────────────────
+// JSON in/out live here so the model has one owner (the page only edits it).
+// Set validates against the unit rating and limits, persists to tdklambda.json
+// and replaces the saved program; a running program is refused.
+bool   tdkLambdaProgramSetJson(const String& json, char* err, size_t errLen);
+String tdkLambdaProgramGetJson();
+// Start refuses with a human message when: module off, listen mode, allow-write
+// off, line test running, a run already active, invalid program or no link.
+bool   tdkLambdaProgramStart(char* err, size_t errLen);
+// Stop is safe at any time: aborts, sends OUT 0 when the program says so.
+void   tdkLambdaProgramStop(const char* reason);
+bool   tdkLambdaProgramRunning();
+// Remove the saved program (refused while a run is active).
+void   tdkLambdaProgramClear();
 
 #endif // ENABLE_TDK_LAMBDA == 1

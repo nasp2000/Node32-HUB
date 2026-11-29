@@ -54,6 +54,10 @@ Endpoints (todos registados uma vez, servidos nas duas interfaces):
 | POST | `/api/tdk-lambda-clear` | limpa o log |
 | POST | `/api/tdk-lambda-config` | `poll=0|1&poll_s=60..3600&csv_every=1..60&csv=0|1&format=sensor|table` |
 | POST | `/api/tdk-lambda-csv-flush` | força a gravação das linhas em buffer (LittleFS) |
+| GET | `/api/tdk-program` | `{success,exists,program}` — programa guardado (JSON canónico) ou `program:null` |
+| POST | `/api/tdk-program` | corpo `{"program":{…}}` (ou o objecto só): valida contra a gama da fonte e os limites, grava em `tdklambda.json` (`program_json`) e substitui o programa em RAM. `400` com a razão exacta; recusa com um programa a correr |
+| POST | `/api/tdk-program-start` | arranca o programa guardado; `409` com a razão (módulo desligado, modo escuta, escrita desligada, teste de linha, linha ocupada, sem programa, link nunca respondeu) |
+| POST | `/api/tdk-program-stop` | aborta já; envia `OUT 0` quando o programa tem "desligar no fim" |
 
 ---
 
@@ -65,15 +69,25 @@ div.page.tdk-lambda > div.wrap          ← the asset opens its own page/wrap
 ├ div.actions.nav-inicio > a.btn[href='/'] "Home"
 ├ h1 "⚡ TDK-Lambda / Genesys" + p.tdk-note (ligações) + p.tdk-note "Hover any control…"
 ├ div#tdkTabBar .tdk-tab-bar            ← botões criados por JS a partir de TDK_TABS
-│   Live | Console | CSV | Setup | Commands   (último separador activo fica em localStorage)
+│   Live | Program | Console | CSV | Setup | Commands   (último separador activo fica em localStorage)
 ├ div.tdk-panel[data-tab=live] data-tab-default
 │   ├ div.section-box 1) Status   #tdkStatus badges + #tdkIdn/#tdkRev/#tdkSn + [Identify]
 │   ├ div.section-box 2) Live     .tdk-grid com 8 .tdk-val (#vMeas #vSet #iMeas #iSet #tdkMode #tdkOut #tdkOvp #tdkLast)
 │   └ div.section-box 3) Trend    #tdkWin + canvas#tdkChart + limites (#tdkLimOn #tdkLimVMin/Max/IMax #tdkAlert)
+├ div.tdk-panel[data-tab=program]
+│   └ div.section-box 4) Program
+│       ├ topo: #pgTpl (modelos) · #pgName · #pgTick · #pgRepeat (stepper) · #pgOutOff
+│       ├ tabela #pgBody: # / V / A / Rampa / Patamar / Até / Limiar / Durante / acções
+│       │  (setas de passo por coluna: #pgStepV #pgStepI #pgStepT; cada valor é um stepper −/+ readonly)
+│       ├ [➕ Adicionar passo] + #pgDur (duração mínima/total)
+│       ├ limites: #pgLimV #pgLimI #pgLimP #pgLimW (steppers)
+│       ├ [💾 Guardar programa] [▶ Armar e correr] [■ PARAR] + #pgMsg
+│       ├ estado: #pgState #pgStepInfo #pgTime #pgTargets #pgEnergy + barra #pgBar
+│       └ linha temporal #pgTimeline (um bloco por passo; o actual destacado)
 ├ div.tdk-panel[data-tab=console]
-│   └ div.section-box 4) Console  #tdkListen #tdkAllowW #tdkGuardMsg + #tdkCmd + botões + pre#tdkLog
+│   └ div.section-box 5) Console  #tdkListen #tdkAllowW #tdkGuardMsg + #tdkCmd + botões + pre#tdkLog
 ├ div.tdk-panel[data-tab=csv]
-│   └ div.section-box 5) CSV log
+│   └ div.section-box 6) CSV log
 │       ├ .tdk-grid 4 tiles   #csvBackend (SD/LittleFS) · #csvPath · #csvRows · #csvFormat
 │       ├ #tdkCsvAuto         (auto/manual + map em uso)
 │       ├ linha de controlo   #tdkPoll #tdkPollSec #tdkCsvEvery #tdkCsvOn #tdkFmt [Flush now] [Download CSV]
@@ -81,16 +95,16 @@ div.page.tdk-lambda > div.wrap          ← the asset opens its own page/wrap
 │       └ h4.tdk-subtitle "Last polls" + tabela #tdkPrevBody — as últimas **8** leituras
 │         (hora, V, A) do mesmo buffer do gráfico; nenhum endpoint novo
 ├ div.tdk-panel[data-tab=profile]
-│   └ div.section-box 6) Supply profile  presets + campos + #tdkInject #tdkAuto + [Save profile] [Save the detected]
+│   └ div.section-box 7) Supply profile  presets + campos + #tdkInject #tdkAuto + [Save profile] [Save the detected]
 └ div.tdk-panel[data-tab=commands]
-    └ div.section-box 7) Commands
+    └ div.section-box 8) Commands
         ├ #tdkSearch (filtro) + linha de envio: #tdkCatSel (menu pendente com o catálogo),
         │  [Send] #tdkCatSendBtn, [Load] e #tdkCatSendMsg
         ├ #tdkCatSentLine  "TX> <comando>"  — o que saiu (actualiza no Send e no poll do log)
         ├ #tdkCatReplyLine "RX  <resposta>" — a última resposta da fonte, ao lado do comando
         └ .tdk-tbl 6 colunas (#tdkCat; **a linha inteira** carrega o comando → Console)
 
-**Separadores** (mesma organização de `/access`): o conteúdo é dividido em cinco painéis
+**Separadores** (mesma organização de `/access`): o conteúdo é dividido em seis painéis
 `.tdk-panel[data-tab]`; `tdkInitTabs()` cria os botões, activa o painel por omissão
 (`data-tab-default`) ou o último usado (`localStorage.tdk_tab`) e `tdkShowTab(key)` permite saltar
 de fora (usado pela **linha** do catálogo, que carrega o comando e passa ao Console).
@@ -171,6 +185,15 @@ primeiro parágrafo de cada secção tem `title=…` com o texto em inglês e `d
 | Gama da fonte | `tdkRateV` `tdkRateI` | tensão/corrente nominais (600 / 1,3 por omissão). Só servem para a auto-detecção validar a resposta — nunca limitam a leitura |
 | Auto-detecção | `tdkAuto` | liga/desliga; **só corrige em runtime, nunca grava** o perfil |
 | ➕ Gravar o detetado | botão | copia o mapa/escalas em uso para o perfil gravado (passa a manual fixo) |
+| Programa: nome | `pgName` | único campo escrito; máx. 23 caracteres (o resto é sempre por setas) |
+| Programa: modelo | `pgTpl` | carrega um dos 4 modelos (rampa, CC-CV, burn-in, ciclo) para o editor — não grava |
+| Programa: passo das setas V/A/tempo | `pgStepV` `pgStepI` `pgStepT` | 0,1/1/10 V · 0,01/0,1/1 A · 1/5/30/60 s: o incremento aplicado pelos botões −/+ |
+| Programa: passos | `pgv<i>` `pgi<i>` `pgr<i>` `pgh<i>` `pgu<i>` `pgs<i>` | V, A, rampa, patamar, limiar e janela da condição — todos `readonly` com botões −/+; limites do servidor iguais aos da UI (V≤Vmax, A≤Imax, rampa≤3600 s, patamar≤86400 s, janela≤3600 s) |
+| Programa: condição | `pgun<i>` | `none` · `I below` · `V above` · `V below` · `I above`; limiar e janela ficam desactivados em `none` |
+| Programa: repetir | `pgRepeat` | 1…20 (stepper) |
+| Programa: cadência | `pgTick` | 1/2/5/10 s entre leituras durante o run (o poll normal fica suspenso) |
+| Programa: limites | `pgLimV` `pgLimI` `pgLimP` `pgLimW` | V/A/W/Wh rígidos; validados contra a gama da fonte no cliente **e** no servidor |
+| Programa: saída no fim | `pgOutOff` | ligado = `OUT 0` no fim e em qualquer aborto |
 
 ## 5. Buttons
 
@@ -189,6 +212,11 @@ primeiro parágrafo de cada secção tem `title=…` com o texto em inglês e `d
 | ➕ Gravar o detetado | lê `mapUsed/scaleVUsed/scaleIUsed` do status e grava como perfil |
 | Presets do perfil | `GENH600-1.3` (dvc + mapa 0..5), `MV?+MC?` (split), `DVC? em mV/mA` (escala 0,001) — preenchem e gravam |
 | 💾 Gravar perfil | `POST /api/tdk-lambda-config` só com os campos do perfil |
+| ➕ Adicionar passo | acrescenta um passo (máx. 12) com os valores do último |
+| ↑ ↓ ⧉ ✕ (por passo) | subir, descer, duplicar, remover — só no editor, não grava |
+| 💾 Guardar programa | valida (cliente + servidor) e grava `program_json`; `400` mostra a razão em `#pgMsg` |
+| ▶ Armar e correr | `customConfirm` com nome, repetições, duração, limites e estado da saída; OK → grava e `POST /api/tdk-program-start`. `409` mostra a razão |
+| ■ PARAR | `POST /api/tdk-program-stop` (sem confirmação: parar é sempre seguro); fica activo enquanto `state=running` |
 
 ---
 
@@ -198,17 +226,80 @@ primeiro parágrafo de cada secção tem `title=…` com o texto em inglês e `d
   durante o teste de linha corre também a cada **0,8 s** (até 40 leituras) só para acompanhar o veredicto.
   `values.valid=false` mostra `--` (nunca 0, para não parecer leitura real).
 - `tdkLog()` a cada **3 s**: `GET /api/tdk-lambda-log` → `pre#tdkLog` (auto-scroll).
+- **Programa**: `tdkProgInit()` lê a gama (`rate_v/rate_i`) e `/api/tdk-program`; sem programa
+  guardado carrega o modelo "Ramp test" (não gravado). `tdkProgStatus(status.program)` corre no
+  mesmo poll de 5 s: estado, passo/repetição, tempo, alvo, energia e barra. O gráfico Ao vivo
+  sobrepõe os **alvos programados a tracejado** (V e I) usando `runAgeMs` do status e a idade de
+  cada amostra; após um passo com condição a linha tracejada pode desviar (duração real maior) —
+  as linhas do alvo actual no cartão de estado ficam sempre exactas. `_tdkProgTargetAt()` usa a
+  duração mínima de cada passo.
 - `tdkLoadCfg()` no arranque: preenche os três controlos de CSV/polling.
 - `tdkLoadCatalog()` no arranque: catálogo uma vez; `tdkRenderCatalog()` filtra no cliente.
 - Sem arrow functions; `d.success`; `fetch` com `cache:'no-store'`.
 
 ---
 
+
+## 6b. Programa (V/I × tempo)
+
+Um programa é uma lista de **passos** + **limites rígidos**. Cada passo tem V e A alvo, uma
+**rampa** linear (a partir dos setpoints do passo anterior), um **patamar mínimo** e,
+opcionalmente, uma **condição de fim** (I abaixo, V acima, V abaixo, I acima) que tem de se manter
+durante N segundos — é isto que permite um CC-CV honesto em vez de "esperar 2 h".
+
+```json
+{"name":"Carga CC-CV","tick_ms":2000,"repeat":1,"out_off_end":true,
+ "limits":{"vmax":15,"imax":1,"pmax":15,"whmax":20},
+ "steps":[{"v":0,"i":0.5,"ramp":5,"hold":5,"until":0,"until_val":0,"stable":0},
+          {"v":13.8,"i":0.5,"ramp":30,"hold":0,"until":1,"until_val":0.05,"stable":20},
+          {"v":13.8,"i":0.05,"ramp":10,"hold":30,"until":0,"until_val":0,"stable":0}]}
+```
+
+**UI sem valores escritos**: todos os números são `readonly` e mudam só pelos botões −/+ (o
+incremento vem dos selectores `pgStepV`/`pgStepI`/`pgStepT`), com mínimo/máximo por campo; o nome
+é o único campo de texto. O servidor **revalida tudo** (`tdk_program.h`): passos 1…12, V≤Vmax≤gama,
+A≤Imax≤gama, P≤V×I, rampa≤3600 s, patamar≤86400 s, janela≤3600 s, repetição 1…20, tick 1…10 s.
+
+**Execução (firmware, nunca no browser)**:
+
+- `progTick()` corre em `tdkLambdaUpdate()`; enquanto o programa está activo o **poll de telemetria
+  fica suspenso** (o programa lê à sua cadência `tick_ms`, 1…10 s) e as linhas de CSV continuam a
+  sair dessas leituras.
+- Ordem por ciclo: `OUT 1` → `PV <v>` (se o alvo mudou ≥0,1 V) → `PC <i>` (se mudou ≥0,01 A) →
+  leitura (`DVC?` em perfil `dvc`; `MV?`/`MC?` alternados em `split`). Um comando de cada vez, com
+  ≥350 ms entre eles e o slot `s_pending` livre; respeita o pipeline RS232 (baud, pacing, XON/XOFF).
+- Rampa linear de V e I a partir dos setpoints anteriores; o passo termina em
+  `rampa + patamar` e, com condição, só depois de a condição se manter `stable_s`.
+- **Energia** integra V×I de cada leitura nova (dt limitado a 30 s para um loop parado não inventar
+  Wh); **P** e **Wh** abortam o run ao passar os limites.
+- **Confirmação de setpoint** (perfil `dvc`): se 4 leituras seguidas não mostrarem `vSet/iSet`
+  perto do que foi escrito (2 % + 0,5 V / 5 % + 0,02 A), aborta "setpoint ignored" — a fonte não
+  está a seguir (ex.: não está em Remote).
+- **Abortos**: limite V/I/P/Wh, duas leituras sem resposta (>2 s cada, linha tomada por um PLC),
+  escrita desligada a meio, modo escuta, módulo desligado, STOP do utilizador. Em todos envia
+  `OUT 0` quando `out_off_end` está ligado; o motivo fica em `status.program.reason` e no monitor.
+- **Nunca retoma após reboot**: o estado do run é RAM; só o programa guardado persiste.
+- Fim normal: `state=done`, resumo no monitor (`done: x Wh, y s`). Repetição: recomeça no passo 1
+  com os setpoints do último passo como origem da rampa.
+- O cartão de estado mostra passo/repetição, tempo, alvo actual, energia e barra; a linha temporal
+  destaca o passo actual. O gráfico Ao vivo desenha os **alvos a tracejado** por cima do medido.
+
+**Segurança**: o arranque exige módulo ligado, `allow_write` ligado, fora de modo escuta, sem
+teste de linha, linha livre, programa válido e valores já recebidos (se nunca respondeu, recusa).
+A escrita é confirmada no servidor e **revalidada a cada tick** — desligar "Allow writes" a meio
+aborta o run. O arranque pede confirmação (`customConfirm`) com nome, repetições, duração, limites
+e estado da saída.
+
+**Testes**: `tests/native/test_tdk_program.cpp` cobre validação, rampas (subida/descida/passo
+zero), fim por tempo/condição, limites com ripple, energia e duração; a bancada corre programas
+reais contra o simulador (`tests/packs/rs232/tdk_program_bench.sh`).
+
 ## 7. Server API — comportamento
 
 - `status`: inclui `lastLine`, `lastCommand`, `csvPath`, `csvOnSd`, `csvRows`, `lastRxAgeMs`,
   `rateV`, `rateI`, `unattributed` e `selfTest{running,step,steps,ok,fail,result,detail}`.
-  `values`: `vMeas,vSet,iMeas,iSet,ovp,uvl,mode,outOn,valid`.
+  `values`: `vMeas,vSet,iMeas,iSet,ovp,uvl,mode,outOn,valid`; `program`:
+  `state,name,step,steps,repeat,repeats,stepMs,runMs,runAgeMs,targetV,targetI,energyWh,totalMs,reason`.
 - `selftest`: máquina de estados no módulo (uma pergunta por vez, só queries, 4 s por passo).
   `ok` exige a leitura múltipla (`DVC?`) **e** todas as perguntas; nada respondido = `no reply`.
   Corre fora do ciclo de poll (o poll fica suspenso enquanto o teste dura) e recusa em escuta.
@@ -244,6 +335,8 @@ primeiro parágrafo de cada secção tem `title=…` com o texto em inglês e `d
 - `csv-flush`: força a escrita do buffer (útil antes de desligar); normalmente é a janela de 30 min ou a marca de água de 96 KB que grava.
 
 ## 8. Persistence
+
+O programa do separador Program fica em `tdklambda.program_json` (JSON canónico, ~1 KB) dentro do mesmo ficheiro; é validado contra a gama da fonte ao gravar **e** ao arrancar.
 
 | Dado | Onde |
 |---|---|
@@ -387,13 +480,16 @@ python3 tests/packs/rs232/tdk_csv_report.py --selftest    # v1/v2/sensor + energ
 - `tdkLambdaUpdate()` (loop): ciclo `<cmd_v>` → `<cmd_i>` (só `split`) → `<cmd_state>` a cada intervalo configurado,
   e flush do CSV **no backend ativo** (SD ou LittleFS) na janela de `getSdcardFlushInterval()`
   (10/30/60 min) ou quando o buffer de 128 KB passa dos **96 KB**.
+- **Com um programa activo** o poll normal não corre: `progTick()` faz `OUT 1` → `PV` → `PC` →
+  leitura, um comando por vez (≥350 ms), à cadência `tick_ms`; o CSV recebe as leituras do programa.
+  O timeout de `s_pending` continua a valer e duas leituras falhadas abortam o run.
 - `TX> <cmd>` é ecoado para o monitor em `loop_impl.h` quando o envio tem sucesso.
 
 ## 10. i18n
 
 Página: o texto de fallback é **inglês** (regra do repo) e todas as etiquetas/descrições usam
 `data-i18n`/`data-i18n-title`/`data-i18n-placeholder` com chaves `tdkTip*`/`tdkDesc*`/`tdkTab*`
-nos dois pacotes (`lang_en_ui.h` + `lang_pt_ui.h`, 3468 chaves, em sincronia — `validate_i18n.py`).
+nos dois pacotes (`lang_en_ui.h` + `lang_pt_ui.h`, 3571 chaves, em sincronia — `validate_i18n.py`).
 O catálogo e os literais SCPI ficam em inglês, como o manual.
 
 Ecrã: os rótulos dos cartões (`Temp:`/`Hum:`/`P:`/`Sched:`/`dest:`/`tpl:`, `no mods`,
@@ -422,6 +518,9 @@ silêncio).
 |---|---|
 | Módulo (estado, poll, CSV) | `chatgpt/src/tdk_lambda.h`, `chatgpt/src/tdk_lambda.cpp` |
 | Parsers (host-tested) | `chatgpt/src/tdk_lambda_scpi.h`, `tests/native/test_tdk_lambda_parser.cpp` |
+| Programa: modelo + matemática (puro, host-tested) | `chatgpt/src/tdk_program.h`, `tests/native/test_tdk_program.cpp` |
+| Programa: execução (rampas, abortos, energia) | `tdk_lambda.cpp` (`progTick`, `progFinish`, `tdkLambdaProgram*`) |
+| Programa: bancada com o simulador | `tests/packs/rs232/tdk_program_bench.sh` |
 | Catálogo de comandos | `tdk_lambda.cpp` (`kCatalog`) + `docs/Fonte/COMANDOS.md` §2 |
 | Página (HTML+JS) | `chatgpt/src/webpages/assets/page_tdk_lambda_asset.{h,cpp}` |
 | Renderer | `chatgpt/src/webpages/renderers/tdk_lambda_page_renderer.{h,cpp}` |

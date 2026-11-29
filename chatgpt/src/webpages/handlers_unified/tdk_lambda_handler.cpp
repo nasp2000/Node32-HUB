@@ -10,6 +10,7 @@
 #include "../../feature_flags.h"
 #include "../../ConfigManager.h"
 #include <ArduinoJson.h>
+#include "../../psram_helpers.h"   // SpiRamJsonDocument for the program JSON
 
 extern ConfigManager configManager;
 
@@ -133,6 +134,21 @@ void handleTdkLambdaStatusGet(HttpRequest& req, HttpResponse& res) {
     j += F(",\"fail\":");   j += String((unsigned)st.selfTestFail);
     j += F(",\"result\":\""); j += tdkJsonEscape(st.selfTestVerdict); j += '"';
     j += F(",\"detail\":\""); j += tdkJsonEscape(st.selfTestDetail); j += '"';
+    j += F("}");
+    j += F(",\"program\":{\"state\":\""); j += tdkJsonEscape(st.progState); j += '"';
+    j += F(",\"name\":\"");      j += tdkJsonEscape(st.progName);    j += '"';
+    j += F(",\"step\":");        j += String((unsigned)st.progStep);
+    j += F(",\"steps\":");       j += String((unsigned)st.progSteps);
+    j += F(",\"repeat\":");      j += String((unsigned)st.progRepeat);
+    j += F(",\"repeats\":");     j += String((unsigned)st.progRepeats);
+    j += F(",\"stepMs\":");      j += String(st.progStepMs);
+    j += F(",\"runMs\":");       j += String(st.progRunMs);
+    j += F(",\"runAgeMs\":");    j += String(st.progRunAgeMs);
+    j += F(",\"targetV\":");     j += String(st.progTargetV, 2);
+    j += F(",\"targetI\":");     j += String(st.progTargetI, 3);
+    j += F(",\"energyWh\":");    j += String(st.progEnergyWh, 3);
+    j += F(",\"totalMs\":");     j += String(st.progTotalMs);
+    j += F(",\"reason\":\"");    j += tdkJsonEscape(st.progReason);  j += '"';
     j += F("}");
     j += F(",\"lastCommand\":\"");    j += tdkJsonEscape(st.lastCommand); j += '"';
     j += F(",\"lastLine\":\"");       j += tdkJsonEscape(st.lastLine);    j += '"';
@@ -647,6 +663,111 @@ void handleTdkLambdaRs232DefaultsPost(HttpRequest& req, HttpResponse& res) {
     res.code = 409;
     res.sendJson(F("{\"success\":false,\"message\":\"this pack has no RS232 port\"}"));
 #endif
+#else
+    res.code = 503;
+    res.sendJson(F("{\"success\":false,\"message\":\"module disabled\"}"));
+#endif
+}
+
+// ========== Program sequencer ================================================
+// GET  /api/tdk-program        -> {success, exists, program}
+// POST /api/tdk-program        -> {"program":{...}} (or the bare object): validate
+//                                 against the unit rating, persist, replace
+// POST /api/tdk-program-start  -> run the saved program (409 with the reason)
+// POST /api/tdk-program-stop   -> abort now (OUT 0 when the program says so)
+void handleTdkProgramGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+#if ENABLE_TDK_LAMBDA == 1
+    const String pj = tdkLambdaProgramGetJson();
+    String j;
+    j.reserve(pj.length() + 64);
+    j += F("{\"success\":true,\"exists\":");
+    j += pj.isEmpty() ? F("false") : F("true");
+    j += F(",\"program\":");
+    if (pj.isEmpty()) j += F("null"); else j += pj;
+    j += F("}");
+    res.sendJson(j);
+#else
+    res.code = 503;
+    res.sendJson(F("{\"success\":false,\"message\":\"module disabled\"}"));
+#endif
+}
+
+void handleTdkProgramPost(HttpRequest& req, HttpResponse& res) {
+#if ENABLE_TDK_LAMBDA == 1
+    String body = req.body;
+    body.trim();
+    if (body.isEmpty()) {
+        res.code = 400;
+        res.sendJson(F("{\"success\":false,\"message\":\"missing program\"}"));
+        return;
+    }
+    String progJson;
+    if (body.startsWith("{")) {
+        SpiRamJsonDocument doc(4096);
+        if (deserializeJson(doc, body) != DeserializationError::Ok) {
+            res.code = 400;
+            res.sendJson(F("{\"success\":false,\"message\":\"program JSON is not valid\"}"));
+            return;
+        }
+        if (doc["clear"] | false) {
+            tdkLambdaProgramClear();
+            res.sendJson(F("{\"success\":true,\"message\":\"program cleared\"}"));
+            return;
+        }
+        JsonVariant pv = doc["program"];
+        if (pv.isNull()) pv = doc.as<JsonVariant>();   // accept the bare program too
+        serializeJson(pv, progJson);
+    } else {
+        progJson = tdkFormValue(body, "program");
+    }
+    progJson.trim();
+    if (progJson.isEmpty() || progJson == "null") {
+        res.code = 400;
+        res.sendJson(F("{\"success\":false,\"message\":\"missing program\"}"));
+        return;
+    }
+    char err[64];
+    if (!tdkLambdaProgramSetJson(progJson, err, sizeof(err))) {
+        res.code = 400;
+        String j = F("{\"success\":false,\"message\":\"");
+        j += tdkJsonEscape(err);
+        j += F("\"}");
+        res.sendJson(j);
+        return;
+    }
+    res.sendJson(F("{\"success\":true,\"message\":\"program saved\"}"));
+#else
+    (void)req;
+    res.code = 503;
+    res.sendJson(F("{\"success\":false,\"message\":\"module disabled\"}"));
+#endif
+}
+
+void handleTdkProgramStartPost(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+#if ENABLE_TDK_LAMBDA == 1
+    char err[64];
+    if (!tdkLambdaProgramStart(err, sizeof(err))) {
+        res.code = 409;
+        String j = F("{\"success\":false,\"message\":\"");
+        j += tdkJsonEscape(err);
+        j += F("\"}");
+        res.sendJson(j);
+        return;
+    }
+    res.sendJson(F("{\"success\":true,\"message\":\"program started\"}"));
+#else
+    res.code = 503;
+    res.sendJson(F("{\"success\":false,\"message\":\"module disabled\"}"));
+#endif
+}
+
+void handleTdkProgramStopPost(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+#if ENABLE_TDK_LAMBDA == 1
+    tdkLambdaProgramStop("stopped by user");
+    res.sendJson(F("{\"success\":true,\"message\":\"stop requested\"}"));
 #else
     res.code = 503;
     res.sendJson(F("{\"success\":false,\"message\":\"module disabled\"}"));

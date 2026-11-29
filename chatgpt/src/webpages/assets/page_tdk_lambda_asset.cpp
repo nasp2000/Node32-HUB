@@ -79,6 +79,31 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   .tdk-field{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#94a3b8}
   .tdk-field input,.tdk-field select{min-height:30px}
   canvas#tdkChart{width:100%;height:270px;background:#020617;border:1px solid #1e293b;border-radius:8px;display:block;cursor:help}
+  /* Program tab: every numeric value is a stepper (buttons + readonly field), so
+     a value can never be typed wrong. */
+  .tdk-step{display:inline-flex;align-items:center;gap:2px;vertical-align:middle}
+  .tdk-step button{width:26px;height:28px;padding:0;border:1px solid #3b82f6;border-radius:4px;background:#1e3a8a;color:#e0e7ff;font-size:16px;line-height:1;cursor:pointer}
+  .tdk-step button:hover{background:#1d4ed8}
+  .tdk-step input{width:64px;height:28px;padding:0 4px;text-align:right;border:1px solid #334155;border-radius:4px;background:#0a1929;color:#e2e8f0;font-size:12px}
+  .tdk-prog-tbl .tdk-step input{width:58px}
+  .tdk-prog-tbl td{padding:4px 5px;vertical-align:middle}
+  .tdk-prog-tbl th{font-size:11px;white-space:nowrap}
+  .tdk-prog-tbl select{min-height:26px;font-size:11px;padding:1px 3px}
+  .tdk-mini{width:58px;font-size:11px;padding:1px 2px;min-height:22px}
+  .tdk-prog-wrap{overflow-x:auto;border:1px solid #1e293b;border-radius:6px;padding:4px}
+  .tdk-rowbtns{white-space:nowrap}
+  .tdk-rowbtns button{width:24px;height:24px;padding:0;margin-left:2px;font-size:12px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;cursor:pointer}
+  .tdk-rowbtns button:hover{background:#1e3a8a}
+  .tdk-prog-status{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px;font-size:13px;color:#cbd5e1}
+  .tdk-prog-bar{height:10px;border-radius:5px;background:#0f172a;border:1px solid #1e293b;margin-top:8px;overflow:hidden}
+  .tdk-prog-bar>div{height:100%;width:0;background:linear-gradient(90deg,#1d4ed8,#38bdf8);transition:width .4s}
+  .tdk-prog-timeline{display:flex;gap:3px;margin-top:10px;min-height:34px}
+  .tdk-prog-timeline .blk{position:relative;min-width:24px;padding:4px 6px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-size:10px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tdk-prog-timeline .blk.cur{border-color:#38bdf8;background:#1e3a8a;color:#e0e7ff}
+  .tdk-prog-timeline .blk.ramp{background:repeating-linear-gradient(45deg,#0f172a,#0f172a 6px,#12233a 6px,#12233a 12px)}
+  .tdk-sub{margin:16px 0 6px;font-size:14px;color:#93c5fd}
+  .tdk-prog-limits{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .tdk-prog-limits label{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1}
 </style>
 
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page' data-i18n-title='tdkTipHome'>&#127968; Home</a></div>
@@ -148,9 +173,94 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
   </div>
 </div>
 
+<div class='tdk-panel' data-tab='program'>
+  <div class='section-box'>
+    <h3 class='section-title'>4) Program</h3>
+    <p class='tdk-note' data-i18n='tdkProgDesc'>Voltage/current against time: steps with linear ramps, a minimum hold and an optional end condition (I below, V above/below, I above). Every value is set with the arrow buttons — nothing is typed, so a decimal point cannot move. The program runs on the hub, not in the browser.</p>
+
+    <div class='tdk-row' style='flex-wrap:wrap;gap:12px;align-items:flex-end'>
+      <label class='tdk-field' data-i18n='tdkProgTemplate'>Template
+        <select id='pgTpl' onchange='tdkProgTemplate()' title='Load a template into the editor'>
+          <option value='' data-i18n='tdkProgTplNone'>— choose —</option>
+          <option value='ramp' data-i18n='tdkProgTplRamp'>Ramp test</option>
+          <option value='cccv' data-i18n='tdkProgTplCcCv'>CC-CV charge</option>
+          <option value='burn' data-i18n='tdkProgTplBurn'>Burn-in</option>
+          <option value='cycle' data-i18n='tdkProgTplCycle'>Charge / discharge cycle</option>
+        </select>
+      </label>
+      <label class='tdk-field' data-i18n='tdkProgName'>Name
+        <input id='pgName' maxlength='23' value='Program' title='Program name (the only typed field)' data-i18n-title='tdkTipProgName'>
+      </label>
+      <label class='tdk-field' data-i18n='tdkProgTick'>Read every
+        <select id='pgTick' onchange='tdkProgSync()' title='How often the hub reads the supply during a run'>
+          <option value='1'>1 s</option>
+          <option value='2' selected>2 s</option>
+          <option value='5'>5 s</option>
+          <option value='10'>10 s</option>
+        </select>
+      </label>
+      <label class='tdk-field' data-i18n='tdkProgRepeat'>Repeat
+        <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgRepeat',-1)" title='fewer repeats'&minus;</button><input id='pgRepeat' readonly title='value - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='1' data-min='1' data-max='20' data-dec='0' data-step='1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgRepeat',1)" title='more repeats'>+</button></span>
+      </label>
+      <label class='tdk-field' data-i18n='tdkProgOutOff'><input type='checkbox' id='pgOutOff' checked title='Turn the output off when the program ends or aborts'> Output off at the end</label>
+    </div>
+
+    <div class='tdk-prog-wrap' style='margin-top:12px'>
+      <table class='tdk-tbl tdk-prog-tbl'>
+        <thead><tr>
+          <th>#</th>
+          <th data-i18n='tdkProgV'>V <span class='tdk-note'>(step</span>
+            <select id='pgStepV' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the V column'><option value='0.1'>0.1</option><option value='1' selected>1</option><option value='10'>10</option></select><span class='tdk-note'>V)</span></th>
+          <th data-i18n='tdkProgI'>A <span class='tdk-note'>(step</span>
+            <select id='pgStepI' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the I column'><option value='0.01'>0.01</option><option value='0.1' selected>0.1</option><option value='1'>1</option></select><span class='tdk-note'>A)</span></th>
+          <th data-i18n='tdkProgRamp'>Ramp <span class='tdk-note'>(step</span>
+            <select id='pgStepT' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the time columns'><option value='1'>1</option><option value='5' selected>5</option><option value='30'>30</option><option value='60'>60</option></select><span class='tdk-note'>s)</span></th>
+          <th data-i18n='tdkProgHold'>Hold s</th>
+          <th data-i18n='tdkProgUntil'>Until</th>
+          <th data-i18n='tdkProgWhen'>Threshold</th>
+          <th data-i18n='tdkProgStable'>For s</th>
+          <th></th>
+        </tr></thead>
+        <tbody id='pgBody'></tbody>
+      </table>
+    </div>
+    <div class='tdk-row' style='margin-top:8px;align-items:center'>
+      <button class='btn' onclick='tdkProgAdd()' title='Append a step' data-i18n-title='tdkTipProgAdd'>&#10133; <span data-i18n='tdkProgAdd'>Add step</span></button>
+      <span class='tdk-note' id='pgDur'>--</span>
+    </div>
+
+    <h4 class='tdk-sub' data-i18n='tdkProgLimits'>Hard limits — the run aborts above them</h4>
+    <div class='tdk-prog-limits'>
+      <label>V max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimV',-1)"&minus;</button><input id='pgLimV' readonly title='V max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='600' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimV',1)" title='increase'>+</button></span> V</label>
+      <label>I max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimI',-1)"&minus;</button><input id='pgLimI' readonly title='I max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='1.3' data-dec='2' data-step='0.1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimI',1)" title='increase'>+</button></span> A</label>
+      <label>P max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimP',-1)"&minus;</button><input id='pgLimP' readonly title='P max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='780' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimP',1)" title='increase'>+</button></span> W</label>
+      <label>Energy <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimW',-1)"&minus;</button><input id='pgLimW' readonly title='energy - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='10000' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimW',1)" title='increase'>+</button></span> Wh</label>
+      <span class='tdk-note' data-i18n='tdkProgLimNote'>0 = no cap (energy); V/I/P are always checked against the unit rating.</span>
+    </div>
+
+    <div class='tdk-row' style='margin-top:12px;flex-wrap:wrap;gap:8px;align-items:center'>
+      <button class='btn' id='pgSave' onclick='tdkProgSave()' title='Validate and store the program on the hub' data-i18n-title='tdkTipProgSave'>&#128190; <span data-i18n='tdkProgSave'>Save program</span></button>
+      <button class='btn' id='pgRun' onclick='tdkProgRun()' title='Save, confirm and start the program' data-i18n-title='tdkTipProgRun'>&#9654; <span data-i18n='tdkProgRun'>Arm &amp; run</span></button>
+      <button class='btn' id='pgStop' onclick='tdkProgStop()' title='Stop now: aborts and turns the output off' data-i18n-title='tdkTipProgStop' disabled>&#9632; <span data-i18n='tdkProgStop'>STOP</span></button>
+      <span class='tdk-note' id='pgMsg'></span>
+    </div>
+
+    <div class='tdk-prog-status'>
+      <span id='pgState' class='tdk-badge'>idle</span>
+      <span id='pgStepInfo' class='tdk-note'>step --/--</span>
+      <span id='pgTime' class='tdk-note'>--</span>
+      <span id='pgTargets' class='tdk-note'>target -- / --</span>
+      <span id='pgEnergy' class='tdk-note'>-- Wh</span>
+    </div>
+    <div class='tdk-prog-bar'><div id='pgBar'></div></div>
+    <div class='tdk-prog-timeline' id='pgTimeline'></div>
+    <p class='tdk-note' data-i18n='tdkProgNote'>The dashed lines on the Live chart are the programmed targets; the solid lines are what the supply actually measured. A run never resumes after a reboot, and STOP (or any limit/link failure) sends OUT 0.</p>
+  </div>
+</div>
+
 <div class='tdk-panel' data-tab='console'>
   <div class='section-box'>
-    <h3 class='section-title'>4) Console</h3>
+    <h3 class='section-title'>5) Console</h3>
     <div class='tdk-row tdk-checks'>
       <label class='tdk-note' title='Never transmit: only copies what the PLC sends, which is safe on a shared line' data-i18n-title='tdkTipListen'><input type='checkbox' id='tdkListen' onchange='tdkSaveSafety()'> <b>Listen mode</b> &mdash; never transmit</label>
       <label class='tdk-note' id='tdkAllowWrap' style='display:none' title='Allow setpoint commands such as PV, PC, OUT and OVP; off means queries only' data-i18n-title='tdkTipAllowW'><input type='checkbox' id='tdkAllowW' onchange='tdkAskAllowWrite(this)'> Allow writes (PV / PC / OUT / OVP&hellip;)</label>
@@ -196,7 +306,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='csv'>
   <div class='section-box'>
-    <h3 class='section-title'>5) CSV log</h3>
+    <h3 class='section-title'>6) CSV log</h3>
     <div class='tdk-grid'>
       <div class='tdk-val' title='Storage backend: SD card when mounted, otherwise LittleFS at the same path' data-i18n-title='tdkTipCsvBackend'><div class='k'>Backend</div><div class='v' id='csvBackend' style='font-size:16px'>--</div></div>
       <div class='tdk-val wide' title='File path of the day' data-i18n-title='tdkTipCsvPath'><div class='k'>File</div><div class='v' id='csvPath' style='font-size:12px;word-break:break-all'>--</div></div>
@@ -242,7 +352,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='profile'>
   <div class='section-box'>
-    <h3 class='section-title'>6) Supply profile <span class='tdk-note'>(manual / advanced)</span></h3>
+    <h3 class='section-title'>7) Supply profile <span class='tdk-note'>(manual / advanced)</span></h3>
     <p class='tdk-note'>Pick the model/family and save: the profile defines which queries are sent and
     where the values sit in the reply, so the same page works for any Genesys (and for supplies that
     only offer <code>MV?</code>/<code>MC?</code>).</p>
@@ -284,7 +394,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='commands'>
   <div class='section-box'>
-    <h3 class='section-title'>7) Commands</h3>
+    <h3 class='section-title'>8) Commands</h3>
     <p class='tdk-note' data-i18n='tdkDescCatalog'>Genesys SCPI catalogue. Pick a command in the menu and press Send (queries), or click a row to load it into the console.</p>
     <input id='tdkSearch' placeholder='Filter (e.g. DVC, OVP, monitor)' data-i18n-placeholder='tdkTipPhSearch' oninput='tdkRenderCatalog()' title='Filter the catalogue by command, group or text' data-i18n-title='tdkTipSearch' style='width:100%'>
     <div class='tdk-row' style='margin-top:10px'>
@@ -403,6 +513,7 @@ function tdkStatus(){
     _tdkQ('tdkCsvAuto').textContent=
       (st.autoMap?(st.autoNote?('auto ['+st.autoNote+']'):'auto (no detection - saved profile in use)'):'manual (fixed)')+
       ' \u00B7 map '+(st.mapUsed||'--');
+    if(st.program){tdkProgStatus(st.program);}
   }).catch(function(){_tdkQ('tdkStatus').innerHTML='<span class="tdk-badge warn">no response</span>';});
 }
 
@@ -430,6 +541,7 @@ function tdkLoadTrend(){
   fetch('/api/tdk-lambda-samples?n='+n,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     if(!d.success||!d.samples){return;}
     var s=d.samples, sig=s.length+':'+(s.length?String(s[s.length-1][0])+String(s[s.length-1][1]):'');
+    if(_tdkProgView&&_tdkProgView.runAgeMs>0){sig+=':'+(_tdkProgView.state||'')+':'+(_tdkProgView.step||0)+':'+Math.round(_tdkProgView.runAgeMs/1000);}
     if(sig===_tdkTrendSig){return;}          /* no new sample: do not redraw */
     _tdkTrendSig=sig;
     tdkDrawTrend(s);
@@ -450,6 +562,22 @@ function tdkDrawTrend(rows){
      module keeps sending only v and i). Each band scales to its own min/max
      with a 10 % margin — on a 0..max axis a 600 V supply with 2 V of ripple is
      a flat line. Nothing is fetched for this: same samples, larger window. */
+  /* Program targets: dashed lines on the V and I bands, from the saved program
+     and the run age reported by /api/tdk-lambda-status. Samples carry their AGE
+     in seconds, so the elapsed time into the run is runAge - age. */
+  var tgtV=null, tgtI=null, hasTgt=false, k;
+  if(_tdkProg&&_tdkProgView&&_tdkProgView.runAgeMs>0&&
+     (_tdkProgView.state==='running'||_tdkProgView.state==='done'||_tdkProgView.state==='aborted')){
+    tgtV=[]; tgtI=[];
+    for(k=0;k<rows.length;k++){
+      var el=_tdkProgView.runAgeMs-rows[k][0]*1000;
+      var tt=_tdkProgTargetAt(el);
+      tgtV.push(tt?tt.v:null); tgtI.push(tt?tt.i:null);
+      if(tt)hasTgt=true;
+    }
+    if(!hasTgt){tgtV=null;tgtI=null;}
+  }
+
   var bands=[
     {key:'V', unit:'V', colour:'#60a5fa', dec:2, get:function(r){return r[1];}},
     {key:'I', unit:'A', colour:'#fbbf24', dec:3, get:function(r){return r[2];}},
@@ -458,9 +586,10 @@ function tdkDrawTrend(rows){
   var left=54, right=W-52, top=4, bottom=H-10;
   var bandH=(bottom-top)/bands.length;
 
-  function spanOf(f){
-    var lo=1e18, hi=-1e18, v, d, pad;
-    for(var k=0;k<rows.length;k++){v=f(rows[k]); if(v<lo){lo=v;} if(v>hi){hi=v;}}
+  function spanOf(f, extra){
+    var lo=1e18, hi=-1e18, v, d, pad, k;
+    for(k=0;k<rows.length;k++){v=f(rows[k]); if(v<lo){lo=v;} if(v>hi){hi=v;}}
+    if(extra){for(k=0;k<extra.length;k++){v=extra[k]; if(v===null||v===undefined){continue;} if(v<lo){lo=v;} if(v>hi){hi=v;}}}
     d=hi-lo;
     if(!(d>1e-9)){pad=(hi?Math.abs(hi)*0.001:0.5); lo-=pad; hi+=pad; d=hi-lo;}
     pad=d*0.1;
@@ -471,7 +600,8 @@ function tdkDrawTrend(rows){
   ctx.font='10px sans-serif';
   for(var b=0;b<bands.length;b++){
     var band=bands[b], y0=top+b*bandH, y1=y0+bandH-8;
-    var st=spanOf(band.get);
+    var extra=(b===0)?tgtV:((b===1)?tgtI:null);
+    var st=spanOf(band.get, extra);
     var yAt=function(v){return y1-(y1-y0)*((v-st.lo)/(st.hi-st.lo));};
 
     ctx.strokeStyle='#1e293b'; ctx.lineWidth=1;
@@ -493,6 +623,22 @@ function tdkDrawTrend(rows){
       if(i){ctx.lineTo(x,yv);}else{ctx.moveTo(x,yv);}
     }
     ctx.stroke();
+
+    /* programmed target (dashed): gaps are samples before the run started */
+    if(extra){
+      ctx.save();
+      ctx.setLineDash([5,4]); ctx.lineWidth=1.3; ctx.globalAlpha=0.75;
+      ctx.strokeStyle=band.colour;
+      ctx.beginPath();
+      var pen=false;
+      for(i=0;i<extra.length;i++){
+        if(extra[i]===null||extra[i]===undefined){pen=false;continue;}
+        var xt=px(i), yt=yAt(extra[i]);
+        if(pen){ctx.lineTo(xt,yt);}else{ctx.moveTo(xt,yt);pen=true;}
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   var sv=spanOf(bands[0].get), si=spanOf(bands[1].get), sp=spanOf(bands[2].get);
@@ -874,7 +1020,7 @@ function tdkUse(u){
   try { _tdkQ('tdkCmd').focus(); } catch (e) {}
 }
 
-tdkStatus();tdkLog();tdkLoadCfg();tdkLoadCatalog();tdkLoadTrend();
+tdkStatus();tdkLog();tdkLoadCfg();tdkLoadCatalog();tdkLoadTrend();tdkProgInit();
 setInterval(tdkStatus,5000);
 setInterval(tdkLog,3000);
 /* The chart follows the poll cadence (5..60 s), not a fixed 30 s: with a 10 s
@@ -890,9 +1036,352 @@ document.addEventListener('visibilitychange',function(){
   if(!document.hidden){tdkStatus();tdkLog();tdkLoadTrend();}
 });
 
+
+/* ---- Program tab --------------------------------------------------------- */
+/* Every numeric value is changed with the -/+ buttons only (the fields are
+   readonly): the arrow step comes from the column selectors, and the server
+   validates the whole program again against the unit rating. */
+var _tdkProg = null;        /* saved program (canonical, from /api/tdk-program) */
+var _tdkProgView = null;    /* status.program: run state/progress */
+var _tdkProgAt = 0;         /* Date.now() of the last status read */
+var _tdkProgRateV = 600, _tdkProgRateI = 1.3;
+
+var _tdkProgTemplates = {
+  ramp: { name:'Ramp test', tick:2, repeat:1, outOff:true,
+    limits:{ vmax:20, imax:0.5, pmax:20, whmax:5 },
+    steps:[ {v:0,i:0.1,ramp:0,hold:5,until:0,uv:0,stable:0},
+            {v:10,i:0.1,ramp:20,hold:10,until:0,uv:0,stable:0},
+            {v:0,i:0.1,ramp:20,hold:5,until:0,uv:0,stable:0} ] },
+  cccv: { name:'CC-CV charge', tick:2, repeat:1, outOff:true,
+    limits:{ vmax:15, imax:1, pmax:15, whmax:20 },
+    steps:[ {v:0,i:0.5,ramp:5,hold:5,until:0,uv:0,stable:0},
+            {v:13.8,i:0.5,ramp:30,hold:0,until:1,uv:0.05,stable:20},
+            {v:13.8,i:0.05,ramp:10,hold:30,until:0,uv:0,stable:0} ] },
+  burn: { name:'Burn-in', tick:5, repeat:1, outOff:true,
+    limits:{ vmax:15, imax:0.5, pmax:10, whmax:50 },
+    steps:[ {v:0,i:0.5,ramp:10,hold:5,until:0,uv:0,stable:0},
+            {v:12,i:0.5,ramp:20,hold:600,until:0,uv:0,stable:0} ] },
+  cycle: { name:'Charge / discharge', tick:2, repeat:3, outOff:true,
+    limits:{ vmax:15, imax:1, pmax:15, whmax:40 },
+    steps:[ {v:14,i:0.5,ramp:10,hold:60,until:0,uv:0,stable:0},
+            {v:0,i:0.5,ramp:10,hold:30,until:0,uv:0,stable:0} ] }
+};
+
+function _tdkNum(id){var e=document.getElementById(id);return e?(parseFloat(e.value)||0):0;}
+function _tdkSetVal(id,v,dec){var e=document.getElementById(id);if(e){e.value=Number(v).toFixed(dec===undefined?2:dec);}}
+
+function tdkNudge(id,dir){
+  var el=document.getElementById(id); if(!el) return;
+  var dec=parseInt(el.getAttribute('data-dec')||'0',10);
+  var min=parseFloat(el.getAttribute('data-min')||'0');
+  var max=parseFloat(el.getAttribute('data-max')||'9999');
+  var step=parseFloat(el.getAttribute('data-step')||'1');
+  var kind=el.getAttribute('data-kind');
+  if(kind){var sel=document.getElementById(kind);if(sel){step=parseFloat(sel.value)||step;}}
+  var v=parseFloat(el.value)||0;
+  v=Math.round((v+dir*step)*Math.pow(10,dec))/Math.pow(10,dec);
+  if(v<min)v=min; if(v>max)v=max;
+  el.value=v.toFixed(dec);
+  tdkProgSync();
+}
+
+function _tdkStepper(id,min,max,dec,kind,step){
+  var d=(step!==undefined)?(" data-step='"+step+"'"):(" data-kind='"+kind+"'");
+  return "<span class='tdk-step'>"+
+    "<button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick=\"tdkNudge('"+id+"',-1)\" title='-'>\u2212</button>"+
+    "<input id='"+id+"' readonly title='value - use the - and + buttons' "+d+" data-min='"+min+"' data-max='"+max+"' data-dec='"+dec+"' value='0'>"+
+    "<button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick=\"tdkNudge('"+id+"',1)\" title='+'>+</button></span>";
+}
+
+function _tdkUntilOpts(sel){
+  var o=[[0,'none'],[1,'I below'],[2,'V above'],[3,'V below'],[4,'I above']],h='';
+  for(var i=0;i<o.length;i++){h+="<option value='"+o[i][0]+"'"+(o[i][0]===sel?" selected":"")+">"+o[i][1]+"</option>";}
+  return h;
+}
+
+function _tdkProgRow(i,st){
+  return "<tr>"+
+    "<td>"+(i+1)+"</td>"+
+    "<td>"+_tdkStepper('pgv'+i,0,_tdkProgRateV,2,'pgStepV')+"</td>"+
+    "<td>"+_tdkStepper('pgi'+i,0,_tdkProgRateI,3,'pgStepI')+"</td>"+
+    "<td>"+_tdkStepper('pgr'+i,0,3600,0,'pgStepT')+"</td>"+
+    "<td>"+_tdkStepper('pgh'+i,0,86400,0,'pgStepT')+"</td>"+
+    "<td><select id='pgun"+i+"' onchange='tdkProgSync()' title='End condition'>"+_tdkUntilOpts(st.until||0)+"</select></td>"+
+    "<td>"+_tdkStepper('pgu'+i,0,_tdkProgRateV,2,'pgStepV')+"</td>"+
+    "<td>"+_tdkStepper('pgs'+i,0,3600,0,'pgStepT')+"</td>"+
+    "<td class='tdk-rowbtns'>"+
+      "<button type='button' class='btn' data-i18n-title='tdkTipRowUp' onclick='tdkProgMove("+i+",-1)' title='move up'>\u2191</button>"+
+      "<button type='button' class='btn' data-i18n-title='tdkTipRowDown' onclick='tdkProgMove("+i+",1)' title='move down'>\u2193</button>"+
+      "<button type='button' class='btn' data-i18n-title='tdkTipRowDup' onclick='tdkProgDup("+i+")' title='duplicate'>\u29C9</button>"+
+      "<button type='button' class='btn' data-i18n-title='tdkTipRowDel' onclick='tdkProgDel("+i+")' title='remove'>\u2715</button></td>"+
+  "</tr>";
+}
+
+function _tdkProgReadDom(){
+  var p={ name:(_tdkQ('pgName').value||'Program').slice(0,23),
+    tick_ms:(parseInt(_tdkQ('pgTick').value,10)||2)*1000,
+    repeat:parseInt(_tdkQ('pgRepeat').value,10)||1,
+    out_off_end:_tdkQ('pgOutOff').checked,
+    limits:{vmax:_tdkNum('pgLimV'),imax:_tdkNum('pgLimI'),pmax:_tdkNum('pgLimP'),whmax:_tdkNum('pgLimW')},
+    steps:[] };
+  var body=_tdkQ('pgBody');
+  for(var i=0;i<body.children.length;i++){
+    p.steps.push({v:_tdkNum('pgv'+i),i:_tdkNum('pgi'+i),ramp:Math.round(_tdkNum('pgr'+i)),
+      hold:Math.round(_tdkNum('pgh'+i)),until:parseInt((document.getElementById('pgun'+i)||{}).value||'0',10),
+      until_val:_tdkNum('pgu'+i),stable:Math.round(_tdkNum('pgs'+i))});
+  }
+  return p;
+}
+
+function _tdkProgPaint(p){
+  _tdkQ('pgName').value=p.name||'Program';
+  _tdkQ('pgTick').value=String(Math.round((p.tick_ms||2000)/1000));
+  _tdkQ('pgRepeat').value=String(p.repeat||1);
+  _tdkQ('pgOutOff').checked=(p.out_off_end!==false);
+  var lim=p.limits||{};
+  _tdkSetVal('pgLimV',Math.min(lim.vmax||0,_tdkProgRateV),0);
+  _tdkSetVal('pgLimI',Math.min(lim.imax||0,_tdkProgRateI),2);
+  _tdkSetVal('pgLimP',lim.pmax||0,0);
+  _tdkSetVal('pgLimW',lim.whmax||0,0);
+  var h='';
+  for(var i=0;i<(p.steps||[]).length;i++){h+=_tdkProgRow(i,p.steps[i]);}
+  _tdkQ('pgBody').innerHTML=h;
+  for(var i=0;i<(p.steps||[]).length;i++){
+    var st=p.steps[i];
+    _tdkSetVal('pgv'+i,Math.min(st.v,_tdkProgRateV),2);
+    _tdkSetVal('pgi'+i,Math.min(st.i,_tdkProgRateI),3);
+    _tdkSetVal('pgr'+i,st.ramp,0);
+    _tdkSetVal('pgh'+i,st.hold,0);
+    _tdkSetVal('pgu'+i,st.until_val,2);
+    _tdkSetVal('pgs'+i,st.stable,0);
+    var u=document.getElementById('pgun'+i); if(u)u.value=String(st.until||0);
+  }
+  tdkProgSync();
+}
+
+function tdkProgSync(){
+  var body=_tdkQ('pgBody'); if(!body) return;
+  var total=0, minTotal=0;
+  for(var i=0;i<body.children.length;i++){
+    var u=document.getElementById('pgun'+i);
+    var thr=document.getElementById('pgu'+i);
+    var st=document.getElementById('pgs'+i);
+    var until=u?parseInt(u.value,10)||0:0;
+    if(thr){
+      thr.disabled=(until===0);
+      thr.setAttribute('data-kind',(until===1||until===4)?'pgStepI':'pgStepV');
+      thr.setAttribute('data-dec',(until===1||until===4)?'3':'2');
+      thr.setAttribute('data-max',(until===1||until===4)?_tdkProgRateI:_tdkProgRateV);
+      if(until===0)thr.value=Number(0).toFixed(parseInt(thr.getAttribute('data-dec'),10));
+    }
+    if(st){st.disabled=(until===0); if(until===0)st.value='0';}
+    var r=_tdkNum('pgr'+i), h=_tdkNum('pgh'+i);
+    minTotal+=r+h;
+  }
+  total=minTotal*(parseInt(_tdkQ('pgRepeat').value,10)||1);
+  _tdkQ('pgDur').textContent=_tdkT('tdkProgEst','minimum')+' '+_tdkDur(minTotal*1000)+
+    ((parseInt(_tdkQ('pgRepeat').value,10)||1)>1?(' \u00B7 '+_tdkT('tdkProgTotal','total')+' '+_tdkDur(total*1000)):'');
+  tdkProgTimeline();
+  var msg=_tdkQ('pgMsg'); if(msg)msg.textContent='';
+}
+
+function tdkProgTimeline(){
+  var p=_tdkProgReadDom(), h='';
+  var cur=0;
+  if(_tdkProgView&&_tdkProgView.state==='running')cur=(_tdkProgView.step||1)-1;
+  for(var i=0;i<p.steps.length;i++){
+    var st=p.steps[i], sec=Math.max(1,(st.ramp||0)+(st.hold||0));
+    var cls='blk'+(i===cur?' cur':'')+((st.ramp||0)>0?' ramp':'');
+    h+="<div class='"+cls+"' style='flex-grow:"+sec+"' title='step "+(i+1)+": "+st.v.toFixed(1)+" V / "+st.i.toFixed(2)+" A'>"+
+       "<b>"+(i+1)+"</b> "+st.v.toFixed(1)+"V "+st.i.toFixed(2)+"A<br>"+(st.ramp||0)+"s\u2192"+(st.hold||0)+"s</div>";
+  }
+  _tdkQ('pgTimeline').innerHTML=h||'<span class="tdk-note">no steps</span>';
+}
+
+function tdkProgAdd(){
+  var p=_tdkProgReadDom();
+  if(p.steps.length>=12){tdkProgMsg(_tdkT('tdkProgMax','12 steps maximum'),true);return;}
+  var last=p.steps[p.steps.length-1]||{v:0,i:0.1};
+  p.steps.push({v:last.v,i:last.i,ramp:5,hold:10,until:0,until_val:0,stable:0});
+  _tdkProgPaint(p);
+}
+function tdkProgDel(i){
+  var p=_tdkProgReadDom();
+  if(p.steps.length<=1){tdkProgMsg(_tdkT('tdkProgOne','keep at least one step'),true);return;}
+  p.steps.splice(i,1); _tdkProgPaint(p);
+}
+function tdkProgDup(i){
+  var p=_tdkProgReadDom();
+  if(p.steps.length>=12){tdkProgMsg(_tdkT('tdkProgMax','12 steps maximum'),true);return;}
+  p.steps.splice(i+1,0,JSON.parse(JSON.stringify(p.steps[i]))); _tdkProgPaint(p);
+}
+function tdkProgMove(i,d){
+  var p=_tdkProgReadDom(), j=i+d;
+  if(j<0||j>=p.steps.length)return;
+  var t=p.steps[i]; p.steps[i]=p.steps[j]; p.steps[j]=t; _tdkProgPaint(p);
+}
+
+function tdkProgMsg(text,bad){
+  var m=_tdkQ('pgMsg'); if(!m)return;
+  m.textContent=text||'';
+  m.style.color=bad?'#f87171':'#4ade80';
+}
+
+function tdkProgLocalCheck(p){
+  if(!p.steps.length)return _tdkT('tdkProgNoSteps','add at least one step');
+  if(!(p.limits.vmax>0)||p.limits.vmax>_tdkProgRateV)return _tdkT('tdkProgBadVmax','V max must be within the unit rating');
+  if(!(p.limits.imax>0)||p.limits.imax>_tdkProgRateI)return _tdkT('tdkProgBadImax','I max must be within the unit rating');
+  if(!(p.limits.pmax>0)||p.limits.pmax>_tdkProgRateV*_tdkProgRateI)return _tdkT('tdkProgBadPmax','P max must be within the unit rating');
+  var dur=0;
+  for(var i=0;i<p.steps.length;i++){
+    var st=p.steps[i];
+    if(st.v>p.limits.vmax)return _tdkT('tdkProgStepV','a step V is above V max');
+    if(st.i>p.limits.imax)return _tdkT('tdkProgStepI','a step A is above I max');
+    dur+=st.ramp+st.hold;
+  }
+  if(dur<=0)return _tdkT('tdkProgNoDur','the program has no duration');
+  return '';
+}
+
+function tdkProgSave(silent){
+  var p=_tdkProgReadDom();
+  var err=tdkProgLocalCheck(p);
+  if(err){tdkProgMsg(err,true);return Promise.resolve(false);}
+  return fetch('/api/tdk-program',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({program:p})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(!d.success){tdkProgMsg(d.message||'save failed',true);return false;}
+      _tdkProg=p;
+      if(!silent)tdkProgMsg(_tdkT('tdkProgSaved','program saved'),false);
+      return true;
+    })
+    .catch(function(){tdkProgMsg(_tdkT('tdkProgNet','network error'),true);return false;});
+}
+
+function tdkProgRun(){
+  var p=_tdkProgReadDom();
+  var err=tdkProgLocalCheck(p);
+  if(err){tdkProgMsg(err,true);return;}
+  var secs=0; for(var i=0;i<p.steps.length;i++)secs+=(p.steps[i].ramp+p.steps[i].hold);
+  secs*=p.repeat||1;
+  var msg=_tdkT('tdkProgConfirm','Start this program?')+'\n\n'+
+    p.name+'\n'+(p.repeat||1)+' x '+p.steps.length+' '+_tdkT('tdkProgSteps','steps')+
+    ' \u00B7 '+_tdkDur(secs*1000)+'\n'+
+    _tdkT('tdkProgLimitsShort','limits')+': '+p.limits.vmax+' V / '+p.limits.imax+' A / '+p.limits.pmax+' W'+
+    ((p.limits.whmax>0)?(' / '+p.limits.whmax+' Wh'):'')+'\n'+
+    (p.out_off_end?(_tdkT('tdkProgOutOffYes','output off at the end')):(_tdkT('tdkProgOutOffNo','output stays on at the end')));
+  var go=function(){
+    tdkProgSave(true).then(function(ok){
+      if(!ok)return;
+      fetch('/api/tdk-program-start',{method:'POST'}).then(function(r){return r.json();}).then(function(d){
+        if(!d.success){tdkProgMsg(d.message||'start refused',true);return;}
+        tdkProgMsg(_tdkT('tdkProgStarted','program started'),false);
+        tdkStatus();
+      }).catch(function(){tdkProgMsg(_tdkT('tdkProgNet','network error'),true);});
+    });
+  };
+  if(window.customConfirm){window.customConfirm(msg,go);}else{go();}
+}
+
+function tdkProgStop(){
+  fetch('/api/tdk-program-stop',{method:'POST'}).then(function(r){return r.json();}).then(function(d){
+    if(!d.success){tdkProgMsg(d.message||'stop failed',true);return;}
+    tdkProgMsg(_tdkT('tdkProgStopped','stop requested'),false);
+    tdkStatus();
+  }).catch(function(){tdkProgMsg(_tdkT('tdkProgNet','network error'),true);});
+}
+
+function tdkProgTemplate(){
+  var k=_tdkQ('pgTpl').value; if(!k)return;
+  var t=_tdkProgTemplates[k]; if(!t)return;
+  var p=JSON.parse(JSON.stringify(t));
+  p.limits.vmax=Math.min(p.limits.vmax||0,_tdkProgRateV);
+  p.limits.imax=Math.min(p.limits.imax||0,_tdkProgRateI);
+  p.limits.pmax=Math.min(p.limits.pmax||0,Math.max(1,p.limits.vmax*p.limits.imax));
+  for(var i=0;i<p.steps.length;i++){
+    p.steps[i].v=Math.min(p.steps[i].v,p.limits.vmax);
+    p.steps[i].i=Math.min(p.steps[i].i,p.limits.imax);
+  }
+  _tdkProgPaint(p);
+  tdkProgMsg(_tdkT('tdkProgTplApplied','template loaded - review and Save'),false);
+  _tdkQ('pgTpl').value='';
+}
+
+function tdkProgStatus(p){
+  if(!p)return;
+  var prevState=_tdkProgView?_tdkProgView.state:'';
+  var prevStep=_tdkProgView?_tdkProgView.step:0;
+  _tdkProgView=p; _tdkProgAt=Date.now();
+  var running=(p.state==='running');
+  _tdkQ('pgStop').disabled=!running;
+  _tdkQ('pgRun').disabled=running;
+  var st=_tdkQ('pgState');
+  st.textContent=p.state||'idle';
+  st.className='tdk-badge '+(p.state==='running'?'ok':(p.state==='aborted'?'err':(p.state==='done'?'warn':'')));
+  _tdkQ('pgStepInfo').textContent=(p.state==='idle'?'step --/--':('step '+(p.step||0)+'/'+(p.steps||0)+
+    ((p.repeats||1)>1?(' \u00B7 repeat '+(p.repeat||1)+'/'+p.repeats):'')));
+  _tdkQ('pgTime').textContent=_tdkDur(p.runMs||0)+((p.totalMs||0)>0?(' / ~'+_tdkDur(p.totalMs)):'');
+  _tdkQ('pgTargets').textContent=(running?('target '+(p.targetV||0).toFixed(2)+' V / '+(p.targetI||0).toFixed(3)+' A'):'target -- / --');
+  _tdkQ('pgEnergy').textContent=(p.energyWh||0).toFixed(3)+' Wh'+(p.reason?(' \u00B7 '+p.reason):'');
+  var pct=(p.totalMs>0)?Math.min(100,100*(p.runMs||0)/p.totalMs):0;
+  if(running&&p.stepMs>0){
+    var stp=(_tdkProg&&_tdkProg.steps&&_tdkProg.steps[(p.step||1)-1])? _tdkProg.steps[(p.step||1)-1]:null;
+    if(stp&&(stp.ramp+stp.hold)>0){pct=Math.min(100,100*p.stepMs/((stp.ramp+stp.hold)*1000));}
+  }
+  _tdkQ('pgBar').style.width=pct.toFixed(1)+'%';
+  if(prevState!==p.state||prevStep!==p.step){_tdkTrendSig='';tdkProgTimeline();}
+}
+
+function tdkProgInit(){
+  fetch('/api/tdk-lambda-config',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+    if(d.success){
+      _tdkProgRateV=Number(d.rate_v)||600;
+      _tdkProgRateI=Number(d.rate_i)||1.3;
+      var lv=document.getElementById('pgLimV'),li=document.getElementById('pgLimI');
+      if(lv)lv.setAttribute('data-max',_tdkProgRateV);
+      if(li)li.setAttribute('data-max',_tdkProgRateI);
+    }
+  }).catch(function(){});
+  fetch('/api/tdk-program',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+    if(d.success&&d.program){
+      _tdkProg=d.program;
+      _tdkProgPaint(d.program);
+    }else{
+      var t=JSON.parse(JSON.stringify(_tdkProgTemplates.ramp));
+      t.limits.vmax=Math.min(t.limits.vmax,_tdkProgRateV);
+      t.limits.imax=Math.min(t.limits.imax,_tdkProgRateI);
+      _tdkProgPaint(t);
+    }
+  }).catch(function(){});
+}
+
+/* Programmed target at `elapsedMs` into a run, for the dashed chart lines.
+   Condition steps cannot be timed in advance: their minimum time is used, so
+   the dashed line can drift after one — the live target lines stay exact. */
+function _tdkProgTargetAt(elapsedMs){
+  if(!_tdkProg||!_tdkProg.steps||!_tdkProg.steps.length)return null;
+  if(elapsedMs<0)return null;
+  var steps=_tdkProg.steps, cycle=0, i;
+  for(i=0;i<steps.length;i++)cycle+=((steps[i].ramp||0)+(steps[i].hold||0))*1000;
+  if(cycle<=0)return null;
+  var e=elapsedMs%cycle, fromV=0, fromI=0;
+  for(i=0;i<steps.length;i++){
+    var st=steps[i], dur=((st.ramp||0)+(st.hold||0))*1000;
+    if(e<dur){
+      var f=(st.ramp>0)?Math.min(1,(e/1000)/st.ramp):1;
+      return {v:fromV+(st.v-fromV)*f, i:fromI+(st.i-fromI)*f};
+    }
+    e-=dur; fromV=st.v; fromI=st.i;
+  }
+  var last=steps[steps.length-1];
+  return {v:last.v,i:last.i};
+}
+
 /* ---- tabs (same organisation as /access) ---------------------------------- */
 var TDK_TABS = [
   { key:'live',     label:'Live',     labelKey:'tdkTabLive',     tip:'Status, live readings and the trend chart',        tipKey:'tdkTipTabLive' },
+  { key:'program',  label:'Program',  labelKey:'tdkTabProgram',  tip:'Voltage/current against time: steps, ramps and limits', tipKey:'tdkTipTabProgram' },
   { key:'console',  label:'Console',  labelKey:'tdkTabConsole',  tip:'Send SCPI commands and read the replies',          tipKey:'tdkTipTabConsole' },
   { key:'csv',      label:'CSV',      labelKey:'tdkTabCsv',      tip:'CSV logging: settings, flush and download',        tipKey:'tdkTipTabCsv' },
   { key:'profile',  label:'Setup',    labelKey:'tdkTabProfile',  tip:'Model family and how the reply is parsed',         tipKey:'tdkTipTabProfile' },

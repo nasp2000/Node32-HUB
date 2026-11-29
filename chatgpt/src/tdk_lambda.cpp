@@ -20,6 +20,8 @@
 #include "sdcard.h"
 #include "littlefs_manager.h"
 #include "sd_layout.h"
+#include <ArduinoJson.h>
+#include "psram_helpers.h"
 
 extern ConfigManager configManager;
 
@@ -206,6 +208,40 @@ uint32_t      s_selfTestSentMs = 0;
 uint32_t      s_selfTestRxMark = 0;
 char          s_selfTestVerdict[12] = {0};
 char          s_selfTestDetail[96] = {0};
+
+// ── program sequencer ──────────────────────────────────────────────────────
+// Saved program (loaded from tdklambda.json["program_json"] at boot) + the RAM
+// run state. A reboot never resumes a run: the output stays wherever the supply
+// was left and the page shows "idle".
+TdkProgram    s_prog;                  // n == 0 -> nothing saved yet
+enum { PROG_IDLE = 0, PROG_RUN = 1, PROG_DONE = 2, PROG_ABORT = 3 };
+enum { PH_OUT = 0, PH_V, PH_I, PH_READ, PH_FINISH };
+struct ProgRun {
+    bool     active;           // a run is in progress (including the OUT 0 tail)
+    uint8_t  outcome;          // PROG_* (DONE / ABORT set by the tail)
+    uint8_t  phase;
+    uint8_t  step;             // 0-based
+    uint8_t  repeatIdx;        // 0-based
+    uint8_t  readSub;          // split profile: 0 = V query, 1 = I query
+    uint8_t  timeouts;         // consecutive reads without a parsed reply
+    uint8_t  confirmMiss;      // reads whose setpoints did not match
+    uint32_t stepStartMs;
+    uint32_t runStartMs;
+    uint32_t runEndMs;         // 0 while running
+    uint32_t lastTickMs;       // read cadence
+    uint32_t lastCmdMs;        // minimum gap between commands
+    uint32_t untilSinceMs;     // condition met since (0 = not met)
+    uint32_t readSentMs;       // last read accepted by the queue
+    uint32_t lastEnergyMs;     // last measured sample counted
+    uint32_t finishAtMs;
+    uint32_t confirmCheckedMs;
+    float    fromV, fromI;     // setpoints the current step ramps from
+    float    sentV, sentI;     // last setpoints actually written
+    float    targetV, targetI; // live target of the current step
+    double   energyWh;
+    char     reason[40];
+};
+ProgRun       s_progRun = {};
 
 void pushLog(const char* dir, const char* text);   // defined below
 void tdkLogSys(const char* text) {
@@ -668,6 +704,280 @@ bool tdkCsvFlushPending() {
     return false;
 }
 
+
+// ── program sequencer ──────────────────────────────────────────────────────
+// JSON is the only persisted form: the page posts it, the module validates it
+// against the unit rating, stores it in tdklambda.json and runs the in-RAM copy.
+
+bool progParse(const String& js, TdkProgram& out, char* err, size_t errLen) {
+    memset(&out, 0, sizeof(out));
+    if (js.isEmpty()) { tdkProgSetErr(err, errLen, "no program saved"); return false; }
+    SpiRamJsonDocument doc(4096);
+    if (deserializeJson(doc, js) != DeserializationError::Ok) {
+        tdkProgSetErr(err, errLen, "program JSON is not valid");
+        return false;
+    }
+    JsonObject o = doc.as<JsonObject>();
+    if (o.isNull()) { tdkProgSetErr(err, errLen, "program JSON must be an object"); return false; }
+    const char* nm = o["name"] | "Program";
+    snprintf(out.name, sizeof(out.name), "%s", nm);
+    out.repeat = (uint8_t)(o["repeat"] | 1);
+    out.out_off_end = (o["out_off_end"] | true) ? 1 : 0;
+    out.tick_ms = (uint16_t)(o["tick_ms"] | 2000);
+    JsonObject lim = o["limits"].as<JsonObject>();
+    if (!lim.isNull()) {
+        out.lim.vmax  = lim["vmax"]  | 0.0f;
+        out.lim.imax  = lim["imax"]  | 0.0f;
+        out.lim.pmax  = lim["pmax"]  | 0.0f;
+        out.lim.whmax = lim["whmax"] | 0.0f;
+    }
+    JsonArray arr = o["steps"].as<JsonArray>();
+    uint8_t n = 0;
+    for (JsonVariant sv : arr) {
+        if (n >= TDK_PROG_MAX_STEPS) break;
+        JsonObject so = sv.as<JsonObject>();
+        TdkProgStep& st = out.steps[n];
+        st.v = so["v"] | 0.0f;
+        st.i = so["i"] | 0.0f;
+        st.ramp_s = (uint32_t)(so["ramp"] | 0);
+        st.hold_s = (uint32_t)(so["hold"] | 0);
+        st.until = (uint8_t)(so["until"] | 0);
+        st.until_val = so["until_val"] | 0.0f;
+        st.until_stable_s = (uint16_t)(so["stable"] | 0);
+        n++;
+    }
+    out.n = n;
+    return true;
+}
+
+String progJson(const TdkProgram& p) {
+    SpiRamJsonDocument doc(4096);
+    doc["name"] = p.name;
+    doc["tick_ms"] = p.tick_ms;
+    doc["repeat"] = p.repeat;
+    doc["out_off_end"] = (p.out_off_end != 0);
+    JsonObject lim = doc["limits"].to<JsonObject>();
+    lim["vmax"] = p.lim.vmax;
+    lim["imax"] = p.lim.imax;
+    lim["pmax"] = p.lim.pmax;
+    lim["whmax"] = p.lim.whmax;
+    JsonArray arr = doc["steps"].to<JsonArray>();
+    for (uint8_t k = 0; k < p.n && k < TDK_PROG_MAX_STEPS; ++k) {
+        const TdkProgStep& st = p.steps[k];
+        JsonObject so = arr.createNestedObject();
+        so["v"] = st.v;
+        so["i"] = st.i;
+        so["ramp"] = st.ramp_s;
+        so["hold"] = st.hold_s;
+        so["until"] = st.until;
+        so["until_val"] = st.until_val;
+        so["stable"] = st.until_stable_s;
+    }
+    String out;
+    serializeJson(doc, out);
+    return out;
+}
+
+void progLog(const char* text) {
+    if (text && text[0]) tdkLogSys(text);
+}
+
+// Queue one program line; the caller updates its own gap timestamp.
+bool progSend(const char* cmd, uint32_t now) {
+    if (!tdkLambdaSend(String(cmd))) return false;
+    s_progRun.lastCmdMs = now;
+    return true;
+}
+
+void progFinish(uint32_t now, const char* why, bool aborted) {
+    if (!s_progRun.active) return;
+    s_progRun.outcome = aborted ? PROG_ABORT : PROG_DONE;
+    snprintf(s_progRun.reason, sizeof(s_progRun.reason), "%s", why && why[0] ? why : (aborted ? "aborted" : "completed"));
+    s_progRun.phase = PH_FINISH;
+    s_progRun.finishAtMs = now;
+    s_progRun.runEndMs = now;
+    char line[96];
+    if (aborted) {
+        snprintf(line, sizeof(line), "program aborted: %s", s_progRun.reason);
+        progLog(line);
+    }
+    // The output is opened by the run, so closing it is the default on both
+    // completion and abort. A unit with writes revoked mid-run cannot be told.
+    if (s_prog.out_off_end && tdkLambdaAllowWrite() && !s_listen && s_enabled) {
+        progSend("OUT 0", now);
+    }
+}
+
+// Advance to the next step / repeat / the end. Called once per completed step.
+void progNextStep(uint32_t now) {
+    if (s_progRun.step + 1 < s_prog.n) {
+        s_progRun.fromV = s_progRun.targetV;
+        s_progRun.fromI = s_progRun.targetI;
+        s_progRun.step++;
+        s_progRun.stepStartMs = now;
+        s_progRun.untilSinceMs = 0;
+        s_progRun.readSub = 0;
+        s_progRun.lastTickMs = now - s_prog.tick_ms;   // write the new target now
+        char line[48];
+        snprintf(line, sizeof(line), "program: step %u/%u",
+                 (unsigned)(s_progRun.step + 1), (unsigned)s_prog.n);
+        progLog(line);
+        return;
+    }
+    if (s_progRun.repeatIdx + 1 < s_prog.repeat) {
+        s_progRun.repeatIdx++;
+        s_progRun.fromV = s_progRun.targetV;
+        s_progRun.fromI = s_progRun.targetI;
+        s_progRun.step = 0;
+        s_progRun.stepStartMs = now;
+        s_progRun.untilSinceMs = 0;
+        s_progRun.readSub = 0;
+        s_progRun.lastTickMs = now - s_prog.tick_ms;
+        char line[48];
+        snprintf(line, sizeof(line), "program: repeat %u/%u",
+                 (unsigned)(s_progRun.repeatIdx + 1), (unsigned)s_prog.repeat);
+        progLog(line);
+        return;
+    }
+    progFinish(now, "completed", false);
+}
+
+void progTick(uint32_t now) {
+    if (!s_progRun.active) return;
+    if (s_progRun.phase == PH_FINISH) {
+        if ((now - s_progRun.finishAtMs) >= 600UL) {
+            s_progRun.active = false;
+            s_progRun.phase = PH_OUT;
+            char line[112];
+            snprintf(line, sizeof(line), "program %s: %.3f Wh, %u s",
+                     s_progRun.outcome == PROG_ABORT ? "aborted" : "done",
+                     s_progRun.energyWh,
+                     (unsigned)((s_progRun.runEndMs - s_progRun.runStartMs) / 1000UL));
+            progLog(line);
+        }
+        return;
+    }
+
+    // Safety: the toggles are enforced again here, not only at start.
+    if (!tdkLambdaAllowWrite() || s_listen || !s_enabled) {
+        progFinish(now, "writes disabled", true);
+        return;
+    }
+
+    // Energy + hard limits on every new measured sample.
+    if (s_values.valid && s_values.lastUpdateMs != 0 &&
+        s_values.lastUpdateMs != s_progRun.lastEnergyMs) {
+        const uint32_t dt = s_values.lastUpdateMs - s_progRun.lastEnergyMs;
+        s_progRun.energyWh = tdkProgEnergyAdd(s_progRun.energyWh, s_values.vMeas,
+                                              s_values.iMeas, dt);
+        s_progRun.lastEnergyMs = s_values.lastUpdateMs;
+        char why[24];
+        if (tdkProgLimitBreach(s_prog, s_values.vMeas, s_values.iMeas,
+                               s_progRun.energyWh, why, sizeof(why))) {
+            progFinish(now, why, true);
+            return;
+        }
+    }
+
+    // Read watchdog: two reads in a row without a parsed reply stop the run
+    // (the line may have been taken over by a PLC).
+    if (s_progRun.readSentMs != 0 && s_pending == P_NONE) {
+        if (s_values.lastUpdateMs >= s_progRun.readSentMs) {
+            s_progRun.timeouts = 0;
+            s_progRun.readSentMs = 0;
+        } else if ((now - s_progRun.readSentMs) > 2000UL) {
+            s_progRun.readSentMs = 0;
+            if (++s_progRun.timeouts >= 2) {
+                progFinish(now, "no reply", true);
+                return;
+            }
+        }
+    }
+
+    // Step timing: ramp + minimum hold (+ the condition held long enough).
+    const uint32_t elapsed = now - s_progRun.stepStartMs;
+    TdkProgStep& st = s_prog.steps[s_progRun.step];
+    const bool cond = s_values.valid &&
+        tdkProgUntilMet(st.until, st.until_val, s_values.vMeas, s_values.iMeas);
+    if (st.until == TDK_UNTIL_NONE) {
+        s_progRun.untilSinceMs = 0;
+    } else if (cond) {
+        if (s_progRun.untilSinceMs == 0) s_progRun.untilSinceMs = now;
+    } else {
+        s_progRun.untilSinceMs = 0;
+    }
+    const uint32_t held = s_progRun.untilSinceMs ? (now - s_progRun.untilSinceMs) : 0;
+    if (tdkProgStepDone(st, elapsed, held)) {
+        progNextStep(now);
+        return;
+    }
+
+    tdkProgTargets(st, elapsed, s_progRun.fromV, s_progRun.fromI,
+                   &s_progRun.targetV, &s_progRun.targetI);
+
+    // Setpoint confirmation (dvc profiles expose programmed V/I): after a few
+    // reads that disagree with what we wrote, the supply is not following.
+    if (s_profileDvc && s_values.valid && s_progRun.readSentMs == 0 &&
+        s_values.lastUpdateMs > s_progRun.confirmCheckedMs &&
+        (now - s_values.lastUpdateMs) < 4000UL) {
+        s_progRun.confirmCheckedMs = s_values.lastUpdateMs;
+        const float dv = fabsf(s_progRun.sentV - s_values.vSet);
+        const float di = fabsf(s_progRun.sentI - s_values.iSet);
+        const float tolV = 0.5f + fabsf(s_progRun.sentV) * 0.02f;
+        const float tolI = 0.02f + fabsf(s_progRun.sentI) * 0.05f;
+        if (s_progRun.sentV > -1000.0f && (dv > tolV || di > tolI)) {
+            if (++s_progRun.confirmMiss >= 4) {
+                progFinish(now, "setpoint ignored", true);
+                return;
+            }
+        } else {
+            s_progRun.confirmMiss = 0;
+        }
+    }
+
+    // One command at a time, 350 ms apart; setpoints only at the tick cadence.
+    if (s_pending != P_NONE) return;
+    if (s_progRun.lastCmdMs != 0 && (now - s_progRun.lastCmdMs) < 350UL) return;
+
+    if (s_progRun.phase == PH_OUT) {
+        progSend("OUT 1", now);
+        s_progRun.phase = PH_V;
+        s_progRun.lastTickMs = now - s_prog.tick_ms;   // first targets immediately
+        return;
+    }
+    const bool tickDue = (now - s_progRun.lastTickMs) >= s_prog.tick_ms;
+    if (s_progRun.phase == PH_V) {
+        if (tickDue && (s_progRun.sentV < -1000.0f ||
+                        fabsf(s_progRun.targetV - s_progRun.sentV) >= 0.099f)) {
+            char c[24];
+            snprintf(c, sizeof(c), "PV %.3f", s_progRun.targetV);
+            progSend(c, now);
+            s_progRun.sentV = s_progRun.targetV;
+        }
+        s_progRun.phase = PH_I;
+        return;
+    }
+    if (s_progRun.phase == PH_I) {
+        if (tickDue && (s_progRun.sentI < -1000.0f ||
+                        fabsf(s_progRun.targetI - s_progRun.sentI) >= 0.0099f)) {
+            char c[24];
+            snprintf(c, sizeof(c), "PC %.3f", s_progRun.targetI);
+            progSend(c, now);
+            s_progRun.sentI = s_progRun.targetI;
+        }
+        s_progRun.phase = PH_READ;
+        return;
+    }
+    // PH_READ: one feedback read per tick (DVC? carries V, I and both setpoints).
+    if (!tickDue) return;
+    const char* q = s_profileDvc ? s_cmdV : (s_progRun.readSub ? s_cmdI : s_cmdV);
+    if (!tdkIsQueryCmd(q)) q = "DVC?";
+    s_progRun.readSub ^= 1;
+    if (progSend(q, now)) s_progRun.readSentMs = now;
+    s_progRun.lastTickMs = now;
+    s_progRun.phase = PH_V;
+}
+
 } // namespace
 
 // ── public API ─────────────────────────────────────────────────────────────
@@ -708,6 +1018,21 @@ void tdkLambdaBegin() {
                           configManager.getTdkLambdaScaleI(),
                           configManager.getTdkLambdaOffV(),
                           configManager.getTdkLambdaOffI());
+    // Saved program. It is validated again on every start, so an old blob
+    // cannot run after a rating change; an invalid one is simply not loaded.
+    {
+        const String pj = configManager.getTdkLambdaProgramJson();
+        if (!pj.isEmpty()) {
+            char perr[48];
+            TdkProgram p;
+            if (progParse(pj, p, perr, sizeof(perr)) &&
+                tdkProgValidate(p, s_rateV, s_rateI, perr, sizeof(perr))) {
+                s_prog = p;
+            } else {
+                tdkLogSys("saved program ignored (invalid)");
+            }
+        }
+    }
     s_lastPollMs = millis();
     s_csvLastFlushMs = millis();
     pushLog("SYS", "TDK-Lambda module ready (SCPI console, read-only by default)");
@@ -784,9 +1109,16 @@ void tdkLambdaUpdate() {
         tdkLogSys("no reply (timeout) - retrying next interval");
     }
 
+    // Program sequencer: while a run is active it owns the line and reads at
+    // its own cadence; the telemetry poll waits (CSV rows still come from the
+    // program's reads).
+    if (s_progRun.active) {
+        progTick(now);
+    }
+
     // Poll cycle: DVC? -> MODE? -> OUT? then wait the configured interval.
-    if (!s_listen && !s_selfTestActive && s_polling && s_pending == P_NONE &&
-        (now - s_lastPollMs) >= s_pollMs) {
+    if (!s_progRun.active && !s_listen && !s_selfTestActive && s_polling &&
+        s_pending == P_NONE && (now - s_lastPollMs) >= s_pollMs) {
         // Profile-driven cycle:
         //   dvc   -> <query>            then <state>
         //   split -> <V query>, <I query> then <state>
@@ -876,6 +1208,29 @@ TdkStatus tdkLambdaGetStatus() {
     st.selfTestFail = ran ? (uint8_t)(kSelfTestCount - okCount) : 0;
     strncpy(st.selfTestVerdict, s_selfTestVerdict, sizeof(st.selfTestVerdict) - 1);
     strncpy(st.selfTestDetail, s_selfTestDetail, sizeof(st.selfTestDetail) - 1);
+    // Program sequencer: state, progress and the live target (chart overlay).
+    const char* pstate = "idle";
+    if (s_progRun.active) pstate = "running";
+    else if (s_progRun.outcome == PROG_DONE) pstate = "done";
+    else if (s_progRun.outcome == PROG_ABORT) pstate = "aborted";
+    snprintf(st.progState, sizeof(st.progState), "%s", pstate);
+    snprintf(st.progName, sizeof(st.progName), "%s", s_prog.name);
+    st.progStep = s_progRun.active ? (uint8_t)(s_progRun.step + 1)
+                                   : (uint8_t)(s_progRun.outcome ? s_progRun.step + 1 : 0);
+    st.progSteps = s_prog.n;
+    st.progRepeat = (uint8_t)(s_progRun.repeatIdx + 1);
+    st.progRepeats = s_prog.repeat;
+    st.progStepMs = s_progRun.active ? (millis() - s_progRun.stepStartMs) : 0;
+    st.progRunMs = (s_progRun.runStartMs == 0) ? 0
+        : ((s_progRun.runEndMs ? s_progRun.runEndMs : millis()) - s_progRun.runStartMs);
+    // Frozen when the run ends, so the chart overlay stops cycling after DONE.
+    st.progRunAgeMs = (s_progRun.runStartMs == 0) ? 0
+        : ((s_progRun.runEndMs ? s_progRun.runEndMs : millis()) - s_progRun.runStartMs);
+    st.progTargetV = s_progRun.active ? s_progRun.targetV : 0.0f;
+    st.progTargetI = s_progRun.active ? s_progRun.targetI : 0.0f;
+    st.progEnergyWh = (float)s_progRun.energyWh;
+    st.progTotalMs = (s_prog.n > 0) ? tdkProgTotalMs(s_prog) : 0;
+    snprintf(st.progReason, sizeof(st.progReason), "%s", s_progRun.reason);
     return st;
 }
 
@@ -1003,6 +1358,7 @@ void tdkLambdaSetLimits(float vMin, float vMax, float iMax, bool enabled) {
 void tdkLambdaSetListen(bool listen) {
     s_listen = listen;
     if (listen) {
+        if (s_progRun.active) progFinish(millis(), "listen mode", true);
         if (s_selfTestActive) { s_selfTestActive = false; s_pending = P_NONE; }
         tdkLogSys("modo escuta: TX desactivado (o mestre da linha e o PLC)");
     } else {
@@ -1019,6 +1375,7 @@ void tdkLambdaSetEnabled(bool enabled) {
     if (s_enabled == enabled) return;
     s_enabled = enabled;
     if (!enabled) {
+        if (s_progRun.active) progFinish(millis(), "module disabled", true);
         s_selfTestActive = false;
         s_pending = P_NONE;
         s_pollStep = 0;
@@ -1065,6 +1422,99 @@ void tdkLambdaSetCsvFormat(bool sensorFormat) {
 void tdkLambdaSetCsv(bool enabled) {
     s_csvEnabled = enabled;
     if (!enabled) s_csvPending = "";
+}
+
+
+// ── program sequencer: public API ─────────────────────────────────────────
+bool tdkLambdaProgramSetJson(const String& json, char* err, size_t errLen) {
+    if (err && errLen) err[0] = '\0';
+    if (s_progRun.active) {
+        tdkProgSetErr(err, errLen, "stop the running program first");
+        return false;
+    }
+    TdkProgram p;
+    char perr[64];
+    if (!progParse(json, p, perr, sizeof(perr))) {
+        tdkProgSetErr(err, errLen, perr);
+        return false;
+    }
+    if (!tdkProgValidate(p, s_rateV, s_rateI, perr, sizeof(perr))) {
+        tdkProgSetErr(err, errLen, perr);
+        return false;
+    }
+    s_prog = p;
+    configManager.setTdkLambdaProgramJson(progJson(s_prog));
+    char line[80];
+    snprintf(line, sizeof(line), "program saved: %s (%u steps)", s_prog.name, (unsigned)s_prog.n);
+    progLog(line);
+    return true;
+}
+
+String tdkLambdaProgramGetJson() {
+    if (s_prog.n < 1) return String();
+    return progJson(s_prog);
+}
+
+bool tdkLambdaProgramStart(char* err, size_t errLen) {
+    if (err && errLen) err[0] = '\0';
+    if (s_progRun.active) { tdkProgSetErr(err, errLen, "a program is already running"); return false; }
+    if (!s_enabled)       { tdkProgSetErr(err, errLen, "module is disabled"); return false; }
+    if (s_listen)         { tdkProgSetErr(err, errLen, "listen mode: TX disabled"); return false; }
+    if (!tdkLambdaAllowWrite()) { tdkProgSetErr(err, errLen, "allow writes is off"); return false; }
+    if (s_selfTestActive) { tdkProgSetErr(err, errLen, "line test is running"); return false; }
+    if (s_prog.n < 1)     { tdkProgSetErr(err, errLen, "save a program first"); return false; }
+    char perr[64];
+    if (!tdkProgValidate(s_prog, s_rateV, s_rateI, perr, sizeof(perr))) {
+        tdkProgSetErr(err, errLen, perr);
+        return false;
+    }
+    if (s_pending != P_NONE) { tdkProgSetErr(err, errLen, "line busy: wait for the pending reply"); return false; }
+    // No proof the supply is there (never answered and no recent read): refuse
+    // instead of running blind. The run itself aborts after two missed reads.
+    const uint32_t now = millis();
+    const uint32_t rxAge = (s_lastRxMs == 0) ? 0xFFFFFFFFUL : (now - s_lastRxMs);
+    if (!s_values.valid && rxAge > 120000UL) {
+        tdkProgSetErr(err, errLen, "no reply from the supply yet (use Test the line)");
+        return false;
+    }
+
+    memset(&s_progRun, 0, sizeof(s_progRun));
+    s_progRun.active = true;
+    s_progRun.outcome = PROG_RUN;
+    s_progRun.phase = PH_OUT;
+    s_progRun.step = 0;
+    s_progRun.repeatIdx = 0;
+    s_progRun.stepStartMs = now;
+    s_progRun.runStartMs = now;
+    s_progRun.lastTickMs = now;
+    s_progRun.lastCmdMs = now - 1000UL;      // first command goes immediately
+    s_progRun.lastEnergyMs = s_values.lastUpdateMs;   // no energy invented from before the run
+    s_progRun.confirmCheckedMs = 0;
+    s_progRun.sentV = -9999.0f;              // force the first PV/PC
+    s_progRun.sentI = -9999.0f;
+    s_progRun.fromV = s_values.valid ? s_values.vSet : 0.0f;
+    s_progRun.fromI = s_values.valid ? s_values.iSet : 0.0f;
+    s_progRun.targetV = s_progRun.fromV;
+    s_progRun.targetI = s_progRun.fromI;
+    char line[80];
+    snprintf(line, sizeof(line), "program started: %s (%u steps x %u)", s_prog.name,
+             (unsigned)s_prog.n, (unsigned)s_prog.repeat);
+    progLog(line);
+    return true;
+}
+
+void tdkLambdaProgramStop(const char* reason) {
+    if (!s_progRun.active) return;
+    progFinish(millis(), (reason && reason[0]) ? reason : "stopped by user", true);
+}
+
+bool tdkLambdaProgramRunning() { return s_progRun.active; }
+
+void tdkLambdaProgramClear() {
+    if (s_progRun.active) return;               // never pull the program from under a run
+    memset(&s_prog, 0, sizeof(s_prog));
+    configManager.setTdkLambdaProgramJson("");
+    tdkLogSys("program cleared");
 }
 
 #endif // ENABLE_TDK_LAMBDA == 1

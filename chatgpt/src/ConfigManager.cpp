@@ -517,6 +517,7 @@ void ConfigManager::ensureAllFieldsExist() {
         config["tdklambda"]["limit_v_min"] = 0.0;
         config["tdklambda"]["limit_v_max"] = 0.0;
         config["tdklambda"]["limit_i_max"] = 0.0;
+        config["tdklambda"]["program_json"] = "";  // Program tab: no program yet
         Serial.println(F("CFG: ensureAllFieldsExist() created tdklambda section"));
     }
 

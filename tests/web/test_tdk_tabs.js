@@ -81,13 +81,13 @@ function activeBtn(w) {
   return null;
 }
 
-test('five tabs are built, one per panel, with a default active', function () {
+test('six tabs are built, one per panel, with a default active', function () {
   const w = boot();
   w.tdkInitTabs();
   const btns = w.document.querySelectorAll('.tdk-tab-btn');
   const panels = w.document.querySelectorAll('.tdk-panel[data-tab]');
-  is(panels.length, 5, 'panels');
-  is(btns.length, 5, 'buttons');
+  is(panels.length, 6, 'panels');
+  is(btns.length, 6, 'buttons');
   is(activePanel(w), 'live', 'default panel (data-tab-default)');
   is(activeBtn(w).textContent, 'Live', 'default button');
 });
@@ -114,11 +114,11 @@ test('clicking a tab switches panel and remembers the choice', function () {
   const w = boot();
   w.tdkInitTabs();
   const btns = w.document.querySelectorAll('.tdk-tab-btn');
-  btns[2].onclick();
-  is(activePanel(w), 'csv', 'csv panel after clicking tab 3');
-  is(w.localStorage.getItem('tdk_tab'), '2', 'stored index');
+  btns[3].onclick();
+  is(activePanel(w), 'csv', 'csv panel after clicking tab 4');
+  is(w.localStorage.getItem('tdk_tab'), '3', 'stored index');
   // Reload: the stored tab wins over data-tab-default.
-  const w2 = boot({ stored: 2 });
+  const w2 = boot({ stored: 3 });
   w2.tdkInitTabs();
   is(activePanel(w2), 'csv', 'restored panel');
 });
@@ -127,7 +127,7 @@ test('a second init never duplicates the bar', function () {
   const w = boot();
   w.tdkInitTabs();
   w.tdkInitTabs();
-  is(w.document.querySelectorAll('.tdk-tab-btn').length, 5, 'buttons after two inits');
+  is(w.document.querySelectorAll('.tdk-tab-btn').length, 6, 'buttons after two inits');
 });
 
 test('tdkShowTab() and the catalogue shortcut land on the Console', function () {

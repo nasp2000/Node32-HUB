@@ -59,23 +59,23 @@ TEST_CASE("TDK page: shared page/wrap shell with balanced divs") {
     REQUIRE(firstChild != std::string::npos);
     CHECK(html.substr(firstChild, 32).find("'actions nav-inicio'") != std::string::npos);
     // Sections are .section-box + .section-title (IPG/Rambox construction).
-    CHECK(countOf(html, "class='section-box'") == 7);
-    CHECK(countOf(html, "class='section-title'") == 7);
+    CHECK(countOf(html, "class='section-box'") == 8);
+    CHECK(countOf(html, "class='section-title'") == 8);
     CHECK(countOf(html, "class='tdk-subtitle'") == 2);   // inside a section, not a section
 }
 
-TEST_CASE("TDK page: five tabs, one default, keys match the JS table") {
+TEST_CASE("TDK page: six tabs, one default, keys match the JS table") {
     const std::string html = page();
     CHECK(countOf(html, "id='tdkTabBar'") == 1);
-    CHECK(countOf(html, "class='tdk-panel' data-tab=") == 5);
+    CHECK(countOf(html, "class='tdk-panel' data-tab=") == 6);
     CHECK(countOf(html, "data-tab-default='1'") == 1);
 
-    const std::vector<std::string> keys = {"live", "console", "csv", "profile", "commands"};
+    const std::vector<std::string> keys = {"live", "program", "console", "csv", "profile", "commands"};
     for (const std::string& k : keys) {
         INFO("tab " << k);
         CHECK(countOf(html, "data-tab='" + k + "'") == 1);       // one panel
         CHECK(countOf(html, "key:'" + k + "'") == 1);            // one TDK_TABS entry
-        CHECK(countOf(html, "tipKey:'") >= 5);                   // tooltip per tab
+        CHECK(countOf(html, "tipKey:'") >= 6);                   // tooltip per tab
     }
     // The catalogue "use" button loads the command and jumps to the Console.
     CHECK(html.find("function tdkShowTab(key)") != std::string::npos);
@@ -201,4 +201,41 @@ TEST_CASE("TDK page: one Save button at the end persists every choice") {
         INFO(k);
         CHECK(html.find(k) != std::string::npos);
     }
+}
+
+TEST_CASE("TDK page: Program tab edits every value with steppers, never typing") {
+    const std::string html = page();
+    CHECK(html.find("data-tab='program'") != std::string::npos);
+    CHECK(html.find("id='pgBody'") != std::string::npos);
+    CHECK(html.find("function tdkNudge(") != std::string::npos);
+    CHECK(html.find("function _tdkStepper(") != std::string::npos);
+    CHECK(html.find("function tdkProgSave(") != std::string::npos);
+    CHECK(html.find("function tdkProgStatus(") != std::string::npos);
+    CHECK(html.find("/api/tdk-program-start") != std::string::npos);
+    CHECK(html.find("/api/tdk-program-stop") != std::string::npos);
+    CHECK(html.find("/api/tdk-program'") != std::string::npos);
+    // no native prompt(): the page uses its own confirm for the arm step
+    CHECK(html.find("prompt(") == std::string::npos);
+
+    // The panel's own numeric fields (repeat + 4 limits) are readonly and each
+    // sits between - and + buttons; the only editable field is the name.
+    const size_t a = html.find("data-tab='program'");
+    const size_t b = html.find("data-tab='console'");
+    REQUIRE(a != std::string::npos);
+    REQUIRE(b != std::string::npos);
+    const std::string panel = html.substr(a, b - a);
+    CHECK(countOf(panel, "class='tdk-step'") >= 5);
+    CHECK(countOf(panel, "readonly") >= 5);
+    CHECK(panel.find("id='pgStepV'") != std::string::npos);
+    CHECK(panel.find("id='pgStepI'") != std::string::npos);
+    CHECK(panel.find("id='pgStepT'") != std::string::npos);
+    // generated step rows use the same stepper for V, A, ramp, hold, threshold, for
+    CHECK(countOf(html, "_tdkStepper('pg") >= 6);
+}
+
+TEST_CASE("TDK page: Live chart draws the programmed targets dashed") {
+    const std::string html = page();
+    CHECK(html.find("function _tdkProgTargetAt(") != std::string::npos);
+    CHECK(html.find("setLineDash([5,4])") != std::string::npos);
+    CHECK(html.find("_tdkProgView.runAgeMs") != std::string::npos);
 }
