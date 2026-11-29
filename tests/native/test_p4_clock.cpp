@@ -14,7 +14,7 @@ TEST_CASE("P4 clock: elapsed is wrap-safe") {
 
 TEST_CASE("P4 clock: due at the boundary, not before") {
     CHECK(p4ClockDue(1000, 500, 500) == true);   // exactly the interval
-    CHECK(p4ClockDue(999, 499, 500) == false);   // one ms short
+    CHECK(p4ClockDue(998, 499, 500) == false);   // one ms short (999-499 == 500)
     CHECK(p4ClockDue(1000, 1000, 0) == true);    // zero interval is always due
     CHECK(p4ClockDue(1000, 1000, 1) == false);
     // Rollover: 0x50 ms elapsed across 2^32.
