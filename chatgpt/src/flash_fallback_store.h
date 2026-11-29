@@ -30,6 +30,7 @@
 #include "feature_flags.h"
 #include "structures.h"
 #include "email_flash_rpc.h" // read helpers below go through the stack-safe flash API
+#include "flash_media_gate.h" // P5: no LittleFS unload while video/stream runs
 
 #if ENABLE_FILESYSTEM==1
 
@@ -271,6 +272,14 @@ static bool flashFbWrite(const char* source, const char* data, size_t len,
     }
     if (slot->buf.size() >= FLASH_FB_BURST_BYTES ||
         (millis() - slot->lastFlushMs) >= flashFbWindowMs()) {
+#if ENABLE_CAMERA==1
+        // P5: never unload to LittleFS mid-video (sector erase holds the cache
+        // off 45 ms, 400 ms worst). The data stays buffered in PSRAM, bounded by
+        // FLASH_FB_BUF_CAP, and drains on the next call after the media stops.
+        extern bool cameraRecordActive();
+        extern bool cameraStreamIsActive();
+        if (flashWriteDeferred(cameraRecordActive() || cameraStreamIsActive(), false)) return true;
+#endif
         slot->ext = flashFbFormatCached(); // refresh on flush only (format switch safe)
         return flashFbFlushSlot(*slot);
     }

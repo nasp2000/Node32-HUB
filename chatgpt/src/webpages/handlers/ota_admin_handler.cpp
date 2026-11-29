@@ -32,6 +32,19 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                 return;
             }
 
+#if ENABLE_CAMERA==1
+            // P5: OTA erases/programs flash for minutes with the cache off.
+            // Refuse while the camera is recording: the AVI/SD stream would be
+            // destroyed and every PSRAM user stalls. Streaming (read-only) is ok.
+            extern bool cameraRecordActive();
+            if (cameraRecordActive()) {
+                request->send(409, "application/json",
+                              "{\"success\":false,\"message\":\"Stop the camera recording before OTA\"}");
+                directLogPrintln(F("OTA refused: camera is recording"));
+                return;
+            }
+#endif
+
             static bool updating = false;
             static bool hasError = false;
             static String errorMsg;
@@ -89,6 +102,11 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
 
                         if (totalSize > 0) {
                             // Signed firmware: strip 260 bytes (4 magic + 256 signature)
+                            // P5: this handler runs on the AsyncTCP task, whose stack
+                            // is in internal RAM. Keep esp_ota_*/esp_partition_* here:
+                            // they assert when the calling task's stack is in PSRAM
+                            // (esp_task_stack_is_sane_cache_disabled), and the cache is
+                            // off during the erase/program windows.
                             fwSize = totalSize - 260;
                             otaVerifyInit(totalSize);
                             bool begun = Update.begin(fwSize);

@@ -386,9 +386,8 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1, P2, P3 e P4 (2026-11-28)**; as
-restantes não. Ordem = ganho por unidade de esforço; "S/M/L" é esforço de
-engenharia, não prazo.
+Nada disto está implementado — **excepto P1–P5 (2026-11-28)**; as restantes não.
+Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -548,7 +547,7 @@ Falta validar em bancada: 1080p contínuo + visão + gravação, e ler o
 `[CAM-P4/PSRAM]` num aparelho já carregado para confirmar a fragmentação. Este
 ambiente não tem hardware.
 
-### P5 — Flash vs tempo real (M)
+### P5 — Flash vs tempo real (M) — implementado (2026-11-28)
 
 - Um erase de sector desliga a cache **45 ms** (400 ms no pior caso): nenhuma
   gravação LittleFS (config, telemetria, log em ficheiro) deve cair a meio de uma
@@ -561,6 +560,26 @@ ambiente não tem hardware.
   gravar.
 - `esp_partition_*`/`esp_ota_*` a partir de PSRAM fazem assert — documentar junto da
   função, para não se repetir.
+
+**Implementação.** A regra ficou em `flash_media_gate.h` (`flashWriteDeferred`,
+puro e testado: media activo adia, forçado não adia):
+
+- `ConfigManager::loop()` não grava config enquanto `cameraRecordActive()` ou
+  `cameraStreamIsActive()`: a alteração fica *dirty* e é drenada no primeiro loop
+  depois do fim do segmento/stream. O contador de desgaste (`storNoteCfgSave`) só
+  é consumido quando a escrita acontece.
+- O *unload* do fallback de telemetria para LittleFS (`flash_fallback_store.h`)
+  também espera: os dados continuam bufferizados em PSRAM (limite
+  `FLASH_FB_BUF_CAP`) e são escritos no primeiro flush após a câmara parar. Flushes
+  forçados (reboot/OTA) não passam pelo gate.
+- OTA: o handler recusa com **409** enquanto `cameraRecordActive()` (o stream de
+  AVI/SD seria destruído e todos os utilizadores de PSRAM parariam). Continua
+  permitido com a câmara só a fazer stream (leitura).
+- Pilha interna: não há nenhum `xTaskCreateWithCaps(..., MALLOC_CAP_SPIRAM)` no
+  caminho P4/câmara; o OTA corre na task do AsyncTCP (pilha interna) e ficou
+  comentado junto do `Update.begin()` que `esp_ota_*`/`esp_partition_*` fazem
+  assert se a task tiver a pilha em PSRAM
+  (`esp_task_stack_is_sane_cache_disabled`).
 
 ### P6 — `millis()`/`micros()` no P4 (S)
 

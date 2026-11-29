@@ -20,6 +20,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "psram_helpers.h" // SpiRamJsonDocument - allocates large JSON docs in PSRAM
+#include "flash_media_gate.h" // P5: defer background LittleFS writes mid-video
 #include "sched_dt_limits.h" // SCHED_DT_SLOT_MAX - sched_dt storage bounds
 
 // Dual-storage architecture: NVS (boot-critical) + LittleFS (everything else)
@@ -762,6 +763,15 @@ public:
     void loop() {
         if (!isDirty) return;
         if (millis() - lastDirtyMark < 3000UL) return;  // debounce window
+#if ENABLE_CAMERA==1
+        // P5: a flash sector erase holds the cache off for ~45 ms (400 ms worst)
+        // and stalls every task not in internal RAM. While the camera records or
+        // streams, keep the change dirty and flush at the next segment boundary
+        // instead of dropping frames mid-video.
+        extern bool cameraRecordActive();
+        extern bool cameraStreamIsActive();
+        if (flashWriteDeferred(cameraRecordActive() || cameraStreamIsActive(), false)) return;
+#endif
         // Flash wear cap: max STOR_CFG_MAX_DAY routine config saves per day.
         // Over budget → stay dirty, flush tomorrow (forced saves bypass).
         if (!storNoteCfgSave()) return;
