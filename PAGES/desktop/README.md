@@ -371,7 +371,7 @@ the tab was on Home. If `location` is not the requested path, the capture is voi
 
 | Page | Route | Image | Status |
 |---|---|---|---|
-| TDK-Lambda / Genesys | `/tdk-lambda` | `tdk_lambda.png` | `page_tdk_lambda_asset.cpp` (fragment) + the page shell | 1440 × 1430 · 148 966 B | **Live capture** (2026-11-28). Shows the module switch, the line-test verdict and the live values; at the end of the page, the new **💾 Save configuration** button re-sends every choice in one POST (the per-control autosave stays). Setup also carries Rated V/I and **Apply RS232 defaults**. Build `v1.120 - Nov 28 2026 16:35:47 WET`. |
+| TDK-Lambda / Genesys | `/tdk-lambda` | `tdk_lambda.png` | `page_tdk_lambda_asset.cpp` (fragment) + the page shell | 1440 × 1430 · 142 485 B | **Live capture** (2026-11-29). Six tabs, now including **Program** (V/I against time: ramps, hold, I/V end conditions, limits, steppers only). Shows module active/master/link OK/polling/CSV, live 48.01 V / 0.480 A in CV with the output ON, the trend chart from the buffer and the **💾 Save configuration** button that re-sends every choice in one POST. Build `v1.120 - Nov 29 2026 20:28:43 WET`. |
 | `/ipg-laser` | `ipg_laser.png` | **done** (smoke — §3.12; the page script is dead as shipped, `BACKLOG.md` IPG-7) |
 | USB/IP server | `/usb-server` | `usb_server.png` | **done** (smoke — §3.12) |
 
