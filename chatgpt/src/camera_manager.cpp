@@ -729,6 +729,8 @@ static size_t streamCacheBytesFor(framesize_t fs) {
 void cameraLoop() {
     if (!s_ready) return;
 
+    // P6: one clock read for this pump pass (the P4 clock costs ~0.8 us a call;
+    // the capture polls below need fresh time, this pass-level value doesn't).
     uint32_t nowMs = millis();
 
     // The single-pump path below serves BOTH the live MJPEG cache and the

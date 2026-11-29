@@ -386,7 +386,7 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1–P5 (2026-11-28)**; as restantes não.
+Nada disto está implementado — **excepto P1–P6 (2026-11-29)**; as restantes não.
 Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
@@ -581,13 +581,35 @@ puro e testado: media activo adia, forçado não adia):
   assert se a task tiver a pilha em PSRAM
   (`esp_task_stack_is_sane_cache_disabled`).
 
-### P6 — `millis()`/`micros()` no P4 (S)
+### P6 — `millis()`/`micros()` no P4 (S) — implementado (2026-11-29)
 
 `esp_timer_get_time()` faz uma divisão de 64 bits em software (~794 ns no BMDS;
 `millis()`/`micros()` do Arduino passam por lá). Em loops que chamam `millis()`
 dezenas de vezes por iteração isto é CPU mensurável. Proposta: ler uma vez por
 iteração do `loop()`/pump e passar o valor; medir com o contador de ciclos antes e
 depois. Não é para aplicar cegamente a todo o código — só aos caminhos quentes P4.
+
+**Implementação.** `p4_clock.h`: `p4ClockElapsed`/`p4ClockDue` (subtracção de 32
+bits, segura no rollover; teste nativo `test_p4_clock`) e
+`p4ClockBenchUsX10PerCall()`, que mede o custo real de um `millis()` com o
+contador de ciclos (`esp_cpu_get_cycle_count()`), disponível com
+`-DP4_CLOCK_BENCH=1` (imprime uma linha `[CLOCK] P4 millis() ~ X.Y us/call` uma
+vez no arranque).
+
+- **Pump GRBL** (`grblSenderUpdate`, o caminho quente do P4 CNC): uma leitura no
+  topo (`upNowMs`) serve o intervalo de poll, o timeout de cancel, o stall de
+  inflight e o cálculo de CPM — eram 4 chamadas por passagem. As chamadas mais
+  abaixo continuam frescas porque a passagem pode bloquear em SD/ficheiro (está
+  comentado no código).
+- **Pump da câmara** (`cameraLoop`): já lia `nowMs` uma vez por passagem; ficou
+  anotado. Os polls de captura (`cameraP4Capture`) precisam de tempo fresco a cada
+  iteração — não se cacheiam.
+- O `loop()` principal tem 65 chamadas a `millis()`, mas a maioria é código RS232,
+  compilado fora nos packs P4; os handlers P4 já guardam `_now` localmente.
+
+Medição em hardware (antes/depois, com `-DP4_CLOCK_BENCH=1`) fica para a bancada:
+este ambiente não tem placa. A conta para dimensionar: chamadas removidas por
+segundo × µs/chamada medidos.
 
 ### P7–P12 — resumo
 

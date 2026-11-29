@@ -9,6 +9,7 @@ static void bootLogDrainQueue();
 #include "loop_blocks.h"
 #include "email_flash_rpc.h" // emailFlashServe(): runs PSRAM-task flash ops here
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
+#include "p4_clock.h"        // P6: one clock read per hot pass / opt-in bench
 #if SCREEN_TYPE == 3
 #include "touch7_log.h" // T7LOG heartbeat (loop alive proof on UART0)
 #endif
@@ -33,6 +34,20 @@ void loop() {
 #define S3MARK(tag) do { if (s3mark) { Serial.printf("LOOP: %s\n", tag); Serial.flush(); } } while (0)
 #else
 #define S3MARK(tag) do {} while (0)
+#endif
+
+#if defined(P4_CLOCK_BENCH) && (P4_CLOCK_BENCH)
+    // P6 bench: build with -DP4_CLOCK_BENCH=1 to print what one millis() call
+    // costs on this P4 (CPU cycle counter), so the saving can be sized.
+    static bool s_p4ClockBenchDone = false;
+    if (!s_p4ClockBenchDone) {
+        s_p4ClockBenchDone = true;
+        const uint32_t usx10 = p4ClockBenchUsX10PerCall(2000);
+        char clockBench[72];
+        snprintf(clockBench, sizeof(clockBench), "[CLOCK] P4 millis() ~ %u.%u us/call (n=2000)",
+                 (unsigned)(usx10 / 10u), (unsigned)(usx10 % 10u));
+        sendVirtualMessage(String(clockBench), INFO, false, true);
+    }
 #endif
     // ✅ UNIFIED STORAGE: Check and switch storage mode automatically (SD ↔ PSRAM ↔ NONE)
     // Runs every loop iteration to ensure immediate failover when SD becomes available/unavailable

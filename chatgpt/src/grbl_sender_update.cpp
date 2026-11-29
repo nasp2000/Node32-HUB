@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <esp_task_wdt.h>
 #include "commands.h"
+#include "p4_clock.h"   // P6: one clock read per pump pass
 
 extern void wsGrblLoop() __attribute__((weak));
 
@@ -27,6 +28,11 @@ static void directLogPrintf(const char* fmt, ...) {
 
 void grblSenderUpdate() {
     esp_task_wdt_reset();
+    // P6: one clock read for this pump pass. The early throttles below (poll
+    // interval, cancel timeout, inflight stall, rate) all use it; the later
+    // ones keep fresh calls because this pass can block on SD/file work between
+    // here and them (see the drain loop).
+    const uint32_t upNowMs = (uint32_t)millis();
     // Drain UART RX before anything else — otherwise GRBL responses pile up unread.
     grblTransportPollRx();
 
@@ -75,10 +81,9 @@ void grblSenderUpdate() {
                 effectivePollMs = GRBL_STATUS_POLL_ADAPTIVE_SOFT_MS;
             }
         }
-        uint32_t now = millis();
-        if (now - s_lastPollMs >= effectivePollMs &&
+        if (p4ClockDue(upNowMs, s_lastPollMs, effectivePollMs) &&
             pollOutstandingNow < (uint8_t)GRBL_STATUS_POLL_MAX_OUTSTANDING) {
-            s_lastPollMs = now;
+            s_lastPollMs = upNowMs;
             const uint8_t useSlot = resolveConnectedUsbSlot(s_slot);
             s_slot = useSlot;
             // Retry up to 5 times (~5ms total) — the high-priority PSRAM feeder
@@ -139,12 +144,10 @@ void grblSenderUpdate() {
 
     if (xSemaphoreTake(s_mutex, MUTEX_TIMEOUT) != pdTRUE) return;
     jobLogTickLocked();
-    if (s_workflowState == GrblWorkflowState::CANCELLING && s_cancellingSinceMs > 0) {
-        uint32_t nowMs = millis();
-        if (nowMs - s_cancellingSinceMs >= 350) {
-            s_cancellingSinceMs = 0;
-            setWorkflowStateLocked(GrblWorkflowState::IDLE, "cancel_complete_timeout");
-        }
+    if (s_workflowState == GrblWorkflowState::CANCELLING && s_cancellingSinceMs > 0 &&
+        p4ClockElapsed(upNowMs, s_cancellingSinceMs) >= 350) {
+        s_cancellingSinceMs = 0;
+        setWorkflowStateLocked(GrblWorkflowState::IDLE, "cancel_complete_timeout");
     }
     if (s_state == GrblStreamState::PAUSED && s_workflowState == GrblWorkflowState::HOLD && s_inflight == 0) {
         setWorkflowStateLocked(GrblWorkflowState::PAUSED, "pause_stable_no_inflight");
@@ -166,7 +169,7 @@ void grblSenderUpdate() {
     // Inflight stall recovery for manual mode: if no bytes have been acknowledged
     // for >5s and we are not actively streaming, reset inflight so subsequent
     // manual commands ($$, $H, etc.) are not blocked by stale fifo state.
-    const uint32_t stallNowMs = millis();
+    const uint32_t stallNowMs = upNowMs;
     if (s_inflight > 0 && s_jobSource == GrblJobSource::NONE && s_lastRxMs > 0) {
         if ((stallNowMs - s_lastRxMs) >= 5000UL) {
             directLogPrintf("[GRBL] inflight stall recovery: resetting inflight=%u fifoCount=%u (lastRx=%lums ago)\n",
@@ -186,7 +189,7 @@ void grblSenderUpdate() {
         }
     }
 
-    const uint32_t nowRateMs = millis();
+    const uint32_t nowRateMs = upNowMs;
     if (nowRateMs - s_rateLastMs >= 1000UL) {
         const uint32_t deltaAck = s_linesAcked - s_rateLastAck;
         const uint32_t deltaMs = nowRateMs - s_rateLastMs;
