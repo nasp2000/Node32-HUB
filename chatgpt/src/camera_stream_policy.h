@@ -79,3 +79,21 @@ static inline bool cameraPumpNeeded(bool streaming, bool h264Session, bool mjpeg
 static inline bool cameraPumpFeedsRecorder(bool mjpegRec) {
     return mjpegRec;
 }
+
+// On the P4 the staging pump above feeds a recording with no viewer (12 fps
+// measured vs 5.75 fps from the recorder's own capture). The recorder tick
+// keeps a fallback for boards/states with no staging feed, but it must not
+// become a second feeder: only run it when no other consumer is capturing and
+// the staging heartbeat has gone quiet. Same 400 ms window the tick used
+// inline; extracted so the native test pins the hand-off, not just the gate.
+#define CAM_REC_PUMP_FALLBACK_MS 400UL
+
+static inline bool cameraRecordIdlePumpDue(uint32_t nowMs,
+                                           uint32_t lastPumpFeedMs,
+                                           bool streamActive,
+                                           bool motionSampling,
+                                           bool selfPaced) {
+    if (streamActive || motionSampling || selfPaced) return false;
+    if (lastPumpFeedMs == 0) return true;  // never fed by the staging pump
+    return (uint32_t)(nowMs - lastPumpFeedMs) >= CAM_REC_PUMP_FALLBACK_MS;
+}

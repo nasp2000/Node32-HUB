@@ -22,6 +22,7 @@ void storNoteSdWrite(uint64_t bytes);
 #include "camera_manager.h"   // cameraGetConfig(), cameraCaptureFrame()
 #include "camera_config.h"
 #include "camera_motion.h"    // cameraMotionSamplingActive() — skip captures mid-switch
+#include "camera_stream_policy.h"  // P2: staging-pump feed / idle-pump fallback (pure)
 #include "direct_log.h"
 
 // ---------------------------------------------------------------------------
@@ -1622,10 +1623,11 @@ void cameraRecordTick(uint32_t nowMs) {
     // when that pump has gone quiet — a fallback, not a second feeder. The
     // heartbeat is only set while the staging pump actually feeds, so boards
     // that keep this path (S3) behave exactly as before.
-    uint32_t pumpFeedMs = cameraLoopPumpFeedMs();
-    bool pumpFeeding = pumpFeedMs != 0 && (nowMs - pumpFeedMs) < 400UL;
-    if (s_active && cfg.dashcam_mins == 0 && !s_tlActive && !pumpFeeding &&
-        !cameraStreamIsActive() && !cameraMotionSamplingActive()) {
+    bool idlePumpDue = cameraRecordIdlePumpDue(nowMs, cameraLoopPumpFeedMs(),
+                                               cameraStreamIsActive(),
+                                               cameraMotionSamplingActive(),
+                                               cfg.dashcam_mins != 0 || s_tlActive);
+    if (s_active && idlePumpDue) {
         uint32_t intervalMs = (s_fps > 0) ? (1000UL / s_fps) : 100UL;
         if (s_lastFrameMs == 0 || (nowMs - s_lastFrameMs) >= intervalMs) {
             s_lastFrameMs = nowMs;
