@@ -122,6 +122,130 @@ static volatile uint32_t s_lastPumpFeedMs = 0;
 // Stream consumers (MJPEG callback, RTSP, etc.) take it to sleep until a new frame arrives.
 static SemaphoreHandle_t s_frameSema = nullptr;
 
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+// ── Refcounted frames (P4, S3 path) ─────────────────────────────────────────
+// The driver's own JPEG buffers are handed to the readers; nothing is copied
+// into the ring above (which does not even get allocated here). `s_fbRefs` is
+// the pure bookkeeping (camera_stream_slots.h), `s_fbPtr` maps a table slot to
+// the frame, `s_latestSlot` is the retained newest frame (photo cache / one-shot
+// readers) and `s_mailboxSlot` the single frame waiting for the viewer.
+// Publish happens only when the mailbox is empty; a pin takes the mailbox over
+// (or retains the latest) and the last release returns the buffer to the driver
+// with esp_camera_fb_return() — from whichever task dropped the last reference,
+// which esp32-camera supports (its fb pool is a queue; the reference build does
+// the same from the streaming task).
+static CamFbRefTable    s_fbRefs;
+static camera_fb_t*     s_fbPtr[CAM_FB_REF_SLOTS] = {nullptr};
+static int              s_latestSlot  = -1;
+static int              s_mailboxSlot = -1;
+static uint32_t         s_mailboxGen  = 0;
+static volatile uint8_t s_fbHeldNow   = 0;   // diagnostics: frames held now
+
+// The table is tiny and touched from two cores (pump on core 1, reader on
+// core 0/AsyncTCP), so it is guarded by a spinlock: the critical sections do
+// bookkeeping only — esp_camera_fb_return() always happens OUTSIDE, which also
+// means a release can never be lost to a lock timeout (a lost release would
+// leak a driver buffer and starve the camera permanently).
+static portMUX_TYPE s_fbMux = portMUX_INITIALIZER_UNLOCKED;
+
+// Drop one reference. Returns the frame when this was the last holder (the
+// caller returns it to the driver outside the critical section). Ported from
+// the reference build's releaseCapturedFrameRefLocked(), same contract.
+static camera_fb_t* camFbReleaseLocked(int slot) {
+    if (!camFbRefValid(&s_fbRefs, slot)) return nullptr;
+    if (camFbRefRelease(&s_fbRefs, slot) != 0) return nullptr;
+    camera_fb_t* fb = s_fbPtr[slot];
+    s_fbPtr[slot] = nullptr;
+    if (s_latestSlot == slot) s_latestSlot = -1;
+    if (s_mailboxSlot == slot) s_mailboxSlot = -1;
+    s_fbHeldNow = camFbRefHeld(&s_fbRefs);
+    return fb;
+}
+
+// Drop one reference by table slot (viewer unpin / one-shot reader release).
+static void camFbReleaseSlot(int slot) {
+    camera_fb_t* done = nullptr;
+    portENTER_CRITICAL(&s_fbMux);
+    done = camFbReleaseLocked(slot);
+    portEXIT_CRITICAL(&s_fbMux);
+    if (done) esp_camera_fb_return(done);
+}
+
+// Publish a captured frame: retain it for the readers that can take it now,
+// then drop the publish's own reference. Takes care of the frame — the caller
+// must NOT return it (not even on failure).
+static void camFbPublish(camera_fb_t* fb, uint32_t nowMs) {
+    if (!fb) return;
+    camera_fb_t* ret1 = nullptr;
+    camera_fb_t* ret2 = nullptr;
+    bool handed = false;
+    int slot = -1;
+
+    portENTER_CRITICAL(&s_fbMux);
+    slot = camFbRefInsert(&s_fbRefs);
+    if (slot >= 0) {
+        s_fbPtr[slot] = fb;
+        s_cacheGen++;
+        const uint32_t gen = s_cacheGen;
+
+        // 1) Photo cache ("latest", one-shot readers). Kept only when the
+        // buffer budget allows it: with fb_count 2 a viewer pin + latest would
+        // hold every driver buffer and fb_get() would starve. With 3-4 there
+        // is always one free for the DMA engine.
+        const bool keepLatest = (s_activeFbCount >= 3);
+        if (keepLatest) camFbRefRetain(&s_fbRefs, slot);
+        const int oldLatest = s_latestSlot;
+        s_latestSlot = keepLatest ? slot : -1;
+
+        // 2) Viewer mailbox: only when empty (MJPEG2SD rule) — a slow viewer
+        // drops frames instead of pinning the pump.
+        if (s_mailboxSlot < 0) {
+            camFbRefRetain(&s_fbRefs, slot);
+            s_mailboxSlot = slot;
+            s_mailboxGen = gen;
+            handed = true;
+        }
+
+        s_streamCacheValid = true;
+        s_cachePublishMs = nowMs;
+
+        // 3) The publish's own reference. If nothing above took the frame it
+        // is freed here (nothing to show, nothing leaked).
+        ret1 = camFbReleaseLocked(slot);
+        if (oldLatest >= 0 && oldLatest != slot) ret2 = camFbReleaseLocked(oldLatest);
+        s_fbHeldNow = camFbRefHeld(&s_fbRefs);
+    }
+    portEXIT_CRITICAL(&s_fbMux);
+
+    if (slot < 0) esp_camera_fb_return(fb);   // table full: drop, never leak
+    if (ret1) esp_camera_fb_return(ret1);
+    if (ret2) esp_camera_fb_return(ret2);
+    if (handed) xSemaphoreGive(s_frameSema);
+}
+
+// Release everything held (session stop / camera stop): every frame goes back
+// to the driver, otherwise the next capture finds no free buffer.
+static void camFbDropAll() {
+    camera_fb_t* ret[CAM_FB_REF_SLOTS] = {nullptr};
+    portENTER_CRITICAL(&s_fbMux);
+    for (int i = 0; i < CAM_FB_REF_SLOTS; i++) {
+        // Force every outstanding reference down: a stop must not leave the
+        // driver without buffers (a viewer still mid-send would see a torn
+        // frame, never a crash — and it is about to be closed anyway).
+        while (camFbRefValid(&s_fbRefs, i)) ret[i] = camFbReleaseLocked(i);
+    }
+    camFbRefReset(&s_fbRefs);
+    s_latestSlot = -1;
+    s_mailboxSlot = -1;
+    s_mailboxGen = 0;
+    s_fbHeldNow = 0;
+    portEXIT_CRITICAL(&s_fbMux);
+    for (int i = 0; i < CAM_FB_REF_SLOTS; i++) {
+        if (ret[i]) esp_camera_fb_return(ret[i]);
+    }
+}
+#endif // !TARGET_BOARD_P4
+
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
 // P4 idle-capture slot (perf): one persistent PSRAM buffer replaces the two
 // ps_malloc (staging + exact copy) and the extra full-frame memcpy the idle
@@ -728,26 +852,14 @@ bool cameraInitInProgress() {
     return s_initInProgress;
 }
 
-// Absolute ceiling for one cached JPEG. P4 uses a 2 MB encoder output slot for
-// 1080p; keep the stream cache at least that large so HD frames are not silently
-// dropped between capture and MJPEG publication. S3 still allocates by estimate.
-// The live allocation is sized per framesize at stream start (w*h/5, the
-// MJPEG2SD sizing rule); this cap only guards the MJPEG drop check.
-// The buffer is allocated once at stream start and never reallocated while
-// readers exist, avoiding a race between core 0's callback reading the
-// pointer and core 1's loop freeing it.
+// Absolute ceiling for one cached JPEG — P4 only (the S3 path keeps the
+// driver's own buffers, P4 refcount, and never allocates a ring). P4 uses a
+// 2 MB encoder output slot for 1080p; the ring slots are sized from it so HD
+// frames are not silently dropped between capture and MJPEG publication. The
+// buffer is allocated once at stream start and never reallocated while readers
+// exist, avoiding a race between core 0's callback reading the pointer and
+// core 1's loop freeing it.
 #define STREAM_CACHE_MAX_BYTES (2UL * 1024UL * 1024UL)
-#define STREAM_CACHE_MIN_BYTES (192UL * 1024UL)
-
-// Cache bytes for a framesize: width*height/5 JPEG estimate, clamped.
-static size_t streamCacheBytesFor(framesize_t fs) {
-    uint16_t w = 640, h = 480;
-    cameraSensorFrameSizeDims((uint8_t)fs, w, h);
-    size_t need = (size_t)w * (size_t)h / 5;
-    if (need < STREAM_CACHE_MIN_BYTES) need = STREAM_CACHE_MIN_BYTES;
-    if (need > STREAM_CACHE_MAX_BYTES) need = STREAM_CACHE_MAX_BYTES;
-    return need;
-}
 
 // ── Capture pump (P3): own task, fixed cadence ─────────────────────────────
 // What the pump must serve this pass. cameraPumpTask() and cameraLoop()'s gate
@@ -856,12 +968,10 @@ static void cameraPumpTick(uint32_t nowMs) {
             if (!s_p4Stage && (s_streamSlotCap > 0 || pumpForH264 || pumpForRec)) {
                 // One slot's worth (the ring is slots*cap, so using the ring
                 // total here would triple the staging buffer for no reason).
+                // P4 only (this block is inside the P4 branch): one ring slot
+                // worth, or the ceiling when no viewer sized the ring.
                 size_t cap = s_streamSlotCap ? s_streamSlotCap
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
-                                               : (size_t)STREAM_CACHE_MAX_BYTES;
-#else
-                                               : streamCacheBytesFor(s_config.framesize);
-#endif
+                                             : (size_t)STREAM_CACHE_MAX_BYTES;
                 s_p4Stage = (uint8_t*)(psramFound() ? ps_malloc(cap) : malloc(cap));
                 s_p4StageCap = s_p4Stage ? cap : 0;
             }
@@ -935,6 +1045,7 @@ static void cameraPumpTick(uint32_t nowMs) {
                 s_lastPumpFeedMs = millis();  // idle-pump fallback heartbeat
             }
 #endif
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
             if (src && s_streamSlotCap > 0 && srcLen <= s_streamSlotCap) {
                 bool published = false;
                 if (s_streamCacheMux && xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(10)) == pdTRUE) {
@@ -963,14 +1074,19 @@ static void cameraPumpTick(uint32_t nowMs) {
                         xSemaphoreGive(s_frameSema);
                     }
                 }
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
                 // P4 staging buffer is reused, not freed (see above).
-#else
-                esp_camera_fb_return(fb);
-            } else if (fb) {
-                esp_camera_fb_return(fb);
-#endif
             }
+#else
+            // P4 (refcount): no copy — the captured driver frame becomes the
+            // newest frame (one reference for one-shot readers) and, if the
+            // viewer's mailbox is empty, the frame waiting to be sent. The
+            // publish takes its own references, so the pump must not return it.
+            if (fb && s_streamActive) {
+                camFbPublish(fb, nowMs);
+            } else if (fb) {
+                esp_camera_fb_return(fb);   // no consumer: straight back to the driver
+            }
+#endif
         }
     }
 }
@@ -1084,6 +1200,18 @@ void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples) {
     camPumpJitterStats(&s_pumpJitter, meanMs, sdMs, samples);
 }
 
+// P4 (refcount): frames currently held by the pipeline (driver buffers that
+// have not been returned yet). 0 in every steady state is the goal: latest +
+// the viewer's frame is at most 2 while streaming, so a number that climbs
+// means a leaked reference (and, soon, a starved driver).
+uint8_t cameraFbHeldNow() {
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    return s_fbHeldNow;
+#else
+    return 0;   // P4 keeps the ring: no driver buffers are retained
+#endif
+}
+
 // Heartbeat for the recorder's idle pump: millis() of the last frame the
 // staging pump handed to the MJPEG recorder (0 = never). cameraRecordTick()
 // only captures on its own when this is stale, so a running staging pump is
@@ -1139,19 +1267,15 @@ int cameraDetectedMaxFrameSize() {
 bool cameraStreamStart() {
     if (!s_ready || s_streamActive) return false;
 
-    // Size the cache for the live framesize (w*h/5 JPEG estimate). Realloc
-    // here is safe: no stream readers exist yet (s_streamActive is false),
-    // and the loop pre-capture only runs while active. Reuse the buffer when
-    // it already covers the need to avoid repeated PSRAM churn.
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
+    // P4 ring: size the cache for the live framesize (w*h/5 JPEG estimate).
+    // Realloc here is safe: no stream readers exist yet (s_streamActive is
+    // false), and the loop pre-capture only runs while active. Reuse the buffer
+    // when it already covers the need to avoid repeated PSRAM churn.
     // P4 exception: the MIPI/USB pipelines capture at device-negotiated size
     // (Res select is accepted-but-unverified until HW measures the actual
     // default), so always size at the ceiling there — never drop real frames.
-    size_t need =
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
-        STREAM_CACHE_MAX_BYTES;
-#else
-        streamCacheBytesFor(s_config.framesize);
-#endif
+    size_t need = STREAM_CACHE_MAX_BYTES;
     // Ring needs CAM_STREAM_SLOTS slots of `need` bytes each, contiguous.
     size_t total = need * (size_t)CAM_STREAM_SLOTS;
     if (!s_streamCache || s_streamCacheSize < total) {
@@ -1166,6 +1290,14 @@ bool cameraStreamStart() {
         s_streamCacheSize = total;
     }
     s_streamSlotCap = need;
+#else
+    // P4 (refcount): no ring at all — the driver's buffers ARE the cache, so a
+    // session costs zero extra PSRAM (the 3 x w*h/5 block that used to be
+    // allocated here is gone; P2 spends that budget on framebuffers instead).
+    s_streamSlotCap = 0;
+    if (s_streamCache) { free(s_streamCache); s_streamCache = nullptr; s_streamCacheSize = 0; }
+    camFbDropAll();   // fresh session: nothing retained from a previous one
+#endif
 
     s_streamActive = true;
     s_streamCacheValid = false;
@@ -1187,7 +1319,12 @@ void cameraStreamStop() {
     streamFpsWindowReset(&s_fpsWin);
     s_framesSentTotal = 0;
     camPumpJitterReset(&s_pumpJitter);  // P3: no session, no cadence claim
-    // Buffer stays allocated for next stream session to avoid repeated malloc/free.
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    // P4 (refcount): return every held driver buffer, or the next capture has
+    // no free one (the driver never allocates more than fb_count).
+    camFbDropAll();
+#endif
+    // P4: the ring stays allocated for the next session (avoids malloc/free).
 }
 
 void cameraStop() {
@@ -1451,22 +1588,25 @@ bool cameraGrabFileFrame(uint8_t** outCopy, size_t* outLen, uint32_t timeoutMs) 
         // Prefer a fresh frame, but never fail a photo just because the pump
         // is pin-blocked by a slow viewer (CAM-64: snapshot 503d on every
         // attempt while streaming at a few fps). Fall back to the latest
-        // cached frame while it is younger than PHOTO_CACHE_MAX_AGE_MS.
-        size_t len = 0;
-        const uint8_t* src = nullptr;
-        if (cameraStreamWaitFrame(timeoutMs)) {
-            src = cameraStreamFrame(len);
-        } else if (cameraCachedPhotoOk(s_cachePublishMs, millis(), PHOTO_CACHE_MAX_AGE_MS)) {
-            src = cameraStreamFrame(len);
-        } else {
+        // published frame while it is younger than PHOTO_CACHE_MAX_AGE_MS.
+        // The frame is pinned for the duration of the copy (P4): on S3 (P4)
+        // the reader shares the driver's buffer with the current viewer, so an
+        // unpinned read could be recycled under the memcpy.
+        if (!cameraStreamWaitFrame(timeoutMs) &&
+            !cameraCachedPhotoOk(s_cachePublishMs, millis(), PHOTO_CACHE_MAX_AGE_MS)) {
             return false;
         }
-        if (!src || len == 0) return false;
-        uint8_t* copy = (uint8_t*)(psramFound() ? ps_malloc(len) : malloc(len));
+        CamStreamPin pin{};
+        const uint8_t* src = cameraStreamLatestPin(&pin);
+        // On failure the pin stays empty and no reference was taken: do NOT
+        // unpin (slot 0 is a valid slot on the refcount path).
+        if (!src || pin.len == 0) return false;
+        uint8_t* copy = (uint8_t*)(psramFound() ? ps_malloc(pin.len) : malloc(pin.len));
+        if (copy) memcpy(copy, src, pin.len);
+        cameraStreamFrameUnpin(pin.slot);
         if (!copy) return false;
-        memcpy(copy, src, len);
         *outCopy = copy;
-        *outLen = len;
+        *outLen = pin.len;
         return true;
     }
     if (cameraMotionSamplingActive()) return false;
@@ -1489,35 +1629,70 @@ bool cameraGrabFileFrame(uint8_t** outCopy, size_t* outLen, uint32_t timeoutMs) 
     return true;
 }
 
-// Newest published frame, no pin (recorder reads it and copies into its own
-// queue slot immediately; snapshots copy out). Pointer valid until the next
-// publish, which for these callers happens on another core at frame rate — so
-// this reads the slot the publish cursor points at, which the writer will not
-// touch again until the ring wraps (3 slots of slack).
-const uint8_t* cameraStreamFrame(size_t& sizeOut) {
-    sizeOut = 0;
-    if (!s_ready || !s_streamActive || !s_streamCacheValid) return nullptr;
-    if (!s_streamCacheMux || xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(5)) != pdTRUE) return nullptr;
+// One-shot read of the newest published frame (photo, timelapse, dashcam,
+// Ethernet stream). The frame is RETAINED, so the pointer stays valid while the
+// caller copies or sends it; release with cameraStreamFrameUnpin(pin->slot).
+// It never consumes the viewer's mailbox — that is what cameraStreamFramePin()
+// is for. Returns nullptr when nothing was published in this session.
+const uint8_t* cameraStreamLatestPin(CamStreamPin* pin) {
+    if (pin) { pin->slot = 0; pin->gen = 0; pin->len = 0; }
+    if (!pin || !s_ready || !s_streamActive || !s_streamCacheValid) return nullptr;
     const uint8_t* ptr = nullptr;
-    int idx = s_publishCursor;
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    // P4 (refcount): retain the newest frame for as long as it is read.
+    portENTER_CRITICAL(&s_fbMux);
+    const int slot = s_latestSlot;
+    if (camFbRefValid(&s_fbRefs, slot) && s_fbPtr[slot] && s_fbPtr[slot]->len > 0 &&
+        camFbRefRetain(&s_fbRefs, slot) > 0) {
+        ptr = s_fbPtr[slot]->buf;
+        pin->slot = (uint8_t)slot;
+        pin->gen  = s_cacheGen;
+        pin->len  = s_fbPtr[slot]->len;
+    }
+    s_fbHeldNow = camFbRefHeld(&s_fbRefs);
+    portEXIT_CRITICAL(&s_fbMux);
+#else
+    // P4 ring: pin the slot the publish cursor points at (the writer will not
+    // touch it again until the ring wraps — 3 slots of slack).
+    if (!s_streamCacheMux || xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(5)) != pdTRUE) return nullptr;
+    const int idx = s_publishCursor;
     if (s_streamCache && s_streamSlotCap > 0 && idx >= 0 && idx < CAM_STREAM_SLOTS &&
         s_slotLen[idx] > 0) {
-        sizeOut = s_slotLen[idx];
+        s_slotRefs[idx]++;
         ptr = s_streamCache + (size_t)idx * s_streamSlotCap;
+        pin->slot = (uint8_t)idx;
+        pin->gen  = s_slotGen[idx];
+        pin->len  = s_slotLen[idx];
     }
     xSemaphoreGive(s_streamCacheMux);
+#endif
     return ptr;
 }
 
-// Zero-copy variant: pin the newest slot published after `afterGen` so the
-// writer will not overwrite it until cameraStreamFrameUnpin(). A viewer that
-// already sent the newest frame (nothing newer) re-sends what it holds.
-// Each successful pin MUST be matched by exactly one unpin.
+// Zero-copy viewer pin. On S3 (P4) this TAKES the frame waiting in the viewer's
+// mailbox: the pump only publishes when that mailbox is empty, so a slow viewer
+// drops frames instead of pinning the pump, and each frame is delivered once.
+// `afterGen` is kept for the ring path; a mailbox frame is new by construction
+// (frames are published monotonically and removed when taken).
+// Each successful pin MUST be matched by exactly one cameraStreamFrameUnpin().
 const uint8_t* cameraStreamFramePin(CamStreamPin* pin, uint32_t afterGen) {
     if (pin) { pin->slot = 0; pin->gen = 0; pin->len = 0; }
     if (!s_ready || !s_streamActive || !s_streamCacheValid || !pin) return nullptr;
-    if (!s_streamCacheMux || xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(5)) != pdTRUE) return nullptr;
     const uint8_t* ptr = nullptr;
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    portENTER_CRITICAL(&s_fbMux);
+    const int slot = s_mailboxSlot;
+    if (camFbRefValid(&s_fbRefs, slot) && s_fbPtr[slot] && s_fbPtr[slot]->len > 0) {
+        s_mailboxSlot = -1;             // the pin owns the mailbox reference now
+        ptr = s_fbPtr[slot]->buf;
+        pin->slot = (uint8_t)slot;
+        pin->gen  = s_mailboxGen;
+        pin->len  = s_fbPtr[slot]->len;
+    }
+    s_fbHeldNow = camFbRefHeld(&s_fbRefs);
+    portEXIT_CRITICAL(&s_fbMux);
+#else
+    if (!s_streamCacheMux || xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(5)) != pdTRUE) return nullptr;
     int idx = camStreamPickNewest(s_slotGen, CAM_STREAM_SLOTS, afterGen);
     if (idx >= 0 && s_streamCache && s_streamSlotCap > 0 && s_slotLen[idx] > 0) {
         s_slotRefs[idx]++;
@@ -1527,10 +1702,17 @@ const uint8_t* cameraStreamFramePin(CamStreamPin* pin, uint32_t afterGen) {
         pin->len  = s_slotLen[idx];
     }
     xSemaphoreGive(s_streamCacheMux);
+#endif
     return ptr;
 }
 
 void cameraStreamFrameUnpin(uint8_t slot) {
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    // P4 (refcount): drop this holder; the last one returns the buffer to the
+    // driver (camFbReleaseSlot takes the spinlock and does the driver call
+    // outside it).
+    camFbReleaseSlot((int)slot);
+#else
     if (slot >= CAM_STREAM_SLOTS) return;
     if (s_streamCacheMux && xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(5)) == pdTRUE) {
         if (s_slotRefs[slot] > 0) s_slotRefs[slot]--;
@@ -1538,6 +1720,7 @@ void cameraStreamFrameUnpin(uint8_t slot) {
     } else if (s_slotRefs[slot] > 0) {
         s_slotRefs[slot]--;  // best effort if the mutex is momentarily busy
     }
+#endif
 }
 
 bool cameraStreamWaitFrame(uint32_t timeoutMs) {
@@ -1555,6 +1738,12 @@ bool cameraStreamWaitFrame(uint32_t timeoutMs) {
     while (millis() < deadline) {
         uint32_t gen;
         bool valid;
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+        portENTER_CRITICAL(&s_fbMux);
+        gen = s_cacheGen;
+        valid = s_streamCacheValid && camFbRefValid(&s_fbRefs, s_latestSlot);
+        portEXIT_CRITICAL(&s_fbMux);
+#else
         if (s_streamCacheMux && xSemaphoreTake(s_streamCacheMux, pdMS_TO_TICKS(5)) == pdTRUE) {
             gen = s_cacheGen;
             valid = s_streamCacheValid && s_publishCursor >= 0 &&
@@ -1564,6 +1753,7 @@ bool cameraStreamWaitFrame(uint32_t timeoutMs) {
             delay(2);
             continue;
         }
+#endif
         if (gen != startGen && valid) return true;
         delay(2);
     }

@@ -51,3 +51,74 @@ static inline int camStreamPickNewest(const uint32_t* gens, int n, uint32_t afte
     }
     return best;
 }
+
+// --- Refcounted frames (P4) -------------------------------------------------
+// The S3 path hands the driver's own JPEG buffers to the readers instead of
+// copying them into the ring above. A small table tracks who still holds one:
+//   * the pump retains the newest frame   (photo cache / "latest"),
+//   * the viewer's mailbox holds the frame waiting to be sent (one per viewer),
+//   * a reader pins a frame while it copies or sends it.
+// A frame goes back to the driver only when its last reference drops — the same
+// idea as the reference build's `capturedFrameRefs[]`, without the copy.
+//
+// `CAM_FB_REF_SLOTS` must exceed the driver's `fb_count` (P2: up to 4) so that
+// a burst (latest + mailbox + one pin + the pump's own pass) always finds a
+// slot instead of dropping a frame.
+#define CAM_FB_REF_SLOTS 8
+
+struct CamFbRefSlot {
+    uint8_t used;   // 1 = this slot holds a frame
+    uint8_t refs;   // references on that frame (never 0 while used)
+};
+
+struct CamFbRefTable {
+    CamFbRefSlot s[CAM_FB_REF_SLOTS];
+    uint8_t held;   // frames held (occupied slots, not references)
+};
+
+static inline void camFbRefReset(CamFbRefTable* t) {
+    if (!t) return;
+    for (int i = 0; i < CAM_FB_REF_SLOTS; i++) { t->s[i].used = 0; t->s[i].refs = 0; }
+    t->held = 0;
+}
+
+static inline uint8_t camFbRefHeld(const CamFbRefTable* t) { return t ? t->held : 0; }
+
+static inline bool camFbRefValid(const CamFbRefTable* t, int i) {
+    return t && i >= 0 && i < CAM_FB_REF_SLOTS && t->s[i].used;
+}
+
+// Take a reference on a free slot for a freshly captured frame. -1 = table
+// full (the caller drops the frame, exactly like a full ring).
+static inline int camFbRefInsert(CamFbRefTable* t) {
+    if (!t) return -1;
+    for (int i = 0; i < CAM_FB_REF_SLOTS; i++) {
+        if (!t->s[i].used) {
+            t->s[i].used = 1;
+            t->s[i].refs = 1;
+            t->held++;
+            return i;
+        }
+    }
+    return -1;
+}
+
+// One more holder on an existing frame. -1 = invalid slot.
+static inline int camFbRefRetain(CamFbRefTable* t, int i) {
+    if (!camFbRefValid(t, i)) return -1;
+    if (t->s[i].refs < 255) t->s[i].refs++;
+    return (int)t->s[i].refs;
+}
+
+// Drop one holder. Returns the references left, or -1 for an invalid slot.
+// 0 means the frame must go back to the driver *now* and the slot is free.
+static inline int camFbRefRelease(CamFbRefTable* t, int i) {
+    if (!camFbRefValid(t, i)) return -1;
+    if (t->s[i].refs > 0) t->s[i].refs--;
+    if (t->s[i].refs == 0) {
+        t->s[i].used = 0;
+        if (t->held) t->held--;
+        return 0;
+    }
+    return (int)t->s[i].refs;
+}

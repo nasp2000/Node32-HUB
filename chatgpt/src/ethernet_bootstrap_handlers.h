@@ -4074,8 +4074,14 @@ static void ethernetHandleCameraStreamGet(EthernetClient& client) {
     while (client.connected()) {
         esp_task_wdt_reset();
         size_t availLen = 0;
-        const uint8_t* avail = cameraStreamFrame(availLen);
+        // P4: the newest frame is pinned for the whole write below (on S3 it is
+        // the driver's own buffer; the pin is what keeps it alive while the
+        // W5500 drains it in 512 B chunks).
+        CamStreamPin pin{};
+        const uint8_t* avail = cameraStreamLatestPin(&pin);
+        availLen = pin.len;
         if (!avail || availLen == 0) {
+            if (avail) cameraStreamFrameUnpin(pin.slot);
             delay(5);
             continue;
         }
@@ -4097,6 +4103,7 @@ static void ethernetHandleCameraStreamGet(EthernetClient& client) {
             }
         }
         client.print(F("\r\n"));
+        cameraStreamFrameUnpin(pin.slot);
         cameraStreamFrameSent();
         delay(10);
     }

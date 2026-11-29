@@ -121,13 +121,19 @@ uint8_t cameraXclkActiveMhz();
 uint8_t  cameraFbCountActive();
 uint32_t cameraFbNullCount();
 
-// P3 (dedicated capture task): cadence of the frames actually captured in the
+// P4 (dedicated capture task): cadence of the frames actually captured in the
 // current session — mean and population standard deviation of the interval
 // between captures, in ms, plus how many samples the window holds (max 32).
 // 0/0/0 while nothing was captured. This is the number that proves the pump no
 // longer inherits loop()'s jitter (network jitter is not included: the sample
 // is taken at capture time, before the MJPEG publish).
 void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples);
+
+// P4 (refcounted frames): driver buffers currently held by the pipeline (latest
+// + the frame a viewer or one-shot reader is using). 0 when idle and never more
+// than 2-3 while streaming; a number that keeps climbing is a leaked reference
+// and the driver will starve. Always 0 on P4 (it keeps the ring).
+uint8_t cameraFbHeldNow();
 
 // Monotonic MJPEG frames served in the current stream session (0 after stop).
 // Diagnostics: proves frames actually flow (curl: read twice, must increase).
@@ -144,38 +150,36 @@ camera_fb_t* cameraCaptureFrame();
 // caller MUST free() it. Returns false when no frame could be served.
 bool cameraGrabFileFrame(uint8_t** outCopy, size_t* outLen, uint32_t timeoutMs);
 
-// Get the latest pre-captured stream frame (non-blocking, reads from cache).
-// Returns pointer to internal buffer (valid until next cameraStreamTick or cameraStreamStop).
-// sizeOut receives the JPEG byte count. Returns nullptr if no frame available yet.
-// Safe to call from any core — uses mutex.
-// NOTE: the pointer is only stable until the next capture. For a zero-copy
-// send that spans multiple writes, use cameraStreamFramePin()/Unpin() instead.
-const uint8_t* cameraStreamFrame(size_t& sizeOut);
-
-// A pinned frame from the slot ring: which slot, which publish generation and
-// how long the JPEG is. Harvested by cameraStreamFramePin() and handed back
-// verbatim (slot) to cameraStreamFrameUnpin().
+// A pinned frame: the table slot (S3 refcount) or ring slot (P4), the publish
+// generation and the JPEG length. Filled by cameraStreamFramePin() /
+// cameraStreamLatestPin(), handed back verbatim to cameraStreamFrameUnpin().
 struct CamStreamPin {
     uint8_t  slot = 0;
     uint32_t gen  = 0;
     size_t   len  = 0;
 };
 
-// Pin the newest frame published after `afterGen` (0 = any) for zero-copy
-// streaming. The ring never overwrites a pinned slot, so the returned pointer
-// stays valid until cameraStreamFrameUnpin(pin->slot) — no capture is blocked
-// by a slow viewer anymore (CAM-76). Returns nullptr when nothing new is
-// available: the caller re-sends the frame it already holds. Every successful
-// pin must be matched by exactly one unpin. Safe from any core.
+// One-shot read of the newest published frame (photo, timelapse, dashcam,
+// Ethernet send). The frame is RETAINED until cameraStreamFrameUnpin(pin->slot),
+// so the pointer is safe while the caller copies or sends it — on S3 (P4) it is
+// the driver's own buffer, shared read-only with the live viewer. Returns
+// nullptr when nothing was published in this session. Never blocks.
+const uint8_t* cameraStreamLatestPin(CamStreamPin* pin);
+
+// Zero-copy viewer pin. On S3 (P4 refcount) it takes the frame waiting in the
+// viewer's mailbox (the pump only publishes when that mailbox is empty, so a
+// slow viewer drops frames instead of pinning the pump). On P4 it pins the
+// newest ring slot after `afterGen` (0 = any), which the writer will not
+// overwrite. Each successful pin MUST be matched by exactly one unpin;
+// nullptr means "nothing new" and the caller re-sends what it holds.
 const uint8_t* cameraStreamFramePin(CamStreamPin* pin, uint32_t afterGen);
 
-// Release a pin taken with cameraStreamFramePin(). Unknown slots are ignored.
+// Release a pin taken with either function above (also frees a retained frame's
+// last reference back to the driver on S3). Unknown slots are ignored.
 void cameraStreamFrameUnpin(uint8_t slot);
 
-// Wait up to timeoutMs for a new stream frame to appear.
-// Polls the cache generation counter with yield between checks.
-// Returns true when a new frame is available (call cameraStreamFrame() to retrieve it).
-// Returns false on timeout or if no stream session is active.
+// Wait up to timeoutMs for a new stream frame to appear (polls the publish
+// generation with a yield between checks).
 bool cameraStreamWaitFrame(uint32_t timeoutMs);
 
 #endif // ENABLE_CAMERA==1

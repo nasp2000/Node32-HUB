@@ -144,6 +144,9 @@ void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
     doc["fbCount"] = (int)cameraFbCountActive();
     doc["fbNull"] = cameraFbNullCount();
     doc["psramFree"] = (uint32_t)ESP.getFreePsram();
+    // P4 (refcount): driver buffers held right now. 0 idle, 1-3 while streaming
+    // (latest + viewer); a rising number means a leaked reference.
+    doc["fbHeld"] = (int)cameraFbHeldNow();
     // P3 (dedicated capture task): cadence of the captured frames (ms). The
     // sample is taken at capture time, so network jitter is not included — it
     // is the number that shows whether the pump still inherits loop()'s jitter.

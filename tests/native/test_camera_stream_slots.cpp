@@ -60,3 +60,83 @@ TEST_CASE("ring shape: 3 slots keep one viewer pinned without stalling") {
     int refs[CAM_STREAM_SLOTS] = {1, 1, 0};
     CHECK(camStreamPickWriteSlot(refs, CAM_STREAM_SLOTS, 1) == 2);
 }
+
+// --- P4: refcounted frames (S3 path) --------------------------------------
+TEST_CASE("fb refs: insert takes the first free slot with one reference") {
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    CHECK(camFbRefHeld(&t) == 0);
+    // Nothing valid on a fresh table.
+    CHECK_FALSE(camFbRefValid(&t, 0));
+    CHECK(camFbRefRetain(&t, 0) == -1);
+    CHECK(camFbRefRelease(&t, 0) == -1);
+
+    const int a = camFbRefInsert(&t);   // the capture
+    const int b = camFbRefInsert(&t);   // the next frame
+    CHECK(a == 0);
+    CHECK(b == 1);
+    CHECK(camFbRefHeld(&t) == 2);
+    CHECK(camFbRefValid(&t, a));
+    CHECK(camFbRefValid(&t, b));
+    // Out-of-range indices are invalid, never a crash.
+    CHECK_FALSE(camFbRefValid(&t, -1));
+    CHECK_FALSE(camFbRefValid(&t, CAM_FB_REF_SLOTS));
+}
+
+TEST_CASE("fb refs: a full table refuses more frames instead of overwriting") {
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    for (int i = 0; i < CAM_FB_REF_SLOTS; i++) CHECK(camFbRefInsert(&t) == i);
+    CHECK(camFbRefHeld(&t) == CAM_FB_REF_SLOTS);
+    // The caller drops the frame (and returns the buffer) on -1, exactly like
+    // a full ring: a held frame is never silently overwritten.
+    CHECK(camFbRefInsert(&t) == -1);
+    CHECK(camFbRefHeld(&t) == CAM_FB_REF_SLOTS);
+}
+
+TEST_CASE("fb refs: retain/release count holders, last release frees the slot") {
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    const int slot = camFbRefInsert(&t);      // refs 1 (the publish)
+    CHECK(slot == 0);
+    CHECK(camFbRefRetain(&t, slot) == 2);     // + mailbox
+    CHECK(camFbRefRelease(&t, slot) == 1);    // publish drops its own
+    CHECK(camFbRefValid(&t, slot));           // the mailbox still owns it
+    CHECK(camFbRefHeld(&t) == 1);
+    CHECK(camFbRefRelease(&t, slot) == 0);    // viewer unpins: back to the driver
+    CHECK_FALSE(camFbRefValid(&t, slot));
+    CHECK(camFbRefHeld(&t) == 0);
+    CHECK(camFbRefRelease(&t, slot) == -1);   // double release is ignored
+    CHECK(camFbRefHeld(&t) == 0);
+}
+
+TEST_CASE("fb refs: latest + viewer + one-shot reader share one frame") {
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    const int slot = camFbRefInsert(&t);      // capture
+    camFbRefRetain(&t, slot);                 // latest (photo cache)
+    camFbRefRetain(&t, slot);                 // viewer mailbox
+    camFbRefRelease(&t, slot);                // publish's own reference
+    CHECK(camFbRefHeld(&t) == 1);             // ONE buffer held, three owners
+    camFbRefRetain(&t, slot);                 // a one-shot reader (photo copy)
+    CHECK(camFbRefRelease(&t, slot) == 2);    // reader done
+    CHECK(camFbRefRelease(&t, slot) == 1);    // viewer done
+    CHECK(camFbRefValid(&t, slot));           // latest still keeps it alive
+    CHECK(camFbRefRelease(&t, slot) == 0);    // next publish replaces latest
+    CHECK(camFbRefHeld(&t) == 0);
+}
+
+TEST_CASE("fb refs: reset drops every slot and starts from zero") {
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    camFbRefInsert(&t);
+    const int s = camFbRefInsert(&t);
+    camFbRefRetain(&t, s);
+    CHECK(camFbRefHeld(&t) == 2);
+    camFbRefReset(&t);
+    CHECK(camFbRefHeld(&t) == 0);
+    for (int i = 0; i < CAM_FB_REF_SLOTS; i++) CHECK_FALSE(camFbRefValid(&t, i));
+    // The table is reusable after a reset (session stop -> next session).
+    CHECK(camFbRefInsert(&t) == 0);
+    CHECK(camFbRefHeld(&t) == 1);
+}

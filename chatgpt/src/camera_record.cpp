@@ -1537,9 +1537,12 @@ void cameraRecordTick(uint32_t nowMs) {
                 // Single pump: cache when live, direct when idle (never in
                 // a motion grayscale window).
                 if (cameraStreamIsActive()) {
-                    size_t len = 0;
-                    const uint8_t* src = cameraStreamFrame(len);
-                    if (src && len > 0) cameraRecordFrame(src, len);
+                    // P4: pin while copying — on S3 this is the driver's own
+                    // buffer, shared with the viewer (no ring copy anymore).
+                    CamStreamPin pin{};
+                    const uint8_t* src = cameraStreamLatestPin(&pin);
+                    if (src && pin.len > 0) cameraRecordFrame(src, pin.len);
+                    if (src) cameraStreamFrameUnpin(pin.slot);
                 } else if (!cameraMotionSamplingActive()) {
                     camera_fb_t* fb = cameraCaptureFrame();
                     if (fb) {
@@ -1584,9 +1587,12 @@ void cameraRecordTick(uint32_t nowMs) {
             if ((nowMs - s_lastFrameMs) >= intervalMs) {
                 s_lastFrameMs = nowMs;
                 if (cameraStreamIsActive()) {
-                    size_t len = 0;
-                    const uint8_t* src = cameraStreamFrame(len);
-                    if (src && len > 0) cameraRecordFrame(src, len);
+                    // P4: pin while copying — on S3 this is the driver's own
+                    // buffer, shared with the viewer (no ring copy anymore).
+                    CamStreamPin pin{};
+                    const uint8_t* src = cameraStreamLatestPin(&pin);
+                    if (src && pin.len > 0) cameraRecordFrame(src, pin.len);
+                    if (src) cameraStreamFrameUnpin(pin.slot);
                 } else if (!cameraMotionSamplingActive()) {
                     camera_fb_t* fb = cameraCaptureFrame();
                     if (fb) {

@@ -53,28 +53,29 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
         // resend the last frame to keep the ACK clock ticking; the fps dedup
         // in cameraStreamFrameSent() keeps the counter honest.
         //
-        // Zero copy: pin the shared cache instead of memcpy-ing a private
-        // buffer. Release the previous pin first so cameraLoop() can publish
-        // a fresh frame while we wait.
-        if (s->pinned) {
-            cameraStreamFrameUnpin(s->pin.slot);
-            s->pinned = false;
-            s->frameBuf = nullptr;
-            s->frameLen = 0;
-        }
+        // Zero copy: pin the published frame instead of memcpy-ing a private
+        // buffer. The PREVIOUS pin is kept until a new frame is actually
+        // obtained: on S3 (P4 refcount) the viewer's mailbox is empty between
+        // frames, so dropping the pin first would turn this pass into a bare
+        // TRY_AGAIN — the CAM-36 deadlock. Keeping it lets the old frame be
+        // re-sent, which is what keeps the ACK clock ticking.
         SemaphoreHandle_t sema = cameraStreamFrameSemaphore();
         if (sema) xSemaphoreTake(sema, pdMS_TO_TICKS(250));
-        // Ring (CAM-76): take the newest slot newer than what this viewer
-        // already sent. When the pump produced nothing new (or is pinned
-        // elsewhere) fall back to the newest frame overall and resend it so
-        // the ACK clock keeps ticking — the fps dedup keeps that honest.
-        const uint8_t* avail = cameraStreamFramePin(&s->pin, s->lastGen);
-        if (!avail) avail = cameraStreamFramePin(&s->pin, 0);
-        if (avail && s->pin.len > 0 && s->pin.len <= (1024UL * 1024UL)) {
+        CamStreamPin next{};
+        const uint8_t* avail = cameraStreamFramePin(&next, s->lastGen);
+        if (!avail) {
+            // Nothing new: fall back to any published frame (ring) so a slow
+            // pump still refreshes the screen. On the refcount path this is a
+            // no-op when the mailbox is empty and the old pin is re-sent.
+            avail = cameraStreamFramePin(&next, 0);
+        }
+        if (avail && next.len > 0 && next.len <= (1024UL * 1024UL)) {
+            if (s->pinned) cameraStreamFrameUnpin(s->pin.slot);  // release the old
+            s->pin = next;
             s->frameBuf = avail;
-            s->frameLen = s->pin.len;
+            s->frameLen = next.len;
             s->pinned   = true;
-            if (s->pin.gen > s->lastGen) s->lastGen = s->pin.gen;
+            if (next.gen > s->lastGen) s->lastGen = next.gen;
             cameraStreamFrameSent();
         }
         if (!s->frameBuf || s->frameLen == 0) return RESPONSE_TRY_AGAIN;

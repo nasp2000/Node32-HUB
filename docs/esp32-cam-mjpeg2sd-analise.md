@@ -297,6 +297,18 @@ antes/depois depende de OTA.
 
 ### P4 — Refcount de `camera_fb_t` e fim do `memcpy` para o ring · 1–2 dias · ganho médio, memória grande
 
+**Estado: implementado na fonte (2026-11-29, item T44-P4) — S3 apenas.** O
+buffer do driver é retido numa tabela `{frame, refs}` (`CamFbRefTable` em
+`camera_stream_slots.h`), o mailbox do viewer recebe o frame só quando está
+vazio, cada leitor faz pin e o último release devolve o buffer
+(`esp_camera_fb_return`). O ring de 3 slots já não é alocado no S3 (~3 × w*h/5
+de PSRAM libertados) e `cameraStreamStop()` liberta tudo. **No P4 fica o modelo
+antigo (ring + cópia)**: o slot de captura do ESPVideo é de ocupação única e
+retê-lo por viewer obrigaria a um `ps_malloc` por frame — o churn que o CAM-52
+removeu. O hook de release está preparado para o P4 mais tarde
+(`cameraFbHeldNow()` devolve 0 lá). Prova em HW (fbHeld, psramFree, fps) exige
+OTA.
+
 - **Onde**: `camera_manager.cpp` (publish/pin/unpin), `camera_stream_slots.h`
   passa a descrever mailboxes, `web_routes_camera.cpp` (pin → ponteiro do fb).
 - **Como**: replicar o modelo deles — tabela `{fb, refs}` protegida por mux,
