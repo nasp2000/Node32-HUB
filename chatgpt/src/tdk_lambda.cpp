@@ -1075,12 +1075,18 @@ bool tdkLambdaSend(const String& command) {
     tdkUpperTrim(cmd.c_str(), upper, sizeof(upper));
     strncpy(s_pendingCmd, upper, sizeof(s_pendingCmd) - 1);
     s_pendingCmd[sizeof(s_pendingCmd) - 1] = '\0';
-    // DVC? must be recognised as the bulk query even though it also occupies the
-    // profile's "voltage" slot in dvc mode (it used to be parsed as one float).
-    s_pending = (PendingQuery)tdkPendingForSend(upper, s_cmdV, s_cmdI, s_cmdState);
+    // Only a QUERY occupies the pending slot. A write answers "OK" (or C0x/E0x)
+    // and that reply needs no parsing; treating the write as pending wedged the
+    // whole module for the reply timeout when a reply was lost (the program
+    // sequencer then stalled on OUT 1/PV for up to 15 s). DVC? must still be
+    // recognised as the bulk query even though it occupies the "voltage" slot
+    // in dvc mode.
+    if (tdkIsQueryCmd(upper)) {
+        s_pending = (PendingQuery)tdkPendingForSend(upper, s_cmdV, s_cmdI, s_cmdState);
+        s_pendingSinceMs = millis();
+    }
     strncpy(s_lastCmd, upper, sizeof(s_lastCmd) - 1);
     s_lastCmd[sizeof(s_lastCmd) - 1] = '\0';
-    s_pendingSinceMs = millis();
     pushLog("TX", cmd.c_str());
     return enqueueRS232Command(cmd, String(), String("TDK"), String("rs232"));
 }

@@ -42,6 +42,7 @@ ALLOW=$(echo "$BEFORE" | python3 -c "import sys,json;d=json.load(sys.stdin);prin
 
 sim "tdk.sim on"; sim "tdk.fmt genh"; sim "tdk.v 0"; sim "tdk.i 0.5"
 sim "tdk.load 220"; sim "tdk.out off"; sim "tdk.noise 0.005"; sim "tdk.slew 2000"; sim "tdk.drift off"
+sleep 3   # let the simulator finish applying its own commands
 cfg "enabled=1&listen=0&allow_write=1&poll=0"
 send "DVC%3F"; sleep 2
 
