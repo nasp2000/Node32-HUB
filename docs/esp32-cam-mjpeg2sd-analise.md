@@ -325,15 +325,42 @@ OTA.
 
 ### P5 — Tirar o stream da tarefa AsyncTCP · 1 dia (fase 5a: ~1 h)
 
-**Estado: 5a implementada na fonte (2026-11-29, item T44-P5a); 5b pendente.** A
-espera do filler desceu de 250 ms para **30 ms** e o reenvio do frame retido é
+**Estado: 5a implementada (T44-P5a, `408a04e9`); 5b NÃO implementada — decisão
+tomada com números (T44-P5b).**
+
+A espera do filler desceu de 250 ms para **30 ms** e o reenvio do frame retido é
 decidido por `camFillerResend()`: forçado a ≥ 2 períodos sem publicação (produtor
 parado), e fora disso no máximo um keepalive por período com tecto de 250 ms
 (abaixo do `tcp_poll` de 500 ms do AsyncTCP; a regra literal deixaria o stream a
-1-2 fps quando o produtor publica devagar). Medição .9 antes: `/api/camera/status`
-p50 **267 ms** / p95 **311 ms** durante stream, contra p50 16 / p95 25 ms sem
-stream. O "depois" exige OTA (esperado p95 30-80 ms). 5b (rota com socket próprio
-em tarefa dedicada) continua por fazer.
+1-2 fps quando o produtor publica devagar).
+
+**Decisão sobre 5b (2026-11-29, bench .9, build anterior ao P5a).** O banco de
+ensaios varreu 5/10/20 fps configurados com 30 amostras de `/api/camera/status`
+a 25 Hz cada (`tests/packs/cam/bench_stream_latency.py`):
+
+| cenário | p50 | p95 |
+|---|---|---|
+| controlo (sem viewer) | 16,6 ms | 32,2 ms |
+| stream, 5 fps configurados | 280,2 ms | 332,5 ms |
+| stream, 10 fps | 285,4 ms | 322,4 ms |
+| stream, 20 fps | 274,1 ms | 317,4 ms |
+
+O p50 é o **mesmo nos três** (~275 ms) e o sensor só entrega **2,4-2,7 fps**
+nesta luz (800x600 q10): o filler esgota os 250 ms de espera *sempre*, porque o
+frame só chega a cada ~400 ms. Ou seja, **o custo é a espera, não o trabalho por
+frame** — e a espera é exactamente o que o P5a corta. O custo não-espera fica
+limitado pela diferença p50→p95 (~40 ms) e pelo controlo (16 ms).
+
+Projecção para o P5a (30 ms de tecto): p50 ≈ 30 + ~25 = **~55 ms**, p95 ≈
+**~70 ms** → **2-3× o controlo**, não uma ordem de grandeza. Critério
+pré-registado para depois da OTA: se o p95 durante stream ficar **≥ 10× o
+controlo** (ou ≥ 200 ms), reabrir 5b; até ~5×, 5a basta. 5b (rota com socket
+próprio numa tarefa dedicada) fica por fazer até essa medição — não se constrói
+uma segunda pilha HTTP para um ganho que a projecção diz ser de dezenas de ms.
+
+**Achado do bench:** com o sensor como gargalo (pouca luz), mudar `fps` na UI
+não altera a taxa real (2,4-2,7 fps nos três casos) — o que muda é só o período
+que o filler usa para decidir reenvios.
 
 - **5a (barato)**: baixar a espera de 250 ms para ~30 ms e só reenviar duplicado
   quando o produtor estiver comprovadamente parado (≥2 períodos de frame). O
