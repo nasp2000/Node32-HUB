@@ -79,6 +79,7 @@ def latest_by_slug(variants, releases):
         version = tag[: -len(suffix)] if tag.endswith(suffix) else tag
         assets = rel.get("assets") or []
         fw = next((a for a in assets if not a["name"].endswith("_third-party.zip")), None)
+        has_sums = any(a["name"] == "SHA256SUMS" for a in assets)
         size_mb = (fw["size"] / 1048576) if fw else 0
         out[slug] = {
             "page": variants[slug].get("page", slug),
@@ -87,6 +88,7 @@ def latest_by_slug(variants, releases):
             "date": (rel.get("published_at") or "")[:10],
             "size": f"{size_mb:.1f} MB" if size_mb else "—",
             "assets": len(assets),
+            "sums": has_sums,
         }
     return out
 
@@ -188,7 +190,9 @@ def write_releases_page(tree, variants, data):
                 f'<td data-label="Version">{info["version"]}</td>'
                 f'<td data-label="Published">{info["date"]}</td>'
                 f'<td data-label="Firmware">{info["size"]}</td>'
-                f'<td data-label="Download"><a href="https://github.com/{REPO}/releases/tag/{info["tag"]}">Download</a></td></tr>'
+                f'<td data-label="Download"><a href="https://github.com/{REPO}/releases/tag/{info["tag"]}">Download</a>'
+                + (f' · <a href="https://github.com/{REPO}/releases/download/{info["tag"]}/SHA256SUMS">SHA-256</a>' if info.get("sums") else "")
+                + '</td></tr>'
             )
         else:
             rows.append(

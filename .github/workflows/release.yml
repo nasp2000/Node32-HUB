@@ -282,6 +282,17 @@ jobs:
           echo "bundle=$out" >> "$GITHUB_OUTPUT"
           echo ">>> compliance bundle: $out ($(du -h "$out" | cut -f1))"
 
+      - name: Write SHA-256 sums
+        id: sums
+        env:
+          ZIP: ${{ steps.package.outputs.zip }}
+          BUNDLE: ${{ steps.bundle.outputs.bundle }}
+        run: |
+          out="$(dirname "$ZIP")/SHA256SUMS"
+          ( cd "$(dirname "$ZIP")" && sha256sum "$(basename "$ZIP")" "$(basename "$BUNDLE")" > "$out" )
+          cat "$out"
+          echo "sums=$out" >> "$GITHUB_OUTPUT"
+
       - name: Verify OTA signature (the device rejects unsigned firmware)
         env:
           ENV_NAME: ${{ steps.target.outputs.env }}
@@ -322,6 +333,7 @@ jobs:
           path: |
             ${{ steps.package.outputs.zip }}
             ${{ steps.bundle.outputs.bundle }}
+            ${{ steps.sums.outputs.sums }}
           retention-days: 14
 
       - name: Remove OTA signing key from the workspace
@@ -337,6 +349,7 @@ jobs:
           TITLE: ${{ steps.target.outputs.title }}
           ZIP: ${{ steps.package.outputs.zip }}
           BUNDLE: ${{ steps.bundle.outputs.bundle }}
+          SUMS: ${{ steps.sums.outputs.sums }}
           OVERWRITE: ${{ inputs.overwrite }}
         run: |
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
@@ -345,10 +358,10 @@ jobs:
               exit 1
             fi
             echo ">>> release $TAG exists — replacing asset and notes"
-            gh release upload "$TAG" "$ZIP" "$BUNDLE" --repo "$REPO" --clobber
+            gh release upload "$TAG" "$ZIP" "$BUNDLE" "$SUMS" --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release_notes.md
           else
-            gh release create "$TAG" "$ZIP" "$BUNDLE" --repo "$REPO" --title "$TITLE" --notes-file release_notes.md
+            gh release create "$TAG" "$ZIP" "$BUNDLE" "$SUMS" --repo "$REPO" --title "$TITLE" --notes-file release_notes.md
           fi
           echo ">>> https://github.com/$REPO/releases/tag/$TAG"
 

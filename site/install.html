@@ -75,9 +75,22 @@
       <h2>After flashing</h2>
       <ul>
         <li>The board starts an access point <code>NODE32-HUB</code> (password <code>12345678</code>) — open <code>192.168.4.1</code> and set Wi-Fi. Ethernet boards take a DHCP lease instead.</li>
-        <li>Log in with <code>root</code> / <code>root</code> and change both passwords on the first visit.</li>
+        <li>Log in with <code>root</code> / <code>root</code>.</li>
         <li>Pack-specific wiring (DB9 jumpers, sensor inputs, I2S, USB Host) is on each pack page.</li>
       </ul>
+
+      <div class="callout callout--alert">
+        <h3>Change the passwords before the board joins your network</h3>
+        <p>Every board ships with the same two secrets — the access point password <code>12345678</code> and the web login <code>root</code> / <code>root</code>. Both are published here, which means anyone within Wi-Fi range who reaches the board before you change them has the same access you do. Do this first, before the board sees your network.</p>
+        <ol class="steps">
+          <li>Open <code>/access</code> and set a new admin password. Change the viewer account too if you enabled it.</li>
+          <li>Turn off <b>Require login</b> only if you really want an open board — it removes the password from every page.</li>
+          <li>Then set the Wi-Fi credentials. Until the board joins a network it keeps the access point up; once it joins, the AP is disabled and it answers on your LAN.</li>
+          <li>Set the SMTP account on <code>/email</code> — the packs that send alerts cannot do it without one.</li>
+        </ol>
+        <p style="margin-top:14px"><b>If you lose the admin password.</b> The configuration lives on the device and survives a normal update, so an update will not reset it. Do a <b>full install with erase</b> (WebFlasher, or <code>esptool erase_flash</code> followed by the full install): the board comes back with the factory defaults — access point, <code>root</code> / <code>root</code> — and you configure it again. Anything stored in the internal filesystem is lost; data on the SD card is not.</p>
+        <p style="margin-top:10px">If the board stops answering entirely, hold it in the bootloader and flash over USB: the serial output during that flash tells you whether it is a firmware problem or a network one.</p>
+      </div>
 
     </div>
 
