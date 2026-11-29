@@ -440,6 +440,15 @@ mude a config a meio de um stream.
 
 ### P9 — Estado por push (WebSocket) em vez de poll 5 s · ~½ dia
 
+**Estado: implementado na fonte (2026-11-29, item T44-P9).** `ENABLE_ASYNC_WEBSOCKET`
+ligado no `pack_cam.h` e `/ws/cam` (`ws_camera.h`) empurra o **mesmo JSON** do
+`/api/camera/status` — um builder, dois transportes — no connect, em qualquer
+mudança de ready/fps/recording/clients/auto-fps, e a 1 Hz enquanto `streamFrames`
+mexe (o watchdog do stream precisa do contador). Desktop e `/m` consomem o push
+com o poll como rede de segurança (30 s / ~20 s) e reconexão a 5 s. O endpoint
+GRBL ficou condicionado a `ENABLE_GRBL` para a flag não arrastar o stack GRBL para
+dentro deste pack. A prova (REC instantâneo e sem poll de 5 s) exige OTA.
+
 - `PACK_CAM` tem `ASYNC_WEBSOCKET` desligado; ligar e emitir o que o `poll()`
   já lê (ready/fps/frames/rec/clients) só quando muda. Tira um consumidor HTTP
   do caminho durante o stream e torna o REC instantâneo.

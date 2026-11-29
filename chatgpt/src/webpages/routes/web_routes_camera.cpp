@@ -4,6 +4,7 @@
 #include "../assets/page_hub_asset.h"
 #include "../http_abstraction.h"
 #include "../handlers_unified/camera_handler.h"
+#include "../handlers_unified/ws_camera.h"  // P9: /ws/cam push (no-op off the flag)
 #include "../renderers/page_render_common.h"
 #include "../renderers/cam_mobile_page_renderer.h"
 #include "../../ua_classify.h"
@@ -509,6 +510,9 @@ static void registerCameraApiRoutes(AsyncWebServer& server, const WebRouteContex
 
 void registerCameraRoutes(AsyncWebServer& server, const WebRouteContext& context) {
 #if ENABLE_CAMERA==1
+    // P9: push endpoint (no-op unless ENABLE_ASYNC_WEBSOCKET). The page still
+    // polls slowly as a fallback, so both builds work.
+    initCameraWs(server);
     registerPageGet("/camera", [&context](AsyncWebServerRequest* req) {
         if (!context.ensureBasicAuth(req)) return;
         // Phones get the mobile page; `?desk=1` keeps the full page reachable.

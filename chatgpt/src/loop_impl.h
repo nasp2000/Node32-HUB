@@ -9,6 +9,7 @@ static void bootLogDrainQueue();
 #include "loop_blocks.h"
 #include "email_flash_rpc.h" // emailFlashServe(): runs PSRAM-task flash ops here
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
+#include "webpages/handlers_unified/ws_camera.h"  // P9: /ws/cam status push (no-op off flag)
 #include "p4_clock.h"        // P6: one clock read per hot pass / opt-in bench
 #if SCREEN_TYPE == 3
 #include "touch7_log.h" // T7LOG heartbeat (loop alive proof on UART0)
@@ -81,6 +82,10 @@ void loop() {
     cameraMaybeAutoStart(); // Task 3: boot auto-start when auto_mode != 0 (no-op otherwise)
     cameraLoop(); // Non-critical camera ticks only (record/motion/park): the
                   // capture pump runs on its own task (cameraPumpTask, P3).
+    // P9: push the camera status to /ws/cam clients (immediate on change, 1 Hz
+    // heartbeat with the frame counter). No-op unless ENABLE_ASYNC_WEBSOCKET, and
+    // cheap when nobody is connected, so it runs before the camera gates.
+    cameraWsTick(millis());
     healthModuleAlive(HEALTH_ID_CAMERA);
 #endif
 #if ENABLE_UNIKON == 1

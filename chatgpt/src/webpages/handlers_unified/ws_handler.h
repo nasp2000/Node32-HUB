@@ -4,7 +4,9 @@
 #include "../http_abstraction.h"
 #include "../../feature_flags.h"
 
-#if ENABLE_ASYNC_WEBSOCKET == 1
+// P9: the flag is shared with the camera pack now, so the GRBL endpoint must
+// only exist where GRBL does (otherwise a camera build links grbl_web_api.h).
+#if ENABLE_ASYNC_WEBSOCKET == 1 && ENABLE_GRBL == 1
 
 #include "../../grbl_web_api.h"
 

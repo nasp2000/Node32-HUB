@@ -3,6 +3,8 @@
 #include "../../feature_flags.h"
 
 #if ENABLE_CAMERA==1
+// P9: the same JSON both transports use (HTTP poll and the /ws/cam push).
+String cameraBuildStatusJson();
 void handleCameraStatusGet(HttpRequest& req, HttpResponse& res);
 void handleCameraStartPost(HttpRequest& req, HttpResponse& res);
 void handleCameraStopPost(HttpRequest& req, HttpResponse& res);

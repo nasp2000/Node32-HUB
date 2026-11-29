@@ -45,8 +45,9 @@ static String camPhotoTimestamp() {
 }
 
 // ── Status (extended with recording + SD info) ─────────────────────
-void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
-    (void)req;
+// P9: one builder for both transports — the HTTP poll and the /ws/cam push must
+// carry exactly the same keys, otherwise the page has two shapes to defend.
+String cameraBuildStatusJson() {
     // Fase 5: 1536 B PSRAM (was 1024) — the P4 vision block adds ~11 keys.
     // CAM-83: 2048 — the USB `resList` now carries every advertised mode
     // (e.g. "1920x1080,1280x960,1280x720,1024x768,800x600,640x480,...").
@@ -247,9 +248,14 @@ void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
     // Response which never copies. So serialize into a normal String — the
     // Async layer copies it into its own response object (safe).
     String body;
-    body.reserve((size_t)doc.memoryUsage() * 2 + 64);  // avoid realloc churn on the 5 s poll
+    body.reserve((size_t)doc.memoryUsage() * 2 + 64);  // avoid realloc churn on the poll
     serializeJson(doc, body);
-    res.sendJson(body);
+    return body;
+}
+
+void handleCameraStatusGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    res.sendJson(cameraBuildStatusJson());
 }
 
 // ── Start camera ─────────────────────────────────────────────────

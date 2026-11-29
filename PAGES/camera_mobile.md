@@ -54,8 +54,11 @@ nav       ← · n / 3 · →
 
 ## 5. Client logic
 
-- Status polled every 2 s **only** on Live (fps, resolution, recording, SD free,
-  viewers); Files is one-shot on entry; System polls only while its tab is open.
+- Status arrives by **push** (P9/CAM-105): the page opens `/ws/cam` and feeds the
+  same JSON the poll used into `applyStatus` (fps, resolution, recording, SD free,
+  viewers). The 2 s poll **only** on Live remains as the fallback and slows to
+  ~20 s while the socket is up; Files is one-shot on entry; System polls only
+  while its tab is open.
 - The live box aspect comes from the reported resolution (`1280x720` → 16:9).
 - Recording state drives the REC button and the "Recording (Ns, N frames)" line.
 - Restart is vetoed while recording (`MPSystem.setBlocker`).

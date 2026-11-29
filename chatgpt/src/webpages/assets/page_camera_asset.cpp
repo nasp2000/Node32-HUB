@@ -788,7 +788,7 @@ body{
 </div>
 
 <script>
-var R=false,T=null,PollMs=5000,NotReadyStrikes=0,LastEffFps=0;
+var R=false,T=null,PollMs=5000,PollSlowMs=30000,WsUp=false,NotReadyStrikes=0,LastEffFps=0;
 // P7: fps 0 means "auto" - the firmware then follows the sensor rate for the
 // current mode and reports it as `fps` (with `fpsAuto`). The slider shows the
 // resolved number so the choice is not a mystery.
@@ -1365,23 +1365,45 @@ function loadCfg(){
   })
 }
 
+// P9: one state handler for both transports (the /ws/cam push and the slow
+// fallback poll) so the page has a single shape to defend.
+function applyState(d){
+  if(!d)return;
+  if(d.ready){
+    // A single not-ready sample must never kill the view (transient blips:
+    // reboot window, session re-sync, init race). Only three consecutive
+    // not-ready samples stop the img; a later ready self-heals via strStart.
+    NotReadyStrikes=0;
+    if(!R){R=true;upd(d);strStart()}else{upd(d);streamWatchdog(d)}
+  }else{
+    if(R){
+      NotReadyStrikes++;
+      upd(d);
+      if(NotReadyStrikes>=3){R=false;upd({});strStop();NotReadyStrikes=0}
+    }else{upd(d)}
+  }
+}
+// Fallback poll. It runs fast (5 s) only while the websocket is down; with the
+// push live it is a 30 s safety net (proxy dropped the socket without an event).
 function poll(){
-  fetch('/api/camera/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-    if(d.ready){
-      // A single not-ready poll must never kill the view (transient blips:
-      // reboot window, session re-sync, init race). Only three consecutive
-      // not-ready polls stop the img; a later ready self-heals via strStart.
-      NotReadyStrikes=0;
-      if(!R){R=true;upd(d);strStart()}else{upd(d);streamWatchdog(d)}
-    }else{
-      if(R){
-        NotReadyStrikes++;
-        upd(d);
-        if(NotReadyStrikes>=3){R=false;upd({});strStop();NotReadyStrikes=0}
-      }else{upd(d)}
-    }
-  }).catch(function(){});
-  setTimeout(poll,PollMs)
+  fetch('/api/camera/status',{cache:'no-store'}).then(function(r){return r.json()})
+    .then(applyState).catch(function(){});
+  setTimeout(poll,WsUp?PollSlowMs:PollMs)
+}
+// P9: /ws/cam carries the same JSON as /api/camera/status, pushed on change plus
+// a 1 Hz heartbeat (the frozen-stream watchdog needs the frame counter).
+function wsConnect(){
+  if(!window.WebSocket)return;
+  var url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/cam';
+  var sock=null;
+  try{sock=new WebSocket(url)}catch(e){return}
+  sock.onopen=function(){WsUp=true};
+  sock.onmessage=function(ev){try{applyState(JSON.parse(ev.data))}catch(e){}};
+  sock.onclose=sock.onerror=function(){
+    if(WsUp)WsUp=false;
+    try{sock.close()}catch(e){}
+    setTimeout(wsConnect,5000);
+  };
 }
 // Frozen-stream watchdog (CAM-63): the MJPEG img fires no event when the
 // connection goes quiet without closing, so watch the monotonic streamFrames
@@ -1398,6 +1420,6 @@ function streamWatchdog(d){
   LastStreamFrames=fr;
 }
 if(window.addEventListener)window.addEventListener('pagehide',function(){strStop()});
-loadCfg();poll();
+loadCfg();poll();wsConnect();
 </script>
 )HTML";

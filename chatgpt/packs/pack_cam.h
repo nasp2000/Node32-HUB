@@ -80,8 +80,11 @@
 
 #undef ENABLE_HTTP_BASIC_AUTH
 #define ENABLE_HTTP_BASIC_AUTH 1
+// P9: /ws/cam pushes the camera status (ready/fps/frames/rec/clients) so the
+// page stops polling every 5 s. The GRBL endpoint is gated on ENABLE_GRBL, so
+// this flag does not drag the GRBL stack into the camera pack.
 #undef ENABLE_ASYNC_WEBSOCKET
-#define ENABLE_ASYNC_WEBSOCKET 0
+#define ENABLE_ASYNC_WEBSOCKET 1
 
 #undef ENABLE_TELNET
 #define ENABLE_TELNET 0

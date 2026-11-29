@@ -439,11 +439,14 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
     return on;
   }
 
-  function loadStatus() {
-    if (!window.MU) return;
-    MU.get('/api/camera/status').then(function (res) {
-      var d = res.body || {};
-      st.info = d;
+  // P9: the /ws/cam push feeds the same renderer as the fallback poll. The poll
+  // keeps its 2 s cadence only while the socket is down; with the push live it
+  // becomes a 20 s safety net. Only the Live screen shows status.
+  var statusWsUp = false, statusPollMs = 2000, statusSlowMs = 20000;
+
+  function applyStatus(d) {
+    if (!d) return;
+    st.info = d;
       st.recording = !!d.recording;
       var bits = [];
       if (d.fps !== undefined) bits.push(String(d.fps) + ' fps');
@@ -465,9 +468,32 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
           s: String(d.recElapsed || 0), n: String(d.recFrames || 0)
         }), '');
       }
-      linkBadge(true, t('gmOnline', 'online'));
-      render();
+    linkBadge(true, t('gmOnline', 'online'));
+    render();
+  }
+
+  function loadStatus() {
+    if (!window.MU) return;
+    MU.get('/api/camera/status').then(function (res) {
+      applyStatus(res.body || {});
     }).catch(function () { linkBadge(false, t('gmOffline', 'offline')); });
+  }
+
+  // P9: push socket. Reconnects every 5 s; the poll above covers the gap.
+  function wsConnectStatus() {
+    if (!window.WebSocket || !location.host) return;
+    var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/cam';
+    var sock = null;
+    try { sock = new WebSocket(url); } catch (e) { return; }
+    sock.onopen = function () { statusWsUp = true; };
+    sock.onmessage = function (ev) {
+      try { applyStatus(JSON.parse(ev.data)); } catch (e) {}
+    };
+    sock.onclose = sock.onerror = function () {
+      statusWsUp = false;
+      try { sock.close(); } catch (e) {}
+      setTimeout(wsConnectStatus, 5000);
+    };
   }
 
   function photo() {
@@ -971,9 +997,17 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
     setStep(parseInt(String(location.hash).replace('#', ''), 10) || 1);
     startStream();
     loadStatus();
+    // P9: the push socket feeds loadStatus' renderer; the timer stays as the
+    // fallback and slows down to 20 s once the socket is up.
+    wsConnectStatus();
     if (!st.timer) {
       st.timer = setInterval(function () {
-        if (st.step === STEP_LIVE) loadStatus();
+        if (st.step === STEP_LIVE && !statusWsUp) loadStatus();
+        else if (st.step === STEP_LIVE && statusWsUp) {
+          // slow safety poll: the socket is live, so only refresh rarely
+          if (!st.slow) st.slow = 0;
+          if (++st.slow >= 10) { st.slow = 0; loadStatus(); }
+        }
       }, 2000);
     }
     el.primary.addEventListener('click', function () {
