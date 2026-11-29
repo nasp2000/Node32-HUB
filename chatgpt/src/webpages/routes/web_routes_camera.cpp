@@ -35,6 +35,7 @@ struct MjpegStreamState {
     bool    pinned   = false;           // frameBuf held via cameraStreamFramePin()
     CamStreamPin pin;              // slot/gen this viewer pinned (CAM-76 ring)
     uint32_t lastGen = 0;          // newest generation this viewer already sent
+    uint32_t lastSendMs = 0;       // last frame fully pushed (P5a duplicate pacing)
     char    hdr[96];              // stack-built header: zero heap churn per frame
     size_t  hdrLen    = 0;
 
@@ -59,8 +60,11 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
         // frames, so dropping the pin first would turn this pass into a bare
         // TRY_AGAIN — the CAM-36 deadlock. Keeping it lets the old frame be
         // re-sent, which is what keeps the ACK clock ticking.
+        // P5a: a SHORT wait. 30 ms covers a frame at 30 fps; the AsyncTCP task
+        // must not sit here for a whole frame period (250 ms at 1 fps) because
+        // every other HTTP request on that task waits with it.
         SemaphoreHandle_t sema = cameraStreamFrameSemaphore();
-        if (sema) xSemaphoreTake(sema, pdMS_TO_TICKS(250));
+        if (sema) xSemaphoreTake(sema, pdMS_TO_TICKS(CAM_FILLER_WAIT_MS));
         CamStreamPin next{};
         const uint8_t* avail = cameraStreamFramePin(&next, s->lastGen);
         if (!avail) {
@@ -69,6 +73,7 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
             // no-op when the mailbox is empty and the old pin is re-sent.
             avail = cameraStreamFramePin(&next, 0);
         }
+        bool newFrame = false;
         if (avail && next.len > 0 && next.len <= (1024UL * 1024UL)) {
             if (s->pinned) cameraStreamFrameUnpin(s->pin.slot);  // release the old
             s->pin = next;
@@ -77,8 +82,21 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
             s->pinned   = true;
             if (next.gen > s->lastGen) s->lastGen = next.gen;
             cameraStreamFrameSent();
+            newFrame = true;
         }
         if (!s->frameBuf || s->frameLen == 0) return RESPONSE_TRY_AGAIN;
+        if (!newFrame) {
+            // P5a: re-send the held frame only when the producer is provably
+            // stopped (>= 2 periods) or at most once per period as a keepalive.
+            // Right after a send the ACKs drive the next invocation, so the
+            // "try again" branch below never leaves the socket idle for long.
+            const uint32_t now = millis();
+            const uint32_t period = camPumpPeriodMs(cameraGetConfig().fps);
+            if (!camFillerResend(now - cameraStreamLastPublishMs(),
+                                 now - s->lastSendMs, period)) {
+                return RESPONSE_TRY_AGAIN;
+            }
+        }
         s->hdrLen = snprintf(s->hdr, sizeof(s->hdr),
             "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
             (unsigned)s->frameLen);
@@ -105,6 +123,7 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
     if (s->phase == 3) {
         buf[0] = '\r'; buf[1] = '\n';
         s->phase = 0; s->offset = 0;
+        s->lastSendMs = millis();   // P5a: one frame fully pushed
         s_lastMjpegByteMs = millis();
         return 2;
     }

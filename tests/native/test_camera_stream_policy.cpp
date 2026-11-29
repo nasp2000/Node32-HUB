@@ -148,3 +148,45 @@ TEST_CASE("isqrt: exact for squares, nearest below otherwise") {
     CHECK(camPumpIsqrt(100) == 10);
     CHECK(camPumpIsqrt(10000) == 100);
 }
+
+// --- P5a: filler pacing (short wait, paced duplicates) -------------------
+TEST_CASE("filler: wait is short enough to keep the HTTP task responsive") {
+    // 30 ms covers a frame at 30 fps; the old 250 ms blocked a whole frame
+    // period at 4 fps and the full quarter second at 1 fps.
+    CHECK(CAM_FILLER_WAIT_MS == 30);
+    CHECK(CAM_FILLER_WAIT_MS <= camPumpPeriodMs(30));
+    CHECK(CAM_FILLER_WAIT_MS < 250);   // the value P5a replaces
+    CHECK(CAM_FILLER_STOPPED_PERIODS == 2);
+}
+
+TEST_CASE("filler: no duplicate right after a send, one per period while alive") {
+    // 10 fps -> 100 ms period.
+    const uint32_t period = camPumpPeriodMs(10);
+    // Just sent a frame and the producer published moments ago: send nothing,
+    // the ACKs in flight will drive the next attempt.
+    CHECK_FALSE(camFillerResend(10, 5, period));
+    CHECK_FALSE(camFillerResend(99, 20, period));
+    // A full period since the last send with the producer still alive: one
+    // keepalive (without bytes in flight only the 500 ms poll would wake us).
+    CHECK(camFillerResend(150, 100, period));
+    CHECK(camFillerResend(150, 400, period));
+    // Producer provably stopped (>= 2 periods): always re-send, even if we
+    // just pushed a frame.
+    CHECK(camFillerResend(200, 10, period));
+    CHECK(camFillerResend(5000, 10, period));
+}
+
+TEST_CASE("filler: slow producer keeps the socket alive below the 500 ms poll") {
+    // 1 fps -> 1000 ms period: between two publications the filler used to
+    // resend at ACK speed (~30/s); now the keepalive is capped at 250 ms so it
+    // still beats AsyncTCP's 500 ms poll while the producer is merely slow.
+    const uint32_t period = camPumpPeriodMs(1);
+    CHECK(camFillerKeepaliveMs(period) == CAM_FILLER_KEEPALIVE_MAX_MS);
+    CHECK(camFillerKeepaliveMs(period) < 500);   // the poll interval
+    CHECK_FALSE(camFillerResend(500, 200, period));
+    CHECK(camFillerResend(1500, 400, period));   // 400 ms > 250 ms keepalive
+    CHECK(camFillerResend(2500, 999, period));   // stopped: >= 2 periods
+    // Degenerate fps never divides by zero (period 0 -> 1 ms).
+    CHECK_FALSE(camFillerResend(0, 0, 0));
+    CHECK(camFillerResend(0, 5, 0));
+}

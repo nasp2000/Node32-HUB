@@ -189,3 +189,38 @@ static inline void camPumpJitterStats(const CamPumpJitter* j, uint32_t* meanMs,
     if (sdMs) *sdMs = camPumpIsqrt((uint32_t)var);
     if (samples) *samples = (uint8_t)n;
 }
+
+// --- P5a: filler pacing (docs/esp32-cam-mjpeg2sd-analise.md §P5) ------------
+// The MJPEG filler runs inside the AsyncTCP task, so everything it blocks on
+// delays every other HTTP request on that task. It used to wait up to 250 ms
+// for the next frame — one frame period at 4 fps, the full 250 ms at 1 fps —
+// which is exactly what showed up as p95 latency on /api/camera/status while
+// streaming. 30 ms covers a frame at 30 fps and keeps the task responsive.
+//
+// When no new frame arrived the held frame is re-sent, but never faster than
+// one per frame period (a duplicate storm wasted bandwidth and CPU), and ALWAYS
+// once the producer is provably stopped (>= 2 periods without a publish).
+// The one-period keepalive is not decoration: without bytes in flight the
+// chunked response is only re-driven by AsyncTCP's 500 ms poll, so returning
+// "try again" for longer than a period would stall the stream (CAM-36).
+#define CAM_FILLER_WAIT_MS         30UL
+#define CAM_FILLER_STOPPED_PERIODS 2UL
+// Keepalive ceiling: between two data pushes the chunked response is only
+// re-driven by AsyncTCP's tcp_poll, which fires every 500 ms. A producer slower
+// than that (1-2 fps, a stalled sensor) would therefore lose the socket even
+// though it is "only" between frames, so the keepalive is capped below the poll
+// interval instead of following the frame period.
+#define CAM_FILLER_KEEPALIVE_MAX_MS 250UL
+
+static inline uint32_t camFillerKeepaliveMs(uint32_t periodMs) {
+    if (periodMs == 0) periodMs = 1;
+    return (periodMs < CAM_FILLER_KEEPALIVE_MAX_MS) ? periodMs
+                                                    : CAM_FILLER_KEEPALIVE_MAX_MS;
+}
+
+static inline bool camFillerResend(uint32_t quietMs, uint32_t sinceSendMs,
+                                   uint32_t periodMs) {
+    if (periodMs == 0) periodMs = 1;
+    if (quietMs >= CAM_FILLER_STOPPED_PERIODS * periodMs) return true;  // stopped
+    return sinceSendMs >= camFillerKeepaliveMs(periodMs);               // paced
+}

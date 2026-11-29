@@ -325,6 +325,16 @@ OTA.
 
 ### P5 — Tirar o stream da tarefa AsyncTCP · 1 dia (fase 5a: ~1 h)
 
+**Estado: 5a implementada na fonte (2026-11-29, item T44-P5a); 5b pendente.** A
+espera do filler desceu de 250 ms para **30 ms** e o reenvio do frame retido é
+decidido por `camFillerResend()`: forçado a ≥ 2 períodos sem publicação (produtor
+parado), e fora disso no máximo um keepalive por período com tecto de 250 ms
+(abaixo do `tcp_poll` de 500 ms do AsyncTCP; a regra literal deixaria o stream a
+1-2 fps quando o produtor publica devagar). Medição .9 antes: `/api/camera/status`
+p50 **267 ms** / p95 **311 ms** durante stream, contra p50 16 / p95 25 ms sem
+stream. O "depois" exige OTA (esperado p95 30-80 ms). 5b (rota com socket próprio
+em tarefa dedicada) continua por fazer.
+
 - **5a (barato)**: baixar a espera de 250 ms para ~30 ms e só reenviar duplicado
   quando o produtor estiver comprovadamente parado (≥2 períodos de frame). O
   bloqueio da tarefa AsyncTCP é hoje o pior efeito colateral do stream: uma

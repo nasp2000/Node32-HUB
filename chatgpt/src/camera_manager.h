@@ -129,6 +129,11 @@ uint32_t cameraFbNullCount();
 // is taken at capture time, before the MJPEG publish).
 void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples);
 
+// P5a: millis() of the last published frame (0 = nothing published yet). The
+// MJPEG filler compares it with the frame period to decide whether a duplicate
+// re-send means "producer stopped" or is just a keepalive.
+uint32_t cameraStreamLastPublishMs();
+
 // P4 (refcounted frames): driver buffers currently held by the pipeline (latest
 // + the frame a viewer or one-shot reader is using). 0 when idle and never more
 // than 2-3 while streaming; a number that keeps climbing is a leaked reference

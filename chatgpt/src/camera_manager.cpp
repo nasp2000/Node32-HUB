@@ -1200,6 +1200,11 @@ void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples) {
     camPumpJitterStats(&s_pumpJitter, meanMs, sdMs, samples);
 }
 
+// P5a: millis() of the last published frame (0 = nothing published in this
+// session). Lets the MJPEG filler tell "the producer is alive, just between
+// frames" from "the producer stopped" before re-sending a duplicate.
+uint32_t cameraStreamLastPublishMs() { return s_cachePublishMs; }
+
 // P4 (refcount): frames currently held by the pipeline (driver buffers that
 // have not been returned yet). 0 in every steady state is the goal: latest +
 // the viewer's frame is at most 2 while streaming, so a number that climbs
