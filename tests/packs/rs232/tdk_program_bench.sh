@@ -104,12 +104,19 @@ sys.exit(1 if bad else 0)
 PY
 if [ $? -eq 0 ]; then KA=$((KA+1)); else KF=$((KF+1)); fi
 
-OUT=$(curl -s -m 8 "http://$S/api/log" | python3 -c "
+sim_out_off(){
+  for i in 1 2 3 4 5; do
+    OUT=$(curl -s -m 8 "http://$S/api/log" | python3 -c "
 import sys,json
 t=json.load(sys.stdin)['t']
 l=[x for x in t.split('\n') if x.startswith('[TDK SIM]')]
 print(l[-1] if l else '')")
-check "output off after the run (sim out=OFF)" "echo '$OUT' | grep -q 'out=OFF'" || true
+    echo "$OUT" | grep -q 'out=OFF' && return 0
+    sleep 1
+  done
+  return 1
+}
+check "output off after the run (sim out=OFF)" "sim_out_off"
 
 echo
 echo "== 3. STOP mid-run =="
@@ -117,15 +124,14 @@ progpost "$PROG" >/dev/null; sleep 1
 curl -s -m 8 $A -X POST "http://$N/api/tdk-program-start" >/dev/null
 sleep 4
 curl -s -m 8 $A -X POST "http://$N/api/tdk-program-stop" >/dev/null
-sleep 2
-STP=$(status | python3 -c "import sys,json;d=json.load(sys.stdin);p=d['status']['program'];print(p['state'],p['reason'])")
+STP=""
+for i in 1 2 3 4 5; do
+  sleep 1
+  STP=$(status | python3 -c "import sys,json;d=json.load(sys.stdin);p=d['status']['program'];print(p['state'],p['reason'])")
+  echo "$STP" | grep -q '^aborted' && break
+done
 check "state aborted after STOP" "echo '$STP' | grep -q '^aborted'"
-OUT=$(curl -s -m 8 "http://$S/api/log" | python3 -c "
-import sys,json
-t=json.load(sys.stdin)['t']
-l=[x for x in t.split('\n') if x.startswith('[TDK SIM]')]
-print(l[-1] if l else '')")
-check "output off after STOP" "echo '$OUT' | grep -q 'out=OFF'" || true
+check "output off after STOP" "sim_out_off"
 
 echo
 echo "== 4. refused without allow-write =="
