@@ -4,7 +4,7 @@
 
 > **Visit the site:** [Node32-HUB](https://nasp2000.github.io/Node32-HUB/)
 
-<img src="docs/node32hub-demo.gif" width="100%" alt="Node32-HUB demo: pages from several packs">
+<img src="docs/videos/node32hub-demo.gif" width="100%" alt="Node32-HUB demo: pages from several packs">
 
 ## Architecture
 
