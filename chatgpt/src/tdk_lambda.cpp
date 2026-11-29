@@ -229,6 +229,7 @@ struct ProgRun {
     uint32_t runStartMs;
     uint32_t runEndMs;         // 0 while running
     uint32_t lastTickMs;       // read cadence
+    uint32_t lastSetMs;        // setpoint write cadence (separate from reads)
     uint32_t lastCmdMs;        // minimum gap between commands
     uint32_t untilSinceMs;     // condition met since (0 = not met)
     uint32_t readSentMs;       // last read accepted by the queue
@@ -817,7 +818,8 @@ void progNextStep(uint32_t now) {
         s_progRun.stepStartMs = now;
         s_progRun.untilSinceMs = 0;
         s_progRun.readSub = 0;
-        s_progRun.lastTickMs = now - s_prog.tick_ms;   // write the new target now
+        s_progRun.lastTickMs = now - s_prog.tick_ms;   // read and write the new target now
+        s_progRun.lastSetMs = now - (uint32_t)s_prog.tick_ms;
         char line[48];
         snprintf(line, sizeof(line), "program: step %u/%u",
                  (unsigned)(s_progRun.step + 1), (unsigned)s_prog.n);
@@ -833,6 +835,7 @@ void progNextStep(uint32_t now) {
         s_progRun.untilSinceMs = 0;
         s_progRun.readSub = 0;
         s_progRun.lastTickMs = now - s_prog.tick_ms;
+        s_progRun.lastSetMs = now - (uint32_t)s_prog.tick_ms;
         char line[48];
         snprintf(line, sizeof(line), "program: repeat %u/%u",
                  (unsigned)(s_progRun.repeatIdx + 1), (unsigned)s_prog.repeat);
@@ -951,31 +954,39 @@ void progTick(uint32_t now) {
         s_progRun.lastTickMs = now - s_prog.tick_ms;   // first targets immediately
         return;
     }
-    const bool tickDue = (now - s_progRun.lastTickMs) >= s_prog.tick_ms;
+    // Reads and writes have their own cadence: the read used to update the same
+    // stamp, so PH_V was always reached right after a read with the tick not
+    // elapsed and a ramp only ever sent its first setpoint.
+    const bool readDue = (now - s_progRun.lastTickMs) >= s_prog.tick_ms;
+    const bool setDue  = (now - s_progRun.lastSetMs) >= s_prog.tick_ms;
     if (s_progRun.phase == PH_V) {
-        if (tickDue && (s_progRun.sentV < -1000.0f ||
-                        fabsf(s_progRun.targetV - s_progRun.sentV) >= 0.099f)) {
+        if (setDue && (s_progRun.sentV < -1000.0f ||
+                       fabsf(s_progRun.targetV - s_progRun.sentV) >= 0.099f)) {
             char c[24];
             snprintf(c, sizeof(c), "PV %.3f", s_progRun.targetV);
-            progSend(c, now);
-            s_progRun.sentV = s_progRun.targetV;
+            if (progSend(c, now)) {
+                s_progRun.sentV = s_progRun.targetV;
+                s_progRun.lastSetMs = now;
+            }
         }
         s_progRun.phase = PH_I;
         return;
     }
     if (s_progRun.phase == PH_I) {
-        if (tickDue && (s_progRun.sentI < -1000.0f ||
-                        fabsf(s_progRun.targetI - s_progRun.sentI) >= 0.0099f)) {
+        if (setDue && (s_progRun.sentI < -1000.0f ||
+                       fabsf(s_progRun.targetI - s_progRun.sentI) >= 0.0099f)) {
             char c[24];
             snprintf(c, sizeof(c), "PC %.3f", s_progRun.targetI);
-            progSend(c, now);
-            s_progRun.sentI = s_progRun.targetI;
+            if (progSend(c, now)) {
+                s_progRun.sentI = s_progRun.targetI;
+                s_progRun.lastSetMs = now;
+            }
         }
         s_progRun.phase = PH_READ;
         return;
     }
     // PH_READ: one feedback read per tick (DVC? carries V, I and both setpoints).
-    if (!tickDue) return;
+    if (!readDue) return;
     const char* q = s_profileDvc ? s_cmdV : (s_progRun.readSub ? s_cmdI : s_cmdV);
     if (!tdkIsQueryCmd(q)) q = "DVC?";
     s_progRun.readSub ^= 1;
@@ -1502,6 +1513,7 @@ bool tdkLambdaProgramStart(char* err, size_t errLen) {
     s_progRun.stepStartMs = now;
     s_progRun.runStartMs = now;
     s_progRun.lastTickMs = now;
+    s_progRun.lastSetMs = now - (uint32_t)s_prog.tick_ms;
     s_progRun.lastCmdMs = now - 1000UL;      // first command goes immediately
     s_progRun.lastEnergyMs = s_values.lastUpdateMs;   // no energy invented from before the run
     s_progRun.confirmCheckedMs = 0;
