@@ -17,6 +17,7 @@ void storNoteSdWrite(uint64_t bytes);
 #include <freertos/queue.h>
 #include "sdcard.h"           // sdcardShouldUseSD(), SD alias
 #include "camera_psram_ring.h"   // PSRAM shock-absorber (pure header)
+#include "psram_alloc.h"         // psramAllocAligned() (P4: 64 B cache line)
 #include "feature_flags.h"
 #include "camera_manager.h"   // cameraGetConfig(), cameraCaptureFrame()
 #include "camera_config.h"
@@ -542,7 +543,9 @@ static void cameraRecordDrainWriteQueue(uint32_t maxWaitMs) {
 
 static bool cameraRecordEnsureIoBuffer() {
     if (s_ioBuf) return true;
-    s_ioBuf = (uint8_t*)(psramFound() ? ps_malloc(CAM_AVI_IOBUF_SIZE) : malloc(CAM_AVI_IOBUF_SIZE));
+    // P4 rule: the SD write buffer is taken on the 64 B cache line (address and
+    // size), which keeps 16 KB writes whole-line for the SDMMC DMA.
+    s_ioBuf = (uint8_t*)psramAllocAligned(psramAlignUp(CAM_AVI_IOBUF_SIZE, PSRAM_L2_LINE));
     if (!s_ioBuf) {
         directLogPrintln("[CAM] AVI iobuf alloc failed; using direct SD writes");
         return false;

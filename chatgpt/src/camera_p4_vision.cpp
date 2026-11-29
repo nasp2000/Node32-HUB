@@ -27,7 +27,8 @@
 #include "camera_record.h"       // cameraRecordActive() (hook yields to record)
 #include "sdcard.h"              // sdcardShouldUseSD(), SD_MMC
 #include "runtime_storage.h"     // acquireSDAccess()/releaseSDAccess()
-#include "psram_helpers.h"       // ps_malloc()
+#include "psram_alloc.h"         // psramAllocAligned() (64 B line, P4)
+#include "psram_rules.h"         // PSRAM_L2_LINE, psramBufferOk()
 #include "log.h"
 
 extern void sendVirtualMessage(const String &msg, int msgType, bool alreadyFormatted, bool bypassDedup);
@@ -257,7 +258,7 @@ static void p4VisionTask(void*) {
         }
         // Dataset burst first (it owns this second).
         if (s_burstLeft > 0) {
-            if (!s_jpg) s_jpg = (uint8_t*)ps_malloc(1024UL * 1024UL);
+            if (!s_jpg) s_jpg = (uint8_t*)psramAllocAligned(1024UL * 1024UL);
             if (s_jpg) {
                 VisCapCtx ctx{s_jpg, 0, 1024UL * 1024UL, false};
                 size_t n = cameraP4Capture(visWriter, &ctx, 1500);
@@ -324,12 +325,19 @@ static void p4VisionTask(void*) {
         size_t need = (size_t)aw * ah * 2u;
         if (!s_raw || s_rawCap < need) {
             if (s_raw) free(s_raw);
-            s_raw = (uint8_t*)ps_malloc(need);
-            s_rawCap = s_raw ? need : 0;
+            // P4 rule: a buffer the PPA reads is taken on the 64 B cache line
+            // (address + size), early relative to the first pass.
+            size_t cap = psramAlignUp(need, PSRAM_L2_LINE);
+            s_raw = (uint8_t*)psramAllocAligned(cap);
+            s_rawCap = s_raw ? cap : 0;
         }
         if (!s_out) {
-            s_out = (uint8_t*)heap_caps_aligned_alloc(64, (size_t)CAM_VISION_IN_W * CAM_VISION_IN_H * 2u,
-                                                      MALLOC_CAP_SPIRAM);
+            size_t outBytes = (size_t)CAM_VISION_IN_W * CAM_VISION_IN_H * 2u;
+            s_out = (uint8_t*)psramAllocAligned(psramAlignUp(outBytes, PSRAM_L2_LINE));
+            // The PPA driver refuses an unaligned output; say it if it ever slips.
+            if (s_out && !psramBufferOk(s_out, outBytes, PSRAM_L2_LINE)) {
+                p4VisLog("[CAM-P4/VIS] PPA output not on the PSRAM cache line", WARN);
+            }
         }
         if (!s_raw || !s_out) continue;
         VisCapCtx rctx{s_raw, 0, s_rawCap, false};

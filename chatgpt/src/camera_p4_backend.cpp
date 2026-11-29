@@ -37,7 +37,8 @@
 #include "camera_p4_usb_isoc.h"  // CAM-82 isoc verdict (pure, native-tested)
 #include "camera_p4_uvc.h"       // UVC probe sizes + USB mode selection (pure)
 #include "camera_motion_uyvy.h"  // motion luma tap (pure header, no deps)
-#include "psram_helpers.h"  // ps_malloc() for the USB frame slot
+#include "psram_alloc.h"    // psramAllocAligned() (P4: 64 B cache line)
+#include "psram_rules.h"    // PSRAM_L2_LINE, PSRAM_1080P_UYVY, largest-block policy
 #include "log.h"            // LogLevel (INFO/WARN/ERROR)
 
 // All camera init diagnostics must reach the Web Serial Monitor (AGENTS rule).
@@ -216,15 +217,11 @@ static bool p4UvcFrameCb(const uvc_host_frame_t* frame, void* user_ctx) {
     }
     if (frame->vs_format.format != UVC_VS_FORMAT_MJPEG) return true;  // JPEG only
     if (frame->data_len > P4_USB_SLOT_MAX) return true;
-    if (s_usbMux && xSemaphoreTake(s_usbMux, 0) == pdTRUE) {
-        if (!s_usbSlot) {
-            s_usbSlot = (uint8_t*)ps_malloc(P4_USB_SLOT_MAX);
-        }
-        if (s_usbSlot) {
-            memcpy(s_usbSlot, frame->data, frame->data_len);
-            s_usbLen = frame->data_len;
-            s_usbGen++;
-        }
+    // No allocation here: the 1 MB slot is taken once in cameraP4Begin().
+    if (s_usbMux && s_usbSlot && xSemaphoreTake(s_usbMux, 0) == pdTRUE) {
+        memcpy(s_usbSlot, frame->data, frame->data_len);
+        s_usbLen = frame->data_len;
+        s_usbGen++;
         xSemaphoreGive(s_usbMux);
     }
     return true;  // processed: ownership returns to the driver immediately
@@ -2007,12 +2004,31 @@ static bool p4OpenCapture(uint16_t w, uint16_t h) {
 }
 #endif
 
+// P4 rule: log the PSRAM budget once per camera boot, before the first big
+// allocation. PSRAM fragments -- the total can look free while no block large
+// enough for a 1080p frame exists (BMDS saw 30 MB free with no block > 13 MB).
+static void p4LogPsramOnce() {
+    static bool s_logged = false;
+    if (s_logged) return;
+    s_logged = true;
+    size_t total = ESP.getPsramSize();
+    size_t freeB = ESP.getFreePsram();
+    size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    char buf[144];
+    snprintf(buf, sizeof(buf),
+             "[CAM-P4/PSRAM] total=%.1fMB free=%.1fMB largest=%.1fMB (1080p UYVY=%.1fMB)",
+             total / 1048576.0, freeB / 1048576.0, largest / 1048576.0,
+             PSRAM_1080P_UYVY / 1048576.0);
+    p4CamLog(buf, psramLargestBlockFits(largest, PSRAM_1080P_UYVY) ? INFO : WARN);
+}
+
 bool cameraP4Begin(uint16_t w, uint16_t h, uint8_t quality, uint8_t source) {
 #if !P4_HAVE_ESP_VIDEO
     (void)w; (void)h; (void)quality; (void)source;
     return false;
 #else
     if (s_ready) return true;
+    p4LogPsramOnce();
     P4BeginGuard beginGuard;  // gate the Wire presence probe off I2C0 (all returns covered)
     // A status-poll probe may be mid-flight on I2C0: wait (bounded) for it to
     // release the bus before ESP_Video claims it. Same task never nests, so no
@@ -2026,6 +2042,15 @@ bool cameraP4Begin(uint16_t w, uint16_t h, uint8_t quality, uint8_t source) {
     if (s_source == CAM_P4_SRC_USB) {
         s_w = w; s_h = h;
         s_quality = quality ? quality : 12;
+        // P4 rule: the 1 MB MJPEG slot is taken at camera init, not inside the
+        // UVC driver's frame callback (a big allocation while holding the lock).
+        if (!s_usbSlot) {
+            s_usbSlot = (uint8_t*)psramAllocAligned(P4_USB_SLOT_MAX);
+            if (!s_usbSlot) {
+                p4CamLog("[CAM-P4/USB] 1 MB frame slot unavailable in PSRAM", ERROR);
+                return false;
+            }
+        }
         if (!p4UsbBegin(w, h)) return false;
         // Prime check: p4UsbBegin already proved MJPEG frames on the winning
         // candidate; a short confirm guards against instant disconnect.

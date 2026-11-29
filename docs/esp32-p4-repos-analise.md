@@ -386,9 +386,9 @@ Imagem actual do `esp32p4cam`: **3 630 528 B (3,46 MiB) em 5 MiB** → 1,54 MiB 
 
 ## 5. Propostas ordenadas por ganho/esforço
 
-Nada disto está implementado — **excepto P1, P2 e P3 (2026-11-28)**; as restantes
-não. Ordem = ganho por unidade de esforço; "S/M/L" é esforço de engenharia, não
-prazo.
+Nada disto está implementado — **excepto P1, P2, P3 e P4 (2026-11-28)**; as
+restantes não. Ordem = ganho por unidade de esforço; "S/M/L" é esforço de
+engenharia, não prazo.
 
 | # | Proposta | Ganho | Esforço | Risco |
 |---|---|---|---|---|
@@ -501,7 +501,7 @@ uma partição mais pequena não ter um aviso acima do próprio tecto. Falha o b
 (`evaluate`) e tem testes pytest em `tests/test_image_size_gate.py` (limites
 exclusivos 4,5/4,7, slot mais pequeno, slot entre os dois, `partitions.csv` real).
 
-### P4 — Disciplina de PSRAM (M)
+### P4 — Disciplina de PSRAM (M) — implementado (2026-11-28)
 
 Números do BMDS que devem virar regras escritas no código:
 
@@ -518,6 +518,35 @@ Números do BMDS que devem virar regras escritas no código:
 
 Isto é sobretudo revisão + comentários + um ou dois asserts de alinhamento, não um
 refactor.
+
+**Implementação.** As regras ficaram num header puro, `psram_rules.h`: linha L2 de
+**64 B** (o `CONFIG_CACHE_L2_CACHE_LINE_128B` está desligado no nosso core),
+`psramAlignUp()`/`psramBufferOk()`, o iterador de **tiles 32×32** (`psramTileAt`,
+com as bordas clampadas) e a política de bloco grande (`psramLargestBlockFits`,
+com o tamanho de um frame 1080p UYVY = 4 147 200 B). Teste nativo:
+`test_psram_rules.cpp` (alinhamento, cobertura exacta dos tiles em 1920×1080,
+333×177, 65×33 e 1×1, bordas e índices fora do fim).
+
+Aplicação no código:
+
+- `psram_alloc.h` (`psramAllocAligned`, fallback para RAM interna) substitui
+  `ps_malloc`/`aligned_alloc(64)` nos buffers que um DMA/aceleraador toca:
+  staging UYVY e saída 320×320 da visão, staging do burst, slot MJPEG UVC de
+  1 MB e buffer de 16 KB das escritas AVI no SD.
+- O slot UVC deixou de ser alocado **dentro do callback** do driver (com o mutex
+  tomado) e passa a ser tomado no `cameraP4Begin()` — cedo, antes do stream.
+- `cameraP4Begin()` regista uma vez `[CAM-P4/PSRAM] total/free/largest` e avisa
+  (WARN) se o maior bloco livre não chegar para um frame 1080p UYVY; é o sinal de
+  fragmentação que antes só aparecia como falha de captura.
+- Revisão dos passes CPU: os caminhos de pixéis do P4 são hardware (ISP, PPA,
+  JPEG, H.264) ou cópias sequenciais `memcpy` (frame UVC, staging, SD). Não há
+  nenhum passe por colunas para reordenar; o iterador de tiles fica codificado e
+  testado para kernels futuros. Fontes de *fill*/overlay também não existem hoje
+  (nada a mudar para RAM interna).
+
+Falta validar em bancada: 1080p contínuo + visão + gravação, e ler o
+`[CAM-P4/PSRAM]` num aparelho já carregado para confirmar a fragmentação. Este
+ambiente não tem hardware.
 
 ### P5 — Flash vs tempo real (M)
 
