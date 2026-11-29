@@ -47,23 +47,23 @@
 
   <div class="product-body" id="main">
     <div>
-      <h2 id="hardware">Hardware and pinout</h2>
-      <p>A camera devkit wired for DVP: the pin names below are silkscreened on the board. Nothing else is required to start streaming.</p>
+      <h2 id="hardware">Hardware</h2>
+      <p>This pack runs on an <b>ESP32-S3-CAM</b> board: the camera connector and the microSD slot are on the board, so there is nothing to wire. The camera pins are routed on the PCB (silkscreen <code>CAM_*</code>) and the card uses the board's own SDMMC lines — both are fixed in <code>board_pins.h</code> and are not something you connect.</p>
+
       <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
       <table class="opts">
         <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
-        <tr><td data-label="Item">ESP32-S3 N16R8 devkit with the DVP camera connector</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
-        <tr><td data-label="Item">OV2640 camera module (24-pin ribbon)</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested; OV3660 and OV5640 use the same ribbon</td></tr>
-        <tr><td data-label="Item">microSD card, 8 GB or more</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">video and photos; class 10 or better</td></tr>
-        <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash; a charge-only cable will not work</td></tr>
-        <tr><td data-label="Item">5 V supply</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the devkit's USB is enough on the bench</td></tr>
-        <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display</td></tr>
+        <tr><td data-label="Item">ESP32-S3-CAM board</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">DVP camera connector, microSD slot and 8 MB PSRAM on board</td></tr>
+        <tr><td data-label="Item">OV2640 camera module</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested; OV3660 and OV5640 use the same 24-pin ribbon</td></tr>
+        <tr><td data-label="Item">microSD card, 8 GB or more</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">plugs into the board's slot; class 10 or better</td></tr>
+        <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">flashing and power; a charge-only cable will not work</td></tr>
+        <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display on SDA 21 / SCL 48</td></tr>
       </table>
 
       <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
       <ol class="steps">
-        <li>Seat the camera ribbon in the devkit connector, contacts facing the board, and close the latch.</li>
-        <li>Insert the microSD card.</li>
+        <li>If the camera is not already fitted, seat the ribbon in the board connector with the contacts facing the PCB and close the latch.</li>
+        <li>Insert the microSD card in the board's slot.</li>
         <li>Connect the OLED to 3V3, GND, SDA 21 and SCL 48 — only if you are using one.</li>
         <li>Power over USB and flash; the board raises <code>NODE32-HUB</code> and you configure it at <code>192.168.4.1</code>.</li>
         <li>Open the camera page and confirm the live view before setting motion or recording.</li>
@@ -154,7 +154,7 @@
       </div>
 
       <ul class="toc">
-        <li><a href="#hardware">Hardware and pinout</a></li>
+        <li><a href="#hardware">Hardware</a></li>
         <li><a href="#capture">1. Capture</a></li>
         <li><a href="#picture">2. Picture</a></li>
         <li><a href="#recording">3. Recording</a></li>
