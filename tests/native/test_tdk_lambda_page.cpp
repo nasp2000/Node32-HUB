@@ -233,6 +233,16 @@ TEST_CASE("TDK page: Program tab edits every value with steppers, never typing")
     CHECK(panel.find("id='pgStepT'") != std::string::npos);
     // generated step rows use the same stepper for V, A, ramp, hold, threshold, for
     CHECK(countOf(html, "_tdkStepper('pg") >= 6);
+    // i18n sets textContent: it must never sit on an element that wraps a
+    // control (it would delete the <select>/<input> at runtime).
+    for (const char* k : {"tdkProgTemplate", "tdkProgName", "tdkProgTick", "tdkProgRepeat", "tdkProgOutOff"}) {
+        INFO(k);
+        CHECK(html.find(std::string("<span data-i18n='") + k + "'>") != std::string::npos);
+    }
+    for (const char* k : {"tdkProgV", "tdkProgI", "tdkProgRamp"}) {
+        INFO(k);
+        CHECK(html.find(std::string("<th><span data-i18n='") + k + "'>") != std::string::npos);
+    }
 }
 
 TEST_CASE("TDK page: Live chart draws the programmed targets dashed") {

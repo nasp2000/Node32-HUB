@@ -1531,6 +1531,7 @@ bool tdkLambdaProgramRunning() { return s_progRun.active; }
 void tdkLambdaProgramClear() {
     if (s_progRun.active) return;               // never pull the program from under a run
     memset(&s_prog, 0, sizeof(s_prog));
+    memset(&s_progRun, 0, sizeof(s_progRun));   // the page goes back to "idle"
     configManager.setTdkLambdaProgramJson("");
     tdkLogSys("program cleared");
 }

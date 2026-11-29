@@ -179,7 +179,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
     <p class='tdk-note' data-i18n='tdkProgDesc'>Voltage/current against time: steps with linear ramps, a minimum hold and an optional end condition (I below, V above/below, I above). Every value is set with the arrow buttons — nothing is typed, so a decimal point cannot move. The program runs on the hub, not in the browser.</p>
 
     <div class='tdk-row' style='flex-wrap:wrap;gap:12px;align-items:flex-end'>
-      <label class='tdk-field' data-i18n='tdkProgTemplate'>Template
+      <label class='tdk-field'><span data-i18n='tdkProgTemplate'>Template</span>
         <select id='pgTpl' onchange='tdkProgTemplate()' title='Load a template into the editor'>
           <option value='' data-i18n='tdkProgTplNone'>— choose —</option>
           <option value='ramp' data-i18n='tdkProgTplRamp'>Ramp test</option>
@@ -188,10 +188,10 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
           <option value='cycle' data-i18n='tdkProgTplCycle'>Charge / discharge cycle</option>
         </select>
       </label>
-      <label class='tdk-field' data-i18n='tdkProgName'>Name
+      <label class='tdk-field'><span data-i18n='tdkProgName'>Name</span>
         <input id='pgName' maxlength='23' value='Program' title='Program name (the only typed field)' data-i18n-title='tdkTipProgName'>
       </label>
-      <label class='tdk-field' data-i18n='tdkProgTick'>Read every
+      <label class='tdk-field'><span data-i18n='tdkProgTick'>Read every</span>
         <select id='pgTick' onchange='tdkProgSync()' title='How often the hub reads the supply during a run'>
           <option value='1'>1 s</option>
           <option value='2' selected>2 s</option>
@@ -199,21 +199,21 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
           <option value='10'>10 s</option>
         </select>
       </label>
-      <label class='tdk-field' data-i18n='tdkProgRepeat'>Repeat
+      <label class='tdk-field'><span data-i18n='tdkProgRepeat'>Repeat</span>
         <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgRepeat',-1)" title='fewer repeats'&minus;</button><input id='pgRepeat' readonly title='value - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='1' data-min='1' data-max='20' data-dec='0' data-step='1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgRepeat',1)" title='more repeats'>+</button></span>
       </label>
-      <label class='tdk-field' data-i18n='tdkProgOutOff'><input type='checkbox' id='pgOutOff' checked title='Turn the output off when the program ends or aborts'> Output off at the end</label>
+      <label class='tdk-field'><input type='checkbox' id='pgOutOff' checked title='Turn the output off when the program ends or aborts'> <span data-i18n='tdkProgOutOff'>Output off at the end</span></label>
     </div>
 
     <div class='tdk-prog-wrap' style='margin-top:12px'>
       <table class='tdk-tbl tdk-prog-tbl'>
         <thead><tr>
           <th>#</th>
-          <th data-i18n='tdkProgV'>V <span class='tdk-note'>(step</span>
+          <th><span data-i18n='tdkProgV'>V</span> <span class='tdk-note'>(step</span>
             <select id='pgStepV' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the V column'><option value='0.1'>0.1</option><option value='1' selected>1</option><option value='10'>10</option></select><span class='tdk-note'>V)</span></th>
-          <th data-i18n='tdkProgI'>A <span class='tdk-note'>(step</span>
+          <th><span data-i18n='tdkProgI'>A</span> <span class='tdk-note'>(step</span>
             <select id='pgStepI' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the I column'><option value='0.01'>0.01</option><option value='0.1' selected>0.1</option><option value='1'>1</option></select><span class='tdk-note'>A)</span></th>
-          <th data-i18n='tdkProgRamp'>Ramp <span class='tdk-note'>(step</span>
+          <th><span data-i18n='tdkProgRamp'>Ramp</span> <span class='tdk-note'>(step</span>
             <select id='pgStepT' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the time columns'><option value='1'>1</option><option value='5' selected>5</option><option value='30'>30</option><option value='60'>60</option></select><span class='tdk-note'>s)</span></th>
           <th data-i18n='tdkProgHold'>Hold s</th>
           <th data-i18n='tdkProgUntil'>Until</th>
