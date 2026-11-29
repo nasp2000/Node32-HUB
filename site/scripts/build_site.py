@@ -177,7 +177,8 @@ RELEASES_PAGE = """<!doctype html>
 def write_releases_page(tree, variants, data):
     rows = []
     seen_pages = set()
-    for slug, meta in variants.items():
+    ordered = sorted(variants.items(), key=lambda kv: kv[1].get("product", kv[0]).lower())
+    for slug, meta in ordered:
         page = meta.get("page", slug)
         if page in seen_pages and slug not in data:
             continue
@@ -209,7 +210,7 @@ def write_releases_page(tree, variants, data):
 def build_search_index(tree, variants):
     """(pack, section, field) -> the reference tables, for the Ctrl+K box."""
     entries = []
-    for slug, meta in variants.items():
+    for slug, meta in sorted(variants.items(), key=lambda kv: kv[1].get("product", kv[0]).lower()):
         page = meta.get("page", slug)
         path = os.path.join(tree, "packs", page, "reference.html")
         if not os.path.isfile(path):
