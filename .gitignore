@@ -34,7 +34,10 @@ artifacts/
 *.gcno
 
 # Non-compilation repository content
+# REGRA Nuno: docs/ e agente/docs ficam SEMPRE fora do remoto (só local).
 Docs/
+docs/
+agente/docs/
 Others/
 chatgpt.code-workspace
 flash_fix.bat

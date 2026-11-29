@@ -4,8 +4,6 @@
 
 > **Visit the site:** [Node32-HUB](https://nasp2000.github.io/Node32-HUB/)
 
-<img src="docs/videos/node32hub-demo.gif" width="100%" alt="Node32-HUB demo: pages from several packs">
-
 ## Architecture
 
 The firmware is organized around a **pack-based module system**, where each "pack" defines a specific device personality by enabling relevant features. Because these modules are independent, a single codebase can generate firmware for completely different use cases, allowing you to mix and match features in endless configurations. 
