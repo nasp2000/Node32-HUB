@@ -149,18 +149,25 @@ TEST_CASE("CAM-91: the advertised set is exactly the measured video modes") {
     CHECK(w == 800); CHECK(h == 800);
 }
 
-TEST_CASE("CAM-79/CAM-91: MJPEG fps ceiling is the MEASURED rate per mode") {
-    // Measured on the .18 with one viewer: 11.4 fps at 800x640, ~11 at 800x800,
-    // 10-12 at 1280x960, 8.01 at 1920x1080. The ceiling is that rate, not the
-    // sensor rating (the old 25/15 promised frames this box never produced).
-    CHECK(cameraP4MjpegFpsCap(800u * 640u) == 12);
-    CHECK(cameraP4MjpegFpsCap(800u * 800u) == 12);    // 0.64 MP boundary
-    CHECK(cameraP4MjpegFpsCap(650001u) == 12);        // just above the boundary
+TEST_CASE("P7/CAM-111: only <=0.65 MP modes get the 25 fps ceiling") {
+    // CAM-91 measured ~11 fps at 800x640/800x800 with a 12 ceiling, so the cap
+    // could have been the limit. P7 removes it exactly at 0.65 MP: larger modes
+    // keep their measured ceilings and an unknown geometry stays conservative.
+    CHECK(cameraP4MjpegFpsCap(320u * 240u) == 25);    // equivalent small geometry
+    CHECK(cameraP4MjpegFpsCap(640u * 480u) == 25);
+    CHECK(cameraP4MjpegFpsCap(800u * 640u) == 25);    // P4 small mode
+    CHECK(cameraP4MjpegFpsCap(800u * 800u) == 25);    // 0.64 MP boundary inside
+    CHECK(cameraP4MjpegFpsCap(650000u) == 25);        // exact threshold
+    CHECK(cameraP4MjpegFpsCap(650001u) == 12);        // just above: untouched
+    CHECK(cameraP4MjpegFpsCap(1024u * 768u) == 12);   // XGA class: untouched
     CHECK(cameraP4MjpegFpsCap(1280u * 960u) == 12);
     CHECK(cameraP4MjpegFpsCap(1500000u) == 12);       // below the 1080p class
     CHECK(cameraP4MjpegFpsCap(1920u * 1080u) == 8);   // 1080p: 8.01 measured
     CHECK(cameraP4MjpegFpsCap(2592u * 1944u) == 8);
     CHECK(cameraP4MjpegFpsCap(0) == 12);              // unknown geometry: safe
+    CHECK(CAM_P4_FPS_CAP_SMALL == 25);
+    CHECK(CAM_P4_FPS_CAP_LARGE == 12);
+    CHECK(CAM_P4_FPS_CAP_1080P == 8);
 }
 
 TEST_CASE("CAM-86: 1080p timing comes from the register table (30.0 fps)") {

@@ -2746,8 +2746,8 @@ uint8_t cameraP4FpsMax() {
     // OV5647 RAW8 modes are rated 50 fps and the MJPEG wire delivered 6.8 fps
     // while the loop was still clamped to 6 — i.e. we were at our own ceiling,
     // not the sensor's.
-    // CAM-79: the ceiling now follows the live geometry — 25 fps for the small
-    // binning modes (<=0.65 MP) and 15 above it. The real sustained rate is
+    // CAM-79/P7: the ceiling follows the live geometry — 25 fps for the small
+    // binning modes (<=0.65 MP), 12 for 1280x960 and 8 for 1080p. The real rate is
     // still whatever the pump delivers (status pill `streamFps`), and a mode
     // that cannot hold it publishes fewer frames (never a stall: the stall path
     // is queue-bound, not rate-bound).

@@ -123,13 +123,14 @@ static inline int cameraP4ModeSelectable(uint16_t w, uint16_t h) {
     return cameraP4ModeUsable(w, h) || cameraP4ModeExperimental(w, h);
 }
 
-// MJPEG fps ceiling by LIVE pixel count (CAM-79, retuned by CAM-91).
-// These are measured numbers, not ratings: on the .18 with one viewer the
-// OV5647 modes deliver 11.4 fps at 800x640, ~11 at 800x800, 10-12 at 1280x960
-// and 8.0 at 1920x1080 (single pump, q35). The old ceilings (25 for the small
-// modes, 15 above) let the UI ask for rates this box never reached, which made
-// the fps pill look broken; the cap is now the measured sustained rate.
-#define CAM_P4_FPS_CAP_SMALL        12    // 800x640 / 800x800 (11-11.4 measured)
+// MJPEG fps ceiling by LIVE pixel count (CAM-79, retuned by CAM-91, then P7).
+// The larger modes keep their measured ceilings (12 at 1280x960, 8 at 1080p).
+// P7/CAM-111 raises only the <=0.65 MP binning modes (800x640, 800x800 and
+// equivalents) from 12 to 25: at ~11 fps delivered with the 12 cap it was not
+// clear whether the cap or the pump/sensor was the limit. 25 removes the cap
+// from that question; the published `streamFps` still reports what the box
+// actually sustains (the .18 bench decides whether to keep it).
+#define CAM_P4_FPS_CAP_SMALL        25    // <=0.65 MP: 800x640 / 800x800 (P7)
 #define CAM_P4_FPS_CAP_LARGE        12    // 1280x960 (10-12 measured)
 #define CAM_P4_FPS_CAP_1080P        8     // 1920x1080 (8.01 measured)
 #define CAM_P4_SMALL_MODE_PIXELS    650000UL    // 800x800 = 640 000 px
