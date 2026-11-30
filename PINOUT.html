@@ -48,15 +48,14 @@
 <div class="container">
     <header>
         <h1>Hardware Connections: Node32-Hub Firmware</h1>
-        <p>ESP32-S3: complete pinout, feature flags and conflict analysis. Last updated 2026-11-30</p>
-        <p style="margin-top:0;color:#888;font-size:12px">+ S3 CNC pack: <code>PACK_S3_CNC</code>: GcodeSender-S3, USB Host OTG only (the UART transport is compiled out)</p>
+        <p>ESP32-S3 &middot; Waveshare 8DI8DO &middot; ESP32-P4: complete pinout, feature flags and conflict analysis. Last updated 2026-11-30</p>
+        <p style="margin-top:0;color:#888;font-size:12px">Top row: the board. Bottom row: the packs of that board &mdash; each pack lists only the wiring it uses; the full wiring reference and every conflict live under <strong>PACK_NONE</strong>.</p>
     </header>
 
     <div class="tab-bar">
-        <button class="tab-btn active" onclick="showTab('n16r8',this)">&#9654; N16R8 Devkit (default)</button>
+        <button class="tab-btn active" onclick="showTab('n16r8',this)">&#9654; ESP32-S3 (N16R8 devkit)</button>
         <button class="tab-btn" onclick="showTab('ws8di8do',this)">Waveshare ESP32-S3-POE-ETH-8DI-8DO</button>
-        <button class="tab-btn" onclick="showTab('sniffer',this)">&#128269; Serial Sniffer</button>
-        <button class="tab-btn" onclick="showTab('s3cnc',this)">&#9881; S3 CNC</button>
+        <button class="tab-btn" onclick="showTab('p4',this)">ESP32-P4 Module (Waveshare)</button>
     </div>
 
     <!-- ================================================================ TAB 1 N16R8 -->
@@ -70,6 +69,7 @@
             <button class="pck-btn" onclick="showPack('n16r8','env',this)">&#127758; ENVIRONMENT</button>
             <button class="pck-btn active" onclick="showPack('n16r8','radio',this)">&#127911; RADIO</button>
             <button class="pck-btn" onclick="showPack('n16r8','s3cnc',this)">&#9881; S3 CNC</button>
+            <button class="pck-btn" onclick="showPack('n16r8','sniffer',this)">&#128269; SNIFFER</button>
         </div>
 
         <!-- PACK_NONE -->
@@ -77,108 +77,6 @@
             <h2>PACK_NONE: Manual configuration</h2>
             <p>All features configurable via <code>user_config.h</code>. Default: RS232, OLED, SDCARD enabled; everything else off.</p>
             <p>Pins follow the defaults below: RS232 on GPIO16/17, OLED on 21/48, microSD on 39/38/40.</p>
-        </div>
-
-        <!-- PACK_RAMBOX -->
-        <div id="pck-n16r8-rambox" class="pck-content">
-            <h2>&#128038; PACK_RAMBOX: Pigeon racing (Unikon terminal)</h2>
-            <p>Enables: RS232 (+ charts), UNIKON, SMTP, GOOGLE_EMAIL, OTA, LCD_SCREEN, SDCARD, MDNS, NTP. Disables: ETHERNET, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, all sensors, TELNET.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>. The <code>/rs232</code> &rarr; <strong>Modules</strong> tab lists only the RAMBOX module in this pack (activate/hide/deactivate-all); the Unikon/Bricon switch stays on <code>/rambox</code>.</p>
-            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">16/17</td><td>RS232 TX/RX (UART2)</td><td>Talks to the RAMBOX/Unikon clock through MAX3232 or SZFYD</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>Display SSD1306</td></tr>
-            </tbody></table>
-            <div class="info">Pack lock: ESP32-S3 N16R8 only. packs/pack_rambox.h</div>
-        </div>
-
-        <!-- PACK_CAM -->
-        <div id="pck-n16r8-cam" class="pck-content">
-            <h2>&#128247; PACK_CAM: Camera monitoring</h2>
-            <p>Enables: CAMERA, SDCARD, OTA, FTP_CLIENT, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SCHEDULER, SMTP and GOOGLE_EMAIL (no email in this pack).</p>
-            <p>Answers at <code>cam-m.local</code>.</p>
-            <p>Fixed for <strong>TARGET_BOARD_S3_CAM</strong> (dedicated camera pins). See board_pins.h.</p>
-        </div>
-
-        <!-- PACK_RS232 -->
-        <div id="pck-n16r8-rs232" class="pck-content">
-            <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, Amada, IPG, email, FTP)</h2>
-            <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, STRUCTURES_PAGE (Amada ISQ20), IPG_LASER, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, UDA1334A, ASYNC_WEBSOCKET.</p>
-            <p>The three instruments (TDK-Lambda, Amada, IPG Laser) share <strong>UART2</strong>: the <code>/rs232</code> &rarr; <strong>Modules</strong> tab keeps at most one active, applies that device's default link on activation (TDK 9600&nbsp;8N1/1.5&nbsp;s, Amada 9600&nbsp;8N1, IPG 57600&nbsp;8N1) and marks the other two inactive. <strong>Deactivate all</strong> frees the port for other RS232 links; the Configuration tab can always override the active profile.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-rs232.local</code>. PSRAM is a storage layer, not a pack: this build keeps its configuration and logs in LittleFS on flash.</p>
-            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>through MAX3232 (R1OUT / T1IN) or an SZFYD module</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
-            </tbody></table>
-            <div class="info">packs/pack_rs232.h</div>
-        </div>
-
-        <!-- PACK_ENVIRONMENT -->
-        <div id="pck-n16r8-env" class="pck-content">
-            <h2>&#127758; PACK_ENVIRONMENT: Environmental sensors</h2>
-            <p>Enables: AHT20/BMP280, MQ135, RS232 (+ charts), SMTP, SCHEDULER, SDCARD, LCD_SCREEN, NTP, MDNS. Disables: ETHERNET, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>.</p>
-            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">5</td><td>MQ135 AOUT</td><td>ADC1_CH1 (voltage divider for 5&nbsp;V); shared with HX711 DATA, the sound sensor and MAX31865 CS, one at a time</td></tr>
-                <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (Wire1)</td></tr>
-                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>MAX3232 or SZFYD, same as the RS232 pack</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
-                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD (1-bit)</td></tr>
-
-            </tbody></table>
-            <div class="info">packs/pack_environment.h</div>
-        </div>
-
-        <!-- PACK_RADIO (default active) -->
-        <div id="pck-n16r8-radio" class="pck-content active">
-            <h2>&#127911; PACK_RADIO: Harmonica-BOX (Internet radio &amp; MP3 player)</h2>
-            <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA, MDNS, NTP. Disables: ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
-            <p>Answers at <code>harmonica-box.local</code>; Wi-Fi only, this pack does not build the Ethernet stack.</p>
-            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">41</td><td>BCLK</td><td>UDA1334A module BCLK (I2S bit clock)</td></tr>
-                <tr><td class="gpio">42</td><td>WSEL</td><td>UDA1334A module WSEL (word select / LRCK)</td></tr>
-                <tr><td class="gpio">19</td><td>DIN</td><td>UDA1334A module DIN (I2S data, ESP32 DOUT)</td></tr>
-                <tr><td class="gpio">1</td><td>MUTE</td><td>UDA1334A module MUTE, <b>OPTIONAL</b> (HIGH = silence; LOW = audio on)</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL</td><td>Display SSD1306</td></tr>
-            </tbody></table>
-            <h3>🔩 UDA1334A module ↔ ESP32: wiring</h3>
-            <table><thead><tr><th>Module pin</th><th>ESP32</th><th>Notes</th></tr></thead><tbody>
-                <tr><td>BCLK</td><td class="gpio">41</td><td>Bit clock (I2S)</td></tr>
-                <tr><td>WSEL</td><td class="gpio">42</td><td>Word select / LRCK</td></tr>
-                <tr><td>DIN</td><td class="gpio">19</td><td>Serial data (I2S DOUT from the ESP32)</td></tr>
-                <tr><td>MCLK</td><td>n.c.</td><td>Master clock: do not connect (disabled in firmware; module derives clock from BCLK)</td></tr>
-                <tr><td>VIN</td><td>3V3</td><td>3.3V (module accepts 3.3&ndash;5V)</td></tr>
-                <tr><td>GND</td><td>GND</td><td>Ground</td></tr>
-                <tr><td>MUTE</td><td class="gpio">1</td><td>HIGH = mute. <b>OPTIONAL:</b> connect to GPIO1 (CAN_TX_PIN, free because CAN is disabled in this pack) for software mute (removes hum when idle). If not used, tie MUTE to GND and set <code>UDA1334A_MUTE_PIN -1</code></td></tr>
-                <tr><td>SMT</td><td>GND</td><td>De-emphasis off</td></tr>
-                <tr><td>SF0</td><td>GND</td><td rowspan="2">I2S format (00)</td></tr>
-                <tr><td>SF1</td><td>GND</td></tr>
-            </tbody></table>
-            <div class="note">GPIO40 is the microSD D0. If NOT using the SD card, you may use BCLK=40, WSEL=41, DIN=42 instead of 41/42/19.</div>
-            <h3>&#127911; Audio pipeline</h3>
-            <ul style="margin:8px 0 12px 16px;font-size:13px;line-height:1.8">
-                <li><strong>Source:</strong> HTTP Stream (<code>/api/radio/play-url</code>) or SD (<code>/api/radio/play-sd</code>)</li>
-                <li><strong>PSRAM cache:</strong> AudioFileSourceBuffer (128KB&ndash;2MB)</li>
-                <li><strong>Decoder:</strong> AudioGeneratorMP3 (ESP8266Audio lib)</li>
-                <li><strong>Equalizer:</strong> EqAudioOutput, 5 bands (80Hz &ndash; 12kHz)</li>
-                <li><strong>Output:</strong> UDA1334ADAC via I2S_NUM_0 (BCLK=41, WSEL=42, DIN=19)</li>
-            </ul>
-            <div class="info">Config: <code>/uda1334a</code> | Remote control: <code>/radio-ui</code></div>
-            <div class="info">Pack lock: ESP32-S3 N16R8 only. packs/pack_radio.h</div>
-        </div>
-
-        <!-- PACK_S3_CNC (USB Host OTG only) -->
-        <div id="pck-n16r8-s3cnc" class="pck-content">
-            <h2>&#9881; PACK_S3_CNC: GcodeSender-S3 (USB Host OTG only)</h2>
-            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, STRUCTURES_PAGE, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, OLED, SMTP.</p>
-            <p>Answers at <code>gcodesender-s3.local</code>. The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears.</p>
-            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>the GRBL link: CH340/CP2102 controller on an OTG adapter</td></tr>
-                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files (PSRAM VFS fallback on a board without a slot)</td></tr>
-                <tr><td class="gpio">43/44</td><td>UART0 TXD/RXD</td><td>debug console, with a USB-UART adapter</td></tr>
-            </tbody></table>
-            <div class="warn">&#9888; GPIO16/17 are OPI PSRAM pins on the N16R8 and this pack does not use them. Do not wire RS232 here: the RS232 pack is the one that drives those pins.</div>
-            <div class="info">The native USB port belongs to USB Host, so the serial monitor moves to UART0 (GPIO43/44). packs/pack_s3_cnc_usb.h</div>
-        </div>
 
         <h2>Quick wiring reference: N16R8</h2>
         <pre class="diagram">RS232 option A: MAX3232 (original):
@@ -389,236 +287,110 @@ MQ-135 / HX711 / Sound / MAX31865 CS (pick ONE on GPIO5):
 
 MAX31865 VSPI (override MISO and CS from defaults!):
   MOSI=GPIO23  MISO=??(override GPIO19!)  SCLK=GPIO18  CS=??(override GPIO5!)</pre>
-    </div>
-
-
-    <!-- ================================================================ TAB 2 WAVESHARE -->
-    <div id="tab-ws8di8do" class="tab-content">
-        <h2>Waveshare ESP32-S3-POE-ETH-8DI-8DO: Build configuration</h2>
-        <p>What <code>PACK_WAVESHARE</code> (Node32-OEE) compiles today, on this board. The rows marked OFF are wired on the board and can be enabled in <code>user_config.h</code>; they are not part of this build.</p>
-        <p>Activated by <code>TARGET_BOARD_8DI8DO_POE=1</code> in user_config.h. All GPIO overrides come from <code>board_pins.h</code>.</p>
-        <div class="note"><strong>Required build option:</strong> <code>CDC_ON_BOOT=1</code> (Arduino IDE: Tools &rarr; USB CDC On Boot &rarr; Enabled). Without it, Serial output is silently discarded and GPIO43/44 cannot be used for RS232.</div>
-        <table><thead><tr><th>Feature flag</th><th>PACK_WAVESHARE</th><th>Notes</th></tr></thead><tbody>
-            <tr><td><code>ENABLE_WIFI</code></td><td><span class="badge badge-ok">1 ON</span></td><td>Wi-Fi comes up next to the wired interface</td></tr>
-            <tr><td><code>ENABLE_ETHERNET</code></td><td><span class="badge badge-ok">1 ON</span></td><td>W5500 MOSI=GPIO13 MISO=GPIO14 SCLK=GPIO15 CS=GPIO16 RST=GPIO39 INT=GPIO12</td></tr>
-            <tr><td><code>ENABLE_SMTP</code></td><td><span class="badge badge-ok">1 ON</span></td><td>shift and inactivity reports by email</td></tr>
-            <tr><td><code>ENABLE_SDCARD</code></td><td><span class="badge badge-ok">1 ON</span></td><td>SDMMC 1-bit: CLK=GPIO48 CMD=GPIO47 D0=GPIO45, DAT3=GPIO21 held high</td></tr>
-            <tr><td><code>ENABLE_PROXIMITY</code></td><td><span class="badge badge-ok">1 ON</span></td><td>8 DI channels on GPIO4&ndash;11, optocoupler isolated</td></tr>
-            <tr><td><code>ENABLE_FTP_CLIENT</code></td><td><span class="badge badge-ok">1 ON</span></td><td>CSV pull and push over the network</td></tr>
-            <tr><td><code>ENABLE_SCHEDULER</code></td><td><span class="badge badge-ok">1 ON</span></td><td>daily reboot and scheduled reports</td></tr>
-            <tr><td><code>ENABLE_RS232</code></td><td><span class="badge badge-off">0 OFF</span></td><td>the header TXD/RXD on GPIO43/44 is wired; a pack that enables RS232 uses it (CDC_ON_BOOT=1)</td></tr>
-            <tr><td><code>ENABLE_MODBUS / _RTU / _TCP</code></td><td><span class="badge badge-off">0 OFF</span></td><td>RS485 on GPIO17/18 is wired and free; not enabled in this pack</td></tr>
-            <tr><td><code>ENABLE_CAN</code></td><td><span class="badge badge-off">0 OFF</span></td><td>TWAI on GPIO1 (TX) / GPIO3 (RX) is wired; not enabled in this pack</td></tr>
-            <tr><td><code>ENABLE_LCD_SCREEN</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C header on GPIO42/41 can take an SSD1306 or the 2.42in panel</td></tr>
-            <tr><td><code>ENABLE_AHT20_BMP280</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C GPIO42/41, safe to enable: no address conflicts</td></tr>
-            <tr><td><code>ENABLE_MQ135</code></td><td><span class="badge badge-off">0 OFF</span></td><td>ADC GPIO2, mutually exclusive with ENABLE_SOUND_SENSOR</td></tr>
-            <tr><td><code>ENABLE_SOUND_SENSOR</code></td><td><span class="badge badge-off">0 OFF</span></td><td>ADC GPIO2, mutually exclusive with ENABLE_MQ135</td></tr>
-            <tr><td><code>ENABLE_HX711</code></td><td><span class="badge badge-off">0 OFF</span></td><td>DATA=GPIO19 (USB D-) CLK=GPIO20 (USB D+); disables USB</td></tr>
-            <tr><td><code>ENABLE_INA226</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C 0x40 on GPIO42/41, coexists with TCA9554/DS3231</td></tr>
-            <tr><td><code>ENABLE_MAX31865</code></td><td><span class="badge badge-off">0 OFF</span></td><td>CS=GPIO20 (USB D+), SPI shared with W5500; mutually exclusive with HX711</td></tr>
-            <tr><td><code>BOARD_HAS_TCA9554_DO</code></td><td><span class="badge badge-ok">1</span></td><td>I2C expander at 0x20 drives DO1&ndash;DO8 relays</td></tr>
-            <tr><td><code>BOARD_HAS_DS3231</code></td><td><span class="badge badge-ok">1</span></td><td>RTC at 0x68 on the shared I2C bus (GPIO42/41)</td></tr>
-        </tbody></table>
-
-        <h2>Complete GPIO table: Waveshare 8DI8DO POE</h2>
-        <table>
-            <thead><tr><th>GPIO</th><th>Board label</th><th>Function</th><th>Module</th><th>Status</th><th>Notes</th></tr></thead>
-            <tbody>
-                <tr><td class="gpio">1</td><td>ADC IO1</td><td>CAN TX</td><td>CAN_TX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>TWAI TX. ADC1_CH0 usable when CAN disabled.</td></tr>
-                <tr><td class="gpio">2</td><td>ADC IO2</td><td>MQ135 AOUT / Sound ADC</td><td>SENSOR_MQ135_PIN / SENSOR_SOUND_PIN</td><td><span class="badge badge-warn">EXCLUSIVE</span></td><td>Enable MQ135 or Sound: not both. Use voltage divider if MQ135 at 5V.</td></tr>
-                <tr><td class="gpio">3</td><td>ADC IO3</td><td>CAN RX</td><td>CAN_RX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>TWAI RX. ADC1_CH2 usable when CAN disabled.</td></tr>
-                <tr><td class="gpio">4</td><td>DIN IN1</td><td>Proximity CH0</td><td>PROXIMITY_GPIO_CH0</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI, 5&ndash;24V DC.</td></tr>
-                <tr><td class="gpio">5</td><td>DIN IN2</td><td>Proximity CH1</td><td>PROXIMITY_GPIO_CH1</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">6</td><td>DIN IN3</td><td>Proximity CH2</td><td>PROXIMITY_GPIO_CH2</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">7</td><td>DIN IN4</td><td>Proximity CH3</td><td>PROXIMITY_GPIO_CH3</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">8</td><td>DIN IN5</td><td>Proximity CH4</td><td>PROXIMITY_GPIO_CH4</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">9</td><td>DIN IN6</td><td>Proximity CH5</td><td>PROXIMITY_GPIO_CH5</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">10</td><td>DIN IN7</td><td>Proximity CH6</td><td>PROXIMITY_GPIO_CH6</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">11</td><td>DIN IN8</td><td>Proximity CH7</td><td>PROXIMITY_GPIO_CH7</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
-                <tr><td class="gpio">12</td><td>Net_INTn</td><td>W5500 INT</td><td>ETH_INT_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Ethernet interrupt.</td></tr>
-                <tr><td class="gpio">13</td><td>Net_MOSI</td><td>W5500 MOSI / MAX31865 MOSI</td><td>ETH_SPI_MOSI_PIN / SENSOR_MAX31865_MOSI_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Shared SPI. MAX31865 coexists via separate CS.</td></tr>
-                <tr><td class="gpio">14</td><td>Net_MISO</td><td>W5500 MISO / MAX31865 MISO</td><td>ETH_SPI_MISO_PIN / SENSOR_MAX31865_MISO_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Shared SPI. CS-controlled arbitration.</td></tr>
-                <tr><td class="gpio">15</td><td>Net_SCLK</td><td>W5500 SCLK / MAX31865 CLK</td><td>ETH_SPI_SCLK_PIN / SENSOR_MAX31865_CLK_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Shared SPI clock.</td></tr>
-                <tr><td class="gpio">16</td><td>Net_SCSn</td><td>W5500 CS</td><td>ETH_CS_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Dedicated W5500 CS.</td></tr>
-                <tr><td class="gpio">17</td><td>RS485 TXD</td><td>Modbus RTU TX</td><td>GPIO_MB_TX</td><td><span class="badge badge-ok">OK</span></td><td>UART1. Dedicated RS485 pin: no SD conflict.</td></tr>
-                <tr><td class="gpio">18</td><td>RS485 RXD</td><td>Modbus RTU RX</td><td>GPIO_MB_RX</td><td><span class="badge badge-ok">OK</span></td><td>UART1. RS485.</td></tr>
-                <tr><td class="gpio">19</td><td>USB D-</td><td>Native USB D- / HX711 DOUT</td><td>SENSOR_HX711_DATA_PIN</td><td><span class="badge badge-warn">DUAL-USE</span></td><td>HX711 uses GPIO19 when ENABLE_HX711=1. Enabling HX711 disables native USB CDC.</td></tr>
-                <tr><td class="gpio">20</td><td>USB D+</td><td>Native USB D+ / HX711 CLK / MAX31865 CS</td><td>SENSOR_HX711_CLK_PIN / SENSOR_MAX31865_CS_PIN</td><td><span class="badge badge-warn">DUAL-USE</span></td><td>HX711 and MAX31865 are mutually exclusive (share GPIO20). Either disables native USB.</td></tr>
-                <tr><td class="gpio">21</td><td>SD_DAT3</td><td>SD card DAT3 high</td><td>SDCARD_DAT3_HIGHPIN</td><td><span class="badge badge-ok">OK</span></td><td>Must be driven HIGH before SDMMC init (SD vs SPI mode selection).</td></tr>
-                <tr><td class="gpio">33&ndash;37</td><td>&ndash;</td><td>Internal Flash/PSRAM</td><td>&ndash;</td><td><span class="badge badge-err">RESERVED</span></td><td>Do not use externally.</td></tr>
-                <tr><td class="gpio">39</td><td>Net_RSTn</td><td>W5500 RST</td><td>ETH_RST_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Ethernet reset.</td></tr>
-                <tr><td class="gpio">41</td><td>EXIO_SCL / RTC_SCL</td><td>I2C SCL (shared bus)</td><td>LCD_SCL / SENSOR_I2C0_SCL</td><td><span class="badge badge-ok">OK</span></td><td>Bus: TCA9554(0x20) + DS3231(0x68) + OLED(0x3C) + INA226(0x40) + AHT20(0x38). All safe.</td></tr>
-                <tr><td class="gpio">42</td><td>EXIO_SDA / RTC_SDA</td><td>I2C SDA (shared bus)</td><td>LCD_SDA / SENSOR_I2C0_SDA</td><td><span class="badge badge-ok">OK</span></td><td>All I2C addresses distinct. No conflicts.</td></tr>
-                <tr><td class="gpio">43</td><td>TXD header</td><td>RS232 TX (UART2)</td><td>RS232_DEFAULT_TX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Screw terminal. To MAX3232 T1IN. Requires CDC_ON_BOOT=1.</td></tr>
-                <tr><td class="gpio">44</td><td>RXD header</td><td>RS232 RX (UART2)</td><td>RS232_DEFAULT_RX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Screw terminal. From MAX3232 R1OUT. Requires CDC_ON_BOOT=1.</td></tr>
-                <tr><td class="gpio">45</td><td>SD_MISO / D0</td><td>SD card D0 (SDMMC)</td><td>SDCARD_D0_PIN</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit. Dedicated pin.</td></tr>
-                <tr><td class="gpio">46</td><td>Buzzer</td><td>Onboard active buzzer</td><td>BUZZER_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Strapping pin: safe as output after boot.</td></tr>
-                <tr><td class="gpio">47</td><td>SD_MOSI / CMD</td><td>SD card CMD (SDMMC)</td><td>SDCARD_CMD_PIN</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit.</td></tr>
-                <tr><td class="gpio">48</td><td>SD_SCLK / CLK</td><td>SD card CLK (SDMMC)</td><td>SDCARD_CLK_PIN</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit.</td></tr>
-                <tr><td>&ndash;</td><td>DO1&ndash;DO8</td><td>Relay outputs</td><td>TCA9554 @ 0x20 (I2C)</td><td><span class="badge badge-ok">OK</span></td><td>NOT direct GPIO. Controlled via I2C write. Rated 250V AC / 30V DC 10A.</td></tr>
-            </tbody>
-        </table>
-
-        <h2>Shared I2C bus devices: Waveshare 8DI8DO POE (GPIO42/41)</h2>
-        <table>
-            <thead><tr><th>Device</th><th>I2C Address</th><th>Active by default</th><th>Notes</th></tr></thead>
-            <tbody>
-                <tr><td>TCA9554 DO expander</td><td class="gpio">0x20</td><td><span class="badge badge-ok">YES</span></td><td>Controls DO1&ndash;DO8 relay outputs</td></tr>
-                <tr><td>DS3231 RTC</td><td class="gpio">0x68</td><td><span class="badge badge-ok">YES</span></td><td>Onboard RTC with battery backup</td></tr>
-                <tr><td>OLED SSD1306</td><td class="gpio">0x3C</td><td><span class="badge badge-info">External (opt)</span></td><td>Connect to I2C header SDA/SCL</td></tr>
-                <tr><td>INA226</td><td class="gpio">0x40&ndash;0x4F</td><td><span class="badge badge-off">ENABLE_INA226</span></td><td>Safe to add. No address conflict.</td></tr>
-                <tr><td>AHT20</td><td class="gpio">0x38</td><td><span class="badge badge-off">ENABLE_AHT20_BMP280</span></td><td>Safe to add.</td></tr>
-                <tr><td>BMP280</td><td class="gpio">0x76 / 0x77</td><td><span class="badge badge-off">ENABLE_AHT20_BMP280</span></td><td>Set SDO pin to select address.</td></tr>
-            </tbody>
-        </table>
-
-        <h2>Subsystem wiring: Waveshare 8DI8DO POE</h2>
-
-        <h3>RS232: UART2, option A: MAX3232 (CDC_ON_BOOT=1 required)</h3>
-        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>TX</td><td class="gpio">43</td><td>RS232_DEFAULT_TX_PIN. Screw terminal TXD &rarr; module T1IN.</td></tr>
-            <tr><td>RX</td><td class="gpio">44</td><td>RS232_DEFAULT_RX_PIN. Screw terminal RXD &larr; module R1OUT.</td></tr>
-        </tbody></table>
-        <div class="note">Generates &plusmn;5.5 V RS232. Older equipment (e.g. RAMBOX) may not respond without DSR asserted.</div>
-
-        <h3>RS232: UART2, option B: SZFYD module (3-wire crossed cable)</h3>
-        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>TX</td><td class="gpio">43</td><td>RS232_DEFAULT_TX_PIN &rarr; module TxIN.</td></tr>
-            <tr><td>RX</td><td class="gpio">44</td><td>RS232_DEFAULT_RX_PIN &larr; module RxOUT.</td></tr>
-            <tr><td>VCC</td><td>&ndash;</td><td>3.3 V</td></tr>
-        </tbody></table>
-        <div class="note">
-            <strong>No RTS, no handshake:</strong> no GPIO drives RTS/CTS in this firmware.<br>
-            <strong>Cable: 3 wires, crossed</strong>: module DB9 pin 3 &rarr; clock pin 2, pin 2 &rarr; clock pin 3, pin 5 &rarr; pin 5 (GND).<br>
-            <strong>Inside the clock-side DB9 shell: jumper pin 9 to pin 5.</strong>
         </div>
 
-        <h3>Modbus RTU RS485: UART1 (dedicated, no SD conflict)</h3>
-        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>A+ (TX)</td><td class="gpio">17</td><td>GPIO_MB_TX. Use auto-direction RS485 module (dePin=-1).</td></tr>
-            <tr><td>B- (RX)</td><td class="gpio">18</td><td>GPIO_MB_RX.</td></tr>
-        </tbody></table>
+        <!-- PACK_RAMBOX -->
+        <div id="pck-n16r8-rambox" class="pck-content">
+            <h2>&#128038; PACK_RAMBOX: Pigeon racing (Unikon terminal)</h2>
+            <p>Enables: RS232 (+ charts), UNIKON, SMTP, GOOGLE_EMAIL, OTA, LCD_SCREEN, SDCARD, MDNS, NTP. Disables: ETHERNET, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, all sensors, TELNET.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>. The <code>/rs232</code> &rarr; <strong>Modules</strong> tab lists only the RAMBOX module in this pack (activate/hide/deactivate-all); the Unikon/Bricon switch stays on <code>/rambox</code>.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">16/17</td><td>RS232 TX/RX (UART2)</td><td>Talks to the RAMBOX/Unikon clock through MAX3232 or SZFYD</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>Display SSD1306</td></tr>
+            </tbody></table>
+            <div class="info">Pack lock: ESP32-S3 N16R8 only. packs/pack_rambox.h</div>
+        </div>
 
-        <h3>INA226 Power Monitor: I2C (shared bus) , optional</h3>
-        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>SDA</td><td class="gpio">42</td><td>Shared bus with TCA9554/DS3231/OLED/AHT20. Addr 0x40: no conflict.</td></tr>
-            <tr><td>SCL</td><td class="gpio">41</td><td>4.7k pull-up usually present.</td></tr>
-            <tr><td>Shunt</td><td>&ndash;</td><td>Between V+ bus and IN+. Typical 0.1&#937; 1W.</td></tr>
-        </tbody></table>
-        <div class="info">Enable: <code>#define ENABLE_INA226 1</code>. I2C bus already has pull-ups from TCA9554/DS3231 circuit.</div>
+        <!-- PACK_CAM -->
+        <div id="pck-n16r8-cam" class="pck-content">
+            <h2>&#128247; PACK_CAM: Camera monitoring</h2>
+            <p>Enables: CAMERA, SDCARD, OTA, FTP_CLIENT, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SCHEDULER, SMTP and GOOGLE_EMAIL (no email in this pack).</p>
+            <p>Answers at <code>cam-m.local</code>.</p>
+            <p>Fixed for <strong>TARGET_BOARD_S3_CAM</strong> (dedicated camera pins). See board_pins.h.</p>
+        </div>
 
-        <h3>HX711 Load Cell: optional (uses USB pins)</h3>
-        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>DOUT (DATA)</td><td class="gpio">19 &#9888;</td><td>USB D-. Native USB CDC unavailable when HX711 active. Use RS232 header for debug.</td></tr>
-            <tr><td>PD_SCK (CLK)</td><td class="gpio">20 &#9888;</td><td>USB D+. Mutually exclusive with MAX31865 CS (same GPIO).</td></tr>
-        </tbody></table>
-        <div class="danger">Enabling HX711 on Waveshare disables native USB CDC. Debug via RS232 header (GPIO43/44) + USB-UART adapter. HX711 and MAX31865 cannot be enabled simultaneously (both need GPIO20).</div>
+        <!-- PACK_RS232 -->
+        <div id="pck-n16r8-rs232" class="pck-content">
+            <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, Amada, IPG, email, FTP)</h2>
+            <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, STRUCTURES_PAGE (Amada ISQ20), IPG_LASER, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, UDA1334A, ASYNC_WEBSOCKET.</p>
+            <p>The three instruments (TDK-Lambda, Amada, IPG Laser) share <strong>UART2</strong>: the <code>/rs232</code> &rarr; <strong>Modules</strong> tab keeps at most one active, applies that device's default link on activation (TDK 9600&nbsp;8N1/1.5&nbsp;s, Amada 9600&nbsp;8N1, IPG 57600&nbsp;8N1) and marks the other two inactive. <strong>Deactivate all</strong> frees the port for other RS232 links; the Configuration tab can always override the active profile.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-rs232.local</code>. PSRAM is a storage layer, not a pack: this build keeps its configuration and logs in LittleFS on flash.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>through MAX3232 (R1OUT / T1IN) or an SZFYD module</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
+            </tbody></table>
+            <div class="info">packs/pack_rs232.h</div>
+        </div>
 
-        <h3>MAX31865 RTD Sensor: SPI (shared W5500 bus) , optional</h3>
-        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>MOSI (SDI)</td><td class="gpio">13</td><td>Shared with W5500 MOSI. Safe: separate CS controls access.</td></tr>
-            <tr><td>MISO (SDO)</td><td class="gpio">14</td><td>Shared with W5500 MISO.</td></tr>
-            <tr><td>SCLK</td><td class="gpio">15</td><td>Shared with W5500 SCLK.</td></tr>
-            <tr><td>CS</td><td class="gpio">20 &#9888;</td><td>USB D+. Mutually exclusive with HX711. Native USB disabled.</td></tr>
-        </tbody></table>
-        <div class="danger">MAX31865 and HX711 cannot both be enabled (share GPIO20). Either disables native USB CDC. Enable: <code>#define ENABLE_MAX31865 1</code>.</div>
+        <!-- PACK_ENVIRONMENT -->
+        <div id="pck-n16r8-env" class="pck-content">
+            <h2>&#127758; PACK_ENVIRONMENT: Environmental sensors</h2>
+            <p>Enables: AHT20/BMP280, MQ135, RS232 (+ charts), SMTP, SCHEDULER, SDCARD, LCD_SCREEN, NTP, MDNS. Disables: ETHERNET, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">5</td><td>MQ135 AOUT</td><td>ADC1_CH1 (voltage divider for 5&nbsp;V); shared with HX711 DATA, the sound sensor and MAX31865 CS, one at a time</td></tr>
+                <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (Wire1)</td></tr>
+                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>MAX3232 or SZFYD, same as the RS232 pack</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
+                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD (1-bit)</td></tr>
 
-        <h2>Conflict summary: Waveshare 8DI8DO POE</h2>
-        <table>
-            <thead><tr><th>GPIO</th><th>Conflicting uses</th><th>Severity</th><th>Resolution</th></tr></thead>
-            <tbody>
-                <tr><td class="gpio">2</td><td>MQ135 AOUT &harr; Sound ADC</td><td><span class="badge badge-warn">EXCLUSIVE</span></td><td>Enable ENABLE_MQ135 or ENABLE_SOUND_SENSOR, not both.</td></tr>
-                <tr><td class="gpio">19</td><td>USB D- &harr; HX711 DATA</td><td><span class="badge badge-warn">DESIGN</span></td><td>Known trade-off. HX711=1 disables USB. Use RS232 header for debug.</td></tr>
-                <tr><td class="gpio">20</td><td>USB D+ &harr; HX711 CLK &harr; MAX31865 CS</td><td><span class="badge badge-err">HIGH</span></td><td>Enable HX711 or MAX31865, never both. Both disable USB.</td></tr>
-                <tr><td class="gpio">13/14/15</td><td>W5500 SPI &harr; MAX31865 SPI</td><td><span class="badge badge-ok">LOW</span></td><td>Shared bus with separate CS. Both coexist at runtime.</td></tr>
-                <tr><td class="gpio">41/42</td><td>TCA9554 / DS3231 / OLED / INA226 / AHT20 / BMP280</td><td><span class="badge badge-ok">NONE</span></td><td>All I2C addresses distinct. All can be enabled simultaneously.</td></tr>
-            </tbody>
-        </table>
+            </tbody></table>
+            <div class="info">packs/pack_environment.h</div>
+        </div>
 
-        <h2>Quick wiring reference: Waveshare 8DI8DO POE</h2>
-        <pre class="diagram">RS232 option A: MAX3232 (CDC_ON_BOOT=1 required):
-  GPIO43 (TX) -&gt; TXD screw -&gt; T1IN    GPIO44 (RX) &lt;- RXD screw &lt;- R1OUT
+        <!-- PACK_RADIO (default active) -->
+        <div id="pck-n16r8-radio" class="pck-content active">
+            <h2>&#127911; PACK_RADIO: Harmonica-BOX (Internet radio &amp; MP3 player)</h2>
+            <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA, MDNS, NTP. Disables: ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
+            <p>Answers at <code>harmonica-box.local</code>; Wi-Fi only, this pack does not build the Ethernet stack.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">41</td><td>BCLK</td><td>UDA1334A module BCLK (I2S bit clock)</td></tr>
+                <tr><td class="gpio">42</td><td>WSEL</td><td>UDA1334A module WSEL (word select / LRCK)</td></tr>
+                <tr><td class="gpio">19</td><td>DIN</td><td>UDA1334A module DIN (I2S data, ESP32 DOUT)</td></tr>
+                <tr><td class="gpio">1</td><td>MUTE</td><td>UDA1334A module MUTE, <b>OPTIONAL</b> (HIGH = silence; LOW = audio on)</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL</td><td>Display SSD1306</td></tr>
+            </tbody></table>
+            <h3>🔩 UDA1334A module ↔ ESP32: wiring</h3>
+            <table><thead><tr><th>Module pin</th><th>ESP32</th><th>Notes</th></tr></thead><tbody>
+                <tr><td>BCLK</td><td class="gpio">41</td><td>Bit clock (I2S)</td></tr>
+                <tr><td>WSEL</td><td class="gpio">42</td><td>Word select / LRCK</td></tr>
+                <tr><td>DIN</td><td class="gpio">19</td><td>Serial data (I2S DOUT from the ESP32)</td></tr>
+                <tr><td>MCLK</td><td>n.c.</td><td>Master clock: do not connect (disabled in firmware; module derives clock from BCLK)</td></tr>
+                <tr><td>VIN</td><td>3V3</td><td>3.3V (module accepts 3.3&ndash;5V)</td></tr>
+                <tr><td>GND</td><td>GND</td><td>Ground</td></tr>
+                <tr><td>MUTE</td><td class="gpio">1</td><td>HIGH = mute. <b>OPTIONAL:</b> connect to GPIO1 (CAN_TX_PIN, free because CAN is disabled in this pack) for software mute (removes hum when idle). If not used, tie MUTE to GND and set <code>UDA1334A_MUTE_PIN -1</code></td></tr>
+                <tr><td>SMT</td><td>GND</td><td>De-emphasis off</td></tr>
+                <tr><td>SF0</td><td>GND</td><td rowspan="2">I2S format (00)</td></tr>
+                <tr><td>SF1</td><td>GND</td></tr>
+            </tbody></table>
+            <div class="note">GPIO40 is the microSD D0. If NOT using the SD card, you may use BCLK=40, WSEL=41, DIN=42 instead of 41/42/19.</div>
+            <h3>&#127911; Audio pipeline</h3>
+            <ul style="margin:8px 0 12px 16px;font-size:13px;line-height:1.8">
+                <li><strong>Source:</strong> HTTP Stream (<code>/api/radio/play-url</code>) or SD (<code>/api/radio/play-sd</code>)</li>
+                <li><strong>PSRAM cache:</strong> AudioFileSourceBuffer (128KB&ndash;2MB)</li>
+                <li><strong>Decoder:</strong> AudioGeneratorMP3 (ESP8266Audio lib)</li>
+                <li><strong>Equalizer:</strong> EqAudioOutput, 5 bands (80Hz &ndash; 12kHz)</li>
+                <li><strong>Output:</strong> UDA1334ADAC via I2S_NUM_0 (BCLK=41, WSEL=42, DIN=19)</li>
+            </ul>
+            <div class="info">Config: <code>/uda1334a</code> | Remote control: <code>/radio-ui</code></div>
+            <div class="info">Pack lock: ESP32-S3 N16R8 only. packs/pack_radio.h</div>
+        </div>
 
-RS232 option B: SZFYD module (3-wire crossed cable, no RTS):
-  GPIO43 (TX) -&gt; TxIN    GPIO44 (RX) &lt;- RxOUT
-  Cable: 3 wires crossed (2-3, 3-2, 5-5) &bull; jumper pin9-pin5 inside the clock-side DB9
-
-Ethernet W5500 (onboard SPI):
-  MOSI=GPIO13  MISO=GPIO14  SCLK=GPIO15  CS=GPIO16  RST=GPIO39  INT=GPIO12
-
-Modbus RTU RS485 (UART1, auto-direction, no SD conflict):
-  A+=GPIO17    B-=GPIO18
-
-SD card (SDMMC 1-bit, onboard TF slot):
-  CLK=GPIO48  CMD=GPIO47  D0=GPIO45  DAT3-HIGH=GPIO21
-
-I2C shared bus (header SDA/SCL):
-  SDA=GPIO42  SCL=GPIO41
-  TCA9554(0x20) + DS3231(0x68) + OLED(0x3C) + INA226(0x40) + AHT20(0x38)
-
-DI inputs (optocoupler, 5-24V DC):
-  DI1=GPIO4  DI2=GPIO5  DI3=GPIO6  DI4=GPIO7
-  DI5=GPIO8  DI6=GPIO9  DI7=GPIO10 DI8=GPIO11
-
-DO outputs -> TCA9554 I2C @ 0x20 (NOT direct GPIO)
-
-CAN (TWAI, SN65HVD230):
-  TX=GPIO1  RX=GPIO3  VCC=3V3
-
-MQ-135 OR Sound (mutually exclusive, ADC GPIO2):
-  MQ-135: AOUT=GPIO2 VCC=5V (use voltage divider!)
-  Sound:  OUT=GPIO2  VCC=3V3
-
-INA226 (add to shared I2C bus at GPIO42/41):
-  I2C addr=0x40  Shunt between V+ and IN+  VCC=3V3
-
-HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
-  HX711:    DOUT=GPIO19  PD_SCK=GPIO20
-  MAX31865: MOSI=GPIO13  MISO=GPIO14  SCLK=GPIO15  CS=GPIO20</pre>
-
-        <h2>Board comparison: N16R8 vs Waveshare 8DI8DO POE</h2>
-        <table>
-            <thead><tr><th>Function</th><th>Define</th><th>N16R8</th><th>Waveshare</th></tr></thead>
-            <tbody>
-                <tr><td>W5500 MOSI</td><td>ETH_SPI_MOSI_PIN</td><td class="gpio">11</td><td class="gpio">13</td></tr>
-                <tr><td>W5500 MISO</td><td>ETH_SPI_MISO_PIN</td><td class="gpio">13</td><td class="gpio">14</td></tr>
-                <tr><td>W5500 SCLK</td><td>ETH_SPI_SCLK_PIN</td><td class="gpio">12</td><td class="gpio">15</td></tr>
-                <tr><td>W5500 CS</td><td>ETH_CS_PIN</td><td class="gpio">14</td><td class="gpio">16</td></tr>
-                <tr><td>W5500 RST</td><td>ETH_RST_PIN</td><td class="gpio">4</td><td class="gpio">39</td></tr>
-                <tr><td>W5500 INT</td><td>ETH_INT_PIN</td><td class="gpio">25</td><td class="gpio">12</td></tr>
-                <tr><td>Modbus RTU TX</td><td>GPIO_MB_TX</td><td class="gpio">40 (SD conflict)</td><td class="gpio">17 (dedicated)</td></tr>
-                <tr><td>Modbus RTU RX</td><td>GPIO_MB_RX</td><td class="gpio">41</td><td class="gpio">18</td></tr>
-                <tr><td>I2C SDA (primary)</td><td>LCD_SDA</td><td class="gpio">21 (Wire0)</td><td class="gpio">42</td></tr>
-                <tr><td>I2C SCL (primary)</td><td>LCD_SCL</td><td class="gpio">48 (Wire0)</td><td class="gpio">41</td></tr>
-                <tr><td>I2C SDA (sensors)</td><td>SENSOR_I2C0_SDA</td><td class="gpio">8 (Wire1)</td><td class="gpio">42 (shared bus)</td></tr>
-                <tr><td>I2C SCL (sensors)</td><td>SENSOR_I2C0_SCL</td><td class="gpio">9 (Wire1)</td><td class="gpio">41 (shared bus)</td></tr>
-                <tr><td>RS232 TX</td><td>RS232_DEFAULT_TX_PIN</td><td class="gpio">16</td><td class="gpio">43</td></tr>
-                <tr><td>RS232 RX</td><td>RS232_DEFAULT_RX_PIN</td><td class="gpio">17</td><td class="gpio">44</td></tr>
-                <tr><td>SD CLK</td><td>SDCARD_CLK_PIN</td><td class="gpio">39</td><td class="gpio">48</td></tr>
-                <tr><td>SD CMD</td><td>SDCARD_CMD_PIN</td><td class="gpio">38</td><td class="gpio">47</td></tr>
-                <tr><td>SD D0</td><td>SDCARD_D0_PIN</td><td class="gpio">40 (Modbus conflict)</td><td class="gpio">45</td></tr>
-                <tr><td>CAN TX</td><td>CAN_TX_PIN</td><td class="gpio">20 (USB D+, override!)</td><td class="gpio">1</td></tr>
-                <tr><td>CAN RX</td><td>CAN_RX_PIN</td><td class="gpio">19 (USB D-, override!)</td><td class="gpio">3</td></tr>
-                <tr><td>MQ135 / Sound ADC</td><td>SENSOR_MQ135_PIN</td><td class="gpio">5 (def)</td><td class="gpio">2</td></tr>
-                <tr><td>AHT20/BMP280 SDA</td><td>SENSOR_I2C0_SDA</td><td class="gpio">8 (Wire1)</td><td class="gpio">42 (shared I2C)</td></tr>
-                <tr><td>HX711 DATA</td><td>SENSOR_HX711_DATA_PIN</td><td class="gpio">5 (def)</td><td class="gpio">19 (USB D-)</td></tr>
-                <tr><td>HX711 CLK</td><td>SENSOR_HX711_CLK_PIN</td><td class="gpio">4 (def)</td><td class="gpio">20 (USB D+)</td></tr>
-                <tr><td>INA226 SDA/SCL</td><td>SENSOR_I2C0_SDA/SCL</td><td class="gpio">8/9 (Wire1)</td><td class="gpio">42/41 (shared I2C)</td></tr>
-                <tr><td>Sound ADC</td><td>SENSOR_SOUND_PIN</td><td class="gpio">5 (def)</td><td class="gpio">2</td></tr>
-                <tr><td>MAX31865 CS</td><td>SENSOR_MAX31865_CS_PIN</td><td class="gpio">5 (override!)</td><td class="gpio">20 (USB D+)</td></tr>
-                <tr><td>MAX31865 MOSI</td><td>SENSOR_MAX31865_MOSI_PIN</td><td class="gpio">23</td><td class="gpio">13 (W5500 bus)</td></tr>
-                <tr><td>MAX31865 MISO</td><td>SENSOR_MAX31865_MISO_PIN</td><td class="gpio">19 (USB D-, override!)</td><td class="gpio">14 (W5500 bus)</td></tr>
-                <tr><td>MAX31865 CLK</td><td>SENSOR_MAX31865_CLK_PIN</td><td class="gpio">18</td><td class="gpio">15 (W5500 bus)</td></tr>
-                <tr><td>Buzzer</td><td>BUZZER_PIN</td><td>&ndash; (none)</td><td class="gpio">46</td></tr>
-                <tr><td>DI inputs (8)</td><td>PROXIMITY_GPIO_CH0&ndash;7</td><td>&ndash; (configurable)</td><td class="gpio">4&ndash;11 (fixed)</td></tr>
-                <tr><td>DO outputs (8)</td><td>TCA9554 @ 0x20</td><td>&ndash; (none)</td><td>Via I2C expander</td></tr>
-            </tbody>
-        </table>
-        <div class="info">Other boards (S3_TOUCH7 7" RGB, P4 Module DEV-KIT, S3-CAM): pins summarized in <code>chatgpt/src/board_pins.h</code> and <code>docs/</code>. This HTML focuses on N16R8 devkit and Waveshare 8DI8DO POE; other targets reuse the same feature-flag/conflict rules.</div>
-    </div>
-
-    <!-- ================================================================ TAB 3 SNIFFER -->
-    <div id="tab-sniffer" class="tab-content">
+        <!-- PACK_S3_CNC (USB Host OTG only) -->
+        <div id="pck-n16r8-s3cnc" class="pck-content">
+            <h2>&#9881; PACK_S3_CNC: GcodeSender-S3 (USB Host OTG only)</h2>
+            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, STRUCTURES_PAGE, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, OLED, SMTP.</p>
+            <p>Answers at <code>gcodesender-s3.local</code>. The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>the GRBL link: CH340/CP2102 controller on an OTG adapter</td></tr>
+                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files (PSRAM VFS fallback on a board without a slot)</td></tr>
+                <tr><td class="gpio">43/44</td><td>UART0 TXD/RXD</td><td>debug console, with a USB-UART adapter</td></tr>
+            </tbody></table>
+            <div class="warn">&#9888; GPIO16/17 are OPI PSRAM pins on the N16R8 and this pack does not use them. Do not wire RS232 here: the RS232 pack is the one that drives those pins.</div>
+            <div class="info">The native USB port belongs to USB Host, so the serial monitor moves to UART0 (GPIO43/44). packs/pack_s3_cnc_usb.h</div>
+        </div>
+        <!-- PACK_SNIFFER (ENABLE_SNIFFER) -->
+        <div id="pck-n16r8-sniffer" class="pck-content">
         <h2>Serial Sniffer: Passive dual-channel RS232 monitor</h2>
         <p>The sniffer listens passively to two RS232 lines simultaneously <strong>without interrupting the communication</strong>. Useful to monitor traffic between a PC and a serial device (printer, PLC, legacy equipment) without altering the original circuit.</p>
         <p>Enable with <code>#define ENABLE_SNIFFER 1</code> in <code>user_config.h</code>. When active, <code>ENABLE_RS232</code> and <code>ENABLE_DB25</code> are automatically forced to 0 (UART pin conflict).</p>
@@ -784,30 +556,325 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
             All auto-disable rules are enforced in <code>user_config.h</code>. A <code>#error</code> is raised at compile time if Modbus RTU and Sniffer are both enabled simultaneously.<br><br>
             <strong>Firmware note:</strong> <code>snifferBegin()</code> is called from a dedicated <code>#if ENABLE_RS232==0 &amp;&amp; ENABLE_SNIFFER==1</code> block in <code>rs232_config_impl.h</code>. When <code>ENABLE_RS232=0</code> the old RS232 init block is not compiled, so a separate init path is required and is already implemented.
         </div>
-    </div>
+    
+        </div>
 
-    <!-- ================================================================ TAB S3 CNC -->
-    <div id="tab-s3cnc" class="tab-content">
-        <h2>S3 CNC / GcodeSender — USB Host OTG only</h2>
-        <p>Single pack <code>PACK_S3_CNC</code>, answers at <code>gcodesender-s3.local</code>. Enables GRBL + SDCARD + WebSocket + USB_HOST + STRUCTURES_PAGE. Disables RS232, OLED, SMTP. GRBL is USB Host OTG only (native USB D-/D+): the UART transport is compiled out.</p>
+</div>
 
-        <h3>Wiring — USB Host OTG</h3>
+
+    <!-- ================================================================ TAB 2 WAVESHARE -->
+    <div id="tab-ws8di8do" class="tab-content">
+        <div class="pck-bar">
+            <button class="pck-btn" onclick="showPack('ws8di8do','none',this)">PACK_NONE</button>
+            <button class="pck-btn active" onclick="showPack('ws8di8do','waveshare',this)">&#128200; PACK_WAVESHARE (Node32-OEE)</button>
+        </div>
+
+        <div id="pck-ws8di8do-waveshare" class="pck-content active">
+        <h2>Waveshare ESP32-S3-POE-ETH-8DI-8DO: Build configuration</h2>
+        <p>What <code>PACK_WAVESHARE</code> (Node32-OEE) compiles today, on this board. The rows marked OFF are wired on the board and can be enabled in <code>user_config.h</code>; they are not part of this build.</p>
+        <p>Activated by <code>TARGET_BOARD_8DI8DO_POE=1</code> in user_config.h. All GPIO overrides come from <code>board_pins.h</code>.</p>
+        <div class="note"><strong>Required build option:</strong> <code>CDC_ON_BOOT=1</code> (Arduino IDE: Tools &rarr; USB CDC On Boot &rarr; Enabled). Without it, Serial output is silently discarded and GPIO43/44 cannot be used for RS232.</div>
+        <table><thead><tr><th>Feature flag</th><th>PACK_WAVESHARE</th><th>Notes</th></tr></thead><tbody>
+            <tr><td><code>ENABLE_WIFI</code></td><td><span class="badge badge-ok">1 ON</span></td><td>Wi-Fi comes up next to the wired interface</td></tr>
+            <tr><td><code>ENABLE_ETHERNET</code></td><td><span class="badge badge-ok">1 ON</span></td><td>W5500 MOSI=GPIO13 MISO=GPIO14 SCLK=GPIO15 CS=GPIO16 RST=GPIO39 INT=GPIO12</td></tr>
+            <tr><td><code>ENABLE_SMTP</code></td><td><span class="badge badge-ok">1 ON</span></td><td>shift and inactivity reports by email</td></tr>
+            <tr><td><code>ENABLE_SDCARD</code></td><td><span class="badge badge-ok">1 ON</span></td><td>SDMMC 1-bit: CLK=GPIO48 CMD=GPIO47 D0=GPIO45, DAT3=GPIO21 held high</td></tr>
+            <tr><td><code>ENABLE_PROXIMITY</code></td><td><span class="badge badge-ok">1 ON</span></td><td>8 DI channels on GPIO4&ndash;11, optocoupler isolated</td></tr>
+            <tr><td><code>ENABLE_FTP_CLIENT</code></td><td><span class="badge badge-ok">1 ON</span></td><td>CSV pull and push over the network</td></tr>
+            <tr><td><code>ENABLE_SCHEDULER</code></td><td><span class="badge badge-ok">1 ON</span></td><td>daily reboot and scheduled reports</td></tr>
+            <tr><td><code>ENABLE_RS232</code></td><td><span class="badge badge-off">0 OFF</span></td><td>the header TXD/RXD on GPIO43/44 is wired; a pack that enables RS232 uses it (CDC_ON_BOOT=1)</td></tr>
+            <tr><td><code>ENABLE_MODBUS / _RTU / _TCP</code></td><td><span class="badge badge-off">0 OFF</span></td><td>RS485 on GPIO17/18 is wired and free; not enabled in this pack</td></tr>
+            <tr><td><code>ENABLE_CAN</code></td><td><span class="badge badge-off">0 OFF</span></td><td>TWAI on GPIO1 (TX) / GPIO3 (RX) is wired; not enabled in this pack</td></tr>
+            <tr><td><code>ENABLE_LCD_SCREEN</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C header on GPIO42/41 can take an SSD1306 or the 2.42in panel</td></tr>
+            <tr><td><code>ENABLE_AHT20_BMP280</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C GPIO42/41, safe to enable: no address conflicts</td></tr>
+            <tr><td><code>ENABLE_MQ135</code></td><td><span class="badge badge-off">0 OFF</span></td><td>ADC GPIO2, mutually exclusive with ENABLE_SOUND_SENSOR</td></tr>
+            <tr><td><code>ENABLE_SOUND_SENSOR</code></td><td><span class="badge badge-off">0 OFF</span></td><td>ADC GPIO2, mutually exclusive with ENABLE_MQ135</td></tr>
+            <tr><td><code>ENABLE_HX711</code></td><td><span class="badge badge-off">0 OFF</span></td><td>DATA=GPIO19 (USB D-) CLK=GPIO20 (USB D+); disables USB</td></tr>
+            <tr><td><code>ENABLE_INA226</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C 0x40 on GPIO42/41, coexists with TCA9554/DS3231</td></tr>
+            <tr><td><code>ENABLE_MAX31865</code></td><td><span class="badge badge-off">0 OFF</span></td><td>CS=GPIO20 (USB D+), SPI shared with W5500; mutually exclusive with HX711</td></tr>
+            <tr><td><code>BOARD_HAS_TCA9554_DO</code></td><td><span class="badge badge-ok">1</span></td><td>I2C expander at 0x20 drives DO1&ndash;DO8 relays</td></tr>
+            <tr><td><code>BOARD_HAS_DS3231</code></td><td><span class="badge badge-ok">1</span></td><td>RTC at 0x68 on the shared I2C bus (GPIO42/41)</td></tr>
+        </tbody></table>
+
+        <h2>Complete GPIO table: Waveshare 8DI8DO POE</h2>
+        <table>
+            <thead><tr><th>GPIO</th><th>Board label</th><th>Function</th><th>Module</th><th>Status</th><th>Notes</th></tr></thead>
+            <tbody>
+                <tr><td class="gpio">1</td><td>ADC IO1</td><td>CAN TX</td><td>CAN_TX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>TWAI TX. ADC1_CH0 usable when CAN disabled.</td></tr>
+                <tr><td class="gpio">2</td><td>ADC IO2</td><td>MQ135 AOUT / Sound ADC</td><td>SENSOR_MQ135_PIN / SENSOR_SOUND_PIN</td><td><span class="badge badge-warn">EXCLUSIVE</span></td><td>Enable MQ135 or Sound: not both. Use voltage divider if MQ135 at 5V.</td></tr>
+                <tr><td class="gpio">3</td><td>ADC IO3</td><td>CAN RX</td><td>CAN_RX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>TWAI RX. ADC1_CH2 usable when CAN disabled.</td></tr>
+                <tr><td class="gpio">4</td><td>DIN IN1</td><td>Proximity CH0</td><td>PROXIMITY_GPIO_CH0</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI, 5&ndash;24V DC.</td></tr>
+                <tr><td class="gpio">5</td><td>DIN IN2</td><td>Proximity CH1</td><td>PROXIMITY_GPIO_CH1</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">6</td><td>DIN IN3</td><td>Proximity CH2</td><td>PROXIMITY_GPIO_CH2</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">7</td><td>DIN IN4</td><td>Proximity CH3</td><td>PROXIMITY_GPIO_CH3</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">8</td><td>DIN IN5</td><td>Proximity CH4</td><td>PROXIMITY_GPIO_CH4</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">9</td><td>DIN IN6</td><td>Proximity CH5</td><td>PROXIMITY_GPIO_CH5</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">10</td><td>DIN IN7</td><td>Proximity CH6</td><td>PROXIMITY_GPIO_CH6</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">11</td><td>DIN IN8</td><td>Proximity CH7</td><td>PROXIMITY_GPIO_CH7</td><td><span class="badge badge-ok">OK</span></td><td>Optocoupler DI.</td></tr>
+                <tr><td class="gpio">12</td><td>Net_INTn</td><td>W5500 INT</td><td>ETH_INT_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Ethernet interrupt.</td></tr>
+                <tr><td class="gpio">13</td><td>Net_MOSI</td><td>W5500 MOSI / MAX31865 MOSI</td><td>ETH_SPI_MOSI_PIN / SENSOR_MAX31865_MOSI_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Shared SPI. MAX31865 coexists via separate CS.</td></tr>
+                <tr><td class="gpio">14</td><td>Net_MISO</td><td>W5500 MISO / MAX31865 MISO</td><td>ETH_SPI_MISO_PIN / SENSOR_MAX31865_MISO_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Shared SPI. CS-controlled arbitration.</td></tr>
+                <tr><td class="gpio">15</td><td>Net_SCLK</td><td>W5500 SCLK / MAX31865 CLK</td><td>ETH_SPI_SCLK_PIN / SENSOR_MAX31865_CLK_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Shared SPI clock.</td></tr>
+                <tr><td class="gpio">16</td><td>Net_SCSn</td><td>W5500 CS</td><td>ETH_CS_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Dedicated W5500 CS.</td></tr>
+                <tr><td class="gpio">17</td><td>RS485 TXD</td><td>Modbus RTU TX</td><td>GPIO_MB_TX</td><td><span class="badge badge-ok">OK</span></td><td>UART1. Dedicated RS485 pin: no SD conflict.</td></tr>
+                <tr><td class="gpio">18</td><td>RS485 RXD</td><td>Modbus RTU RX</td><td>GPIO_MB_RX</td><td><span class="badge badge-ok">OK</span></td><td>UART1. RS485.</td></tr>
+                <tr><td class="gpio">19</td><td>USB D-</td><td>Native USB D- / HX711 DOUT</td><td>SENSOR_HX711_DATA_PIN</td><td><span class="badge badge-warn">DUAL-USE</span></td><td>HX711 uses GPIO19 when ENABLE_HX711=1. Enabling HX711 disables native USB CDC.</td></tr>
+                <tr><td class="gpio">20</td><td>USB D+</td><td>Native USB D+ / HX711 CLK / MAX31865 CS</td><td>SENSOR_HX711_CLK_PIN / SENSOR_MAX31865_CS_PIN</td><td><span class="badge badge-warn">DUAL-USE</span></td><td>HX711 and MAX31865 are mutually exclusive (share GPIO20). Either disables native USB.</td></tr>
+                <tr><td class="gpio">21</td><td>SD_DAT3</td><td>SD card DAT3 high</td><td>SDCARD_DAT3_HIGHPIN</td><td><span class="badge badge-ok">OK</span></td><td>Must be driven HIGH before SDMMC init (SD vs SPI mode selection).</td></tr>
+                <tr><td class="gpio">33&ndash;37</td><td>&ndash;</td><td>Internal Flash/PSRAM</td><td>&ndash;</td><td><span class="badge badge-err">RESERVED</span></td><td>Do not use externally.</td></tr>
+                <tr><td class="gpio">39</td><td>Net_RSTn</td><td>W5500 RST</td><td>ETH_RST_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Ethernet reset.</td></tr>
+                <tr><td class="gpio">41</td><td>EXIO_SCL / RTC_SCL</td><td>I2C SCL (shared bus)</td><td>LCD_SCL / SENSOR_I2C0_SCL</td><td><span class="badge badge-ok">OK</span></td><td>Bus: TCA9554(0x20) + DS3231(0x68) + OLED(0x3C) + INA226(0x40) + AHT20(0x38). All safe.</td></tr>
+                <tr><td class="gpio">42</td><td>EXIO_SDA / RTC_SDA</td><td>I2C SDA (shared bus)</td><td>LCD_SDA / SENSOR_I2C0_SDA</td><td><span class="badge badge-ok">OK</span></td><td>All I2C addresses distinct. No conflicts.</td></tr>
+                <tr><td class="gpio">43</td><td>TXD header</td><td>RS232 TX (UART2)</td><td>RS232_DEFAULT_TX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Screw terminal. To MAX3232 T1IN. Requires CDC_ON_BOOT=1.</td></tr>
+                <tr><td class="gpio">44</td><td>RXD header</td><td>RS232 RX (UART2)</td><td>RS232_DEFAULT_RX_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Screw terminal. From MAX3232 R1OUT. Requires CDC_ON_BOOT=1.</td></tr>
+                <tr><td class="gpio">45</td><td>SD_MISO / D0</td><td>SD card D0 (SDMMC)</td><td>SDCARD_D0_PIN</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit. Dedicated pin.</td></tr>
+                <tr><td class="gpio">46</td><td>Buzzer</td><td>Onboard active buzzer</td><td>BUZZER_PIN</td><td><span class="badge badge-ok">OK</span></td><td>Strapping pin: safe as output after boot.</td></tr>
+                <tr><td class="gpio">47</td><td>SD_MOSI / CMD</td><td>SD card CMD (SDMMC)</td><td>SDCARD_CMD_PIN</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit.</td></tr>
+                <tr><td class="gpio">48</td><td>SD_SCLK / CLK</td><td>SD card CLK (SDMMC)</td><td>SDCARD_CLK_PIN</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit.</td></tr>
+                <tr><td>&ndash;</td><td>DO1&ndash;DO8</td><td>Relay outputs</td><td>TCA9554 @ 0x20 (I2C)</td><td><span class="badge badge-ok">OK</span></td><td>NOT direct GPIO. Controlled via I2C write. Rated 250V AC / 30V DC 10A.</td></tr>
+            </tbody>
+        </table>
+
+        <h2>Shared I2C bus devices: Waveshare 8DI8DO POE (GPIO42/41)</h2>
+        <table>
+            <thead><tr><th>Device</th><th>I2C Address</th><th>Active by default</th><th>Notes</th></tr></thead>
+            <tbody>
+                <tr><td>TCA9554 DO expander</td><td class="gpio">0x20</td><td><span class="badge badge-ok">YES</span></td><td>Controls DO1&ndash;DO8 relay outputs</td></tr>
+                <tr><td>DS3231 RTC</td><td class="gpio">0x68</td><td><span class="badge badge-ok">YES</span></td><td>Onboard RTC with battery backup</td></tr>
+                <tr><td>OLED SSD1306</td><td class="gpio">0x3C</td><td><span class="badge badge-info">External (opt)</span></td><td>Connect to I2C header SDA/SCL</td></tr>
+                <tr><td>INA226</td><td class="gpio">0x40&ndash;0x4F</td><td><span class="badge badge-off">ENABLE_INA226</span></td><td>Safe to add. No address conflict.</td></tr>
+                <tr><td>AHT20</td><td class="gpio">0x38</td><td><span class="badge badge-off">ENABLE_AHT20_BMP280</span></td><td>Safe to add.</td></tr>
+                <tr><td>BMP280</td><td class="gpio">0x76 / 0x77</td><td><span class="badge badge-off">ENABLE_AHT20_BMP280</span></td><td>Set SDO pin to select address.</td></tr>
+            </tbody>
+        </table>
+
+        <h2>Subsystem wiring: Waveshare 8DI8DO POE</h2>
+
+        <h3>RS232: UART2, option A: MAX3232 (CDC_ON_BOOT=1 required)</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
-            <tr><td>USB D-</td><td class="gpio">19</td><td>Native USB D- → OTG adapter → GRBL controller CH340/CP2102</td></tr>
-            <tr><td>USB D+</td><td class="gpio">20</td><td>Native USB D+ → OTG adapter (add 10kΩ GPIO20→GND, avoid VBUS backpower)</td></tr>
-            <tr><td>SD CLK/CMD/D0</td><td class="gpio">39/38/40</td><td>microSD for G-code (PSRAM VFS fallback on N16R8)</td></tr>
+            <tr><td>TX</td><td class="gpio">43</td><td>RS232_DEFAULT_TX_PIN. Screw terminal TXD &rarr; module T1IN.</td></tr>
+            <tr><td>RX</td><td class="gpio">44</td><td>RS232_DEFAULT_RX_PIN. Screw terminal RXD &larr; module R1OUT.</td></tr>
         </tbody></table>
-        <div class="note">USB Host takes the native USB port. Serial Monitor unavailable via USB CDC — use CP2102 UART0 <code>GPIO43/44</code> for debug. UART2 <code>GPIO16/17 (Serial2)</code> is compiled out (<code>#if 0</code> in <code>grbl_sender_transport.cpp</code>) to avoid the ~30 s reboot loop; do not wire FTDI/CH340 to 16/17 for this pack.</div>
+        <div class="note">Generates &plusmn;5.5 V RS232. Older equipment (e.g. RAMBOX) may not respond without DSR asserted.</div>
 
-        <h3>Feature flags</h3>
-        <table><thead><tr><th>Flag</th><th>Value</th><th>Notes</th></tr></thead><tbody>
-            <tr><td><code>ENABLE_GRBL</code></td><td><span class="badge badge-ok">1</span></td><td>G-code sender</td></tr>
-            <tr><td><code>ENABLE_USB_HOST</code></td><td><span class="badge badge-ok">1</span></td><td>Host starts in <code>setup()</code> and stays on; the ON/OFF toggle is hidden on S3 (runtime begin was unstable)</td></tr>
-            <tr><td><code>ENABLE_RS232</code></td><td><span class="badge badge-off">0</span></td><td>Disabled (UART code compiled out)</td></tr>
-            <tr><td><code>ENABLE_SDCARD</code></td><td><span class="badge badge-ok">1</span></td><td>SD slot (N16R8 absent → PSRAM VFS fallback)</td></tr>
-            <tr><td><code>ENABLE_ASYNC_WEBSOCKET</code></td><td><span class="badge badge-ok">1</span></td><td>Real-time GRBL status push</td></tr>
+        <h3>RS232: UART2, option B: SZFYD module (3-wire crossed cable)</h3>
+        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
+            <tr><td>TX</td><td class="gpio">43</td><td>RS232_DEFAULT_TX_PIN &rarr; module TxIN.</td></tr>
+            <tr><td>RX</td><td class="gpio">44</td><td>RS232_DEFAULT_RX_PIN &larr; module RxOUT.</td></tr>
+            <tr><td>VCC</td><td>&ndash;</td><td>3.3 V</td></tr>
         </tbody></table>
-        <div class="info">packs/pack_s3_cnc_usb.h · grbl_sender_transport.cpp #if 0 Serial2 · host starts at boot</div>
+        <div class="note">
+            <strong>No RTS, no handshake:</strong> no GPIO drives RTS/CTS in this firmware.<br>
+            <strong>Cable: 3 wires, crossed</strong>: module DB9 pin 3 &rarr; clock pin 2, pin 2 &rarr; clock pin 3, pin 5 &rarr; pin 5 (GND).<br>
+            <strong>Inside the clock-side DB9 shell: jumper pin 9 to pin 5.</strong>
+        </div>
+
+        <h3>Modbus RTU RS485: UART1 (dedicated, no SD conflict)</h3>
+        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
+            <tr><td>A+ (TX)</td><td class="gpio">17</td><td>GPIO_MB_TX. Use auto-direction RS485 module (dePin=-1).</td></tr>
+            <tr><td>B- (RX)</td><td class="gpio">18</td><td>GPIO_MB_RX.</td></tr>
+        </tbody></table>
+
+        <h3>INA226 Power Monitor: I2C (shared bus) , optional</h3>
+        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
+            <tr><td>SDA</td><td class="gpio">42</td><td>Shared bus with TCA9554/DS3231/OLED/AHT20. Addr 0x40: no conflict.</td></tr>
+            <tr><td>SCL</td><td class="gpio">41</td><td>4.7k pull-up usually present.</td></tr>
+            <tr><td>Shunt</td><td>&ndash;</td><td>Between V+ bus and IN+. Typical 0.1&#937; 1W.</td></tr>
+        </tbody></table>
+        <div class="info">Enable: <code>#define ENABLE_INA226 1</code>. I2C bus already has pull-ups from TCA9554/DS3231 circuit.</div>
+
+        <h3>HX711 Load Cell: optional (uses USB pins)</h3>
+        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
+            <tr><td>DOUT (DATA)</td><td class="gpio">19 &#9888;</td><td>USB D-. Native USB CDC unavailable when HX711 active. Use RS232 header for debug.</td></tr>
+            <tr><td>PD_SCK (CLK)</td><td class="gpio">20 &#9888;</td><td>USB D+. Mutually exclusive with MAX31865 CS (same GPIO).</td></tr>
+        </tbody></table>
+        <div class="danger">Enabling HX711 on Waveshare disables native USB CDC. Debug via RS232 header (GPIO43/44) + USB-UART adapter. HX711 and MAX31865 cannot be enabled simultaneously (both need GPIO20).</div>
+
+        <h3>MAX31865 RTD Sensor: SPI (shared W5500 bus) , optional</h3>
+        <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
+            <tr><td>MOSI (SDI)</td><td class="gpio">13</td><td>Shared with W5500 MOSI. Safe: separate CS controls access.</td></tr>
+            <tr><td>MISO (SDO)</td><td class="gpio">14</td><td>Shared with W5500 MISO.</td></tr>
+            <tr><td>SCLK</td><td class="gpio">15</td><td>Shared with W5500 SCLK.</td></tr>
+            <tr><td>CS</td><td class="gpio">20 &#9888;</td><td>USB D+. Mutually exclusive with HX711. Native USB disabled.</td></tr>
+        </tbody></table>
+        <div class="danger">MAX31865 and HX711 cannot both be enabled (share GPIO20). Either disables native USB CDC. Enable: <code>#define ENABLE_MAX31865 1</code>.</div>
+        </div>
+
+        <div id="pck-ws8di8do-none" class="pck-content">
+        <h2>Conflict summary: Waveshare 8DI8DO POE</h2>
+        <table>
+            <thead><tr><th>GPIO</th><th>Conflicting uses</th><th>Severity</th><th>Resolution</th></tr></thead>
+            <tbody>
+                <tr><td class="gpio">2</td><td>MQ135 AOUT &harr; Sound ADC</td><td><span class="badge badge-warn">EXCLUSIVE</span></td><td>Enable ENABLE_MQ135 or ENABLE_SOUND_SENSOR, not both.</td></tr>
+                <tr><td class="gpio">19</td><td>USB D- &harr; HX711 DATA</td><td><span class="badge badge-warn">DESIGN</span></td><td>Known trade-off. HX711=1 disables USB. Use RS232 header for debug.</td></tr>
+                <tr><td class="gpio">20</td><td>USB D+ &harr; HX711 CLK &harr; MAX31865 CS</td><td><span class="badge badge-err">HIGH</span></td><td>Enable HX711 or MAX31865, never both. Both disable USB.</td></tr>
+                <tr><td class="gpio">13/14/15</td><td>W5500 SPI &harr; MAX31865 SPI</td><td><span class="badge badge-ok">LOW</span></td><td>Shared bus with separate CS. Both coexist at runtime.</td></tr>
+                <tr><td class="gpio">41/42</td><td>TCA9554 / DS3231 / OLED / INA226 / AHT20 / BMP280</td><td><span class="badge badge-ok">NONE</span></td><td>All I2C addresses distinct. All can be enabled simultaneously.</td></tr>
+            </tbody>
+        </table>
+
+        <h2>Quick wiring reference: Waveshare 8DI8DO POE</h2>
+        <pre class="diagram">RS232 option A: MAX3232 (CDC_ON_BOOT=1 required):
+  GPIO43 (TX) -&gt; TXD screw -&gt; T1IN    GPIO44 (RX) &lt;- RXD screw &lt;- R1OUT
+
+RS232 option B: SZFYD module (3-wire crossed cable, no RTS):
+  GPIO43 (TX) -&gt; TxIN    GPIO44 (RX) &lt;- RxOUT
+  Cable: 3 wires crossed (2-3, 3-2, 5-5) &bull; jumper pin9-pin5 inside the clock-side DB9
+
+Ethernet W5500 (onboard SPI):
+  MOSI=GPIO13  MISO=GPIO14  SCLK=GPIO15  CS=GPIO16  RST=GPIO39  INT=GPIO12
+
+Modbus RTU RS485 (UART1, auto-direction, no SD conflict):
+  A+=GPIO17    B-=GPIO18
+
+SD card (SDMMC 1-bit, onboard TF slot):
+  CLK=GPIO48  CMD=GPIO47  D0=GPIO45  DAT3-HIGH=GPIO21
+
+I2C shared bus (header SDA/SCL):
+  SDA=GPIO42  SCL=GPIO41
+  TCA9554(0x20) + DS3231(0x68) + OLED(0x3C) + INA226(0x40) + AHT20(0x38)
+
+DI inputs (optocoupler, 5-24V DC):
+  DI1=GPIO4  DI2=GPIO5  DI3=GPIO6  DI4=GPIO7
+  DI5=GPIO8  DI6=GPIO9  DI7=GPIO10 DI8=GPIO11
+
+DO outputs -> TCA9554 I2C @ 0x20 (NOT direct GPIO)
+
+CAN (TWAI, SN65HVD230):
+  TX=GPIO1  RX=GPIO3  VCC=3V3
+
+MQ-135 OR Sound (mutually exclusive, ADC GPIO2):
+  MQ-135: AOUT=GPIO2 VCC=5V (use voltage divider!)
+  Sound:  OUT=GPIO2  VCC=3V3
+
+INA226 (add to shared I2C bus at GPIO42/41):
+  I2C addr=0x40  Shunt between V+ and IN+  VCC=3V3
+
+HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
+  HX711:    DOUT=GPIO19  PD_SCK=GPIO20
+  MAX31865: MOSI=GPIO13  MISO=GPIO14  SCLK=GPIO15  CS=GPIO20</pre>
+
+        <h2>Board comparison: N16R8 vs Waveshare 8DI8DO POE</h2>
+        <table>
+            <thead><tr><th>Function</th><th>Define</th><th>N16R8</th><th>Waveshare</th></tr></thead>
+            <tbody>
+                <tr><td>W5500 MOSI</td><td>ETH_SPI_MOSI_PIN</td><td class="gpio">11</td><td class="gpio">13</td></tr>
+                <tr><td>W5500 MISO</td><td>ETH_SPI_MISO_PIN</td><td class="gpio">13</td><td class="gpio">14</td></tr>
+                <tr><td>W5500 SCLK</td><td>ETH_SPI_SCLK_PIN</td><td class="gpio">12</td><td class="gpio">15</td></tr>
+                <tr><td>W5500 CS</td><td>ETH_CS_PIN</td><td class="gpio">14</td><td class="gpio">16</td></tr>
+                <tr><td>W5500 RST</td><td>ETH_RST_PIN</td><td class="gpio">4</td><td class="gpio">39</td></tr>
+                <tr><td>W5500 INT</td><td>ETH_INT_PIN</td><td class="gpio">25</td><td class="gpio">12</td></tr>
+                <tr><td>Modbus RTU TX</td><td>GPIO_MB_TX</td><td class="gpio">40 (SD conflict)</td><td class="gpio">17 (dedicated)</td></tr>
+                <tr><td>Modbus RTU RX</td><td>GPIO_MB_RX</td><td class="gpio">41</td><td class="gpio">18</td></tr>
+                <tr><td>I2C SDA (primary)</td><td>LCD_SDA</td><td class="gpio">21 (Wire0)</td><td class="gpio">42</td></tr>
+                <tr><td>I2C SCL (primary)</td><td>LCD_SCL</td><td class="gpio">48 (Wire0)</td><td class="gpio">41</td></tr>
+                <tr><td>I2C SDA (sensors)</td><td>SENSOR_I2C0_SDA</td><td class="gpio">8 (Wire1)</td><td class="gpio">42 (shared bus)</td></tr>
+                <tr><td>I2C SCL (sensors)</td><td>SENSOR_I2C0_SCL</td><td class="gpio">9 (Wire1)</td><td class="gpio">41 (shared bus)</td></tr>
+                <tr><td>RS232 TX</td><td>RS232_DEFAULT_TX_PIN</td><td class="gpio">16</td><td class="gpio">43</td></tr>
+                <tr><td>RS232 RX</td><td>RS232_DEFAULT_RX_PIN</td><td class="gpio">17</td><td class="gpio">44</td></tr>
+                <tr><td>SD CLK</td><td>SDCARD_CLK_PIN</td><td class="gpio">39</td><td class="gpio">48</td></tr>
+                <tr><td>SD CMD</td><td>SDCARD_CMD_PIN</td><td class="gpio">38</td><td class="gpio">47</td></tr>
+                <tr><td>SD D0</td><td>SDCARD_D0_PIN</td><td class="gpio">40 (Modbus conflict)</td><td class="gpio">45</td></tr>
+                <tr><td>CAN TX</td><td>CAN_TX_PIN</td><td class="gpio">20 (USB D+, override!)</td><td class="gpio">1</td></tr>
+                <tr><td>CAN RX</td><td>CAN_RX_PIN</td><td class="gpio">19 (USB D-, override!)</td><td class="gpio">3</td></tr>
+                <tr><td>MQ135 / Sound ADC</td><td>SENSOR_MQ135_PIN</td><td class="gpio">5 (def)</td><td class="gpio">2</td></tr>
+                <tr><td>AHT20/BMP280 SDA</td><td>SENSOR_I2C0_SDA</td><td class="gpio">8 (Wire1)</td><td class="gpio">42 (shared I2C)</td></tr>
+                <tr><td>HX711 DATA</td><td>SENSOR_HX711_DATA_PIN</td><td class="gpio">5 (def)</td><td class="gpio">19 (USB D-)</td></tr>
+                <tr><td>HX711 CLK</td><td>SENSOR_HX711_CLK_PIN</td><td class="gpio">4 (def)</td><td class="gpio">20 (USB D+)</td></tr>
+                <tr><td>INA226 SDA/SCL</td><td>SENSOR_I2C0_SDA/SCL</td><td class="gpio">8/9 (Wire1)</td><td class="gpio">42/41 (shared I2C)</td></tr>
+                <tr><td>Sound ADC</td><td>SENSOR_SOUND_PIN</td><td class="gpio">5 (def)</td><td class="gpio">2</td></tr>
+                <tr><td>MAX31865 CS</td><td>SENSOR_MAX31865_CS_PIN</td><td class="gpio">5 (override!)</td><td class="gpio">20 (USB D+)</td></tr>
+                <tr><td>MAX31865 MOSI</td><td>SENSOR_MAX31865_MOSI_PIN</td><td class="gpio">23</td><td class="gpio">13 (W5500 bus)</td></tr>
+                <tr><td>MAX31865 MISO</td><td>SENSOR_MAX31865_MISO_PIN</td><td class="gpio">19 (USB D-, override!)</td><td class="gpio">14 (W5500 bus)</td></tr>
+                <tr><td>MAX31865 CLK</td><td>SENSOR_MAX31865_CLK_PIN</td><td class="gpio">18</td><td class="gpio">15 (W5500 bus)</td></tr>
+                <tr><td>Buzzer</td><td>BUZZER_PIN</td><td>&ndash; (none)</td><td class="gpio">46</td></tr>
+                <tr><td>DI inputs (8)</td><td>PROXIMITY_GPIO_CH0&ndash;7</td><td>&ndash; (configurable)</td><td class="gpio">4&ndash;11 (fixed)</td></tr>
+                <tr><td>DO outputs (8)</td><td>TCA9554 @ 0x20</td><td>&ndash; (none)</td><td>Via I2C expander</td></tr>
+            </tbody>
+        </table>
+        <div class="info">Other boards (S3_TOUCH7 7" RGB, P4 Module DEV-KIT, S3-CAM): pins summarized in <code>chatgpt/src/board_pins.h</code> and <code>docs/</code>. This HTML focuses on N16R8 devkit and Waveshare 8DI8DO POE; other targets reuse the same feature-flag/conflict rules.</div>
+    
+        </div>
+</div>
+
+    <!-- ================================================================ TAB P4 -->
+    <div id="tab-p4" class="tab-content">
+        <h2>ESP32-P4 Module DEV-KIT (Waveshare): build configuration</h2>
+        <p>RISC-V P4 with 32 MB PSRAM, Wi-Fi through an on-module <strong>ESP32-C6 over SDIO</strong>, Ethernet as
+           internal RMII + <strong>IP101GRI</strong> PHY (no W5500), 4-bit SDMMC and an onboard ES8311 I2S codec.
+           Facts come from <code>board_pins.h</code> (TARGET_BOARD_P4 block) and <code>packs/pack_*.h</code>.</p>
+        <div class="note"><strong>Reserved:</strong> GPIO14&ndash;19 are the internal C6 SDIO bus. Wiring anything there
+            gives H_SDIO_DRV failures and a crash loop &mdash; use GPIO20+ for user-facing UARTs.</div>
+
+        <div class="pck-bar">
+            <button class="pck-btn active" onclick="showPack('p4','none',this)">PACK_NONE</button>
+            <button class="pck-btn" onclick="showPack('p4','cnc',this)">&#9881; P4 CNC</button>
+            <button class="pck-btn" onclick="showPack('p4','usb',this)">&#129513; P4 USB SERVER</button>
+            <button class="pck-btn" onclick="showPack('p4','cam',this)">&#128247; P4 CAM</button>
+        </div>
+
+        <div id="pck-p4-none" class="pck-content active">
+            <h2>PACK_NONE: board wiring</h2>
+            <p>Every pin the board brings out, before a pack decides what to use. Two builds share the board:
+               <code>esp32p4</code> and <code>esp32p4cam</code>.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">28/29/30/34/35</td><td>RMII CRS_DV / RXD1 / RXD0 / TXD0 / TXD1</td><td>fixed by the schematic; IP101GRI PHY</td></tr>
+                <tr><td class="gpio">49/50/31/52/51</td><td>RMII TX_EN / REF_CLK / MDC / MDIO / PHY reset</td><td>50 MHz REF_CLK from the PHY clock</td></tr>
+                <tr><td class="gpio">39/40/41/42</td><td>SDMMC D0&ndash;D3</td><td>4-bit mode, full bandwidth</td></tr>
+                <tr><td class="gpio">43/44</td><td>SDMMC CLK / CMD</td><td>SDIO3.0</td></tr>
+                <tr><td class="gpio">7/8</td><td>I2C SDA / SCL</td><td>SH1.0 4P header: LCD, RTC, sensors, camera SCCB</td></tr>
+                <tr><td class="gpio">9/10/11/12/13/53</td><td>I2S DSDIN / LRCK / ASDOUT / SCLK / MCLK / PA enable</td><td>ES8311 codec + NS4150B, onboard</td></tr>
+                <tr><td class="gpio">20/21</td><td>RS232 RX / TX (UART2)</td><td>tentative, free on the 40-pin header</td></tr>
+                <tr><td class="gpio">22/23</td><td>Modbus RTU TX / RX (UART1)</td><td>free on the 40-pin header</td></tr>
+                <tr><td class="gpio">27</td><td>Camera XCLK</td><td>MIPI CSI-2: the data lanes are internal silicon, not GPIOs</td></tr>
+                <tr><td class="gpio">14&ndash;19</td><td>C6 SDIO (Wi-Fi)</td><td>RESERVED &mdash; never wire peripherals here</td></tr>
+            </tbody></table>
+            <h2>Conflict summary: ESP32-P4</h2>
+            <table>
+                <thead><tr><th>GPIO</th><th>Conflicting uses</th><th>Severity</th><th>Resolution</th></tr></thead>
+                <tbody>
+                    <tr><td class="gpio">14&ndash;19</td><td>C6 SDIO &harr; any UART/peripheral</td><td><span class="badge badge-err">CRITICAL</span></td><td>Never use: the Wi-Fi co-processor owns them</td></tr>
+                    <tr><td class="gpio">7/8</td><td>Camera SCCB &harr; LCD/RTC/sensors</td><td><span class="badge badge-ok">LOW</span></td><td>One I2C bus by design; different addresses</td></tr>
+                    <tr><td class="gpio">39&ndash;44</td><td>SDMMC &harr; anything</td><td><span class="badge badge-warn">HIGH</span></td><td>SD owns all six: no free pin for other use</td></tr>
+                    <tr><td class="gpio">28&ndash;35, 49&ndash;52</td><td>RMII &harr; anything</td><td><span class="badge badge-warn">DESIGN</span></td><td>Ethernet pins are fixed by the PHY wiring</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="pck-p4-cnc" class="pck-content">
+            <h2>&#9881; PACK_P4_CNC: GcodeSender-P4</h2>
+            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SMTP, LCD.</p>
+            <p>The GRBL controller hangs on the <strong>native USB port in host mode</strong> (OTG adapter, CH340/CP2102).</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">USB</td><td>Host OTG</td><td>the only machine link; no UART transport in this pack</td></tr>
+                <tr><td class="gpio">39&ndash;44</td><td>SDMMC 4-bit</td><td>G-code files on the SD card</td></tr>
+            </tbody></table>
+            <div class="info">packs/pack_p4_cnc.h &middot; <code>esp32p4</code> env</div>
+        </div>
+
+        <div id="pck-p4-usb" class="pck-content">
+            <h2>&#129513; PACK_P4_USB_SERVER: Node32-HUB (USB/IP)</h2>
+            <p>Enables: USB_HOST, USBIP_SERVER, DUALFILE, SDCARD, recipients/alerts pages. Disables: GRBL, RS232, MODBUS, CAN, sensors, LCD.</p>
+            <p>The board exports the USB device plugged into the OTG port to a PC over the network (USB/IP).</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">USB</td><td>Host OTG</td><td>the exported device (CH340, storage, programmer&hellip;)</td></tr>
+                <tr><td class="gpio">39&ndash;44</td><td>SDMMC 4-bit</td><td><code>/dualfile</code> storage</td></tr>
+            </tbody></table>
+            <div class="info">packs/pack_p4_usb_server.h &middot; <code>esp32p4</code> env</div>
+        </div>
+
+        <div id="pck-p4-cam" class="pck-content">
+            <h2>&#128247; PACK_CAM_P4: Cam-P4</h2>
+            <p>Enables: CAMERA (MIPI CSI-2), ETHERNET (RMII + IP101GRI), WIFI (C6), SDCARD, MODBUS, USB_HOST (UVC source), NTP, OTA, FTP. Disables: RS232, CAN, GRBL, proximity, LCD.</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">27</td><td>Camera XCLK</td><td>MIPI CSI-2 lanes are internal; only the clock and SCCB are wired</td></tr>
+                <tr><td class="gpio">7/8</td><td>Camera SCCB SDA/SCL</td><td>shared I2C with LCD/RTC</td></tr>
+                <tr><td class="gpio">28&ndash;35, 49&ndash;52</td><td>Ethernet RMII</td><td>IP101GRI PHY, PHY address 1</td></tr>
+                <tr><td class="gpio">39&ndash;44</td><td>SDMMC 4-bit</td><td>recordings and photos</td></tr>
+                <tr><td class="gpio">USB</td><td>Host OTG</td><td>optional UVC webcam source</td></tr>
+            </tbody></table>
+            <div class="info">packs/pack_cam_p4.h &middot; <code>esp32p4cam</code> env</div>
+        </div>
     </div>
 
     <footer>
