@@ -48,8 +48,8 @@
 <div class="container">
     <header>
         <h1>Hardware Connections: Node32-Hub Firmware</h1>
-        <p>ESP32-S3: complete pinout, feature flags and conflict analysis. Last updated 2026-10-18</p>
-        <p style="margin-top:0;color:#888;font-size:12px">+ S3 CNC pack: <code>PACK_S3_CNC</code>: GRBL via UART default (FTDI on GPIO16/17), runtime USB Host OTG selector (session-only)</p>
+        <p>ESP32-S3: complete pinout, feature flags and conflict analysis. Last updated 2026-11-30</p>
+        <p style="margin-top:0;color:#888;font-size:12px">+ S3 CNC pack: <code>PACK_S3_CNC</code>: GcodeSender-S3, USB Host OTG only (the UART transport is compiled out)</p>
     </header>
 
     <div class="tab-bar">
@@ -66,7 +66,7 @@
             <button class="pck-btn" onclick="showPack('n16r8','none',this)">PACK_NONE</button>
             <button class="pck-btn" onclick="showPack('n16r8','rambox',this)">&#128038; RAMBOX</button>
             <button class="pck-btn" onclick="showPack('n16r8','cam',this)">&#128247; CAM</button>
-            <button class="pck-btn" onclick="showPack('n16r8','psram',this)">PSRAM</button>
+            <button class="pck-btn" onclick="showPack('n16r8','rs232',this)">&#128225; RS232</button>
             <button class="pck-btn" onclick="showPack('n16r8','env',this)">&#127758; ENVIRONMENT</button>
             <button class="pck-btn active" onclick="showPack('n16r8','radio',this)">&#127911; RADIO</button>
             <button class="pck-btn" onclick="showPack('n16r8','s3cnc',this)">&#9881; S3 CNC</button>
@@ -76,16 +76,16 @@
         <div id="pck-n16r8-none" class="pck-content">
             <h2>PACK_NONE: Manual configuration</h2>
             <p>All features configurable via <code>user_config.h</code>. Default: RS232, OLED, SDCARD enabled; everything else off.</p>
-            <div class="pck-content active">[general N16R8 content]</div>
+            <p>Pins follow the defaults below: RS232 on GPIO16/17, OLED on 21/48, microSD on 39/38/40.</p>
         </div>
 
         <!-- PACK_RAMBOX -->
         <div id="pck-n16r8-rambox" class="pck-content">
             <h2>&#128038; PACK_RAMBOX: Pigeon racing (Unikon terminal)</h2>
-            <p>Enables: RS232, UNIKON, SMTP, GOOGLE_EMAIL, OTA, OLED. Disables: MDNS, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, sensors, TELNET.</p>
+            <p>Enables: RS232 (+ charts), UNIKON, SMTP, GOOGLE_EMAIL, OTA, LCD_SCREEN, SDCARD, MDNS, NTP. Disables: ETHERNET, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, all sensors, TELNET.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">16/17</td><td>RS232 TX/RX (UART2)</td><td>Talks to the RAMBOX/Unikon clock through MAX3232 or SZFYD</td></tr>
-                <tr><td class="gpio">18</td><td>RTS (SZFYD)</td><td>For RAMBOX (DSR/DTR assert)</td></tr>
                 <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>Display SSD1306</td></tr>
             </tbody></table>
             <div class="info">Pack lock: ESP32-S3 N16R8 only. packs/pack_rambox.h</div>
@@ -94,28 +94,34 @@
         <!-- PACK_CAM -->
         <div id="pck-n16r8-cam" class="pck-content">
             <h2>&#128247; PACK_CAM: Camera monitoring</h2>
-            <p>Enables: CAMERA, SDCARD, OTA, SMTP. Disables: RS232, DB25, MODBUS, CAN, sensors, TELNET, SCHEDULER.</p>
+            <p>Enables: CAMERA, SDCARD, OTA, FTP_CLIENT, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SCHEDULER, SMTP and GOOGLE_EMAIL (no email in this pack).</p>
+            <p>Answers at <code>cam-m.local</code>.</p>
             <p>Fixed for <strong>TARGET_BOARD_S3_CAM</strong> (dedicated camera pins). See board_pins.h.</p>
         </div>
 
-        <!-- PACK_PSRAM -->
-        <div id="pck-n16r8-psram" class="pck-content">
-            <h2>PACK_PSRAM: Generic PSRAM-optimised</h2>
-            <p>Enables: RS232, SMTP, SCHEDULER, STRUCTURES_PAGE. Disables: sensors, CAN, MODBUS, TELNET, CAMERA.</p>
+        <!-- PACK_RS232 -->
+        <div id="pck-n16r8-rs232" class="pck-content">
+            <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, email, FTP)</h2>
+            <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, STRUCTURES_PAGE, UDA1334A, ASYNC_WEBSOCKET.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-rs232.local</code>. PSRAM is a storage layer, not a pack: this build keeps its configuration and logs in LittleFS on flash.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">16/17</td><td>RS232 TX/RX</td><td>UART2</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL</td><td>I2C0</td></tr>
+                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>through MAX3232 (R1OUT / T1IN) or an SZFYD module</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
             </tbody></table>
-            <div class="info">Any board with PSRAM. packs/pack_psram.h</div>
+            <div class="info">packs/pack_rs232.h</div>
         </div>
 
         <!-- PACK_ENVIRONMENT -->
         <div id="pck-n16r8-env" class="pck-content">
             <h2>&#127758; PACK_ENVIRONMENT: Environmental sensors</h2>
-            <p>Enables: AHT20/BMP280, MQ135, SMTP, SCHEDULER. Disables: RS232, DB25, MODBUS, CAN, TELNET, CAMERA.</p>
+            <p>Enables: AHT20/BMP280, MQ135, RS232 (+ charts), SMTP, SCHEDULER, SDCARD, LCD_SCREEN, NTP, MDNS. Disables: ETHERNET, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">5</td><td>MQ135 AOUT</td><td>ADC (voltage divider for 5&nbsp;V)</td></tr>
+                <tr><td class="gpio">5</td><td>MQ135 AOUT</td><td>ADC1_CH1 (voltage divider for 5&nbsp;V); shared with HX711 DATA, the sound sensor and MAX31865 CS, one at a time</td></tr>
                 <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (Wire1)</td></tr>
+                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>MAX3232 or SZFYD, same as the RS232 pack</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
+                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD (1-bit)</td></tr>
 
             </tbody></table>
             <div class="info">packs/pack_environment.h</div>
@@ -124,7 +130,8 @@
         <!-- PACK_RADIO (default active) -->
         <div id="pck-n16r8-radio" class="pck-content active">
             <h2>&#127911; PACK_RADIO: Harmonica-BOX (Internet radio &amp; MP3 player)</h2>
-            <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA. Disables: RS232, DB25, MODBUS, CAN, sensors, TELNET, CAMERA, SMTP.</p>
+            <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA, MDNS, NTP. Disables: ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
+            <p>Answers at <code>harmonica-box.local</code>; Wi-Fi only, this pack does not build the Ethernet stack.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">41</td><td>BCLK</td><td>UDA1334A module BCLK (I2S bit clock)</td></tr>
                 <tr><td class="gpio">42</td><td>WSEL</td><td>UDA1334A module WSEL (word select / LRCK)</td></tr>
@@ -158,27 +165,27 @@
             <div class="info">Pack lock: ESP32-S3 N16R8 only. packs/pack_radio.h</div>
         </div>
 
-        <!-- PACK_S3_CNC (UART default + USB Host OTG selector) -->
+        <!-- PACK_S3_CNC (USB Host OTG only) -->
         <div id="pck-n16r8-s3cnc" class="pck-content">
-            <h2>&#9881; PACK_S3_CNC: GcodeSender (UART default, USB Host OTG selector)</h2>
-            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET. Disables: RS232, DB25, MODBUS, CAN, sensors, TELNET, OLED.</p>
-            <p>GRBL transport selectable at runtime (session-only): default <strong>UART</strong> (Serial2 GPIO16/17 via FTDI/CH340 3.3V); the native USB port stays free for Serial Monitor; switch to <strong>USB Host OTG</strong> (GPIO19/20, CH340/CP2102 GRBL controller) in the GRBL page selector. USB Host always runs; choice is not persisted (reverts to UART on reboot).</p>
+            <h2>&#9881; PACK_S3_CNC: GcodeSender-S3 (USB Host OTG only)</h2>
+            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, STRUCTURES_PAGE, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, OLED, SMTP.</p>
+            <p>The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">16/17</td><td>GRBL UART TX/RX (default)</td><td>FT232RL or CH340G (3.3&nbsp;V!) wired to the GRBL controller</td></tr>
-                <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>OTG adapter → CH340/CP2102 of the GRBL controller (after the OTG selector)</td></tr>
-                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files</td></tr>
+                <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>the GRBL link: CH340/CP2102 controller on an OTG adapter</td></tr>
+                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files (PSRAM VFS fallback on a board without a slot)</td></tr>
+                <tr><td class="gpio">43/44</td><td>UART0 TXD/RXD</td><td>debug console, with a USB-UART adapter</td></tr>
             </tbody></table>
-            <div class="warn">&#9888; GPIO16/17: These are OPI PSRAM pins on N16R8; they work for GRBL UART in practice, but DO NOT connect MAX3232 (&plusmn;12V glitch on boot).</div>
-            <div class="info">With OTG transport, native USB port is taken by USB Host; debug via UART0 (GPIO43/44) with USB-UART adapter. packs/pack_s3_cnc_usb.h</div>
+            <div class="warn">&#9888; GPIO16/17 are OPI PSRAM pins on the N16R8 and this pack does not use them. Do not wire RS232 here: the RS232 pack is the one that drives those pins.</div>
+            <div class="info">The native USB port belongs to USB Host, so the serial monitor moves to UART0 (GPIO43/44). packs/pack_s3_cnc_usb.h</div>
         </div>
 
         <h2>Quick wiring reference: N16R8</h2>
         <pre class="diagram">RS232 option A: MAX3232 (original):
     GPIO17 (TX) -&gt; T1IN    GPIO16 (RX) &lt;- R1OUT
 
-RS232 option B: SZFYD module (RAMBOX/DTR-dependent):
-    GPIO17 (TX) -&gt; TxIN    GPIO16 (RX) &lt;- RxOUT    GPIO18 (RTS) -&gt; RTS TTL
-    DB9 jumper: pin7+pin6+pin1+pin8 &bull; Cable: straight 2-2, 3-3, 5-5
+RS232 option B: SZFYD module (3-wire crossed cable, no RTS):
+    GPIO17 (TX) -&gt; TxIN    GPIO16 (RX) &lt;- RxOUT
+    Cable: 3 wires crossed (2-3, 3-2, 5-5) &bull; jumper pin9-pin5 inside the clock-side DB9
 
 Ethernet W5500 (FSPI):
   MOSI=GPIO11  MISO=GPIO13  SCLK=GPIO12  CS=GPIO14  RST=GPIO4  INT=GPIO25
@@ -228,14 +235,14 @@ MQ-135 / HX711 / Sound / MAX31865 CS (pick ONE on GPIO5):
                 <tr><td class="gpio">14</td><td>W5500 CS</td><td>ETH_CS_PIN</td><td>OUT</td><td><span class="badge badge-ok">OK</span></td><td>Dedicated W5500 chip select.</td></tr>
                 <tr><td class="gpio">16</td><td>RS232 RX (UART2)</td><td>RS232_DEFAULT_RX_PIN</td><td>IN</td><td><span class="badge badge-ok">OK</span></td><td>Connect to MAX3232 R1OUT <em>or</em> SZFYD module RxOUT.</td></tr>
                 <tr><td class="gpio">17</td><td>RS232 TX (UART2)</td><td>RS232_DEFAULT_TX_PIN</td><td>OUT</td><td><span class="badge badge-ok">OK</span></td><td>Connect to MAX3232 T1IN <em>or</em> SZFYD module TxIN.</td></tr>
-                <tr><td class="gpio">18</td><td>RS232 RTS / MAX31865 CLK &#9888;</td><td>UNIKON_RTS_PIN / SENSOR_MAX31865_CLK_PIN</td><td>OUT</td><td><span class="badge badge-warn">SHARED</span></td><td>RTS for SZFYD module (RAMBOX DTR/DSR assert) <strong>or</strong> MAX31865 CLK: enable only one. Define <code>UNIKON_RTS_PIN 18</code> in user_config.h.</td></tr>
+                <tr><td class="gpio">18</td><td>MAX31865 CLK (VSPI)</td><td>SENSOR_MAX31865_CLK_PIN</td><td>OUT</td><td><span class="badge badge-off">OPTIONAL</span></td><td>Free unless MAX31865 is enabled. The firmware drives no RTS/CTS on any GPIO.</td></tr>
                 <tr><td class="gpio">19</td><td>USB D- / MAX31865 MISO default &#9888;</td><td>SENSOR_MAX31865_MISO_PIN (default)</td><td>&ndash;</td><td><span class="badge badge-err">DANGER</span></td><td>Native USB D-. Override SENSOR_MAX31865_MISO_PIN before enabling MAX31865.</td></tr>
                 <tr><td class="gpio">20</td><td>USB D+</td><td>&ndash;</td><td>&ndash;</td><td><span class="badge badge-warn">RESERVED</span></td><td>Native USB D+. Do not connect external hardware.</td></tr>
                 <tr><td class="gpio">21</td><td>OLED SDA (Wire / I2C0)</td><td>LCD_SDA</td><td>I/O</td><td><span class="badge badge-ok">OK</span></td><td>I2C0 addr 0x3C. 4.7k pull-up required.</td></tr>
                 <tr><td class="gpio">23</td><td>MAX31865 MOSI (VSPI)</td><td>SENSOR_MAX31865_MOSI_PIN</td><td>OUT</td><td><span class="badge badge-off">INACTIVE</span></td><td>Free when ENABLE_MAX31865=0.</td></tr>
                 <tr><td class="gpio">25</td><td>W5500 INT / UDA1334A LRCK</td><td>ETH_INT_PIN / UDA1334A_I2S_LRCK_PIN</td><td>IN/OUT</td><td><span class="badge badge-warn">SHARED</span></td><td>PACK_RADIO uses GPIO42 for LRCK (UDA1334A_I2S_LRCK_PIN=42), so W5500 INT on GPIO25 does not conflict.</td></tr>
-                <tr><td class="gpio">26</td><td>UDA1334A I2S BCLK</td><td>UDA1334A_I2S_BCLK_PIN</td><td>OUT</td><td><span class="badge badge-off">OPTIONAL</span></td><td>Audio DAC bit clock (N16R8 default).</td></tr>
-                <tr><td class="gpio">27</td><td>UDA1334A I2S DIN</td><td>UDA1334A_I2S_DOUT_PIN</td><td>OUT</td><td><span class="badge badge-off">OPTIONAL</span></td><td>ESP32 serial data out to DAC DIN (N16R8 default).</td></tr>
+                <tr><td class="gpio">26</td><td>UDA1334A I2S BCLK</td><td>UDA1334A_I2S_BCLK_PIN</td><td>OUT</td><td><span class="badge badge-off">OPTIONAL</span></td><td>Library default; PACK_RADIO overrides it to GPIO41.</td></tr>
+                <tr><td class="gpio">27</td><td>UDA1334A I2S DIN</td><td>UDA1334A_I2S_DOUT_PIN</td><td>OUT</td><td><span class="badge badge-off">OPTIONAL</span></td><td>Library default; PACK_RADIO overrides it to GPIO19.</td></tr>
                 <tr><td class="gpio">33&ndash;37</td><td>OPI PSRAM bus</td><td>&ndash;</td><td>&ndash;</td><td><span class="badge badge-err">RESERVED</span></td><td>Internally wired to PSRAM. Never connect external hardware here.</td></tr>
                 <tr><td class="gpio">38</td><td>SD CMD (SDMMC)</td><td>SDCARD_CMD_PIN</td><td>I/O</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit.</td></tr>
                 <tr><td class="gpio">39</td><td>SD CLK (SDMMC)</td><td>SDCARD_CLK_PIN</td><td>OUT</td><td><span class="badge badge-ok">OK</span></td><td>SDMMC 1-bit.</td></tr>
@@ -253,17 +260,16 @@ MQ-135 / HX711 / Sound / MAX31865 CS (pick ONE on GPIO5):
         </tbody></table>
         <div class="note">TX idle = &plusmn;5.5 V. Older equipment (e.g. RAMBOX) may not respond without DSR asserted.</div>
 
-        <h3>RS232: UART2, option B: SZFYD module with RTS (RAMBOX / DTR-dependent devices)</h3>
+        <h3>RS232: UART2, option B: SZFYD module (3-wire crossed cable)</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
             <tr><td>TX</td><td class="gpio">17</td><td>RS232_DEFAULT_TX_PIN &rarr; module TxIN.</td></tr>
             <tr><td>RX</td><td class="gpio">16</td><td>RS232_DEFAULT_RX_PIN &larr; module RxOUT.</td></tr>
-            <tr><td>RTS</td><td class="gpio">18</td><td>UNIKON_RTS_PIN &rarr; module RTS TTL. Define <code>UNIKON_RTS_PIN 18</code> in user_config.h.</td></tr>
             <tr><td>VCC</td><td>&ndash;</td><td>3.3 V</td></tr>
         </tbody></table>
         <div class="note">
-            <strong>DB9 connector (Node32 side), jumper together:</strong> pin 7 (RTS) + pin 6 (DSR) + pin 1 (DCD) + pin 8 (CTS).<br>
-            <strong>Cable to RAMBOX: straight (direct)</strong>: pin 2&rarr;2, pin 3&rarr;3, pin 5&rarr;5.<br>
-            GPIO18 driven HIGH by <code>unikonBegin()</code> &rarr; module RTS &rarr; DB9 pin 7 &rarr; RS232 negative voltage &rarr; RAMBOX sees DSR+DCD+CTS asserted &rarr; responds to poll frames.
+            <strong>No RTS, no handshake:</strong> the firmware drives no RTS/CTS on any GPIO (<code>unikon_protocol.cpp</code>: &ldquo;Pins 4, 6, 7, 8 must be left disconnected. No GPIO-driven RTS needed.&rdquo;).<br>
+            <strong>Cable: 3 wires, crossed</strong>: module DB9 pin 3 &rarr; clock pin 2, pin 2 &rarr; clock pin 3, pin 5 &rarr; pin 5 (GND).<br>
+            <strong>Inside the clock-side DB9 shell: jumper pin 9 to pin 5.</strong> Without it the Unikon clock never answers.
         </div>
 
         <h3>Ethernet: W5500 FSPI</h3>
@@ -353,27 +359,14 @@ MQ-135 / HX711 / Sound / MAX31865 CS (pick ONE on GPIO5):
             </tbody>
         </table>
 
-        <!-- PACK_S3_CNC (UART default + USB Host OTG selector) -->
-        <div id="pck-n16r8-s3cnc" class="pck-content">
-            <h2>&#9881; PACK_S3_CNC: GcodeSender (UART default, USB Host OTG selector)</h2>
-            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET. Disables: RS232, DB25, MODBUS, CAN, sensors, TELNET, OLED.</p>
-            <p>GRBL transport selectable at runtime (session-only): default <strong>UART</strong> (Serial2 GPIO16/17 via FTDI/CH340 3.3V); the native USB port stays free for Serial Monitor; switch to <strong>USB Host OTG</strong> (GPIO19/20, CH340/CP2102 GRBL controller) in the GRBL page selector. USB Host always runs; choice is not persisted (reverts to UART on reboot).</p>
-            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">16/17</td><td>GRBL UART TX/RX (default)</td><td>FT232RL or CH340G (3.3&nbsp;V!) wired to the GRBL controller</td></tr>
-                <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>OTG adapter → CH340/CP2102 of the GRBL controller (after the OTG selector)</td></tr>
-                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files</td></tr>
-            </tbody></table>
-            <div class="warn">&#9888; GPIO16/17: These are OPI PSRAM pins on N16R8; they work for GRBL UART in practice, but DO NOT connect MAX3232 (&plusmn;12V glitch on boot).</div>
-            <div class="info">With OTG transport, native USB port is taken by USB Host; debug via UART0 (GPIO43/44) with USB-UART adapter. packs/pack_s3_cnc_usb.h</div>
-        </div>
 
         <h2>Quick wiring reference: N16R8</h2>
           <pre class="diagram">RS232 option A: MAX3232 (original):
       GPIO17 (TX) -&gt; T1IN    GPIO16 (RX) &lt;- R1OUT
 
-RS232 option B: SZFYD module (RAMBOX/DTR-dependent):
-      GPIO17 (TX) -&gt; TxIN    GPIO16 (RX) &lt;- RxOUT    GPIO18 (RTS) -&gt; RTS TTL
-      DB9 jumper: pin7+pin6+pin1+pin8 &bull; Cable: straight 2-2, 3-3, 5-5
+RS232 option B: SZFYD module (3-wire crossed cable, no RTS):
+      GPIO17 (TX) -&gt; TxIN    GPIO16 (RX) &lt;- RxOUT
+      Cable: 3 wires crossed (2-3, 3-2, 5-5) &bull; jumper pin9-pin5 inside the clock-side DB9
 
 Ethernet W5500 (FSPI):
   MOSI=GPIO11  MISO=GPIO13  SCLK=GPIO12  CS=GPIO14  RST=GPIO4  INT=GPIO25
@@ -401,28 +394,30 @@ MAX31865 VSPI (override MISO and CS from defaults!):
     <!-- ================================================================ TAB 2 WAVESHARE -->
     <div id="tab-ws8di8do" class="tab-content">
         <h2>Waveshare ESP32-S3-POE-ETH-8DI-8DO: Build configuration</h2>
+        <p>What <code>PACK_WAVESHARE</code> (Node32-OEE) compiles today, on this board. The rows marked OFF are wired on the board and can be enabled in <code>user_config.h</code>; they are not part of this build.</p>
         <p>Activated by <code>TARGET_BOARD_8DI8DO_POE=1</code> in user_config.h. All GPIO overrides come from <code>board_pins.h</code>.</p>
         <div class="note"><strong>Required build option:</strong> <code>CDC_ON_BOOT=1</code> (Arduino IDE: Tools &rarr; USB CDC On Boot &rarr; Enabled). Without it, Serial output is silently discarded and GPIO43/44 cannot be used for RS232.</div>
-        <table>
-            <thead><tr><th>Feature flag</th><th>Value (board defaults)</th><th>Notes</th></tr></thead>
-            <tbody>
-                <tr><td>ENABLE_ETHERNET</td><td><span class="badge badge-ok">1 ON</span></td><td>W5500 MOSI=GPIO13 MISO=GPIO14 SCLK=GPIO15 CS=GPIO16 RST=GPIO39 INT=GPIO12</td></tr>
-                <tr><td>ENABLE_RS232</td><td><span class="badge badge-ok">1 ON</span></td><td>UART2: TX=GPIO43 / RX=GPIO44 (expansion header TXD/RXD). Requires CDC_ON_BOOT=1.</td></tr>
-                <tr><td>ENABLE_MODBUS / _RTU / _TCP</td><td><span class="badge badge-ok">1 ON</span></td><td>RTU: UART1 RS485 TX=GPIO17 / RX=GPIO18: no SD conflict on this board.</td></tr>
-                <tr><td>ENABLE_LCD_SCREEN</td><td><span class="badge badge-ok">1 ON</span></td><td>External OLED on I2C header: SDA=GPIO42 / SCL=GPIO41</td></tr>
-                <tr><td>ENABLE_PROXIMITY</td><td><span class="badge badge-ok">1 ON</span></td><td>8 DI channels GPIO4&ndash;11 (optocoupler isolated)</td></tr>
-                <tr><td>ENABLE_SDCARD</td><td><span class="badge badge-ok">1 ON</span></td><td>SDMMC 1-bit: CLK=GPIO48 CMD=GPIO47 D0=GPIO45: no Modbus conflict</td></tr>
-                <tr><td>ENABLE_CAN</td><td><span class="badge badge-ok">1 ON</span></td><td>TWAI: TX=GPIO1 / RX=GPIO3 (fixed in board_pins.h)</td></tr>
-                <tr><td>BOARD_HAS_TCA9554_DO</td><td><span class="badge badge-ok">1</span></td><td>I2C DO expander TCA9554 @ 0x20 controls DO1&ndash;DO8 relay outputs</td></tr>
-                <tr><td>BOARD_HAS_DS3231</td><td><span class="badge badge-ok">1</span></td><td>RTC DS3231 @ 0x68 on shared I2C bus (GPIO42/41)</td></tr>
-                <tr><td>ENABLE_AHT20_BMP280</td><td><span class="badge badge-off">0 OFF (opt)</span></td><td>I2C GPIO42/41 (shared bus): safe to enable; no address conflicts</td></tr>
-                <tr><td>ENABLE_MQ135</td><td><span class="badge badge-off">0 OFF (opt)</span></td><td>ADC GPIO2: mutually exclusive with ENABLE_SOUND_SENSOR</td></tr>
-                <tr><td>ENABLE_HX711</td><td><span class="badge badge-off">0 OFF (opt)</span></td><td>DATA=GPIO19(USB D-) CLK=GPIO20(USB D+): mutually exclusive with MAX31865; disables USB</td></tr>
-                <tr><td>ENABLE_INA226</td><td><span class="badge badge-off">0 OFF (opt)</span></td><td>I2C 0x40 on GPIO42/41 (shared bus): coexists with TCA9554/DS3231/OLED/AHT20</td></tr>
-                <tr><td>ENABLE_SOUND_SENSOR</td><td><span class="badge badge-off">0 OFF (opt)</span></td><td>ADC GPIO2: mutually exclusive with ENABLE_MQ135</td></tr>
-                <tr><td>ENABLE_MAX31865</td><td><span class="badge badge-off">0 OFF (opt)</span></td><td>SPI CS=GPIO20(USB D+) MOSI/MISO/CLK shared with W5500: mutually exclusive with HX711</td></tr>
-            </tbody>
-        </table>
+        <table><thead><tr><th>Feature flag</th><th>PACK_WAVESHARE</th><th>Notes</th></tr></thead><tbody>
+            <tr><td><code>ENABLE_WIFI</code></td><td><span class="badge badge-ok">1 ON</span></td><td>Wi-Fi comes up next to the wired interface</td></tr>
+            <tr><td><code>ENABLE_ETHERNET</code></td><td><span class="badge badge-ok">1 ON</span></td><td>W5500 MOSI=GPIO13 MISO=GPIO14 SCLK=GPIO15 CS=GPIO16 RST=GPIO39 INT=GPIO12</td></tr>
+            <tr><td><code>ENABLE_SMTP</code></td><td><span class="badge badge-ok">1 ON</span></td><td>shift and inactivity reports by email</td></tr>
+            <tr><td><code>ENABLE_SDCARD</code></td><td><span class="badge badge-ok">1 ON</span></td><td>SDMMC 1-bit: CLK=GPIO48 CMD=GPIO47 D0=GPIO45, DAT3=GPIO21 held high</td></tr>
+            <tr><td><code>ENABLE_PROXIMITY</code></td><td><span class="badge badge-ok">1 ON</span></td><td>8 DI channels on GPIO4&ndash;11, optocoupler isolated</td></tr>
+            <tr><td><code>ENABLE_FTP_CLIENT</code></td><td><span class="badge badge-ok">1 ON</span></td><td>CSV pull and push over the network</td></tr>
+            <tr><td><code>ENABLE_SCHEDULER</code></td><td><span class="badge badge-ok">1 ON</span></td><td>daily reboot and scheduled reports</td></tr>
+            <tr><td><code>ENABLE_RS232</code></td><td><span class="badge badge-off">0 OFF</span></td><td>the header TXD/RXD on GPIO43/44 is wired; a pack that enables RS232 uses it (CDC_ON_BOOT=1)</td></tr>
+            <tr><td><code>ENABLE_MODBUS / _RTU / _TCP</code></td><td><span class="badge badge-off">0 OFF</span></td><td>RS485 on GPIO17/18 is wired and free; not enabled in this pack</td></tr>
+            <tr><td><code>ENABLE_CAN</code></td><td><span class="badge badge-off">0 OFF</span></td><td>TWAI on GPIO1 (TX) / GPIO3 (RX) is wired; not enabled in this pack</td></tr>
+            <tr><td><code>ENABLE_LCD_SCREEN</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C header on GPIO42/41 can take an SSD1306 or the 2.42in panel</td></tr>
+            <tr><td><code>ENABLE_AHT20_BMP280</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C GPIO42/41, safe to enable: no address conflicts</td></tr>
+            <tr><td><code>ENABLE_MQ135</code></td><td><span class="badge badge-off">0 OFF</span></td><td>ADC GPIO2, mutually exclusive with ENABLE_SOUND_SENSOR</td></tr>
+            <tr><td><code>ENABLE_SOUND_SENSOR</code></td><td><span class="badge badge-off">0 OFF</span></td><td>ADC GPIO2, mutually exclusive with ENABLE_MQ135</td></tr>
+            <tr><td><code>ENABLE_HX711</code></td><td><span class="badge badge-off">0 OFF</span></td><td>DATA=GPIO19 (USB D-) CLK=GPIO20 (USB D+); disables USB</td></tr>
+            <tr><td><code>ENABLE_INA226</code></td><td><span class="badge badge-off">0 OFF</span></td><td>I2C 0x40 on GPIO42/41, coexists with TCA9554/DS3231</td></tr>
+            <tr><td><code>ENABLE_MAX31865</code></td><td><span class="badge badge-off">0 OFF</span></td><td>CS=GPIO20 (USB D+), SPI shared with W5500; mutually exclusive with HX711</td></tr>
+            <tr><td><code>BOARD_HAS_TCA9554_DO</code></td><td><span class="badge badge-ok">1</span></td><td>I2C expander at 0x20 drives DO1&ndash;DO8 relays</td></tr>
+            <tr><td><code>BOARD_HAS_DS3231</code></td><td><span class="badge badge-ok">1</span></td><td>RTC at 0x68 on the shared I2C bus (GPIO42/41)</td></tr>
+        </tbody></table>
 
         <h2>Complete GPIO table: Waveshare 8DI8DO POE</h2>
         <table>
@@ -485,17 +480,16 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         </tbody></table>
         <div class="note">Generates &plusmn;5.5 V RS232. Older equipment (e.g. RAMBOX) may not respond without DSR asserted.</div>
 
-        <h3>RS232: UART2, option B: SZFYD module with RTS (RAMBOX / DTR-dependent devices)</h3>
+        <h3>RS232: UART2, option B: SZFYD module (3-wire crossed cable)</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
             <tr><td>TX</td><td class="gpio">43</td><td>RS232_DEFAULT_TX_PIN &rarr; module TxIN.</td></tr>
             <tr><td>RX</td><td class="gpio">44</td><td>RS232_DEFAULT_RX_PIN &larr; module RxOUT.</td></tr>
-            <tr><td>RTS</td><td class="gpio">1 &#9888;</td><td>UNIKON_RTS_PIN &rarr; module RTS TTL. GPIO17/18 are Modbus: use GPIO1 (free when ENABLE_CAN=0) or any unused GPIO. Define <code>UNIKON_RTS_PIN 1</code> in user_config.h.</td></tr>
             <tr><td>VCC</td><td>&ndash;</td><td>3.3 V</td></tr>
         </tbody></table>
         <div class="note">
-            <strong>DB9 connector, jumper together:</strong> pin 7 (RTS) + pin 6 (DSR) + pin 1 (DCD) + pin 8 (CTS).<br>
-            <strong>Cable to RAMBOX: straight</strong>: pin 2&rarr;2, pin 3&rarr;3, pin 5&rarr;5.<br>
-            Chosen GPIO driven HIGH by <code>unikonBegin()</code> &rarr; module RTS &rarr; DB9 pin 7 &rarr; RS232 negative &rarr; RAMBOX sees DSR+DCD+CTS asserted.
+            <strong>No RTS, no handshake:</strong> no GPIO drives RTS/CTS in this firmware.<br>
+            <strong>Cable: 3 wires, crossed</strong>: module DB9 pin 3 &rarr; clock pin 2, pin 2 &rarr; clock pin 3, pin 5 &rarr; pin 5 (GND).<br>
+            <strong>Inside the clock-side DB9 shell: jumper pin 9 to pin 5.</strong>
         </div>
 
         <h3>Modbus RTU RS485: UART1 (dedicated, no SD conflict)</h3>
@@ -544,10 +538,9 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <pre class="diagram">RS232 option A: MAX3232 (CDC_ON_BOOT=1 required):
   GPIO43 (TX) -&gt; TXD screw -&gt; T1IN    GPIO44 (RX) &lt;- RXD screw &lt;- R1OUT
 
-RS232 option B: SZFYD module (RAMBOX/DTR-dependent):
-  GPIO43 (TX) -&gt; TxIN    GPIO44 (RX) &lt;- RxOUT    GPIOx (RTS) -&gt; RTS TTL
-  GPIO17/18 = Modbus; use GPIO1 (ENABLE_CAN=0) or any free GPIO for RTS
-  DB9 jumper: pin7+pin6+pin1+pin8 &bull; Cable: straight 2-2, 3-3, 5-5
+RS232 option B: SZFYD module (3-wire crossed cable, no RTS):
+  GPIO43 (TX) -&gt; TxIN    GPIO44 (RX) &lt;- RxOUT
+  Cable: 3 wires crossed (2-3, 3-2, 5-5) &bull; jumper pin9-pin5 inside the clock-side DB9
 
 Ethernet W5500 (onboard SPI):
   MOSI=GPIO13  MISO=GPIO14  SCLK=GPIO15  CS=GPIO16  RST=GPIO39  INT=GPIO12
@@ -795,7 +788,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
     <!-- ================================================================ TAB S3 CNC -->
     <div id="tab-s3cnc" class="tab-content">
         <h2>S3 CNC / GcodeSender — USB Host OTG only</h2>
-        <p>Single pack <code>PACK_S3_CNC</code>. Enables GRBL + SDCARD + WebSocket + USB_HOST (lazy). Disables RS232, OLED, SMTP. GRBL is USB Host OTG only (native USB D-/D+).</p>
+        <p>Single pack <code>PACK_S3_CNC</code>. Enables GRBL + SDCARD + WebSocket + USB_HOST + STRUCTURES_PAGE. Disables RS232, OLED, SMTP. GRBL is USB Host OTG only (native USB D-/D+): the UART transport is compiled out.</p>
 
         <h3>Wiring — USB Host OTG</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
@@ -808,16 +801,16 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
         <h3>Feature flags</h3>
         <table><thead><tr><th>Flag</th><th>Value</th><th>Notes</th></tr></thead><tbody>
             <tr><td><code>ENABLE_GRBL</code></td><td><span class="badge badge-ok">1</span></td><td>G-code sender</td></tr>
-            <tr><td><code>ENABLE_USB_HOST</code></td><td><span class="badge badge-ok">1</span></td><td>Lazy start via web toggle; host off at boot, ON after page auto-start</td></tr>
+            <tr><td><code>ENABLE_USB_HOST</code></td><td><span class="badge badge-ok">1</span></td><td>Host starts in <code>setup()</code> and stays on; the ON/OFF toggle is hidden on S3 (runtime begin was unstable)</td></tr>
             <tr><td><code>ENABLE_RS232</code></td><td><span class="badge badge-off">0</span></td><td>Disabled (UART code compiled out)</td></tr>
             <tr><td><code>ENABLE_SDCARD</code></td><td><span class="badge badge-ok">1</span></td><td>SD slot (N16R8 absent → PSRAM VFS fallback)</td></tr>
             <tr><td><code>ENABLE_ASYNC_WEBSOCKET</code></td><td><span class="badge badge-ok">1</span></td><td>Real-time GRBL status push</td></tr>
         </tbody></table>
-        <div class="info">packs/pack_s3_cnc_usb.h · grbl_sender_transport.cpp #if 0 Serial2 · host lazy start, session-only</div>
+        <div class="info">packs/pack_s3_cnc_usb.h · grbl_sender_transport.cpp #if 0 Serial2 · host starts at boot</div>
     </div>
 
     <footer>
-        <p><strong>Firmware:</strong> Node32-Hub &bull; <strong>Updated:</strong> 2026-10-18 &bull; <strong>Sources:</strong> board_pins.h, eth_w5500.h, screen.h, modbus_core.h, sensor_*.h, sdcard.h, littlefs_manager.h, sniffer.h, packs/pack_*.h, audio_dac_uda1334a.h</p>
+        <p><strong>Firmware:</strong> Node32-Hub &bull; <strong>Updated:</strong> 2026-11-30 &bull; <strong>Sources:</strong> board_pins.h, eth_w5500.h, screen.h, modbus_core.h, sensor_*.h, sdcard.h, littlefs_manager.h, sniffer.h, packs/pack_*.h, audio_dac_uda1334a.h</p>
     </footer>
 </div>
 <script>

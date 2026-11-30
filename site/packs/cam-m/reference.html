@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cam-M — every setting — Node32-HUB</title>
+<title>Cam-M · every setting · Node32-HUB</title>
 <meta name="description" content="Every Cam-M setting: resolution, quality, frame rate, picture controls, recording, motion detection and boot modes.">
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../../assets/print.css" media="print">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Cam-M — every setting">
+<meta property="og:title" content="Cam-M · every setting">
 <meta property="og:description" content="Every Cam-M setting: resolution, quality, frame rate, picture controls, recording, motion detection and boot modes.">
 <meta property="og:url" content="https://nasp2000.github.io/Node32-HUB/packs/cam-m/reference.html">
 <meta property="og:image" content="https://nasp2000.github.io/Node32-HUB/assets/og.png">
@@ -59,7 +59,6 @@
         <tr><td data-label="Item">OV2640 camera module</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested; OV3660 and OV5640 use the same 24-pin ribbon</td></tr>
         <tr><td data-label="Item">microSD card, 8 GB or more</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">plugs into the board's slot; class 10 or better</td></tr>
         <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">flashing and power; a charge-only cable will not work</td></tr>
-        <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display on SDA 21 / SCL 48</td></tr>
       </table>
 
             <h3>Pinout, already wired on the board</h3>
@@ -69,7 +68,6 @@
         <tr><td data-label="Signal">microSD clock</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">SDMMC 1-bit, board slot</td></tr>
         <tr><td data-label="Signal">microSD command / data</td><td data-label="GPIO"><code>38 / 40</code></td><td data-label="Connector or note">CMD / D0</td></tr>
         <tr><td data-label="Signal">Status LED</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">on-board WS2812, not a PWM lamp output</td></tr>
-        <tr><td data-label="Signal">OLED SDA / SCL</td><td data-label="GPIO"><code>21 / 48</code></td><td data-label="Connector or note">optional, the only thing you may wire</td></tr>
       </table>
 
       <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Camera and card pins are fixed on the board and listed in <code>board_pins.h</code> (TARGET_BOARD_S3_CAM). Every board, tab by tab: <a href="../../pinout.html">PINOUT.html</a>.</p>
@@ -78,7 +76,6 @@
       <ol class="steps">
         <li>If the camera is not already fitted, seat the ribbon in the board connector with the contacts facing the PCB and close the latch.</li>
         <li>Insert the microSD card in the board's slot.</li>
-        <li>Connect the OLED to 3V3, GND, SDA 21 and SCL 48, only if you are using one.</li>
         <li>Power over USB and flash; the board raises <code>NODE32-HUB</code> and you configure it at <code>192.168.4.1</code>.</li>
         <li>Open the camera page and confirm the live view before setting motion or recording.</li>
       </ol>

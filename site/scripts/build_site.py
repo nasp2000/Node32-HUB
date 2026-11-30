@@ -119,7 +119,7 @@ RELEASES_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Releases — Node32-HUB</title>
+<title>Releases · Node32-HUB</title>
 <meta name="description" content="Every Node32-HUB pack and its current firmware release: version, date, size and download.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
@@ -339,7 +339,7 @@ CHANGES_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{product} — what changed — Node32-HUB</title>
+<title>{product} · what changed · Node32-HUB</title>
 <meta name="description" content="Release history of {product}: what changed in each version.">
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/site.css">
