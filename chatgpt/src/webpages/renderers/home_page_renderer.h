@@ -170,7 +170,8 @@ inline void streamHomePageToPrint(Print& out,
                     (ENABLE_SOUND_SENSOR==1) || (ENABLE_MAX31865==1) ||
                     (ENABLE_UDA1334A==1) || (ENABLE_CAMERA==1) ||
                     (ENABLE_STRUCTURES_PAGE==1) || (ENABLE_RS232==1) || (ENABLE_SNIFFER==1) ||
-                    (ENABLE_USBIP_SERVER==1) || (ENABLE_GRBL==1) || (ENABLE_TDK_LAMBDA==1);
+                    (ENABLE_USBIP_SERVER==1) || (ENABLE_GRBL==1) || (ENABLE_TDK_LAMBDA==1) ||
+                    (ENABLE_IPG_LASER==1);
                 if (kHasAnyModule) {
                 out.print(F("<div class='home-section'><h2 style='margin:0 0 12px 0;font-size:18px;color:#60a5fa' data-i18n='homeModulesTitle'>&#128300; Modules</h2>"));
                 out.print(F("<style>.home-section .mod-row{display:flex;gap:8px;align-items:stretch;max-width:420px;margin:6px auto;flex-wrap:wrap}.home-section .mod-row .btn{width:auto!important;max-width:none!important;margin:0!important;flex:1 1 190px}.home-section .mod-row .mod-act{margin:0;flex:0 0 auto;display:flex}.home-section .mod-row .mod-act .btn{min-width:96px;flex:0 0 auto}.home-section .mod-on{align-self:center;color:#4ade80;font-weight:700;font-size:13px;padding:0 8px}.home-section .mod-off{align-self:center;color:#94a3b8;font-weight:700;font-size:13px;padding:0 8px}</style>"));
