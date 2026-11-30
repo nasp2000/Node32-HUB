@@ -121,3 +121,52 @@ TEST_CASE("CAM-94: degenerate clips keep the configured rate") {
     // Clamped to the device domain (MJPEG <=12, H.264 <=30).
     CHECK(cameraAviDeclaredFps(600, 10, 12) == 30);
 }
+
+TEST_CASE("P6/CAM-80: photo stamp keeps the compact base and adds ms + seq") {
+    useUTC();
+    char out[40];
+    cameraPhotoBaseName(T_SYNCED, 0, 0, out);
+    CHECK(std::string(out) == "20260109_230640_000_0");
+    cameraPhotoBaseName(T_SYNCED, 7, 7, out);
+    CHECK(std::string(out) == "20260109_230640_007_7");
+    cameraPhotoBaseName(T_SYNCED, 1234, 12, out);   // 1234 % 1000 = 234
+    CHECK(std::string(out) == "20260109_230640_234_12");
+    cameraPhotoBaseName(T_SYNCED, 999, 99, out);
+    CHECK(std::string(out) == "20260109_230640_999_99");
+    cameraPhotoBaseName(T_SYNCED2, 1000, 1, out);   // uptime wrap -> 000
+    CHECK(std::string(out) == "20231114_221320_000_1");
+    cameraPhotoBaseName(T_SYNCED, 42, 0, nullptr);  // no crash
+}
+
+TEST_CASE("P6: same-ms seq separates bursts; recordings keep their own name") {
+    uint32_t lastMs = 0;
+    uint16_t seq = 0;
+    CHECK(cameraPhotoSeq(1234, &lastMs, &seq) == 0);  // first ms
+    CHECK(cameraPhotoSeq(1234, &lastMs, &seq) == 1);  // burst in the same ms
+    CHECK(cameraPhotoSeq(1234, &lastMs, &seq) == 2);
+    CHECK(cameraPhotoSeq(1235, &lastMs, &seq) == 0);  // new ms resets
+    seq = 99;
+    CHECK(cameraPhotoSeq(1235, &lastMs, &seq) == 99); // previous 99 cap kept
+    CHECK(cameraPhotoSeq(1234, nullptr, &seq) == 0);
+    CHECK(cameraPhotoSeq(1234, &lastMs, nullptr) == 0);
+
+    useUTC();
+    char rec[40], photo[40];
+    cameraRecordBaseName(T_SYNCED, 0, rec);
+    CHECK(std::string(rec) == "2026-01-09_230640");  // dashed, no ms
+    cameraPhotoBaseName(T_SYNCED, 0, 0, photo);
+    CHECK(std::string(photo) == "20260109_230640_000_0");
+}
+
+TEST_CASE("P6: the photo POST uses the pure name helper (no local timestamp)") {
+    FILE* f = fopen("../../chatgpt/src/webpages/handlers_unified/camera_handler.cpp", "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read camera_handler.cpp");
+    std::string src;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) src.append(buf, n);
+    fclose(f);
+    CHECK(src.find("cameraPhotoBaseName(time(nullptr), ms, cameraPhotoSeq(ms, &lastMs, &seq), buf)") != std::string::npos);
+    CHECK(src.find("String path = folder + \"/\" + ts + \".jpg\"") != std::string::npos);
+    CHECK(src.find("snprintf(buf, sizeof(buf), \"%s_%03lu_%u\"") == std::string::npos);
+}

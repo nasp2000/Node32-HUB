@@ -702,6 +702,9 @@ function run() {
   test('fmtPhotoInfo: shows server filename', function() {
     is(fmtPhotoInfo({ success: true, filename: '/CAM/PHOTOS/20260101_120000.jpg' }), 'Saved: /CAM/PHOTOS/20260101_120000.jpg');
   });
+  test('fmtPhotoInfo: shows the ms/seq photo name verbatim (CAM-80)', function() {
+    is(fmtPhotoInfo({ success: true, filename: '/CAM/PHOTOS/20261130_030657_344_0.jpg' }), 'Saved: /CAM/PHOTOS/20261130_030657_344_0.jpg');
+  });
   test('fmtPhotoInfo: falls back when filename missing', function() {
     is(fmtPhotoInfo({ success: true }), 'Saved: photo.jpg');
   });

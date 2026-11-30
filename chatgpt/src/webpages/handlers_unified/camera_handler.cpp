@@ -7,6 +7,7 @@ void storNoteSdWrite(uint64_t bytes);
 #include <time.h>
 #include "../../camera_manager.h"
 #include "../../camera_config.h"
+#include "../../camera_record_naming.h"  // P6: photo name with ms (pure helper)
 #include "../../camera_resolution.h"
 #include "../../camera_record.h"
 #include "../../camera_motion.h"
@@ -23,25 +24,16 @@ void storNoteSdWrite(uint64_t bytes);
 #include "feature_flags.h"
 
 // Helpers
-static String camTimestamp() {
-    time_t now = time(nullptr);
-    struct tm ti; localtime_r(&now, &ti);
-    char buf[32]; sprintf(buf, "%04d%02d%02d_%02d%02d%02d", ti.tm_year+1900, ti.tm_mon+1, ti.tm_mday, ti.tm_hour, ti.tm_min, ti.tm_sec);
-    return String(buf);
-}
-
-// Photo filename (CAM-80): the second-level base is enough for recordings but
-// three snapshot POSTs inside the same second all mapped to ONE .jpg and
-// overwrote each other. Append millis + a same-millisecond counter, so a burst
-// or a double-tap never collides. Recordings keep camTimestamp() unchanged.
+// Photo filename (P6/CAM-80): compact date/time base + uptime ms + a
+// same-millisecond counter, so a burst or a double-tap never collides. The
+// format and the counter rule now live in camera_record_naming.h (pure,
+// native-tested); recordings keep their own dashed base there.
 static String camPhotoTimestamp() {
     static uint32_t lastMs = 0;
     static uint16_t seq = 0;
-    uint32_t ms = millis();
-    if (ms == lastMs) { if (seq < 99) seq++; } else { lastMs = ms; seq = 0; }
+    const uint32_t ms = millis();
     char buf[40];
-    snprintf(buf, sizeof(buf), "%s_%03lu_%u", camTimestamp().c_str(),
-             (unsigned long)(ms % 1000UL), (unsigned)seq);
+    cameraPhotoBaseName(time(nullptr), ms, cameraPhotoSeq(ms, &lastMs, &seq), buf);
     return String(buf);
 }
 

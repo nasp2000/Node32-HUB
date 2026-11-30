@@ -101,6 +101,41 @@ static inline void cameraRecordBaseName(time_t now, uint32_t bootSec, char out[4
     snprintf(out, 40, "%s_%s", day, tim);
 }
 
+// --- Photo name (P6 / CAM-80) ------------------------------------------------
+// A photo POST used to derive its name from camTimestamp() (1 s resolution),
+// so three clicks in the same second all mapped to ONE .jpg and the last one
+// silently overwrote the others. The suffix keeps the original compact base
+// and adds <uptime ms modulo 1000>_<seq>, so bursts and double-taps get unique
+// files. Recordings are unaffected — they keep cameraRecordBaseName() above.
+//
+// cameraPhotoSeq() updates the same-millisecond counter (0 on a new ms, +1 on
+// repeats, capped at 99 — the exact previous behaviour). Null-safe.
+static inline uint16_t cameraPhotoSeq(uint32_t uptimeMs, uint32_t* lastMs,
+                                      uint16_t* seq) {
+    if (!lastMs || !seq) return 0;
+    if (uptimeMs == *lastMs) {
+        if (*seq < 99) ++(*seq);
+    } else {
+        *lastMs = uptimeMs;
+        *seq = 0;
+    }
+    return *seq;
+}
+
+// Exact photo stamp: "YYYYMMDD_HHMMSS_<ms3>_<seq>". out must be >= 40 bytes.
+// The ms comes from uptime (millis()), not from the wall clock: it only needs
+// to separate photos taken close together, and it keeps working before NTP.
+static inline void cameraPhotoBaseName(time_t now, uint32_t uptimeMs,
+                                       uint16_t seq, char out[40]) {
+    if (!out) return;
+    struct tm ti;
+    localtime_r(&now, &ti);
+    char base[24];
+    strftime(base, sizeof(base), "%Y%m%d_%H%M%S", &ti);  // compact base, as before
+    snprintf(out, 40, "%s_%03lu_%u", base,
+             (unsigned long)(uptimeMs % 1000UL), (unsigned)seq);
+}
+
 // --- Resolution label -------------------------------------------------------
 // Filename label from the LIVE geometry. The legacy framesize enum is
 // meaningless on P4 (a 720p session still carries framesize=6), so an
