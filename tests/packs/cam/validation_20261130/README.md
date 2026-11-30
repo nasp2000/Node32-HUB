@@ -14,7 +14,7 @@ Build validado: `v1.120 - Nov 30 2026 11:04:08 WET` (artefacto CI do commit
 | Item | O que prometia | Medido no tip (OTA) | Estado |
 |---|---|---|---|
 | P1 XCLK | 10/16/20 configurável, default 10 | `xclk=20` → stop/start → `xclkActive=20`; volta a 10 → 10 | **passa** |
-| P2 framebuffers | 4 em ≤SVGA, 3 em XGA+ (>5 MB) | init a 800×600 → `fbCount=4`; init a 1024×768 → `fbCount=3` (só muda no init, ver nota) | **passa** |
+| P2 framebuffers | 4 em ≤SVGA, 3 em XGA+ (>5 MB) | **depois do CAM-109** o count segue o modo do init (UXGA na .9) → `fbCount=3` a qualquer resolução; antes do CAM-109 era 4 a 800×600 e 3 a 1024×768 | **passa** (count = init) |
 | P3 captura em tarefa | cadência própria, jitter medido | `capIntervalN=32`, `capIntervalMs≈200`, `capJitterMs≈90`, `capIntervalP95Ms≈400` | **passa** |
 | P4 refcount | sem cópia, último release devolve | `fbHeld` 0 em idle, 3–4 com viewer, `fbNullCount` sem crescer | **passa** (limite = `fbCount`) |
 | P5a filler | p95 do status durante stream | **inconclusivo nesta board**: p50 300 / p95 416 ms com viewer rápido, mas 17/39 ms com o viewer limitado a 2 kB/s — o link é o tecto (ver §3.1) | **não mensurável aqui** |
@@ -68,16 +68,34 @@ ganho medido.
   link ≥ 1 MB/s (ou com o power-save desligado, decisão do dono). P5b (tarefa de
   stream dedicada) também não se justifica com base neste número.
 
-**CAM-109 — subir a resolução em runtime acima da do init deixa a captura sem
-frames.** Reprodução: com a câmara a 800×600, `POST framesize=15` (UXGA) e gravar
-→ **0 frames em 12 s**, `fbNullCount` a subir 1 a cada ~3 s, AVI de 224 B. Com
-`stop`/`start` **na mesma resolução** a gravação passa a 36 frames em 9 s
-(`sdWriteMs` 243–252 ms/frame, `memcpyUs` 2,6–3,9 ms). Causa: os buffers DMA do
-driver são dimensionados no `esp_camera_init`; um frame maior do que o init não
-cabe. O build de referência evita isto inicializando no **maior** framesize e
-baixando depois. Recomendação registada no `PAGES/BACKLOG.md` (CAM-109): ou
-inicializar no máximo (com o orçamento de PSRAM do P2), ou reinicializar quando a
-resolução sobe. **Não corrigido neste item** (mudança de arquitectura do init).
+**CAM-109 — subir a resolução em runtime acima da do init deixava a captura sem
+frames — CORRIGIDO em `1632e02f` e provado na .9.** Reprodução original: com a
+câmara a 800×600, `POST framesize=15` (UXGA) e gravar → **0 frames em 12 s**,
+`fbNullCount` a subir 1 a cada ~3 s, AVI de 224 B. Causa: os buffers DMA do driver
+são dimensionados no `esp_camera_init`; um frame maior do que o init não cabe.
+
+Correcção: a câmara abre no **maior modo que a placa aguenta** (`cameraInitMode`:
+≥3 MB PSRAM → máximo do sensor; <3 MB → VGA; sem PSRAM → o pedido) e muda para o
+modo configurado depois do init — o modelo do build de referência. O log diz qual
+foi: `[CAM] DMA buffers opened at fs=15 (requested 11)`.
+
+Prova na .9 (build `v1.120 - Nov 30 2026 12:40:27 WET`, init a 800×600, subida
+para UXGA **sem restart**):
+
+| medição | antes da correcção | depois |
+|---|---|---|
+| frames em 9 s | 0 | **35** |
+| `fbNullCount` | +1 a cada ~3 s | **0 → 0** |
+| AVI | 224 B (só cabeçalho) | 10 s com 35 frames |
+| `sdWriteMs` / `memcpyUs` | — | 252–257 ms / ~7,9 ms, `busyPct` 100 |
+
+Também validado: foto a UXGA depois da subida (163 889 B), volta a 800×600 sem
+restart (foto 56 454 B, stream 216 984 B em 6 s), sem crash.
+
+Consequência documentada: `fbCount` segue o modo do **init** (3 em XGA+), por isso
+a .9 reporta `fbCount=3` mesmo a 800×600, e o PSRAM livre no boot desce ~770 KB.
+A alternativa (deinit/init a cada subida) bloquearia a tarefa HTTP durante
+segundos e derrubaria o stream.
 
 **Nota P2:** `fbCount` é o do **init**; mudar de resolução a quente não o
 recalcula (os buffers já existem). Para ler o valor de um modo é preciso
