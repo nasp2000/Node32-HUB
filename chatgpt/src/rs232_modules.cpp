@@ -7,6 +7,8 @@
 #include "commands.h"          // setRS232BaudrateByIndex
 #include "log.h"               // INFO / WARN
 
+extern ConfigManager configManager;
+
 #if ENABLE_UNIKON == 1
 #include "unikon_protocol.h"
 #endif
