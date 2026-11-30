@@ -2,6 +2,10 @@
 // GET  -> {active, any, modules:[{id,label,profile,active,hidden}]}
 // POST -> action=activate|deactivate|hide, module=tdk|structures|ipg|rambox,
 //         hidden=0|1, optional next=<path> for a plain form (redirect after).
+//
+// Unified handler signature (HttpRequest&/HttpResponse&) so it registers through
+// registerApiRoute() for WiFi AND Ethernet — the first cut used the legacy
+// AsyncWebServerRequest* signature and every build failed on the cast (T48-15b).
 #include "rs232_modules_handler.h"
 
 #include "../../feature_flags.h"
@@ -11,28 +15,42 @@
 
 #include <Arduino.h>
 
-// Minimal application/x-www-form-urlencoded value reader (the dispatcher hands
-// the body as-is; the fields here are ids, 0/1 and a path).
-static String formValue(const String& body, const char* key) {
-    String needle = String(key) + '=';
-    int i = body.indexOf(needle);
-    if (i < 0) return String();
-    int start = i + needle.length();
-    int end = body.indexOf('&', start);
-    String v = body.substring(start, end < 0 ? body.length() : end);
-    v.replace("+", " ");
+// One field of an application/x-www-form-urlencoded body ("a=1&b=2").
+static String formField(const String& body, const char* key) {
+    const String k = String(key) + "=";
+    int at = body.indexOf(k);
+    if (at < 0) return String();
+    at += k.length();
+    int end = body.indexOf('&', at);
+    String raw = (end < 0) ? body.substring(at) : body.substring(at, end);
+    // decode %XX and '+' so paths with spaces survive
     String out;
-    out.reserve(v.length());
-    for (size_t k = 0; k < v.length(); ++k) {
-        if (v[k] == '%' && k + 2 < v.length()) {
-            char hex[3] = { v[k + 1], v[k + 2], 0 };
+    out.reserve(raw.length());
+    for (unsigned int i = 0; i < raw.length(); i++) {
+        char c = raw.charAt(i);
+        if (c == '+') {
+            out += ' ';
+        } else if (c == '%' && i + 2 < raw.length()) {
+            char hex[3] = { raw.charAt(i + 1), raw.charAt(i + 2), 0 };
             out += (char)strtol(hex, nullptr, 16);
-            k += 2;
+            i += 2;
         } else {
-            out += v[k];
+            out += c;
         }
     }
     return out;
+}
+
+static void sendResult(HttpResponse& res, bool ok, const String& message) {
+    String out = F("{\"success\":");
+    out += ok ? F("true") : F("false");
+    out += F(",\"message\":\"");
+    out += message;
+    out += F("\",\"active\":\"");
+    const char* key = rs232ModuleKey(rs232ModulesActive());
+    out += key ? key : "";
+    out += F("\"}");
+    res.send(200, "application/json", out);
 }
 
 void handleRs232ModulesGet(HttpRequest& req, HttpResponse& res) {
@@ -41,21 +59,23 @@ void handleRs232ModulesGet(HttpRequest& req, HttpResponse& res) {
 }
 
 void handleRs232ModulesPost(HttpRequest& req, HttpResponse& res) {
-    const String action = formValue(req.body, "action");
-    const Rs232ModuleId id = rs232ModuleFromKey(formValue(req.body, "module"));
-    const String next = formValue(req.body, "next");
+    const String action = formField(req.body, "action");
+    const String module = formField(req.body, "module");
+    const String next = formField(req.body, "next");
+    const Rs232ModuleId id = module.length() ? rs232ModuleFromKey(module) : RS232_MOD_NONE;
 
     bool ok = false;
     String message;
     if (action == "activate") {
         ok = (id != RS232_MOD_NONE) && rs232ModulesActivate(id);
-        message = ok ? String("Module active: ") + rs232ModuleLabel(id) : String("Module not available in this build");
+        message = ok ? String("Module active: ") + rs232ModuleLabel(id)
+                     : String("Module not available in this build");
     } else if (action == "deactivate") {
         rs232ModulesDeactivate();
         ok = true;
         message = "Module released";
     } else if (action == "hide") {
-        const bool hidden = formValue(req.body, "hidden") == "1";
+        const bool hidden = formField(req.body, "hidden") == "1";
         if (id == RS232_MOD_NONE) {
             message = "Unknown module";
         } else if (hidden && !rs232ModuleCanHide(id)) {
@@ -68,19 +88,23 @@ void handleRs232ModulesPost(HttpRequest& req, HttpResponse& res) {
         message = "Unknown action";
     }
 
+    // A plain HTML form (the home-page buttons) asks to come back to a page.
     if (next.length()) {
         res.redirect(next);
         return;
     }
+    sendResult(res, ok, message);
+}
 
-    String json = F("{\"success\":");
-    json += ok ? F("true") : F("false");
-    json += F(",\"message\":\"");
-    json += message;
-    json += F("\",\"active\":\"");
-    json += rs232ModuleKey(rs232ModulesActive());
-    json += F("\"}");
-    res.send(ok ? 200 : 409, "application/json", json);
+#else  // ENABLE_RS232 != 1
+
+void handleRs232ModulesGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    res.send(404, "application/json", F("{\"error\":\"RS232 not enabled\"}"));
+}
+void handleRs232ModulesPost(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    res.send(404, "application/json", F("{\"error\":\"RS232 not enabled\"}"));
 }
 
 #endif // ENABLE_RS232 == 1
