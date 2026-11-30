@@ -11,11 +11,18 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
         border-radius: 8px;
         border: 2px solid #3b82f6;
       }
-      .section-title {
+      .section-box > .section-title {
         margin: 0 0 15px 0;
-        font-size: 20px;
+        font-size: 23px !important;
         color: #60a5fa;
         font-weight: bold;
+      }
+      .section-box h3 {
+        font-size: 18px !important;
+        color: #93c5fd;
+      }
+      .wrap > h1 {
+        font-size: 28px !important;
       }
       @media (max-width: 480px) {
         .section-box { padding: 14px; }

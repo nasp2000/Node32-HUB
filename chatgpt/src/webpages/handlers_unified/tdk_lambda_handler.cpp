@@ -22,6 +22,7 @@ extern ConfigManager configManager;
 #include "../../web_shared_logic.h"        // rs232_* runtime globals + RS232_BAUDRATES
 #include "../../system_status_payload.h"   // rs232_data_bits / parity / stop_bits
 #include "../../commands.h"                 // setRS232BaudrateByIndex()
+#include "../../rs232_modules.h"           // shared UART2 owner (activate/release)
 void applyRS232Config();                   // re-reads the globals and restarts the UART
 extern int rs232_read_timeout_ms;
 #endif
@@ -360,6 +361,14 @@ void handleTdkLambdaConfigPost(HttpRequest& req, HttpResponse& res) {
         const bool on = tdkTruthy(enabledS);
         configManager.setTdkLambdaEnabled(on);
         tdkLambdaSetEnabled(on);
+#if ENABLE_RS232 == 1
+        // The page switch is the same decision as the /rs232 registry: one owner.
+        if (on) {
+            if (!rs232ModuleIsActive(RS232_MOD_TDK)) rs232ModulesActivate(RS232_MOD_TDK);
+        } else if (rs232ModuleIsActive(RS232_MOD_TDK)) {
+            rs232ModulesDeactivate();
+        }
+#endif
     }
 
     // --- polling / CSV -----------------------------------------------------

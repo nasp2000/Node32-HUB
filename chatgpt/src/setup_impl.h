@@ -1,6 +1,7 @@
 // setup_impl.h
 // Included only from chatgpt.ino (single translation unit).
 #include "heap_trace.h"
+#include "rs232_modules.h"
 #include "ota_security.h"
 #include "CommandRegistry.h"
 #include <esp_log.h>
@@ -381,6 +382,10 @@ void setup(){ // setup function added (missing caused undefined reference at lin
 #endif
 #if ENABLE_TDK_LAMBDA == 1
     tdkLambdaBegin();
+#endif
+#if ENABLE_RS232 == 1
+    // Restore the shared-UART owner (does not rewrite the RS232 settings).
+    rs232ModulesBegin();
 #endif
 #if ENABLE_CAN == 1
     canRuntimeInit(); // Allocate PSRAM buffer, start TWAI driver and RX task

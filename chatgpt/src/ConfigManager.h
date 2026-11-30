@@ -1871,6 +1871,23 @@ public:
         return config["rs232"]["current_template"].as<String>();
     } // 📋 Template atual
     void setRs232CurrentTemplate(const String& name) { config["rs232"]["current_template"] = name; markDirtyAndScheduleSave(); }
+    // ---- RS232 device modules (shared UART2: one owner at a time) ----
+    String getRs232ModuleActive() {
+        if (!config.containsKey("rs232") || !config["rs232"].containsKey("module_active")) return String("");
+        return config["rs232"]["module_active"].as<String>();
+    }
+    void setRs232ModuleActive(const String& id) {
+        config["rs232"]["module_active"] = id;
+        markDirtyAndScheduleSave();
+    }
+    bool getRs232ModuleHidden(const String& key) {
+        if (!config.containsKey("rs232") || !config["rs232"].containsKey(key.c_str())) return false;
+        return config["rs232"][key.c_str()].as<bool>();
+    }
+    void setRs232ModuleHidden(const String& key, bool hidden) {
+        config["rs232"][key.c_str()] = hidden;
+        markDirtyAndScheduleSave();
+    }
     // Volatile setter: update current_template in RAM only, do not mark dirty or persist to NVS.
     void setRs232CurrentTemplateVolatile(const String& name) { 
         if (!config.containsKey("rs232")) config["rs232"] = JsonObject();

@@ -21,6 +21,7 @@
 #include "../handlers_unified/sensor_handler.h"
 #include "../handlers/rs232_template_handler.h"
 #include "../handlers_unified/rs232_handler.h"
+#include "../handlers_unified/rs232_modules_handler.h"
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
 #include "../renderers/email_page_renderer.h"
 #endif
@@ -87,6 +88,8 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
     registerApiRoute("GET",  "/api/rs232-status", handleRs232StatusGet);
     registerApiRoute("POST", "/api/test-rs232",   handleTestRs232Post);
     registerApiRoute("POST", "/api/rs232/persist-current-template", handleRs232PersistCurrentTemplatePost);
+    registerApiRoute("GET",  "/api/rs232-modules", handleRs232ModulesGet);
+    registerApiRoute("POST", "/api/rs232-modules", handleRs232ModulesPost);
     registerRs232TemplateRoutes(server, context);
 #endif
 

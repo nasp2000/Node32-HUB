@@ -115,6 +115,12 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["rs232"]["read_timeout_ms"] = 1000;
     config["rs232"]["use_xon_xoff"] = false;
     config["rs232"]["mirror_to_usb"] = true;
+    // Module ownership of the shared UART2: one device module at a time.
+    config["rs232"]["module_active"] = "";
+    config["rs232"]["hide_tdk"] = false;
+    config["rs232"]["hide_structures"] = false;
+    config["rs232"]["hide_ipg"] = false;
+    config["rs232"]["hide_rambox"] = false;
     if (!config["rs232"].containsKey("templates") || !config["rs232"]["templates"].is<JsonArray>()) {
         JsonArray tarr = config["rs232"].createNestedArray("templates");
         JsonObject def = tarr.createNestedObject();
@@ -338,6 +344,11 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["rs232"].containsKey("stop_bits")) config["rs232"]["stop_bits"] = 1;
     if (!config["rs232"].containsKey("read_timeout_ms")) config["rs232"]["read_timeout_ms"] = 1000;
     if (!config["rs232"].containsKey("mirror_to_usb")) config["rs232"]["mirror_to_usb"] = true;
+    if (!config["rs232"].containsKey("module_active")) config["rs232"]["module_active"] = "";
+    if (!config["rs232"].containsKey("hide_tdk")) config["rs232"]["hide_tdk"] = false;
+    if (!config["rs232"].containsKey("hide_structures")) config["rs232"]["hide_structures"] = false;
+    if (!config["rs232"].containsKey("hide_ipg")) config["rs232"]["hide_ipg"] = false;
+    if (!config["rs232"].containsKey("hide_rambox")) config["rs232"]["hide_rambox"] = false;
 
     if (!config.containsKey("printer")) config["printer"] = JsonObject();
     if (!config["printer"].containsKey("emulation_mode")) config["printer"]["emulation_mode"] = 0;

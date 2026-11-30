@@ -5,6 +5,8 @@
 
 #include "page_render_common.h"
 #include "../assets/page_structures_asset.h"
+#include "../../rs232_modules.h"
+#include "rs232_module_blocked.h"
 
 static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
 <style>
@@ -85,6 +87,11 @@ static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
 
 size_t streamStructuresPageToPrint(Print& out) {
     size_t n = 0;
+#if ENABLE_RS232 == 1
+    if (!rs232ModuleIsActive(RS232_MOD_STRUCTURES)) {
+        return streamRs232ModuleBlocked(out, RS232_MOD_STRUCTURES, "🏭 Amada Welding", "/structures");
+    }
+#endif
     n += streamPageShellStart(out, "🏭 Amada Welding");
     out.print(FPSTR(STRUCTURES_TABS_JS));
     n += strlen_P(STRUCTURES_TABS_JS);

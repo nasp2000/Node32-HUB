@@ -10,12 +10,14 @@
 // Features ON:  WIFI, WIFI_WEB_SERVER, NTP, OTA, HTTP_BASIC_AUTH, SMTP,
 //               FILESYSTEM, LCD_SCREEN, PAGE_MONITOR, PAGE_ACCESS, PAGE_FILES,
 //               PAGE_COMMANDS, PAGE_RECIPIENTS, RS232, RS232_CHARTS, SCHEDULER,
-//               TDK_LAMBDA (SCPI console + CSV), FTP_CLIENT + PAGE_FTP
-// Features OFF: ETHERNET, GOOGLE_EMAIL, SDCARD, DB25, SNIFFER, IPG_LASER,
+//               TDK_LAMBDA (SCPI console + CSV), FTP_CLIENT + PAGE_FTP,
+//               STRUCTURES_PAGE (Amada), IPG_LASER — the last three share UART2
+//               and the /rs232 → Modules registry keeps one active at a time.
+// Features OFF: ETHERNET, GOOGLE_EMAIL, SDCARD, DB25, SNIFFER,
 //               UNIKON, CAMERA, MODBUS*, CAN, TELNET, DEBUG_LOGS,
-//               API_REFERENCE_PAGE, ASYNC_WEBSOCKET, UDA1334A, all sensors,
-//               STRUCTURES_PAGE (Amada disabled 2026-11-26 by request)
-// Home page:    Commands button, RS232 button, Monitor button, TDK-Lambda, FTP
+//               API_REFERENCE_PAGE, ASYNC_WEBSOCKET, UDA1334A, all sensors
+// Home page:    Commands button, RS232 button, Monitor button, TDK-Lambda, Amada,
+//               IPG Laser, FTP
 // ─────────────────────────────────────────────────────────────────────────────
 #define PACK_SYSTEM_NAME "Node32-RS232"
 #define PACK_EMAIL_SUBJECT "Node32-RS232"
@@ -73,10 +75,11 @@
 #undef ENABLE_PAGE_ALERTS
 #define ENABLE_PAGE_ALERTS 1
 
-// Amada welding structures: disabled by request (2026-11-26). The page, its
-// routes and the home button are all gated by this flag.
+// Amada welding structures: enabled again (2026-11-30) on the shared UART2.
+// The /rs232 → Modules registry applies its 9600 8N1 profile and keeps only
+// one of TDK-Lambda / Amada / IPG active at a time.
 #undef ENABLE_STRUCTURES_PAGE
-#define ENABLE_STRUCTURES_PAGE 0
+#define ENABLE_STRUCTURES_PAGE 1
 #undef ENABLE_API_REFERENCE_PAGE
 #define ENABLE_API_REFERENCE_PAGE 0
 
@@ -89,8 +92,9 @@
 #undef ENABLE_SNIFFER
 #define ENABLE_SNIFFER 0
 
+// IPG laser console: enabled (2026-11-30) on the same UART2 (57600 8N1).
 #undef ENABLE_IPG_LASER
-#define ENABLE_IPG_LASER 0
+#define ENABLE_IPG_LASER 1
 #undef ENABLE_UNIKON
 #define ENABLE_UNIKON 0
 #undef ENABLE_CAMERA

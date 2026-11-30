@@ -54,7 +54,7 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
       </div>
       
       <div style='background:#1e3a8a;border:2px solid #0ea5e9;border-radius:8px;padding:14px;margin-bottom:14px'>
-        <div style='font-size:13px;font-weight:600;color:#7dd3fc;margin-bottom:8px'> data-i18n='ipgLinkRecomm'>ⓘ Connection Recommendation</div>
+        <div style='font-size:13px;font-weight:600;color:#7dd3fc;margin-bottom:8px' data-i18n='ipgLinkRecomm'>ⓘ Connection Recommendation</div>
         <div style='font-size:12px;color:#cbd5e1;line-height:1.6'>
           <div style='margin-bottom:8px'><strong>Cabo:</strong> RS232 null-modem 3-wire (RXD, TXD, GND)</div>
           <div style='margin-bottom:8px'><strong>Laser Connector:</strong> DB9 female (or proprietary connector per manual)</div>
@@ -270,14 +270,14 @@ function renderStatus(data) {
     data.currentStopBits === data.requiredStopBits &&
     !data.currentFlowControl;
   var badge = rs232Ok
-    ? '<span style="color:#4ade80;font-weight:700" data-i18n='ipgProfileOk'>&#9679; Compatible profile</span>'
+    ? '<span style="color:#4ade80;font-weight:700" data-i18n="ipgProfileOk">&#9679; Compatible profile</span>'
     : '<span style="color:#f59e0b;font-weight:700">&#9679; Ajustar perfil RS232</span>';
   var html = '';
   html += '<div style="margin-bottom:8px">' + badge + '</div>';
   html += '<div><strong>Atual:</strong> ' + escapeHtml(data.currentBaudrate) + ' baud, ' + escapeHtml(data.currentDataBits) + escapeHtml(String(data.currentParity || '').charAt(0).toUpperCase()) + escapeHtml(data.currentStopBits) + ', flow control ' + (data.currentFlowControl ? 'ON' : 'OFF') + '</div>';
   html += '<div><strong>Exigido:</strong> ' + escapeHtml(data.requiredBaudrate) + ' baud, ' + escapeHtml(data.requiredDataBits) + 'N' + escapeHtml(data.requiredStopBits) + ', flow control none</div>';
   html += '<div><strong>Template ativo:</strong> ' + escapeHtml(data.currentTemplate || 'nenhum') + '</div>';
-  html += '<div><strong data-i18n='ipgLastCmd'>Last command:</strong> ' + escapeHtml(data.lastCommand || '-') + '</div>';
+  html += '<div><strong data-i18n="ipgLastCmd">Last command:</strong> ' + escapeHtml(data.lastCommand || '-') + '</div>';
   html += '<div><strong>Active capture:</strong> ' + (data.captureActive ? 'yes (' + escapeHtml(data.captureEndsInMs) + ' ms)' : 'no') + '</div>';
   html += '<div><strong>Modo requerido:</strong> ' + escapeHtml(data.remoteModeNote) + '</div>';
   document.getElementById('ipgStatus').innerHTML = html;
@@ -288,7 +288,7 @@ function loadStatus() {
     .then(function(response) { return response.json(); })
     .then(function(data) { renderStatus(data); })
     .catch(function() {
-      document.getElementById('ipgStatus').innerHTML = '<span style="color:#f87171" data-i18n='ipgErrState'>Error loading IPG module state.</span>';
+      document.getElementById('ipgStatus').innerHTML = '<span style="color:#f87171" data-i18n="ipgErrState">Error loading IPG module state.</span>';
     });
 }
 
@@ -307,7 +307,7 @@ function loadCommands() {
     })
     .catch(function() {
       document.getElementById('ipgFilterCount').textContent = 'Error loading command catalog.';
-      document.getElementById('ipgCommandsBody').innerHTML = '<tr><td colspan="7" style="padding:12px;color:#f87171;text-align:center" data-i18n='ipgErrCatalog'>Error loading command catalog.</td></tr>';
+      document.getElementById('ipgCommandsBody').innerHTML = '<tr><td colspan="7" style="padding:12px;color:#f87171;text-align:center" data-i18n="ipgErrCatalog">Error loading command catalog.</td></tr>';
     });
 }
 
@@ -369,7 +369,7 @@ function renderFilteredCommands() {
   if (!filtered.length) {
     if (!gIpgCommands.length) {
       count.textContent = 'No commands available.';
-      body.innerHTML = '<tr><td colspan="7" style="padding:12px;color:#94a3b8;text-align:center" data-i18n='ipgNoCommands'>No commands available.</td></tr>';
+      body.innerHTML = '<tr><td colspan="7" style="padding:12px;color:#94a3b8;text-align:center" data-i18n="ipgNoCommands">No commands available.</td></tr>';
       return;
     }
     count.textContent = '0 comandos encontrados para os filtros atuais.';
@@ -535,7 +535,7 @@ function showIpgModuleDisabledMessage() {
   
   var statusEl = document.getElementById('ipgStatus');
   if (statusEl) {
-    statusEl.innerHTML = '<div style="background:#7f1d1d;border:2px solid #f87171;border-radius:8px;padding:16px;color:#fca5a5"><strong data-i18n='ipgNotDetected'>⚠️ IPG Laser module not detected</strong><div style="margin-top:8px;font-size:13px" data-i18n='ipgNotEnabled'>The IPG Laser module is not enabled on this device. To enable it:</div><div style="margin-top:8px;font-size:12px;color:#f5d2d2">1. Edite <code>user_config.h</code><br>2. Procure por <code>ENABLE_IPG_LASER</code><br>3. Defina como <code>1</code> (descomente ou altere)<br>4. Recompile e envie para o ESP32<br>5. Reload this page</div></div>';
+    statusEl.innerHTML = '<div style="background:#7f1d1d;border:2px solid #f87171;border-radius:8px;padding:16px;color:#fca5a5"><strong data-i18n="ipgNotDetected">⚠️ IPG Laser module not detected</strong><div style="margin-top:8px;font-size:13px" data-i18n="ipgNotEnabled">The IPG Laser module is not enabled on this device. To enable it:</div><div style="margin-top:8px;font-size:12px;color:#f5d2d2">1. Edite <code>user_config.h</code><br>2. Procure por <code>ENABLE_IPG_LASER</code><br>3. Defina como <code>1</code> (descomente ou altere)<br>4. Recompile e envie para o ESP32<br>5. Reload this page</div></div>';
   }
 }
 

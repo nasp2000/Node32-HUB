@@ -5,10 +5,36 @@
 #include "../../ConfigManager.h"
 #include "../../feature_flags.h"
 #include "../../grbl_sender.h"
+#include "../../rs232_modules.h"
 #include "../assets/fragments_system_asset.h"
 
 extern ConfigManager configManager;
 extern const char* FIRMWARE_BUILD;
+
+#if ENABLE_RS232==1
+// Module button + activate control, driven by the shared-UART registry.
+// Hidden modules are not rendered; the active one shows a state badge.
+inline void printRs232ModuleRow(Print& out, Rs232ModuleId id, const char* href,
+                                const __FlashStringHelper* label) {
+    if (rs232ModuleHidden(id)) return;
+    out.print(F("<div class='mod-row'><a href='"));
+    out.print(href);
+    out.print(F("' class='btn' style='background:#0f5298;border-color:#ffffff'>"));
+    out.print(label);
+    out.print(F("</a>"));
+    if (rs232ModuleIsActive(id)) {
+        out.print(F("<span class='mod-on' data-i18n='homeModuleActive'>● Active</span>"));
+    } else {
+        out.print(F("<form method='post' action='/api/rs232-modules' class='mod-act'>"
+                    "<input type='hidden' name='action' value='activate'>"
+                    "<input type='hidden' name='module' value='"));
+        out.print(rs232ModuleKey(id));
+        out.print(F("'><input type='hidden' name='next' value='/'>"
+                    "<button type='submit' class='btn' data-i18n='homeModuleActivate'>Activate</button></form>"));
+    }
+    out.print(F("</div>"));
+}
+#endif
 
 inline bool shouldShowWifiButtonOnHome() {
 #if ENABLE_WIFI==1
@@ -146,10 +172,11 @@ inline void streamHomePageToPrint(Print& out,
                     (ENABLE_USBIP_SERVER==1) || (ENABLE_GRBL==1) || (ENABLE_TDK_LAMBDA==1);
                 if (kHasAnyModule) {
                 out.print(F("<div class='home-section'><h2 style='margin:0 0 12px 0;font-size:18px;color:#60a5fa' data-i18n='homeModulesTitle'>&#128300; Modules</h2>"));
+                out.print(F("<style>.home-section .mod-row{display:flex;gap:8px;align-items:stretch;max-width:420px;margin:6px auto;flex-wrap:wrap}.home-section .mod-row .btn{width:auto!important;max-width:none!important;margin:0!important;flex:1 1 190px}.home-section .mod-row .mod-act{margin:0;flex:0 0 auto;display:flex}.home-section .mod-row .mod-act .btn{min-width:96px;flex:0 0 auto}.home-section .mod-on{align-self:center;color:#4ade80;font-weight:700;font-size:13px;padding:0 8px}</style>"));
                 }
-#if ENABLE_TDK_LAMBDA==1
+#if ENABLE_TDK_LAMBDA==1 && ENABLE_RS232==1
                 // First entry: the power supply is the instrument this pack exists for.
-                out.print(F("<a href='/tdk-lambda' class='btn' style='background:#0f5298;border-color:#ffffff'>&#9889; TDK-Lambda PSU</a>"));
+                printRs232ModuleRow(out, RS232_MOD_TDK, "/tdk-lambda", F("⚡ TDK-Lambda PSU"));
 #endif
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
                 out.print(F("<a href='/ecra' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeEcra'>&#128241; Screen mirror</a>"));
@@ -180,11 +207,11 @@ inline void streamHomePageToPrint(Print& out,
 #if ENABLE_BUZZER==1
                 out.print(F("<a href='/buzzer' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128276; Buzzer</a>"));
 #endif
-#if ENABLE_UNIKON==1 || ENABLE_BRICON==1
-                out.print(F("<a href='/rambox' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128038; RAMBOX</a>"));
+#if (ENABLE_UNIKON==1 || ENABLE_BRICON==1) && ENABLE_RS232==1
+                printRs232ModuleRow(out, RS232_MOD_RAMBOX, "/rambox", F("🐦 RAMBOX"));
 #endif
-#if ENABLE_IPG_LASER==1
-                out.print(F("<a href='/ipg-laser' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128293; IPG Laser RS232</a>"));
+#if ENABLE_IPG_LASER==1 && ENABLE_RS232==1
+                printRs232ModuleRow(out, RS232_MOD_IPG, "/ipg-laser", F("🔥 IPG Laser RS232"));
 #endif
 #if ENABLE_UDA1334A==1
                 out.print(F("<a href='/uda1334a' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128265; Placa de Som UDA1334A</a>"));
@@ -213,9 +240,9 @@ inline void streamHomePageToPrint(Print& out,
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
                 out.print(F("<a href='/falas' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128266; Falas locais + Peers</a>"));
 #endif
-#if ENABLE_STRUCTURES_PAGE==1
+#if ENABLE_STRUCTURES_PAGE==1 && ENABLE_RS232==1
                 // Amada Welding — automatic structure detection
-                out.print(F("<a href='/structures' class='btn' style='background:#0f5298;border-color:#ffffff'>&#129691; Amada Welding</a>"));
+                printRs232ModuleRow(out, RS232_MOD_STRUCTURES, "/structures", F("🧩 Amada Welding"));
 #endif
 #if ENABLE_RS232==1 || ENABLE_SNIFFER==1
                 // RS232 port (was last; now charts closes the section)
