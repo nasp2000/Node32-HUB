@@ -94,3 +94,6 @@ Two notes for the next pass:
   that is correct in print is also correct when the two media are merged.
 - It reports `clamp()` sizes as 3× their value, so the type scale is written as explicit
   sizes per breakpoint. Keep it that way.
+- `/pinout.html` carries ASCII wiring diagrams in `<pre class="diagram">`. They are
+  drawings: their 120-character lines stay, scroll horizontally on a phone, and the
+  line-length rule does not apply to them.
