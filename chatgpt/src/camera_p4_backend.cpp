@@ -431,9 +431,11 @@ static int p4UsbRawIsocProbe(usb_host_client_handle_t ch, usb_device_handle_t dh
     // Linux order: negotiate on alt 0, commit, THEN select the streaming
     // alternate. Claiming the streaming alt first (old behavior) leaves some
     // non-compliant cameras (Sunplus 1b3f:22xx) permanently silent.
-    // NOTE: no claim here — EP0 control works unclaimed, and claiming twice
-    // (alt 0 then alt N) leaks the endpoint in this IDF version, breaking the
-    // later stream_open with "EP already allocated". Single claim post-commit.
+    // Q2: the isochronous endpoint exists ONLY in the streaming alt. URBs
+    // submitted while alt 0 is selected are refused with ESP_ERR_NOT_FOUND,
+    // which hid the real zero-length-payload diagnosis. Claim ONCE, after the
+    // EP0 negotiation and before any isochronous submit: two claims leak the
+    // endpoint in this IDF version and break the later stream_open.
     usb_transfer_t* ctrl = nullptr;
     if (usb_host_transfer_alloc(64, 0, &ctrl) != ESP_OK) {
         p4CamLog("[CAM-P4/USB] raw isoc: no ctrl transfer", WARN);
@@ -495,6 +497,20 @@ static int p4UsbRawIsocProbe(usb_host_client_handle_t ch, usb_device_handle_t dh
                  " commit=" + (ce == ESP_OK ? String("ok") : String(esp_err_to_name(ce))) +
                  " (" + String(commitLen) + "B used of " + String(probeLen) + "B, dev sent " + String(got) + "B)");
     }
+    // Q2: activate the streaming alt BEFORE touching the isochronous endpoint.
+    // The old sweep claimed it only after a 600 ms read loop, so that loop's
+    // submits were always ESP_ERR_NOT_FOUND and the verdict blamed the host
+    // even when packets later completed (all zero-length). One claim only.
+    esp_err_t claimErr = usb_host_interface_claim(ch, dh, iface, alt);
+    p4CamLog(String("[CAM-P4/USB] raw isoc: claim alt ") + String(alt) +
+             " -> " + String(esp_err_to_name(claimErr)), WARN);
+    if (claimErr != ESP_OK) {
+        char db[CAM_USB_ISOC_DIAG_CAP];
+        p4UsbSetDiag(cameraUsbOpenDiag(db, sizeof(db), esp_err_to_name(claimErr)));
+        p4CamLog("[CAM-P4/USB] raw isoc: streaming alt not claimed, no isoc read", ERROR);
+        usb_host_transfer_free(ctrl);
+        return 0;
+    }
     // Read the endpoint: urb of 4 packets, resubmitted until we time out.
     const uint16_t perUs = bwPerUs;   // bytes per microframe on this alt
     usb_transfer_t* isoc = nullptr;
@@ -552,7 +568,6 @@ static int p4UsbRawIsocProbe(usb_host_client_handle_t ch, usb_device_handle_t dh
         uint32_t devPayload = 0;
         memcpy(&devPayload, &buf[22], 4);
         const uint32_t payVars[3] = { devPayload, (uint32_t)bwPerUs, (uint32_t)bwPerUs * 8u };
-        bool altSet = false;
         uint8_t vbuf[40] = {};
         for (int pv = 0; pv < 3 && !st.nonEmpty && !s_usbCancel; pv++) {
             memcpy(&buf[22], &payVars[pv], 4);
@@ -582,24 +597,14 @@ static int p4UsbRawIsocProbe(usb_host_client_handle_t ch, usb_device_handle_t dh
                     if (p4UsbCtrl(ch, dh, ctrl, 0x21, 0x01, wCommit, iface, buf, (uint16_t)got, 1000) != ESP_OK) {
                         continue;  // commit rejected
                     }
-                    if (!altSet) {
-                        // Streaming alt only AFTER the first commit.
-                        esp_err_t cle = usb_host_interface_claim(ch, dh, iface, alt);
-                        p4CamLog(String("[CAM-P4/USB] raw isoc: claim alt ") + String(alt) +
-                                 " -> " + String(esp_err_to_name(cle)), WARN);
-                        if (cle != ESP_OK) {
-                            usb_host_transfer_free(isoc);
-                            usb_host_transfer_free(ctrl);
-                            usb_host_interface_release(ch, dh, iface);
-                            return 0;
-                        }
-                        altSet = true;
-                    }
                     memset(&st, 0, sizeof(st));
                     uint32_t sw = millis();
                     while ((millis() - sw) < 250) {
                         st.done = 0;
-                        if (usb_host_transfer_submit(isoc) != ESP_OK) { delay(5); continue; }
+                        // Q2: the sweep's submits count too — the verdict must
+                        // reflect the last URB, not only the pre-sweep loop.
+                        subErr = usb_host_transfer_submit(isoc);
+                        if (subErr != ESP_OK) { delay(5); continue; }
                         while (!st.done && (millis() - sw) < 250) usb_host_client_handle_events(ch, pdMS_TO_TICKS(1));
                         if (!st.done) break;
                     }
