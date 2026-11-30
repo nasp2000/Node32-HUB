@@ -31,6 +31,7 @@ html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body {
   margin: 0;
   overflow-x: clip;
+  text-wrap: pretty;
   background:
     radial-gradient(circle at 1px 1px, rgba(238, 241, 236, .085) 1px, transparent 0) 0 0 / 24px 24px,
     var(--paper);

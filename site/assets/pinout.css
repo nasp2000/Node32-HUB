@@ -54,6 +54,8 @@ h2 {
 h3 { color: var(--ink-2) !important; font-size: 1rem; }
 
 p, li { color: var(--ink-2); }
+/* long "Enables / Disables" lines stop at a readable measure */
+.pck-content p, header p, .container > p { max-width: 92ch; }
 b, strong { color: var(--ink); }
 
 table { font-size: 13.5px; }
