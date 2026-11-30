@@ -29,7 +29,7 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
     <h1 data-i18n='structPageTitle'>&#127981; Amada Welding</h1>
 
     <div id='sec-nav' class='section-box'>
-      <h3 class='section-title'>&#129517; Quick Navigation</h3>
+      <h2 class='section-title'>&#129517; Quick Navigation</h2>
       <div style='display:flex;gap:8px;flex-wrap:wrap'>
         <a href='#sec-overview' class='btn' style='padding:8px 14px'>&#8505;&#65039; Overview</a>
         <a href='#sec-config' class='btn' style='padding:8px 14px'>&#9881;&#65039; Configuration</a>
@@ -39,27 +39,27 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
     </div>
 
     <div id='sec-overview' class='section-box'>
-      <h3 class='section-title'>1) &#8505;&#65039; Amada Overview</h3>
+      <h2 class='section-title'>1) &#8505;&#65039; Amada Overview</h2>
       
       <div style='display:flex;flex-direction:column;gap:10px'>
-        <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:10px 12px;border-radius:4px'>
+        <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:10px 12px;border-radius:8px'>
           <div style='font-size:13px;font-weight:600;color:#c7d2fe;margin-bottom:4px'>&#128269; Auto Detection</div>
-          <div style='font-size:12px;color:#94a3b8;line-height:1.5'>
+          <div style='font-size:12px;color:#cbd5e1;line-height:1.5'>
             Automatically detects the data structure as received &mdash; no manual selection required.
             Recommended when using a single Amada machine.
           </div>
         </div>
-        <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:10px 12px;border-radius:4px'>
+        <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:10px 12px;border-radius:8px'>
           <div style='font-size:13px;font-weight:600;color:#c7d2fe;margin-bottom:4px'>&#128203; ISQ20 Structures &mdash; MTF1 / AWSE</div>
-          <div style='font-size:12px;color:#94a3b8;line-height:1.5'>
+          <div style='font-size:12px;color:#cbd5e1;line-height:1.5'>
             Manual structure selection when auto-detection is disabled.
             <b style='color:#c7d2fe'>ISQ20 MTF1</b> &mdash; RS232 classic mode &nbsp;&middot;&nbsp;
             <b style='color:#c7d2fe'>ISQ20 AWSE</b> &mdash; RS232 AWS3 mode.
           </div>
         </div>
-        <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:10px 12px;border-radius:4px'>
+        <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:10px 12px;border-radius:8px'>
           <div style='font-size:13px;font-weight:600;color:#c7d2fe;margin-bottom:4px'>&#9986;&#65039; Filter received headers</div>
-          <div style='font-size:12px;color:#94a3b8;line-height:1.5'>
+          <div style='font-size:12px;color:#cbd5e1;line-height:1.5'>
             Discards header lines sent by the Amada machine before processing data.
             Recommended to keep records clean.
           </div>
@@ -68,9 +68,9 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
     </div>
 
     <div id='sec-config' class='section-box'>
-      <h3 class='section-title'>2) &#9881;&#65039; Amada Settings</h3>
+      <h2 class='section-title'>2) &#9881;&#65039; Amada Settings</h2>
 
-      <div id='amada-rs232-info' style='background:#1e293b;border-radius:6px;padding:8px 14px;margin-bottom:14px;font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:8px;flex-wrap:wrap'>
+      <div id='amada-rs232-info' style='background:#1e293b;border-radius:6px;padding:8px 14px;margin-bottom:14px;font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:8px;flex-wrap:wrap'>
         <span style='color:#60a5fa'>&#128268; RS232 active:</span>
         <span id='amada-rs232-text'>loading...</span>
         <a href='/rs232' style='margin-left:auto;font-size:11px;color:#60a5fa'>&#9999;&#65039; configurar</a>
@@ -120,34 +120,34 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
     </div>
 
     <div id='sec-diagnostic' class='section-box'>
-      <h3 class='section-title'>3) &#128200; Quick Parsing Diagnostics</h3>
+      <h2 class='section-title'>3) &#128200; Quick Parsing Diagnostics</h2>
       <div id='amada-diagnostic' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px'>
         <div style='background:#1e293b;padding:10px;border-radius:6px'>
-          <div style='font-size:11px;color:#94a3b8'>Detected Structure</div>
+          <div style='font-size:11px;color:#cbd5e1'>Detected Structure</div>
           <div id='amada-diag-structure' style='font-size:13px;color:#e2e8f0'>loading...</div>
         </div>
         <div style='background:#1e293b;padding:10px;border-radius:6px'>
-          <div style='font-size:11px;color:#94a3b8'>Column Count</div>
+          <div style='font-size:11px;color:#cbd5e1'>Column Count</div>
           <div id='amada-diag-cols' style='font-size:13px;color:#e2e8f0'>loading...</div>
         </div>
         <div style='background:#1e293b;padding:10px;border-radius:6px'>
-          <div style='font-size:11px;color:#94a3b8'>Structure Mode</div>
+          <div style='font-size:11px;color:#cbd5e1'>Structure Mode</div>
           <div id='amada-diag-mode' style='font-size:13px;color:#e2e8f0'>loading...</div>
         </div>
       </div>
-      <div style='margin-top:10px;font-size:12px;color:#94a3b8'>
+      <div style='margin-top:10px;font-size:12px;color:#cbd5e1'>
         Reading based on <b>/api/rs232-cols</b> and saved configuration.
       </div>
     </div>
 
     <div id='sec-errors' class='section-box'>
-      <h3 class='section-title'>4) &#9888;&#65039; Quick Amada Error Dictionary</h3>
+      <h2 class='section-title'>4) &#9888;&#65039; Quick Amada Error Dictionary</h2>
       <div class='table-wrapper'>
         <table style='width:100%;border-collapse:collapse;font-size:12px'>
           <thead>
             <tr>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #334155;color:#93c5fd'>Code</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #334155;color:#93c5fd'>Meaning</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #334155;color:#e0f2fe'>Code</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #334155;color:#e0f2fe'>Meaning</th>
             </tr>
           </thead>
           <tbody>
@@ -161,7 +161,7 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
           </tbody>
         </table>
       </div>
-      <div style='margin-top:10px;font-size:12px;color:#94a3b8'>
+      <div style='margin-top:10px;font-size:12px;color:#cbd5e1'>
         Quick reference for operation; full validation should follow the machine manual.
       </div>
     </div>

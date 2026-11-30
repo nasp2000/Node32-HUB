@@ -9,7 +9,7 @@ static const char PAGE_CAN[] PROGMEM = R"HTML(
 <style>
 .can-state{display:inline-block;padding:4px 12px;border-radius:4px;font-weight:700;font-size:13px}
 .cs-run{background:#14532d;color:#86efac}
-.cs-stop{background:#334155;color:#94a3b8}
+.cs-stop{background:#334155;color:#cbd5e1}
 .cs-off{background:#7f1d1d;color:#fca5a5}
 .cs-rec{background:#713f12;color:#fde68a}
 .frame-tbl{width:100%;border-collapse:collapse;font-family:monospace;font-size:12px}

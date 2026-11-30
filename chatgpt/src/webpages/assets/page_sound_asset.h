@@ -51,7 +51,7 @@ static const char SOUND_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 1: Live readings -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='ina226LiveTitle'>&#128202; Current Reading</h3>
+                <h2 class='section-title' data-i18n='ina226LiveTitle'>&#128202; Current Reading</h2>
                 <div class='metrics-grid'>
                     <div class='metric-card'>
                         <div class='metric-label' data-i18n='soundPeakToPeak'>Peak-to-Peak</div>
@@ -84,7 +84,7 @@ static const char SOUND_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 2: Main control -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='hx711MainTitle'>&#9881;&#65039; Main Control</h3>
+                <h2 class='section-title' data-i18n='hx711MainTitle'>&#9881;&#65039; Main Control</h2>
                 <div style='display:flex;gap:15px;align-items:center;flex-wrap:wrap'>
                     <label class='checkbox-label' style='margin:0'>
                         <input type='checkbox' id='sensorEnabled' title='Enable sound sensor' data-i18n-title='soundTipEnable'>
@@ -106,7 +106,7 @@ static const char SOUND_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 3: Sampling parameters -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='soundSamplingTitle'>&#127925; Sampling Parameters</h3>
+                <h2 class='section-title' data-i18n='soundSamplingTitle'>&#127925; Sampling Parameters</h2>
                 <div class='cfg-grid'>
                     <div>
                         <label class='field-label' data-i18n='soundWindowMs'>Sampling Window (ms)</label>
@@ -123,7 +123,7 @@ static const char SOUND_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 5: Output options -->
             <div class='section-box'>
-                <h3 class='section-title' style='font-size:18px' data-i18n='sensorOutputTitle'>&#128228; Output Options</h3>
+                <h2 class='section-title' style='font-size:18px' data-i18n='sensorOutputTitle'>&#128228; Output Options</h2>
                 <div style='display:flex;gap:20px;flex-wrap:wrap;align-items:center'>
                     <label class='checkbox-label' style='background:#1e3a8a;padding:8px 12px;border-radius:6px'>
                         <input type='checkbox' id='injectBuffer' title='Send data to monitor' data-i18n-title='sensorTipMonitor'>

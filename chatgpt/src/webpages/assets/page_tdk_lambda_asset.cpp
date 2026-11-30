@@ -93,7 +93,7 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   .tdk-line{font:12px/1.45 ui-monospace,Consolas,monospace;background:#020617;border:1px solid #1e293b;border-radius:6px;padding:6px 8px;margin-top:6px;white-space:pre-wrap;word-break:break-all;color:#93c5fd;cursor:help}
   .tdk-line-rx{color:#fbbf24}
   /* sub-heading inside a section (not a .section-title: that one is per box) */
-  .tdk-subtitle{margin:16px 0 6px 0;font-size:14px;color:#60a5fa;font-weight:bold}
+  .tdk-subtitle{margin:16px 0 6px 0;font-size:14px!important;color:#60a5fa;font-weight:bold}
   .tdk-badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700}
   .tdk-badge.ok{background:#052e16;color:#4ade80;border:1px solid #14532d}
   .tdk-badge.warn{background:#3b1d05;color:#fbbf24;border:1px solid #78350f}
@@ -133,7 +133,7 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   .tdk-prog-timeline .blk{position:relative;min-width:24px;padding:4px 6px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-size:10px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tdk-prog-timeline .blk.cur{border-color:#38bdf8;background:#1e3a8a;color:#e0e7ff}
   .tdk-prog-timeline .blk.ramp{background:repeating-linear-gradient(45deg,#0f172a,#0f172a 6px,#12233a 6px,#12233a 12px)}
-  .tdk-sub{margin:16px 0 6px;font-size:14px;color:#93c5fd}
+  .tdk-sub{margin:16px 0 6px;font-size:14px!important;color:#93c5fd}
   .tdk-prog-limits{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
   .tdk-prog-limits label{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1}
 </style>
@@ -148,7 +148,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='live' data-tab-default='1'>
   <div class='section-box'>
-    <h3 class='section-title'>1) Status</h3>
+    <h2 class='section-title'>1) Status</h2>
     <p class='tdk-note' data-i18n='tdkDescStatus'>State of the module itself: enabled, listen or master, link health, polling and CSV. The unit identity appears after Identify.</p>
     <div id='tdkStatus'>loading&hellip;</div>
     <div class='tdk-row' style='margin-top:10px'>
@@ -165,7 +165,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
   </div>
 
   <div class='section-box'>
-    <h3 class='section-title'>2) Live values</h3>
+    <h2 class='section-title'>2) Live values</h2>
     <p class='tdk-note' data-i18n='tdkDescLive'>Last values reported by the supply. Hover a tile to see which query produces it.</p>
     <div class='tdk-grid'>
       <div class='tdk-val' title='Measured output voltage, as the supply reports it (DVC? field 0 or MV?)' data-i18n-title='tdkTipVMeas'><div class='k'>Measured voltage</div><div><span class='v' id='vMeas'>--</span><span class='u'>V</span></div></div>
@@ -180,7 +180,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
   </div>
 
   <div class='section-box'>
-    <h3 class='section-title'>3) Trend</h3>
+    <h2 class='section-title'>3) Trend</h2>
     <div class='tdk-row'>
       <label class='tdk-note' title='How many samples the chart draws' data-i18n-title='tdkTipWindow'>Window
         <select id='tdkWin' onchange='tdkLoadTrend()' title='How many samples the chart draws (the buffer holds 240)' data-i18n-title='tdkTipWindow'>
@@ -207,7 +207,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='program'>
   <div class='section-box'>
-    <h3 class='section-title'>4) Program</h3>
+    <h2 class='section-title'>4) Program</h2>
     <p class='tdk-note' data-i18n='tdkProgDesc'>Voltage/current against time: steps with linear ramps, a minimum hold and an optional end condition (I below, V above/below, I above). Every value is set with the arrow buttons — nothing is typed, so a decimal point cannot move. The program runs on the hub, not in the browser.</p>
 
     <div class='tdk-row' style='flex-wrap:wrap;gap:12px;align-items:flex-end'>
@@ -267,7 +267,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
       <span class='tdk-note' id='pgDur'>--</span>
     </div>
 
-    <h4 class='tdk-sub' data-i18n='tdkProgLimits'>Hard limits — the run aborts above them</h4>
+    <h3 class='tdk-sub' data-i18n='tdkProgLimits'>Hard limits — the run aborts above them</h3>
     <div class='tdk-prog-limits'>
       <label>V max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimV',-1)" title='decrease'>&minus;</button><input id='pgLimV' readonly title='V max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='600' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimV',1)" title='increase'>+</button></span> V</label>
       <label>I max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimI',-1)" title='decrease'>&minus;</button><input id='pgLimI' readonly title='I max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='1.3' data-dec='2' data-step='0.1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimI',1)" title='increase'>+</button></span> A</label>
@@ -298,7 +298,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='console'>
   <div class='section-box'>
-    <h3 class='section-title'>5) Console</h3>
+    <h2 class='section-title'>5) Console</h2>
     <div class='tdk-row tdk-checks'>
       <label class='tdk-note' title='Never transmit: only copies what the PLC sends, which is safe on a shared line' data-i18n-title='tdkTipListen'><input type='checkbox' id='tdkListen' onchange='tdkSaveSafety()'> <b>Listen mode</b> &mdash; never transmit</label>
       <label class='tdk-note' id='tdkAllowWrap' style='display:none' title='Allow setpoint commands such as PV, PC, OUT and OVP; off means queries only' data-i18n-title='tdkTipAllowW'><input type='checkbox' id='tdkAllowW' onchange='tdkAskAllowWrite(this)'> Allow writes (PV / PC / OUT / OVP&hellip;)</label>
@@ -344,7 +344,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='csv'>
   <div class='section-box'>
-    <h3 class='section-title'>6) CSV log</h3>
+    <h2 class='section-title'>6) CSV log</h2>
     <div class='tdk-grid'>
       <div class='tdk-val' title='Storage backend: SD card when mounted, otherwise LittleFS at the same path' data-i18n-title='tdkTipCsvBackend'><div class='k'>Backend</div><div class='v' id='csvBackend' style='font-size:16px'>--</div></div>
       <div class='tdk-val wide' title='File path of the day' data-i18n-title='tdkTipCsvPath'><div class='k'>File</div><div class='v' id='csvPath' style='font-size:12px;word-break:break-all'>--</div></div>
@@ -366,7 +366,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
       <button class='btn' onclick='tdkCsvFlush()' title='Write the buffered lines to the file now, without waiting for the automatic flush' data-i18n-title='tdkTipFlush'>&#128190; Flush now</button>
       <a class='btn' href='/api/tdk-lambda-csv' download='TDK.csv' style='text-decoration:none' title='Download the CSV of the current day from the device' data-i18n-title='tdkTipDownload'>&#11015; Download CSV</a>
     </div>
-    <h4 class='tdk-subtitle' data-i18n='tdkSessionTitle'>Since boot</h4>
+    <h3 class='tdk-subtitle' data-i18n='tdkSessionTitle'>Since boot</h3>
     <div class='tdk-grid'>
       <div class='tdk-val' title='Energy delivered since boot (V x I integrated over time)' data-i18n-title='tdkTipSessWh'><div class='k'>Energy</div><div class='v' id='sessWh' style='font-size:18px'>--</div></div>
       <div class='tdk-val' title='Time the supply spent in current limit (CC)' data-i18n-title='tdkTipSessCc'><div class='k'>In CC</div><div class='v' id='sessCc' style='font-size:18px'>--</div></div>
@@ -375,7 +375,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
       <div class='tdk-val' title='How many times the regulation changed between CV and CC (inrush, load steps)' data-i18n-title='tdkTipSessTrans'><div class='k'>CV/CC changes</div><div class='v' id='sessTrans' style='font-size:18px'>--</div></div>
     </div>
 
-    <h4 class='tdk-subtitle' data-i18n='tdkCsvPrevTitle'>Last polls (ring buffer)</h4>
+    <h3 class='tdk-subtitle' data-i18n='tdkCsvPrevTitle'>Last polls (ring buffer)</h3>
     <div class='tdk-scroll' style='max-height:340px'>
       <table class='tdk-tbl'>
         <thead><tr><th title='Time of the poll' data-i18n-title='tdkTipThTime'>Time</th><th title='Measured voltage' data-i18n-title='tdkTipThVolt'>V</th><th title='Measured current' data-i18n-title='tdkTipThAmp'>A</th></tr></thead>
@@ -390,7 +390,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='profile'>
   <div class='section-box'>
-    <h3 class='section-title'>7) Supply profile <span class='tdk-note'>(manual / advanced)</span></h3>
+    <h2 class='section-title'>7) Supply profile <span class='tdk-note'>(manual / advanced)</span></h2>
     <p class='tdk-note'>Pick the model/family and save: the profile defines which queries are sent and
     where the values sit in the reply, so the same page works for any Genesys (and for supplies that
     only offer <code>MV?</code>/<code>MC?</code>).</p>
@@ -432,7 +432,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
 <div class='tdk-panel' data-tab='commands'>
   <div class='section-box'>
-    <h3 class='section-title'>8) Commands</h3>
+    <h2 class='section-title'>8) Commands</h2>
     <p class='tdk-note' data-i18n='tdkDescCatalog'>Genesys SCPI catalogue. Pick a command in the menu and press Send (queries), or click a row to load it into the console.</p>
     <input id='tdkSearch' placeholder='Filter (e.g. DVC, OVP, monitor)' data-i18n-placeholder='tdkTipPhSearch' oninput='tdkRenderCatalog()' title='Filter the catalogue by command, group or text' data-i18n-title='tdkTipSearch' style='width:100%'>
     <div class='tdk-row' style='margin-top:10px'>

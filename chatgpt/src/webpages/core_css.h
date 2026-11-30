@@ -14,6 +14,9 @@ html:not([data-i18n-ready='1']) [data-i18n],html:not([data-i18n-ready='1']) [dat
 h1{font-size:22px!important;text-align:center;margin:0 0 12px 0;color:#dbeafe}
 h2{font-size:17px!important;text-align:center;margin:0 0 10px 0;color:#dbeafe}
 h3{font-size:15px!important;text-align:center;margin:0 0 8px 0;color:#dbeafe}
+/* Section headings: a page may use <h2 class='section-title'> for a correct
+   outline (h1 -> h2) while keeping the 15 px house section size. */
+h2.section-title,h3.section-title{font-size:15px!important;font-weight:700}
 .page,.wrap,body,button,td,th{font-size:13px!important}
 label,label strong,strong{font-size:14px!important}
 .note,.desc,.section-desc,small{font-size:11px!important}

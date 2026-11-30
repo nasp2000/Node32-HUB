@@ -34,7 +34,7 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
     <h1>&#128293; IPG Laser RS232</h1>
 
     <div class='section-box'>
-      <h3 class='section-title' data-i18n='ipgNavQuick'>🧭 Quick navigation</h3>
+      <h2 class='section-title' data-i18n='ipgNavQuick'>🧭 Quick navigation</h2>
       <div style='display:flex;gap:8px;flex-wrap:wrap'>
         <a href='#sec-ipg-link' class='btn' style='padding:8px 14px' data-i18n='ipgNavLink'>🔌 Connection</a>
         <a href='#sec-ipg-console' class='btn' style='padding:8px 14px'>&#9000; Console</a>
@@ -44,7 +44,7 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
     </div>
 
     <div id='sec-ipg-link' class='section-box'>
-      <h3 class='section-title' data-i18n='ipgSecLinkRtu'>1) RS232 Connection</h3>
+      <h2 class='section-title' data-i18n='ipgSecLinkRtu'>1) RS232 Connection</h2>
       <div id='ipgStatus' style='font-size:14px;color:#cbd5e1;line-height:1.6' data-i18n='ipgLoading'>Loading module state...</div>
       
       <div style='background:#1e293b;border-radius:6px;padding:8px 14px;margin-top:14px;margin-bottom:14px;font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:8px;flex-wrap:wrap'>
@@ -54,7 +54,7 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
       </div>
       
       <div style='background:#1e3a8a;border:2px solid #0ea5e9;border-radius:8px;padding:14px;margin-bottom:14px'>
-        <div style='font-size:13px;font-weight:600;color:#0ea5e9;margin-bottom:8px'> data-i18n='ipgLinkRecomm'>ⓘ Connection Recommendation</div>
+        <div style='font-size:13px;font-weight:600;color:#7dd3fc;margin-bottom:8px'> data-i18n='ipgLinkRecomm'>ⓘ Connection Recommendation</div>
         <div style='font-size:12px;color:#cbd5e1;line-height:1.6'>
           <div style='margin-bottom:8px'><strong>Cabo:</strong> RS232 null-modem 3-wire (RXD, TXD, GND)</div>
           <div style='margin-bottom:8px'><strong>Laser Connector:</strong> DB9 female (or proprietary connector per manual)</div>
@@ -71,7 +71,7 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
     </div>
 
     <div id='sec-ipg-console' class='section-box'>
-      <h3 class='section-title'>2) Console de Comandos</h3>
+      <h2 class='section-title'>2) Console de Comandos</h2>
       <label for='ipgCommand' style='display:block;margin-bottom:8px;font-size:14px;color:#e2e8f0'>Comando a enviar</label>
       <input id='ipgCommand' type='text' placeholder='Ex.: STA, ROP, EMON, SDC 35.0' title='IPG command to send' data-i18n-title='ipgTipCommand' style='width:100%;padding:10px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
       <div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'>
@@ -109,13 +109,13 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
     </div>
 
     <div id='sec-ipg-log' class='section-box'>
-      <h3 class='section-title'>3) Respostas do Laser</h3>
+      <h2 class='section-title'>3) Respostas do Laser</h2>
       <div style='font-size:13px;color:#94a3b8;margin-bottom:10px' data-i18n='ipgConsoleDesc'>The window below shows TX and RX captured from this page.</div>
       <pre id='ipgLog' style='margin:0;height:200px;overflow-y:auto;background:#020617;color:#e2e8f0;border:1px solid #1d4ed8;border-radius:8px;padding:14px;font-size:13px;line-height:1.5'>Sem respostas ainda.</pre>
     </div>
 
     <div id='sec-ipg-catalog' class='section-box'>
-      <h3 class='section-title' data-i18n='ipgSecAvailable'>4) Available Commands</h3>
+      <h2 class='section-title' data-i18n='ipgSecAvailable'>4) Available Commands</h2>
       <div style='font-size:13px;color:#94a3b8;margin-bottom:12px'>Catalog consolidated from <strong>xLR-Y14 Interface Specification rev.2</strong> and <strong>YLR-Series Users Guide</strong>.</div>
       <div style='display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px'>
         <div style='flex:1;min-width:220px'>
@@ -138,13 +138,13 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
         <table style='width:100%;border-collapse:collapse;font-size:13px'>
           <thead>
             <tr>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa'>Cmd</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa'>Categoria</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa'>Uso</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa' data-i18n='ipgColFunction'>Function</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa' data-i18n='ipgColResponse'>Typical response</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa'>Notas</th>
-              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#60a5fa' data-i18n='ipgColAction'>Action</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff'>Cmd</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff'>Categoria</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff'>Uso</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff' data-i18n='ipgColFunction'>Function</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff' data-i18n='ipgColResponse'>Typical response</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff'>Notas</th>
+              <th style='text-align:left;padding:8px;border-bottom:1px solid #1e40af;color:#eaf2ff' data-i18n='ipgColAction'>Action</th>
             </tr>
           </thead>
           <tbody id='ipgCommandsBody'>

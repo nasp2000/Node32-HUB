@@ -48,7 +48,7 @@ static const char HX711_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 1: Current reading + controls -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='hx711ReadingTitle'>&#128202; Current Reading</h3>
+                <h2 class='section-title' data-i18n='hx711ReadingTitle'>&#128202; Current Reading</h2>
                 <div style='background:#1e293b;border-radius:8px;border:1px solid #334155;padding:16px;margin-bottom:14px;text-align:center'>
                     <div class='weight-display' id='weightValue'>--</div>
                     <div class='weight-unit-lbl' id='weightUnitLabel'>g</div>
@@ -62,7 +62,7 @@ static const char HX711_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 2: Main control -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='hx711MainTitle'>&#9881;&#65039; Main Control</h3>
+                <h2 class='section-title' data-i18n='hx711MainTitle'>&#9881;&#65039; Main Control</h2>
                 <div style='display:flex;gap:15px;align-items:center;flex-wrap:wrap'>
                     <label class='checkbox-label' style='margin:0'>
                         <input type='checkbox' id='sensorEnabled' title='Enable this sensor' data-i18n-title='sensorTipEnable'>
@@ -85,7 +85,7 @@ static const char HX711_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 3: Calibration -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='hx711CalibrationTitle'>&#128295; Calibration</h3>
+                <h2 class='section-title' data-i18n='hx711CalibrationTitle'>&#128295; Calibration</h2>
                 <div class='cfg-grid'>
                     <div>
                         <label class='field-label' data-i18n='hx711GainLabel'>Amplifier Gain</label>
@@ -125,7 +125,7 @@ static const char HX711_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 5: Output options -->
             <div class='section-box'>
-                <h3 class='section-title' style='font-size:18px' data-i18n='sensorOutputTitle'>&#128228; Output Options</h3>
+                <h2 class='section-title' style='font-size:18px' data-i18n='sensorOutputTitle'>&#128228; Output Options</h2>
                 <div style='display:flex;gap:20px;flex-wrap:wrap;align-items:center'>
                     <label class='checkbox-label' style='background:#1e3a8a;padding:8px 12px;border-radius:6px'>
                         <input type='checkbox' id='injectBuffer' title='Send data to monitor' data-i18n-title='sensorTipMonitor'>

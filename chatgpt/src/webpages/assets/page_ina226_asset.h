@@ -51,7 +51,7 @@ static const char INA226_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 1: Live readings -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='ina226LiveTitle'>&#128202; Real-Time Readings</h3>
+                <h2 class='section-title' data-i18n='ina226LiveTitle'>&#128202; Real-Time Readings</h2>
                 <div class='metrics-grid'>
                     <div class='metric-card'>
                         <div class='metric-label' data-i18n='ina226BusVoltage'>Bus Voltage</div>
@@ -70,7 +70,7 @@ static const char INA226_CONFIG_PAGE[] PROGMEM = R"rawliteral(
                     </div>
                     <div class='metric-card'>
                         <div class='metric-label' data-i18n='ina226ShuntVoltage'>Shunt Voltage</div>
-                        <div class='metric-value' id='shuntVoltage' style='color:#a855f7'>--</div>
+                        <div class='metric-value' id='shuntVoltage' style='color:#93c5fd'>--</div>
                         <div class='metric-unit'>mV</div>
                     </div>
                 </div>
@@ -84,7 +84,7 @@ static const char INA226_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 2: Main control -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='hx711MainTitle'>&#9881;&#65039; Main Control</h3>
+                <h2 class='section-title' data-i18n='hx711MainTitle'>&#9881;&#65039; Main Control</h2>
                 <div style='display:flex;gap:15px;align-items:center;flex-wrap:wrap'>
                     <label class='checkbox-label' style='margin:0'>
                         <input type='checkbox' id='sensorEnabled' title='Enable this sensor' data-i18n-title='sensorTipEnable'>
@@ -107,7 +107,7 @@ static const char INA226_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 3: Hardware configuration -->
             <div class='section-box'>
-                <h3 class='section-title' data-i18n='ina226HwTitle'>&#128295; Hardware Configuration</h3>
+                <h2 class='section-title' data-i18n='ina226HwTitle'>&#128295; Hardware Configuration</h2>
                 <div class='cfg-grid'>
                     <div>
                         <label class='field-label' data-i18n='ina226I2cAddr'>I2C Address</label>
@@ -153,7 +153,7 @@ static const char INA226_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 4: Active measurements -->
             <div class='section-box'>
-                <h3 class='section-title' style='font-size:18px' data-i18n='ina226MeasTitle'>&#128268; Active Measurements</h3>
+                <h2 class='section-title' style='font-size:18px' data-i18n='ina226MeasTitle'>&#128268; Active Measurements</h2>
                 <div style='display:flex;gap:12px;flex-wrap:wrap'>
                     <label class='checkbox-label'>
                         <input type='checkbox' id='showBusV' title='Show bus voltage' data-i18n-title='ina226TipShowBusV'>
@@ -176,7 +176,7 @@ static const char INA226_CONFIG_PAGE[] PROGMEM = R"rawliteral(
 
             <!-- Section 6: Output options -->
             <div class='section-box'>
-                <h3 class='section-title' style='font-size:18px' data-i18n='sensorOutputTitle'>&#128228; Output Options</h3>
+                <h2 class='section-title' style='font-size:18px' data-i18n='sensorOutputTitle'>&#128228; Output Options</h2>
                 <div style='display:flex;gap:20px;flex-wrap:wrap;align-items:center'>
                     <label class='checkbox-label' style='background:#1e3a8a;padding:8px 12px;border-radius:6px'>
                         <input type='checkbox' id='injectBuffer' title='Send data to monitor' data-i18n-title='sensorTipMonitor'>

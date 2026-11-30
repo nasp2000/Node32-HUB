@@ -179,6 +179,10 @@ Implemented in `usbip_server.cpp` (guarded `#if ENABLE_USBIP_SERVER == 1`, `:4`)
 
 ---
 
+### T48 impeccable (2026-11-30)
+
+T48-7: the status/devices/info boxes are 1 px bordered callouts (no left accent stripe), 8 px radius.
+
 ## 10. i18n keys
 
 Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServerPageTitle` ("🧩 USB Server (USB/IP)"), `usbServerStatusTitle`, `usbServerLoading`, `usbServerConfigTitle`, `usbServerEnabledLbl`, `usbServerPortLbl` ("TCP Port:"), `usbServerRecvTimeoutLbl`, `usbServerInWaitLbl`, `usbServerInfoDesc`, `usbServerNoData`, `usbServerStateLbl`, `usbServerClientsLbl`, `usbServerRunning` ("Running"), `usbServerStopped` ("Stopped"), `usbServerStatusError`, `usbServerDevicesTitle`, `usbServerDevicesLoading`, `usbServerDevicesNone`, `usbServerDevicesError`, `usbServerDevSlot`, `usbServerDevAddr`, `usbServerDevSpeed`, `usbServerDevBcd`, `usbSpeedLow/Full/High/Super/Unknown`, `usbServerSaveOk`, `usbServerSaveErr`, `usbServerRequestFail`, `usbTipHome`, `usbTipEnable`, `usbTipPort`, `usbTipRxTimeout`, `usbTipInTimeout`, `usbTipSave`, plus `homeUsbServer` (`:28`). Shared keys reused: `btnHome` (`:7`), `btnSave` (`:8`), `alertSaved` (`:957`), `alertSaveError` (`:958`), `emailErrorPrefix` (`:503`). PT mirrors exist in `lang_pt_ui.h:824-854` + `:1841-1846`.

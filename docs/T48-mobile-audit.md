@@ -227,6 +227,51 @@ modo só, acções não ficam ligadas, nomes do strip). Detector: 1 achado
 | 4 FTP | `↻` / SEND NOW / TEST | `/api/ftp-status` · `/api/ftp/send` · `/api/ftp/test` | T |
 | 5 System | tabs, Self-test, Restart, OTA, log | bloco partilhado | T |
 
+
+---
+
+## 5c. T48-5 — Harmonica Box `/radio-ui` (página desktop, auditoria 100% botões)
+
+Item do backlog: T48-5. Método igual: harness (`build_desktop_shots.py radio_ui`),
+detector, e um varrimento no Chromium + jsdom de **todos** os `<button>`.
+
+### Resultado do varrimento
+
+| Verificação | Medição | Estado |
+|---|---|---|
+| Botões no documento | **127** (105 no fixture jsdom) | — |
+| Botões sem handler (nem `onclick` próprio, nem na linha que os contém) | **0** | ok |
+| Alvos `$('id')` referidos pelo código que não existem no DOM | **0** de 78 ids | ok |
+| Suíte de comportamento | `test_radio.js` **349 → 351** (novos: "every button carries a handler", "every $() target exists") | verde |
+
+Não apareceu a classe de bug do Cam-M (controlo ligado a um id inexistente).
+
+### O que o impeccable mudou
+
+| Achado | Antes | Depois |
+|---|---|---|
+| 45 etiquetas funcionais a 9–10 px (`.mt`, `.lib-art-cnt`, `.agd-row label`, nav inferior, cabeçalhos de secção) | < 11 px | **11 px**; layout reconferido a 1440×900 e 390×844 (sem overflow) |
+| Texto terciário `--tx3` | `#74809F` = **4.45:1** | `#8B96B3` = 5.9:1 |
+| Capa `<img id="artImg">` sem `src` | re-pedia a própria página | placeholder 1×1 `data:` |
+| `rot-tx2` (aviso de rotação) | 11 px | 12 px |
+| Glows néon (10), ponto pulsante, riscas do vinil | — | **mantidos**: são o mundo visual do leitor; declarados em `PAGES/radio_ui.md` §10 |
+
+Detector: 25 → **12**, todos identidade declarada (glow/pulso/riscas).
+
+### Matriz botão → acção (representativa, 127 botões)
+
+| Grupo | Controlo | Acção | Verificação |
+|---|---|---|---|
+| Transporte | play/pause (`.ab`), anterior/seguinte, stop | `/api/radio/*` | T (349 asserts) |
+| Fila | SHUFFLE / REPEAT / SLEEP, `−`/`+` volume, seek | `togSh`/`togRp`/`togSl`, `volUp`/`volDown`/`seek` | T |
+| URL | campo `http://…` + PLAY | `playUrl` | T |
+| Bibliotecas | LIBRARY / RADIOS / RECENT / MORE (nav) | `sw` + `loadLib`/`loadRecent`/… | T |
+| Listas dinâmicas | linhas de estação/favorito/UPnP/pesquisa | `playStation`/`favPlay`/`upnpPlay`/`dsPlay` (onclick gerado) | T + varrimento |
+| Playlists | NEW/SAVE/LOAD/DEL, ADD, `−`/`+`, `×` | `agd*`/`savePl`/`loadPl`/`addPlay`/`qUp`/`qDown`/`rmQ` | T |
+| Rádio/UPnP | Discover, entrar/voltar, play | `upnpDiscover`/`upnpEnter*`/`upnpNavBack` | T |
+| Contexto | menu de contexto (long-press) | `ctxDo` | T |
+| Equalizador | cycle | `eqCycle` | T |
+
 ---
 
 ## 6. O que falta (próximos ticks)

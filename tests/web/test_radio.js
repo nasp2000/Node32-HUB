@@ -375,6 +375,41 @@ win.updProgress({ active: false });
 assertEq(tCur.textContent, '0:00', 'idle resets elapsed to 0:00');
 assertEq(prFl.style.width, '0%', 'idle bar is empty');
 
+// --- T48-5: no dead buttons on the Harmonica page ---------------------------
+// Every <button> in the shipped markup must carry an inline handler (the
+// dynamic rows are generated with onclick too), and every $('id') the page
+// code asks for must exist — a renamed id leaves a control silently inert,
+// which is exactly how the Cam-M Camera screen broke (T48-11).
+(function () {
+  var dead = [];
+  var btns = doc.querySelectorAll('button');
+  [].forEach.call(btns, function (b) {
+    var has = !!b.getAttribute('onclick');
+    if (!has) {
+      var p = b;
+      for (var i = 0; i < 3 && p; i++) {
+        if (p.getAttribute && p.getAttribute('onclick')) { has = true; break; }
+        p = p.parentElement;
+      }
+    }
+    if (!has) dead.push((b.id || b.className || b.textContent || '?').trim().slice(0, 40));
+  });
+  if (dead.length) { failed++; console.log('  \u2717 FAIL: buttons with no handler: ' + dead.join(', ')); }
+  else { passed++; console.log('  \u2713 every button carries a handler (' + btns.length + ' buttons)'); }
+
+  var src = Array.prototype.map.call(doc.querySelectorAll('script'), function (s) {
+    return s.textContent || '';
+  }).join('\n');
+  var re = /\$\('([A-Za-z0-9_-]+)'\)/g, m, seen = {}, missing = [];
+  while ((m = re.exec(src))) {
+    if (seen[m[1]]) continue;
+    seen[m[1]] = 1;
+    if (!doc.getElementById(m[1])) missing.push(m[1]);
+  }
+  if (missing.length) { failed++; console.log('  \u2717 FAIL: $() for missing ids: ' + missing.join(', ')); }
+  else { passed++; console.log('  \u2713 every $() target exists (' + Object.keys(seen).length + ' ids)'); }
+})();
+
 function finish() {
   dom.window.close();
   if (oldBrowser) oldBrowser.window.close();

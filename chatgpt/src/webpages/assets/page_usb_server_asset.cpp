@@ -8,18 +8,18 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
 
     <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
       <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='usbServerStatusTitle'>📊 Status</h2>
-      <div id='usb_server_status' class='mono' style='background:#1e3a8a;padding:12px;border-radius:4px;border-left:4px solid #3b82f6;color:#e0e7ff;font-size:13px' data-i18n='usbServerLoading'>Getting status...</div>
+      <div id='usb_server_status' class='mono' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px' data-i18n='usbServerLoading'>Getting status...</div>
     </div>
 
     <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
       <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='usbServerDevicesTitle'>🔌 USB Devices</h2>
-      <div id='usb_server_devices' class='mono' style='background:#1e3a8a;padding:12px;border-radius:4px;border-left:4px solid #3b82f6;color:#e0e7ff;font-size:13px;white-space:pre-wrap' data-i18n='usbServerDevicesLoading'>Getting devices...</div>
+      <div id='usb_server_devices' class='mono' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px;white-space:pre-wrap' data-i18n='usbServerDevicesLoading'>Getting devices...</div>
     </div>
 
     <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
       <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='usbServerConfigTitle'>⚙️ Configuration</h2>
 
-      <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:4px' data-i18n-html='usbServerInfoDesc'>
+      <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:8px' data-i18n-html='usbServerInfoDesc'>
         <div>🖧 <strong style='color:#60a5fa'>USB/IP:</strong> Exports USB-CDC devices to network clients.</div>
         <div>📡 <strong style='color:#60a5fa'>Port:</strong> TCP port where the server listens (default 3240).</div>
         <div>⏱️ <strong style='color:#60a5fa'>RX Timeout:</strong> Socket receive timeout.</div>

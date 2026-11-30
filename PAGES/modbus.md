@@ -179,6 +179,10 @@ Limits live in `modbus_core.h:76-77`: `MODBUS_MAX_DEVICES = 4`,
 
 ---
 
+### T48 impeccable (2026-11-30)
+
+T48-6: the write-value button was white on `#d97706` (3.2:1) -> background `#b45309` (4.6:1).
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.

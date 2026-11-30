@@ -486,6 +486,10 @@ python3 tests/packs/rs232/tdk_csv_report.py --selftest    # v1/v2/sensor + energ
   O timeout de `s_pending` continua a valer e duas leituras falhadas abortam o run.
 - `TX> <cmd>` é ecoado para o monitor em `loop_impl.h` quando o envio tem sucesso.
 
+### T48 impeccable (2026-11-30)
+
+T48-8: the eight sections are `<h2 class='section-title'>` and the `tdk-sub`/`tdk-subtitle` headings are `<h3>` (outline h1->h2->h3; sizes pinned at 14 px).
+
 ## 10. i18n
 
 Página: o texto de fallback é **inglês** (regra do repo) e todas as etiquetas/descrições usam

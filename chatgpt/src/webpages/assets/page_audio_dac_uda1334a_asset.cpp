@@ -17,7 +17,7 @@ const char PAGE_AUDIO_DAC_UDA1334A[] PROGMEM = R"HTML(
 
     <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
       <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='rs232StatusTitle'>&#128202; Status</h2>
-      <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:12px;margin:0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:4px'>
+      <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:8px'>
         <div><strong data-i18n='uda1334aInitialized'>Inicializado:</strong> <span id='initialized-status'>-</span></div>
         <div><strong data-i18n='uda1334aSampleRate'>Sampling Rate:</strong> <span id='current-sr'>-</span> Hz</div>
         <div><strong data-i18n='uda1334aBitDepth'>Profundidade de Bits:</strong> <span id='current-bd'>-</span> bits</div>
@@ -27,7 +27,7 @@ const char PAGE_AUDIO_DAC_UDA1334A[] PROGMEM = R"HTML(
 
     <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
       <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='ethernetConfigTitle'>&#9881;&#65039; Configuration</h2>
-      <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:4px;text-align:left' data-i18n-html='uda1334aInfo'>
+      <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:8px;text-align:left' data-i18n-html='uda1334aInfo'>
         <div data-i18n-html='udaIntroUda'>🔊 <strong style='color:#60a5fa'>UDA1334A:</strong> Digital-to-analog converter for I2S audio playback.</div>
         <div data-i18n-html='udaIntroRate'>🎧 <strong style='color:#60a5fa'>Rate/bit depth:</strong> Adjust the stream quality to the audio source.</div>
         <div data-i18n-html='udaIntroRoute'>🔁 <strong style='color:#60a5fa'>Automatic routing:</strong> Starts playback when eligible data arrives.</div>

@@ -27,7 +27,7 @@ const char PAGE_GOOGLE_SCRIPT[] PROGMEM = R"HTML(
 
 <div style='border:2px solid #f59e0b;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
 <h2 style='margin-top:0;color:#f59e0b' data-i18n='emailGoogleTitle'>&#129514; Google Apps Script</h2>
-<div style='font-size:13px;color:#94a3b8;margin-bottom:12px;padding:10px;background:#0a1628;border-left:3px solid #f59e0b;border-radius:4px' data-i18n-html='emailGoogleAdvInfo'><strong>Vantagens:</strong> Consome menos RAM do que SMTP.<br><strong>Como usar:</strong> 1) Cole o script abaixo em script.google.com, 2) Deploy como Web App, 3) Cole a URL no campo abaixo.</div>
+<div style='font-size:13px;color:#94a3b8;margin-bottom:12px;padding:10px;background:#0a1628;border:1px solid #f59e0b;border-radius:8px' data-i18n-html='emailGoogleAdvInfo'><strong>Vantagens:</strong> Consome menos RAM do que SMTP.<br><strong>Como usar:</strong> 1) Cole o script abaixo em script.google.com, 2) Deploy como Web App, 3) Cole a URL no campo abaixo.</div>
 <div class='section'>
 <h3 data-i18n='emailGasUrlLbl'>Google Apps Script URL</h3>
 <div class='section-desc' data-i18n='emailGasUrlDesc'>&#127760; URL do seu Google Apps Script Web App</div>
@@ -47,9 +47,9 @@ const char PAGE_GOOGLE_SCRIPT[] PROGMEM = R"HTML(
 </div>
 </form>
 
-<div style='border:2px solid #8b5cf6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
-<h2 style='margin-top:0;color:#8b5cf6' data-i18n='emailTestTitle'>&#129514; Teste de Email</h2>
-<div style='font-size:13px;color:#94a3b8;margin-bottom:12px;padding:10px;background:#0a1628;border-left:3px solid #8b5cf6;border-radius:4px' data-i18n='emailTestDesc'>Test email sending with the settings above.</div>
+<div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
+<h2 style='margin-top:0;color:#93c5fd' data-i18n='emailTestTitle'>&#129514; Teste de Email</h2>
+<div style='font-size:13px;color:#94a3b8;margin-bottom:12px;padding:10px;background:#0a1628;border:1px solid #60a5fa;border-radius:8px' data-i18n='emailTestDesc'>Test email sending with the settings above.</div>
 <button id='btn-test-email-gas' type='button' class='btn' style='width:100%;background:#7c3aed;border:1px solid #7c3aed' data-i18n='emailTestBtn' title='Send a test email' data-i18n-title='gasTipTest'>&#9993;&#65039; Send Test Email</button>
 </div>
 </div>

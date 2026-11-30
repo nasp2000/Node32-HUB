@@ -822,7 +822,7 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
      </label>
    </div>
    <div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center'>
-     <button type='button' onclick='mbWrSubmit()' style='padding:10px 24px;background:#d97706;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold' title='Write value to register' data-i18n-title='modbusTipWrite'>⚡ Write</button>
+     <button type='button' onclick='mbWrSubmit()' style='padding:10px 24px;background:#b45309;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold' title='Write value to register' data-i18n-title='modbusTipWrite'>⚡ Write</button>
     <span id='wr_result' style='font-size:13px;color:#94a3b8'></span>
    </div>
   </div>

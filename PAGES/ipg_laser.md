@@ -196,6 +196,10 @@ state (log ring, capture window, last command) is RAM-only and lost on reboot
 
 ---
 
+### T48 impeccable (2026-11-30)
+
+T48-6: the recommendation box text `#0ea5e9` on `#1e3a8a` (3.7:1) -> `#7dd3fc`; catalogue `<th>` text `#60a5fa` on core's blue header (2.2:1) -> `#eaf2ff`. T48-8: section titles are `<h2 class='section-title'>` (outline h1->h2, same 15 px).
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.
