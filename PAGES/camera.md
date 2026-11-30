@@ -370,7 +370,12 @@ Saved on every `cameraApplyConfig()`
   FB in PSRAM: **4 buffers at ≤ SVGA, 3 at XGA+ only while PSRAM still has
   > 5 MB free (else 2), 1 without PSRAM** (P2 — `cameraFbCount()` in
   `camera_resolution.h`, pure and native-tested; one buffer makes `fb_get()`
-  *be* the capture, which is the starvation the extra buffers remove);
+  *be* the capture, which is the starvation the extra buffers remove).
+  **The count follows the *init* mode, which is the largest one the board can
+  hold** (CAM-109: `cameraInitMode()` — ≥3 MB PSRAM opens at the sensor max, then
+  switches down to the configured mode, because the driver sizes its DMA buffers
+  inside `esp_camera_init`; without this, raising the resolution later produced no
+  frames at all). So a board running at 800×600 reports `fbCount=3`, not 4;
   `CAMERA_GRAB_LATEST`; **quality is exactly what the slider says** (P11/CAM-107:
   the old code silently raised anything below 18 to 18 at XGA+, so the control
   lied above ~1 MP). Measured on the .9 (one run per cell, low light — bytes are

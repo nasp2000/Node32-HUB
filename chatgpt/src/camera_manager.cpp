@@ -665,7 +665,33 @@ bool cameraBegin() {
         s_config.framesize = requestedFs;
         cameraConfigSave(s_config);
     }
-    hw.frame_size   = requestedFs;
+
+    // CAM-109: open at the LARGEST mode this board can hold, then switch down to
+    // `requestedFs` after init. The driver sizes its DMA buffers here, so any
+    // later set_framesize() to a bigger mode would otherwise produce no frames
+    // (measured: UXGA after an 800x600 init recorded 0 frames in 12 s with
+    // fb_get() returning NULL). Same model as the reference build.
+    // Cost: the buffers are sized for the init mode, so fb_count follows it
+    // (P2's 4 at <=SVGA becomes 3 when the init mode is XGA+). The only runtime
+    // alternative - a deinit/init on every increase - would block the HTTP task
+    // for seconds and drop the stream, so the boot-time cost is the safer trade.
+    const CamInitMode initMode = cameraInitMode(psramFound() ? 1 : 0,
+                                                (uint32_t)ESP.getFreePsram());
+    framesize_t initFs = requestedFs;
+    if (initMode == CAM_INIT_SENSOR_MAX) {
+        const framesize_t sensorMax = (framesize_t)cameraDetectedMaxFrameSize();
+        if ((int)sensorMax > (int)initFs) initFs = sensorMax;
+    } else if (initMode == CAM_INIT_CAP_VGA) {
+        if ((int)requestedFs > (int)FRAMESIZE_VGA) initFs = FRAMESIZE_VGA;
+    }
+    if (initFs != requestedFs) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "[CAM] DMA buffers opened at fs=%d (requested %d)",
+                 (int)initFs, (int)requestedFs);
+        camLog(msg);
+    }
+
+    hw.frame_size   = initFs;
     hw.pixel_format = PIXFORMAT_JPEG;
     // CAMERA_GRAB_LATEST: always returns the most recent frame, minimising latency.
     // Also ensures fb_get() is non-blocking when fb_count >= 2.
@@ -675,7 +701,7 @@ bool cameraBegin() {
         // Allocate frame buffers in PSRAM to preserve internal heap.
         hw.fb_location  = CAMERA_FB_IN_PSRAM;
         hw.jpeg_quality = computeJpegQuality(requestedFs, s_config.quality);
-        hw.fb_count = computeFbCount(requestedFs);
+        hw.fb_count = computeFbCount(initFs);
     } else {
         hw.fb_location  = CAMERA_FB_IN_DRAM;
         hw.jpeg_quality = computeJpegQuality(requestedFs, s_config.quality);
@@ -688,8 +714,9 @@ bool cameraBegin() {
     // 6-resolution probe chain (each failed esp_camera_init costs seconds).
     // On hard failure, exactly one retry at the VGA safe floor follows.
     framesize_t tryList[] = {
-        requestedFs,
-        FRAMESIZE_VGA
+        initFs,        // CAM-109: the mode the DMA buffers will cover
+        requestedFs,   // fallback: the mode actually asked for (tight PSRAM)
+        FRAMESIZE_VGA  // last resort
     };
 
     esp_err_t err = ESP_FAIL;
@@ -729,11 +756,14 @@ bool cameraBegin() {
         return false;
     }
 
-    if (usedFs != requestedFs) {
+    // CAM-109: compare against the mode the DRIVER was asked for, not the
+    // configured one — an init at UXGA is not a "fallback" for a board running
+    // at 800x600, and it must never be written to the config.
+    if (usedFs != initFs) {
         s_config.framesize = usedFs;
         cameraConfigSave(s_config);
         char msg[88];
-        snprintf(msg, sizeof(msg), "[CAM] Fallback applied: framesize %d -> %d", (int)requestedFs, (int)usedFs);
+        snprintf(msg, sizeof(msg), "[CAM] Fallback applied: framesize %d -> %d", (int)initFs, (int)usedFs);
         camLog(msg);
     }
 

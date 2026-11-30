@@ -400,3 +400,19 @@ TEST_CASE("Q3: resList advertises only measured landscape modes") {
     const std::string uvc = readSrc("../../chatgpt/src/camera_p4_uvc.h");
     CHECK(uvc.find("return w >= h;   // landscape/square only") != std::string::npos);
 }
+
+// --- CAM-109: init mode (the driver sizes its DMA buffers at init) --------
+TEST_CASE("init mode: open at the sensor max only when PSRAM can hold it") {
+    const uint32_t MB = 1024UL * 1024UL;
+    // Normal boards (S3 with 4-8 MB PSRAM): open at the largest mode, switch
+    // down afterwards - the only way a later upscale can produce frames.
+    CHECK(cameraInitMode(1, 8u * MB) == CAM_INIT_SENSOR_MAX);
+    CHECK(cameraInitMode(1, 6u * MB) == CAM_INIT_SENSOR_MAX);
+    // Tight PSRAM (2 MB): VGA is the ceiling, per the low-PSRAM safe mode.
+    CHECK(cameraInitMode(1, 2u * MB) == CAM_INIT_CAP_VGA);
+    CHECK(cameraInitMode(1, 3u * MB) == CAM_INIT_SENSOR_MAX);
+    CHECK(cameraInitMode(1, 3u * MB - 1) == CAM_INIT_CAP_VGA);
+    // No PSRAM: one DRAM buffer at the requested size, no room to grow.
+    CHECK(cameraInitMode(0, 0) == CAM_INIT_KEEP_REQUESTED);
+    CHECK(cameraInitMode(0, 8u * MB) == CAM_INIT_KEEP_REQUESTED);
+}

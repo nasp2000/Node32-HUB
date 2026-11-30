@@ -275,3 +275,25 @@ static inline uint8_t cameraAutoFpsForPixels(uint32_t pixels) {
     if (pixels <= 1024UL * 768UL) return 10;           // XGA
     return 8;                                          // UXGA and above
 }
+
+// --- CAM-109: init mode (the driver sizes its DMA buffers at init) ----------
+// esp_camera allocates the frame buffers (and their receive size) inside
+// esp_camera_init() from frame_size. set_framesize() later only changes the
+// sensor: a frame LARGER than the one opened at init does not fit the DMA
+// buffers and the pipeline produces nothing (measured: UXGA after an 800x600
+// init = 0 frames in 12 s, fb_get returning NULL).
+//
+// The reference build avoids this by opening the camera at its LARGEST mode and
+// switching DOWN to the requested one. We do the same, capped so a board with
+// little PSRAM keeps its current behaviour.
+typedef enum {
+    CAM_INIT_KEEP_REQUESTED = 0,  // no PSRAM (one DRAM buffer) or unknown
+    CAM_INIT_CAP_VGA        = 1,  // tight PSRAM: VGA is the ceiling
+    CAM_INIT_SENSOR_MAX     = 2,  // open at the sensor's largest mode
+} CamInitMode;
+
+static inline CamInitMode cameraInitMode(int psramAvailable, uint32_t freePsram) {
+    if (!psramAvailable) return CAM_INIT_KEEP_REQUESTED;
+    if (freePsram < (3UL * 1024UL * 1024UL)) return CAM_INIT_CAP_VGA;
+    return CAM_INIT_SENSOR_MAX;
+}
