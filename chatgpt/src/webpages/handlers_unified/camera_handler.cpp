@@ -10,6 +10,7 @@ void storNoteSdWrite(uint64_t bytes);
 #include "../../camera_resolution.h"
 #include "../../camera_record.h"
 #include "../../camera_motion.h"
+#include "../../camera_stream_policy.h"  // P10: camPumpPeriodMs (frame budget)
 #include "../../camera_p4_h264.h"  // Fase 1: codec/bitrate clamps (pure header)
 #include "../../camera_p4_h264_enc.h"  // Fase 1: HW availability (stub off-P4)
 #include "../../camera_p4_vision.h"  // Fase 5: vision clamps (pure header)
@@ -51,7 +52,10 @@ String cameraBuildStatusJson() {
     // Fase 5: 1536 B PSRAM (was 1024) — the P4 vision block adds ~11 keys.
     // CAM-83: 2048 — the USB `resList` now carries every advertised mode
     // (e.g. "1920x1080,1280x960,1280x720,1024x768,800x600,640x480,...").
-    SpiRamJsonDocument doc(2048);
+    // P10: 2560 — the instrumentation block (fbNullCount/capIntervalP95Ms/
+    // memcpyUs/sdWriteMs + the wTime/fTime/dTime/oTime/cTime parity fields) sits
+    // on top of the P4 vision block.
+    SpiRamJsonDocument doc(2560);
     doc["ready"] = cameraIsReady();
     doc["initInProgress"] = cameraInitInProgress();
     doc["model"] = cameraGetDetectedModel();
@@ -152,6 +156,31 @@ String cameraBuildStatusJson() {
     // P4 (refcount): driver buffers held right now. 0 idle, 1-3 while streaming
     // (latest + viewer); a rising number means a leaked reference.
     doc["fbHeld"] = (int)cameraFbHeldNow();
+    // P10: instrumentation with the same names the reference build publishes.
+    // `fbNull` (P2) stays for compatibility; `fbNullCount` is the canonical name.
+    doc["fbNullCount"] = cameraFbNullCount();
+    doc["capIntervalP95Ms"] = cameraPumpJitterP95();
+    doc["memcpyUs"] = cameraRecordCopyUs();
+    doc["sdWriteMs"] = cameraRecordSdWriteMs();
+    // Reference-build parity: oTime/cTime (open / header-rewrite+close), dTime
+    // (motion sample), real recording fps and the busy share of the frame budget.
+    doc["recOpenMs"] = cameraRecordOpenMs();
+    doc["recCloseMs"] = cameraRecordCloseMs();
+    doc["motionUs"] = cameraMotionSampleUs();
+    {
+        const uint32_t recFrames = cameraRecordFrameCount();
+        const uint32_t recSecs = cameraRecordElapsedSecs();
+        doc["recFpsReal"] = (cameraRecordActive() && recSecs) ? (recFrames / recSecs) : 0;
+        // Busy%: the per-frame budget we can attribute (copy + motion + SD write)
+        // over the frame period, capped at 100. SD writes are asynchronous, so a
+        // value near 100 means the card is the limit, not that the capture stalled.
+        const uint32_t intervalMs = camPumpPeriodMs(cameraEffectiveFps());
+        const uint32_t perFrameUs = cameraRecordCopyUs() + cameraMotionSampleUs() +
+                                    (cameraRecordSdWriteMs() * 1000UL);
+        doc["busyPct"] = intervalMs ? (int)((perFrameUs / (intervalMs * 10UL)) > 100UL
+                                            ? 100 : (perFrameUs / (intervalMs * 10UL)))
+                                    : 0;
+    }
     // P3 (dedicated capture task): cadence of the captured frames (ms). The
     // sample is taken at capture time, so network jitter is not included — it
     // is the number that shows whether the pump still inherits loop()'s jitter.

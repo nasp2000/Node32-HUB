@@ -81,6 +81,9 @@ static uint8_t  s_activeSkip     = 1;   // check every other frame when motion a
 // more — this stays false and cameraMotionSamplingActive() keeps its meaning for
 // the callers that still check it (snapshot/record no longer have to wait).
 static volatile bool s_sampling = false;
+// P10: average sample cost (the reference build's dTime).
+static uint32_t s_sampleUsTotal = 0;
+static uint32_t s_sampleCount   = 0;
 
 // Recording ownership: true only when THIS module started the session.
 // Prevents the post-motion timeout from finalising a manual/dashcam recording.
@@ -275,6 +278,12 @@ static bool captureGrayscaleThumb(uint8_t* thumbBuf) {
 
 bool cameraMotionSamplingActive() {
     return s_sampling;
+}
+
+// P10: average microseconds per motion sample (decode or UYVY tap). Served as
+// `motionUs` so the busy budget can include it, like the reference build's dTime.
+uint32_t cameraMotionSampleUs() {
+    return (s_sampleCount ? (s_sampleUsTotal / s_sampleCount) : 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -531,7 +540,14 @@ void cameraMotionTick(uint32_t nowMs) {
     // Scratch buffer lives in PSRAM (allocated by cameraMotionBegin) to keep
     // the internal heap free.
     if (!s_thumbScratch) return;
-    if (!captureGrayscaleThumb(s_thumbScratch)) return;
+    // P10: dTime — how long the sample itself costs (decode or UYVY tap).
+    const uint32_t tSample = micros();
+    const bool sampled = captureGrayscaleThumb(s_thumbScratch);
+    if (sampled) {
+        s_sampleUsTotal += (uint32_t)(micros() - tSample);
+        s_sampleCount++;
+    }
+    if (!sampled) return;
     cameraMotionUpdate(s_thumbScratch, MOTION_THUMB_W, MOTION_THUMB_H);
 
     // Best-frame tracking: while the event runs, keep the highest-score

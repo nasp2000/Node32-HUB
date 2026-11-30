@@ -1246,6 +1246,10 @@ void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples) {
     camPumpJitterStats(&s_pumpJitter, meanMs, sdMs, samples);
 }
 
+// P10: tail of the same window (ms). The mean hides a stall every few seconds;
+// this is the number that matches what a viewer calls a freeze.
+uint32_t cameraPumpJitterP95() { return camPumpJitterP95(&s_pumpJitter); }
+
 // P7: the concrete capture rate in use (1..30). `cameraGetConfig().fps` is the
 // stored preference, where 0 means auto; every consumer that needs a number
 // (pump period, AVI header, H.264 GOP, filler pacing) must use this.

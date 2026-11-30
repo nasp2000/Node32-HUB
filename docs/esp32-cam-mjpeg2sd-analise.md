@@ -455,6 +455,15 @@ dentro deste pack. A prova (REC instantâneo e sem poll de 5 s) exige OTA.
 
 ### P10 — Instrumentação igual à deles (para provar paridade) · ~2 h
 
+**Estado: implementado na fonte (2026-11-30, item T44-P10).** O status passou a
+publicar o orçamento por etapa, com os nomes que o build de referência regista
+(wTime/fTime/dTime/oTime/cTime + Busy% + fps real): `sdWriteMs` (wTime),
+`memcpyUs` (fTime — a cópia do frame para o pacote do gravador; o stream é
+zero-copy desde o P4), `motionUs` (dTime), `recOpenMs`/`recCloseMs`
+(oTime/cTime), `recFpsReal` e `busyPct`, mais `fbNullCount` e `capIntervalP95Ms`
+(a cauda da janela P3, que a média esconde). Tudo sai também no push `/ws/cam`
+porque é o mesmo `cameraBuildStatusJson()`. A prova em HW exige OTA.
+
 - Eles registam, por sessão: `wTimeTot` (SD), `fTimeTot` (buffer), `dTimeTot`
   (deteção), `oTime`/`cTime` (abrir/fechar), "Busy %" e fps real no nome do
   ficheiro. Nós temos `cameraLoopPumpFeedMs` e fps do stream, mas não o

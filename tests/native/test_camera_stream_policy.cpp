@@ -208,3 +208,38 @@ TEST_CASE("fb budget: latest only when viewers + latest + DMA fit in fb_count") 
     // The ref table must be able to hold the mailboxes plus the latest.
     CHECK(CAM_FB_REF_SLOTS >= CAM_MAX_MJPEG_CLIENTS + 2);
 }
+
+// --- P10: capture-interval p95 (tail, not the mean) -----------------------
+TEST_CASE("jitter: p95 exposes the tail the mean hides") {
+    CamPumpJitter j;
+    camPumpJitterReset(&j);
+    CHECK(camPumpJitterP95(&j) == 0);          // empty window
+
+    // 20 samples at 100 ms and 2 stalls at 400 ms: the mean stays ~127 ms but
+    // the tail is what the viewer notices, so p95 must land on the stalls.
+    uint32_t t = 0;
+    camPumpJitterPush(&j, t);
+    for (int i = 0; i < 18; i++) { t += 100; camPumpJitterPush(&j, t); }
+    t += 400; camPumpJitterPush(&j, t);
+    t += 400; camPumpJitterPush(&j, t);
+    uint32_t mean = 0, sd = 0; uint8_t n = 0;
+    camPumpJitterStats(&j, &mean, &sd, &n);
+    CHECK(n == 20);
+    CHECK(mean < 200);                          // the mean hides the stalls
+    CHECK(camPumpJitterP95(&j) == 400);         // the tail does not
+
+    // A flat window has p95 == mean == the interval.
+    camPumpJitterReset(&j);
+    t = 0;
+    camPumpJitterPush(&j, t);
+    for (int i = 0; i < 10; i++) { t += 83; camPumpJitterPush(&j, t); }
+    CHECK(camPumpJitterP95(&j) == 83);
+
+    // Stalls beyond the window are discarded by push (not cadence).
+    camPumpJitterReset(&j);
+    camPumpJitterPush(&j, 0);
+    camPumpJitterPush(&j, 100);
+    camPumpJitterPush(&j, 20000);   // ignored, re-anchors
+    camPumpJitterPush(&j, 20100);
+    CHECK(camPumpJitterP95(&j) == 100);
+}

@@ -108,6 +108,15 @@ uint8_t cameraPhotoPending();
 // lifetime oldest-first drops. Served as `psramBuf`/`psramDrop` in status.
 void cameraRecordRingStats(uint32_t* outUsed, uint32_t* outDropped);
 
+// P10: the reference build's wTime/fTime/oTime/cTime in our terms. Average ms of
+// SD write per frame, average us copying a frame into its packet, and the last
+// session's open / close(header rewrite) cost in ms. Served as sdWriteMs,
+// memcpyUs, recOpenMs, recCloseMs.
+uint32_t cameraRecordSdWriteMs();
+uint32_t cameraRecordCopyUs();
+uint32_t cameraRecordOpenMs();
+uint32_t cameraRecordCloseMs();
+
 // Full SD path of the file being recorded (empty string if inactive).
 const String& cameraRecordPath();
 

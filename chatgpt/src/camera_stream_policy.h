@@ -243,3 +243,23 @@ static inline bool camFillerResend(uint32_t quietMs, uint32_t sinceSendMs,
 static inline bool camFbKeepLatest(uint8_t fbCount, uint8_t viewers) {
     return (int)fbCount >= (int)viewers + 2;
 }
+
+// --- P10: capture-interval p95 (same window as the jitter mean) -------------
+// The mean hides the tail: a stream can average 100 ms and still show 300 ms
+// every few seconds (a stall the eye sees as a freeze). The reference build
+// publishes per-frame timings; this is our tail number. n <= 32, so a copy +
+// insertion sort in the status handler is cheaper than keeping a sorted ring.
+static inline uint32_t camPumpJitterP95(const CamPumpJitter* j) {
+    if (!j || j->n == 0) return 0;
+    uint32_t v[CAM_PUMP_JITTER_SAMPLES];
+    const uint8_t n = (j->n > CAM_PUMP_JITTER_SAMPLES) ? CAM_PUMP_JITTER_SAMPLES : j->n;
+    for (uint8_t i = 0; i < n; i++) {
+        uint32_t x = j->iv[i];
+        uint8_t k = i;
+        while (k > 0 && v[k - 1] > x) { v[k] = v[k - 1]; k--; }
+        v[k] = x;
+    }
+    // Nearest-rank p95 on the values actually held.
+    uint32_t idx = (uint32_t)((n - 1u) * 95u / 100u);
+    return v[idx];
+}

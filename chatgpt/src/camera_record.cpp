@@ -285,6 +285,13 @@ static SemaphoreHandle_t s_ringMux     = nullptr;
 static size_t   s_ioUsed         = 0;
 static uint32_t s_ioFlushCount   = 0;
 static uint32_t s_ioWriteMsTotal = 0;
+// P10: per-frame instrumentation, the same numbers the reference build logs
+// (wTime/fTime/oTime/cTime). `s_ioWriteMsTotal` is per flush; status divides it
+// by the frame count so it reads as ms per frame.
+static uint32_t s_copyUsTotal    = 0;   // time copying a frame into its packet (fTime)
+static uint32_t s_copySamples    = 0;
+static uint32_t s_lastOpenMs     = 0;   // AVI/.264 open duration (oTime)
+static uint32_t s_lastCloseMs    = 0;   // header rewrite + close (cTime)
 static uint32_t s_frameProcMsTot = 0;
 static volatile bool s_writerBusy = false;
 
@@ -689,6 +696,21 @@ static uint32_t cameraRecordRingDrain(uint32_t maxFrames) {
 }
 
 // Ring occupancy for the status page (bytes held + lifetime drops).
+// P10: per-frame instrumentation for /api/camera/status, the reference build's
+// wTime/fTime/oTime/cTime in our terms:
+//   sdWriteMs — average ms of SD write per appended frame (async writer);
+//   copyUs    — average us copying a frame into its packet (fTime; the stream
+//               path itself is zero-copy since P4);
+//   openMs/closeMs — last session's open and header-rewrite+close cost.
+uint32_t cameraRecordSdWriteMs() {
+    return (s_frameCount ? (s_ioWriteMsTotal / s_frameCount) : 0);
+}
+uint32_t cameraRecordCopyUs() {
+    return (s_copySamples ? (s_copyUsTotal / s_copySamples) : 0);
+}
+uint32_t cameraRecordOpenMs()  { return s_lastOpenMs; }
+uint32_t cameraRecordCloseMs() { return s_lastCloseMs; }
+
 void cameraRecordRingStats(uint32_t* outUsed, uint32_t* outDropped) {
     uint32_t u = 0, d = 0;
     if (s_ringOn && s_ringMux && xSemaphoreTake(s_ringMux, pdMS_TO_TICKS(5)) == pdTRUE) {
@@ -703,6 +725,7 @@ void cameraRecordRingStats(uint32_t* outUsed, uint32_t* outDropped) {
 bool cameraRecordStartEx(uint8_t fps, uint8_t framesizeVal, uint16_t w, uint16_t h,
                          const char* tag, CameraRecordStartResult* outCause) {
     if (outCause) *outCause = CAM_REC_OK;
+    const uint32_t tOpen = micros();   // P10: oTime, the reference build's open cost
     if (s_active) {
         if (outCause) *outCause = CAM_REC_ALREADY_ACTIVE;
         return false;
@@ -800,6 +823,7 @@ bool cameraRecordStartEx(uint8_t fps, uint8_t framesizeVal, uint16_t w, uint16_t
     s_active  = true;
     s_startMs = millis();
     s_lastFrameMs = s_startMs;
+    s_lastOpenMs = (uint32_t)((micros() - tOpen) / 1000UL);   // P10 (oTime)
     directLogPrintln("[CAM] Recording started");
     return true;
 #else
@@ -975,7 +999,10 @@ void cameraRecordFrame(const uint8_t* jpegData, size_t jpegLen) {
                 uint8_t* packet = s_packetSlots[slotIdx].buf;
                 wFCC(packet, "00dc");
                 wLE32(packet + 4, (uint32_t)jpegLen);
+                const uint32_t tCopy = micros();
                 memcpy(packet + FRAME_HDR_BYTES, jpegData, jpegLen);
+                s_copyUsTotal += (uint32_t)(micros() - tCopy);
+                s_copySamples++;
                 if (paddedLen != jpegLen) packet[FRAME_HDR_BYTES + jpegLen] = 0;
 
                 CamWriteItem item = { slotIdx, true, nullptr, totalLen };
@@ -999,7 +1026,10 @@ void cameraRecordFrame(const uint8_t* jpegData, size_t jpegLen) {
             }
             wFCC(packet, "00dc");
             wLE32(packet + 4, (uint32_t)jpegLen);
+            const uint32_t tCopy = micros();
             memcpy(packet + FRAME_HDR_BYTES, jpegData, jpegLen);
+            s_copyUsTotal += (uint32_t)(micros() - tCopy);
+            s_copySamples++;
             if (paddedLen != jpegLen) packet[FRAME_HDR_BYTES + jpegLen] = 0;
 
             if (!cameraRecordWriteBuffered(packet, totalLen)) {
@@ -1030,7 +1060,10 @@ void cameraRecordFrame(const uint8_t* jpegData, size_t jpegLen) {
             if (packet) {
                 wFCC(packet, "00dc");
                 wLE32(packet + 4, (uint32_t)jpegLen);
+                const uint32_t tCopy = micros();
                 memcpy(packet + FRAME_HDR_BYTES, jpegData, jpegLen);
+                s_copyUsTotal += (uint32_t)(micros() - tCopy);
+                s_copySamples++;
                 if (paddedLen != jpegLen) packet[FRAME_HDR_BYTES + jpegLen] = 0;
                 if (cameraRecordRingPush(packet, totalLen)) {
                     free(packet);
@@ -1126,6 +1159,7 @@ bool cameraRecordFinish() {
 #if ENABLE_SDCARD==1
     if (!s_active) return false;
     s_active = false;
+    const uint32_t tClose = micros();   // P10: cTime, header rewrite + close
 
     if (!s_file) return false;
 

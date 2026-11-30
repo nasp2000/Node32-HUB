@@ -128,6 +128,10 @@ void cameraMotionReset();
 // Safe to call from any task (loop + HTTP).
 bool cameraMotionSamplingActive();
 
+// P10: average microseconds a motion sample costs (decode on S3, UYVY tap on
+// P4) — the reference build's dTime. Served as `motionUs` in status.
+uint32_t cameraMotionSampleUs();
+
 // Called from cameraLoop() — drives the adaptive capture cycle and
 // triggers cameraRecordStart/cameraRecordFinish when motion events occur.
 // nowMs: current millis().
