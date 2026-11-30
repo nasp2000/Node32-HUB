@@ -15,10 +15,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Slots in the ring. 3 = one being written + one pinned by the (single,
-// CAM-91) viewer + one slack slot, so a slow client never stops publishing.
-// Each slot costs one full JPEG buffer in PSRAM; the cap stays at 3 because
-// that is the smallest size with a free slot for every viewer state.
+// Slots in the ring. 3 = one being written + up to two pinned viewers
+// (cap 1 in CAM-91, 2 since P6) + slack, so a slow client never stops
+// publishing. Each slot costs one full JPEG buffer in PSRAM; the cap stays at
+// 3 because that is the smallest size with a free slot for every viewer state.
 #define CAM_STREAM_SLOTS 3
 
 // Pick the slot the writer should publish into. `refs[i] > 0` means a viewer

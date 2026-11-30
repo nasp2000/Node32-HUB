@@ -69,8 +69,8 @@ TEST_CASE("P2 fallback: recorder tick captures only when staging has gone quiet"
 
 TEST_CASE("P2 wiring: staging pump feeds the file and publishes the heartbeat") {
     const std::string manager = readSrc("camera_manager.cpp");
-    CHECK(contains(manager, "cameraPumpNeeded(s_streamActive, pumpForH264, pumpForRec)"));
-    CHECK(contains(manager, "pumpForRec = recMjpeg && !cameraRecordSelfPaced()"));
+    CHECK(contains(manager, "cameraPumpNeeded(s_streamActive, d.h264, d.rec)"));
+    CHECK(contains(manager, "d.rec = d.mjpegRec && !cameraRecordSelfPaced();"));
     CHECK(contains(manager, "cameraPumpFeedsRecorder(recMjpeg)"));
     CHECK(contains(manager, "s_lastPumpFeedMs = millis()"));
 

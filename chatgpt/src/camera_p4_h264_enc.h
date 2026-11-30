@@ -50,6 +50,11 @@ const char* p4H264BeginDiag();
 uint32_t p4H264EncodeFails();
 int p4H264LastEncodeErr();
 
+// CAM-108 (P4): lifetime count of NAL blobs successfully encoded and handed
+// to the recorder. Served as `h264Nals`; together with h264EncFails it tells
+// "encoder never called" (both 0) from "called but failing" (fails > 0).
+uint32_t p4H264NalCount();
+
 // False on cores without the esp_h264 HW encoder (stub builds).
 bool p4H264HwAvailable();
 
@@ -63,5 +68,6 @@ static inline bool p4H264HwAvailable() { return false; }
 static inline const char* p4H264BeginDiag() { return ""; }
 static inline uint32_t p4H264EncodeFails() { return 0; }
 static inline int p4H264LastEncodeErr() { return 0; }
+static inline uint32_t p4H264NalCount() { return 0; }
 
 #endif  // TARGET_BOARD_P4

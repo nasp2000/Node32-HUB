@@ -41,7 +41,9 @@ TEST_CASE("P3 ring shape: 2-3 slots, always more slots than viewers") {
     CHECK(CAM_STREAM_SLOTS >= 2);
     CHECK(CAM_STREAM_SLOTS <= 3);
     CHECK(CAM_STREAM_SLOTS == 3);  // the size currently allocated in PSRAM
-    CHECK(CAM_MAX_MJPEG_CLIENTS == 1);
+    // The cap moved 1 (CAM-91) -> 2 (P6/CAM-106); the ring still outnumbers it.
+    CHECK(CAM_MAX_MJPEG_CLIENTS >= 1);
+    CHECK(CAM_MAX_MJPEG_CLIENTS <= 2);
     CHECK(CAM_STREAM_SLOTS > CAM_MAX_MJPEG_CLIENTS);  // writer keeps a free slot
 }
 

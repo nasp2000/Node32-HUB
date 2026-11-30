@@ -113,6 +113,9 @@ String cameraBuildStatusJson() {
     doc["h264Diag"] = p4H264BeginDiag();
     doc["h264EncFails"] = p4H264EncodeFails();
     doc["h264EncErr"] = p4H264LastEncodeErr();
+    // CAM-108 (P4): NAL blobs actually encoded. Both this and h264EncFails
+    // stay 0 when the pump never reaches the encoder — the .18 bench case.
+    doc["h264Nals"] = p4H264NalCount();
     // CAM-81: why the USB source is not streaming (empty = never tried).
     doc["usbDiag"] = cameraP4UsbDiag();
     // CAM-84: ISP colour pipeline + the sensor format the DRIVER reports

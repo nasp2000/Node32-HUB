@@ -1,5 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include <cstdio>
 #include <string>
 
 // Compiles the PRODUCTION header directly (strategy 3: compile prod source).
@@ -319,4 +320,53 @@ TEST_CASE("CAM-77: encode-failure diag is short, rate-limited and reports recove
     CHECK(cameraH264EncRecovered(0) == false);   // never failed: nothing to say
     CHECK(cameraH264EncRecovered(1) == true);
     CHECK(cameraH264EncRecovered(250) == true);
+}
+
+TEST_CASE("P4: encode errors are logged at most once per second (with wrap)") {
+    // First failure always says something; repeats wait a full period.
+    CHECK(cameraH264EncLogDue(0, 0) == true);
+    CHECK(cameraH264EncLogDue(999, 1) == false);
+    CHECK(cameraH264EncLogDue(1001, 1) == true);   // exactly 1 s
+    CHECK(cameraH264EncLogDue(1500, 600) == false);
+    CHECK(cameraH264EncLogDue(2500, 600) == true);
+    // millis() wrap: subtraction, not `now > last + period`.
+    CHECK(cameraH264EncLogDue(500u, 0xFFFFFD44u) == true);   // 1200 ms later
+    CHECK(cameraH264EncLogDue(500u, 0xFFFFFFFCu) == false);  // 604 ms later
+}
+
+TEST_CASE("P4: error line carries the code, NAL count and streak") {
+    char line[48];
+    cameraH264EncLogText(line, sizeof(line), -3, 0, 12);
+    CHECK(strcmp(line, "err=-3 nals=0 streak=12") == 0);
+    cameraH264EncLogText(line, sizeof(line), -5, 37, 1);
+    CHECK(strcmp(line, "err=-5 nals=37 streak=1") == 0);
+    cameraH264EncLogText(line, 8, -3, 0, 12);       // truncated, still terminated
+    CHECK(strlen(line) == 7);
+    cameraH264EncLogText(nullptr, sizeof(line), -3, 0, 1);
+    cameraH264EncLogText(line, 0, -3, 0, 1);        // no crash
+}
+
+namespace {
+std::string readSrc(const char* rel) {
+    std::string path = std::string("../../chatgpt/src/") + rel;
+    FILE* f = fopen(path.c_str(), "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << path);
+    std::string out;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+}  // namespace
+
+TEST_CASE("P4: NAL counter and 1/s error log are wired in production") {
+    const std::string enc = readSrc("camera_p4_h264_enc.cpp");
+    CHECK(enc.find("s_nalTotal++") != std::string::npos);
+    CHECK(enc.find("cameraH264EncLogDue(nowMs, s_lastErrLogMs)") != std::string::npos);
+    CHECK(enc.find("cameraH264EncLogText(why, sizeof(why)") != std::string::npos);
+    CHECK(enc.find("uint32_t p4H264NalCount() { return s_nalTotal; }") != std::string::npos);
+    CHECK(enc.find("s_nalTotal = 0; s_lastErrLogMs = 0;") != std::string::npos);
+    const std::string handler = readSrc("webpages/handlers_unified/camera_handler.cpp");
+    CHECK(handler.find("doc[\"h264Nals\"] = p4H264NalCount();") != std::string::npos);
 }

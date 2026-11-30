@@ -111,6 +111,27 @@ static inline bool cameraH264EncRecovered(uint32_t failsBefore) {
     return failsBefore > 0;
 }
 
+// P4 (original P4 item): say it at most once per second, including the first
+// failure. A tight encode loop can fail on every frame; the time gate keeps
+// the Web Serial Monitor readable. Subtraction (not `now > last + period`)
+// keeps this correct across the millis() wrap.
+#define CAM_H264_LOG_PERIOD_MS 1000UL
+
+static inline bool cameraH264EncLogDue(uint32_t nowMs, uint32_t lastLogMs) {
+    if (lastLogMs == 0) return true;
+    return (uint32_t)(nowMs - lastLogMs) >= CAM_H264_LOG_PERIOD_MS;
+}
+
+// Error line payload: the error code is not enough — `nals=0` tells an empty
+// session (encoder never produced a blob) from one that encodes and then
+// fails. Kept short for the PSRAM log buffer.
+static inline void cameraH264EncLogText(char* out, size_t cap, int err,
+                                        uint32_t nals, uint32_t fails) {
+    if (!out || cap == 0) return;
+    snprintf(out, cap, "err=%d nals=%u streak=%u", err,
+             (unsigned)nals, (unsigned)fails);
+}
+
 // --- Input formats (esp_h264_types.h, hardware-silicon dependent) ------------
 // The CSI pipeline hands us UYVY (2 bytes/px). The encoder's accepted raw
 // format depends on silicon revision, via ESP_H264_HW_IS_SUPPORTED_PIC_TYPE():

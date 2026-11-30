@@ -59,6 +59,8 @@ static uint32_t s_outCap = 0;
 static uint32_t s_encFails = 0;           // consecutive process() failures
 static uint32_t s_encFailTotal = 0;       // lifetime failures (status/diag)
 static int      s_encLastErr = 0;         // last esp_h264_enc_process() code
+static uint32_t s_nalTotal = 0;           // CAM-108: successful NAL blobs
+static uint32_t s_lastErrLogMs = 0;       // CAM-108: 1 error line per second
 static uint16_t s_w = 0, s_h = 0;         // requested geometry
 static uint16_t s_aw = 0, s_ah = 0;       // 16-px aligned geometry
 static uint8_t  s_fmt = CAM_H264_FMT_HW;  // input layout of the opened encoder
@@ -212,10 +214,16 @@ bool p4H264EncodeUyvy(const uint8_t* uyvy, size_t uyvyLen,
         char d[CAM_H264_ENC_DIAG_CAP];
         cameraH264EncDiag(d, sizeof(d), (int)e);
         p4H264SetDiag(d);
-        if (cameraH264EncShouldLog(s_encFails, 100)) {
-            p4H264Log(String("[CAM-P4/H264] encode failed err=") + (int)e +
-                      " (out=" + (uint32_t)encOut.length + "B, streak " +
-                      s_encFails + ", total " + s_encFailTotal + ")", ERROR);
+        // CAM-108 (P4): at most one line per second, with the NAL count so a
+        // 0-frame recording is diagnosable from the Web Serial Monitor.
+        const uint32_t nowMs = millis();
+        if (cameraH264EncLogDue(nowMs, s_lastErrLogMs)) {
+            s_lastErrLogMs = nowMs;
+            char why[48];
+            cameraH264EncLogText(why, sizeof(why), (int)e, s_nalTotal, s_encFails);
+            p4H264Log(String("[CAM-P4/H264] encode failed ") + why +
+                      " (out=" + (uint32_t)encOut.length + "B, total " +
+                      s_encFailTotal + ")", ERROR);
         }
         return false;
     }
@@ -226,6 +234,7 @@ bool p4H264EncodeUyvy(const uint8_t* uyvy, size_t uyvyLen,
         s_encFails = 0;
     }
     s_frames++;
+    s_nalTotal++;
     if (out) *out = s_outBuf;
     if (outLen) *outLen = encOut.length;
     return true;
@@ -242,12 +251,14 @@ void p4H264End() {
     if (s_outBuf) { esp_h264_free(s_outBuf); s_outBuf = nullptr; }
     s_inCap = 0; s_outCap = 0; s_frames = 0;
     s_encFails = 0; s_encLastErr = 0;
+    s_nalTotal = 0; s_lastErrLogMs = 0;
     s_fmt = CAM_H264_FMT_HW; s_isSw = false;
 }
 
 // CAM-77 diagnostics: lifetime encode failures + last error code.
 uint32_t p4H264EncodeFails() { return s_encFailTotal; }
 int p4H264LastEncodeErr() { return s_encLastErr; }
+uint32_t p4H264NalCount() { return s_nalTotal; }
 
 #else  // !P4_HAVE_H264_HW — core without esp_h264 (e.g. 3.3.5 P4 packs)
 
@@ -258,6 +269,7 @@ bool p4H264Begin(uint16_t, uint16_t, uint8_t, uint32_t) { return false; }
 bool p4H264EncodeUyvy(const uint8_t*, size_t, const uint8_t**, size_t*) { return false; }
 uint32_t p4H264EncodeFails() { return 0; }
 int p4H264LastEncodeErr() { return 0; }
+uint32_t p4H264NalCount() { return 0; }
 void p4H264End() {}
 
 #endif  // P4_HAVE_H264_HW
