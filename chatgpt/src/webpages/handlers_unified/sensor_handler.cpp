@@ -196,7 +196,15 @@ void handleChartCapsGet(HttpRequest& req, HttpResponse& res) {
     // the charts page draws it as a dedicated source (voltage/current).
     json += ",\"tdk\":";
     json += (ENABLE_TDK_LAMBDA == 1) ? "true" : "false";
-    json += "}";
+    // Which device owns the shared UART2 right now: the charts page opens
+    // configured for it (TDK ring, or the RS232 columns of Amada/IPG/RAMBOX).
+    json += ",\"active\":\"";
+#if ENABLE_RS232 == 1
+    json += rs232ModuleKey(rs232ModulesActive());
+#else
+    json += "none";
+#endif
+    json += "\"}";
     res.sendJson(json);
 }
 

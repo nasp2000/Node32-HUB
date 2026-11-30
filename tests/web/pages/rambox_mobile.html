@@ -806,6 +806,19 @@
     });
     el.no.textContent = st.step + ' / ' + STEPS;
     if (window.MU && MU.stripActive) MU.stripActive(el.navStrip, st.step);
+    if (el.navStrip) {
+      // the columns carry no visible label (the page name is the title): give
+      // each one its screen name, like the GcodeSender and Cam pages (T48-16)
+      var LABELS = [['rbNavStatus', 'Status'], ['rbNavArrivals', 'Arrivals'],
+                    ['rbNavCfg', 'Config'], ['gmTitleSys', 'System']];
+      el.navStrip.querySelectorAll('.ncol').forEach(function (col) {
+        var n = parseInt(String(col.getAttribute('data-step-go') || '0'), 10);
+        var lab = LABELS[n - 1];
+        if (lab) col.setAttribute('aria-label', t(lab[0], lab[1]));
+        if (n === st.step) col.setAttribute('aria-current', 'step');
+        else col.removeAttribute('aria-current');
+      });
+    }
     if (window.MPSystem) {
       if (st.step === STEP_SYS) MPSystem.open();
       else MPSystem.close();

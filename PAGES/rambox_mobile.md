@@ -79,4 +79,20 @@ nav         ← · n / 4 · →
 | Renderer | `chatgpt/src/webpages/renderers/rambox_mobile_page_renderer.cpp/.h` |
 | Routes | `chatgpt/src/webpages/routes/web_routes_rambox.cpp` (`/m`, `/rambox` redirect) |
 | Tests | `tests/web/test_m_rambox.js` (10), fixture `tests/web/build_m_rambox.py` |
-| Review shots | `SHARE/Tarefas/anexos/Rambox32/` |
+| Review shots | `SHARE/Tarefas/anexos/Rambox32/` |### T48-16 — audit of the third mobile pack
+
+- The four strip columns had **no accessible name** (only the coloured line):
+  each one now carries `aria-label` (Status/Arrivals/Config/System) and
+  `aria-current` on the active screen, like the CNC and Cam pages.
+- The jsdom suite drove the `__test__` helpers instead of the buttons — the
+  blind spot that hid a dead Camera screen (T48-11) and a System screen with no
+  init (T48-10). It now clicks POLL NOW, SYNC CLOCK, SAVE, reload, the email
+  button, the clock/polling/RS232 chips and the selects, and checks the POST
+  bodies (`enabled`, `interval`, `manual`, `section=rs232`, baud/parity/bits).
+- New static contract for the phone entry: `/rambox` reads the User-Agent, asks
+  the shared classifier, redirects to `/m` **after** the `?desk=1` escape, and
+  serves the mobile page at `/m`.
+- Detector: `/m` 1 finding (spacing rhythm of the model), `/rambox` **0**;
+  32 buttons on `/m` and 17 on `/rambox`, none without a handler.
+
+

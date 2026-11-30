@@ -200,6 +200,24 @@ state (log ring, capture window, last command) is RAM-only and lost on reboot
 
 T48-6: the recommendation box text `#0ea5e9` on `#1e3a8a` (3.7:1) -> `#7dd3fc`; catalogue `<th>` text `#60a5fa` on core's blue header (2.2:1) -> `#eaf2ff`. T48-8: section titles are `<h2 class='section-title'>` (outline h1->h2, same 15 px).
 
+### T48-19 — the page is tabbed like /tdk-lambda
+
+Sections became tabs (**Connection · Console · Responses · Catalog**) with the same
+construction as `/tdk-lambda`: `.ipg-tab-bar` / `.ipg-tab-btn` / `.ipg-panel`, the last tab
+kept in `localStorage('ipg.tab')`, and the old "Quick navigation" block gone (the tabs are
+the navigation). Height at 1440 dropped from ~2 400 px to **940**.
+
+Buttons follow one compact rule (`.ipg-panel .btn`: auto width, 8 px radius, 36 px tall,
+13 px bold) — core.css would otherwise stretch every one of them into a 400 px pill; the
+presets live in a responsive grid instead of two long columns.
+
+English fallbacks for everything that was PT ("Console de Comandos", "Comando a enviar",
+"Corrente setpoint", "Paragem segura", "Respostas do Laser", "Limpar respostas",
+"A carregar…", "Nenhum comando corresponde aos filtros", the disabled-module steps) with new
+EN/PT keys: `ipgTabLink|Console|Log|Catalog`, `ipgSecConsole|Log`, `ipgCmdLabel`,
+`ipgPresetsTitle`, `ipgSeqTitle`, `ipgSeqSafeStop`, `ipgNoResponses`,
+`ipgLoadingCommands`, `ipgNoMatch`, `ipgPresetCurrent`.
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.

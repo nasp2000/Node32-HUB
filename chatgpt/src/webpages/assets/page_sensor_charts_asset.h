@@ -1923,8 +1923,8 @@ async function filterMetricsByCapabilities(){
         Array.from(sel.options).forEach(function(o){if(o.value.indexOf('prox_ch')===0)sel.removeChild(o);});
       });
     }
-    // TDK is a full source: set it last so these defaults cannot overwrite it.
-    if(caps.tdk) tdkAutoConfigure();
+    // Open configured for the module that owns the RS232 port right now.
+    applyActiveModule(caps);
   }catch(e){}
 }
 
@@ -2573,6 +2573,27 @@ function tdkChartPoints(samples,nowMs){
   }
   return {labels:labels,timestamps:ts,v:v,i:i,p:p};
 }
+// Chart selection follows the ACTIVE RS232 module: TDK draws its own ring,
+// Amada/IPG/RAMBOX draw the logged RS232 columns. With no module active the
+// page keeps the sensor defaults (or the "no sources" guard).
+function rs232AutoConfigure(){
+  var map=[['chart1Type','rs232_col1'],['chart2Type','rs232_col2'],['chart3Type','rs232_col3']];
+  var any=false;
+  map.forEach(function(p){
+    var sel=document.getElementById(p[0]);if(!sel)return;
+    if(sel.querySelector("option[value='"+p[1]+"']")){sel.value=p[1];any=true;}
+  });
+  if(typeof syncDualSelectors==='function')syncDualSelectors();
+  if(any&&typeof rerender==='function')rerender();
+  return any;
+}
+function applyActiveModule(caps){
+  var a=(caps&&caps.active)||'none';
+  if(a==='tdk'&&caps&&caps.tdk){tdkAutoConfigure();return 'tdk';}
+  if(a==='structures'||a==='ipg'||a==='rambox'){return rs232AutoConfigure()?a:'none';}
+  return 'none';
+}
+
 function tdkAutoConfigure(){
   var ids=['chart1Type','chart2Type','chart3Type','chart1Type2','chart2Type2','chart3Type2'];
   ids.forEach(function(id){

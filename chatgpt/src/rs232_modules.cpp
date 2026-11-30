@@ -136,8 +136,11 @@ bool rs232ModuleHidden(Rs232ModuleId id) {
     return configManager.getRs232ModuleHidden(key);
 }
 
+// Hiding is a home-page preference, not an ownership change: the active
+// module can hide its button too (the port stays owned; /rs232 keeps
+// "Deactivate all" and the row is still listed here).
 bool rs232ModuleCanHide(Rs232ModuleId id) {
-    return rs232ModuleCompiled(id) && !rs232ModuleIsActive(id);
+    return rs232ModuleCompiled(id);
 }
 
 bool rs232ModulesSetHidden(Rs232ModuleId id, bool hidden) {

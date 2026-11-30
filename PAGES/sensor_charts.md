@@ -171,6 +171,19 @@ LittleFS stays sparse otherwise (config every 8 h; sensor history only on the no
 
 ---
 
+### T48-18 — the charts open configured for the active module
+
+`/api/chart-caps` now carries `active` (the RS232 module that owns UART2, from
+`rs232ModulesActive()`), and the page calls `applyActiveModule(caps)` on load:
+
+| Active module | What the page selects |
+|---|---|
+| TDK-Lambda | `tdkAutoConfigure()` — V on the left axis, A on the right, power on chart 2 |
+| Amada/Structures · IPG · RAMBOX | `rs232AutoConfigure()` — `rs232_col1..3` on the three charts |
+| none | leaves the sensor defaults / the "no sources" banner alone |
+
+`test_charts_sources.js` 9 → **12** pins the three branches.
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.

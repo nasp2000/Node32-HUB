@@ -31,7 +31,8 @@ function extractFn(src, name) {
   return src.substring(start, end);
 }
 
-const CODE = ['chartNoSourcesNeeded', 'showChartNoSources', 'tdkChartPoints', 'tdkAutoConfigure']
+const CODE = ['chartNoSourcesNeeded', 'showChartNoSources', 'tdkChartPoints', 'tdkAutoConfigure',
+  'rs232AutoConfigure', 'applyActiveModule']
   .map(function (n) { return extractFn(asset, n); }).join('\n');
 
 function boot() {
@@ -123,6 +124,52 @@ test('the cap check never adds phantom RS232 columns', function () {
   // addRS232Opts(cols>0?cols:8) made the page look configured while empty.
   ok(asset.indexOf('addRS232Opts(d&&d.cols>0?d.cols:8') < 0, 'no 8-column fallback');
   ok(asset.indexOf('if(cols>0){') >= 0, 'guarded by cols>0');
+});
+
+
+// ── T48-18: the chart selection follows the ACTIVE RS232 module ────────────
+test('the TDK module configures the TDK charts', function () {
+  // the TDK test below builds the six selects this function drives
+  const dom = new JSDOM('<!doctype html><html><body>' +
+    ['chart1Type','chart2Type','chart3Type','chart1Type2','chart2Type2','chart3Type2']
+      .map(function (id) { return "<select id='" + id + "'></select>"; }).join('') +
+    '</body></html>', { runScripts: 'outside-only' });
+  dom.window.eval(CODE);
+  const w = dom.window, doc = w.document;
+  const key = w.applyActiveModule({ tdk: true, rs232: true, active: 'tdk' });
+  is(key, 'tdk', 'tdk branch');
+  is(doc.getElementById('chart1Type').value, 'tdk_v', 'voltage on chart 1');
+  is(doc.getElementById('chart1Type2').value, 'tdk_i', 'current on the right axis');
+});
+
+test('Amada / IPG / RAMBOX configure the RS232 columns', function () {
+  ['structures', 'ipg', 'rambox'].forEach(function (mod) {
+    const dom = new JSDOM('<!doctype html><html><body>' +
+      ['chart1Type','chart2Type','chart3Type'].map(function (id) {
+        return "<select id='" + id + "'></select>"; }).join('') +
+      '</body></html>', { runScripts: 'outside-only' });
+    dom.window.eval(CODE);
+    const w = dom.window, doc = w.document;
+    const sel = doc.getElementById('chart1Type');
+    ['rs232_col1', 'rs232_col2', 'rs232_col3'].forEach(function (v) {
+      const o = doc.createElement('option'); o.value = v; sel.appendChild(o);
+    });
+    const key = w.applyActiveModule({ rs232: true, active: mod });
+    is(key, mod, mod + ' branch');
+    is(sel.value, 'rs232_col1', mod + ' plots the first column');
+  });
+});
+
+test('no active module leaves the sensor defaults alone', function () {
+  const dom = new JSDOM('<!doctype html><html><body>' +
+    ['chart1Type','chart2Type','chart3Type'].map(function (id) {
+      return "<select id='" + id + "'></select>"; }).join('') +
+    '</body></html>', { runScripts: 'outside-only' });
+  dom.window.eval(CODE);
+  const w = dom.window, doc = w.document;
+  const before = doc.getElementById('chart1Type').value;
+  is(w.applyActiveModule({ sensors: true, active: 'none' }), 'none', 'none branch');
+  is(doc.getElementById('chart1Type').value, before, 'selection untouched');
 });
 
 console.log('\n' + passed + '/' + (passed + failed) + ' passed');

@@ -340,12 +340,77 @@ Os 7 sem handler são dívida **já conhecida**, confirmada pela auditoria:
 - Notas datadas de "refresh pendente" removidas de `PAGES/desktop/README.md` e
   `PAGES/mobile/README.md`.
 
+
+---
+
+## 5e. T48-16 — Rambox32 (pack 3): /m + /rambox
+
+Último dos três packs `mobile`. Mesmo método: `build_m_rambox.py` + detector +
+matriz botão→acção + teste do 302 de entrada.
+
+### Números
+
+| Alvo | Resultado |
+|---|---|
+| Detector em `/m` | 1 achado (`monotonous-spacing`, o ritmo 6/8 px do modelo) — aceite |
+| Detector em `/rambox` (desktop) | **0** |
+| Botões em `/m` | **32**, 0 sem handler, 0 alvos `$()` em falta |
+| Botões em `/rambox` | **17**, 0 sem handler |
+| `test_m_rambox.js` | 11 → **15** (controlos **clicados**, não chamados por `__test__`) |
+| `test_rambox.js` (desktop) | **43/43** |
+
+### Achado (F14) — o strip não tinha nome acessível
+
+As quatro colunas do strip em `/m` só tinham a linha colorida: sem
+`aria-label`, um leitor de ecrã anunciava "button" quatro vezes. As páginas
+GcodeSender e Cam já tinham sido corrigidas (T48-8/T48-11); a do Rambox ficou
+para trás. **Corrigido** no `setStep()` (nome por ecrã + `aria-current`), com
+asserção no teste.
+
+### Gaps de teste fechados
+
+O suite antigo chamava `__test__.rbAction/rbSave/rbEmail/rbTab` directamente —
+a mesma cegueira que escondeu o ecrã Camera morto (T48-11) e o System sem
+init (T48-10). Agora:
+
+- **POLL NOW / SYNC / SAVE / reload / ✉** são clicados nos botões expedidos;
+- novo teste dos chips e selects de Config: UNIKON + polling OFF + manual +
+  RS232 OFF + interval/baud/parity/data/stop → verifica o corpo dos POSTs
+  (`enabled=0`, `interval=30`, `manual=1`, `section=rs232`, `baudrate=19200`,
+  `rs232_enabled=0`, e o outro relógio desactivado);
+- novo teste do **302 de entrada**: `GET /rambox` lê o User-Agent, chama o
+  classificador partilhado, redireccionia para `/m` **depois** do escape
+  `?desk=1` e serve a página mobile em `/m` (`streamRamboxMobilePageToPrint`)
+  e a desktop em `/rambox` (`PAGE_RAMBOX`).
+
+### Matriz botão → acção (Rambox32)
+
+| Ecrã | Controlo | Acção | Verificação |
+|---|---|---|---|
+| strip | 4 colunas | `setStep` | T |
+| 1 Status | **SYNC CLOCK** | `POST /api/<clock>-sync-calendar` | T (clique) |
+| 1 | **POLL NOW** (primary) | `POST /api/<clock>-poll` | T (clique) |
+| 2 Arrivals | sub-tabs Arrivals/Pombal/Races | `GET /api/<clock>-arrivals|-pombal|-contests` | T |
+| 2 | `↻` | recarrega o separador actual | T (clique, novo) |
+| 2 | `✉` | `POST /api/<clock>-email-pombal` | T (clique) |
+| 2 | `✕` | `POST /api/<clock>-reset` (OK/Cancel) | T |
+| 3 Config | chips BRICON / UNIKON | escolhe o relógio que o SAVE activa | T (novo) |
+| 3 | ON / OFF (polling) | `enabled=1/0` no POST do relógio | T (novo) |
+| 3 | `Every` (intervalo) | `interval=<s>` | T (novo) |
+| 3 | CLOCK / MANUAL | com MANUAL o SAVE também escreve `section=rs232` | T |
+| 3 | ON / OFF (RS232) | `rs232_enabled=1/0` | T (novo) |
+| 3 | Baud / Parity / Data / Stop | corpo de `section=rs232` | T (novo) |
+| 3 | **SAVE** (primary) | os POSTs acima | T (clique) |
+| 4 System | tabs, Self-test, Restart, OTA, log | bloco partilhado (T48-10) | T |
+| nav | ← → + swipe | `goPrev`/`goNext` | T |
+| entrada | `GET /rambox` (telefone) | 302 `/m`; `?desk=1` mantém a desktop | T (estático, novo) |
+
 ---
 
 ## 6. O que falta (próximos ticks)
 
-1. **Auditar o Rambox32** (pack 3) com o mesmo método: `build_m_rambox.py` + detector +
-   matriz botão→acção + teste do 302 de entrada. Cam-M ficou feita em §5b.
+1. ~~Auditar o Rambox32 (pack 3)~~ — feito em §5e: os **três** packs mobile estão
+   auditados (GcodeSender §3, Cam-M §5b, Rambox32 §5e).
 2. **Passar o impeccable a todas as páginas** — começou neste tick: ver
    `docs/T48-impeccable.md` (regra em `AGENTS.md`, camada sistémica feita: 150 → 110 achados
    no desktop, `/m` a 0, TDK 43 → 2, e a lista priorizada do que falta).

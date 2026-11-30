@@ -1,6 +1,7 @@
 #include "web_routes_ipg_laser.h"
 
 #include "../../feature_flags.h"
+#include "../../rs232_modules.h"
 #include "../assets/page_ipg_laser_asset.h"
 #include "../handlers/ipg_laser_handler.h"
 #include "../handlers_unified/ipg_laser_handler.h"
@@ -13,7 +14,11 @@ void registerIpgLaserRoutes(AsyncWebServer& server, const WebRouteContext& conte
 #if ENABLE_IPG_LASER == 1
     registerPageGet("/ipg-laser", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
-        if (sendNotModifiedIfCached(request)) return;
+        // A blocked module page changes state the moment Activate runs: never
+        // serve it from the 15 s cache (or answer 304) — the redirect after
+        // activation must reach the working page (T48-17).
+        const bool moduleBlocked = ENABLE_RS232 == 1 && !rs232ModuleIsActive(RS232_MOD_IPG);
+        if (!moduleBlocked && sendNotModifiedIfCached(request)) return;
         if (!context.allowHtmlClient(request)) return;
 
         static bool   _init = false;
@@ -38,7 +43,8 @@ void registerIpgLaserRoutes(AsyncWebServer& server, const WebRouteContext& conte
             });
         if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
         response->addHeader("ETag", FIRMWARE_BUILD);
-        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
+        response->addHeader("Cache-Control", moduleBlocked ? "no-store"
+                                                        : "private, max-age=15, must-revalidate");
         request->send(response);
 #ifndef QUIET_HTTP_LOGS
         context.logServed(request, "/ipg-laser", pLen + aLen + sLen, false);

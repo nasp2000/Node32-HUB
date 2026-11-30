@@ -37,7 +37,6 @@ inline size_t streamRs232ModuleBlocked(Print& out, Rs232ModuleId id,
     out.print(F("'><input type='hidden' name='next' value='"));
     out.print(path);
     out.print(F("'><button type='submit' class='btn' data-i18n='homeModuleActivate'>Activate</button>"
-                "<a href='/rs232' class='btn' data-i18n='rs232ModulesTitle'>&#129513; RS232 Modules</a>"
                 "</form></div></div></main>"));
 
     n += streamAutoJsFooter(out);
