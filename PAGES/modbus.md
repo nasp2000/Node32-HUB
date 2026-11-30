@@ -183,6 +183,26 @@ Limits live in `modbus_core.h:76-77`: `MODBUS_MAX_DEVICES = 4`,
 
 T48-6: the write-value button was white on `#d97706` (3.2:1) -> background `#b45309` (4.6:1).
 
+### T48-13 — the RTU editor was dead (script parse error + init never called)
+
+The `/modbus-rtu` device editor had **no working controls**: `Add device`, `Save RTU`, the
+row `✕`, `Add Register` and the device list were all inert. Two causes in the same script:
+
+1. **Syntax error** — `_renderDev()` built its HTML with `data-i18n='mbSlaveAddrLabel'`
+   inside a single-quoted JS string, so the string ended at the first `'` and the whole
+   `<script>` failed to parse (`SyntaxError: Unexpected identifier`). Every function of the
+   page (`mbAddDev`, `mbSave`, `mbApplyCfg`, …) was therefore undefined.
+2. **`initModbusRtuPage()` was defined and never called** (the TCP page below it registers
+   `initModbusTcpPage` on `DOMContentLoaded`; the RTU one had no registration).
+
+Fixed: the attribute uses double quotes, and the init is registered with the repo's usual
+guard (`readyState === 'loading' ? addEventListener : call`). Verified in Chromium on the
+harness page: 2 seeded devices render, Add → 3/4, `✕` → 2/4, Save POSTs
+`/api/modbus/config`; 13 buttons, **0 without a handler**. New jsdom suite
+`tests/web/test_modbus_rtu_page.js` (5/5) runs the **shipped** markup, so a parse error or a
+missing init fails there. Cosmetic leftover: `core.css` still stretches the row `✕` to a
+full-width pill (T48-14).
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.

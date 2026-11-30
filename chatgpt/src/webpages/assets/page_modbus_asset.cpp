@@ -161,7 +161,7 @@ function _renderDev(di,d){
    +'<input type="checkbox" id="d_'+di+'_en"'+(d.enabled?' checked':'')+' style="width:16px;height:16px;accent-color:#2563eb;margin:4px 0 2px 2px">'
    +'</label>'
    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:12px" title="Device slave ID (1-247)" data-i18n-title="modbusTipSlaveId">'
-   +'<span style="color:#94a3b8" data-i18n='mbSlaveAddrLabel'>Slave ID / Address</span>'
+   +'<span style="color:#94a3b8" data-i18n="mbSlaveAddrLabel">Slave ID / Address</span>'
    +'<input type="number" id="d_'+di+'_sid" value="'+(d.slaveId||1)+'" min="1" max="247" style="width:80px;padding:5px;border:1px solid #2563eb;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:13px">'
    +'</label>'
    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:12px" title="Friendly name for Live page" data-i18n-title="modbusTipRegAddr">'
@@ -380,6 +380,12 @@ function initModbusRtuPage(){
   fetch('/api/modbus/config',{cache:'no-store'}).then(function(r){return r.json();}).then(mbApplyCfg)
  .catch(function(e){document.getElementById('mb_msg').textContent='Error loading: '+e;});
 }
+// T48-13: this was defined and never called, so Add device / Save had no
+// listeners on /modbus-rtu (the TCP page below already registered its init).
+// Same guard as the rest of the repo: the chunked page is streamed, so the
+// script may run after the document is already parsed.
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initModbusRtuPage);
+else initModbusRtuPage();
 </script>
 )HTML";
 
@@ -448,7 +454,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
   <!-- Scan TCP Section -->
   <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
    <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpScan'>&#128225; TCP Scan &mdash; Detect Slaves on the Network</h2>
-   <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0'> data-i18n='mbScanSubnet'>Tries port 502 on each subnet IP. If open, tries FC43 to get the device name.</p>
+   <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0' data-i18n='mbScanSubnet'>Tries port 502 on each subnet IP. If open, tries FC43 to get the device name.</p>
    <div style='display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'>
     <label style='flex:2;min-width:120px'>
      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Subnet (ex: 192.168.1)</span>

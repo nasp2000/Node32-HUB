@@ -328,7 +328,7 @@ Os 7 sem handler são dívida **já conhecida**, confirmada pela auditoria:
 | Página | Botões | Causa | Estado |
 |---|---|---|---|
 | `/falas` | `bFalasRef`, `bPeersLoad`, `bPeersSave`, `bPeersTest` | `$` nunca é definido na página (T7-38) | backlog T7-38 |
-| `/modbus-rtu` | `mb_add_dev`, `mb_save` | `initModbusRtuPage()` está definida e **nunca é chamada** (mesma classe do F12) | **novo**: T48-13 |
+| `/modbus-rtu` | `mb_add_dev`, `mb_save` | erro de sintaxe no script (aspas) + `initModbusRtuPage()` nunca chamada | **corrigido**: T48-13 |
 | `/structures` | `btn` | o `.aw-tab-bar` nunca é injectado (STR-6), o botão nasce sem acção | backlog STR-6 |
 
 ### Imagens
