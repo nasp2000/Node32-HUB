@@ -94,11 +94,9 @@ Section headers render only when at least one button in the section exists (comp
 | "🌧 Sensor RTD MAX31865" | `/max31865` | `ENABLE_MAX31865==1` (`:200`) |
 | "🧱 Amada Welding" | `/structures` | `ENABLE_STRUCTURES_PAGE==1` (`:203`) |
 
-Each RS232 device row (TDK-Lambda / Amada / IPG / RAMBOX, when `ENABLE_RS232==1`) prints the
-page link plus a state control: **● Active** when that module owns UART2, otherwise
-**○ Inactive** and an **Activate** form (POST `/api/rs232-modules`, `next=/`). A module hidden
-in `/rs232` → Modules is not rendered at all. Activating one releases the other two; the
-empty state (all inactive) leaves the port for manual `/rs232` use.
+Each RS232 device row (TDK-Lambda / Amada / IPG / RAMBOX, when `ENABLE_RS232==1`) is just
+the page link; a module hidden in `/rs232` → Modules is not rendered at all. Activating,
+releasing and hiding live in that Modules tab, not on the Home.
 | "🔌 Porta RS232" (kept last deliberately) | `/rs232` | `ENABLE_RS232==1 \|\| ENABLE_SNIFFER==1` (`:207`) |
 | "📥 Receção de Dados" | `/monitor` | `ENABLE_PAGE_MONITOR==1` + `(SNIFER\|\|RS232)` + not RAMBOX pack + not 8DI8DO_POE board (`:307-314`) |
 | "📈 Modbus — Dados Live" | `/modbus-live` | runtime: modbus section enabled + (rtu or tcp) (`:262-271`) |
