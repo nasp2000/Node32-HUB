@@ -1,0 +1,72 @@
+[
+ {
+  "mode": "qvga",
+  "framesize": 6,
+  "photo": 11409,
+  "video": 290214,
+  "recFrames": 25,
+  "recSecs": 3,
+  "fbCount": 4,
+  "freeHeap": 109380,
+  "minHeap": 42796,
+  "ready": true,
+  "w": null,
+  "h": null
+ },
+ {
+  "mode": "vga",
+  "framesize": 10,
+  "photo": 32479,
+  "video": 811462,
+  "recFrames": 25,
+  "recSecs": 3,
+  "fbCount": 4,
+  "freeHeap": 109356,
+  "minHeap": 42796,
+  "ready": true,
+  "w": null,
+  "h": null
+ },
+ {
+  "mode": "svga",
+  "framesize": 11,
+  "photo": 48835,
+  "video": 1216248,
+  "recFrames": 24,
+  "recSecs": 3,
+  "fbCount": 4,
+  "freeHeap": 109356,
+  "minHeap": 42796,
+  "ready": true,
+  "w": null,
+  "h": null
+ },
+ {
+  "mode": "xga",
+  "framesize": 12,
+  "photo": 69828,
+  "video": 1464486,
+  "recFrames": 20,
+  "recSecs": 3,
+  "fbCount": 3,
+  "freeHeap": 109376,
+  "minHeap": 41388,
+  "ready": true,
+  "w": null,
+  "h": null
+ },
+ {
+  "mode": "uxga",
+  "framesize": 15,
+  "photo": 160187,
+  "video": 2560574,
+  "recFrames": 11,
+  "recSecs": 3,
+  "fbCount": 3,
+  "freeHeap": 109380,
+  "minHeap": 41388,
+  "ready": true,
+  "w": null,
+  "h": null
+ }
+]
