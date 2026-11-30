@@ -61,18 +61,25 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
         // frames, so dropping the pin first would turn this pass into a bare
         // TRY_AGAIN — the CAM-36 deadlock. Keeping it lets the old frame be
         // re-sent, which is what keeps the ACK clock ticking.
-        // P5a: a SHORT wait. 30 ms covers a frame at 30 fps; the AsyncTCP task
-        // must not sit here for a whole frame period (250 ms at 1 fps) because
-        // every other HTTP request on that task waits with it.
-        SemaphoreHandle_t sema = cameraStreamFrameSemaphore();
-        if (sema) xSemaphoreTake(sema, pdMS_TO_TICKS(CAM_FILLER_WAIT_MS));
+        // P5a/P5a+: try to pin FIRST and only wait when there is nothing to
+        // send. The old order (wait 30 ms, then pin) charged the wait to every
+        // invocation: a 21 KB frame is pushed in ~2.8 KB chunked fills, so the
+        // filler runs ~8 times per frame and the AsyncTCP task spent ~240 ms
+        // per frame asleep — measured on the .9 as p50 257 / p95 364 ms on
+        // /api/camera/status while a stream was open, against 16/39 ms idle.
+        // With a held frame there is always something to send, so the wait buys
+        // nothing; it only helps the FIRST frame of a session.
         CamStreamPin next{};
         const uint8_t* avail = cameraStreamFramePin(&next, s->lastGen);
-        if (!avail) {
-            // Nothing new: fall back to any published frame (ring) so a slow
-            // pump still refreshes the screen. On the refcount path this is a
-            // no-op when the mailbox is empty and the old pin is re-sent.
-            avail = cameraStreamFramePin(&next, 0);
+        if (!avail) avail = cameraStreamFramePin(&next, 0);
+        if (!avail && !s->pinned) {
+            // Nothing held and nothing published yet: this is the one case where
+            // waiting is right (the session just started). Bounded, so the task
+            // still serves other connections.
+            SemaphoreHandle_t sema = cameraStreamFrameSemaphore();
+            if (sema) xSemaphoreTake(sema, pdMS_TO_TICKS(CAM_FILLER_WAIT_MS));
+            avail = cameraStreamFramePin(&next, s->lastGen);
+            if (!avail) avail = cameraStreamFramePin(&next, 0);
         }
         bool newFrame = false;
         if (avail && next.len > 0 && next.len <= (1024UL * 1024UL)) {
