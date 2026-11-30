@@ -165,7 +165,7 @@ inline void streamHomePageToPrint(Print& out,
                 }
 #if ENABLE_TDK_LAMBDA==1 && ENABLE_RS232==1
                 // First entry: the power supply is the instrument this pack exists for.
-                printRs232ModuleRow(out, RS232_MOD_TDK, "/tdk-lambda", F("⚡ TDK-Lambda PSU"));
+                printRs232ModuleRow(out, RS232_MOD_TDK, "/tdk-lambda", F("⚡ TDK-Lambda PSU RS232"));
 #endif
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
                 out.print(F("<a href='/ecra' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeEcra'>&#128241; Screen mirror</a>"));
@@ -231,7 +231,7 @@ inline void streamHomePageToPrint(Print& out,
 #endif
 #if ENABLE_STRUCTURES_PAGE==1 && ENABLE_RS232==1
                 // Amada Welding — automatic structure detection
-                printRs232ModuleRow(out, RS232_MOD_STRUCTURES, "/structures", F("🧩 Amada Welding"));
+                printRs232ModuleRow(out, RS232_MOD_STRUCTURES, "/structures", F("🧩 Amada Welding RS232"));
 #endif
 #if ENABLE_RS232==1 || ENABLE_SNIFFER==1
                 // RS232 port (was last; now charts closes the section)

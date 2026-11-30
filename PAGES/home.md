@@ -152,6 +152,18 @@ Stateless. The route performs **no writes** — no `ConfigManager` setters, no L
 
 ---
 
+### Home module buttons (2026-11-30)
+
+The three RS232 device buttons carry the transport in their label, like the
+instrument pages do: **⚡ TDK-Lambda PSU RS232**, **🧩 Amada Welding RS232**,
+**🔥 IPG Laser RS232**. They still open their own page (`/tdk-lambda`,
+`/structures`, `/ipg-laser`); the activation / show-on-home controls live on
+`/rs232` → Modules only.
+
+`PAGES/desktop/home.png` is a live capture of the deployed board (pack-dependent
+hero + Modules section), so it keeps the previous labels until the next OTA; the
+image is re-taken then.
+
 ## 10. i18n keys
 
 All keys below were confirmed present in `chatgpt/src/languages/lang_en_ui.h` (including `homeAlertsTitle`, fixed 2026-10-18 — it used an HTML entity `&#128680;`, shown literally because `auto.js` applies `data-i18n` via `textContent`; now literal `🚨` in both languages). Fallback text in the asset/renderer is PT; `auto.js` replaces via `data-i18n` at load.
