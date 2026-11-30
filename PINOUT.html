@@ -169,7 +169,7 @@
         <div id="pck-n16r8-s3cnc" class="pck-content">
             <h2>&#9881; PACK_S3_CNC: GcodeSender-S3 (USB Host OTG only)</h2>
             <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, STRUCTURES_PAGE, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, OLED, SMTP.</p>
-            <p>The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears.</p>
+            <p>Answers at <code>gcodesender-s3.local</code>. The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>the GRBL link: CH340/CP2102 controller on an OTG adapter</td></tr>
                 <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files (PSRAM VFS fallback on a board without a slot)</td></tr>
@@ -788,7 +788,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
     <!-- ================================================================ TAB S3 CNC -->
     <div id="tab-s3cnc" class="tab-content">
         <h2>S3 CNC / GcodeSender — USB Host OTG only</h2>
-        <p>Single pack <code>PACK_S3_CNC</code>. Enables GRBL + SDCARD + WebSocket + USB_HOST + STRUCTURES_PAGE. Disables RS232, OLED, SMTP. GRBL is USB Host OTG only (native USB D-/D+): the UART transport is compiled out.</p>
+        <p>Single pack <code>PACK_S3_CNC</code>, answers at <code>gcodesender-s3.local</code>. Enables GRBL + SDCARD + WebSocket + USB_HOST + STRUCTURES_PAGE. Disables RS232, OLED, SMTP. GRBL is USB Host OTG only (native USB D-/D+): the UART transport is compiled out.</p>
 
         <h3>Wiring — USB Host OTG</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
