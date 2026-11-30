@@ -372,8 +372,14 @@ uint8_t cameraClampFps(framesize_t fs, uint8_t requested) {
 }
 
 static uint8_t computeJpegQuality(framesize_t fs, uint8_t requestedQuality) {
-    // For large frames, force a slightly lighter JPEG quality to reduce frame size and pressure.
-    if ((int)fs >= (int)FRAMESIZE_XGA && requestedQuality < 18) return 18;
+    // P11: no hidden floor. The old code silently raised any quality below 18 to
+    // 18 at XGA and above, which made the slider lie above ~1 MP and hid the real
+    // cost of asking for a better JPEG (the bench in PAGES/camera.md shows XGA
+    // q12 and q20 producing the same bytes/frame precisely because both ran at
+    // 18). The sensor is told exactly what was asked; the price is now visible in
+    // the status instrumentation (P10) and in the 'Sensor' preset, which picks
+    // q12 on purpose when frame rate is the goal.
+    (void)fs;
     return requestedQuality;
 }
 

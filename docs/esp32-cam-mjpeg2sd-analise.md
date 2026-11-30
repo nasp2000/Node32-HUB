@@ -473,6 +473,27 @@ porque é o mesmo `cameraBuildStatusJson()`. A prova em HW exige OTA.
 
 ### P11 — Política de qualidade explícita · ~1 h
 
+**Estado: implementado na fonte (2026-11-30, item T44-P11).** O piso escondido de
+18 em XGA+ foi removido: o sensor passou a receber exactamente a qualidade pedida.
+Preset **Sensor** (q12, mantém o tamanho actual, fps no tecto do slider) na
+prateleira de presets (S3 e P4/USB); **Eco** continua o de menor custo (q24) e q20
+é o valor por omissão. O custo deixou de ser invisível: a tabela abaixo é medida
+no .9, uma execução por modo/qualidade, e o `busyPct`/`memcpyUs`/`sdWriteMs`
+(P10) mostram-no ao vivo.
+
+| Modo | q12 fps | q12 B/frame | q20 fps | q20 B/frame |
+|---|---|---|---|---|
+| QVGA 320×240 | 9,60 | 4 681 | 9,96 | 3 629 |
+| VGA 640×480 | 6,48 | 15 069 | 5,99 | 11 741 |
+| SVGA 800×600 | 3,20 | 21 463 | 4,55 | 19 342 |
+| XGA 1024×768 | 2,37 | 29 256 | 2,65 | 28 487 |
+| UXGA 1600×1200 | 0,96 | 72 875 | 0,96 | 72 479 |
+
+Leitura: a diferença q12↔q20 é grande em VGA (+28 % de bytes) e **desaparece em
+XGA/UXGA** — precisamente onde o piso forçava q18, ou seja o slider mentia acima
+de ~1 MP. Os fps desta tabela são de pouca luz (uma execução): servem para
+comparar bytes/frame, não para fixar tectos de fps.
+
 - Remover o piso escondido de 18 em XGA+ e expor o custo: um preset "Sensor"
   (q12) para quando o fps é o objectivo, mantendo q20 como "Eco". Documentar
   bytes/frame medidos por modo, como a tabela deles.

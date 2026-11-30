@@ -1970,6 +1970,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "camTipPresetVga": "Predefinição VGA (640x480)",
   "camTipPresetFast": "Predefinição rápida (baixa latência)",
   "camTipPresetNight": "Predefinição noturna (melhorada)",
+  "camTipPresetSensor": "Predefinição sensor (q12, mantém o tamanho actual, prioridade ao fps)",
   "camTipPresetSafe": "Predefinição segura (estável neste hardware)",
   "camTipPresetEco": "Predefinição económica (QVGA, 8 fps, alta compressão - menor CPU/largura de banda)",
   "camTipResolution": "Resolução da câmera",

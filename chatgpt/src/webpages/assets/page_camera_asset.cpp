@@ -641,6 +641,7 @@ body{
         <button class='bp' id='bPrVga' onclick='preset("vga",this)' title='VGA preset (640x480)' data-i18n-title='camTipPresetVga'>VGA</button>
         <button class='bp' id='bPrFast' onclick='preset("fast",this)' title='Fast preset (low latency)' data-i18n-title='camTipPresetFast'>Fast</button>
         <button class='bp' id='bPrNight' onclick='preset("night",this)' title='Night preset (enhanced)' data-i18n-title='camTipPresetNight'>Night</button>
+        <button class='bp' id='bPrSensor' onclick='preset("sensor",this)' title='Sensor preset (q12, current size, fps first — no hidden quality floor)' data-i18n-title='camTipPresetSensor'>Sensor</button>
         <button class='bp' id='bPrSafe' onclick='preset("safe",this)' title='Safe preset (tested stable on this hardware)' data-i18n-title='camTipPresetSafe'>Safe</button>
         <button class='bp' id='bPrEco' onclick='preset("eco",this)' title='Economy preset (QVGA, 8 fps, high compression — lowest CPU/bandwidth)' data-i18n-title='camTipPresetEco'>&#127811; Eco</button>
       </div>
@@ -872,6 +873,7 @@ var P4_OV5647_PRESETS={
   vga:{res:'800x640',q:20,fs:6,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   fast:{res:'800x640',q:35,fs:6,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   night:{res:'800x800',q:15,fs:4,br:1,ct:-1,sa:-1,awb:0,aec:1,agc:1,gc:0},
+  sensor:{res:'800x640',q:12,fs:12,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   safe:{res:'800x800',q:12,fs:5,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   eco:{res:'800x640',q:24,fs:4,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0}
 };
@@ -888,6 +890,7 @@ var P4_USB_PRESETS={
   vga:{q:20,fs:15,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   fast:{q:35,fs:25,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   night:{q:15,fs:10,br:1,ct:-1,sa:-1,awb:0,aec:1,agc:1,gc:0},
+  sensor:{q:12,fs:25,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   safe:{q:12,fs:15,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},
   eco:{q:24,fs:12,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0}
 };
@@ -1264,6 +1267,7 @@ function applyPresetTitles(){
     bPrVga:usb?'VGA preset (640x480 when the camera offers it)':'VGA preset (800x640)',
     bPrFast:usb?'Fast preset (640x480 when offered, low latency)':'Fast preset (800x640, low latency)',
     bPrNight:usb?'Night preset (enhanced — keeps the current size)':'Night preset (800x800, enhanced)',
+    bPrSensor:usb?'Sensor preset (q12, fps first — quality left to the sensor)':'Sensor preset (q12, keeps the current size, fps first)',
     bPrSafe:usb?'Safe preset (quality/fps only — keeps the current size)':'Safe preset (800x800 verified stable)',
     bPrEco:usb?'Economy preset (smallest USB mode, lowest CPU/bandwidth)':'Economy preset (800x640, lowest CPU/bandwidth)'
   };
@@ -1293,16 +1297,21 @@ function preset(n,el){
     pCfg((res?'resolution='+encodeURIComponent(res)+'&':'')+'quality='+pc.q+'&fps='+fs+'&brightness='+pc.br+'&contrast='+pc.ct+'&saturation='+pc.sa+'&awb='+pc.awb+'&aec='+pc.aec+'&agc='+pc.agc+'&gainceiling='+pc.gc);
     return;
   }
-  var p={hd:{fr:13,q:10,fs:10,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},vga:{fr:10,q:20,fs:12,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},fast:{fr:6,q:35,fs:25,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},night:{fr:6,q:15,fs:5,br:1,ct:-1,sa:-1,awb:0,aec:1,agc:1,gc:0},safe:{fr:13,q:12,fs:10,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},eco:{fr:6,q:24,fs:8,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0}};
+  var p={hd:{fr:13,q:10,fs:10,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},vga:{fr:10,q:20,fs:12,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},fast:{fr:6,q:35,fs:25,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},night:{fr:6,q:15,fs:5,br:1,ct:-1,sa:-1,awb:0,aec:1,agc:1,gc:0},sensor:{fr:0,q:12,fs:0,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},safe:{fr:13,q:12,fs:10,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0},eco:{fr:6,q:24,fs:8,br:0,ct:0,sa:0,awb:1,aec:1,agc:1,gc:0}};
   var c=p[n]||p.vga;
-  if($('selFr'))$('selFr').value=c.fr;if($('slQ'))$('slQ').value=c.q;if($('selFps'))$('selFps').value=c.fs;
+  // P11 'Sensor': q12 at the CURRENT size, fps at the slider ceiling - the
+  // point is frame rate, so it must not change the geometry under the user.
+  if(c.fr&&$('selFr'))$('selFr').value=c.fr;
+  var fsv=c.fs;
+  if(!fsv){var sl=$('selFps');fsv=sl?(parseInt(sl.max,10)||12):12}
+  if($('slQ'))$('slQ').value=c.q;if($('selFps'))$('selFps').value=fsv;
   if($('slBr'))$('slBr').value=c.br;if($('slCt'))$('slCt').value=c.ct;if($('slSa'))$('slSa').value=c.sa;
-  if($('vQ'))$('vQ').textContent=c.q;if($('vBr'))$('vBr').textContent=c.br;if($('vCt'))$('vCt').textContent=c.ct;if($('vSa'))$('vSa').textContent=c.sa;if($('vFps'))$('vFps').textContent=c.fs;
+  if($('vQ'))$('vQ').textContent=c.q;if($('vBr'))$('vBr').textContent=c.br;if($('vCt'))$('vCt').textContent=c.ct;if($('vSa'))$('vSa').textContent=c.sa;if($('vFps'))$('vFps').textContent=fpsLabel(fsv,LastEffFps);
   if($('slGc'))$('slGc').value=c.gc;
   if($('chkAWB'))$('chkAWB').checked=c.awb;if($('chkAEC'))$('chkAEC').checked=c.aec;if($('chkAGC'))$('chkAGC').checked=c.agc;
   document.querySelectorAll('.btns .bp').forEach(function(e){e.classList.remove('on')});
   if(el)el.classList.add('on');
-  pCfg('framesize='+c.fr+'&quality='+c.q+'&fps='+c.fs+'&brightness='+c.br+'&contrast='+c.ct+'&saturation='+c.sa+'&awb='+c.awb+'&aec='+c.aec+'&agc='+c.agc+'&gainceiling='+c.gc)
+  pCfg((c.fr?'framesize='+c.fr+'&':'')+'quality='+c.q+'&fps='+fsv+'&brightness='+c.br+'&contrast='+c.ct+'&saturation='+c.sa+'&awb='+c.awb+'&aec='+c.aec+'&agc='+c.agc+'&gainceiling='+c.gc)
 }
 function loadCfg(){
   fetch('/api/camera/config',{cache:'no-store'}).then(function(r){return r.json()}).then(function(c){
