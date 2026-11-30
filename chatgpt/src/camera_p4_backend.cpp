@@ -780,8 +780,12 @@ static void p4UsbDumpConfig(uint8_t addr, P4UsbBestAlt *best) {
                 p4CamLog(String("  iface ") + String(p[2]) + " alt " + String(p[3]) +
                          " class=" + String(p[5], HEX) + " subclass=" + String(p[6], HEX) +
                          " protocol=" + String(p[7], HEX) + " eps=" + String(p[4]));
-            } else if (type == 0x24 && len >= 5 && p[2] == 0x01) {
-                bcdUVC = (uint16_t)(p[3] | ((uint16_t)p[4] << 8));   // VC header bcdUVC
+            } else if (type == 0x24 && len >= 5 &&
+                       cameraUvcIsVcHeader(curClass, curSub, curAlt, p[2]) && !bcdUVC) {
+                // Q1: VS_INPUT_HEADER also has subtype 1, but its bytes [3..4]
+                // are wTotalLength, not bcdUVC. Accept only the VideoControl
+                // header so a UVC 1.5 camera gets the 48-byte (0x30) probe.
+                bcdUVC = (uint16_t)(p[3] | ((uint16_t)p[4] << 8));
             } else if (type == 0x24 && len >= 3 && curClass == 0x0E && curSub == 0x02 && curAlt == 0) {
                 // Class-specific VS descriptors (alt 0): 0x06 = MJPEG format,
                 // 0x07 = uncompressed, 0x05 = a frame size for the last format.

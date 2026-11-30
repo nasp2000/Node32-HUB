@@ -62,6 +62,17 @@ static inline uint16_t cameraUvcCommitLen(uint16_t bcdUVC, int gotBytes) {
     return want;
 }
 
+// Only VC_HEADER carries bcdUVC at descriptor bytes [3..4]. VS_INPUT_HEADER
+// has the same subtype (0x01) but puts wTotalLength there: on a UVC 1.5 camera
+// that value (e.g. 0x0122) made us ask for 34 B (0x22) instead of 48 B (0x30),
+// so the device rejected the probe/commit and delivered zero frames (Q1).
+// The interface class/subclass/alt come from the preceding descriptor.
+static inline bool cameraUvcIsVcHeader(uint8_t ifaceClass, uint8_t ifaceSub,
+                                       uint8_t altSetting, uint8_t descSubtype) {
+    return ifaceClass == 0x0E && ifaceSub == 0x01 &&
+           altSetting == 0 && descSubtype == 0x01;
+}
+
 // --- USB mode selection -----------------------------------------------------
 // Our pump runs landscape JPEG frames; the pipeline holds up to 2 MB frames.
 #define CAM_USB_MODE_MAX_W 1920

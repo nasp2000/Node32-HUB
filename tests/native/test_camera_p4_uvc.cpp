@@ -209,3 +209,30 @@ TEST_CASE("CAM-112: bad wLengths get a short usbDiag token; backend exposes the 
     fclose(h);
     CHECK(src.find("doc[\"usbDump\"] = cameraP4UsbDump()") != std::string::npos);
 }
+
+TEST_CASE("Q1: bcdUVC comes only from VC_HEADER, not from VS_INPUT_HEADER") {
+    // The two class-specific descriptors share subtype 0x01. Only the
+    // VideoControl one carries bcdUVC in bytes [3..4]; the VideoStreaming
+    // input header carries wTotalLength there.
+    CHECK(cameraUvcIsVcHeader(0x0E, 0x01, 0, 0x01));
+    CHECK_FALSE(cameraUvcIsVcHeader(0x0E, 0x02, 0, 0x01));  // VS_INPUT_HEADER
+    CHECK_FALSE(cameraUvcIsVcHeader(0x0E, 0x01, 1, 0x01));  // stream alt
+    CHECK_FALSE(cameraUvcIsVcHeader(0x01, 0x01, 0, 0x01));  // audio interface
+    CHECK_FALSE(cameraUvcIsVcHeader(0x0E, 0x01, 0, 0x02));  // input terminal
+
+    // Concrete field failure: a 1.5 device whose VS wTotalLength is 0x0122
+    // was misread as bcdUVC -> 34 B (0x22) probe instead of 48 B (0x30).
+    CHECK(cameraUvcProbeLen(0x0122) == 34);
+    CHECK(cameraUvcProbeLen(0x0150) == 48);
+    CHECK(cameraUvcProbeSelector(0x0150) == 0x0200);
+    CHECK(cameraUvcCommitSelector(0x0150) == 0x0201);
+
+    // Production wiring: the descriptor walk must use the pure predicate.
+    FILE* f = fopen("../../chatgpt/src/camera_p4_backend.cpp", "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read camera_p4_backend.cpp");
+    std::string src; char buf[4096]; size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) src.append(buf, n);
+    fclose(f);
+    CHECK(src.find("cameraUvcIsVcHeader(curClass, curSub, curAlt, p[2])") != std::string::npos);
+    CHECK(src.find("type == 0x24 && len >= 5 &&\n                       cameraUvcIsVcHeader") != std::string::npos);
+}
