@@ -7,6 +7,7 @@
 #include "../../coordinator_hooks.h"
 #include "../../sensors/sensor_config.h"
 #include "../../sensor_history_merge.h"
+#include "../../rs232_modules.h"   // active UART2 owner (chart auto-config)
 
 #include "feature_flags.h"
 #if ENABLE_MQ135==1
