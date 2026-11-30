@@ -126,7 +126,7 @@ static uint32_t  s_lastH264PumpMs = 0;
 static volatile uint32_t s_lastPumpFeedMs = 0;
 
 // Binary semaphore — posted by cameraLoop() after each cache update.
-// Stream consumers (MJPEG callback, RTSP, etc.) take it to sleep until a new frame arrives.
+// Stream consumers (MJPEG viewers, recorder, vision) sleep until a new frame arrives.
 static SemaphoreHandle_t s_frameSema = nullptr;
 
 // Rolling FPS counter — incremented by cameraStreamFrameSent(), read by cameraStreamFps().

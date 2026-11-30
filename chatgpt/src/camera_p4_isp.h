@@ -8,9 +8,12 @@
 // driver defaults while the sensor is perfectly capable of calibrated colour.
 //
 // The numbers below are colour-calibration DATA (a 3x3 matrix and two gains
-// per illuminant) derived from public OV5647 tuning data — facts, not code:
-// no source file was copied. They are applied through the same V4L2 control
-// IDs the reference bring-ups use, so the values are comparable.
+// per illuminant), copied as VALUES (not code) from the public OV5647 bring-up
+// used as reference: r4d10n/esp32p4-uvc-video, main/camera_pipeline.c
+// (`s_profiles`, which cites Raspberry Pi libcamera's ov5647.json). The names,
+// kelvin points, CCMs and WB gains match that table exactly; the gamma curve
+// below matches the same reference's esp_isp_gamma_fill_curve_points() pattern.
+// They are applied through the same V4L2 control IDs, so values are comparable.
 //
 // Pure header: the ioctl side lives in camera_p4_isp.cpp and the data here is
 // unit-tested (profile count, gamma invariants, wb_mode mapping).

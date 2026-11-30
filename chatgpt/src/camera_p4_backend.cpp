@@ -121,6 +121,12 @@ struct P4SwitchGuard {
 static uint16_t s_w = 0, s_h = 0;
 static uint8_t s_quality = 12;
 static uint8_t s_source = CAM_P4_SRC_MIPI;
+// Q5: no RTSP server and no UVC gadget live here — USB is a HOST camera source,
+// mutually exclusive with the on-board MIPI sensor. cameraP4Begin() selects one
+// source and the USB branch returns before s_video.begin(); cameraP4End() tears
+// down whichever owns the pipeline. The reference's "RTSP yields when a USB
+// host starts streaming" therefore has no analogue to implement: one capture
+// source owns s_video/s_cap at a time, and all consumers read that one pump.
 // OV5647 MIPI sensor modes with local register profiles. These are candidates;
 // a successful format switch + frame capture is the runtime support test.
 // Fase 3 (Tarefa 5): 2592x1944 leads as a STILLS-ONLY candidate (photo path;
