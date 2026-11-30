@@ -801,13 +801,16 @@ async function run() {
     });
 
     await test('the firmware tab and the log tab swap the visible pane', async function () {
-      win.MPSystem.tab('ota');
+      // T48-10: click the buttons (not MPSystem.tab directly) — the init that
+      // binds them used to be unreachable, so the System screen was dead in a
+      // real browser while this test still passed.
+      doc.getElementById('muTabOta').click();
       ok(doc.getElementById('muPaneOta').className.indexOf('on') >= 0, 'firmware pane');
       ok(doc.getElementById('muPaneSum').className.indexOf('on') < 0, 'summary hidden');
-      win.MPSystem.tab('log');
+      doc.getElementById('muTabLog').click();
       ok(doc.getElementById('muPaneLog').className.indexOf('on') >= 0, 'log pane');
       ok(doc.getElementById('muLog') !== null, 'log view');
-      win.MPSystem.tab('sum');
+      doc.getElementById('muTabSum').click();
     });
 
     await test('restart asks for confirmation and then posts /api/restart', async function () {

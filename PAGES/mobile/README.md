@@ -65,17 +65,13 @@ shell → window.PACK_NAME → MOBILE_COMMON_CSS → <pack>_HEAD → MOBILE_SYST
 ```
 
 
-> **T48 palette pass (2026-11-30) — refresh pending.** The shared phone sheet
-> moved the tile labels from 10 px `#64748b` to 11 px `#94a3b8` and the `.rowhdr`
-> line from 11 to 12 px (legibility floors). Screens affected: the three
-> `common_system_*` (tiles), `gcodesender_send` (directory line), `cam_files`
-> and the `rambox_*` rows. Layout is unchanged; the images are refreshed with
-> `tests/web/build_m_served.py` on the next mobile tick.
+> **Palette + harness (2026-11-30).** Every image here was rebuilt from the shipped
+> assets with `tests/web/build_m_shots.py` (390 × 844, seeded endpoints), so it now matches
+> the current sheet (tile labels 11 px, `.rowhdr` 12 px). The script also fixed a real bug
+> it exposed: the shared System screen's `init()` was never called, so its tabs / self-test /
+> restart / OTA / log buttons had no listeners in a browser (T48-10, F12).
 
-## 3. Images — shared screens (one copy for every pack)
-
-| Image | Screen |
-|---|---|
+---|---|
 | `common_system_summary.png` | **System → Summary**: firmware, uptime, heap, PSRAM, SD free, WiFi + **Self-test** (`/api/selftest`, PASS/WARN/FAIL/SKIP line) + **Restart** (OK/Cancel) |
 | `common_system_firmware.png` | **System → Firmware (OTA)**: current version, pick `.bin`, progress |
 | `common_system_log.png` | **System → Log** (serial monitor) with Pause / Clear / Bottom |
@@ -117,7 +113,10 @@ shell → window.PACK_NAME → MOBILE_COMMON_CSS → <pack>_HEAD → MOBILE_SYST
 Visual harness: `tests/web/build_m_served.py` rebuilds the page **as the board
 streams it** (shell head + `window.PACK_NAME` + the six PROGMEM parts + a seeded
 API mock) for screenshots; `--with-core-css` reproduces the pre-T48 shell (the
-core.css collision), which is how that bug was measured.
+core.css collision), which is how that bug was measured. `tests/web/build_m_shots.py`
+does the same for the three packs and writes the PNGs in this folder
+(`python3 tests/web/build_m_shots.py`), with `tests/web/m_shot.js` capturing at
+390 × 844 and running an optional JS step (e.g. opening the Firmware tab).
 
 Docs: `PAGES/gcode_mobile.md`, `PAGES/camera_mobile.md`, `PAGES/rambox_mobile.md`;
 cross-page table: `PAGES/WEB_PAGES_REFERENCE.md` (one `/m` row per pack).

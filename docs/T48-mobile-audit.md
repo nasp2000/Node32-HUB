@@ -272,6 +272,74 @@ Detector: 25 → **12**, todos identidade declarada (glow/pulso/riscas).
 | Contexto | menu de contexto (long-press) | `ctxDo` | T |
 | Equalizador | cycle | `eqCycle` | T |
 
+
+---
+
+## 5d. T48-10 — refresh das imagens + auditoria 100% botões de tudo o que foi tocado
+
+Item: T48-10. Âmbito: as 24 páginas desktop do harness (`PAGES/desktop/*.png`) e as 6
+imagens mobile afectadas pela passagem de paleta (`PAGES/mobile/`).
+
+### F12 (bug encontrado pela auditoria) — o ecrã System estava morto em browser real
+
+`mobile_system_asset.cpp` (bloco partilhado pelas **três** páginas `/m`) terminava a
+função `init()` com:
+
+```js
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+```
+
+Essas duas linhas estavam **dentro** de `init()`, portanto nada chamava `init()`: os
+listeners das abas Summary/Firmware/Log, do Self-test, do Restart, do picker e do upload de
+OTA e do log (Pause/Clear/Bottom) **nunca eram ligados**. `MPSystem.open()` (chamado pela
+página) preenchia os cartões, o que escondia o problema — o ecrã parecia vivo e não reagia
+a toques. O teste jsdom passava porque chamava `MPSystem.tab()` directamente.
+
+Corrigido: registo movido para fora de `init()`; o teste passa a **clicar nos botões**
+(`test_gcode_mobile.js`, «the firmware tab and the log tab swap the visible pane»), que é o
+que teria falhado antes. As três imagens `common_system_*` foram refeitas e mostram agora
+as abas certas (antes eram todas a Summary).
+
+### Harness das imagens mobile (lacuna fechada)
+
+Os PNG de `PAGES/mobile/` não tinham script que os reproduzisse. Novos:
+`tests/web/build_m_shots.py` (monta cada página como o board a serve, com seed dos
+endpoints e `window.PACK_NAME`, e captura a 390 × 844) e `tests/web/m_shot.js` (Chromium
+sobre CDP, com hash da tela e um JS opcional para escolher a sub-aba). Rebuild:
+`python3 tests/web/build_m_shots.py`.
+
+### Auditoria 100% botões (28 páginas, 652 botões)
+
+Método: instrumentação de `EventTarget.prototype.addEventListener` **antes** dos scripts da
+página, mais `onclick` por atributo e por propriedade, e subida por todos os ancestrais
+(listeners delegados). Conta como ligado qualquer botão que tenha um handler — não só
+`click` (o jog de diagonais do CNC usa *hold*).
+
+| Resultado | Valor |
+|---|---|
+| Páginas verificadas | **28** (24 desktop + 3 packs mobile + cam re-medida: 82 botões) |
+| Botões no total | **652** |
+| Botões sem qualquer handler | **7** |
+| Alvos `$('id')` referidos pelo código e inexistentes no DOM | **0** |
+
+Os 7 sem handler são dívida **já conhecida**, confirmada pela auditoria:
+
+| Página | Botões | Causa | Estado |
+|---|---|---|---|
+| `/falas` | `bFalasRef`, `bPeersLoad`, `bPeersSave`, `bPeersTest` | `$` nunca é definido na página (T7-38) | backlog T7-38 |
+| `/modbus-rtu` | `mb_add_dev`, `mb_save` | `initModbusRtuPage()` está definida e **nunca é chamada** (mesma classe do F12) | **novo**: T48-13 |
+| `/structures` | `btn` | o `.aw-tab-bar` nunca é injectado (STR-6), o botão nasce sem acção | backlog STR-6 |
+
+### Imagens
+
+- **24 PNG desktop** refeitos com `build_desktop_shots.py <page>` + `desktop_smoke_shot.js`
+  (`api_reference` com `--expand`), a 1440 px de largura e altura total da página.
+- **6 PNG mobile** refeitos com o harness novo: `gcodesender_send`, `common_system_summary`,
+  `common_system_firmware`, `common_system_log`, `cam_files`, `rambox_status`.
+- Notas datadas de "refresh pendente" removidas de `PAGES/desktop/README.md` e
+  `PAGES/mobile/README.md`.
+
 ---
 
 ## 6. O que falta (próximos ticks)

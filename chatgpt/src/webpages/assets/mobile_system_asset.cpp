@@ -318,9 +318,14 @@ window.MPSystem = (function () {
     if (el.logBottom) el.logBottom.addEventListener('click', function () {
       if (el.log) el.log.scrollTop = el.log.scrollHeight;
     });
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-    else init();
   }
+
+  // Outside init(): these two lines used to sit at the end of init() itself,
+  // so nothing ever called init() and the whole System screen (tabs,
+  // self-test, restart, OTA, log buttons) had no listeners in a real browser
+  // (jsdom tests passed because they call MPSystem.tab() directly — T48-10).
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 
   return {
     open: open, close: close, tab: tab,

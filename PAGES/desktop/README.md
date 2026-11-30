@@ -108,98 +108,14 @@ It prints a JSON report and exits `1` unless all of these pass:
 | `png width 1440` | the file matches the desktop viewport |
 
 
-> **T48 palette pass (2026-11-30) — image refresh pending.** The shared sheet
-> (`core.css`) changed: button text is now `#ffffff` (was `#b5bbc9`, 2.9:1),
-> base text is the hue-tinted `#dbeafe` (was neutral gray) and secondary notes
-> use `#94a3b8` (was `#64748b`, 3.8:1). Layout and content are unchanged; every
-> image below still shows the shipped composition, but its palette predates the
-> pass. The **24 harness renders** are refreshed with
-> `build_desktop_shots.py <name>` + `desktop_smoke_shot.js` (same params as the
-> row records) as the first step of the next T48 tick; the **live captures**
-> show the deployed firmware (no OTA in T48), so they stay accurate until the
-> next release re-captures them. See `docs/T48-impeccable.md`.
+> **T48 palette pass (2026-11-30) — refreshed.** All 24 harness renders below were
+> re-captured from the current assets (`build_desktop_shots.py <name>` +
+> `desktop_smoke_shot.js`, 1440 px wide, full page height) after the core.css
+> palette/contrast pass. The live captures show the deployed firmware (no OTA in T48) and
+> are re-taken with the next release. See `docs/T48-impeccable.md` and
+> `docs/T48-mobile-audit.md` §5d.
 
-## 3. Inventory (desktop pages, 51 images)
-
-Legend: **pending** = image not taken yet · **done** = image present here.
-Source of truth for behaviour/flags: `PAGES/WEB_PAGES_REFERENCE.md`.
-
-**Smoke capture (routes no live board serves).** Two small tools in `tests/web/`:
-
-```bash
-# 1) build the harness copy from the shipped PROGMEM asset (nothing touches a board)
-python3 build_desktop_shots.py dualfile          # -> shots/desktop_dualfile.html
-# 2) render it at desktop size (1440 wide, full height) over CDP
-node desktop_smoke_shot.js shots/desktop_dualfile.html ../../PAGES/desktop/dualfile.png
-python3 build_desktop_shots.py api_reference
-# pages that hide their content behind <details> can be captured expanded:
-node desktop_smoke_shot.js shots/desktop_api_reference.html ../../PAGES/desktop/api_reference.png --expand
-python3 build_desktop_shots.py networks
-node desktop_smoke_shot.js shots/desktop_networks.html ../../PAGES/desktop/networks.png
-python3 build_desktop_shots.py structures
-node desktop_smoke_shot.js shots/desktop_structures.html ../../PAGES/desktop/structures.png
-python3 build_desktop_shots.py buzzer
-node desktop_smoke_shot.js shots/desktop_buzzer.html ../../PAGES/desktop/buzzer.png
-python3 build_desktop_shots.py lpt_db25
-node desktop_smoke_shot.js shots/desktop_lpt_db25.html ../../PAGES/desktop/lpt_db25.png
-python3 build_desktop_shots.py grbl_controller
-node desktop_smoke_shot.js shots/desktop_grbl_controller.html ../../PAGES/desktop/grbl_controller.png
-python3 build_desktop_shots.py modbus_rtu
-node desktop_smoke_shot.js shots/desktop_modbus_rtu.html ../../PAGES/desktop/modbus_rtu.png
-python3 build_desktop_shots.py modbus_live
-node desktop_smoke_shot.js shots/desktop_modbus_live.html ../../PAGES/desktop/modbus_live.png
-python3 build_desktop_shots.py rambox
-node desktop_smoke_shot.js shots/desktop_rambox.html ../../PAGES/desktop/rambox.png
-python3 build_desktop_shots.py hx711
-node desktop_smoke_shot.js shots/desktop_hx711.html ../../PAGES/desktop/hx711.png
-python3 build_desktop_shots.py ina226
-node desktop_smoke_shot.js shots/desktop_ina226.html ../../PAGES/desktop/ina226.png
-python3 build_desktop_shots.py max31865
-node desktop_smoke_shot.js shots/desktop_max31865.html ../../PAGES/desktop/max31865.png
-python3 build_desktop_shots.py sound
-node desktop_smoke_shot.js shots/desktop_sound.html ../../PAGES/desktop/sound.png
-python3 build_desktop_shots.py can
-node desktop_smoke_shot.js shots/desktop_can.html ../../PAGES/desktop/can.png
-python3 build_desktop_shots.py uda1334a
-node desktop_smoke_shot.js shots/desktop_uda1334a.html ../../PAGES/desktop/uda1334a.png
-python3 build_desktop_shots.py radio_ui
-node desktop_smoke_shot.js shots/desktop_radio_ui.html ../../PAGES/desktop/radio_ui.png
-python3 build_desktop_shots.py ipg_laser
-node desktop_smoke_shot.js shots/desktop_ipg_laser.html ../../PAGES/desktop/ipg_laser.png
-python3 build_desktop_shots.py google_script
-node desktop_smoke_shot.js shots/desktop_google_script.html ../../PAGES/desktop/google_script.png
-python3 build_desktop_shots.py falas
-node desktop_smoke_shot.js shots/desktop_falas.html ../../PAGES/desktop/falas.png
-python3 build_desktop_shots.py ecra
-# the weather/location tools live inside <details>, so this one is captured expanded:
-node desktop_smoke_shot.js shots/desktop_ecra.html ../../PAGES/desktop/ecra.png --expand
-python3 build_desktop_shots.py usb_server
-node desktop_smoke_shot.js shots/desktop_usb_server.html ../../PAGES/desktop/usb_server.png
-python3 build_desktop_shots.py recipients
-# the page opens on the Sender tab (nearly empty); Rules holds the table + help text:
-node desktop_smoke_shot.js shots/desktop_recipients.html ../../PAGES/desktop/recipients.png --click ".acc-tab-btn[data-tab='rules']"
-```
-
-`build_desktop_shots.py` takes the R-string exactly as compiled, keeps its own `<style>` (it
-inlines `core.css` only when the asset links it), and injects `window.__MOCK_API__` + a
-no-network `fetch` shim so the page fills with realistic data. `desktop_smoke_shot.js` sets a
-1440×900 desktop viewport, waits, reports `title / text_len / controls / tables / rows /
-failed_imgs / overlay / overflow`, and captures the full page. Its checks are the local
-equivalents of the live ones (`title present`, `page rendered`, `no broken images`,
-`loading overlay hidden`, `no horizontal overflow`, `png width 1440`) — **there is no
-`english ui` / `lang api` check because there is no board**: the language comes from the asset.
-
-**Caveat — `pass` is about the document that ends up loaded.** A page that redirects itself
-(`location.href='/'`) still yields `pass: true` with 10/10, because the checks run on whatever
-document the tab is showing. Always read `location` and `render.title` in the JSON before
-keeping a PNG: on `/sensor-charts` (chart-session lockout, `SC-9`) the run reported 10/10 while
-the tab was on Home. If `location` is not the requested path, the capture is void.
-
-
-### 3.1 Common block (served by every pack)
-
-| Page | Route | Image | Status |
-|---|---|---|---|
+---|---|---|---|
 | Home | `/` | `home.png` | **done** |
 | Status | `/status` | `status.png` | **done** |
 | Files | `/files` | `files.png` | **done** |

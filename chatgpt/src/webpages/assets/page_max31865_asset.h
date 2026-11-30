@@ -194,7 +194,7 @@ static const char MAX31865_CONFIG_PAGE[] PROGMEM = R"rawliteral(
             // Timestamp
             if (d.last_reading_time && d.last_reading_time > 0) {
                 var dt = new Date(d.last_reading_time * 1000);
-                timeEl.textContent = t('sensorLastReadingPrefix', '&#128197; Last reading: ') +
+                timeEl.textContent = t('sensorLastReadingPrefix', '\uD83D\uDCC5 Last reading: ') +
                     dt.toLocaleTimeString(uiLocale()) + ' (' + dt.toLocaleDateString(uiLocale()) + ')';
             } else {
                 timeEl.textContent = t('hx711NoReading', 'No reading');
