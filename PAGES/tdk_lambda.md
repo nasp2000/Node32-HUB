@@ -27,7 +27,7 @@ ligado, o comando enviado também é ecoado no monitor (`TX> …`).
 |---|---|
 | Page URL | `GET /tdk-lambda` |
 | Feature flag | `ENABLE_TDK_LAMBDA` (`chatgpt/user_config.h`, opt-in comentado; **desligado por omissão**, nenhum pack o liga) |
-| Pack | **`pack_rs232`** (2026-11-26) — `ENABLE_TDK_LAMBDA 1`; sem SD nesse build, o CSV usa o espelho LittleFS. Off em todos os outros packs |
+| Pack | **`pack_rs232`** (2026-11-26) — `ENABLE_TDK_LAMBDA 1`; sem SD nesse build, o CSV usa o espelho LittleFS. Off em todos os outros packs. **Módulo RS232 (2026-11-30):** a página só abre quando o TDK é o dono ativo do UART2; caso contrário serve um cartão "Module inactive" com **Activate**. O interruptor *module switch* da própria página é a mesma decisão (ligar ativa + aplica 9600 8N1/1.5 s; desligar liberta a porta). |
 | Dependência | exige **`ENABLE_RS232=1`** no build (usa a fila `enqueueRS232Command` e a UART2); sem RS232 o POST `send` devolve `success:false` |
 | WiFi page | `web_routes_tdk_lambda.cpp` → `registerPageGet("/tdk-lambda", …)`, chunked de 3 segmentos, `ETag: FIRMWARE_BUILD`, `Cache-Control: private, max-age=15` |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h` → `streamSharedTdkLambdaPage(chunked)` → `streamTdkLambdaPageToPrint()` |

@@ -4,10 +4,19 @@
 > re-run the script. Per-page findings and deliberate exceptions stay in
 > `PAGES/<page>.md` §11 (Review findings).
 
-- Date: 2026-11-30 21:03
+- Date: 2026-11-30 21:19
 - Detector: `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable`
-- Artifacts audited: **29**
+- Artifacts audited: **28**
 - Findings: **20** in **8** artifact(s)
+
+## Harness build
+
+| Builder | Exit | Last line |
+|---|---|---|
+| `build_desktop_shots.py` | 0 | built shots/desktop_recipients.html / 52515 bytes |
+| `build_m_served.py` | 0 | Built: m_served_gcode.html (127521 B) core.css=out |
+| `build_m_cam.py` | 0 | Built: camera_mobile.html (98390 B) from 6 asset parts |
+| `build_m_rambox.py` | 0 | Built: rambox_mobile.html (69980 B) from 6 asset parts |
 
 ## Per-artifact result
 
@@ -41,7 +50,6 @@
 | `m_gcode.html` | 0 | — | **pass** |
 | `m_rambox.html` | 1 | monotonous-spacing | **open** |
 | `m_served_gcode.html` | 0 | — | **pass** |
-| `m_served_gcode_oldcore.html` | 0 | — | **pass** |
 
 ## Findings
 
@@ -76,5 +84,5 @@ The detector reads rendered HTML/CSS. These are **not** in the table above:
 - Captured PNGs (`PAGES/desktop/*.png`, `PAGES/mobile/*.png`) — images are evidence, not input.
 - Mobile pages whose `build_m_*` harness failed to build (see the build table).
 
-Page docs in `PAGES/` with no offline artifact: **21** (of 50); a page is only *audited* when its name appears above.
+Page docs in `PAGES/` with no offline artifact: **22** (of 50); a page is only *audited* when its name appears above.
 

@@ -73,8 +73,8 @@ def detect():
     if not SKILL_BIN.exists():
         print("impeccable detector not found at", SKILL_BIN, file=sys.stderr)
         raise SystemExit(2)
-    files = sorted(glob.glob(str(WEB / "shots" / "desktop_*.html")))
-    files += sorted(glob.glob(str(WEB / "shots" / "m_*.html")))
+    files = [f for f in sorted(glob.glob(str(WEB / "shots" / "desktop_*.html"))) if "_oldcore" not in f]
+    files += [f for f in sorted(glob.glob(str(WEB / "shots" / "m_*.html"))) if "_oldcore" not in f]
     if not files:
         print("no harness HTML in tests/web/shots — run without --no-build", file=sys.stderr)
         raise SystemExit(2)

@@ -6,7 +6,8 @@
 
 
 > Screenshot: `desktop/ipg_laser.png` (1440 × 3411, **smoke capture** — `ENABLE_IPG_LASER` is 0 in
-> every reachable build). Rendered from the shipped fragment + the page shell, with
+> `user_config.h` and every reachable build except **`pack_rs232`**, which sets 1 since
+> 2026-11-30). Rendered from the shipped fragment + the page shell, with
 > `/api/ipg-laser-status` / `-commands` / `-log` / `/api/config?section=rs232` seeded from the
 > real handlers (a laser-ready board: 57600 8N1, no flow control; **all 61** `kCommandCatalog`
 > entries; a 14-line TX/RX log). The 2026-11-30 pass fixed **IPG-7** (the six unescaped
@@ -35,7 +36,7 @@ state lives in the RAM ring buffer of the laser engine.
 | Item | Value |
 |---|---|
 | Page URL | `GET /ipg-laser` |
-| Feature flag | `ENABLE_IPG_LASER` (`config_defaults.h:239-240`, default `0`; commented-out opt-in in `user_config.h:207`; forced `0` in all packs, e.g. `packs/pack_waveshare.h:111-112`) — gates page, WiFi APIs and Ethernet mirrors; shared `available`/`clear` routes registered unconditionally so the page can detect "disabled" |
+| Feature flag | `ENABLE_IPG_LASER` (`config_defaults.h:239-240`, default `0`; commented-out opt-in in `user_config.h:207`; **`pack_rs232` sets 1 since 2026-11-30**, every other pack 0) — gates page, WiFi APIs and Ethernet mirrors; shared `available`/`clear` routes registered unconditionally so the page can detect "disabled". The page opens only while IPG owns UART2; otherwise a "Module inactive" card with **Activate** (`/api/rs232-modules`) replaces it; activating applies 57600 8N1. |
 | WiFi server | `web_routes_ipg_laser.cpp:14` — `server.on("/ipg-laser")`, chunked 3-segment stream of `PAGE_IPG_LASER`; `ensureBasicAuth` + `allowHtmlClient` (`:15,17`) |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:416-422` → `streamSharedIpgLaserPage` (`web_shared_pages.cpp:245-247`) → `streamIpgLaserPageToPrint` (`renderers/ipg_laser_page_renderer.cpp:7-20`); 404 when flag off |
 | Home link | `renderers/home_page_renderer.h:177` — `🔥 IPG Laser RS232` button, shown only `#if ENABLE_IPG_LASER==1` |
@@ -244,7 +245,7 @@ in `languages/lang_en_ui.h` (and PT twins in `lang_pt_ui.h`):
 | Ethernet page + API mirrors | `chatgpt/src/ethernet_bootstrap_routes.h:416-422,586-591,728-729`, `chatgpt/src/ethernet_bootstrap_handlers.h:2741-2839` |
 | Runtime engine | `chatgpt/src/ipg_laser_module.{h,cpp}` (catalog, ring log, capture window, RS232 queueing) |
 | Wiring (setup/loop/RS232 tap) | `chatgpt/src/setup_impl.h:292-293`, `chatgpt/src/loop_impl.h:31-32,700-702`, `chatgpt/src/webpages/webpage_impl.h:47,109` |
-| Feature flag default / opt-in / packs | `chatgpt/src/config_defaults.h:238-241`, `chatgpt/user_config.h:238` (`config_defaults.h:254-255` is the 0 default), `chatgpt/packs/pack_*.h` (all `0`) |
+| Feature flag default / opt-in / packs | `chatgpt/src/config_defaults.h:238-241`, `chatgpt/user_config.h:238` (`config_defaults.h:254-255` is the 0 default), `chatgpt/packs/pack_rs232.h` (1) and every other pack (0) |
 | i18n keys | `chatgpt/src/languages/lang_en_ui.h:1958-1967` (+ `:7`), `chatgpt/src/languages/lang_pt_ui.h:1958-1967` (+ `:7`) |
 | Tests | `tests/web/test_ipg_asset.js` (parses the **shipped asset** and asserts the script compiles + key functions + no single-quoted `data-i18n`/malformed heading), `tests/web/test_ipg.js` on `tests/web/pages/ipg.html` (behaviour on a **copy**, still blind to asset drift → IPG-8), `tests/native/test_config_defaults.cpp:63,124` (flag is 0/1, default 0) |
 | Manifest / self-test / status | `chatgpt/src/webpages/handlers_unified/test_manifest_handler.cpp:278`, `.../selftest_handler.cpp:77,147`, `chatgpt/src/system_status_payload.h:552` |

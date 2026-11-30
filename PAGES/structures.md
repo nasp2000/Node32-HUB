@@ -5,8 +5,8 @@
 > ISQ20 parsing/formatting engine. Written for both humans and AI agents.
 
 > Screenshot: `desktop/structures.png` (1440 × 1736, **smoke capture** — no live board serves the
-> route: `ENABLE_STRUCTURES_PAGE` is 0 in `user_config.h` and in every reachable pack, only
-> `pack_rs232.h` sets 1). Rendered from the shipped fragment + `STRUCTURES_TABS_JS` with the
+> route: `ENABLE_STRUCTURES_PAGE` is 0 in `user_config.h` and in every reachable pack except
+> **`pack_rs232`**, which sets 1 again since 2026-11-30). Rendered from the shipped fragment + `STRUCTURES_TABS_JS` with the
 > `/api/config?section=system` payload it reads and `/api/rs232-cols` `{cols:12,
 > structure:"amada_isq20_awse"}`. Shows Home, `🏭 Amada Welding`, Quick Navigation, the four
 > sections (Overview / Settings with RS232 active `19200 baud · 8N1`, Parsing Rules, Diagnostics
@@ -32,7 +32,7 @@ and a static Amada error-code dictionary. Settings take effect **without reboot*
 | Item | Value |
 |---|---|
 | Page URL | `GET /structures` |
-| Feature flag | `ENABLE_STRUCTURES_PAGE` (`chatgpt/src/config_defaults.h:105`, default `1`; `chatgpt/user_config.h:252` sets `0`; several packs force `0`, e.g. `pack_waveshare.h:143`, `pack_radio.h:79`) |
+| Feature flag | `ENABLE_STRUCTURES_PAGE` (`chatgpt/src/config_defaults.h:105`, default `1`; `chatgpt/user_config.h:252` sets `0`; several packs force `0`, e.g. `pack_waveshare.h:143`, `pack_radio.h:79`). **`pack_rs232` sets 1 (2026-11-30)** and the page opens only while Amada owns UART2 — otherwise a "Module inactive" card with **Activate** (`/api/rs232-modules`) replaces it; activating applies 9600 8N1. |
 | WiFi server | `chatgpt/src/webpages/routes/web_routes_config.cpp:98` — guarded by `#if ENABLE_STRUCTURES_PAGE==1`, streams via `streamStructuresPageToPrint()` |
 | Ethernet (W5500) | `chatgpt/src/ethernet_bootstrap_routes.h:294` → `streamSharedStructuresPage()` (`chatgpt/src/web_shared_pages.cpp:120`) — **unguarded** (see STR-2) |
 | API (POST) | `POST /api/config` with `section=system` + structures fields → `applyStructuresFromBody()` (`chatgpt/src/webpages/handlers_unified/config_handler.cpp:110`) |

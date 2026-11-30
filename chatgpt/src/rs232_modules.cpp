@@ -1,4 +1,5 @@
 #include "rs232_modules.h"
+#include "feature_flags.h"
 
 #if ENABLE_RS232 == 1
 
