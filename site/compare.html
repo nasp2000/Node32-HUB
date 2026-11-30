@@ -7,6 +7,7 @@
 <meta name="description" content="Cam-M, Rambox32, Harmonica Box, GcodeSender and Node32-OEE side by side: board, network, interfaces, sensors, storage and updates.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/print.css" media="print">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -19,15 +20,16 @@
       <a href="compare.html" aria-current="page">Compare</a>
       <a href="pinout.html">Pinout</a>
       <a href="install.html">Flash</a>
-      <a href="releases.html">Releases</a>
       <a href="search.html">Search</a>
+      <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="releases.html">Releases</a>
     </nav>
   </header>
 
   <section class="product-head">
     <h1>Compare</h1>
-    <p>Five packs, one codebase. The differences that decide a purchase are the board, the interfaces and what the device is allowed to do — everything else is shared.</p>
-    <p class="note" style="margin-top:10px">Pins, buses and conflicts for every board: <a href="pinout.html"><b>PINOUT.html</b></a> — the same file the firmware is built against.</p>
+    <p>Five packs, one codebase. The differences that decide a purchase are the board, the interfaces and what the device is allowed to do. Everything else is shared.</p>
+    <p class="note" style="margin-top:10px">Pins, buses and conflicts for every board: <a href="pinout.html"><b>PINOUT.html</b></a>, the same file the firmware is built against.</p>
   </section>
 
   <div id="main" style="margin:36px 0 0">
@@ -57,7 +59,7 @@
           <td data-label="Board">ESP32-S3 N16R8 devkit</td>
           <td data-label="Network">Wi-Fi</td>
           <td data-label="Interfaces">I²S to UDA1334A, microSD</td>
-          <td data-label="Sensors and peripherals">none — sources are HTTP, UPnP and the card</td>
+          <td data-label="Sensors and peripherals">none: sources are HTTP, UPnP and the card</td>
           <td data-label="Storage">microSD + PSRAM + LittleFS</td>
         </tr>
         <tr>
@@ -84,14 +86,14 @@
         <tr>
           <td data-label="Pack"><b>Cam-M</b></td>
           <td data-label="Board">ESP32-S3-CAM board, 8 MB PSRAM</td>
-          <td data-label="What was on the bench">OV2640 on the board's own connector, microSD in its slot — no wiring</td>
+          <td data-label="What was on the bench">OV2640 on the board's own connector, microSD in its slot, no wiring</td>
           <td data-label="Not yet verified">OV3660 and OV5640 are supported in code but were not bench-verified here</td>
         </tr>
         <tr>
           <td data-label="Pack"><b>Rambox32</b></td>
           <td data-label="Board">ESP32-S3 N16R8 devkit</td>
           <td data-label="What was on the bench">MAX3232 (or SZFYD) on UART2 with the DB9 jumper, Unikon Champ and Profi</td>
-          <td data-label="Not yet verified"><b>Bricon was never tested on real hardware</b> — the driver comes from a capture of the vendor DLL</td>
+          <td data-label="Not yet verified"><b>Bricon was never tested on real hardware</b>: the driver comes from a capture of the vendor DLL</td>
         </tr>
         <tr>
           <td data-label="Pack"><b>Harmonica Box</b></td>
@@ -109,15 +111,15 @@
           <td data-label="Pack"><b>Node32-OEE</b></td>
           <td data-label="Board">Waveshare ESP32-S3-POE-ETH-8DI-8DO</td>
           <td data-label="What was on the bench">Inductive proximity sensors on the isolated inputs, microSD card, PoE</td>
-          <td data-label="Not yet verified">This board has no native USB CDC — debug over the RS232 header</td>
+          <td data-label="Not yet verified">This board has no native USB CDC, so debug over the RS232 header</td>
         </tr>
       </table>
 
       <h2 style="margin-top:44px">The same on all five</h2>
       <ul>
-        <li>Pages for <b>status, files, monitor, network, access, email and OTA</b> — one implementation, shared.</li>
+        <li>Pages for <b>status, files, monitor, network, access, email and OTA</b>: one implementation, shared.</li>
         <li><b>Images signed with RSA-2048</b> and verified before boot; a wrong-board or modified binary is refused.</li>
-        <li><b>No cloud, no account, no companion app</b> — everything runs on the board and in your browser.</li>
+        <li><b>No cloud, no account, no companion app</b>: everything runs on the board and in your browser.</li>
         <li><b>MIT first-party code</b>, with the LGPL sources and relinkable objects shipped next to every release.</li>
         <li><b>USB and OTA updates</b> keep the configuration and the stored data.</li>
       </ul>

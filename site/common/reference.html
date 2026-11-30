@@ -47,7 +47,7 @@
     <div>
 
       <h2 id="status">Status</h2>
-      <p>Read-only view of what the board is doing: chip model and revision, cores and clock, temperature, heap and PSRAM, storage, network state and uptime. There are no settings here — only <b>Refresh</b>, which re-reads <code>/api/status</code>.</p>
+      <p>Read-only view of what the board is doing: chip model and revision, cores and clock, temperature, heap and PSRAM, storage, network state and uptime. There are no settings here, only <b>Refresh</b>, which re-reads <code>/api/status</code>.</p>
 
       <h2 id="files">Files</h2>
       <p>The SD card (and PSRAM, where the pack uses it) as a file explorer: browse folders, upload, rename, delete, create a folder, sort by name or date and filter by typing.</p>
@@ -59,14 +59,14 @@
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Control">Sort</td><td data-label="What it does">Reloads the listing ordered by name or by date.</td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Control">Back</td><td data-label="What it does">Goes up one folder.</td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-select"/></svg></td><td data-label="Control">Delete</td><td data-label="What it does">Asks for confirmation, then removes the selected files.</td></tr>
-        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Control">New folder / Rename</td><td data-label="What it does">Asks for a name — rename only accepts a single selected file.</td></tr>
+        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Control">New folder / Rename</td><td data-label="What it does">Asks for a name; rename only accepts a single selected file.</td></tr>
       </table>
 
       <h2 id="monitor">Monitor</h2>
       <p>The board's log, over the network: the same lines that go out on the serial port, with levels and timestamps. Useful when a pack is not behaving and you have no cable plugged in. The <b>Serial Monitor</b> button on the home page opens the live view; both can be hidden from <a href="#access">Access</a>.</p>
 
       <h2 id="network">Network</h2>
-      <p>Wi-Fi credentials and, on boards that have it, Ethernet. When the board cannot join a network it raises its own access point — <code>NODE32-HUB</code>, password <code>12345678</code>, address <code>192.168.4.1</code> — so you can always reach it. Once joined, most packs answer at <code>&lt;pack&gt;.local</code> over mDNS where the pack enables it.</p>
+      <p>Wi-Fi credentials and, on boards that have it, Ethernet. When the board cannot join a network it raises its own access point (<code>NODE32-HUB</code>, password <code>12345678</code>, address <code>192.168.4.1</code>), so you can always reach it. Once joined, most packs answer at <code>&lt;pack&gt;.local</code> over mDNS where the pack enables it.</p>
 
       <h2 id="access">Access</h2>
       <p>Who may open the pages, and for how long.</p>
@@ -85,7 +85,7 @@
       <p>One SMTP account with TLS, a set of recipients and a test send. Packs that produce events (arrivals, inactivity alerts, shift reports) use this account; without it the events stay on the page.</p>
 
       <h2 id="ota">Updates</h2>
-      <p><code>/ota</code> takes a <code>firmware.bin</code> and reboots. The image is checked against the built-in RSA-2048 key and the chip magic before it is allowed to boot, so a modified or wrong-board binary is refused — recover with a USB flash. Configuration and stored data survive the update.</p>
+      <p><code>/ota</code> takes a <code>firmware.bin</code> and reboots. The image is checked against the built-in RSA-2048 key and the chip magic before it is allowed to boot, so a modified or wrong-board binary is refused; recover with a USB flash. Configuration and stored data survive the update.</p>
 
     </div>
 

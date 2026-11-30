@@ -7,6 +7,7 @@
 <meta name="description" content="Harmonica Box firmware for ESP32-S3 N16R8: internet radio and music streaming with I2S output, UPnP browsing and alarms.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/print.css" media="print">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Node32-HUB">
 <meta property="og:title" content="Harmonica Box — Node32-HUB">
@@ -52,11 +53,11 @@
 
       <h2>What it does</h2>
       <ul>
-        <li><b>Decoders</b> — MP3, FLAC, OGG/Opus, AAC and WAV, buffered in PSRAM.</li>
-        <li><b>I2S output</b> — UDA1334A DAC, clean clock, no PWM trickery.</li>
-        <li><b>UPnP / DLNA</b> — browse a media server on the local network and queue from it.</li>
-        <li><b>Alarms</b> — schedule a station for a time of day, with a volume ramp.</li>
-        <li><b>Station favicons</b> — the logo comes from the stream metadata, no catalogue to maintain.</li>
+        <li><b>Decoders</b>: MP3, FLAC, OGG/Opus, AAC and WAV, buffered in PSRAM.</li>
+        <li><b>I2S output</b>: UDA1334A DAC, clean clock, no PWM trickery.</li>
+        <li><b>UPnP / DLNA</b>: browse a media server on the local network and queue from it.</li>
+        <li><b>Alarms</b>: schedule a station for a time of day, with a volume ramp.</li>
+        <li><b>Station favicons</b>: the logo comes from the stream metadata, no catalogue to maintain.</li>
       <div class="strip">
         <figure><a class="zoom" href="../assets/img/harmonica/radio.jpg" target="_blank" rel="noopener" title="Harmonica Box radio page with the station list (opens full size)"><img src="../assets/img/harmonica/radio.jpg" alt="Harmonica Box radio page with the station list" loading="lazy"></a><figcaption>Stations</figcaption></figure>
         <figure><a class="zoom" href="../assets/img/harmonica/upnp_client.jpg" target="_blank" rel="noopener" title="Harmonica Box UPnP browser listing a media server (opens full size)"><img src="../assets/img/harmonica/upnp_client.jpg" alt="Harmonica Box UPnP browser listing a media server" loading="lazy"></a><figcaption>UPnP browser</figcaption></figure>
@@ -80,10 +81,10 @@
 
       <h2>Hardware</h2>
       <ul>
-        <li><b>Board</b> — ESP32-S3 N16R8 devkit (PSRAM buffers the stream).</li>
-        <li><b>Output</b> — I2S to a UDA1334A breakout, line out to an amplifier.</li>
-        <li><b>Network</b> — Wi-Fi. This pack does not build the Ethernet stack.</li>
-        <li><b>Optional</b> — encoder and buttons for volume and station.</li>
+        <li><b>Board</b>: ESP32-S3 N16R8 devkit (PSRAM buffers the stream).</li>
+        <li><b>Output</b>: I2S to a UDA1334A breakout, line out to an amplifier.</li>
+        <li><b>Network</b>: Wi-Fi. This pack does not build the Ethernet stack.</li>
+        <li><b>Optional</b>: encoder and buttons for volume and station.</li>
       </ul>
 
       <p class="note" style="margin-top:10px"><a href="harmonica/reference.html#hardware"><b>Bill of materials, pinout and assembly →</b></a></p>

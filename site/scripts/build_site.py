@@ -86,7 +86,7 @@ def latest_by_slug(variants, releases):
             "tag": tag,
             "version": version,
             "date": (rel.get("published_at") or "")[:10],
-            "size": f"{size_mb:.1f} MB" if size_mb else "—",
+            "size": f"{size_mb:.1f} MB" if size_mb else "n/a",
             "assets": len(assets),
             "sums": has_sums,
         }
@@ -123,6 +123,7 @@ RELEASES_PAGE = """<!doctype html>
 <meta name="description" content="Every Node32-HUB pack and its current firmware release: version, date, size and download.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/print.css" media="print">
 <link rel="canonical" href="{base}/releases.html">
 </head>
 <body>
@@ -135,8 +136,9 @@ RELEASES_PAGE = """<!doctype html>
       <a href="compare.html">Compare</a>
       <a href="pinout.html">Pinout</a>
       <a href="install.html">Flash</a>
-      <a href="releases.html">Releases</a>
+      <a href="search.html">Search</a>
       <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="releases.html" aria-current="page">Releases</a>
     </nav>
   </header>
 
@@ -177,16 +179,18 @@ RELEASES_PAGE = """<!doctype html>
 
 def write_releases_page(tree, variants, data):
     rows = []
-    seen_pages = set()
+    picked = {}
     ordered = sorted(variants.items(), key=lambda kv: kv[1].get("product", kv[0]).lower())
     for slug, meta in ordered:
         page = meta.get("page", slug)
-        if page in seen_pages and slug not in data:
-            continue
-        if slug in data:
-            seen_pages.add(page)
-        info = data.get(slug)
         product = meta.get("product", slug)
+        key = (page, product)
+        # cam-s3 and cam-p4 are the same product: keep the one that has a release
+        if key in picked and not (slug in data and picked[key][0] not in data):
+            continue
+        picked[key] = (slug, meta)
+    for (page, product), (slug, meta) in sorted(picked.items(), key=lambda kv: kv[0][1].lower()):
+        info = data.get(slug)
         if info:
             rows.append(
                 f'        <tr><td data-label="Pack"><a href="packs/{page}.html">{product}</a></td>'
@@ -200,8 +204,8 @@ def write_releases_page(tree, variants, data):
         else:
             rows.append(
                 f'        <tr><td data-label="Pack"><a href="packs/{page}.html">{product}</a></td>'
-                f'<td data-label="Version">—</td><td data-label="Published">—</td>'
-                f'<td data-label="Firmware">—</td><td data-label="Download">not released yet</td></tr>'
+                f'<td data-label="Version">n/a</td><td data-label="Published">n/a</td>'
+                f'<td data-label="Firmware">n/a</td><td data-label="Download">not released yet</td></tr>'
             )
     html = RELEASES_PAGE.format(base=BASE_URL, rows="\n".join(rows))
     open(os.path.join(tree, "releases.html"), "w", encoding="utf-8").write(html)
@@ -335,6 +339,7 @@ CHANGES_PAGE = """<!doctype html>
 <meta name="description" content="Release history of {product}: what changed in each version.">
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/print.css" media="print">
 <link rel="canonical" href="{base}/packs/{page}/changes.html">
 </head>
 <body>
@@ -344,10 +349,12 @@ CHANGES_PAGE = """<!doctype html>
     <a class="wordmark" href="../../">Node32<span>-HUB</span></a>
     <nav>
       <a href="../../#packs">Packs</a>
+      <a href="../../compare.html">Compare</a>
       <a href="../../pinout.html">Pinout</a>
       <a href="../../install.html">Flash</a>
-      <a href="../../releases.html">Releases</a>
       <a href="../../search.html">Search</a>
+      <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="../../releases.html">Releases</a>
     </nav>
   </header>
 
@@ -409,6 +416,7 @@ def publish_pinout(tree):
         '<a href="index.html#packs">Packs</a>'
         '<a href="compare.html">Compare</a>'
         '<a href="install.html">Flash</a>'
+        '<a href="search.html">Search</a>'
         '<a href="releases.html">Releases</a>'
         '<span class="pc-spacer"></span>'
         '<a href="https://github.com/nasp2000/Node32-HUB/blob/main/PINOUT.html">Source file</a>'

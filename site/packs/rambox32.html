@@ -7,6 +7,7 @@
 <meta name="description" content="Rambox32 firmware for ESP32-S3 N16R8: pigeon-racing timing terminal, Unikon RS232 polling and Bricon loft modules, arrival emails.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/print.css" media="print">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Node32-HUB">
 <meta property="og:title" content="Rambox32 — Node32-HUB">
@@ -35,7 +36,7 @@
 
   <section class="product-head">
     <h1>Rambox32</h1>
-    <p>Timing terminal for pigeon racing. It reads the clock in the loft over RS232, records every arrival and emails the fancier — you do not have to be there to know a bird is home.</p>
+    <p>Timing terminal for pigeon racing. It reads the clock in the loft over RS232, records every arrival and emails the fancier, so you do not have to be there to know a bird is home.</p>
   </section>
 
   <a class="refstrip" href="rambox32/reference.html">
@@ -52,11 +53,11 @@
 
       <h2>What it does</h2>
       <ul>
-        <li><b>Unikon clocks</b> — Champ and Profi, polled continuously; arrivals, races and loft data are logged. The clock is read-only by default and a write is always explicit.</li>
-        <li><b>Bricon loft modules</b> — <em>experimental</em>: fancier, pigeons, flights, band table and timer. Not yet validated against real hardware.</li>
-        <li><b>One module at a time</b> — Unikon or Bricon; the RS232 profile switches with the selection.</li>
-        <li><b>Email on arrival</b> — SMTP with TLS, HTML tables with computed column widths so results stay aligned.</li>
-        <li><b>Live panel</b> — arrivals, RS232 state, machine status and OTA updates on one page.</li>
+        <li><b>Unikon clocks</b>: Champ and Profi, polled continuously; arrivals, races and loft data are logged. The clock is read-only by default and a write is always explicit.</li>
+        <li><b>Bricon loft modules</b>: <em>experimental</em>: fancier, pigeons, flights, band table and timer. Not yet validated against real hardware.</li>
+        <li><b>One module at a time</b>: Unikon or Bricon; the RS232 profile switches with the selection.</li>
+        <li><b>Email on arrival</b>: SMTP with TLS, HTML tables with computed column widths so results stay aligned.</li>
+        <li><b>Live panel</b>: arrivals, RS232 state, machine status and OTA updates on one page.</li>
       </ul>
 
       <div class="pair">
@@ -74,7 +75,7 @@
       <ol>
         <li>Flash <code>firmware.bin</code> over USB with the <a href="https://github.com/nasp2000/webflasher_Node32-HUB">WebFlasher</a>, or update an existing unit at <code>/ota</code>. Full guide: <a href="../install.html">how to flash</a>.</li>
         <li>Join <code>NODE32-HUB</code> (password <code>12345678</code>), open <code>192.168.4.1</code>, log in as <code>root</code> / <code>root</code>.</li>
-        <li>Set Wi-Fi, then the SMTP account — without email, arrivals only show on the page.</li>
+        <li>Set Wi-Fi, then the SMTP account. Without email, arrivals only show on the page.</li>
         <li>On the RAMBOX page choose the timing module and wire the DB9 as below.</li>
       </ol>
 
@@ -84,10 +85,10 @@
         <p>Without that jumper the Unikon clock never answers. <a href="rambox32/reference.html#wiring"><b>Full wiring, diagram and checks →</b></a></p>
       </div>
 <ul>
-        <li><b>Board</b> — ESP32-S3 N16R8 devkit.</li>
-        <li><b>RS232</b> — MAX3232 transceiver on UART2 (GPIO16 RX, GPIO17 TX), 9600 8N1.</li>
-        <li><b>DB9</b> — the Unikon cable, with the jumper described above.</li>
-        <li><b>Optional</b> — SSD1306 OLED for local status.</li>
+        <li><b>Board</b>: ESP32-S3 N16R8 devkit.</li>
+        <li><b>RS232</b>: MAX3232 transceiver on UART2 (GPIO16 RX, GPIO17 TX), 9600 8N1.</li>
+        <li><b>DB9</b>: the Unikon cable, with the jumper described above.</li>
+        <li><b>Optional</b>: SSD1306 OLED for local status.</li>
       </ul>
 
       <p class="note" style="margin-top:10px"><a href="rambox32/reference.html#hardware"><b>Bill of materials, pinout and assembly →</b></a></p>

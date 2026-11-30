@@ -7,6 +7,7 @@
 <meta name="description" content="Reference for every Rambox32 option: module selection, clock polling, Unikon and Bricon fields, buttons, tabs and line settings.">
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/print.css" media="print">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Rambox32 — every setting">
 <meta property="og:description" content="Module selection, clock polling, Unikon and Bricon fields, buttons and tabs.">
@@ -53,7 +54,7 @@
 
       <h2 id="hardware">Hardware and pinout</h2>
       <p>One RS232 port and, optionally, a small OLED. The DB9 jumper is the only non-obvious part.</p>
-      <h3 style="margin:26px 0 10px;font-size:1.05rem">Bill of materials</h3>
+      <h3>Bill of materials</h3>
       <table class="opts">
         <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
         <tr><td data-label="Item">ESP32-S3 N16R8 devkit</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the board this pack is built for</td></tr>
@@ -63,12 +64,12 @@
         <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">first flash</td></tr>
         <tr><td data-label="Item">SSD1306 OLED 0.96in, I²C</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">optional status display</td></tr>
       </table>
-      <h3 style="margin:26px 0 10px;font-size:1.05rem">Pinout</h3>
+      <h3>Pinout</h3>
 <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">UART2 RX</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">to MAX3232 R1OUT</td></tr>
         <tr><td data-label="Signal">UART2 TX</td><td data-label="GPIO"><code>17</code></td><td data-label="Connector or note">to MAX3232 T1IN</td></tr>
-        <tr><td data-label="Signal">RTS (SZFYD boards)</td><td data-label="GPIO"><code>18</code></td><td data-label="Connector or note">asserts DSR/DTR — only needed with the SZFYD module</td></tr>
+        <tr><td data-label="Signal">RTS (SZFYD boards)</td><td data-label="GPIO"><code>18</code></td><td data-label="Connector or note">asserts DSR/DTR, only needed with the SZFYD module</td></tr>
         <tr><td data-label="Signal">OLED SDA</td><td data-label="GPIO"><code>21</code></td><td data-label="Connector or note">I²C0</td></tr>
         <tr><td data-label="Signal">OLED SCL</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">I²C0</td></tr>
         <tr><td data-label="Signal">DB9 pin 2 (TX)</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">MAX3232 T1OUT</td></tr>
@@ -79,7 +80,7 @@
 
       <h3 id="wiring">Wiring the DB9</h3>
       <div class="callout">
-        <p>The Unikon clock only transmits while it sees that jumper: pin 9 is the signal it watches, and pin 5 is ground. Without it the bus stays silent and the page shows no data — this is the first thing to check when the clock does not answer.</p>
+        <p>The Unikon clock only transmits while it sees that jumper: pin 9 is the signal it watches, and pin 5 is ground. Without it the bus stays silent and the page shows no data. This is the first thing to check when the clock does not answer.</p>
 
         <div class="diagram">
           <svg viewBox="0 0 420 170" role="img" aria-label="DB9 female connector: pin 5 (ground) jumpered to pin 9">
@@ -112,7 +113,7 @@
 
 <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <a href="../../pinout.html">PINOUT.html</a> (N16R8, RAMBOX tab) and <code>board_pins.h</code>.</p>
 
-      <h3 id="assembly" style="margin:34px 0 10px;font-size:1.15rem">Assembly, in order</h3>
+      <h3 id="assembly">Assembly, in order</h3>
       <ol class="steps">
         <li>Solder the jumper between pins 9 and 5 inside the DB9 shell and check continuity with a multimeter.</li>
         <li>Wire GPIO16 to the MAX3232 R1OUT and GPIO17 to T1IN.</li>
@@ -225,7 +226,7 @@
 
       <h2 id="email">7. Email</h2>
       <p>Arrival mails and the loft mail use the shared SMTP account. Without a working account, arrivals are only visible on this page.</p>
-      <p>The account, the recipients and the test send are the same on every pack — see <a href="../../common/reference.html#email">Email</a> in the shared reference.</p>
+      <p>The account, the recipients and the test send are the same on every pack; see <a href="../../common/reference.html#email">Email</a> in the shared reference.</p>
 
     </div>
 
