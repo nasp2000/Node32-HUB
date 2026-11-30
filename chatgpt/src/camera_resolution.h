@@ -145,6 +145,26 @@ static inline uint8_t cameraP4MjpegFpsCap(uint32_t pixels) {
 // otherwise use the legacy framesize-derived size only if it is a real OV5647
 // mode. Unsupported enum sizes fall back to safe 800x800.
 // Returns 1 when the preferred/enum mode is supported, 0 when fallback was used.
+// Safe boot geometry when a stored MIPI mode cannot be opened (CAM-109/P5).
+// 800x800 is the HW-verified default and is always in resList, so a retry
+// there cannot itself pick an unadvertised mode.
+#define CAM_P4_SAFE_W 800
+#define CAM_P4_SAFE_H 800
+
+static inline void cameraP4SafeDims(uint16_t* w, uint16_t* h) {
+    if (w) *w = CAM_P4_SAFE_W;
+    if (h) *h = CAM_P4_SAFE_H;
+}
+
+// 1 when a failed boot init on a stored mode should be retried at the safe
+// geometry and the bad override cleared. Only an explicitly stored, selectable
+// MIPI mode qualifies: a legacy framesize guess has no saved size to clear,
+// and a mode already at the safe size needs no second attempt.
+static inline int cameraP4StoredModeRevertable(uint16_t w, uint16_t h) {
+    return cameraP4ModeSelectable(w, h) &&
+           !(w == CAM_P4_SAFE_W && h == CAM_P4_SAFE_H) ? 1 : 0;
+}
+
 static inline int cameraResolveP4OutputDims(uint16_t override_w, uint16_t override_h,
                                             uint16_t enum_w, uint16_t enum_h,
                                             uint16_t* out_w, uint16_t* out_h) {

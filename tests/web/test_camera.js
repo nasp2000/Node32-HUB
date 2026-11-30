@@ -548,7 +548,7 @@ function run() {
   });
 
   console.log('  --- getP4Preset (per-sensor presets, CAM-68) ---');
-  test('P4 OV5647 hd targets 1280x960 (1080p fails init, CAM-78)', function() {
+  test('P4 OV5647 hd targets 1280x960 (1080p has its own mode, CAM-92)', function() {
     var p = getP4Preset('hd', 'OV5647', 6);
     is(p.res, '1280x960'); is(p.q, 10); is(p.fs, 6); is(p.usb, false);
   });
@@ -569,7 +569,7 @@ function run() {
       var p = getP4Preset(names[i], 'OV5647', 6);
       ok(CAM_RES_MODES.indexOf(p.res) >= 0, names[i] + ' res ' + p.res + ' is a sensor mode');
       ok(p.res !== '1280x720', names[i] + ' avoids the stalled 720p profile');
-      ok(p.res !== '1920x1080', names[i] + ' avoids the 1080p profile that fails init (CAM-78)');
+      ok(p.res !== '1920x1080', names[i] + ' keeps the preset off the one-viewer 1080p mode (CAM-92)');
       ok(p.fs <= 6, names[i] + ' fps within the MIPI sustained ceiling');
     }
   });

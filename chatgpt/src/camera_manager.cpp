@@ -518,12 +518,28 @@ static bool cameraBeginP4() {
         }
     }
     uint8_t quality = computeJpegQuality(requestedFs, s_config.quality);
+    // CAM-109 (P5 auto-revert): CAM-92 opens the stored mode on the FIRST
+    // attempt, so the old post-init self-heal no longer runs when that mode
+    // fails. Retry the same source at the safe measured geometry and clear the
+    // bad override BEFORE the retry, so a failed revert cannot brick the next
+    // boot too. The size is persisted here (the common save below only runs
+    // after a successful init).
+    const bool storedRevertable = s_config.source == CAM_P4_SRC_MIPI &&
+        cameraP4StoredModeRevertable(s_config.p4_res_w, s_config.p4_res_h);
     // Source fallback: a USB webcam that fails to start (unplugged mid-boot,
     // descriptor quirk, heap) must not leave the board with NO camera when the
     // other source is attached and working. Try the requested source, then the
     // other one, and keep whichever came up — the persisted source is
     // corrected so the next boot (and the UI selector) match reality.
-    if (!cameraP4Begin(w, h, quality, s_config.source)) {
+    bool begun = cameraP4Begin(w, h, quality, s_config.source);
+    if (!begun && storedRevertable) {
+        camLog("[CAM] stored P4 resolution failed to init, auto-reverting to 800x800", WARN);
+        s_config.p4_res_w = 0; s_config.p4_res_h = 0;
+        cameraConfigSave(s_config);
+        cameraP4SafeDims(&w, &h);
+        begun = cameraP4Begin(w, h, quality, s_config.source);
+    }
+    if (!begun) {
         uint8_t other = cameraP4OtherSource(s_config.source);
         if (cameraP4Begin(w, h, quality, other)) {
             // CAM-81: carry the reason, not just "failed" — the web client

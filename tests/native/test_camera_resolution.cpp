@@ -1,6 +1,8 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 #include <cstdint>
+#include <cstdio>
+#include <string>
 
 // Compiles the PRODUCTION units directly (no Arduino dependency):
 // camera_resolution.h is pure C/C++ (header table + parser decl).
@@ -303,4 +305,61 @@ TEST_CASE("auto fps: the board clamp can only lower the table value") {
     // request for 1 fps (the caller resolves it to the table first).
     CHECK(cameraP4MjpegFpsCap(1920u * 1080u) == 8);
     CHECK(cameraAutoFpsForPixels(1920u * 1080u) == 8);   // both agree at 1080p
+}
+
+// --- P5 auto-revert (CAM-109) -------------------------------------------
+TEST_CASE("CAM-109: only a stored, selectable, non-safe MIPI mode reverts") {
+    // A failed boot at 1080p is the measured CAM-86 case: retry at 800x800.
+    CHECK(cameraP4StoredModeRevertable(1920, 1080) == 1);
+    CHECK(cameraP4StoredModeRevertable(1280, 960) == 1);
+    CHECK(cameraP4StoredModeRevertable(800, 640) == 1);
+    // Already at the safe mode: a second attempt would be pointless.
+    CHECK(cameraP4StoredModeRevertable(800, 800) == 0);
+    // Not selectable (720p stall, portrait, 5MP without regs, legacy/enum):
+    // no stored mode could have been accepted for these, so never replay them.
+    CHECK(cameraP4StoredModeRevertable(1280, 720) == 0);
+    CHECK(cameraP4StoredModeRevertable(800, 1280) == 0);
+    CHECK(cameraP4StoredModeRevertable(2592, 1944) == 0);
+    CHECK(cameraP4StoredModeRevertable(640, 480) == 0);
+    CHECK(cameraP4StoredModeRevertable(0, 0) == 0);
+    CHECK(cameraP4StoredModeRevertable(9999, 9999) == 0);
+}
+
+TEST_CASE("CAM-109: safe geometry is the verified 800x800, null-safe") {
+    uint16_t w = 0, h = 0;
+    cameraP4SafeDims(&w, &h);
+    CHECK(w == 800);
+    CHECK(h == 800);
+    CHECK(cameraP4ModeMeasured(w, h) == 1);   // retry target is always advertised
+    cameraP4SafeDims(nullptr, &h);
+    CHECK(h == 800);
+    cameraP4SafeDims(&w, nullptr);
+    CHECK(w == 800);
+    cameraP4SafeDims(nullptr, nullptr);       // no crash
+}
+
+namespace {
+std::string readSrc(const char* rel) {
+    FILE* f = fopen(rel, "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << rel);
+    std::string out;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+}  // namespace
+
+TEST_CASE("CAM-109: boot auto-revert is wired before the source fallback") {
+    const std::string src = readSrc("../../chatgpt/src/camera_manager.cpp");
+    CHECK(src.find("cameraP4StoredModeRevertable(s_config.p4_res_w, s_config.p4_res_h)") != std::string::npos);
+    CHECK(src.find("cameraP4SafeDims(&w, &h)") != std::string::npos);
+    CHECK(src.find("s_config.p4_res_w = 0; s_config.p4_res_h = 0;") != std::string::npos);
+    CHECK(src.find("cameraConfigSave(s_config);") != std::string::npos);
+    const size_t revert = src.find("if (!begun && storedRevertable)");
+    const size_t otherSource = src.find("if (!begun) {\n        uint8_t other");
+    CHECK(revert != std::string::npos);
+    CHECK(otherSource != std::string::npos);
+    CHECK(revert < otherSource);   // revert must run BEFORE the other-source attempt
 }
