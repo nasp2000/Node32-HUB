@@ -168,12 +168,71 @@ Verificado a **1440** e **1024** px (`tests/web/build_desktop_shots.py tdk_lambd
 tabela 888 px dentro de 898 px, sem scroll a 1440; a 1024 rola dentro do wrapper.
 Imagem do repo actualizada (`PAGES/desktop/tdk_lambda.png`, 1440 × 1174, separador Program).
 
+
+---
+
+## 5b. Pack 2 — Cam-M / Cam-P4
+
+Auditado a seguir ao GcodeSender, mesmo método (`tests/web/build_m_cam.py` +
+detector + jsdom a 390 × 844). Telas: **Live · Files · Camera · FTP · System**.
+
+### Achado principal (F10) — o ecrã Camera estava só de leitura
+
+O handler delegado dos steppers e dos chips estava ligado a
+`document.getElementById('cmOpts')` — **um id que o markup nunca teve** (`el.opts`
+ficava `null`, o `if (el.opts)` nunca corria). Consequência, medida no fixture:
+
+| Controlo | Antes | Depois |
+|---|---|---|
+| `brightness +` (e todos os steppers: contraste, saturação, AE, AEC, AGC, lâmpada, bitrate, motion, visão) | valor ficava `0` | sobe 1 (dentro dos limites) |
+| `MIRROR` / `FLIP` / `LAMP` / `AWB` / `AEC` / `AGC` / `LENC` / `MOTION` | ficavam `chip` (sem `.on`) | alternam uma vez por toque |
+| chips de modo (Off/Photo/Video/Motion/Lapse) | nenhum `.on` | um só `.on`, o SAVE lê-o |
+| SAVE | enviava tudo inalterado | envia o que está no ecrã |
+
+E dois bugs secundários no mesmo sítio: **DASHCAM e LAMP AUTO** tinham um segundo
+listener além do delegado → alternavam duas vezes por toque (botão morto); e
+**BURST / RESET / MOTION RESET** são acções mas ganhavam `.on` para sempre.
+
+**Correção**: o handler liga a `#gmS3` (o ecrã Camera); o toggle genérico ignora
+`data-profile`/`data-mode`/`data-act`; as três acções levam `data-act="1"`; o
+listener duplicado de DASHCAM/LAMP AUTO foi removido; as colunas do strip
+ganham `aria-label`/`aria-current` (as do GcodeSender também, com nomes legíveis
+em vez do número da tela).
+
+**Testes**: `test_m_cam.js` 13 → **18** (steppers, um toque = uma alternância, um
+modo só, acções não ficam ligadas, nomes do strip). Detector: 1 achado
+(`monotonous-spacing`, ritmo de 6/8 px do modelo — aceite).
+
+### Matriz botão → acção (Cam-M)
+
+| Ecrã | Controlo | Acção | Verificação |
+|---|---|---|---|
+| strip | 5 colunas | `setStep` | T |
+| 1 Live | vista MJPEG | `/cam/stream` (+ auto-restart 2 s) | T |
+| 1 | `⛶` | ecrã inteiro (classe `immersive`, sem Fullscreen API) | T |
+| 1 | **PHOTO** | `/api/camera/photo` | T |
+| 1 | **REC / STOP** | `/api/camera/record/start` · `/stop` | T |
+| 2 Files | `A↕` | ordenar nome ↔ mais recente | T |
+| 2 | `↻` | `/api/camera/files` | T |
+| 2 | linha (nome) / `⬇` | `/cam/playback?f=` (ver / descarregar) | T |
+| 2 | `✕` | `/api/camera/delete` (OK/Cancel) | T |
+| 3 Camera | sub-tabs Image/Rec/Motion/Vision | `camTab` | T |
+| 3 | DAY/NIGHT/FAST/MAX | `/api/camera/profile` | T |
+| 3 | steppers `−`/`+` (13 campos) | valor no ecrã, lido pelo SAVE | T (novo) |
+| 3 | MIRROR/FLIP/LAMP/AWB/AEC/AGC/LENC/MOTION | chips de estado | T (novo) |
+| 3 | modos Off/Photo/Video/Motion/Lapse | `setMode` | T (novo) |
+| 3 | DASHCAM (+ minutos) | estado + select | T (novo) |
+| 3 | BURST / RESET / MOTION RESET | POST, sem estado | T (novo) |
+| 3 | **SAVE** | `/api/camera/config` | T |
+| 4 FTP | `↻` / SEND NOW / TEST | `/api/ftp-status` · `/api/ftp/send` · `/api/ftp/test` | T |
+| 5 System | tabs, Self-test, Restart, OTA, log | bloco partilhado | T |
+
 ---
 
 ## 6. O que falta (próximos ticks)
 
-1. **Auditar Cam-M e Rambox32** com o mesmo método (`build_m_served.py` generalizado para
-   os dois assets + matriz botão→acção + teste do 302 de entrada).
+1. **Auditar o Rambox32** (pack 3) com o mesmo método: `build_m_rambox.py` + detector +
+   matriz botão→acção + teste do 302 de entrada. Cam-M ficou feita em §5b.
 2. **Passar o impeccable a todas as páginas** — começou neste tick: ver
    `docs/T48-impeccable.md` (regra em `AGENTS.md`, camada sistémica feita: 150 → 110 achados
    no desktop, `/m` a 0, TDK 43 → 2, e a lista priorizada do que falta).

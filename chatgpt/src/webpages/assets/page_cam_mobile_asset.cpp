@@ -1,11 +1,13 @@
 #include "page_cam_mobile_asset.h"
 #include "../../feature_flags.h"
 
-// Cam-M / Cam-P4 phone page — three screens, no page scroll.
+// Cam-M / Cam-P4 phone page — five screens, no page scroll.
 //
 //   1 Live   — MJPEG live view (/cam/stream), photo and video recording.
 //   2 Files  — recordings on the SD card (play/download + delete).
-//   3 System — the shared System screen (summary/OTA/log/restart).
+//   3 Camera — the desktop option set in four sub-tabs (Image/Rec/Motion/Vision).
+//   4 FTP    — server, last send, sent/failed, SEND NOW, TEST, recent uploads.
+//   5 System — the shared System screen (summary/OTA/log/restart).
 //
 // Same standard as the CNC page: header strip with one column per screen, the
 // shared message bar / progress / primary action, arrows + swipe, 180 ms tap
@@ -216,7 +218,7 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
         <div class="opt"><span data-i18n="cmOptMotion">Motion</span>
           <div class="chips" style="flex:1 1 auto">
             <button type="button" class="chip" id="cmMotion" data-i18n="cmOptMotionOn">Detect</button>
-            <button type="button" class="chip" id="cmMotionReset" data-i18n="cmMotionReset">Reset</button>
+            <button type="button" class="chip" id="cmMotionReset" data-act="1" data-i18n="cmMotionReset">Reset</button>
           </div>
         </div>
         <div class="opt"><span data-i18n="cmOptSensitivity">Sensitivity</span>
@@ -248,8 +250,8 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
         <div class="opt"><span data-i18n="cmOptVisN">Burst</span>
           <div class="stepper"><button type="button" data-step="-1" data-key="vis_n">&#8722;</button><b id="cmVisN">10</b><button type="button" data-step="1" data-key="vis_n">+</button></div></div>
         <div class="chips">
-          <button type="button" class="chip" id="cmVisBurst" data-i18n="cmOptVisBurst">BURST</button>
-          <button type="button" class="chip" id="cmVisReset" data-i18n="cmOptVisReset">RESET</button>
+          <button type="button" class="chip" id="cmVisBurst" data-act="1" data-i18n="cmOptVisBurst">BURST</button>
+          <button type="button" class="chip" id="cmVisReset" data-act="1" data-i18n="cmOptVisReset">RESET</button>
         </div>
       </div>
     </div>
@@ -317,7 +319,7 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
     fill: document.getElementById('gmFill'),
     primary: document.getElementById('gmPrimary'),
     rec: document.getElementById('cmRec'),
-    opts: document.getElementById('cmOpts'),
+    opts: document.getElementById('gmS3'),   // Camera screen: steppers + stateful chips
     optReload: document.getElementById('cmOptReload'),
     res: document.getElementById('cmRes'),
     fps: document.getElementById('cmFps'),
@@ -944,6 +946,17 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
     });
     el.no.textContent = st.step + ' / ' + STEPS;
     if (window.MU && MU.stripActive) MU.stripActive(el.navStrip, st.step);
+    if (el.navStrip) {
+      var LABELS = [['cmTitleLive', 'Live'], ['cmTitleFiles', 'Files'], ['cmTitleCam', 'Camera'],
+                    ['cmTitleFtp', 'FTP'], ['gmTitleSys', 'System']];
+      el.navStrip.querySelectorAll('.ncol').forEach(function (col) {
+        var n = parseInt(String(col.getAttribute('data-step-go') || '0'), 10);
+        var lab = LABELS[n - 1];
+        if (lab) col.setAttribute('aria-label', t(lab[0], lab[1]));
+        if (n === st.step) col.setAttribute('aria-current', 'step');
+        else col.removeAttribute('aria-current');
+      });
+    }
     if (window.MPSystem) {
       if (st.step === STEP_SYS) MPSystem.open();
       else MPSystem.close();
@@ -1027,11 +1040,6 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
     el.camTabs.forEach(function (b) {
       b.addEventListener('click', function () { camTab(String(b.getAttribute('data-cam-tab'))); });
     });
-    [el.dash, el.motLamp].forEach(function (b) {
-      if (b) b.addEventListener('click', function () {
-        b.className = (b.className.indexOf('on') >= 0) ? 'chip' : 'chip on';
-      });
-    });
     if (el.visBurst) el.visBurst.addEventListener('click', function () {
       MU.post('/api/camera/vision/burst', {}).then(function () {
         msg(t('cmVisBurstOk', 'Burst requested.'), 'ok');
@@ -1092,7 +1100,10 @@ const char PAGE_CAM_MOBILE_TAIL[] PROGMEM = R"CAMTAIL(  <!-- ── 3: camera mo
         var mode = ev.target && ev.target.closest ? ev.target.closest('button[data-mode]') : null;
         if (mode) { setMode(mode.getAttribute('data-mode')); return; }
         var t1 = ev.target && ev.target.closest ? ev.target.closest('.chip') : null;
-        if (t1) t1.className = (t1.className.indexOf('on') >= 0) ? 'chip' : 'chip on';
+        if (t1 && !t1.hasAttribute('data-profile') && !t1.hasAttribute('data-mode') &&
+            !t1.hasAttribute('data-act')) {
+          t1.className = (t1.className.indexOf('on') >= 0) ? 'chip' : 'chip on';
+        }
       });
     }
     if (el.img) {

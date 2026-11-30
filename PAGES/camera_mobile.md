@@ -93,7 +93,9 @@ shared `gmSys*`/`gmOta*`/`gmLog*` keys. `validate_i18n.py` green.
 | 1 | `.avi`/`.264` may not play in the browser → the row opens the file and the client can download it | by design |
 | 2 | Live stream is MJPEG; several viewers are limited by `CAM_MAX_MJPEG_CLIENTS` on the device | by design |
 | 3 | No recording settings on the phone (resolution/codec stay on the desktop page) | by design |
-| 4 | The log needs the serial monitor enabled (Access → Monitoring) | by design |
+| 2b | Live stream is MJPEG; several viewers are limited by `CAM_MAX_MJPEG_CLIENTS` on the device | by design |
+| 5 | **T48 — the whole Camera screen was read-only.** The delegated handler for the steppers and the state chips was bound to `document.getElementById('cmOpts')`, an id the markup never had, so `el.opts` was `null` and nothing bound: **brightness/contrast/saturation, AEC/AGC/AE, lamp level, bitrate, every motion and vision stepper, MIRROR/FLIP/LAMP/AWB/AEC/AGC/LENC/MOTION and the REC mode chips were dead** — and SAVE posted the unchanged values. Measured in the fixture: brightness `+` stayed 0, MIRROR stayed `chip`, the Video mode never got `.on`. | **Fixed**: the handler binds to the Camera screen (`#gmS3`); the generic toggle skips `data-profile`/`data-mode`/`data-act` chips; BURST/RESET/MOTION-RESET are marked `data-act` so they post but never keep an "on" state; DASHCAM and LAMP AUTO no longer have a second listener (they toggled twice = dead); the strip columns get an `aria-label`/`aria-current`. Tests: `test_m_cam.js` 13 → 18 (steppers, single-tap toggles, one mode on, action chips, strip names). |
+| 6 | Header comment said "three screens" (Live/Files/System) while the page has five (Live/Files/Camera/FTP/System) | fixed |
 
 ## 9. Source map
 
@@ -104,5 +106,5 @@ shared `gmSys*`/`gmOta*`/`gmLog*` keys. `validate_i18n.py` green.
 | Shared common (CSS/JS) | `chatgpt/src/webpages/assets/mobile_common_asset.cpp/.h` |
 | Renderer | `chatgpt/src/webpages/renderers/cam_mobile_page_renderer.cpp/.h` |
 | Routes | `chatgpt/src/webpages/routes/web_routes_camera.cpp` (`/m`, `/camera` redirect) |
-| Tests | `tests/web/test_m_cam.js` (8), fixture `tests/web/build_m_cam.py` |
+| Tests | `tests/web/test_m_cam.js` (18), fixture `tests/web/build_m_cam.py` |
 | Review shots | `SHARE/Tarefas/anexos/CAM/` |

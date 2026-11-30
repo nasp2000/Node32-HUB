@@ -2004,14 +2004,15 @@
   // line lights up, the visited ones keep a blue line, so what is on the left
   // and on the right is always visible. The columns carry no visible label, so
   // each one also gets the screen name as its accessible name.
-  var STRIP_LABELS = ['gmTitle1', 'gmTitlePreview', 'gmTitlePlay', 'gmTitleJog', 'gmTitleSys'];
+  var STRIP_LABELS = [['gmTitle1', 'Send'], ['gmTitlePreview', 'Preview'], ['gmTitlePlay', 'Play'],
+                      ['gmTitleJog', 'Jog'], ['gmTitleSys', 'System']];
   function updateNavStrip() {
     if (!el.navStrip) return;
     el.navStrip.querySelectorAll('.ncol').forEach(function (col) {
       var n = parseInt(String(col.getAttribute('data-step-go') || '0'), 10);
       col.className = 'ncol' + (n === st.step ? ' on' : (n < st.step ? ' done' : ''));
-      var key = STRIP_LABELS[n - 1];
-      if (key) col.setAttribute('aria-label', t(key, String(n)));
+      var lab = STRIP_LABELS[n - 1];
+      if (lab) col.setAttribute('aria-label', t(lab[0], lab[1]));
       if (n === st.step) col.setAttribute('aria-current', 'step');
       else col.removeAttribute('aria-current');
     });

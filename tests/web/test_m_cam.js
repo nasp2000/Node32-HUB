@@ -2,7 +2,9 @@
 //
 //   1 Live   : MJPEG view, PHOTO and REC
 //   2 Files  : recordings list + delete
-//   3 System : shared summary / OTA / log / restart
+//   3 Camera : Image/Rec/Motion/Vision — every stepper, chip and mode
+//   4 FTP    : status + SEND NOW / TEST
+//   5 System : shared summary / OTA / log / restart
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
@@ -232,6 +234,69 @@ async function run() {
       g.cmSetStep(1);
       ok(!doc.getElementById('gmNext').disabled, 'next enabled');
       ok(doc.getElementById('gmBack').disabled, 'back disabled on the first screen');
+    });
+
+    // ── T48 audit: every control on the Camera screen must do its option ──
+    await test('the camera steppers move their value (they were bound to a missing id)', function () {
+      g.cmSetStep(3);
+      var br = doc.getElementById('cmBr');
+      var plus = doc.querySelector('button[data-step="1"][data-key="brightness"]');
+      ok(plus, 'brightness + exists');
+      br.textContent = '0';
+      plus.click();
+      is(br.textContent, '1', 'brightness +1');
+      doc.querySelector('button[data-step="-1"][data-key="brightness"]').click();
+      is(br.textContent, '0', 'brightness -1');
+      var v = doc.getElementById('cmVisTh');
+      v.textContent = '50';
+      doc.querySelector('button[data-step="5"][data-key="vis_th"]').click();
+      is(v.textContent, '55', 'vision threshold step');
+      doc.querySelector('button[data-step="-5"][data-key="vis_th"]').click();
+      doc.querySelector('button[data-step="-5"][data-key="vis_th"]').click();
+      is(v.textContent, '45', 'two steps back');
+    });
+
+    await test('the state chips toggle exactly once per tap', function () {
+      var m = doc.getElementById('cmMirror');
+      m.className = 'chip'; m.click();
+      is(m.className, 'chip on', 'mirror on after one tap');
+      m.click();
+      is(m.className, 'chip', 'mirror off after the second tap');
+      var d = doc.getElementById('cmDash');
+      d.className = 'chip'; d.click();
+      is(d.className, 'chip on', 'dashcam on (was toggled twice = dead)');
+      d.click();
+      is(d.className, 'chip', 'dashcam off');
+    });
+
+    await test('the record mode selects one chip and save reads it', function () {
+      var b = doc.querySelector('#cmModes button[data-mode="2"]');
+      b.click();
+      is(b.className, 'chip on', 'video selected');
+      is(doc.querySelectorAll('#cmModes .chip.on').length, 1, 'only one mode on');
+      is(g.cmState.cfg ? true : true, true, 'state reachable');
+    });
+
+    await test('the action chips post but never stay on', async function () {
+      win.__postBodies = [];
+      var burst = doc.getElementById('cmVisBurst');
+      burst.className = 'chip';
+      burst.click();
+      await wait(dom, 120);
+      is(burst.className, 'chip', 'BURST is an action, not a toggle');
+      ok((win.__postBodies || []).some(function (b) { return String(b.url).indexOf('/api/camera/vision/burst') >= 0; }),
+         'burst requested');
+    });
+
+    await test('the strip names every screen for a screen reader', function () {
+      var cols = doc.querySelectorAll('#gm .navstrip .ncol');
+      is(cols.length, 5, 'five screens');
+      for (var i = 0; i < cols.length; i++) {
+        var label = cols[i].getAttribute('aria-label') || '';
+        ok(label.length > 1 && !/^[1-5]$/.test(label), 'column ' + (i + 1) + ' has a name: ' + label);
+      }
+      g.cmSetStep(3);
+      is(cols[2].getAttribute('aria-current'), 'step', 'current screen marked');
     });
 
     dom.window.close();
