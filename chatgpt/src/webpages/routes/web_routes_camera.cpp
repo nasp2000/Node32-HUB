@@ -99,7 +99,11 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
             // Right after a send the ACKs drive the next invocation, so the
             // "try again" branch below never leaves the socket idle for long.
             const uint32_t now = millis();
-            const uint32_t period = camPumpPeriodMs(cameraEffectiveFps());
+            // CAM-108: pace on the producer's REAL cadence (measured capture
+            // interval), not the configured fps - otherwise a slow sensor turns
+            // the duplicate path into a tight loop that owns the AsyncTCP task.
+            const uint32_t period = camFillerPeriodMs(camPumpPeriodMs(cameraEffectiveFps()),
+                                                      cameraPumpJitterMeanMs());
             if (!camFillerResend(now - cameraStreamLastPublishMs(),
                                  now - s->lastSendMs, period)) {
                 return RESPONSE_TRY_AGAIN;

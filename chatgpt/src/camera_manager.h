@@ -132,6 +132,10 @@ void cameraPumpJitterStats(uint32_t* meanMs, uint32_t* sdMs, uint8_t* samples);
 // P10: p95 of the same capture-interval window (ms, 0 when empty).
 uint32_t cameraPumpJitterP95();
 
+// CAM-108: mean capture interval of the window (ms, 0 when empty) — the
+// producer's real cadence, used by the MJPEG filler to pace duplicates.
+uint32_t cameraPumpJitterMeanMs();
+
 // P7: the concrete capture rate in use (1..30). `cameraGetConfig().fps` is the
 // stored preference and may be 0 (= auto, follow the framesize); the pump, the
 // AVI header, the H.264 GOP and the filler pacing all use this number.

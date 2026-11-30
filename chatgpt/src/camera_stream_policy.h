@@ -215,24 +215,24 @@ static inline void camPumpJitterStats(const CamPumpJitter* j, uint32_t* meanMs,
 // "try again" for longer than a period would stall the stream (CAM-36).
 #define CAM_FILLER_WAIT_MS         30UL
 #define CAM_FILLER_STOPPED_PERIODS 2UL
-// Keepalive ceiling: between two data pushes the chunked response is only
-// re-driven by AsyncTCP's tcp_poll, which fires every 500 ms. A producer slower
-// than that (1-2 fps, a stalled sensor) would therefore lose the socket even
-// though it is "only" between frames, so the keepalive is capped below the poll
-// interval instead of following the frame period.
-#define CAM_FILLER_KEEPALIVE_MAX_MS 250UL
 
-static inline uint32_t camFillerKeepaliveMs(uint32_t periodMs) {
-    if (periodMs == 0) periodMs = 1;
-    return (periodMs < CAM_FILLER_KEEPALIVE_MAX_MS) ? periodMs
-                                                    : CAM_FILLER_KEEPALIVE_MAX_MS;
+// The pacing period must follow the PRODUCER's real cadence, not the configured
+// fps. Validation on the .9 (2026-11-30) showed why: in low light the sensor
+// delivers 2.5 fps while the config asked for 15, so "2 periods without a frame"
+// was true almost always and the filler re-sent the held frame back-to-back;
+// /api/camera/status sat at p50 300 ms / p95 416 ms during the stream (idle
+// 14/27 ms) because the AsyncTCP task never got a break. Taking the larger of
+// the two keeps the duplicate rate at most one per real frame.
+static inline uint32_t camFillerPeriodMs(uint32_t configuredMs, uint32_t measuredMs) {
+    if (configuredMs == 0) configuredMs = 1;
+    return (measuredMs > configuredMs) ? measuredMs : configuredMs;
 }
 
 static inline bool camFillerResend(uint32_t quietMs, uint32_t sinceSendMs,
                                    uint32_t periodMs) {
     if (periodMs == 0) periodMs = 1;
     if (quietMs >= CAM_FILLER_STOPPED_PERIODS * periodMs) return true;  // stopped
-    return sinceSendMs >= camFillerKeepaliveMs(periodMs);               // paced
+    return sinceSendMs >= periodMs;                                    // paced
 }
 
 // --- P6: frame budget for the viewers (camera_manager.cpp) -------------------

@@ -178,17 +178,24 @@ TEST_CASE("filler: no duplicate right after a send, one per period while alive")
     CHECK(camFillerResend(5000, 10, period));
 }
 
-TEST_CASE("filler: slow producer keeps the socket alive below the 500 ms poll") {
-    // 1 fps -> 1000 ms period: between two publications the filler used to
-    // resend at ACK speed (~30/s); now the keepalive is capped at 250 ms so it
-    // still beats AsyncTCP's 500 ms poll while the producer is merely slow.
-    const uint32_t period = camPumpPeriodMs(1);
-    CHECK(camFillerKeepaliveMs(period) == CAM_FILLER_KEEPALIVE_MAX_MS);
-    CHECK(camFillerKeepaliveMs(period) < 500);   // the poll interval
-    CHECK_FALSE(camFillerResend(500, 200, period));
-    CHECK(camFillerResend(1500, 400, period));   // 400 ms > 250 ms keepalive
-    CHECK(camFillerResend(2500, 999, period));   // stopped: >= 2 periods
-    // Degenerate fps never divides by zero (period 0 -> 1 ms).
+TEST_CASE("filler: pace on the producer's real cadence, not the configured fps") {
+    // CAM-108: the configured fps can be far above what the sensor delivers (15
+    // configured, 2.5 measured in low light). Pacing on the configured period
+    // made "2 periods without a frame" always true and the filler re-sent the
+    // held frame back-to-back, owning the AsyncTCP task (p95 416 ms).
+    CHECK(camFillerPeriodMs(66, 400) == 400);    // measured wins
+    CHECK(camFillerPeriodMs(500, 400) == 500);   // configured wins
+    CHECK(camFillerPeriodMs(0, 0) == 1);         // never zero
+    CHECK(camFillerPeriodMs(66, 0) == 66);       // nothing measured yet
+
+    // With the measured cadence the duplicate rate is at most one per frame:
+    const uint32_t period = camFillerPeriodMs(camPumpPeriodMs(15), 400);
+    CHECK(period == 400);
+    CHECK_FALSE(camFillerResend(100, 0, period));   // just sent, producer alive
+    CHECK_FALSE(camFillerResend(300, 200, period)); // 200 ms < one period
+    CHECK(camFillerResend(500, 400, period));       // one period since the send
+    CHECK(camFillerResend(900, 10, period));        // stopped: >= 2 periods
+    // Degenerate input never divides by zero.
     CHECK_FALSE(camFillerResend(0, 0, 0));
     CHECK(camFillerResend(0, 5, 0));
 }
