@@ -64,7 +64,7 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
   .mp .screen.on { display: flex; }
   .mp .screen.fill.on { justify-content: flex-start; }
 
-  .mp .rowhdr { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #94a3b8; }
+  .mp .rowhdr { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #94a3b8; }
   .mp .rowhdr .dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mp .mini {
     width: 32px; height: 32px; border-radius: 9px; border: 1px solid #334155;
@@ -90,7 +90,7 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
     width: 46px; height: 46px; border-radius: 50%; border: 1px solid #3b82f6;
     background: #0f172a; color: #e6f1ff; font-size: 20px;
   }
-  .mp .nav .arrow:disabled { opacity: .3; border-color: #334155; color: #64748b; }
+  .mp .nav .arrow:disabled { opacity: .3; border-color: #334155; color: #94a3b8; }
   .mp .nav .back { margin-left: 0; }
   .mp .nav .next { margin-left: auto; }
 
@@ -111,7 +111,7 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
     display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
     border: 1px solid #1e293b; border-radius: 10px; background: #0f172a; min-width: 0;
   }
-  .mp .tile .k { font-size: 10px; letter-spacing: .4px; text-transform: uppercase; color: #64748b; }
+  .mp .tile .k { font-size: 11px; letter-spacing: .4px; text-transform: uppercase; color: #94a3b8; }
   .mp .tile b { font-size: 16px; color: #e6f1ff; overflow-wrap: anywhere; word-break: normal; }
 
   .mp .subbar { display: flex; gap: 6px; }
@@ -143,7 +143,7 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
     height: 50px; border: 0; border-radius: 12px; background: #2563eb; color: #fff;
     font-size: 16px; font-weight: 700;
   }
-  .mp .primary:disabled { background: #1e293b; color: #64748b; }
+  .mp .primary:disabled { background: #1e293b; color: #94a3b8; }
 
   .mp .log {
     flex: 1 1 auto; min-height: 0; margin: 0; padding: 8px 10px; overflow-y: auto;
@@ -158,7 +158,7 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
   }
   .mp .reboot.arm { background: #b91c1c; }
   .mp .reboot:disabled { background: #0f172a; color: #64748b; border-color: #334155; }
-  .mp .note { font-size: 11px; color: #64748b; }
+  .mp .note { font-size: 11px; color: #94a3b8; }
   /* option rows (any pack: camera modes, RS232, clock…) */
   .mp .opts { display: flex; flex-direction: column; gap: 6px; }
   .mp .opt { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #cbd5e1; }

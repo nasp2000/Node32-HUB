@@ -68,7 +68,7 @@ const char PAGE_GCODE_MOBILE[] PROGMEM = R"GMOBILE(
   #gm .tab.on { border-color: #3b82f6; background: #1d2b47; color: #dbeafe; }
   #gm #gmS1 .pane { flex: 1 1 auto; min-height: 0; display: none; flex-direction: column; gap: 6px; }
   #gm #gmS1 .pane.on { display: flex; }
-  #gm .rowhdr { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #94a3b8; }
+  #gm .rowhdr { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #94a3b8; }
   #gm .rowhdr .dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #gm .mini {
     flex: 0 0 auto; width: 32px; height: 32px; border-radius: 9px; border: 1px solid #334155;
@@ -169,7 +169,7 @@ const char PAGE_GCODE_MOBILE[] PROGMEM = R"GMOBILE(
     flex: 1 1 auto; height: 54px; border: 0; border-radius: 12px;
     background: #2563eb; color: #fff; font-size: 17px; font-weight: 700;
   }
-  #gm .primary:disabled { background: #1e293b; color: #64748b; }
+  #gm .primary:disabled { background: #1e293b; color: #94a3b8; }
   #gm .primary.off { display: none; }
 
   /* step 4 — machine buttons (always visible, enabled by state) */
@@ -240,7 +240,7 @@ const char PAGE_GCODE_MOBILE[] PROGMEM = R"GMOBILE(
     width: 46px; height: 46px; border-radius: 50%; border: 1px solid #3b82f6;
     background: #0f172a; color: #e6f1ff; font-size: 20px;
   }
-  #gm .nav .arrow:disabled { opacity: .3; border-color: #334155; color: #64748b; }
+  #gm .nav .arrow:disabled { opacity: .3; border-color: #334155; color: #94a3b8; }
   #gm .nav .back { margin-left: 0; }
   #gm .nav .next { margin-left: auto; }
 
@@ -252,7 +252,7 @@ const char PAGE_GCODE_MOBILE[] PROGMEM = R"GMOBILE(
     #gm .acts3 button { height: 34px; }
     #gm .primary, #gm .danger { height: 44px; font-size: 14px; }
     #gm .nav .arrow { width: 40px; height: 40px; }
-    #gm .msg { min-height: 2.2em; font-size: 11px; }
+    #gm .msg { min-height: 2.2em; }
   }
 </style>
 
@@ -888,7 +888,7 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
     ctx.setLineDash([]);
 
     // origin cross
-    ctx.strokeStyle = '#64748b';
+    ctx.strokeStyle = '#94a3b8';
     ctx.beginPath();
     ctx.moveTo(px(0) - 5, py(0)); ctx.lineTo(px(0) + 5, py(0));
     ctx.moveTo(px(0), py(0) - 5); ctx.lineTo(px(0), py(0) + 5);

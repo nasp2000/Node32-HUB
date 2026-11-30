@@ -39,7 +39,7 @@ static const char PAGE_BUZZER[] PROGMEM = R"HTML(<main class='page'><div class='
   <div style='margin-bottom:18px'>
     <label style='display:block;margin-bottom:6px;font-weight:600'>Buzzer GPIO pin</label>
     <input type='number' id='pin' name='pin' min='0' max='48' style='width:110px' title='GPIO pin for buzzer' data-i18n-title='buzzerTipPin'>
-    <p style='font-size:12px;color:#64748b;margin:4px 0 0 0'>Waveshare 8DI8DO: GPIO 46 (onboard). N16R8: configure the pin connected to the external buzzer.</p>
+    <p style='font-size:12px;color:#94a3b8;margin:4px 0 0 0'>Waveshare 8DI8DO: GPIO 46 (onboard). N16R8: configure the pin connected to the external buzzer.</p>
   </div>
 
   <h3 style='margin:20px 0 12px 0'>Beep on:</h3>
@@ -49,42 +49,42 @@ static const char PAGE_BUZZER[] PROGMEM = R"HTML(<main class='page'><div class='
       <input type='checkbox' id='on_boot' name='on_boot' style='margin-top:2px' title='Beep on boot complete' data-i18n-title='buzzerTipOnBoot'>
       <span>
         <strong>Boot complete</strong><br>
-        <span style='font-size:12px;color:#64748b'>1 beep (OK) when the system finishes booting successfully</span>
+        <span style='font-size:12px;color:#94a3b8'>1 beep (OK) when the system finishes booting successfully</span>
       </span>
     </label>
     <label style='display:flex;align-items:flex-start;gap:10px;cursor:pointer'>
       <input type='checkbox' id='on_save' name='on_save' style='margin-top:2px' title='Beep on config saved' data-i18n-title='buzzerTipOnSave'>
       <span>
         <strong>Configuration saved</strong><br>
-        <span style='font-size:12px;color:#64748b'>1 beep (OK) when any configuration is saved via web UI</span>
+        <span style='font-size:12px;color:#94a3b8'>1 beep (OK) when any configuration is saved via web UI</span>
       </span>
     </label>
     <label style='display:flex;align-items:flex-start;gap:10px;cursor:pointer'>
       <input type='checkbox' id='on_alarm' name='on_alarm' style='margin-top:2px' title='Beep on proximity alarm' data-i18n-title='buzzerTipOnAlarm'>
       <span>
         <strong>Proximity alarm active</strong><br>
-        <span style='font-size:12px;color:#64748b'>Continuous beeps while a DIN input is in alarm state; stops when resolved</span>
+        <span style='font-size:12px;color:#94a3b8'>Continuous beeps while a DIN input is in alarm state; stops when resolved</span>
       </span>
     </label>
     <label style='display:flex;align-items:flex-start;gap:10px;cursor:pointer'>
       <input type='checkbox' id='on_sensor_alert' name='on_sensor_alert' style='margin-top:2px' title='Beep on sensor alert' data-i18n-title='buzzerTipOnSensor'>
       <span>
         <strong>Sensor threshold exceeded</strong><br>
-        <span style='font-size:12px;color:#64748b'>2 beeps (Warning) when MQ135 or AHT20/BMP280 exceed the configured threshold</span>
+        <span style='font-size:12px;color:#94a3b8'>2 beeps (Warning) when MQ135 or AHT20/BMP280 exceed the configured threshold</span>
       </span>
     </label>
     <label style='display:flex;align-items:flex-start;gap:10px;cursor:pointer'>
       <input type='checkbox' id='on_network' name='on_network' style='margin-top:2px' title='Beep on network change' data-i18n-title='buzzerTipOnNetwork'>
       <span>
         <strong>Network connected / lost</strong><br>
-        <span style='font-size:12px;color:#64748b'>1 long beep when WiFi or Ethernet comes online; 2 long beeps when connection is lost</span>
+        <span style='font-size:12px;color:#94a3b8'>1 long beep when WiFi or Ethernet comes online; 2 long beeps when connection is lost</span>
       </span>
     </label>
     <label style='display:flex;align-items:flex-start;gap:10px;cursor:pointer'>
       <input type='checkbox' id='on_error' name='on_error' style='margin-top:2px' title='Beep on critical error' data-i18n-title='buzzerTipOnError'>
       <span>
         <strong>Critical error</strong><br>
-        <span style='font-size:12px;color:#64748b'>3 quick beeps (Error) on SD failure, I2C timeout, or other hardware error</span>
+        <span style='font-size:12px;color:#94a3b8'>3 quick beeps (Error) on SD failure, I2C timeout, or other hardware error</span>
       </span>
     </label>
   </div>

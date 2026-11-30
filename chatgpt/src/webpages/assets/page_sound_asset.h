@@ -30,13 +30,13 @@ static const char SOUND_CONFIG_PAGE[] PROGMEM = R"rawliteral(
             align-items: start;
         }
         .field-label { font-size: 13px; color: #94a3b8; display: block; margin-bottom: 4px; }
-        .field-hint  { font-size: 11px; color: #64748b; margin-top: 3px; }
+        .field-hint  { font-size: 11px; color: #94a3b8; margin-top: 3px; }
         .metric-card {
             background: #1e293b; border-radius: 6px; padding: 14px; text-align: center;
         }
         .metric-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.05em; }
         .metric-value { font-size: 28px; font-weight: 700; transition: color 0.3s ease; }
-        .metric-unit  { font-size: 12px; color: #64748b; margin-top: 2px; }
+        .metric-unit  { font-size: 12px; color: #94a3b8; margin-top: 2px; }
         .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
         @media (max-width: 480px) {
             .cfg-grid { grid-template-columns: 1fr; }
@@ -76,7 +76,7 @@ static const char SOUND_CONFIG_PAGE[] PROGMEM = R"rawliteral(
                         <div id='levelBar' style='height:100%;background:linear-gradient(90deg,#10b981,#f59e0b,#ef4444);width:0%;transition:width 0.4s ease'></div>
                     </div>
                 </div>
-                <div style='font-size:12px;color:#64748b;text-align:center;margin-bottom:10px' id='lastReadTime' data-i18n='hx711NoReading'>No reading</div>
+                <div style='font-size:12px;color:#94a3b8;text-align:center;margin-bottom:10px' id='lastReadTime' data-i18n='hx711NoReading'>No reading</div>
                 <div style='text-align:center'>
                     <button id='btnMeasure' class='btn' style='background:#10b981;border-color:#10b981;padding:10px 20px' data-i18n='sensorMeasureNow' title='Take immediate reading' data-i18n-title='sensorTipMeasure'>&#128300; Measure Now</button>
                 </div>

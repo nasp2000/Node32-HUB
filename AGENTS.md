@@ -75,6 +75,36 @@ Every page asset MUST open the shared shell, as in `page_ipg_laser_asset.cpp`:
   and as a `--strict` step in `release_check.sh` (a finding blocks a release).
 - Any page change still updates `PAGES/<page>.md` (and the cross-page table) in the same change.
 
+### Design pass — the `impeccable` skill is MANDATORY on any page change
+
+**Every new page and every page edit (desktop or mobile) is designed with the `impeccable`
+skill loaded.** It is the design authority for this repo: load it before touching a page, and
+follow its craft floor. A page is finished when it has been **looked at** at the size it ships
+at, not when the code compiles.
+
+1. **Load the skill** (`impeccable`) before editing a page asset; the mode is *Operate* for
+   every firmware page (the visitor completes a task) — precision and restraint, not decoration.
+2. **Run the detector on the rendered page** (not on the `.cpp`): build the harness page
+   (`tests/web/build_desktop_shots.py <name>` or `tests/web/build_m_served.py`) and run
+   `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable detect --json <page>.html`.
+   Fix what it reports **in the same change**; if a finding is a deliberate exception, say so
+   in the page doc's review table (`PAGES/<page>.md` §12).
+3. **Floors** — body text ≥ 12 px (functional UI text ≥ 11 px, never 7–10 px labels); contrast
+   ≥ 4.5:1 for body text and ≥ 3:1 for large text/UI; on a saturated surface tint the text
+   toward the surface hue (e.g. `#dbeafe` on navy) instead of neutral gray; one accent colour.
+4. **Look at the result**: 390 × 844 for `/m` (CDP device emulation, `tests/web/cdp_shot.js` or
+   Chromium `--window-size`), 1440 × 900 for desktop. A change that alters a page refreshes its
+   image in `PAGES/mobile/` or `PAGES/desktop/` (same change).
+5. **`core.css` fights page-level controls**: it sets `button`, `h1..h3` and `input` with
+   `!important`. A page with compact controls must re-declare those properties **with the same
+   weight** (see `/tdk-lambda`, `.tdk-lambda button{…!important}`), and a wide table uses
+   `table-layout:auto;width:max-content` inside an `overflow-x:auto` wrapper — never the fixed
+   percentage widths of a 6-column table on a 9-column one.
+6. **Mobile never loads `core.css`** (`streamMobileShellStart()`): the phone pages are
+   self-contained. Do not add the link back, and do not rely on a core.css class on `/m`.
+7. Tests: any behaviour change on a page gets its jsdom/native assertion (≥ 2 variations) and
+   the suite is run before the commit; the page doc records the pass.
+
 ## Page docs (`PAGES/`) — MANDATORY on any page change
 - One file per web page: `PAGES/<page_name>.md` (English snake_case: `inactivity_alerts.md`, `email.md`, `proximity_sensors.md`). Central fix backlog: `PAGES/BACKLOG.md`.
 - **Cross-page reference table** (`PAGES/WEB_PAGES_REFERENCE.md`): ONE table with every page — what it does, local-processing vs static (poll intervals), access rules per IP / per open page (session engine), which pages never kick by time, feature flags. **Consult it when wiring pages/access; keep it in sync on any page/route/poll/flag/access change** (same change, alongside `PAGES/<page>.md`).

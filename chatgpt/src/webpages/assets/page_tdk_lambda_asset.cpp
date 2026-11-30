@@ -591,7 +591,7 @@ function tdkDrawTrend(rows){
   var W=c.width, H=c.height, i;
   ctx.clearRect(0,0,W,H);
   if(!rows||rows.length<2){
-    ctx.fillStyle='#64748b'; ctx.font='12px sans-serif';
+    ctx.fillStyle='#94a3b8'; ctx.font='12px sans-serif';
     ctx.fillText(rows&&rows.length?'collecting samples...':'no samples yet',46,H/2);
     return;
   }

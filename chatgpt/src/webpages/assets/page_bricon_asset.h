@@ -124,14 +124,14 @@ static const char PAGE_BRICON[] PROGMEM = R"rawliteral(
                         <select id='briconStop' name='stop' style='max-width:80px'>
                             <option value='2' selected>2</option><option value='1'>1</option>
                         </select>
-                        <span style='font-size:12px;color:#64748b' data-i18n='briconFramingHint'>Bricon uses 9600 8N2 (Unikon is 8N1).</span>
+                        <span style='font-size:12px;color:#94a3b8' data-i18n='briconFramingHint'>Bricon uses 9600 8N2 (Unikon is 8N1).</span>
                     </div>
                     <div style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px'>
                         <label style='font-size:13px;color:#94a3b8;white-space:nowrap' data-i18n='briconClubId'>Club code</label>
                         <input id='briconClub' name='club' type='text' maxlength='4' value='0000' style='max-width:80px;font-family:monospace'>
                         <label style='font-size:13px;color:#94a3b8;white-space:nowrap' data-i18n='briconFlightId'>Flight code</label>
                         <input id='briconFlight' name='flight' type='text' maxlength='4' value='0000' style='max-width:80px;font-family:monospace'>
-                        <span style='font-size:12px;color:#64748b' data-i18n='briconCodesHint'>Used in the GetPigeon request; 0000 is the wildcard.</span>
+                        <span style='font-size:12px;color:#94a3b8' data-i18n='briconCodesHint'>Used in the GetPigeon request; 0000 is the wildcard.</span>
                     </div>
                 </form>
                 <div id='bricon-config-status'></div>
@@ -298,7 +298,7 @@ static const char PAGE_BRICON[] PROGMEM = R"rawliteral(
         var pos = (a.posArriveClub > 0) ? a.posArriveClub : '';
         var ev = (a.evaluation === '1') ? '1' : (a.evaluation === '0') ? '0' : '';
         return '<tr style="border-bottom:1px solid #1e293b">'
-            + '<td style="padding:7px 10px;color:#64748b">' + n + '</td>'
+            + '<td style="padding:7px 10px;color:#94a3b8">' + n + '</td>'
             + '<td style="padding:7px 10px;font-family:monospace">' + besc(a.ring) + '</td>'
             + '<td style="padding:7px 10px;font-family:monospace">' + besc(a.chip) + '</td>'
             + '<td style="padding:7px 10px;font-family:monospace;color:#4ade80">' + h + '</td>'
@@ -358,7 +358,7 @@ static const char PAGE_BRICON[] PROGMEM = R"rawliteral(
                 var html = '';
                 for (var i = 0; i < arr.length; i++) {
                     html += '<tr style="border-bottom:1px solid #1e293b">'
-                        + '<td style="padding:7px 10px;color:#64748b">' + (i + 1) + '</td>'
+                        + '<td style="padding:7px 10px;color:#94a3b8">' + (i + 1) + '</td>'
                         + '<td style="padding:7px 10px;font-family:monospace">' + besc(arr[i].code) + '</td>'
                         + '<td style="padding:7px 10px;font-family:monospace;color:#93c5fd">' + besc(arr[i].date) + '</td>'
                         + '<td style="padding:7px 10px">' + besc(arr[i].name) + '</td></tr>';

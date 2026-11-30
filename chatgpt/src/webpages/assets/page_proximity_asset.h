@@ -15,12 +15,12 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
     .ch-table td{padding:8px 10px;text-align:center;border-bottom:1px solid #1e293b;font-size:13px;color:#e2e8f0}
     .ch-table tr:hover td{background:#0f2040}
     .state-on{color:#4ade80;font-weight:bold}
-    .state-off{color:#64748b}
+    .state-off{color:#94a3b8}
     .badge{background:#1e3a8a;color:#93c5fd;padding:2px 7px;border-radius:4px;font-size:11px;white-space:nowrap;display:inline-block}
     .ch-table .btn-reset{padding:4px 12px!important;background:#dc2626;color:#fff;border:none;border-radius:6px!important;cursor:pointer;font-size:12px!important;line-height:normal!important;transition:background .2s;white-space:nowrap;text-align:center;display:inline-block!important;width:auto!important;min-height:0!important;margin:0!important;overflow:visible!important}
     .btn-reset:hover{background:#b91c1c}
     .name-cell{text-align:left;font-weight:500}
-    .no-data{color:#64748b;font-style:italic;padding:16px}
+    .no-data{color:#94a3b8;font-style:italic;padding:16px}
     .cfg-table{width:100%;border-collapse:collapse;margin-top:12px;min-width:1150px;table-layout:auto}
     .cfg-table th{background:#1e3a8a;color:#93c5fd;padding:6px 8px;font-size:12px;text-align:center;white-space:nowrap}
     .cfg-table td{padding:5px 4px;border-bottom:1px solid #1e293b;vertical-align:middle}
@@ -60,7 +60,7 @@ static const char PROXIMITY_PAGE[] PROGMEM = R"rawliteral(
 
   <!-- Live status table -->
   <div data-prox-tab='status' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
-    <h2><span data-i18n='proxStatusTitle'>Real-Time Status</span> <span id='ri' style='font-size:12px;color:#64748b;font-weight:normal'></span></h2>
+    <h2><span data-i18n='proxStatusTitle'>Real-Time Status</span> <span id='ri' style='font-size:12px;color:#94a3b8;font-weight:normal'></span></h2>
     <div class='table-wrapper'>
       <table class='ch-table'>
         <thead>
@@ -624,7 +624,7 @@ function renderPlannedStops(){
       +'<input type="number" id="pst_sh'+i+'" title="'+t('proxTipStops','Planned stop window')+'" value="12" min="0" max="23" style="width:56px;text-align:center">'
       +' : '
       +'<input type="number" id="pst_sm'+i+'" title="'+t('proxTipStops','Planned stop window')+'" value="0" min="0" max="59" style="width:56px;text-align:center">'
-      +'<span style="color:#64748b">→</span>'
+      +'<span style="color:#94a3b8">→</span>'
       +'<input type="number" id="pst_eh'+i+'" title="'+t('proxTipStops','Planned stop window')+'" value="13" min="0" max="23" style="width:56px;text-align:center">'
       +' : '
       +'<input type="number" id="pst_em'+i+'" title="'+t('proxTipStops','Planned stop window')+'" value="0" min="0" max="59" style="width:56px;text-align:center">'

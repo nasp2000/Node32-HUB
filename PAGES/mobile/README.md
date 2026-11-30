@@ -64,6 +64,14 @@ shell → window.PACK_NAME → MOBILE_COMMON_CSS → <pack>_HEAD → MOBILE_SYST
       → <pack>_TAIL → MOBILE_COMMON_JS → MOBILE_SYSTEM_JS → auto.js
 ```
 
+
+> **T48 palette pass (2026-11-30) — refresh pending.** The shared phone sheet
+> moved the tile labels from 10 px `#64748b` to 11 px `#94a3b8` and the `.rowhdr`
+> line from 11 to 12 px (legibility floors). Screens affected: the three
+> `common_system_*` (tiles), `gcodesender_send` (directory line), `cam_files`
+> and the `rambox_*` rows. Layout is unchanged; the images are refreshed with
+> `tests/web/build_m_served.py` on the next mobile tick.
+
 ## 3. Images — shared screens (one copy for every pack)
 
 | Image | Screen |

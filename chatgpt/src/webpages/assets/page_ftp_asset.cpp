@@ -110,7 +110,7 @@ const char PAGE_FTP[] PROGMEM = R"HTML(
 <div id='ftp-status' style='font-size:13px;color:#94a3b8;line-height:1.8'>Loading...</div>
 <div style='margin-top:6px'>
 <div style='font-size:12px;color:#c4b5fd;margin-bottom:2px' data-i18n='ftpRecentTitle'>&#128340; Recent uploads</div>
-<div id='ftp-recent-empty' style='display:none;font-size:12px;color:#64748b;font-style:italic' data-i18n='ftpRecentEmpty'>No uploads recorded yet</div>
+<div id='ftp-recent-empty' style='display:none;font-size:12px;color:#94a3b8;font-style:italic' data-i18n='ftpRecentEmpty'>No uploads recorded yet</div>
 <div id='ftp-recent' style='overflow-x:auto'>
 <table style='width:100%;border-collapse:collapse;font-size:12px'>
 <thead><tr style='color:#94a3b8;text-align:left'>

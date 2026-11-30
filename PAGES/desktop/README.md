@@ -107,6 +107,18 @@ It prints a JSON report and exits `1` unless all of these pass:
 | `no cross-origin sheet` | all stylesheets come from the board itself |
 | `png width 1440` | the file matches the desktop viewport |
 
+
+> **T48 palette pass (2026-11-30) — image refresh pending.** The shared sheet
+> (`core.css`) changed: button text is now `#ffffff` (was `#b5bbc9`, 2.9:1),
+> base text is the hue-tinted `#dbeafe` (was neutral gray) and secondary notes
+> use `#94a3b8` (was `#64748b`, 3.8:1). Layout and content are unchanged; every
+> image below still shows the shipped composition, but its palette predates the
+> pass. The **24 harness renders** are refreshed with
+> `build_desktop_shots.py <name>` + `desktop_smoke_shot.js` (same params as the
+> row records) as the first step of the next T48 tick; the **live captures**
+> show the deployed firmware (no OTA in T48), so they stay accurate until the
+> next release re-captures them. See `docs/T48-impeccable.md`.
+
 ## 3. Inventory (desktop pages, 51 images)
 
 Legend: **pending** = image not taken yet · **done** = image present here.

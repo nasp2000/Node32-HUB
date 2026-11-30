@@ -38,7 +38,6 @@
   .mp .ncol.done .nrail { background: #1d4ed8; }
   .mp .ncol.on .nrail { background: #3b82f6; }
   .mp .hrow h1 { font-size: 13px; font-weight: 700; color: #e6f1ff; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mp .ncol.on .nrail { background: #3b82f6; }
   .mp .hrow { display: flex; align-items: center; gap: 6px; min-height: 26px; }
   .mp .hrow .no { font-size: 11px; color: #94a3b8; }
   .mp .hrow .pack {
@@ -60,7 +59,7 @@
   .mp .screen.on { display: flex; }
   .mp .screen.fill.on { justify-content: flex-start; }
 
-  .mp .rowhdr { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #94a3b8; }
+  .mp .rowhdr { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #94a3b8; }
   .mp .rowhdr .dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mp .mini {
     width: 32px; height: 32px; border-radius: 9px; border: 1px solid #334155;
@@ -86,7 +85,7 @@
     width: 46px; height: 46px; border-radius: 50%; border: 1px solid #3b82f6;
     background: #0f172a; color: #e6f1ff; font-size: 20px;
   }
-  .mp .nav .arrow:disabled { opacity: .3; border-color: #334155; color: #64748b; }
+  .mp .nav .arrow:disabled { opacity: .3; border-color: #334155; color: #94a3b8; }
   .mp .nav .back { margin-left: 0; }
   .mp .nav .next { margin-left: auto; }
 
@@ -107,7 +106,7 @@
     display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
     border: 1px solid #1e293b; border-radius: 10px; background: #0f172a; min-width: 0;
   }
-  .mp .tile .k { font-size: 10px; letter-spacing: .4px; text-transform: uppercase; color: #64748b; }
+  .mp .tile .k { font-size: 11px; letter-spacing: .4px; text-transform: uppercase; color: #94a3b8; }
   .mp .tile b { font-size: 16px; color: #e6f1ff; overflow-wrap: anywhere; word-break: normal; }
 
   .mp .subbar { display: flex; gap: 6px; }
@@ -139,7 +138,7 @@
     height: 50px; border: 0; border-radius: 12px; background: #2563eb; color: #fff;
     font-size: 16px; font-weight: 700;
   }
-  .mp .primary:disabled { background: #1e293b; color: #64748b; }
+  .mp .primary:disabled { background: #1e293b; color: #94a3b8; }
 
   .mp .log {
     flex: 1 1 auto; min-height: 0; margin: 0; padding: 8px 10px; overflow-y: auto;
@@ -154,7 +153,7 @@
   }
   .mp .reboot.arm { background: #b91c1c; }
   .mp .reboot:disabled { background: #0f172a; color: #64748b; border-color: #334155; }
-  .mp .note { font-size: 11px; color: #64748b; }
+  .mp .note { font-size: 11px; color: #94a3b8; }
   /* option rows (any pack: camera modes, RS232, clock…) */
   .mp .opts { display: flex; flex-direction: column; gap: 6px; }
   .mp .opt { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #cbd5e1; }
@@ -183,9 +182,15 @@
     border: 1px solid #3b82f6; background: #1d2b47; color: #dbeafe; font-size: 15px;
   }
 
-  /* visible while a finger is down (the 250 ms gate needs feedback) */
+  /* visible while a finger is down (the tap guard needs feedback) */
   .mp button.pressing, .mp a.pressing { opacity: .6; transform: scale(.97); }
   .mp button, .mp a { transition: opacity .08s linear, transform .08s linear; }
+
+  /* iOS Safari zooms the whole page when a focused field is under 16 px, and
+     the fixed 100dvh column then clips. Keep every field at 16 px on touch. */
+  @media (pointer: coarse) {
+    .mp input, .mp select, .mp textarea { font-size: 16px; }
+  }
 </style>
 
 <style>
@@ -202,7 +207,7 @@
   }
   #gm .viewwrap img { max-width: 100%; max-height: 100%; display: block; }
   #gm .viewinfo {
-    position: absolute; left: 8px; bottom: 8px; font-size: 11px; color: #cbd5e1;
+    position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: #cbd5e1;
     background: rgba(2,6,23,.65); padding: 3px 9px; border-radius: 999px;
   }
   #gm .recbtn {
@@ -271,7 +276,7 @@
   <!-- ── 1: live ─────────────────────────────────────────────────── -->
   <section class="screen on" id="gmS1">
     <div class="viewwrap" id="cmView">
-      <img id="cmImg" alt="live" src="">
+      <img id="cmImg" alt="live" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
       <div class="viewinfo"><span id="cmInfo">--</span></div>
       <button type="button" class="fullbtn" id="cmFull" data-i18n-title="cmFullscreen" title="Full screen">&#9974;</button>
     </div>
@@ -689,11 +694,14 @@
     return on;
   }
 
-  function loadStatus() {
-    if (!window.MU) return;
-    MU.get('/api/camera/status').then(function (res) {
-      var d = res.body || {};
-      st.info = d;
+  // P9: the /ws/cam push feeds the same renderer as the fallback poll. The poll
+  // keeps its 2 s cadence only while the socket is down; with the push live it
+  // becomes a 20 s safety net. Only the Live screen shows status.
+  var statusWsUp = false, statusPollMs = 2000, statusSlowMs = 20000;
+
+  function applyStatus(d) {
+    if (!d) return;
+    st.info = d;
       st.recording = !!d.recording;
       var bits = [];
       if (d.fps !== undefined) bits.push(String(d.fps) + ' fps');
@@ -715,9 +723,32 @@
           s: String(d.recElapsed || 0), n: String(d.recFrames || 0)
         }), '');
       }
-      linkBadge(true, t('gmOnline', 'online'));
-      render();
+    linkBadge(true, t('gmOnline', 'online'));
+    render();
+  }
+
+  function loadStatus() {
+    if (!window.MU) return;
+    MU.get('/api/camera/status').then(function (res) {
+      applyStatus(res.body || {});
     }).catch(function () { linkBadge(false, t('gmOffline', 'offline')); });
+  }
+
+  // P9: push socket. Reconnects every 5 s; the poll above covers the gap.
+  function wsConnectStatus() {
+    if (!window.WebSocket || !location.host) return;
+    var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/cam';
+    var sock = null;
+    try { sock = new WebSocket(url); } catch (e) { return; }
+    sock.onopen = function () { statusWsUp = true; };
+    sock.onmessage = function (ev) {
+      try { applyStatus(JSON.parse(ev.data)); } catch (e) {}
+    };
+    sock.onclose = sock.onerror = function () {
+      statusWsUp = false;
+      try { sock.close(); } catch (e) {}
+      setTimeout(wsConnectStatus, 5000);
+    };
   }
 
   function photo() {
@@ -882,6 +913,11 @@
     if (!el.fps) return;
     el.fps.innerHTML = '';
     var max = Math.max(1, Math.min(30, Number(st.fpsMax) || 30));
+    // P7: fps 0 = auto (the firmware follows the sensor rate for the mode).
+    var ao = document.createElement('option');
+    ao.value = '0';
+    ao.textContent = 'Auto (' + (Number(st.info && st.info.fps) || Number(st.cfg && st.cfg.fpsEffective) || '?') + ')';
+    el.fps.appendChild(ao);
     for (var v = 1; v <= max; v++) {
       var o = document.createElement('option');
       o.value = String(v);
@@ -952,6 +988,7 @@
         el.res.value = String(c.framesize);
       }
     }
+    // P7: 0 is a real option now ("Auto"); only a missing value falls back.
     if (el.fps) el.fps.value = String(c.fps !== undefined ? c.fps : 15);
     if (el.quality) { el.quality.value = String(c.quality !== undefined ? c.quality : 12); }
     if (el.qualityVal) el.qualityVal.textContent = el.quality ? el.quality.value : '--';
@@ -1215,9 +1252,17 @@
     setStep(parseInt(String(location.hash).replace('#', ''), 10) || 1);
     startStream();
     loadStatus();
+    // P9: the push socket feeds loadStatus' renderer; the timer stays as the
+    // fallback and slows down to 20 s once the socket is up.
+    wsConnectStatus();
     if (!st.timer) {
       st.timer = setInterval(function () {
-        if (st.step === STEP_LIVE) loadStatus();
+        if (st.step === STEP_LIVE && !statusWsUp) loadStatus();
+        else if (st.step === STEP_LIVE && statusWsUp) {
+          // slow safety poll: the socket is live, so only refresh rarely
+          if (!st.slow) st.slow = 0;
+          if (++st.slow >= 10) { st.slow = 0; loadStatus(); }
+        }
       }, 2000);
     }
     el.primary.addEventListener('click', function () {

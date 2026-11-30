@@ -2,7 +2,7 @@
 
 static const char CORE_CSS[] PROGMEM = R"CSS(
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu','Cantarell','Helvetica Neue',sans-serif}
-html,body{background:#0b3069;color:#b5bbc9;font-size:16px;padding:0;min-height:100vh;overflow-x:hidden}
+html,body{background:#0b3069;color:#dbeafe;font-size:16px;padding:0;min-height:100vh;overflow-x:hidden}
 html:not([data-i18n-ready='1']) [data-i18n],html:not([data-i18n-ready='1']) [data-i18n-html]{visibility:hidden}
 .page{width:100%;background:#060d28;min-height:100vh}
 .wrap{padding:16px;padding-top:80px}
@@ -11,29 +11,29 @@ html:not([data-i18n-ready='1']) [data-i18n],html:not([data-i18n-ready='1']) [dat
 .wrap > .actions:first-child + h1{margin-top:12px}
 @media (min-width:768px){body{display:flex;justify-content:center;align-items:flex-start;padding:20px 0}.page{max-width:1000px;width:100%;margin:0 auto;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,0.4);border:1px solid #1e66c7;position:relative;overflow:hidden}.wrap{padding:32px;padding-top:32px}}
 /* Typography standard - GLOBAL (applied to ALL pages) */
-h1{font-size:22px!important;text-align:center;margin:0 0 12px 0;color:#b5bbc9}
-h2{font-size:17px!important;text-align:center;margin:0 0 10px 0;color:#b5bbc9}
-h3{font-size:15px!important;text-align:center;margin:0 0 8px 0;color:#b5bbc9}
+h1{font-size:22px!important;text-align:center;margin:0 0 12px 0;color:#dbeafe}
+h2{font-size:17px!important;text-align:center;margin:0 0 10px 0;color:#dbeafe}
+h3{font-size:15px!important;text-align:center;margin:0 0 8px 0;color:#dbeafe}
 .page,.wrap,body,button,td,th{font-size:13px!important}
 label,label strong,strong{font-size:14px!important}
 .note,.desc,.section-desc,small{font-size:11px!important}
 .page.home h1{font-size:19px !important}
 @media (min-width:768px){h1{font-size:24px!important}h2{font-size:18px!important}h3{font-size:16px!important}.page,.wrap,body,button,td,th{font-size:14px!important}label,label strong,strong{font-size:15px!important}.note,.desc,.section-desc,small{font-size:12px!important}.page.home h1{font-size:21px!important}}
-.btn,button,a.btn{background:#1e66c7;color:#b5bbc9;border:2px solid #20a3b9;border-radius:9999px !important;padding:8px 24px !important;cursor:pointer;text-decoration:none;display:block;margin:6px auto;font-size:16px;text-align:center;line-height:16px;min-height:40px;width:100%;max-width:420px;overflow:hidden;transition:all 0.2s ease}
+.btn,button,a.btn{background:#1e66c7;color:#ffffff;border:2px solid #20a3b9;border-radius:9999px !important;padding:8px 24px !important;cursor:pointer;text-decoration:none;display:block;margin:6px auto;font-size:16px;text-align:center;line-height:16px;min-height:40px;width:100%;max-width:420px;overflow:hidden;transition:all 0.2s ease}
 .btn[href='/'],.menu .btn{background:#0d4a8a;border-color:#0d4a8a}
 .btn:hover,button:hover{background:#0e7490;border-color:#e6f1ff;color:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .btn:focus-visible,button:focus-visible{outline:2px solid #9fd0ff;outline-offset:2px}
 .btn:active,button:active{transform:translateY(1px)}
 @media (min-width:768px){.btn,button,a.btn{padding:12px 32px!important;font-size:15px;min-height:48px}}
 .btn-danger{background:#cd5c5c;border-color:#b22222}
-input,select,textarea{background:#0b3069;color:#b5bbc9;border:1px solid #1e66c7;border-radius:6px;padding:4px 8px;width:100%;font-size:13px!important;min-height:28px;transition:all 0.2s ease}
+input,select,textarea{background:#0b3069;color:#dbeafe;border:1px solid #1e66c7;border-radius:6px;padding:4px 8px;width:100%;font-size:13px!important;min-height:28px;transition:all 0.2s ease}
 input:focus,select:focus{border-color:#20a3b9;outline:0;background:#060d28}
 input:hover,select:hover,textarea:hover{border-color:#20a3b9;background:#0a2547}
 @media (min-width:768px){input,select,textarea{min-height:36px;padding:6px 10px;font-size:14px!important}}
 @media (min-width:768px){#rec_body input,#rec_body select,#sched_dt_body input,#sched_dt_body select,#sched_cmd_body input,#sched_cmd_body select{min-height:28px!important;height:auto!important;padding:3px 6px!important;font-size:13px!important}}
 input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#3b82f6}
-label{display:block;margin:8px 0 4px;color:#b5bbc9}
-.desc,.note,.section-desc{opacity:.9;margin:4px 0;color:#b5bbc9}
+label{display:block;margin:8px 0 4px;color:#dbeafe}
+.desc,.note,.section-desc{opacity:.9;margin:4px 0;color:#dbeafe}
 .section{background:rgba(30,102,199,.1);border:1px solid #1e66c7;border-radius:8px;padding:12px;margin:8px 0}
 @media (min-width:768px){.section{border-radius:10px;padding:24px;margin:12px 0}}
 /* Normalize all inline section boxes across pages to match System Settings visual rhythm. */
@@ -73,7 +73,7 @@ div[style*='border:2px solid'][style*='border-radius:8px'][style*='background:#0
 .menu .btn{border-radius:9999px;padding:10px 28px;width:100%;max-width:420px;overflow:hidden;margin:3px 0}
 .actions .btn, form .btn, .page-actions .btn { padding:10px 24px; border-radius:9999px; width:100%; max-width:420px; overflow:hidden }
 table{width:100%;border-collapse:collapse;background:rgba(30,102,199,.1);border-radius:6px;border:1px solid #1e66c7;table-layout:fixed}
-th,td{padding:8px;border-bottom:1px solid #1e66c7;color:#b5bbc9;font-size:13px;word-wrap:break-word;word-break:break-word}
+th,td{padding:8px;border-bottom:1px solid #1e66c7;color:#dbeafe;font-size:13px;word-wrap:break-word;word-break:break-word}
 th{background:#1e66c7;color:#ffffff;font-weight:600}
 @media (min-width:768px){th,td{padding:10px;font-size:14px}}
 .text-center{text-align:center}
@@ -158,7 +158,7 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
   .table-wrapper::after{display:none}
 }
 .bottom-nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#060d28;border-top:2px solid #1e66c7;padding:8px 0;padding-bottom:calc(8px + env(safe-area-inset-bottom));z-index:10000}
-.bottom-nav a,.bottom-nav button{flex:1;padding:10px 4px;font-size:13px;text-align:center;background:transparent;border:none;color:#b5bbc9;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;text-decoration:none}
+.bottom-nav a,.bottom-nav button{flex:1;padding:10px 4px;font-size:13px;text-align:center;background:transparent;border:none;color:#dbeafe;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;text-decoration:none}
 .bottom-nav .active{color:#20a3b9}
 @media (min-width:768px){.bottom-nav{display:none}}
 @media (max-width:767px){body{padding-bottom:64px}}

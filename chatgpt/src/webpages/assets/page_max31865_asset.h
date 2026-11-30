@@ -30,7 +30,7 @@ static const char MAX31865_CONFIG_PAGE[] PROGMEM = R"rawliteral(
             align-items: start;
         }
         .field-label { font-size: 13px; color: #94a3b8; display: block; margin-bottom: 4px; }
-        .field-hint  { font-size: 11px; color: #64748b; margin-top: 3px; }
+        .field-hint  { font-size: 11px; color: #94a3b8; margin-top: 3px; }
         .temp-display {
             font-size: 52px; font-weight: 700; color: #4ade80; text-align: center;
             padding: 10px; transition: color 0.3s ease;
@@ -60,7 +60,7 @@ static const char MAX31865_CONFIG_PAGE[] PROGMEM = R"rawliteral(
                     <div style='margin-top:10px'>
                         <span class='fault-badge' id='faultStatus' data-i18n='max31865FaultOk'>&#10003; OK</span>
                     </div>
-                    <div style='font-size:12px;color:#64748b;margin-top:8px' id='lastReadTime' data-i18n='hx711NoReading'>No reading</div>
+                    <div style='font-size:12px;color:#94a3b8;margin-top:8px' id='lastReadTime' data-i18n='hx711NoReading'>No reading</div>
                 </div>
                 <div style='text-align:center'>
                     <button id='btnMeasure' class='btn' style='background:#10b981;border-color:#10b981;padding:10px 20px' data-i18n='sensorMeasureNow' title='Read temperature now' data-i18n-title='max31865TipMeasure'>&#128300; Measure Now</button>

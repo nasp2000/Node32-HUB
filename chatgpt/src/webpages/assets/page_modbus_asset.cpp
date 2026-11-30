@@ -412,7 +412,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 
   <!-- Register columns legend -->
   <details style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin-top:20px;padding:0'>
-   <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'>&#9432; Legenda dos campos de registo <span style='font-size:11px;color:#64748b;font-weight:normal'>(clique para expandir)</span></summary>
+   <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'>&#9432; Legenda dos campos de registo <span style='font-size:11px;color:#94a3b8;font-weight:normal'>(clique para expandir)</span></summary>
    <div style='padding:0 18px 16px 18px'>
     <p style='font-size:12px;color:#94a3b8;margin:8px 0 12px 0'>Cada registo configura um valor a ler (ou escrever) no dispositivo escravo Modbus.</p>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:12px'>

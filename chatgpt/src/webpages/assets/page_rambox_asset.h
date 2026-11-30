@@ -41,7 +41,7 @@ static const char PAGE_RAMBOX[] PROGMEM = R"rawliteral(
     .rm-fld{display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:13px}
     .rm-chk{display:flex;align-items:center;gap:6px;color:#e2e8f0;font-size:13px;cursor:pointer}
     .rm-card input[type=number],.rm-card input[type=text],.rm-card select{
-            background:#0f172a;color:#e2e8f0;border:1px solid #64748b;border-radius:6px;padding:5px 7px}
+            background:#0f172a;color:#e2e8f0;border:1px solid #94a3b8;border-radius:6px;padding:5px 7px}
     .rm-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
                gap:4px 10px;max-height:34vh;overflow:auto;width:100%}
     .rm-checks label{display:flex;align-items:center;gap:6px;font-family:monospace;font-size:12px;

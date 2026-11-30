@@ -58,7 +58,7 @@ static const char ECRA_PAGE[] PROGMEM = R"rawliteral(
 .ecra-geo-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ecra-geo-form input{min-width:180px;flex:1}
 #ecGeoRes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.ecra-weather-tools{margin-top:14px;padding-top:12px;border-top:1px solid #64748b}
+.ecra-weather-tools{margin-top:14px;padding-top:12px;border-top:1px solid #94a3b8}
 #ecWeatherStatus{font-weight:600}
 #ecWeatherSummary{white-space:pre-wrap;font:inherit;margin:8px 0;opacity:.88}
 @media(max-width:600px){.ecra-mirror-bar{justify-content:flex-start}.ecra-mirror-wrap{outline-width:1px}}

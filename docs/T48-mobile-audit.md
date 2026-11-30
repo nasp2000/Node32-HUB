@@ -174,13 +174,9 @@ Imagem do repo actualizada (`PAGES/desktop/tdk_lambda.png`, 1440 × 1174, separa
 
 1. **Auditar Cam-M e Rambox32** com o mesmo método (`build_m_served.py` generalizado para
    os dois assets + matriz botão→acção + teste do 302 de entrada).
-2. **Passar o impeccable a todas as páginas** (desktop e mobile): o padrão sistémico já
-   está identificado — `core.css` aplica `button`, `h1..h3` e `input` com `!important` a
-   *todas* as páginas, e cada página que quer controlos compactos tem de lutar com ele
-   (o TDK fazia-o em 4 sítios, sem `!important`, e perdia). O caminho é remover os
-   `!important` da folha global e deixar a cascata normal (core primeiro, página depois),
-   validando as ~50 páginas desktop com `build_desktop_shots.py --all` + diff de imagem
-   antes/depois.
+2. **Passar o impeccable a todas as páginas** — começou neste tick: ver
+   `docs/T48-impeccable.md` (regra em `AGENTS.md`, camada sistémica feita: 150 → 110 achados
+   no desktop, `/m` a 0, TDK 43 → 2, e a lista priorizada do que falta).
 3. Alvos de toque < 44 px nas 3 páginas mobile (F8) — decisão de produto, não bug.
 
 ---

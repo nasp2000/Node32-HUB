@@ -14,7 +14,7 @@ static const char PAGE_DUALFILE[] PROGMEM = R"RAWHTML(
 body{background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
 #toolbar{display:flex;align-items:center;gap:4px;padding:4px 8px;background:#0f172a;border-bottom:1px solid #1e293b;flex-wrap:wrap}
 .tb-panel{display:flex;align-items:center;gap:4px;flex:1;min-width:120px}
-.tb-label{color:#64748b;font-size:11px;font-weight:600;width:18px}
+.tb-label{color:#94a3b8;font-size:11px;font-weight:600;width:18px}
 .tb-sep{width:1px;height:20px;background:#334155;margin:0 2px}
 #toolbar .path-input{flex:1;min-width:60px;background:#1e293b;border:1px solid #334155;border-radius:4px;color:#e2e8f0;padding:2px 6px;font-size:12px;font-family:monospace}
 #toolbar .path-input:focus{outline:none;border-color:#3b82f6}
@@ -37,11 +37,11 @@ body{background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe
 .panel-list tr.selected{background:rgba(59,130,246,0.25)}
 .panel-list tr.cursor td{border-top:1px solid #3b82f6;border-bottom:1px solid #3b82f6}
 .panel-list td{padding:2px 6px;white-space:nowrap;border-bottom:1px solid #1e293b}
-.panel-list td:first-child{width:20px;text-align:center;color:#64748b}
+.panel-list td:first-child{width:20px;text-align:center;color:#94a3b8}
 .panel-list td:nth-child(2){width:auto;overflow:hidden;text-overflow:ellipsis}
 .panel-list td:nth-child(3){width:80px;text-align:right;color:#94a3b8}
-.panel-list td:nth-child(4){width:140px;text-align:right;color:#64748b;padding-right:8px}
-.panel-footer{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:#1e293b;border-top:1px solid #334155;font-size:11px;color:#64748b;min-height:24px}
+.panel-list td:nth-child(4){width:140px;text-align:right;color:#94a3b8;padding-right:8px}
+.panel-footer{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:#1e293b;border-top:1px solid #334155;font-size:11px;color:#94a3b8;min-height:24px}
 #fkey-bar{display:flex;background:#0f172a;border-top:1px solid #1e293b;padding:0}
 #fkey-bar table{width:100%;border-collapse:collapse}
 #fkey-bar td{text-align:center;padding:4px 2px;font-size:11px;color:#94a3b8;border-right:1px solid #1e293b;cursor:pointer;white-space:nowrap}
@@ -51,10 +51,10 @@ body{background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe
 .panel-filter{display:flex;align-items:center;padding:2px 6px;background:#1e293b;border-bottom:1px solid #334155}
 .panel-filter .filter-input{flex:1;background:#0f172a;border:1px solid #334155;border-radius:3px;color:#e2e8f0;padding:2px 6px;font-size:11px;font-family:monospace}
 .panel-filter .filter-input:focus{outline:none;border-color:#3b82f6}
-.panel-filter .filter-clear{background:none;border:none;color:#64748b;cursor:pointer;padding:2px 4px;font-size:12px;border-radius:3px}
+.panel-filter .filter-clear{background:none;border:none;color:#94a3b8;cursor:pointer;padding:2px 4px;font-size:12px;border-radius:3px}
 .panel-filter .filter-clear:hover{background:#334155;color:#e2e8f0}
 #cmd-line{display:flex;align-items:center;background:#0f172a;border-top:1px solid #1e293b;padding:4px 8px}
-#cmd-line span{color:#64748b;margin-right:6px;font-size:13px}
+#cmd-line span{color:#94a3b8;margin-right:6px;font-size:13px}
 #cmd-line input{flex:1;background:#1e293b;border:1px solid #334155;border-radius:4px;color:#e2e8f0;padding:4px 8px;font-size:13px;font-family:monospace}
 #cmd-line input:focus{outline:none;border-color:#3b82f6}
 #toast{position:fixed;top:16px;right:16px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;padding:10px 20px;border-radius:6px;font-size:13px;z-index:9999;display:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);max-width:400px}
@@ -113,7 +113,7 @@ body{background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe
       <button class="refresh-btn" id="refresh-left" title="Refresh panel" data-i18n-title="dfTipRefresh">&#x21bb;</button>
     </div>
     <div class="panel-filter"><input class="filter-input" id="filter-left" type="text" placeholder="Filter..." spellcheck="false" title="Filter files" data-i18n-title="dfTipFilter"><button class="filter-clear" id="filter-clear-left" title="Clear filter" data-i18n-title="dfTipFilterClear">&#10005;</button></div>
-    <div class="panel-list" id="list-left"><div style="padding:20px;text-align:center;color:#64748b">Loading...</div></div>
+    <div class="panel-list" id="list-left"><div style="padding:20px;text-align:center;color:#94a3b8">Loading...</div></div>
     <div class="panel-footer" id="footer-left"><span>0 files</span><span>0 KB free</span></div>
   </div>
   <div id="panel-right" class="panel">
@@ -123,7 +123,7 @@ body{background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe
       <button class="refresh-btn" id="refresh-right" title="Refresh panel" data-i18n-title="dfTipRefresh">&#x21bb;</button>
     </div>
     <div class="panel-filter"><input class="filter-input" id="filter-right" type="text" placeholder="Filter..." spellcheck="false" title="Filter files" data-i18n-title="dfTipFilter"><button class="filter-clear" id="filter-clear-right" title="Clear filter" data-i18n-title="dfTipFilterClear">&#10005;</button></div>
-    <div class="panel-list" id="list-right"><div style="padding:20px;text-align:center;color:#64748b">Loading...</div></div>
+    <div class="panel-list" id="list-right"><div style="padding:20px;text-align:center;color:#94a3b8">Loading...</div></div>
     <div class="panel-footer" id="footer-right"><span>0 files</span><span>0 KB free</span></div>
   </div>
 </div>
@@ -266,8 +266,8 @@ function renderPanel(side){
   var so=function(f){return p.sortBy===f?(p.sortAsc?'&#9650;':'&#9660;'):'';};
   html+='<thead><tr><th style="width:20px"></th><th onclick="toggleSort(\''+side+'\',\'name\')" class="sortable">Name '+so('name')+'</th><th onclick="toggleSort(\''+side+'\',\'size\')" class="sortable" style="width:80px;text-align:right">Size '+so('size')+'</th><th onclick="toggleSort(\''+side+'\',\'time\')" class="sortable" style="width:140px;text-align:right">Date '+so('time')+'</th></tr></thead>';
   if(vis.length===0){
-    if(p.entries.length===0)html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#64748b">(empty directory)</td></tr>';
-    else html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#64748b">(no match for filter)</td></tr>';
+    if(p.entries.length===0)html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#94a3b8">(empty directory)</td></tr>';
+    else html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#94a3b8">(no match for filter)</td></tr>';
     listEl.innerHTML=html;
     updateFooter(side);
     return;

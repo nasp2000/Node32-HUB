@@ -277,7 +277,7 @@ static const char PAGE_UNIKON[] PROGMEM = R"rawliteral(
                 hora = a.time.substring(0,2) + ':' + a.time.substring(2,4) + ':' + a.time.substring(4,6);
             }
             rows += '<tr style="border-bottom:1px solid #1e293b">'
-                + '<td style="padding:7px 10px;color:#64748b">' + (i + 1) + '</td>'
+                + '<td style="padding:7px 10px;color:#94a3b8">' + (i + 1) + '</td>'
                 + '<td style="padding:7px 10px;font-family:monospace">' + escapeHtml(a.ring) + '</td>'
                 + '<td style="padding:7px 10px;font-family:monospace">' + chip + '</td>'
                 + '<td style="padding:7px 10px;font-family:monospace;color:#4ade80">' + hora + '</td>'
@@ -332,7 +332,7 @@ static const char PAGE_UNIKON[] PROGMEM = R"rawliteral(
                         data = c.date.substring(0,2) + '/' + c.date.substring(2,4);
                     }
                     rows += '<tr style="border-bottom:1px solid #1e293b">'
-                        + '<td style="padding:7px 10px;color:#64748b">' + (i + 1) + '</td>'
+                        + '<td style="padding:7px 10px;color:#94a3b8">' + (i + 1) + '</td>'
                         + '<td style="padding:7px 10px;font-family:monospace">' + escapeHtml(c.code || '-') + '</td>'
                         + '<td style="padding:7px 10px;font-family:monospace;color:#93c5fd">' + data + '</td>'
                         + '<td style="padding:7px 10px">' + escapeHtml(c.name || '-') + '</td>'

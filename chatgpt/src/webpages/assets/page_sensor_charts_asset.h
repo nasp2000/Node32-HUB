@@ -15,10 +15,10 @@ static const char SENSOR_CHARTS_HTML[] PROGMEM = R"RAWHTML(
 /* ---- THEMES ---- */
 :root,[data-theme='dark']{
   --bg:#0f172a;--panel:#1e293b;--bdr:#334155;
-  --txt:#e2e8f0;--txt2:#94a3b8;--txt3:#64748b;
+  --txt:#e2e8f0;--txt2:#94a3b8;--txt3:#94a3b8;
   --acc:#3b82f6;--hdr:linear-gradient(135deg,#1e40af,#3b82f6);
   --btn:linear-gradient(135deg,#1e40af,#2563eb);
-  --sel:#0f172a;--cgrid:#2d3f55;--ctick:#64748b;
+  --sel:#0f172a;--cgrid:#2d3f55;--ctick:#94a3b8;
   --ttbg:#0f172a;--tttt:#e2e8f0;--ttbd:#94a3b8;
   --banner-bg:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);
   --banner-border:#334155;--tab-active-bg:#3b82f6;--tab-active-txt:#fff;
@@ -221,7 +221,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 .trarr{font-size:13px;font-weight:900;margin-left:3px;vertical-align:middle}
 .trarr.up{color:#10b981}
 .trarr.dn{color:#ef4444}
-.trarr.eq{color:#64748b}
+.trarr.eq{color:#94a3b8}
 
 /* V7: Highlighted current value */
 .sval-live{font-weight:900;text-shadow:0 0 8px currentColor;transition:color .5s}
@@ -806,7 +806,7 @@ function registerChartPlugins(){
       ctx.lineWidth=1;
       ctx.setLineDash([5,4]);
       ctx.font='10px Segoe UI,sans-serif';
-      ctx.fillStyle='#64748b';
+      ctx.fillStyle='#94a3b8';
       ctx.textAlign='center';
       brk.forEach(function(b){
         var x=xS.getPixelForValue(b.idx);
@@ -877,7 +877,7 @@ function metricColor(key,val){
 
 // Theme palette for Chart.js (grid, tick, tooltip)
 var TH={
-  dark:  {grid:'#2d3f55',tick:'#64748b',ttbg:'#0f172a',tttt:'#e2e8f0',ttbd:'#94a3b8'},
+  dark:  {grid:'#2d3f55',tick:'#94a3b8',ttbg:'#0f172a',tttt:'#e2e8f0',ttbd:'#94a3b8'},
   sky:   {grid:'#bfdbfe',tick:'#0369a1',ttbg:'#fff',tttt:'#0c4a6e',ttbd:'#0369a1'},
   forest:{grid:'#bbf7d0',tick:'#047857',ttbg:'#fff',tttt:'#064e3b',ttbd:'#047857'},
   warm:  {grid:'#fde68a',tick:'#92400e',ttbg:'#fff',tttt:'#78350f',ttbd:'#92400e'}

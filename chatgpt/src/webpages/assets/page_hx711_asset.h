@@ -30,7 +30,7 @@ static const char HX711_CONFIG_PAGE[] PROGMEM = R"rawliteral(
             align-items: start;
         }
         .field-label { font-size: 13px; color: #94a3b8; display: block; margin-bottom: 4px; }
-        .field-hint  { font-size: 11px; color: #64748b; margin-top: 3px; }
+        .field-hint  { font-size: 11px; color: #94a3b8; margin-top: 3px; }
         .weight-display {
             font-size: 48px; font-weight: 700; color: #4ade80; text-align: center;
             padding: 12px; transition: color 0.3s ease;
@@ -52,7 +52,7 @@ static const char HX711_CONFIG_PAGE[] PROGMEM = R"rawliteral(
                 <div style='background:#1e293b;border-radius:8px;border:1px solid #334155;padding:16px;margin-bottom:14px;text-align:center'>
                     <div class='weight-display' id='weightValue'>--</div>
                     <div class='weight-unit-lbl' id='weightUnitLabel'>g</div>
-                    <div style='font-size:12px;color:#64748b;margin-top:6px' id='lastReadTime' data-i18n='hx711NoReading'>No reading</div>
+                    <div style='font-size:12px;color:#94a3b8;margin-top:6px' id='lastReadTime' data-i18n='hx711NoReading'>No reading</div>
                 </div>
                 <div style='display:flex;gap:10px;justify-content:center;flex-wrap:wrap'>
                     <button id='btnMeasure' class='btn' style='background:#10b981;border-color:#10b981;padding:10px 20px' data-i18n='sensorMeasureNow' title='Take immediate reading' data-i18n-title='sensorTipMeasure'>&#128300; Measure Now</button>

@@ -26,7 +26,7 @@ const char PAGE_CAM_MOBILE[] PROGMEM = R"CAMMOBILE(
   }
   #gm .viewwrap img { max-width: 100%; max-height: 100%; display: block; }
   #gm .viewinfo {
-    position: absolute; left: 8px; bottom: 8px; font-size: 11px; color: #cbd5e1;
+    position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: #cbd5e1;
     background: rgba(2,6,23,.65); padding: 3px 9px; border-radius: 999px;
   }
   #gm .recbtn {
@@ -95,7 +95,7 @@ const char PAGE_CAM_MOBILE[] PROGMEM = R"CAMMOBILE(
   <!-- ── 1: live ─────────────────────────────────────────────────── -->
   <section class="screen on" id="gmS1">
     <div class="viewwrap" id="cmView">
-      <img id="cmImg" alt="live" src="">
+      <img id="cmImg" alt="live" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
       <div class="viewinfo"><span id="cmInfo">--</span></div>
       <button type="button" class="fullbtn" id="cmFull" data-i18n-title="cmFullscreen" title="Full screen">&#9974;</button>
     </div>
