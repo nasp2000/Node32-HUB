@@ -104,7 +104,7 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
 | **START** | `/api/grbl/stream?path=` (SD job) or `/api/grbl/psram-stream`; refused while alarmed |
 | **PAUSE / RESUME / STOP** | `/api/grbl/pause` `/resume` `/cancel` |
 | **UNLOCK / RESUME JOB** (alarm) | `$X` · `/api/grbl/resume-alarm` (`confirm=1`) |
-| **F− F+ S− S+** | `/api/grbl/override` (10…200 %), shown only while a job is active |
+| **F− F+ S− S+** | `/api/grbl/override` (10…200 %), shown only while a job is active; the % between them is a **readout** (feed override, spindle in its tooltip), not a button |
 | **HOME / UNLOCK / ZERO X/Y/Z / RESET** | `$H` · `$X` · `G92 X0|Y0|Z0` · `Ctrl-X` |
 | Jog `0,0` | `$J=G90 G21 X0 Y0 F1000` |
 | **➤** (MDI) | one manual line |
@@ -129,7 +129,9 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
   copied to PSRAM: Play posts `/api/grbl/stream` with `path`.
 - **Bounds** — phone file: parsed while reading the text; SD file:
   `frame-bbox` once, in the background when Preview/Play is opened (45 s
-  timeout). Fallback: bounds from the preview points.
+  timeout). Fallback: bounds from the preview points. A **failed** read forgets
+  the job (`measureFor` cleared), so opening Preview again retries instead of
+  leaving FRAME disabled for the rest of the session (T48).
 - **Frame** — same contract as the desktop page: `M5, G90, G21`, move to the
   first corner **before** `M3 S<power>` (never travel with the beam on), trace,
   `M5`, then park at the **centre** of the box with the tool off. Power is
@@ -224,6 +226,12 @@ Environment, Node32-OEE, etc.
 | 9 | OTA/restart confirmed with a dialog; HOME/ZERO/RESET/0,0 with two taps; taps are never swallowed (only a drag > 14 px cancels) | fixed |
 | 10 | A job longer than the 15 min token lease left the page with a dead token: the next START (or PAUSE/STOP/jog) answered `auth_token_invalid` until a reload — the "second start does nothing" report | fixed (10 min refresh + one retry), desktop page now identical |
 | 11 | Frame ran at **S1000 = full power** (the formula assumed a "5 % = 5 rpm" scale) and parked the head **lit on the last corner**, so the next START dragged a lit beam to the part | fixed (5 % of max RPM, centre return, `M5` before the stream) |
+| 12 | **T48 — the phone page inherited `core.css`** (the shell linked it), so every button became a `9999px` pill with `!important` padding/`min-height`, the 32 px icon buttons grew to 32×44, the title rendered at 22 px inside a 26 px row and the primary action at 13 px instead of 17 px. Measured at 390×844: `.tab` 34→44 px, `.row` 43→44 px + 6 px margins, `.primary` 16→13 px | fixed (mobile shell no longer links `core.css`; `test_mobile_entry.js` pins it) |
+| 13 | The `100%` between the override arrows was a `<button>` with **no handler** — a control that does nothing | fixed (now a `<span>` readout) |
+| 14 | The five strip columns had **no accessible name** (only a coloured line) | fixed (`aria-label` per screen + `aria-current`) |
+| 15 | `defaultMsg()` had a duplicated `step === STEP_PREVIEW` branch (dead code, stale `gmStep3Hint`), and `goNext/goPrev/updateNavStrip` were defined twice | fixed |
+| 16 | Focusing the SD filter / MDI line (13 px) makes iOS Safari **zoom the page**, which breaks the fixed `100dvh` column | fixed (`@media (pointer: coarse)` → 16 px fields) |
+| 17 | Smallest tap targets: strip 28 px, `.mini` 32 px, chips/tabs 32–34 px — above WCAG 2.2 AA (24 px), below Apple's 44 px suggestion | accepted (deliberate: keeps all five screens inside one viewport) |
 
 ---
 
@@ -237,7 +245,7 @@ Environment, Node32-OEE, etc.
 | Renderer | `chatgpt/src/webpages/renderers/gcode_mobile_page_renderer.cpp` |
 | Route | `chatgpt/src/webpages/routes/web_routes_monitor.cpp` (`/m`, CNC guard) |
 | SD mutex on `read-gcode-text` | released in `request->onDisconnect` (same pattern as `/api/files/download`) |
-| Tests | `tests/web/test_gcode_mobile.js` (43), `tests/web/test_mobile_entry.js` (7), fixture built by `tests/web/build_m_gcode.py` |
+| Tests | `tests/web/test_gcode_mobile.js` (54), `tests/web/test_mobile_entry.js` (8), fixture built by `tests/web/build_m_gcode.py`; served-render harness `tests/web/build_m_served.py` |
 | Review shots | `SHARE/Tarefas/anexos/GcodeSender/` |
 
 > **User manual:** `PAGES/<pack>_mobile.md` for other packs once they exist.

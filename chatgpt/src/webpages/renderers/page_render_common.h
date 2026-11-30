@@ -18,10 +18,18 @@ inline void allowSlowClientAck(AsyncWebServerRequest* req, uint32_t ms = 30000) 
 
 // Same shell as streamPageShellStart plus the "standalone" hints, so a phone
 // page added to the home screen opens WITHOUT browser chrome (no URL bar).
+//
+// NO core.css here, deliberately. The phone pages are self-contained (their
+// own .mp sheet + shared dialogs styled inline by auto.js), and core.css is the
+// DESKTOP sheet: it forces `button{width:100%;max-width:420px;border-radius:
+// 9999px!important;padding:8px 24px!important}` and `h1{font-size:22px!important}`,
+// which turned every /m control into a pill, clipped the 32 px icon buttons,
+// stretched the primary action to 13 px text and broke the no-scroll column.
+// The desktop pages keep the link (streamPageShellStart).
 inline size_t streamMobileShellStart(Print& out, const char* title) {
     size_t n = 0;
     const char* head1 = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'><meta name='theme-color' content='#0b1220'><title>";
-    const char* head2 = "</title><link rel='stylesheet' href='/core.css'></head><body>";
+    const char* head2 = "</title></head><body>";
     out.print(head1); n += strlen(head1);
     out.print(title); n += strlen(title);
     out.print(head2); n += strlen(head2);

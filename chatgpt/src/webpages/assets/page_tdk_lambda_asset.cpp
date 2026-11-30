@@ -23,9 +23,21 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
      the five tabs share one row and the action buttons stay compact. */
   .tdk-tab-btn{flex:1 1 0;min-width:0;width:auto;max-width:none;margin:0;border:2px solid #1e40af;border-radius:8px;background:#0f172a;color:#93c5fd;padding:8px 10px;font-size:13px;cursor:pointer;transition:all .2s ease;text-align:center;white-space:nowrap}
   .tdk-tab-btn.active{background:#1d4ed8;color:#fff;border-color:#3b82f6;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
+  /* core.css styles every button element as a full-width pill and forces
+     padding, min-height, radius and font-size with !important (`.btn,button`
+     and `[class*="btn"]`). This console is dense: its compact controls must
+     win, so the page re-declares those properties with the same weight.
+     The Home button is an anchor with class 'btn', so it keeps the core look. */
+  .tdk-lambda button{width:auto;max-width:none;margin:0;padding:5px 12px!important;min-height:30px!important;border-radius:8px!important;display:inline-block;font-size:12px!important;line-height:1.2}
+  .tdk-lambda .tdk-tab-btn{padding:8px 10px!important;min-height:32px!important;border-radius:8px!important;font-size:13px!important}
+  /* the −/+ steppers are 26x28 squares next to a 58-64 px value box */
+  .tdk-lambda .tdk-step button{width:26px;height:28px;padding:0!important;min-height:28px!important;border-radius:4px!important;font-size:16px!important}
+  .tdk-lambda .tdk-tbl .btn,.tdk-lambda .tdk-tbl button{padding:4px 10px!important;min-height:26px!important;border-radius:6px!important;font-size:12px!important}
+  /* ↑ ↓ ⧉ ✕ per row: 24 px squares, four of them in one cell */
+  .tdk-lambda .tdk-rowbtns button{width:24px;height:24px;padding:0!important;min-height:24px!important;border-radius:4px!important;font-size:12px!important;margin-left:2px}
   .tdk-panel{display:none}
   .tdk-panel.active{display:block}
-  @media(max-width:480px){.tdk-tab-btn{min-width:72px;padding:7px 6px;font-size:12px}}
+  @media(max-width:480px){.tdk-tab-btn{min-width:72px;padding:7px 6px!important;font-size:12px!important}}
   .tdk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
   @media (min-width:700px){.tdk-val.wide{grid-column:span 2}}
   /* the catalogue rows: core would stretch every button to 100% of the cell */
@@ -38,24 +50,40 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   /* Table: fixed layout + no horizontal scroll. The whole row is the action,
      so there is no per-row button and nothing to scroll sideways. */
   .tdk-tbl{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
-  .tdk-tbl th:nth-child(1){width:13%}
-  .tdk-tbl th:nth-child(2){width:10%}
-  .tdk-tbl th:nth-child(3){width:17%}
-  .tdk-tbl th:nth-child(4){width:28%}
-  .tdk-tbl th:nth-child(5){width:16%}
-  .tdk-tbl th:nth-child(6){width:16%}
+  /* Column widths belong to the table they were drawn for. The catalogue /
+     log tables have 3 and 6 columns; the program editor has 9, so the 6-column
+     percentages (which add up to 100 %) gave its last three columns ZERO width
+     and pushed Threshold / For / the row buttons out of the box. */
+  .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(1){width:13%}
+  .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(2){width:10%}
+  .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(3){width:17%}
+  .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(4){width:28%}
+  .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(5){width:16%}
+  .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(6){width:16%}
+  /* program editor: 9 columns — #, V, A, Ramp, Hold, Until, Threshold, For, row buttons.
+     Auto layout: every column sizes to its controls (a stepper is ~110 px), and the
+     wrapper scrolls sideways on a narrow window instead of squeezing them on top
+     of each other (the fixed 6-column percentages gave the last three columns 0 px). */
+  .tdk-prog-tbl{table-layout:auto;width:max-content;min-width:100%}
+  .tdk-prog-tbl th{white-space:nowrap}
+  .tdk-prog-tbl .tdk-mini{width:52px}
+  /* the four row buttons (up/down/duplicate/remove) sit 2x2 so the last column
+     stays narrow and the whole editor fits the section box */
+  .tdk-prog-tbl .tdk-rowbtns{display:grid;grid-template-columns:24px 24px;gap:2px;white-space:normal}
+  .tdk-prog-tbl .tdk-rowbtns button{margin:0}
+  .tdk-prog-wrap{overflow-x:auto}
   .tdk-tbl th,.tdk-tbl td{border-bottom:1px solid #1e293b;padding:5px 6px;text-align:left;vertical-align:top;word-break:break-word;overflow-wrap:anywhere}
   .tdk-tbl th{color:#93c5fd;position:sticky;top:0;background:#0f172a;z-index:1}
   .tdk-tbl tbody tr{cursor:pointer}
   .tdk-tbl tbody tr:hover{background:#1e293b}
   .tdk-scroll{max-height:340px;overflow-y:auto;overflow-x:hidden}
   @media(max-width:720px){
-    .tdk-tbl th:nth-child(2),.tdk-tbl td:nth-child(2),
-    .tdk-tbl th:nth-child(6),.tdk-tbl td:nth-child(6){display:none}
-    .tdk-tbl th:nth-child(1){width:22%}
-    .tdk-tbl th:nth-child(3){width:24%}
-    .tdk-tbl th:nth-child(4){width:34%}
-    .tdk-tbl th:nth-child(5){width:20%}
+    .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(2),.tdk-tbl:not(.tdk-prog-tbl) td:nth-child(2),
+    .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(6),.tdk-tbl:not(.tdk-prog-tbl) td:nth-child(6){display:none}
+    .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(1){width:22%}
+    .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(3){width:24%}
+    .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(4){width:34%}
+    .tdk-tbl:not(.tdk-prog-tbl) th:nth-child(5){width:20%}
   }
   .tdk-note{font-size:12px;color:#94a3b8}
   .tdk-write{margin-top:8px;padding:8px 10px;border:1px solid #78350f;border-radius:8px;background:#3b1d05}
@@ -85,7 +113,11 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   .tdk-step button{width:26px;height:28px;padding:0;border:1px solid #3b82f6;border-radius:4px;background:#1e3a8a;color:#e0e7ff;font-size:16px;line-height:1;cursor:pointer}
   .tdk-step button:hover{background:#1d4ed8}
   .tdk-step input{width:64px;height:28px;padding:0 4px;text-align:right;border:1px solid #334155;border-radius:4px;background:#0a1929;color:#e2e8f0;font-size:12px}
-  .tdk-prog-tbl .tdk-step input{width:58px}
+  .tdk-prog-tbl .tdk-step input{width:44px}
+  .tdk-prog-tbl td select{width:92px}
+  /* the values read 0.100 / 10.00: 12 px keeps them inside 56 px (core.css
+     forces 14 px on every input at >=768 px) */
+  .tdk-lambda .tdk-prog-tbl .tdk-step input{font-size:12px!important}
   .tdk-prog-tbl td{padding:4px 5px;vertical-align:middle}
   .tdk-prog-tbl th{font-size:11px;white-space:nowrap}
   .tdk-prog-tbl select{min-height:26px;font-size:11px;padding:1px 3px}
@@ -200,21 +232,27 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
         </select>
       </label>
       <label class='tdk-field'><span data-i18n='tdkProgRepeat'>Repeat</span>
-        <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgRepeat',-1)" title='fewer repeats'&minus;</button><input id='pgRepeat' readonly title='value - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='1' data-min='1' data-max='20' data-dec='0' data-step='1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgRepeat',1)" title='more repeats'>+</button></span>
+        <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgRepeat',-1)" title='fewer repeats'>&minus;</button><input id='pgRepeat' readonly title='value - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='1' data-min='1' data-max='20' data-dec='0' data-step='1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgRepeat',1)" title='more repeats'>+</button></span>
       </label>
       <label class='tdk-field'><input type='checkbox' id='pgOutOff' checked title='Turn the output off when the program ends or aborts'> <span data-i18n='tdkProgOutOff'>Output off at the end</span></label>
     </div>
 
     <div class='tdk-prog-wrap' style='margin-top:12px'>
+      <div class='tdk-row' style='align-items:center;gap:14px;margin:0 0 8px 0'>
+        <span class='tdk-note' data-i18n='tdkProgStep'>Arrow step</span>
+        <label class='tdk-note' title='Arrow step for the V column' data-i18n-title='tdkTipStepV'>V
+          <select id='pgStepV' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the V column' data-i18n-title='tdkTipStepV'><option value='0.1'>0.1</option><option value='1' selected>1</option><option value='10'>10</option></select></label>
+        <label class='tdk-note' title='Arrow step for the I column' data-i18n-title='tdkTipStepI'>A
+          <select id='pgStepI' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the I column' data-i18n-title='tdkTipStepI'><option value='0.01'>0.01</option><option value='0.1' selected>0.1</option><option value='1'>1</option></select></label>
+        <label class='tdk-note' title='Arrow step for the time columns' data-i18n-title='tdkTipStepT'>Time (s)
+          <select id='pgStepT' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the time columns' data-i18n-title='tdkTipStepT'><option value='1'>1</option><option value='5' selected>5</option><option value='30'>30</option><option value='60'>60</option></select></label>
+      </div>
       <table class='tdk-tbl tdk-prog-tbl'>
         <thead><tr>
           <th>#</th>
-          <th><span data-i18n='tdkProgV'>V</span> <span class='tdk-note'>(step</span>
-            <select id='pgStepV' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the V column'><option value='0.1'>0.1</option><option value='1' selected>1</option><option value='10'>10</option></select><span class='tdk-note'>V)</span></th>
-          <th><span data-i18n='tdkProgI'>A</span> <span class='tdk-note'>(step</span>
-            <select id='pgStepI' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the I column'><option value='0.01'>0.01</option><option value='0.1' selected>0.1</option><option value='1'>1</option></select><span class='tdk-note'>A)</span></th>
-          <th><span data-i18n='tdkProgRamp'>Ramp</span> <span class='tdk-note'>(step</span>
-            <select id='pgStepT' class='tdk-mini' onchange='tdkProgSync()' title='Arrow step for the time columns'><option value='1'>1</option><option value='5' selected>5</option><option value='30'>30</option><option value='60'>60</option></select><span class='tdk-note'>s)</span></th>
+          <th><span data-i18n='tdkProgV'>V</span></th>
+          <th><span data-i18n='tdkProgI'>A</span></th>
+          <th><span data-i18n='tdkProgRamp'>Ramp</span></th>
           <th data-i18n='tdkProgHold'>Hold s</th>
           <th data-i18n='tdkProgUntil'>Until</th>
           <th data-i18n='tdkProgWhen'>Threshold</th>
@@ -231,10 +269,10 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
 
     <h4 class='tdk-sub' data-i18n='tdkProgLimits'>Hard limits — the run aborts above them</h4>
     <div class='tdk-prog-limits'>
-      <label>V max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimV',-1)"&minus;</button><input id='pgLimV' readonly title='V max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='600' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimV',1)" title='increase'>+</button></span> V</label>
-      <label>I max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimI',-1)"&minus;</button><input id='pgLimI' readonly title='I max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='1.3' data-dec='2' data-step='0.1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimI',1)" title='increase'>+</button></span> A</label>
-      <label>P max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimP',-1)"&minus;</button><input id='pgLimP' readonly title='P max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='780' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimP',1)" title='increase'>+</button></span> W</label>
-      <label>Energy <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimW',-1)"&minus;</button><input id='pgLimW' readonly title='energy - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='10000' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimW',1)" title='increase'>+</button></span> Wh</label>
+      <label>V max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimV',-1)" title='decrease'>&minus;</button><input id='pgLimV' readonly title='V max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='600' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimV',1)" title='increase'>+</button></span> V</label>
+      <label>I max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimI',-1)" title='decrease'>&minus;</button><input id='pgLimI' readonly title='I max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='1.3' data-dec='2' data-step='0.1'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimI',1)" title='increase'>+</button></span> A</label>
+      <label>P max <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimP',-1)" title='decrease'>&minus;</button><input id='pgLimP' readonly title='P max - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='780' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimP',1)" title='increase'>+</button></span> W</label>
+      <label>Energy <span class='tdk-step'><button type='button' class='btn' data-i18n-title='tdkTipNudgeDown' onclick="tdkNudge('pgLimW',-1)" title='decrease'>&minus;</button><input id='pgLimW' readonly title='energy - use the - and + buttons' data-i18n-title='tdkTipProgValue' value='0' data-min='0' data-max='10000' data-dec='0' data-step='10'><button type='button' class='btn' data-i18n-title='tdkTipNudgeUp' onclick="tdkNudge('pgLimW',1)" title='increase'>+</button></span> Wh</label>
       <span class='tdk-note' data-i18n='tdkProgLimNote'>0 = no cap (energy); V/I/P are always checked against the unit rating.</span>
     </div>
 

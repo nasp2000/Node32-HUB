@@ -4,8 +4,8 @@
 > tensão/corrente. Módulo autónomo (não pertence a nenhum pack); a página só existe
 > com `ENABLE_TDK_LAMBDA=1`. Referência técnica da fonte: `docs/Fonte/COMANDOS.md`.
 
-> Screenshot: `desktop/tdk_lambda.png` — pendente (flag desligada em todos os packs; capturar
-> com um build `ENABLE_TDK_LAMBDA=1`, 1440 × 900, dados realistas).
+> Screenshot: `desktop/tdk_lambda.png` — render do asset pelo harness
+> (`build_desktop_shots.py tdk_lambda`), separador **Program** (o editor com mais controlos).
 
 ---
 
@@ -256,8 +256,9 @@ durante N segundos — é isto que permite um CC-CV honesto em vez de "esperar 2
 ```
 
 **UI sem valores escritos**: todos os números são `readonly` e mudam só pelos botões −/+ (o
-incremento vem dos selectores `pgStepV`/`pgStepI`/`pgStepT`), com mínimo/máximo por campo; o nome
-é o único campo de texto. O servidor **revalida tudo** (`tdk_program.h`): passos 1…12, V≤Vmax≤gama,
+incremento vem dos selectores `pgStepV`/`pgStepI`/`pgStepT`, numa linha **Arrow step** acima da
+tabela — não dentro dos cabeçalhos das colunas), com mínimo/máximo por campo; o nome é o único
+campo de texto. O servidor **revalida tudo** (`tdk_program.h`): passos 1…12, V≤Vmax≤gama,
 A≤Imax≤gama, P≤V×I, rampa≤3600 s, patamar≤86400 s, janela≤3600 s, repetição 1…20, tick 1…10 s.
 
 **Execução (firmware, nunca no browser)**:
@@ -511,6 +512,7 @@ silêncio).
 | 7 | 15 construtores de cartões com `#if` de packs dentro do `screen.cpp` | **Fixed** | `screen_cards.h` (modelo) + `screen_cards_pack.h` (construtores); o core só roda |
 | 9 | CSV mudou de esquema (v2: `samples`, `v_min…`, `wh`) | Info | o cabeçalho identifica a versão; leitores antigos que indexem colunas por posição devem usar o header |
 | 8 | Cartões de proximidade/Modbus/CAN/USB/rádio sem marca de dados velhos | Low | **parcial**: ambiente, TDK e **Modbus** (`lastPollMs` > 3× intervalo → `~`); CAN/USB/rádio não têm timestamp no runtime — precisam de um `lastRxMs` antes de poderem marcar |
+| 10 | **T48 — separador Program mal construído**: os 5 botões `−` (repeat + V/I/P/Energy) tinham o `>` do fecho de tag em falta (`title='…'&minus;</button>`), pelo que o `−` era comido como atributo e o botão ficava **vazio**; e as regras `!important` do `core.css` (pill `9999px`, `padding:8px 24px`, `min-height:40px`, `font-size:13px`) sobrepunham-se aos steppers de 26×28, empurrando cada botão para cima do campo de valor. Além disso a tabela do programa (9 colunas) herdava as larguras de 6 colunas de `.tdk-tbl` (13/10/17/28/16/16 = 100 %), pelo que **Threshold, For s e os botões de linha ficavam com 0 px** e o select *Until* saía da caixa | **Fixed** | fecho de tag corrigido nos 5 botões; bloco `.tdk-lambda button{…!important}` (pill/padding/min-height/radius/fonte) para o console voltar a mandar nos seus controlos; `table-layout:auto` + `width:max-content` na tabela do programa (scroll lateral em vez de sobreposição); botões de linha em grelha 2×2; selectores de passo movidos para a linha **Arrow step**; valores a 12 px em 44 px. Verificado a 1440 e 1024 px (`tests/web/build_desktop_shots.py tdk_lambda`) |
 
 ## 12. Source map
 

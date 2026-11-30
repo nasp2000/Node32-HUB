@@ -45,8 +45,16 @@ renders) captured and verified — **the desktop inventory is complete, 50 of 50
 
 | File | Contents |
 |---|---|
-| `chatgpt/src/webpages/assets/mobile_common_asset.cpp` | `MOBILE_COMMON_CSS` (root column, strip, tiles, list/rows, actions, nav, chips, option rows, message bar, log) + `MOBILE_COMMON_JS` (`window.MU`: `t/tf/get/post/fmtSize/fmtEta/msg/arm/strip/swipe` + the 250 ms tap guard) |
+| `chatgpt/src/webpages/assets/mobile_common_asset.cpp` | `MOBILE_COMMON_CSS` (root column, strip, tiles, list/rows, actions, nav, chips, option rows, message bar, log) + `MOBILE_COMMON_JS` (`window.MU`: `t/tf/get/post/fmtSize/fmtEta/msg/arm/strip/swipe` + the tap guard) |
 | `chatgpt/src/webpages/assets/mobile_system_asset.cpp` | `MOBILE_SYSTEM_HTML` + `MOBILE_SYSTEM_JS` (`window.MPSystem`): summary tiles, **self-test** (`/api/selftest`), **OTA**, **log**, **restart**; `MPSystem.open()/close()` by the host page, `setBlocker(fn)` to veto a restart |
+
+**No `core.css` on a phone page.** The shell (`streamMobileShellStart()` in
+`renderers/page_render_common.h`) does **not** link it: the phone pages are
+self-contained, and the desktop sheet forces `button{width:100%;max-width:420px;
+border-radius:9999px!important;padding:8px 24px!important;min-height:40px}` and
+`h1{font-size:22px!important}`, which turned every `/m` control into a pill,
+clipped the 32 px icon buttons and stretched the 13 px title out of its row
+(T48). Desktop pages keep the link.
 
 A pack page = its own screens (inside `<div id="gm" class="mp">`) + the shared
 blocks, streamed in this order by the pack renderer:
@@ -93,10 +101,15 @@ shell → window.PACK_NAME → MOBILE_COMMON_CSS → <pack>_HEAD → MOBILE_SYST
 
 | Suite | File |
 |---|---|
-| CNC page | `tests/web/test_gcode_mobile.js` (43) — fixture `tests/web/build_m_gcode.py` |
-| Camera page | `tests/web/test_m_cam.js` (11) — fixture `tests/web/build_m_cam.py` |
+| CNC page | `tests/web/test_gcode_mobile.js` (54) — fixture `tests/web/build_m_gcode.py` |
+| Camera page | `tests/web/test_m_cam.js` (13) — fixture `tests/web/build_m_cam.py` |
 | Rambox page | `tests/web/test_m_rambox.js` (11) — fixture `tests/web/build_m_rambox.py` |
-| Phone entry (UA redirect) | `tests/web/test_mobile_entry.js` (7) |
+| Phone entry (UA redirect + shell) | `tests/web/test_mobile_entry.js` (8) |
+
+Visual harness: `tests/web/build_m_served.py` rebuilds the page **as the board
+streams it** (shell head + `window.PACK_NAME` + the six PROGMEM parts + a seeded
+API mock) for screenshots; `--with-core-css` reproduces the pre-T48 shell (the
+core.css collision), which is how that bug was measured.
 
 Docs: `PAGES/gcode_mobile.md`, `PAGES/camera_mobile.md`, `PAGES/rambox_mobile.md`;
 cross-page table: `PAGES/WEB_PAGES_REFERENCE.md` (one `/m` row per pack).

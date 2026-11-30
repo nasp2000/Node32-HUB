@@ -903,6 +903,69 @@ async function run() {
     dom.window.close();
   }
 
+  // ── T48 regressions: controls that did nothing, dead FRAME, unnamed strip ──
+  {
+    var dom = loadPage(Object.assign({}, BASE_API, {
+      '/api/grbl/override': { success: true, message: 'ok' }
+    }));
+    await wait(dom, 400);
+    var win = dom.window, doc = win.document;
+    var g = win.__test__;
+
+    await test('a failed measure can be retried (FRAME does not stay dead)', async function () {
+      var orig = win.fetch;
+      win.fetch = function (url, opts) {
+        if (String(url).indexOf('/api/grbl/frame-bbox') >= 0) {
+          return Promise.resolve({ ok: true, status: 200,
+            json: function () { return Promise.resolve({ success: false, message: 'sd_measure_failed' }); } });
+        }
+        return orig(url, opts);
+      };
+      g.gmSelectSd({ name: 'job.nc', path: '/gcode/job.nc', size: 100 });
+      g.gmState.bbox = null;
+      g.gmState.measureFor = '';
+      g.gmSetStep(2);
+      await wait(dom, 400);
+      is(g.gmState.measureFor, '', 'a failed read forgets the job, so the next visit retries');
+      ok(doc.getElementById('gmPrimary').disabled, 'FRAME stays disabled while there are no bounds');
+      win.fetch = function (url, opts) {
+        if (String(url).indexOf('/api/grbl/frame-bbox') >= 0) {
+          return Promise.resolve({ ok: true, status: 200,
+            json: function () { return Promise.resolve({ success: true, min_x: 0, max_x: 10, min_y: 0, max_y: 5 }); } });
+        }
+        return orig(url, opts);
+      };
+      g.gmSetStep(1);
+      g.gmSetStep(2);
+      await wait(dom, 400);
+      eq(g.gmState.bbox, { minX: 0, maxX: 10, minY: 0, maxY: 5 }, 'second visit measures again');
+      ok(!doc.getElementById('gmPrimary').disabled, 'FRAME enabled again');
+    });
+
+    await test('the override readout is a readout, not a dead button', async function () {
+      var v = doc.getElementById('gmOvVal');
+      is(v.tagName, 'SPAN', 'no <button> that does nothing');
+      g.gmSetStep(3);
+      g.gmState.running = true;
+      g.gmOv('feed', 10);
+      await wait(dom, 300);
+      is(v.textContent, '110%', 'shows the feed override');
+    });
+
+    await test('the top strip has one accessible name per screen', function () {
+      var cols = doc.querySelectorAll('#gm .navstrip .ncol');
+      is(cols.length, 5, 'five columns');
+      for (var i = 0; i < cols.length; i++) {
+        ok((cols[i].getAttribute('aria-label') || '').length > 0, 'column ' + (i + 1) + ' named');
+      }
+      g.gmSetStep(2);
+      is(cols[1].getAttribute('aria-current'), 'step', 'current screen marked');
+      is(cols[0].getAttribute('aria-current'), null, 'other screens not marked');
+    });
+
+    dom.window.close();
+  }
+
   var total = passed + failed;
   console.log('\nResults: ' + passed + '/' + total + ' passed, ' + failed + ' failed\n');
   process.exit(failed > 0 ? 1 : 0);

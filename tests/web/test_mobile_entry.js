@@ -16,6 +16,7 @@ const { JSDOM } = require('jsdom');
 const ROOT = path.join(__dirname, '..', '..');
 const ROUTE = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'routes', 'web_routes_monitor.cpp');
 const CLASSIFIER = path.join(ROOT, 'chatgpt', 'src', 'ua_classify.h');
+const SHELL = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'renderers', 'page_render_common.h');
 const WIZARD = path.join(__dirname, 'pages', 'gcode_mobile.html');
 const DESKTOP = path.join(__dirname, 'pages', 'grbl_controller.html');
 
@@ -111,6 +112,22 @@ test('the desktop fixture still carries the full controller shell', function () 
   ok(html.indexOf("id='grbl_page_root'") > 0 || html.indexOf('id="grbl_page_root"') > 0, 'controller root');
   ok(html.indexOf('grbl_sd_upload') > 0 || html.indexOf('grbl_console') > 0, 'full page widgets present');
   ok(html.indexOf('id="gm"') < 0 && html.indexOf("id='gm'") < 0, 'wizard markup is not in the desktop page');
+});
+
+test('the mobile shell does not link the desktop stylesheet', function () {
+  // core.css styles every <button> as a full-width pill with !important
+  // padding/min-height/radius and h1 at 22px!important. On /m that turned the
+  // compact controls into pills, clipped the 32 px icon buttons and stretched
+  // the 13 px title inside its 26 px row (T48). The phone pages are
+  // self-contained; the link must stay out of streamMobileShellStart().
+  const src = fs.readFileSync(SHELL, 'utf8');
+  const start = src.indexOf('inline size_t streamMobileShellStart');
+  ok(start > 0, 'mobile shell found');
+  const end = src.indexOf('inline size_t streamPageShellStart', start);
+  ok(end > start, 'shell end found');
+  const shell = src.slice(start, end);
+  ok(shell.indexOf('core.css') < 0, 'mobile shell must not link core.css');
+  ok(src.indexOf("href='/core.css'") > 0, 'desktop shell still links core.css');
 });
 
 var total = passed + failed;

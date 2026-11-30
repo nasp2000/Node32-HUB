@@ -4,12 +4,13 @@
 //
 //   1 Send     — SD card list (or the phone picker); the job is either streamed
 //                straight from the SD or uploaded to the PSRAM workspace.
-//   2 Preview  — 2D toolpath of the selected job (canvas), drawn from points
-//                parsed here (phone file) or streamed from the controller (SD).
-//   3 Frame    — outline the job area (same command sequence as the PC page).
-//   4 Play     — start/pause/resume/stop the job (PSRAM workspace or SD path).
-//   5 Jog      — axis jog + the essential GRBL buttons (home/unlock/zero/hold/
+//   2 Preview  — 2D toolpath of the selected job (canvas, drawn from points
+//                parsed here for a phone file or streamed from the controller
+//                for an SD file) + the FRAME action that outlines the job area.
+//   3 Play     — start/pause/resume/stop the job (PSRAM workspace or SD path).
+//   4 Jog      — axis jog + the essential GRBL buttons (home/unlock/zero/hold/
 //                resume/cancel/reset) without leaving the page.
+//   5 System   — the shared System screen (summary/self-test/OTA/log/restart).
 //
 // Every screen is reachable at any time: the footer arrows and a horizontal
 // swipe always move between the screens (they never wait for a job), so the
@@ -205,6 +206,12 @@ const char PAGE_GCODE_MOBILE[] PROGMEM = R"GMOBILE(
     height: 32px; border-radius: 9px; border: 1px solid #334155; background: #0f172a;
     color: #cbd5e1; font-size: 11px; font-weight: 700;
   }
+  /* readout, not a control: it used to be a <button> that did nothing */
+  #gm .ovr .ovval {
+    display: flex; align-items: center; justify-content: center; height: 32px;
+    border: 1px solid #1e293b; border-radius: 9px; background: #0f172a;
+    color: #93c5fd; font-size: 11px; font-weight: 700;
+  }
   #gm .ovr button:active { background: #1d2b47; }
   #gm .ovr button:disabled { opacity: .4; }
 
@@ -331,7 +338,7 @@ const char PAGE_GCODE_MOBILE[] PROGMEM = R"GMOBILE(
     <div class="ovr" id="gmOvr">
       <button type="button" data-ov="feed:-10">F&#8722;</button>
       <button type="button" data-ov="feed:+10">F+</button>
-      <button type="button" id="gmOvVal" title="100%">100%</button>
+      <span class="ovval" id="gmOvVal" title="Feed override">100%</span>
       <button type="button" data-ov="spin:-10">S&#8722;</button>
       <button type="button" data-ov="spin:+10">S+</button>
     </div>
@@ -1088,6 +1095,10 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
       if (b) st.bbox = b;
       if (!st.bbox && st.points) st.bbox = boundsFromPoints(st.points);
       if (!st.bbox) {
+        // A failed read must not poison the job: forget it, so entering the
+        // screen again (or picking it again) retries instead of leaving FRAME
+        // disabled for the rest of the session.
+        st.measureFor = '';
         // The Frame screen owns this message; on Play it would only be noise.
         if (st.step === STEP_PREVIEW) setMsg(errorText('sd_measure_failed'), 'err');
       } else {
@@ -1690,10 +1701,11 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
   // ── render / navigation ────────────────────────────────────────────────
   function jobReady() { return !!st.job; }
 
+  // One hint per screen. The key names keep their historical numbers (they are
+  // shared with both language tables): 1 Send, 2 Preview, 3 Play, 4 Jog, 5 System.
   function defaultMsg(step) {
     if (step === STEP_SEND) setMsg(t('gmStep1Hint', 'Pick a file from the SD card or from this phone.'), '');
     else if (step === STEP_PREVIEW) setMsg(t('gmStep2Hint', 'Toolpath of the selected job.'), '');
-    else if (step === STEP_PREVIEW) setMsg(t('gmStep3Hint', 'The outline traces this area on the machine (spindle 5%).'), '');
     else if (step === STEP_PLAY) setMsg(t('gmStep4Hint', 'Starts the job selected in step 1.'), '');
     else if (step === STEP_JOG) setMsg(t('gmStep5Hint', 'Jog with the arrows; machine buttons below.'), '');
     else setMsg(t('gmStep6Hint', 'Controller health, the full pages and a restart.'), '');
@@ -1743,22 +1755,19 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
   function goPrev() { if (st.step > 1) setStep(st.step - 1); }
 
   // Top strip: one column per page — the current one is highlighted and its
-  // line lights up, the visited ones keep a blue line (MU owns the classes).
-  function updateNavStrip() {
-    if (window.MU && MU.stripActive) MU.stripActive(el.navStrip, st.step);
-  }
-
-  function goNext() { if (st.step < STEPS) setStep(st.step + 1); }
-  function goPrev() { if (st.step > 1) setStep(st.step - 1); }
-
-  // Top strip: one column per page — the current one is highlighted and its
   // line lights up, the visited ones keep a blue line, so what is on the left
-  // and on the right is always visible.
+  // and on the right is always visible. The columns carry no visible label, so
+  // each one also gets the screen name as its accessible name.
+  var STRIP_LABELS = ['gmTitle1', 'gmTitlePreview', 'gmTitlePlay', 'gmTitleJog', 'gmTitleSys'];
   function updateNavStrip() {
     if (!el.navStrip) return;
     el.navStrip.querySelectorAll('.ncol').forEach(function (col) {
       var n = parseInt(String(col.getAttribute('data-step-go') || '0'), 10);
       col.className = 'ncol' + (n === st.step ? ' on' : (n < st.step ? ' done' : ''));
+      var key = STRIP_LABELS[n - 1];
+      if (key) col.setAttribute('aria-label', t(key, String(n)));
+      if (n === st.step) col.setAttribute('aria-current', 'step');
+      else col.removeAttribute('aria-current');
     });
   }
 
@@ -1920,7 +1929,10 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
       if (el.alarmUnlock) el.alarmUnlock.disabled = st.busy;
       if (el.alarmResume) el.alarmResume.disabled = st.busy;
       if (el.ovr) el.ovr.style.display = (st.running || st.paused) ? 'grid' : 'none';
-      if (el.ovVal) el.ovVal.textContent = String(st.ovFeed) + '%';
+      if (el.ovVal) {
+        el.ovVal.textContent = String(st.ovFeed) + '%';
+        el.ovVal.title = 'F ' + st.ovFeed + '% \u00b7 S ' + st.ovSpin + '%';
+      }
       if (el.ovr) {
         el.ovr.querySelectorAll('button[data-ov]').forEach(function (b) {
           b.disabled = st.busy || !st.canWrite;

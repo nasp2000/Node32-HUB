@@ -43,7 +43,6 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
   .mp .ncol.done .nrail { background: #1d4ed8; }
   .mp .ncol.on .nrail { background: #3b82f6; }
   .mp .hrow h1 { font-size: 13px; font-weight: 700; color: #e6f1ff; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mp .ncol.on .nrail { background: #3b82f6; }
   .mp .hrow { display: flex; align-items: center; gap: 6px; min-height: 26px; }
   .mp .hrow .no { font-size: 11px; color: #94a3b8; }
   .mp .hrow .pack {
@@ -188,9 +187,15 @@ const char MOBILE_COMMON_CSS[] PROGMEM = R"MCCSS(
     border: 1px solid #3b82f6; background: #1d2b47; color: #dbeafe; font-size: 15px;
   }
 
-  /* visible while a finger is down (the 250 ms gate needs feedback) */
+  /* visible while a finger is down (the tap guard needs feedback) */
   .mp button.pressing, .mp a.pressing { opacity: .6; transform: scale(.97); }
   .mp button, .mp a { transition: opacity .08s linear, transform .08s linear; }
+
+  /* iOS Safari zooms the whole page when a focused field is under 16 px, and
+     the fixed 100dvh column then clips. Keep every field at 16 px on touch. */
+  @media (pointer: coarse) {
+    .mp input, .mp select, .mp textarea { font-size: 16px; }
+  }
 </style>
 )MCCSS";
 
