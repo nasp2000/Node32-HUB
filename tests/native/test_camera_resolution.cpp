@@ -370,3 +370,33 @@ TEST_CASE("CAM-109: boot auto-revert is wired before the source fallback") {
     CHECK(otherSource != std::string::npos);
     CHECK(revert < otherSource);   // revert must run BEFORE the other-source attempt
 }
+
+TEST_CASE("Q3: resList advertises only measured landscape modes") {
+    // The sensor table still describes the non-standard portrait mode for
+    // stills/diagnostics, but resList must never offer it: a host can crash on
+    // 800x1280. Walk the PRODUCTION table with the PRODUCTION predicate.
+    int advertised = 0;
+    for (int i = 0; i < CAM_RES_MODE_COUNT; i++) {
+        const uint16_t w = kCamResModes[i][0], h = kCamResModes[i][1];
+        if (!cameraP4ModeUsable(w, h)) continue;
+        advertised++;
+        CHECK(w >= h);                              // landscape/square only
+        CHECK(cameraP4ModeMeasured(w, h) == 1);
+        CHECK_FALSE(cameraP4ModePortrait(w, h));
+    }
+    CHECK(advertised == 4);   // 1920x1080, 1280x960, 800x800, 800x640
+
+    CHECK(cameraValidResolution(800, 1280) == 1);   // real sensor mode, still in the table
+    CHECK(cameraP4ModePortrait(800, 1280) == 1);
+    CHECK(cameraP4ModeUsable(800, 1280) == 0);      // never advertised or replayed
+    CHECK(cameraP4ModeSelectable(800, 1280) == 0);  // nor selectable via the API
+    CHECK(cameraP4ModeUsable(1280, 720) == 0);      // CAM-62 stall
+    CHECK(cameraP4ModeUsable(2592, 1944) == 0);     // no register profile
+
+    // Both resList builders filter through those predicates.
+    const std::string src = readSrc("../../chatgpt/src/camera_p4_backend.cpp");
+    CHECK(src.find("if (!cameraP4ModeUsable(w, h)) continue;") != std::string::npos);
+    CHECK(src.find("cameraUsbOrderModes(s_usbModes, s_usbModeCount, order, P4_USB_MAX_MODES)") != std::string::npos);
+    const std::string uvc = readSrc("../../chatgpt/src/camera_p4_uvc.h");
+    CHECK(uvc.find("return w >= h;   // landscape/square only") != std::string::npos);
+}

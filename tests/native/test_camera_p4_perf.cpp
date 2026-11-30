@@ -6,9 +6,11 @@
 // Pure helpers behind the CAM_P4 performance work:
 //   - resList ordering by pixel count (working modes lead the list)
 //   - fps ceiling choice for P4 vs the legacy enum
-// Camera-side headers need the ESP32 headers, so the rules under test are
-// mirrored here exactly as implemented in camera_p4_backend.cpp /
-// camera_manager.cpp — any change there must change this file too.
+// kModes mirrors the SENSOR table (all modes that exist); resList is only the
+// subset accepted by cameraP4ModeUsable() — portrait/stall/unprofiled modes
+// stay in the table for stills/diagnostics but are never advertised (Q3).
+#include "../../chatgpt/src/camera_resolution.h"
+
 struct P4CsiMode { uint16_t w, h; };
 
 static const P4CsiMode kModes[] = {
@@ -53,17 +55,24 @@ TEST_CASE("resList ordering: largest first, so working modes lead the list") {
     CHECK(kModes[order[1]].w == 1920);
 }
 
-TEST_CASE("resList ordering: 1280x720 sorts BELOW the non-stalling modes") {
+TEST_CASE("resList ordering: 1280x720 sorts below the working landscape mode") {
     uint8_t order[MODE_COUNT];
     orderByArea(order, MODE_COUNT);
-    int pos720 = -1, pos960 = -1, pos800x1280 = -1;
+    int pos720 = -1, pos960 = -1;
     for (size_t i = 0; i < MODE_COUNT; i++) {
-        if (kModes[order[i]].w == 1280 && kModes[order[i]].h == 720)  pos720 = (int)i;
-        if (kModes[order[i]].w == 1280 && kModes[order[i]].h == 960)  pos960 = (int)i;
-        if (kModes[order[i]].w == 800  && kModes[order[i]].h == 1280) pos800x1280 = (int)i;
+        if (kModes[order[i]].w == 1280 && kModes[order[i]].h == 720) pos720 = (int)i;
+        if (kModes[order[i]].w == 1280 && kModes[order[i]].h == 960) pos960 = (int)i;
     }
-    CHECK(pos720 > pos960);        // 1.23 MP before 0.92 MP
-    CHECK(pos720 > pos800x1280);   // 1.02 MP before 0.92 MP (both RAW8/binning)
+    CHECK(pos720 > pos960);   // 1.23 MP before 0.92 MP
+    // Q3: the non-standard portrait mode exists in the sensor table but is
+    // filtered out of resList — a host can crash on 800x1280.
+    CHECK(cameraP4ModeUsable(800, 1280) == 0);
+    CHECK(cameraP4ModeUsable(1280, 720) == 0);
+    CHECK(cameraP4ModeUsable(2592, 1944) == 0);
+    for (size_t i = 0; i < MODE_COUNT; i++) {
+        if (cameraP4ModeUsable(kModes[i].w, kModes[i].h))
+            CHECK(kModes[i].w >= kModes[i].h);   // never advertise portrait
+    }
 }
 
 TEST_CASE("resList ordering: every mode kept exactly once (no loss, no dup)") {

@@ -80,8 +80,10 @@ static inline int cameraP4ModeMeasured(uint16_t w, uint16_t h) {
 // 1 when the mode may be listed in resList / restored from a stored override.
 // CAM-91: measured modes only — a size the table can describe but nobody has
 // seen run (2592x1944 today) must not be advertised or replayed at boot.
+// Q3: portrait is refused explicitly even if a future measurement adds one:
+// non-standard portrait UVC modes crash some capture stacks/hosts (800x1280).
 static inline int cameraP4ModeUsable(uint16_t w, uint16_t h) {
-    return cameraP4ModeMeasured(w, h);
+    return cameraP4ModeMeasured(w, h) && !cameraP4ModePortrait(w, h);
 }
 
 // --- 1920x1080 timing (CAM-86, unified by CAM-88) ---------------------------

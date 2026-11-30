@@ -1664,15 +1664,12 @@ bool cameraP4ValidCsiMode(uint16_t w, uint16_t h) {
     return cameraP4ModeSelectable(w, h) != 0;
 }
 
-// Exported: "WxH,WxH,..." of the known CSI sensor modes for resList, ordered
-// by pixel count (largest first). Modes refused by the driver are still
-// offered: selecting one runs the SCCB-direct switch with revert-on-failure.
-//
-// Ordering is by area, not table order, for a concrete reason: 1280x720 uses
-// the experimental RAW10 profile that stalls the pipeline (CAM-62), while
-// 800x1280 (1.02 MP) and 1280x960 (1.23 MP) are RAW8/binning modes that
-// stream cleanly. Sorting by megapixels puts those ahead of 720p, so the
-// default pick and the top of the list are modes that actually work.
+// Exported: "WxH,WxH,..." of the CSI sensor modes for resList, ordered by
+// pixel count (largest first). Q3/CAM-91: only measured landscape modes are
+// advertised — 1280x720 stalls (CAM-62), 2592x1944 has no register profile,
+// and 800x1280 is non-standard portrait that can crash the host. The sensor
+// table keeps those entries for stills/diagnostics, but cameraP4ModeUsable()
+// filters them out of resList and of stored-mode replay.
 String cameraP4CsiResList() {
     uint8_t order[P4_CSI_MODE_COUNT];
     for (uint8_t i = 0; i < P4_CSI_MODE_COUNT; i++) order[i] = i;
