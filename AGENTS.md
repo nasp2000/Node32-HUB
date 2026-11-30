@@ -29,6 +29,43 @@ pio run -e esp32p4cam         # P4 CAM only (Arduino 3.3.12 dual-platform, see p
 - Telemetry/storage standard (all packs, present + future): `ARCHITECTURE.md` §6.1 — dual-sink identical paths, configured cadence, always-on PSRAM ring, merged API serving, cleanup-covered, email reads both. Consult it when adding any source/pack that writes files.
 - **PINOUT.html at repo root is the single hardware truth** (boards, packs, GPIOs, buses, conflicts, wiring, 100% EN, short descriptions). Must be reviewed/updated in the same commit as any GPIO, bus, feature-flag or pack change.
 
+### Hardware changes: PINOUT.html and the site are part of the change
+
+**Rule: any change that touches a pin, a bus, a board, a module, a connector or a pack's
+feature set updates `PINOUT.html` and the matching site pages in the SAME commit.** A
+change that leaves the documents behind is incomplete, even when it builds.
+
+Triggers (non-exhaustive): a `#define …_PIN`/`GPIO_*` added, moved or removed; a new
+board block in `board_pins.h`; a new/renamed/removed pack; any `ENABLE_*` flip that changes
+what the pack can do (RS232, USB_HOST, LCD, SD, MODBUS, CAN, sensors, SMTP); a new module or
+connector on the bench; a new default login/AP credential; a new mDNS/system name.
+
+What "update" means, all of it:
+
+1. **`PINOUT.html`** — the board tab, the pack section (Enables/Disables line, GPIO table,
+   notes) and, when wiring changed, the "Quick wiring reference" ASCII diagram and the
+   conflict table. Every chip button must resolve to a section (`showPack('tab','pack')` →
+   `id="pck-<tab>-<pack>"`), no duplicate `id`s, and the "last updated" date moves.
+2. **Site** — `site/packs/<pack>/reference.html` (hardware, BOM, pinout, assembly) and
+   `site/packs/<pack>.html` (board/interface bullets), plus `site/compare.html` when the
+   board, network or storage line changes. The site copy of the pinout is generated from
+   `PINOUT.html` at build time — never edit `_site/`.
+3. **Facts come from the code, not from memory**: `chatgpt/src/board_pins.h` (per-board
+   block), `chatgpt/packs/pack_<pack>.h` (flags), `chatgpt/src/config_defaults.h`
+   (defaults), the module header that owns the pins (`sdcard.h`, `eth_w5500.h`,
+   `audio_dac_uda1334a.h`, `sensor_*.h`), and `ConfigManager.cpp` `initDefaults()` for
+   credentials and names. If the document and the code disagree, the code wins and the
+   document changes.
+4. **Verify before committing**: the Enables/Disables line of each pack matches its
+   `pack_*.h`; every pin in the table matches its `#define`; the pinout renders (tabs and
+   pack chips open, no duplicate ids); the site pages have no leftover claim about a pin,
+   a pack or a credential that the firmware no longer has.
+5. **Never document a feature as active because the board can do it.** Separate "wired on
+   the board" from "enabled in this pack" — that distinction is the one readers act on.
+
+`.github/workflows/pages.yml` lists `PINOUT.html` in its `paths`, so a pinout-only commit
+still redeploys the site. Keep it there.
+
 ## Display / screen (`chatgpt/src/screen/` views, core in `chatgpt/src/`)
 - 3 layers: `display_profiles.h` (one profile per panel: geometry, VCC mode, pins, timings; `DISPLAY_*` registry + `activeDisplayProfile()`) → `screen.cpp` core in `chatgpt/src/` (`ScreenManager`: begin/update/scroll/blink/popups, pack-agnostic) → `view_*.h` (one status layout per pack) picked by `view_selector.h` via `ScreenStatusContext`.
 - `screen.h` keeps the public API stable — external callers never include `screen/*` directly. All view/animation headers are header-only (`static inline`, no new build units).

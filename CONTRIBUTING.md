@@ -49,6 +49,28 @@
 2. **Register**: Add `#include "pack_mypack.h"` to `packs/pack_selector.h`.
 3. **Flags**: Override feature flags as needed for the target hardware.
 4. **Validation**: The pack must pass rules in `packs/pack_validator.h` — hardware conflicts (sniffer+RS232, sniffer+DB25, ModbusRTU+DB25) and dependency chains (e.g. USBIP→USB_HOST) are checked at build time.
+5. **Documents, same commit**: `PINOUT.html` (pack section: Enables/Disables, GPIO table, wiring) and the site (`site/packs/<pack>.html`, `site/packs/<pack>/reference.html`, `site/compare.html`). A pin, a bus, a board, a module or an `ENABLE_*` flip that changes what the pack does is not finished until both are updated — see `AGENTS.md` §"Hardware changes".
+
+## Hardware and pinout documents (MANDATORY)
+
+`PINOUT.html` at the repo root is the single hardware truth, in English. Any change that
+touches a pin, a bus, a board, a module, a connector, a pack's feature set, a default
+credential or the mDNS/system name updates it **and** the matching site pages in the same
+commit:
+
+- `PINOUT.html` — board tab, pack section, quick wiring diagram, conflict table, "last updated" date.
+- `site/packs/<pack>.html` (board and interface bullets) and `site/packs/<pack>/reference.html` (hardware, bill of materials, pinout, assembly).
+- `site/compare.html` when the board, network or storage line changes.
+
+Facts come from the code, never from memory: `src/board_pins.h`, `packs/pack_*.h`,
+`src/config_defaults.h`, the header that owns the pins (`sdcard.h`, `eth_w5500.h`,
+`audio_dac_uda1334a.h`, `sensor_*.h`) and `ConfigManager.cpp` `initDefaults()` for
+credentials and names. If a document disagrees with the code, the code wins.
+
+Say "wired on the board" and "enabled in this pack" separately: a pin that exists on the
+PCB is not a feature the build has. Verify the Enables/Disables line against the pack
+header, every pin against its `#define`, and that the pinout's tabs and pack chips all
+open (no duplicate ids) before committing.
 
 ## Code style rules
 
