@@ -7,6 +7,7 @@
 // camera got a 26-byte probe (its structure is 34), UVC 1.5 got 34 (it is 48),
 // and every advertised mode was drowned by a legacy 640x480 guess.
 #include <cstring>
+#include <string>
 #include "../../chatgpt/src/camera_p4_uvc.h"
 #include "../../chatgpt/src/camera_p4_usb_isoc.h"  // CAM_USB_ISOC_DIAG_CAP (shared diag slot)
 
@@ -126,4 +127,85 @@ TEST_CASE("CAM-86: a refused stream open keeps its error in usbDiag") {
     cameraUsbOpenDiag(small, sizeof(small), "ESP_ERR_NOT_FOUND");
     CHECK(std::strlen(small) < sizeof(small));
     CHECK(cameraUsbOpenDiag(nullptr, sizeof(db), "x") != nullptr);
+}
+
+TEST_CASE("CAM-112: descriptor dump shows endpoint kind and probe/commit wLengths") {
+    char dump[CAM_UVC_DUMP_CAP];
+    char diag[CAM_USB_ISOC_DIAG_CAP];
+
+    CamUvcDescSummary d = {};
+    d.bcdUVC = 0x0110; d.isocEp = 0x81; d.bulkEp = 0x02;
+    d.perUs = 3072; d.nAlts = 6; d.probeLen = 34; d.commitLen = 34;
+    CHECK(std::strcmp(cameraUvcDescDump(&d, dump, sizeof(dump)),
+                      "bcd=0x0110 ep=0x81 ISO alts=6 3072B/us probe=34 commit=34") == 0);
+    CHECK(cameraUvcDescVerdict(&d) == CAM_UVC_DESC_OK);
+    CHECK(std::strcmp(cameraUvcDescDiag(&d, diag, sizeof(diag)), "desc:isoc") == 0);
+
+    d.bcdUVC = 0x0150; d.isocEp = 0x83; d.bulkEp = 0;
+    d.perUs = 1024; d.nAlts = 1; d.probeLen = 48; d.commitLen = 48;
+    CHECK(std::strcmp(cameraUvcDescDump(&d, dump, sizeof(dump)),
+                      "bcd=0x0150 ep=0x83 ISO alts=1 1024B/us probe=48 commit=48") == 0);
+
+    // Short device reply: commit must use the bytes actually returned.
+    d.commitLen = cameraUvcCommitLen(d.bcdUVC, 34);
+    CHECK(d.commitLen == 34);
+    CHECK(std::strcmp(cameraUvcDescDump(&d, dump, sizeof(dump)),
+                      "bcd=0x0150 ep=0x83 ISO alts=1 1024B/us probe=48 commit=34") == 0);
+
+    // No isochronous VS endpoint: bulk-only, with the fallback documented in
+    // the same dump (this is the .18 Sunplus wiring).
+    d = {};
+    d.bcdUVC = 0x0100; d.bulkEp = 0x02; d.probeLen = 26;
+    CHECK(std::strcmp(cameraUvcDescDump(&d, dump, sizeof(dump)),
+                      "bcd=0x0100 ep=0x02 BULK alts=0 0B/us probe=26 commit=0") == 0);
+    CHECK(cameraUvcDescVerdict(&d) == CAM_UVC_DESC_NO_ISOC);
+    CHECK(std::strcmp(cameraUvcDescDiag(&d, diag, sizeof(diag)), "bulk-only") == 0);
+    CHECK(std::strlen(diag) < CAM_USB_ISOC_DIAG_CAP);
+
+    CHECK(std::strcmp(cameraUvcDescDump(nullptr, dump, sizeof(dump)),
+                      "bcd=0x0000 ep=0x00 NONE alts=0 0B/us probe=0 commit=0") == 0);
+    CHECK(cameraUvcDescVerdict(nullptr) == CAM_UVC_DESC_NO_ISOC);
+    CHECK(cameraUvcDescDump(&d, nullptr, sizeof(dump)) != nullptr);
+    char tiny[12];
+    cameraUvcDescDump(&d, tiny, sizeof(tiny));
+    CHECK(std::strlen(tiny) < sizeof(tiny));
+}
+
+TEST_CASE("CAM-112: bad wLengths get a short usbDiag token; backend exposes the dump") {
+    char diag[CAM_USB_ISOC_DIAG_CAP];
+    CamUvcDescSummary d = {};
+    d.bcdUVC = 0x0110; d.isocEp = 0x81; d.perUs = 1024;
+    d.probeLen = 26; d.commitLen = 26;   // 1.1 device asked with a 1.0 wLength
+    CHECK(cameraUvcDescVerdict(&d) == CAM_UVC_DESC_BAD_PROBE);
+    CHECK(std::strcmp(cameraUvcDescDiag(&d, diag, sizeof(diag)), "probe:26") == 0);
+
+    d.probeLen = 34; d.commitLen = 64;   // commit beyond the probe structure
+    CHECK(cameraUvcDescVerdict(&d) == CAM_UVC_DESC_BAD_COMMIT);
+    CHECK(std::strcmp(cameraUvcDescDiag(&d, diag, sizeof(diag)), "commit:64") == 0);
+    d.commitLen = 0;
+    CHECK(cameraUvcDescVerdict(&d) == CAM_UVC_DESC_BAD_COMMIT);
+    CHECK(std::strcmp(cameraUvcDescDiag(&d, diag, sizeof(diag)), "commit:0") == 0);
+
+    char small[6];
+    CHECK(cameraUvcDescDiag(&d, small, sizeof(small)) != nullptr);
+    CHECK(std::strlen(small) < sizeof(small));
+    CHECK(cameraUvcDescDiag(&d, nullptr, sizeof(diag)) != nullptr);
+
+    // Production wiring: the real wLengths are recorded, formatted and served
+    // next to usbDiag in the status object (no separate page asset).
+    FILE* be = fopen("../../chatgpt/src/camera_p4_backend.cpp", "rb");
+    REQUIRE_MESSAGE(be != nullptr, "cannot read camera_p4_backend.cpp");
+    std::string src; char buf[4096]; size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), be)) > 0) src.append(buf, n);
+    fclose(be);
+    CHECK(src.find("s_usbDesc.probeLen = probeLen") != std::string::npos);
+    CHECK(src.find("s_usbDesc.commitLen = commitLen") != std::string::npos);
+    CHECK(src.find("cameraUvcDescDump(&s_usbDesc, s_usbDump, sizeof(s_usbDump))") != std::string::npos);
+
+    FILE* h = fopen("../../chatgpt/src/webpages/handlers_unified/camera_handler.cpp", "rb");
+    REQUIRE_MESSAGE(h != nullptr, "cannot read camera_handler.cpp");
+    src.clear();
+    while ((n = fread(buf, 1, sizeof(buf), h)) > 0) src.append(buf, n);
+    fclose(h);
+    CHECK(src.find("doc[\"usbDump\"] = cameraP4UsbDump()") != std::string::npos);
 }

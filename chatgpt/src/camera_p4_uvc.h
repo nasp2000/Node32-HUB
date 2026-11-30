@@ -129,6 +129,76 @@ static inline const char* cameraUsbOpenDiag(char* out, size_t cap, const char* e
     return out;
 }
 
+// --- Descriptor dump / validation (CAM-112 / P8) ----------------------------
+// The descriptor walk in camera_p4_backend.cpp already logs the endpoints to
+// the serial/monitor path, but a web client only saw one short `usbDiag` token.
+// This is the compact, pure summary of what the walk actually found and which
+// control wLengths the raw probe used. It is served as `usbDump` next to
+// `usbDiag` in /api/camera/status; no extra endpoint or page asset is needed.
+#define CAM_UVC_DUMP_CAP 96
+
+typedef struct {
+    uint16_t bcdUVC;     // UVC revision from the VC interface header
+    uint8_t  isocEp;     // best IN isochronous VS endpoint, 0 = none
+    uint8_t  bulkEp;     // first IN bulk VS endpoint, 0 = none
+    uint16_t perUs;      // best alt's bytes per microframe
+    uint8_t  nAlts;      // isochronous alt ladder length kept by the scan
+    uint16_t probeLen;   // wLength sent to VS_PROBE_CONTROL
+    uint16_t commitLen;  // wLength sent to VS_COMMIT_CONTROL
+} CamUvcDescSummary;
+
+typedef enum {
+    CAM_UVC_DESC_OK = 0,
+    CAM_UVC_DESC_NO_ISOC,    // no isochronous VS endpoint: our pump cannot use it
+    CAM_UVC_DESC_BAD_PROBE,  // wLength does not match the device's UVC revision
+    CAM_UVC_DESC_BAD_COMMIT, // blank or larger than the probe structure
+} CamUvcDescVerdict;
+
+static inline CamUvcDescVerdict cameraUvcDescVerdict(const CamUvcDescSummary* d) {
+    if (!d || d->isocEp == 0) return CAM_UVC_DESC_NO_ISOC;
+    if (d->probeLen != cameraUvcProbeLen(d->bcdUVC)) return CAM_UVC_DESC_BAD_PROBE;
+    if (d->commitLen == 0 || d->commitLen > d->probeLen) return CAM_UVC_DESC_BAD_COMMIT;
+    return CAM_UVC_DESC_OK;
+}
+
+// One short `usbDiag` token for the descriptor check, <= CAM_USB_ISOC_DIAG_CAP
+// so it fits the same status slot. "desc:isoc" means the descriptors are
+// self-consistent; the raw probe's own verdict still owns the final token.
+static inline const char* cameraUvcDescDiag(const CamUvcDescSummary* d,
+                                            char* out, size_t cap) {
+    static const char kBulk[] = "bulk-only";
+    if (!out || cap == 0) return kBulk;
+    switch (cameraUvcDescVerdict(d)) {
+        case CAM_UVC_DESC_BAD_PROBE:
+            snprintf(out, cap, "probe:%u", d ? (unsigned)d->probeLen : 0u);
+            break;
+        case CAM_UVC_DESC_BAD_COMMIT:
+            snprintf(out, cap, "commit:%u", d ? (unsigned)d->commitLen : 0u);
+            break;
+        case CAM_UVC_DESC_OK:  snprintf(out, cap, "desc:isoc"); break;
+        default:               snprintf(out, cap, "%s", kBulk); break;
+    }
+    return out;
+}
+
+// Compact dump for API clients: endpoint kind/address, alt payload, UVC
+// revision and both control-transfer lengths. Never NULL; out is NUL-terminated.
+static inline const char* cameraUvcDescDump(const CamUvcDescSummary* d,
+                                            char* out, size_t cap) {
+    static const char kNone[] = "";
+    if (!out || cap == 0) return kNone;
+    const bool isoc = d && d->isocEp != 0;
+    const uint8_t ep = d ? (isoc ? d->isocEp : d->bulkEp) : 0;
+    const char* kind = !d ? "NONE" : isoc ? "ISO" : (d->bulkEp ? "BULK" : "NONE");
+    snprintf(out, cap, "bcd=0x%04x ep=0x%02x %s alts=%u %uB/us probe=%u commit=%u",
+             d ? (unsigned)d->bcdUVC : 0u, (unsigned)ep, kind,
+             d ? (unsigned)d->nAlts : 0u,
+             d ? (unsigned)d->perUs : 0u,
+             d ? (unsigned)d->probeLen : 0u,
+             d ? (unsigned)d->commitLen : 0u);
+    return out;
+}
+
 // Indices of the usable modes, largest area first (ties keep table order).
 // Returns how many were written (<= outCap).
 static inline int cameraUsbOrderModes(const uint16_t (*modes)[2], int n,

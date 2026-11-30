@@ -72,6 +72,16 @@ static void p4UsbSetDiag(const char* tag) {
 }
 const char* cameraP4UsbDiag() { return s_usbDiag; }
 
+// CAM-112/P8: what the descriptor walk found, kept next to `usbDiag` so a web
+// client can see the endpoint kind and the probe/commit wLengths without a
+// serial console. Pure formatting lives in camera_p4_uvc.h.
+static CamUvcDescSummary s_usbDesc = {};
+static char s_usbDump[CAM_UVC_DUMP_CAP] = "";
+static void p4UsbRefreshDump() {
+    cameraUvcDescDump(&s_usbDesc, s_usbDump, sizeof(s_usbDump));
+}
+const char* cameraP4UsbDump() { return s_usbDump; }
+
 // CAM-82: speed + hub context of the camera we probed, so the isoc verdict can
 // tell "device idle" from "full-speed isoc behind a hub" (USB 2.0 cannot split
 // isochronous transfers, so that wiring can never stream).
@@ -438,6 +448,9 @@ static int p4UsbRawIsocProbe(usb_host_client_handle_t ch, usb_device_handle_t dh
     const uint16_t probeLen = cameraUvcProbeLen(bcdUVC);
     const uint16_t wProbe = cameraUvcProbeSelector(bcdUVC);
     const uint16_t wCommit = cameraUvcCommitSelector(bcdUVC);
+    s_usbDesc.probeLen = probeLen;   // CAM-112: expose the real wLengths
+    s_usbDesc.commitLen = 0;
+    p4UsbRefreshDump();
     p4CamLog(String("[CAM-P4/USB] raw isoc: bcdUVC=0x") + String(bcdUVC, HEX) +
              " probeLen=" + String(probeLen) + "B");
     uint8_t buf[CAM_UVC_PROBE_LEN_1_5] = {};
@@ -469,6 +482,13 @@ static int p4UsbRawIsocProbe(usb_host_client_handle_t ch, usb_device_handle_t dh
         // Commit exactly what the device returned, capped at its revision's
         // structure size (a short read must not become a long write).
         const uint16_t commitLen = cameraUvcCommitLen(bcdUVC, got);
+        s_usbDesc.commitLen = commitLen;
+        p4UsbRefreshDump();
+        char dc[CAM_USB_ISOC_DIAG_CAP];
+        CamUvcDescVerdict dv = cameraUvcDescVerdict(&s_usbDesc);
+        if (dv == CAM_UVC_DESC_BAD_PROBE || dv == CAM_UVC_DESC_BAD_COMMIT) {
+            p4UsbSetDiag(cameraUvcDescDiag(&s_usbDesc, dc, sizeof(dc)));
+        }
         esp_err_t pe = p4UsbCtrl(ch, dh, ctrl, 0x21, 0x01, wProbe, iface, buf, commitLen, 2000);
         esp_err_t ce = p4UsbCtrl(ch, dh, ctrl, 0x21, 0x01, wCommit, iface, buf, commitLen, 2000);
         p4CamLog(String("[CAM-P4/USB] raw isoc: probe=") + (pe == ESP_OK ? String("ok") : String(esp_err_to_name(pe))) +
@@ -745,7 +765,7 @@ static void p4UsbDumpConfig(uint8_t addr, P4UsbBestAlt *best) {
         P4UsbAltEntry localAlts[P4_USB_MAX_ALTS];
         int nLocalAlts = 0;
         uint32_t bestBw = 0;
-        uint8_t bestIface = 0, bestAlt = 0, bestEp = 0;
+        uint8_t bestIface = 0, bestAlt = 0, bestEp = 0, bulkEp = 0;
         uint16_t bestPerUs = 0;
         const uint8_t *p = raw + 9;
         const uint8_t *end = raw + total;
@@ -788,6 +808,8 @@ static void p4UsbDumpConfig(uint8_t addr, P4UsbBestAlt *best) {
                 // per microframe" (N = value+1).
                 uint8_t addrEp = p[2];
                 uint8_t attr = p[3];
+                if ((attr & 3) == 2 && (addrEp & 0x80) &&
+                    curClass == 0x0E && curSub == 0x02 && !bulkEp) bulkEp = addrEp;
                 const char *kind = (attr & 3) == 1 ? "ISO" : (attr & 3) == 2 ? "BULK" : "INTR";
                 uint16_t wmps = (uint16_t)(p[4] | ((uint16_t)p[5] << 8));
                 uint16_t packets = (uint16_t)(wmps & 0x7FF);
@@ -830,6 +852,14 @@ static void p4UsbDumpConfig(uint8_t addr, P4UsbBestAlt *best) {
                 best->bw = bestBw; best->addr = addr;
                 best->iface = bestIface; best->alt = bestAlt;
                 best->ep = bestEp; best->perUs = bestPerUs; best->bcd = bcdUVC;
+                // CAM-112: the API dump describes the WINNING device only.
+                s_usbDesc.bcdUVC = bcdUVC;
+                s_usbDesc.isocEp = bestEp;
+                s_usbDesc.bulkEp = bulkEp;
+                s_usbDesc.perUs = bestPerUs;
+                s_usbDesc.probeLen = cameraUvcProbeLen(bcdUVC);
+                s_usbDesc.commitLen = s_usbDesc.probeLen;  // full-read wLength; raw probe updates it
+                p4UsbRefreshDump();
                 // CAM-82: the probe will run against THIS address, so keep its
                 // topology (a hub dumped later must not overwrite it).
                 s_usbFsBehindHub = fsBehindHub;
@@ -839,6 +869,8 @@ static void p4UsbDumpConfig(uint8_t addr, P4UsbBestAlt *best) {
                 // CAM-86: the alt ladder travels with the winning address.
                 best->nAlts = (uint8_t)(nLocalAlts > P4_USB_MAX_ALTS ? P4_USB_MAX_ALTS : nLocalAlts);
                 for (int k = 0; k < (int)best->nAlts; k++) best->alts[k] = localAlts[k];
+                s_usbDesc.nAlts = best->nAlts;  // after the ladder is committed
+                p4UsbRefreshDump();
                 s_usbModeCount = (uint8_t)(nLocalModes > P4_USB_MAX_MODES ? P4_USB_MAX_MODES : nLocalModes);
                 for (int k = 0; k < (int)s_usbModeCount; k++) {
                     s_usbModes[k][0] = localModes[k][0];
@@ -847,6 +879,17 @@ static void p4UsbDumpConfig(uint8_t addr, P4UsbBestAlt *best) {
             }
         } else {
             p4CamLog("[CAM-P4/USB] no isochronous VideoStreaming endpoint found", WARN);
+            if (best && best->bw == 0) {
+                // Only the winning address may define the dump: the sweep also
+                // walks hubs, which have no VideoStreaming interface at all.
+                s_usbDesc = {};
+                s_usbDesc.bcdUVC = bcdUVC;
+                s_usbDesc.bulkEp = bulkEp;
+                s_usbDesc.probeLen = cameraUvcProbeLen(bcdUVC);
+                p4UsbRefreshDump();
+                char dc[CAM_USB_ISOC_DIAG_CAP];
+                p4UsbSetDiag(cameraUvcDescDiag(&s_usbDesc, dc, sizeof(dc)));
+            }
         }
     } else {
         p4CamLog("[CAM-P4/USB] descriptor probe: config descriptor unavailable", WARN);

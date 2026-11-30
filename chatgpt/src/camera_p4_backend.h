@@ -69,6 +69,7 @@ static inline uint8_t cameraP4OtherSource(uint8_t source) {
 //   "nodata:WxH"  every MJPEG format was tried, none delivered a frame
 //   "nonmjpeg"    the device sent non-MJPEG data (pump serves MJPEG only)
 //   "yuy2only"    YUY2 streams but MJPEG never does (needs SW JPEG path)
+//   "bulk-only"   no isochronous VideoStreaming endpoint (CAM-83/112)
 //   "nodata:fs-hub" full-speed camera behind a hub: USB 2.0 cannot split
 //                 isochronous transfers, so it can never stream there (CAM-82)
 //   "isoc:notfound" raw isoc probe: the host refused every URB
@@ -80,7 +81,12 @@ static inline uint8_t cameraP4OtherSource(uint8_t source) {
 //   "isoc:ok"     isochronous data flowing
 //   "nodata"      generic fallback
 //   "ok"          streaming
+// CAM-112/P8: descriptor validation can additionally report "bulk-only"
+// (already above), "probe:<n>" (wLength disagrees with bcdUVC) or "commit:<n>"
+// (blank / larger than the probe structure). The compact dump behind those
+// tokens is served as `usbDump` in the same status object.
 const char* cameraP4UsbDiag();
+const char* cameraP4UsbDump();
 
 // CAM-84: ISP colour pipeline (camera_p4_isp.cpp). Applies CCM + WB + gamma +
 // sharpen + Bayer denoise + explicit demosaic on the ISP video device.

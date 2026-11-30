@@ -110,6 +110,9 @@ String cameraBuildStatusJson() {
     doc["h264Nals"] = p4H264NalCount();
     // CAM-81: why the USB source is not streaming (empty = never tried).
     doc["usbDiag"] = cameraP4UsbDiag();
+    // CAM-112/P8: endpoint kind + probe/commit wLengths from the descriptor
+    // walk. Same status object the page already polls; no visual change.
+    doc["usbDump"] = cameraP4UsbDump();
     // CAM-84: ISP colour pipeline + the sensor format the DRIVER reports
     // (the reference for comparing our hand-built mode descriptors).
     doc["ispDiag"] = cameraP4IspDiag();
