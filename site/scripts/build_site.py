@@ -189,8 +189,12 @@ def write_releases_page(tree, variants, data):
         if key in picked and not (slug in data and picked[key][0] not in data):
             continue
         picked[key] = (slug, meta)
+    released_pages = {meta.get("page", slug) for slug, meta in variants.items() if slug in data}
     for (page, product), (slug, meta) in sorted(picked.items(), key=lambda kv: kv[0][1].lower()):
         info = data.get(slug)
+        # a variant with no release of its own is not listed while its page has one
+        if info is None and page in released_pages:
+            continue
         if info:
             rows.append(
                 f'        <tr><td data-label="Pack"><a href="packs/{page}.html">{product}</a></td>'
