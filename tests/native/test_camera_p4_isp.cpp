@@ -1,6 +1,9 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 #include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 // Compiles the PRODUCTION header (strategy 3: compile prod source).
 // camera_p4_isp.h holds the ISP colour profiles, the wb_mode mapping and the
@@ -71,4 +74,81 @@ TEST_CASE("gamma table satisfies the driver's validation rules") {
     CHECK_FALSE(cameraIspGammaTableValid(bad, 16));
     CHECK_FALSE(cameraIspGammaTableValid(nullptr, 16));
     CHECK_FALSE(cameraIspGammaTableValid(kCamIspGamma, 0));
+}
+
+namespace {
+std::string readSrc(const char* rel) {
+    FILE* f = fopen(rel, "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << rel);
+    std::string out;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+
+int countOf(const std::string& s, const char* needle) {
+    int n = 0;
+    size_t pos = 0;
+    while ((pos = s.find(needle, pos)) != std::string::npos) { n++; pos += strlen(needle); }
+    return n;
+}
+}  // namespace
+
+TEST_CASE("Q4: demosaic is primed before the first MIPI frame") {
+    const std::string isp = readSrc("../../chatgpt/src/camera_p4_isp.cpp");
+    const std::string hdr = readSrc("../../chatgpt/src/camera_p4_backend.h");
+    const std::string be = readSrc("../../chatgpt/src/camera_p4_backend.cpp");
+    const std::string mgr = readSrc("../../chatgpt/src/camera_manager.cpp");
+
+    // Explicit demosaic enable lives in the static tune block, reachable via
+    // a prime entry point that does NOT change the colour profile.
+    CHECK(hdr.find("bool cameraP4IspPrime();") != std::string::npos);
+    CHECK(isp.find("bool cameraP4IspPrime() {\n    return ispTuneOnce();\n}") != std::string::npos);
+    CHECK(isp.find("V4L2_CID_USER_ESP_ISP_DEMOSAIC") != std::string::npos);
+    CHECK(isp.find("dem.enable = true;") != std::string::npos);
+
+    // Order: esp_video init -> static prime -> mode probe / open / prime frame.
+    // A bare ISP enable leaves demosaic off, so priming after the first frame
+    // (the old order) is the regression this guard pins.
+    const size_t videoBegin = be.find("if (!s_video.begin(csiCfg))");
+    const size_t prime = be.find("if (!cameraP4IspPrime())", videoBegin);
+    const size_t probe = be.find("p4ProbeCsiModes();", videoBegin);
+    const size_t open = be.find("p4OpenCapture(w, h)", videoBegin);
+    const size_t firstFrame = be.find("cameraP4Capture(nullptr, nullptr, 3000)", videoBegin);
+    REQUIRE(videoBegin != std::string::npos);
+    REQUIRE(prime != std::string::npos);
+    REQUIRE(probe != std::string::npos);
+    REQUIRE(open != std::string::npos);
+    REQUIRE(firstFrame != std::string::npos);
+    CHECK(videoBegin < prime);
+    CHECK(prime < probe);
+    CHECK(prime < open);
+    CHECK(prime < firstFrame);
+
+    // Colour profile is still applied by the manager after begin; the stale
+    // "demosaic belongs to esp_video init" note must not come back.
+    const size_t mgrBegin = mgr.find("bool begun = cameraP4Begin(w, h, quality, s_config.source);");
+    const size_t mgrApply = mgr.find("cameraP4IspApply(cameraIspProfileForWbMode(s_config.wb_mode));", mgrBegin);
+    REQUIRE(mgrBegin != std::string::npos);
+    REQUIRE(mgrApply != std::string::npos);
+    CHECK(mgrBegin < mgrApply);
+    CHECK(mgr.find("colour demosaic belongs to esp_video's ISP init") == std::string::npos);
+}
+
+TEST_CASE("Q4: MIPI DMA uses two scoped V4L2 buffers (ping-pong)") {
+    const std::string be = readSrc("../../chatgpt/src/camera_p4_backend.cpp");
+
+    // Exactly two V4L2 buffers: startCapture() queues both, each dequeue
+    // returns one scoped ESPVideoBufferClass whose destructor re-queues it.
+    CHECK(countOf(be, "s_cap.begin(ESP_VIDEO_MIPI_CSI_DEVICE_NAME,") == 1);
+    CHECK(be.find("s_cap.begin(ESP_VIDEO_MIPI_CSI_DEVICE_NAME, 2)") != std::string::npos);
+    CHECK(be.find("s_cap.begin(ESP_VIDEO_MIPI_CSI_DEVICE_NAME, 1)") == std::string::npos);
+    CHECK(countOf(be, "ESPVideoBufferClass buf = s_cap.captureBuffer();") >= 3);  // JPEG + raw + gray thumb
+    // Buffer ownership stays in the library: no raw QBUF/REQBUFS ioctl here.
+    CHECK(be.find("VIDIOC_QBUF") == std::string::npos);
+    CHECK(be.find("VIDIOC_REQBUFS") == std::string::npos);
+    CHECK(be.find("startCapture() QBUFs both") != std::string::npos);
+    CHECK(be.find("re-queues it (QBUF) on scope exit") != std::string::npos);
 }

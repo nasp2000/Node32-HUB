@@ -6,7 +6,9 @@
 // (VIDIOC_S_EXT_CTRLS) — no IDF build, no component fork.
 //
 // Order matters: gamma/demosaic/sharpen/denoise shape the image, CCM and WB
-// set its colour. Applying all of them once per profile change is enough.
+// set its colour. The static block is primed immediately after esp_video's ISP
+// init (Q4 — demosaic is not enabled by a bare ISP enable); the colour profile
+// is applied once per change after the session is up.
 
 #include "feature_flags.h"
 
@@ -115,6 +117,16 @@ static bool ispTuneOnce() {
     return ok;
 }
 
+// Q4: esp_video enables the ISP block inside s_video.begin(), but demosaic is
+// NOT on by default on this silicon. Prime gamma + explicit demosaic + sharpen
+// + Bayer denoise BEFORE the first dequeue, so the prime JPEG and every later
+// frame carry real colour. The colour profile (CCM/WB) is applied separately
+// by the manager once the session is up. Idempotent across restarts: reset on
+// stop clears s_ispTuned and the next begin primes again.
+bool cameraP4IspPrime() {
+    return ispTuneOnce();
+}
+
 // Apply one profile index (0..CAM_ISP_PROFILE_COUNT-1) or -1 for "colour off".
 bool cameraP4IspApply(int profileIdx) {
     if (!ispTuneOnce()) return false;    // ISP missing or gamma refused
@@ -172,6 +184,7 @@ const char* cameraP4IspDiag() { return s_ispDiag; }
 #else   // P4 core without the esp_video ISP device (non-camera P4 packs)
 
 bool cameraP4IspApply(int) { return false; }
+bool cameraP4IspPrime() { return false; }
 void cameraP4IspReset() {}
 void cameraP4IspEnd() {}
 bool cameraP4IspAvailable() { return false; }

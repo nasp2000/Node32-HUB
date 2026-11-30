@@ -94,6 +94,7 @@ const char* cameraP4UsbDump();
 // Returns false when the ISP device is absent (USB source, or a core without
 // the ISP video device) — callers treat that as "no colour tuning".
 bool cameraP4IspApply(int profileIdx);
+bool cameraP4IspPrime();       // static tune (incl. explicit demosaic) right after esp_video init, before the first frame
 void cameraP4IspReset();       // controls may be dropped by a pipeline restart
 void cameraP4IspEnd();         // close the ISP fd (camera stop)
 bool cameraP4IspAvailable();

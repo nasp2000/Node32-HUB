@@ -1923,11 +1923,13 @@ static bool p4OpenCaptureAt(uint16_t w, uint16_t h) {
         s_capOpen = false;
     }
     if (!p4TrySizeAck(w, h)) return false;
-    // Ping-pong by construction (the double-buffer every bring-up ends up
-    // needing): TWO V4L2 buffers, and a dequeued buffer cannot be refilled
-    // until the consumer releases it, so the ISP can never overwrite the frame
-    // being encoded. A third buffer would cost another full UYVY frame in
-    // PSRAM (4.1 MB at 1080p) for no tearing benefit — the pool alternates.
+    // Ping-pong by construction (Q4 verified against ESP_Video.cpp):
+    // requestBuffer(2) does REQBUFS+mmap of TWO V4L2 buffers, startCapture() QBUFs both,
+    // captureBuffer() DQBUFs one, and the scoped
+    // ESPVideoBufferClass re-queues it (QBUF) on scope exit. The ISP/DMA can
+    // therefore never refill a frame the JPEG encoder still holds. A third
+    // buffer would cost another full UYVY frame in PSRAM (4.1 MB at 1080p)
+    // for no tearing benefit — the pool alternates.
     if (!s_cap.begin(ESP_VIDEO_MIPI_CSI_DEVICE_NAME, 2)) {
         p4CamLog("[CAM-P4/CSI] capture device open failed", ERROR);
         return false;
@@ -2209,6 +2211,14 @@ bool cameraP4Begin(uint16_t w, uint16_t h, uint8_t quality, uint8_t source) {
     if (!s_video.begin(csiCfg)) {
         p4CamLog("[CAM-P4/CSI] ESPVideo begin failed", ERROR);
         return false;
+    }
+    // Q4: s_video.begin() has enabled the ISP; demosaic is still OFF until we
+    // set V4L2_CID_USER_ESP_ISP_DEMOSAIC explicitly. Prime the static controls
+    // (gamma + demosaic + sharpen + Bayer denoise) BEFORE mode probing and the
+    // prime capture, otherwise the first JPEG is flat/striped. The colour
+    // profile (CCM/WB) is applied by cameraBeginP4 right after begin().
+    if (!cameraP4IspPrime()) {
+        p4CamLog("[CAM-P4/ISP] static tune failed before first frame", WARN);
     }
 
     s_w = w; s_h = h;

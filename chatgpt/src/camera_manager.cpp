@@ -474,11 +474,12 @@ static bool applyConfigToSensor(const CameraConfig& cfg, framesize_t* appliedFra
 }
 
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
-// NOTE on the ISP: colour demosaic belongs to esp_video's ISP init, which this
-// Arduino wrapper does not expose (no esp_isp_* handle reaches us). It is
-// running — MJPEG frames carry real detail (17 KB at 800x640 q35, 128 KB at
-// 1280x960), which flat/striped data would not. If stripes ever appear, the
-// fix is in the video component's ISP config, not here.
+// NOTE on the ISP (Q4): a bare esp_video ISP enable does NOT turn demosaic on.
+// The backend now primes gamma + explicit demosaic + sharpen + Bayer denoise
+// right after s_video.begin(), before the prime frame; this wrapper applies
+// the colour profile (CCM/WB) after cameraP4Begin() and on every wb/resolution
+// change. Flat/striped MJPEG means the prime step failed — check `ispDiag` and
+// the [CAM-P4/ISP] log, not the sensor timing.
 // P4 init: ESPVideo MIPI-CSI pipeline (OV5647) + shared pump plumbing.
 // Mirrors the S3 post-init tail (mutex/sema, motion begin, auto-mode arm)
 // without any esp_camera calls.
