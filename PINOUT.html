@@ -83,7 +83,7 @@
         <div id="pck-n16r8-rambox" class="pck-content">
             <h2>&#128038; PACK_RAMBOX: Pigeon racing (Unikon terminal)</h2>
             <p>Enables: RS232 (+ charts), UNIKON, SMTP, GOOGLE_EMAIL, OTA, LCD_SCREEN, SDCARD, MDNS, NTP. Disables: ETHERNET, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, all sensors, TELNET.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>. The <code>/rs232</code> &rarr; <strong>Modules</strong> tab lists only the RAMBOX module in this pack (activate/hide/deactivate-all); the Unikon/Bricon switch stays on <code>/rambox</code>.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">16/17</td><td>RS232 TX/RX (UART2)</td><td>Talks to the RAMBOX/Unikon clock through MAX3232 or SZFYD</td></tr>
                 <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>Display SSD1306</td></tr>
@@ -101,8 +101,9 @@
 
         <!-- PACK_RS232 -->
         <div id="pck-n16r8-rs232" class="pck-content">
-            <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, email, FTP)</h2>
-            <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, STRUCTURES_PAGE, UDA1334A, ASYNC_WEBSOCKET.</p>
+            <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, Amada, IPG, email, FTP)</h2>
+            <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, STRUCTURES_PAGE (Amada ISQ20), IPG_LASER, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, UDA1334A, ASYNC_WEBSOCKET.</p>
+            <p>The three instruments (TDK-Lambda, Amada, IPG Laser) share <strong>UART2</strong>: the <code>/rs232</code> &rarr; <strong>Modules</strong> tab keeps at most one active, applies that device's default link on activation (TDK 9600&nbsp;8N1/1.5&nbsp;s, Amada 9600&nbsp;8N1, IPG 57600&nbsp;8N1) and marks the other two inactive. <strong>Deactivate all</strong> frees the port for other RS232 links; the Configuration tab can always override the active profile.</p>
             <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-rs232.local</code>. PSRAM is a storage layer, not a pack: this build keeps its configuration and logs in LittleFS on flash.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>through MAX3232 (R1OUT / T1IN) or an SZFYD module</td></tr>

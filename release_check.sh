@@ -112,6 +112,17 @@ fi
 step "5/9 Compliance third-party"
 if "$PY" chatgpt/scripts/validate_third_party.py --strict; then ok "third-party"; else bad "third-party"; fi
 if "$PY" chatgpt/scripts/validate_pages.py --strict; then ok "pages layout"; else bad "pages layout"; fi
+if [ -x "$HOME/.config/opencode/skills/impeccable/scripts/impeccable" ]; then
+  if [ "$STRICT" = "1" ]; then
+    if "$PY" tests/web/impeccable_audit.py --strict >/tmp/release_impeccable.log 2>&1; then ok "impeccable audit"; else bad "impeccable audit (ver /tmp/release_impeccable.log)"; fi
+  else
+    "$PY" tests/web/impeccable_audit.py >/tmp/release_impeccable.log 2>&1 || true
+    n=$(grep -oE 'open:' /tmp/release_impeccable.log | wc -l || true)
+    skip "impeccable audit ($n artifact(s) com achados; --strict bloqueia — ver PAGES/IMPECCABLE_AUDIT.md)"
+  fi
+else
+  skip "impeccable audit (skill não instalada)"
+fi
 
 # 6. build de smoke
 step "6/9 Build de smoke"

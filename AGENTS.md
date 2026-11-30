@@ -126,6 +126,10 @@ at, not when the code compiles.
    `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable detect --json <page>.html`.
    Fix what it reports **in the same change**; if a finding is a deliberate exception, say so
    in the page doc's review table (`PAGES/<page>.md` §12).
+   **Whole-firmware answer:** `python3 tests/web/impeccable_audit.py` rebuilds every harness,
+   runs the detector over all of them and writes `PAGES/IMPECCABLE_AUDIT.md` (per-page pass /
+   open / deliberate, plus the pages with no offline artifact). `--strict` exits 1 on an open
+   finding; `release_check.sh` runs it (blocking only with `--strict`).
 3. **Floors** — body text ≥ 12 px (functional UI text ≥ 11 px, never 7–10 px labels); contrast
    ≥ 4.5:1 for body text and ≥ 3:1 for large text/UI; on a saturated surface tint the text
    toward the surface hue (e.g. `#dbeafe` on navy) instead of neutral gray; one accent colour.
