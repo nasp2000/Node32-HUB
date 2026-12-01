@@ -198,7 +198,7 @@ state (log ring, capture window, last command) is RAM-only and lost on reboot
 
 ### T48 impeccable (2026-11-30)
 
-T48-6: the recommendation box text `#0ea5e9` on `#1e3a8a` (3.7:1) -> `#7dd3fc`; catalogue `<th>` text `#60a5fa` on core's blue header (2.2:1) -> `#eaf2ff`. T48-8: section titles are `<h2 class='section-title'>` (outline h1->h2, same 15 px).
+T48-6: the recommendation box text `#0ea5e9` on `#1e3a8a` (3.7:1) -> `#7dd3fc`; catalogue `<th>` text `#60a5fa` on core's blue header (2.2:1) -> `#eaf2ff`. T48-8: section titles are `<h2 class='section-title'>` (outline h1->h2, same 15 px). Verified 2026-12-01 in the shipped asset: the four section titles are `<h2 class='section-title'>` and the detector reports 0 `skipped-heading` findings.
 
 ### T48-6 verified (2026-12-01)
 

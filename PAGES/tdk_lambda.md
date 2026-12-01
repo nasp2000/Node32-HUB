@@ -488,7 +488,7 @@ python3 tests/packs/rs232/tdk_csv_report.py --selftest    # v1/v2/sensor + energ
 
 ### T48 impeccable (2026-11-30)
 
-T48-8: the eight sections are `<h2 class='section-title'>` and the `tdk-sub`/`tdk-subtitle` headings are `<h3>` (outline h1->h2->h3; sizes pinned at 14 px).
+T48-8: the eight sections are `<h2 class='section-title'>` and the `tdk-sub`/`tdk-subtitle` headings are `<h3>` (outline h1->h2->h3; sizes pinned at 14 px). Verified 2026-12-01 in the shipped asset: the section titles are `<h2 class='section-title'>` and the detector reports 0 `skipped-heading` findings.
 
 ## 10. i18n
 
