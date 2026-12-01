@@ -212,6 +212,27 @@ All twelve `<th>` of the three config tables (RTU devices, help, TCP editor) now
 **1 → 0**. The remaining declared residues on the other pages of this order item are
 copy (`em-dash-overuse` on `/recipients`) and the TDK chart stripes.
 
+### T48-14 — the small controls stay small (core.css pill collision)
+
+`core.css` styles **every** `<button>` as a full-width pill with `!important`
+(`width:100%`, `max-width:420px`, `padding`, `min-height`, `border-radius:9999px`), so the
+row ✕ and the "Add Device" / "Add Register" buttons rendered at **420 × 48** and the device
+cards read as a column of red bars. A page-scoped rule fixes it without touching the shared
+sheet:
+
+```css
+.mb-compact { width:auto!important; max-width:none!important; margin:0!important;
+              padding:5px 12px!important; border-radius:6px!important;
+              min-height:30px!important; display:inline-block!important; }
+.mb-compact.mb-x { padding:3px 10px!important; }
+```
+
+Applied to both editors (RTU and TCP). Measured on the harness: row ✕ **420 × 48 → 32 × 30**,
+register ✕ **32 × 30**, Add Register **420 × 48 → 135 × 30**, Add Device **420 × 48 →
+125 × 30**; the page is **2 656 → 2 368 px** tall. The primary actions (Save RTU, Start Scan)
+stay wide on purpose. The detector has no rule for button width, so it reads 0 before and
+after — the proof is the measurement and the image.
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.

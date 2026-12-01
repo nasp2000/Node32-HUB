@@ -7,6 +7,19 @@
 const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 <main class='page'>
  <div class='wrap'>
+<style>
+/* core.css turns every <button> into a full-width pill (width:100%,
+   max-width:420px, padding 12/32, min-height 48, radius 9999 — all
+   !important). This page is a dense editor: its small controls stay small.
+   Scoped to .mb-compact so nothing else on the page changes (T48-14). */
+.mb-compact {
+  width: auto !important; max-width: none !important; margin: 0 !important;
+  padding: 5px 12px !important; border-radius: 6px !important;
+  min-height: 30px !important; height: auto !important;
+  display: inline-block !important; line-height: 1.2;
+}
+.mb-compact.mb-x { padding: 3px 10px !important; }
+</style>
     <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
     <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none'>&#128200; Live</a> <span style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none'>&#127760; TCP</a></div>
     <h1>&#9881;&#65039; Modbus RTU</h1>
@@ -58,7 +71,7 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
   <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
    <div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px'>
     <h2 style='margin:0;color:#60a5fa' data-sec='rtuDevices'>📊 Devices <span id='mb_dev_count' style='font-size:13px;color:#94a3b8'>(0/4)</span></h2>
-     <button type='button' id='mb_add_dev' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Add new RTU device' data-i18n-title='modbusTipSaveRtu'>➕ Add Device</button>
+     <button type='button' id='mb_add_dev' class='mb-compact' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Add new RTU device' data-i18n-title='modbusTipSaveRtu'>➕ Add Device</button>
    </div>
    <div id='mb_devices'><div style='color:#94a3b8;font-size:13px;padding:10px 0'>Nenhum dispositivo configurado.</div></div>
   </div>
@@ -132,7 +145,7 @@ function _renderReg(di,ri,r){
   return '<div id="reg_'+di+'_'+ri+'" style="border:1px solid #1e3a8a;border-radius:4px;padding:10px;margin-bottom:8px;background:#0a1929">'
    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
    +'<strong style="color:#93c5fd;font-size:13px">Registo '+(ri+1)+'</strong>'
-   +'<button type="button" onclick="mbRemReg('+di+','+ri+')" style="background:#7f1d1d;color:white;border:none;border-radius:3px;padding:2px 8px;cursor:pointer;font-size:12px">✕</button>'
+   +'<button type="button" class="mb-compact mb-x" onclick="mbRemReg('+di+','+ri+')" style="background:#7f1d1d;color:white;border:none;border-radius:3px;padding:2px 8px;cursor:pointer;font-size:12px">✕</button>'
    +'</div>'
    +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">'
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Address<input type="number" id="r_'+di+'_'+ri+'_addr" value="'+(r.addr||0)+'" min="0" max="65535" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Register start address" data-i18n-title="modbusTipRegAddr"></label>'
@@ -153,7 +166,7 @@ function _renderDev(di,d){
  return '<div id="dev_'+di+'" style="border:1px solid #2563eb;border-radius:6px;padding:14px;margin-bottom:14px;background:#0c1e35">'
   +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
   +'<h3 style="margin:0;color:#60a5fa;font-size:15px">'+_esc(d.name||('Device '+(di+1)))+'</h3>'
-  +'<button type="button" onclick="mbRemDev('+di+')" style="background:#7f1d1d;color:white;border:none;border-radius:3px;padding:3px 10px;cursor:pointer;font-size:13px">✕</button>'
+  +'<button type="button" class="mb-compact mb-x" onclick="mbRemDev('+di+')" style="background:#7f1d1d;color:white;border:none;border-radius:3px;padding:3px 10px;cursor:pointer;font-size:13px">✕</button>'
   +'</div>'
   +'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">'
    +'<label style="display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:12px" title="Enable/disable this device without removing it" data-i18n-title="modbusTipSlaveId">'
@@ -182,7 +195,7 @@ function _renderDev(di,d){
    +'</label>'
   +'</div>'
   +'<div id="regs_'+di+'">'+regsHtml+'</div>'
-   +'<button type="button" onclick="mbAddReg('+di+')" style="padding:5px 14px;background:#1e3a8a;color:white;border:none;border-radius:3px;cursor:pointer;font-size:12px" title="Add new register" data-i18n-title="modbusTipWrite">➕ Add Register</button>'
+   +'<button type="button" class="mb-compact" onclick="mbAddReg('+di+')" style="padding:5px 14px;background:#1e3a8a;color:white;border:none;border-radius:3px;cursor:pointer;font-size:12px" title="Add new register" data-i18n-title="modbusTipWrite">➕ Add Register</button>'
   +'</div>';
 }
 
@@ -397,6 +410,19 @@ else initModbusRtuPage();
 const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 <main class='page'>
  <div class='wrap'>
+<style>
+/* core.css turns every <button> into a full-width pill (width:100%,
+   max-width:420px, padding 12/32, min-height 48, radius 9999 — all
+   !important). This page is a dense editor: its small controls stay small.
+   Scoped to .mb-compact so nothing else on the page changes (T48-14). */
+.mb-compact {
+  width: auto !important; max-width: none !important; margin: 0 !important;
+  padding: 5px 12px !important; border-radius: 6px !important;
+  min-height: 30px !important; height: auto !important;
+  display: inline-block !important; line-height: 1.2;
+}
+.mb-compact.mb-x { padding: 3px 10px !important; }
+</style>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
    <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none'>&#128200; Live</a> <span style='color:#475569'>|</span> <a href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a></div>
    <h1>&#127760; Modbus TCP</h1>
@@ -448,7 +474,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
    <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpDevices'>&#128225; TCP Devices</h2>
    <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0' data-i18n='mbMax4Note'>Maximum 4 devices in total (RTU + TCP).</p>
    <div id='mb_devs_wrap'></div>
-     <button type='button' id='mb_add_dev' style='margin-top:12px;padding:8px 18px;background:#0891b2;color:white;border:none;border-radius:6px;cursor:pointer;font-size:13px' title='Add new TCP device' data-i18n-title='modbusTipSaveTcp'>&#43; Add TCP Device</button>
+     <button type='button' id='mb_add_dev' class='mb-compact' style='margin-top:12px;padding:8px 18px;background:#0891b2;color:white;border:none;border-radius:6px;cursor:pointer;font-size:13px' title='Add new TCP device' data-i18n-title='modbusTipSaveTcp'>&#43; Add TCP Device</button>
   </div>
 
   <!-- Scan TCP Section -->
@@ -554,7 +580,7 @@ function _renderTcpDev(d,di){
      +'<td style="padding:3px 4px"><input type="number" id="d_'+di+'_r'+ri+'_offset" value="'+(r.offset||0)+'" step="0.01" style="width:60px;padding:4px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:3px" title="Value offset" data-i18n-title="modbusTipRegAddr"></td>'
      +'<td style="padding:3px 4px;text-align:center"><input type="checkbox" id="d_'+di+'_r'+ri+'_log"'+(r.log?' checked':'')+' style="width:14px;height:14px;accent-color:#0891b2" title="Log to SD card" data-i18n-title="modbusTipResetStats"></td>'
      +'<td style="padding:3px 4px;text-align:center"><input type="checkbox" id="d_'+di+'_r'+ri+'_pretty"'+(r.pretty?' checked':'')+' style="width:14px;height:14px;accent-color:#0891b2" title="Show formatted value" data-i18n-title="modbusTipResetStats"></td>'
-     +'<td style="padding:3px 4px"><button type="button" onclick="mbRemReg('+di+','+ri+')" style="padding:3px 8px;background:#7f1d1d;color:white;border:none;border-radius:3px;cursor:pointer;font-size:11px" title="Remove register">X</button></td>'
+     +'<td style="padding:3px 4px"><button type="button" class="mb-compact mb-x" onclick="mbRemReg('+di+','+ri+')" style="padding:3px 8px;background:#7f1d1d;color:white;border:none;border-radius:3px;cursor:pointer;font-size:11px" title="Remove register">X</button></td>'
     +'</tr>';
  }).join('');
  return '<div style="border:1px solid #0891b2;border-radius:6px;padding:14px;margin-bottom:12px;background:#1e293b">'
@@ -589,7 +615,7 @@ function _renderTcpDev(d,di){
     +'<input type="number" id="d_'+di+'_tout" value="'+(d.timeoutMs||500)+'" min="100" max="10000" style="width:90px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
     +'</label>'
   +'</div>'
-   +'<button type="button" onclick="mbRemDev('+di+')" style="padding:5px 12px;background:#7f1d1d;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px" title="Remove device">Remove</button>'
+   +'<button type="button" class="mb-compact" onclick="mbRemDev('+di+')" style="padding:5px 12px;background:#7f1d1d;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px" title="Remove device">Remove</button>'
   +'</div>'
   +(regsHtml?'<div class="table-wrapper"><table style="width:100%;border-collapse:collapse;margin-bottom:8px"><thead><tr>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Addr</th>'
@@ -605,7 +631,7 @@ function _renderTcpDev(d,di){
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Pretty</th>'
    +'<th></th>'
    +'</tr></thead><tbody>'+regsHtml+'</tbody></table></div>':'')
-    +'<button type="button" onclick="mbAddReg('+di+')" style="padding:5px 12px;background:#065f46;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px" title="Add new register" data-i18n-title="modbusTipWrite">+ Registo</button>'
+    +'<button type="button" class="mb-compact" onclick="mbAddReg('+di+')" style="padding:5px 12px;background:#065f46;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px" title="Add new register" data-i18n-title="modbusTipWrite">+ Registo</button>'
   +'</div>';
 }
 
