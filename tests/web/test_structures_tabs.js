@@ -40,7 +40,7 @@ test('Quick Navigation is gone and the Save stays inside Configuration', functio
   ok(config.indexOf("form='structures-form'") >= 0, 'Save button lives inside sec-config');
 });
 
-test('tab engine creates four i18n buttons and shows only Overview', function () {
+test('tab engine creates two i18n buttons and shows Overview + Configuration', function () {
   const dom = new JSDOM('<!doctype html><html><body><div class="wrap">' +
     "<div id='sec-overview'>overview</div>" +
     "<div id='sec-config'>config</div>" +
@@ -50,15 +50,16 @@ test('tab engine creates four i18n buttons and shows only Overview', function ()
   dom.window.eval(script);
   const d = dom.window.document;
   const btns = d.querySelectorAll('.aw-tab-btn');
-  is(btns.length, 4, 'four tabs');
-  is(btns[1].getAttribute('data-i18n'), 'tabStructConfig', 'i18n key on Configuration');
+  is(btns.length, 2, 'two tabs');
+  is(btns[0].getAttribute('data-i18n'), 'tabStructOverviewConfig', 'first tab key');
+  is(btns[1].getAttribute('data-i18n'), 'tabStructDiagnosticsErrors', 'second tab key');
   is(d.getElementById('sec-overview').style.display, '', 'Overview visible');
-  is(d.getElementById('sec-config').style.display, 'none', 'Configuration hidden');
+  is(d.getElementById('sec-config').style.display, '', 'Configuration visible with it');
   is(d.getElementById('sec-diagnostic').style.display, 'none', 'Diagnostics hidden');
   is(d.getElementById('sec-errors').style.display, 'none', 'Errors hidden');
 });
 
-test('clicking a tab swaps exactly one visible section', function () {
+test('clicking the second tab shows Diagnostics + Errors and hides the first pair', function () {
   const dom = new JSDOM('<!doctype html><html><body><div class="wrap">' +
     "<div id='sec-overview'>overview</div>" +
     "<div id='sec-config'>config</div>" +
@@ -69,11 +70,13 @@ test('clicking a tab swaps exactly one visible section', function () {
   const d = dom.window.document;
   const btns = d.querySelectorAll('.aw-tab-btn');
   btns[1].click();
-  is(d.getElementById('sec-config').style.display, '', 'Configuration visible');
   is(d.getElementById('sec-overview').style.display, 'none', 'Overview hidden');
-  btns[3].click();
+  is(d.getElementById('sec-config').style.display, 'none', 'Configuration hidden');
+  is(d.getElementById('sec-diagnostic').style.display, '', 'Diagnostics visible');
   is(d.getElementById('sec-errors').style.display, '', 'Errors visible');
-  is(d.getElementById('sec-config').style.display, 'none', 'Configuration hidden again');
+  btns[0].click();
+  is(d.getElementById('sec-overview').style.display, '', 'Overview back');
+  is(d.getElementById('sec-config').style.display, '', 'Configuration back');
 });
 
 test('blocked /structures is never cached or answered with 304', function () {

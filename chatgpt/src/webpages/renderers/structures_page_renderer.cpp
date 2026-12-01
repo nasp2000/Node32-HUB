@@ -53,10 +53,10 @@ static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
         if (!secOverview || !secConfig || !secDiagnostic || !secErrors) return;
 
         var groups = [
-            { key:'tabStructOverview', label:t('tabStructOverview', 'Overview'), nodes:[secOverview] },
-            { key:'tabStructConfig', label:t('tabStructConfig', 'Configuration'), nodes:[secConfig] },
-            { key:'tabStructDiagnostic', label:t('tabStructDiagnostic', 'Diagnostics'), nodes:[secDiagnostic] },
-            { key:'tabStructErrors', label:t('tabStructErrors', 'Errors'), nodes:[secErrors] }
+            { key:'tabStructOverviewConfig', label:t('tabStructOverviewConfig', 'Overview & Configuration'),
+              nodes:[secOverview, secConfig] },
+            { key:'tabStructDiagnosticsErrors', label:t('tabStructDiagnosticsErrors', 'Diagnostics & Errors'),
+              nodes:[secDiagnostic, secErrors] }
         ];
 
         var bar = document.createElement('div');

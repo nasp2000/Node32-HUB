@@ -758,6 +758,8 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "ukToastZPScheduled": "🐦 Sync manual ZP agendado. A atualizar em 3s...",
   "ukToastWPollScheduled": "W-poll (chegadas) agendado.",
   "ukToastCountResetApi": "Contagem reiniciada.",
+  "tabStructOverviewConfig": "Visão geral e configuração",
+  "tabStructDiagnosticsErrors": "Diagnósticos e erros",
   "tabStructOverview": "Visão geral",
   "tabStructConfig": "Configuração",
   "tabStructDiagnostic": "Diagnóstico",

@@ -134,7 +134,7 @@ STRUCTURES_SEED = r"""
       saved_configs: {
         rs232_enabled: true,
         rs232_baudrate_list: [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200],
-        rs232_baudrate_index: 4,
+        rs232_baudrate_index: 3,
         rs232_data_bits: 8,
         rs232_parity: 'none',
         rs232_stop_bits: 1

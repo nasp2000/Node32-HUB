@@ -89,6 +89,9 @@ const char* rs232ModuleLabel(Rs232ModuleId id) {
     }
 }
 
+// Defaults on activation. Documentation: TDK Genesys 9600 8N1; Amada ISQ20
+// manual §4.2.5 lists 2400/9600/38400/115200 (no 57600), default 9600; IPG
+// Laser 57600 8N1. 38400/115200 remain selectable in Configuration.
 const char* rs232ModuleProfile(Rs232ModuleId id) {
     switch (id) {
         case RS232_MOD_TDK:        return "9600 8N1 · 1.5 s";
