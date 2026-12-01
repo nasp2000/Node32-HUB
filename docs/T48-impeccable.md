@@ -82,16 +82,19 @@ Concentrado em **duas** páginas densas, e é trabalho de layout, não de uma li
 - `side-tab` (13): o padrão da casa para avisos é `background + border-left:4px + radius`
   (callout). O detector chama-lhe "side tab"; é deliberado — se mudar, muda em todas as
   páginas de uma vez (um só token).
-- `dark-glow` (11, todas em `radio_ui`): o mundo visual do leitor é néon (ciano/magenta).
-  Substituir é um redesign dessa página, não um polimento.
+- `dark-glow` (11, todas em `radio_ui`): **resolvido 2026-12-01** — o leitor mantém o acento
+  ciano/magenta em gradientes e bordas, mas os halos passaram a sombras neutras; o ponto do
+  cabeçalho é estático (pulsa só em buffering) e as ranhuras do vinil usam paragens discretas.
 - `ai-color-palette` (2: `ina226`, `google_script`): roxo/violeta como acento — trocar por
   um acento da paleta (azul/teal) quando essas páginas forem revistas.
 - `skipped-heading` (7): `<h1>` seguido de `<h3>` (`.section-title`). A casa usa h3 nas
   secções; corrigir o outline exige `<h2 class='section-title'>` + `font-size!important`
   (o `core.css` força h2 a 17 px).
-- `repeating-stripes-gradient` (2): as riscas do gráfico vazio — decorativas.
+- `repeating-stripes-gradient` (2): **resolvido 2026-12-01** — a rampa do programa TDK passou a um
+  gradiente vertical de três paragens; o outro caso já tinha sido corrigido.
 - `monotonous-spacing` (mobile, 2): o ritmo de 6/8 px é o modelo do `/m`.
-- `em-dash-overuse` (2): copy de `proximity_dashboard` e `recipients`.
+- `em-dash-overuse` (2): copy de `proximity_dashboard` e `recipients`; **`recipients` resolvido
+  2026-12-01** (separadores passaram a `–`/`;` no fallback e nas traduções EN/PT).
 - `cramped-padding` (5), `nested-cards` (1), `pulsing-dot` (1), `tiny-text` (1): polimento
   fino, página a página.
 

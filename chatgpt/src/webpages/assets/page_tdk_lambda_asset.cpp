@@ -132,7 +132,7 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   .tdk-prog-timeline{display:flex;gap:3px;margin-top:10px;min-height:34px}
   .tdk-prog-timeline .blk{position:relative;min-width:24px;padding:4px 6px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-size:10px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tdk-prog-timeline .blk.cur{border-color:#38bdf8;background:#1e3a8a;color:#e0e7ff}
-  .tdk-prog-timeline .blk.ramp{background:repeating-linear-gradient(45deg,#0f172a,#0f172a 6px,#12233a 6px,#12233a 12px)}
+  .tdk-prog-timeline .blk.ramp{background:linear-gradient(180deg,#16304d 0%,#12233a 55%,#0f172a 100%);border-top:1px solid rgba(148,163,184,.22)}
   .tdk-sub{margin:16px 0 6px;font-size:14px!important;color:#93c5fd}
   .tdk-prog-limits{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
   .tdk-prog-limits label{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1}

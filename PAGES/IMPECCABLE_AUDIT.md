@@ -4,19 +4,19 @@
 > re-run the script. Per-page findings and deliberate exceptions stay in
 > `PAGES/<page>.md` §11 (Review findings).
 
-- Date: 2026-11-30 21:19
+- Date: 2026-12-01 23:25
 - Detector: `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable`
 - Artifacts audited: **28**
-- Findings: **20** in **8** artifact(s)
+- Findings: **3** in **3** artifact(s)
 
 ## Harness build
 
 | Builder | Exit | Last line |
 |---|---|---|
-| `build_desktop_shots.py` | 0 | built shots/desktop_recipients.html / 52515 bytes |
+| `build_desktop_shots.py` | 0 | built shots/desktop_recipients.html / 52511 bytes |
 | `build_m_served.py` | 0 | Built: m_served_gcode.html (127521 B) core.css=out |
 | `build_m_cam.py` | 0 | Built: camera_mobile.html (98390 B) from 6 asset parts |
-| `build_m_rambox.py` | 0 | Built: rambox_mobile.html (69980 B) from 6 asset parts |
+| `build_m_rambox.py` | 0 | Built: rambox_mobile.html (70694 B) from 6 asset parts |
 
 ## Per-artifact result
 
@@ -29,21 +29,21 @@
 | `desktop_ecra.html` | 0 | — | **pass** |
 | `desktop_falas.html` | 0 | — | **pass** |
 | `desktop_google_script.html` | 0 | — | **pass** |
-| `desktop_grbl_controller.html` | 2 | cramped-padding, nested-cards | **open** |
+| `desktop_grbl_controller.html` | 0 | — | **pass** |
 | `desktop_hx711.html` | 0 | — | **pass** |
 | `desktop_ina226.html` | 0 | — | **pass** |
 | `desktop_ipg_laser.html` | 0 | — | **pass** |
 | `desktop_lpt_db25.html` | 0 | — | **pass** |
 | `desktop_max31865.html` | 0 | — | **pass** |
 | `desktop_modbus_live.html` | 0 | — | **pass** |
-| `desktop_modbus_rtu.html` | 1 | low-contrast | **open** |
+| `desktop_modbus_rtu.html` | 0 | — | **pass** |
 | `desktop_networks.html` | 0 | — | **pass** |
-| `desktop_radio_ui.html` | 12 | dark-glow, pulsing-dot, repeating-stripes-gradient | **pass (deliberate)** |
+| `desktop_radio_ui.html` | 0 | — | **pass** |
 | `desktop_rambox.html` | 0 | — | **pass** |
-| `desktop_recipients.html` | 1 | em-dash-overuse | **open** |
+| `desktop_recipients.html` | 0 | — | **pass** |
 | `desktop_sound.html` | 0 | — | **pass** |
 | `desktop_structures.html` | 0 | — | **pass** |
-| `desktop_tdk_lambda.html` | 1 | repeating-stripes-gradient | **open** |
+| `desktop_tdk_lambda.html` | 0 | — | **pass** |
 | `desktop_uda1334a.html` | 0 | — | **pass** |
 | `desktop_usb_server.html` | 0 | — | **pass** |
 | `m_cam.html` | 1 | monotonous-spacing | **open** |
@@ -56,23 +56,6 @@
 | Artifact | Antipattern | Severity | Snippet | Disposition |
 |---|---|---|---|---|
 | `desktop_dualfile.html` | `cramped-padding` | warning | <div>: children flush against border-top+bg on all sides (no inset) | fix |
-| `desktop_grbl_controller.html` | `cramped-padding` | warning | <div> "page": children flush against bg on all sides (no inset) | fix |
-| `desktop_grbl_controller.html` | `nested-cards` | warning | Card inside card (div) | fix |
-| `desktop_modbus_rtu.html` | `low-contrast` | warning | 2.2:1 (need 4.5:1) — text #60a5fa on #1e66c7 (and 1 more) | fix |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#00d9ff) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#00d9ff) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset text-shadow glow (#00d9ff) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#ff1680) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#ff1680) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#ff1680) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#ff1680) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#ff1680) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#ff1680) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `pulsing-dot` | warning | .pg-hdr::before — 9x9px dot with infinite "pulse" animation | Live ON-AIR indicator; the pulse is state, not decoration. |
-| `desktop_radio_ui.html` | `dark-glow` | warning | Zero-offset box-shadow glow (#00d9ff) | Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11). |
-| `desktop_radio_ui.html` | `repeating-stripes-gradient` | advisory | repeating-gradient decorative stripes | Player texture, kept as the page's material. |
-| `desktop_recipients.html` | `em-dash-overuse` | advisory | 22 em-dashes in body text | fix |
-| `desktop_tdk_lambda.html` | `repeating-stripes-gradient` | advisory | repeating-gradient decorative stripes | fix |
 | `m_cam.html` | `monotonous-spacing` | warning | ~8px used 20/31 times (65%) | fix |
 | `m_rambox.html` | `monotonous-spacing` | warning | ~8px used 17/25 times (68%) | fix |
 

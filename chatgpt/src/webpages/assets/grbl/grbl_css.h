@@ -1,6 +1,6 @@
 R"GRBL(
     <style>
-      .page.grbl-controller{min-height:100vh;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu','Cantarell','Helvetica Neue',sans-serif;background:var(--g-bg);color:var(--g-text);transition:background .3s,color .3s;overflow-x:hidden;max-width:none!important;width:100%!important;margin:0!important;border:none!important;border-radius:0!important;box-shadow:none!important}
+      .page.grbl-controller{min-height:100vh;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu','Cantarell','Helvetica Neue',sans-serif;background:var(--g-bg);color:var(--g-text);transition:background .3s,color .3s;overflow-x:hidden;max-width:none!important;width:100%!important;padding:8px 10px 10px!important;margin:0!important;border:none!important;border-radius:0!important;box-shadow:none!important}
       .page.grbl-controller .wrap{max-width:none!important;width:100%!important;padding:0!important;margin:0!important}
       .page.grbl-controller::-webkit-scrollbar{width:5px;height:5px}
       .page.grbl-controller::-webkit-scrollbar-thumb{background:rgba(0,191,255,.12);border-radius:3px}
@@ -155,7 +155,7 @@ R"GRBL(
       .grbl-left-column .cncjs-widget h3,
       .grbl-right-column .cncjs-widget h3{word-break:break-word}
       .cncjs-stack{display:grid;gap:8px}
-      .cncjs-widget{border:1px solid var(--g-bdr);border-radius:10px;padding:8px;background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)) ,var(--g-panel);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 2px 10px rgba(0,0,0,.18)}
+      .cncjs-widget{background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)) ,var(--g-panel);border:1px solid var(--g-bdr);border-radius:0;padding:8px;box-shadow:none}
       .cncjs-widget h3{margin:0 0 6px 0;color:var(--g-acc);font-size:14px;font-weight:700;letter-spacing:.3px;text-align:center;opacity:.9}
       .grbl-widget-dock{display:grid;gap:8px}
       .grbl-dock-widget{border:2px solid var(--g-acc)!important;box-shadow:0 0 0 1px rgba(59,130,246,.22)}
@@ -266,7 +266,7 @@ R"GRBL(
       #wid_frame .grbl-frame-actions .btn{min-width:92px}
       .grbl-frame-bbox{font-size:11px;color:var(--g-txt2)}
       .grbl-sd-filter{width:100%}
-      .grbl-sd-browser{border:1px solid var(--g-bdr);border-radius:8px;background:var(--g-widget);min-height:180px;max-height:340px;overflow:auto;padding:6px;display:grid;gap:6px}
+      .grbl-sd-browser{min-height:180px;max-height:340px;overflow:auto;padding:6px 0 0;display:grid;gap:6px}
       .grbl-sd-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;padding:8px;border-radius:6px;border:1px solid var(--g-sd-row-border);background:var(--g-sd-row-bg);cursor:pointer;transition:border-color .18s ease,background .18s ease,box-shadow .18s ease}
       .grbl-sd-row:hover{border-color:var(--g-sd-row-hover-border);background:var(--g-sd-row-hover)}
       .grbl-sd-row.is-selected{border-color:var(--g-sd-row-selected-border);background:var(--g-sd-row-selected);box-shadow:0 0 0 1px rgba(0,191,255,.35),0 4px 12px rgba(2,6,23,.28)}
@@ -415,7 +415,7 @@ R"GRBL(
       .cncjs-step-mini select{width:100%}
       .cncjs-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-gap);margin-top:var(--ui-gap)}
       .cncjs-macro-grid{display:grid;grid-template-columns:1fr;gap:var(--ui-gap)}
-      .cncjs-macro-card{border:1px solid var(--g-bdr);border-radius:8px;padding:10px;background:var(--g-panel);display:flex;flex-direction:column;gap:6px}
+      .cncjs-macro-card{border:0;border-top:1px dashed rgba(148,163,184,.22);border-radius:0;padding:8px 0 0;background:none;display:flex;flex-direction:column;gap:6px}
       .cncjs-macro-card label{font-size:11px;opacity:.82;font-style:italic}
       .cncjs-macro-card select,.cncjs-macro-card input{width:100%;padding:8px;border-radius:6px;border:1px solid var(--g-bdr);background:var(--g-sel);color:var(--g-text);font-size:13px;box-sizing:border-box}
       .cncjs-macro-card .btn{width:100%;margin-top:auto}

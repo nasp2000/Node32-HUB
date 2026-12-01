@@ -33,13 +33,7 @@ SKILL_BIN = pathlib.Path.home() / ".config" / "opencode" / "skills" / "impeccabl
 
 # Findings accepted as part of a page's deliberate visual world (the page doc
 # carries the written exception in its review-findings table).
-EXCEPTIONS = {
-    "desktop_radio_ui.html": {
-        "dark-glow": "Harmonica Box player: neon glow is the committed world (PAGES/radio_ui.md §11).",
-        "pulsing-dot": "Live ON-AIR indicator; the pulse is state, not decoration.",
-        "repeating-stripes-gradient": "Player texture, kept as the page's material.",
-    },
-}
+EXCEPTIONS = {}
 
 BUILDERS = [
     ["build_desktop_shots.py", "--all"],

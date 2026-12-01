@@ -234,6 +234,8 @@ Validation style: server is lenient (clamps/truncates, unknown op → `I`); erro
 
 T48-6/7: callout boxes lost the left accent stripe (now a 1 px border, 8 px radius) and their text moved from `#60a5fa`/`#a78bfa` on `#1e3a8a` (4.1/3.8:1) to `#dbeafe`/`#ddd6fe`. Verified 2026-12-01: no `border-left:Npx` remains in the shipped asset and the detector reports 0 `side-tab` findings.
 
+T48 residual (2026-12-01): the operator reference and the SD/note copy carried 22 em dashes. They are now colons after a bold label and parentheses inside prose (`rule recipients; the sender never…`), so `em-dash-overuse` is 0.
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.
