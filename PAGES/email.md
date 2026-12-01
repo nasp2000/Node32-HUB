@@ -149,6 +149,15 @@ status page — the web UI never learns the outcome.
   (`email_event_fields.h`, byte-identical legacy format when empty). GAS failures
   pass no `err` (no transport reply exists). Diagnosing a dead card after a reboot
   no longer depends on the volatile serial monitor.
+- **`files=` is the real count** (2026-12-01): the day-email senders record how many
+  files the folder resolved (`emailDayLastAttachmentCount()`, written by
+  `enviarEmailComAnexosSD` and `googleEmailSendEmailDay`) and the `emailday-queue`
+  event persists it. It used to be a hardcoded `1`, which made "empty folder" and
+  "transport failed" look identical after a reboot.
+- **The day sender is not SD-only** (2026-12-01): `enviarEmailComAnexosSD` compiles
+  with `ENABLE_SMTP=1`; only its SD listing branch is `#if ENABLE_SDCARD==1`. A build
+  without SD used to link a stub that returned `false`, so every EMAILDAY/LOGDAY on a
+  LittleFS-only pack failed in under a second without opening SMTP.
 - **Recipient normalization**: `emailNormalizeRecipientList()`
   (`chatgpt/src/email_recipients.h`, unit-tested) trims, drops empties/junk, strips
   `<>` and dedupes case-insensitively (first spelling wins, rejoin with `,`). Applied
@@ -210,6 +219,13 @@ gathers the whole day:
   (e.g. `TDK_28-11-2026.csv`, `PROXIMITY_28-11-2026.csv`) **and** one level of date-matching
   subfolders (`RS232_…`, `DATA_…`, …). SD first, then PSRAM, then the LittleFS mirror — the
   same path and the same rule on every tier.
+- **One handler, one resolver** (2026-12-01): `EMAILDAY`/`LOGDAY` are handled only by the
+  command registry (`command_executor.cpp`), which honours `EMAILDAY DD-MM-YYYY`; the
+  duplicate branch in `process_line_impl.h` (which ignored the date and asked the volatile
+  PSRAM folder) is gone. Every LittleFS root that can hold the day is resolved in one place
+  (`email_day_sources.h`): `/data_fallback/<sys>`, `/<sys>` (SD-layout day files such as the
+  TDK/IPG CSVs), `/logs/log_<date>`, `/sensor_history/<date>` and `/oee`. A no-SD pack with
+  data only under `/<sys>/` used to resolve zero files and send nothing.
 - **Sensor history** (`/sensor_history/YYYY-MM-DD/`): when the pack compiles the sensor stack,
   the command queues that folder and the watchdog sends it right after the first message, with
   the same subject, body and recipients (the old SENSORDAY content). On PSRAM-only units the

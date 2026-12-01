@@ -10,6 +10,7 @@
 #include "sdcard.h"
 #include "littlefs_manager.h"
 #include "structures.h"
+#include "sd_layout.h" // clockReady() + the "/<sys>@DD-MM-YYYY" day encoding
 
 extern volatile StorageMode currentStorageMode;
 
@@ -53,6 +54,25 @@ String storageGetTodayFolder() {
     if (currentStorageMode == STORAGE_MODE_PSRAM && psramVFSIsEnabled()) {
         return psramVFSGetTodayFolder();
     }
+#if ENABLE_FILESYSTEM==1
+    // No SD and no PSRAM VFS: the day files still exist on the LittleFS mirror,
+    // in the SD layout (/<sys>/ day files + /data_fallback bulk + /logs). Return
+    // the same "@" encoding sdcardGetTodayFolder uses, so the day-email resolver
+    // maps the request to every mirror root (T52: EMAILDAY found 0 files and
+    // refused to send on a no-SD board).
+    if (!sdcardShouldUseSD() && littlefsBegin() && littlefsMounted()) {
+        time_t now = time(nullptr);
+        if (!sd_layout::clockReady(now)) return String(""); // no date -> no day folder
+        struct tm ti;
+        localtime_r(&now, &ti);
+        char dateSuffix[16];
+        snprintf(dateSuffix, sizeof(dateSuffix), "%02d-%02d-%04d",
+                 ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+        String base = configManager.getSdcardName();
+        if (base.isEmpty()) base = "SD_LOG";
+        return String("/") + base + String("@") + String(dateSuffix);
+    }
+#endif
     return String("");
 }
 

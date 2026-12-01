@@ -45,6 +45,16 @@ static void smtpErrorSet(const char* stage, const char* detail = nullptr) {
 // Also called from runtime_email.cpp (separate TU) with an extern declaration.
 const char* smtpLastErrorText() { return s_smtpLastError; }
 
+// ---- Day-email attachment count -----------------------------------------
+// How many files the last day-email listing resolved (0 = nothing was listed,
+// so the send never started). The EMAIL_PIPELINE events used to persist a
+// hardcoded files=1, which made "empty folder" and "SMTP failed" look identical
+// after a reboot (T52). Written by both day senders (SMTP here, Google in
+// google_email.cpp), read by runtime_email.cpp's queue event.
+static int s_emailDayAttachmentCount = 0;
+int emailDayLastAttachmentCount() { return s_emailDayAttachmentCount; }
+void emailDayNoteAttachmentCount(int n) { s_emailDayAttachmentCount = (n > 0) ? n : 0; }
+
 // ---- Email tables -------------------------------------------------------
 // Reports built as ASCII tables (columns padded with spaces) only line up in a
 // monospace font. Clients that render text/plain with a proportional font (Gmail
@@ -1765,7 +1775,7 @@ static inline bool smtpClientPrepare(bool tlsInsecure, uint32_t timeoutMs = 3000
 unsigned long lastRebootCommandTime = 0;
 // REBOOT_COOLDOWN_MS defined as constexpr in commands.h
 
-#if ENABLE_SDCARD==1
+#if ENABLE_SMTP==1
 // Throttling for EMAILDAY (minimum 180s between commands)
 static unsigned long lastEmailDayTime = 0;
 static const unsigned long EMAILDAY_COOLDOWN_MS = 180UL * 1000UL; // 180 segundos
@@ -1803,6 +1813,10 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
                lowerName.endsWith(F(".bin")) ||
                lowerName.endsWith(F(".log"));
     };
+
+    // Nothing listed yet: the EMAIL_PIPELINE event must not claim an attachment
+    // count this send never had (T52).
+    emailDayNoteAttachmentCount(0);
 
     // ? CRITICAL: Yield before heavy operations to let scheduler stabilize priorities
     // This reduces xTaskPriorityDisinherit crashes caused by FreeRTOS async_tcp + mutex interaction
@@ -2017,6 +2031,7 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
         }
     }
     
+#if ENABLE_SDCARD==1
     if (usingSdStorage) {
         // SD mutex for listing (recursive)
         // Increased timeout to 30s to avoid failures during heavy reception (SPI contention)
@@ -2155,7 +2170,11 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
         if (skippedFiles > 0) {
             sendVirtualMessage(buildMessage("EMAILDAY: skipped %u unsupported file(s)", (unsigned)skippedFiles), INFO);
         }
-    } else if (usingPsramStorage && !emaildayFileMode) {
+    }
+#endif // ENABLE_SDCARD==1
+    // No-SD builds have no SD listing at all: the PSRAM tier below and the
+    // LittleFS mirror merge further down are the whole listing.
+    if (usingPsramStorage && !emaildayFileMode) {
         // PSRAM Virtual Filesystem - direct memory access (no mutex needed)
         sendVirtualMessage(F("📦 PSRAM VFS: listing files from volatile storage"), INFO);
         
@@ -2235,6 +2254,10 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
         cleanupOnError(true); // Release email priority lock (SD already released)
         return false;
     }
+
+    // Day files resolved for this send: persisted as files= in the pipeline
+    // events (before the oversized split, so the count is the folder's files).
+    emailDayNoteAttachmentCount((int)files.size());
     
     // Split oversized files into 1MB ranges (sent as multiple emails) to limit peak resource usage.
     std::vector<FileInfo> largeFiles;
@@ -2603,7 +2626,4 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
     esp_task_wdt_delete(NULL); // Remove task from watchdog after completion
     return true;
 }
-#else
-// SDCARD disabled: provide stub so runtime_email.cpp can link (it calls this unconditionally).
-bool enviarEmailComAnexosSD(const String&, const String&, const String&, size_t, const String&) { return false; }
-#endif // ENABLE_SDCARD
+#endif // ENABLE_SMTP==1

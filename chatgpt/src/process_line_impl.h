@@ -2,7 +2,6 @@
 // Included only from chatgpt.ino (single TU).
 // Main data line processor: processLine().
 // DO NOT add #pragma once - this is an impl-include file, not a shared header.
-#include "sensor_day_report.h"  // T23: ShiftEnd-style SensorDay body (pure, native-tested)
 void processLine(const String &line, unsigned long currentMillis) {
     String debugRawInput = String(F("DEBUG_RAW_COMMAND_INPUT: '"));
     debugRawInput += line;
@@ -97,86 +96,12 @@ void processLine(const String &line, unsigned long currentMillis) {
         // Comando de ajuda tratado; nao continuar para os proximos if/else
     }
     // =========================
-    // EMAILDAY: Send today's RS232/LPT storage folder via email
+    // EMAILDAY / LOGDAY have ONE owner: the command registry
+    // (command_executor.cpp, handleEmailDay/handleLogDay). This chain used to
+    // carry a second copy that ignored the date argument and asked the volatile
+    // PSRAM folder, so a scheduled "emailday DD-MM-YYYY" silently sent today
+    // (T52). The critical-command flush above still runs for both.
     // =========================
-#if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
-    else if (upperCaseCommand.startsWith(String(F("EMAILDAY")))) {
-        String folder = storageGetTodayFolder(); // Returns SD or PSRAM folder for today
-        if (folder.length() == 0) {
-            sendVirtualMessage(F("❌ EMAILDAY: Today's folder not found"), ERROR);
-        } else {
-            time_t t = time(nullptr);
-            struct tm ti; localtime_r(&t, &ti);
-            char dateStr[16];
-            snprintf(dateStr, sizeof(dateStr), "%04d-%02d-%02d",
-                     ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday);
-            String sysName = configManager.getSystemName();
-            String subject = String(F("\xF0\x9F\x93\x82 EmailDay ")) + sysName + String(F(" ")) + dateStr;
-            String body    = buildEmailInfoTable(
-                             L(activeLang->emailDataAttached),
-                             "", "", "", getCurrentTriggeredEmailFrequencyLabel(), "", "", "");
-            emailDayCmdExtra = configManager.getEmaildayExtraEmails();
-            if (!startEmailDayAsync(folder, subject, body)) {
-                sendVirtualMessage(F("❌ EMAILDAY: Failed to start email task"), ERROR);
-            }
-        }
-    }
-    // =========================
-    // LOGDAY: Send today's log file via email
-    // =========================
-    else if (upperCaseCommand.startsWith(String(F("LOGDAY")))) {
-        #if ENABLE_SDCARD==1
-        {
-            time_t t = time(nullptr);
-            struct tm ti; localtime_r(&t, &ti);
-            // Log folders use DD-MM-YYYY format: /logs/log_DD-MM-YYYY/
-            // This must match getLogFilePath() in log.h exactly.
-            char dateStr[16];
-            snprintf(dateStr, sizeof(dateStr), "%02d-%02d-%04d",
-                     ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
-            char logFolder[40];
-            snprintf(logFolder, sizeof(logFolder), "/logs/log_%s", dateStr);
-            // Verify folder exists before sending to avoid a silent empty email
-            if (sdcardIsMounted() && !SD_MMC.exists(logFolder)) {
-                sendVirtualMessage(buildMessage("❌ LOGDAY: folder not found: %s", logFolder), ERROR);
-            } else {
-                String sysName = configManager.getSystemName();
-                String subject  = String(F("\xF0\x9F\x93\x8B LogDay ")) + sysName + String(F(" ")) + dateStr;
-                String body     = buildEmailInfoTable(
-                                  L(activeLang->emailDataAttached),
-                                  "", "", "", getCurrentTriggeredEmailFrequencyLabel(), "", "", "");
-                emailDayCmdExtra = configManager.getLogdayExtraEmails();
-                if (!startEmailDayAsync(String(logFolder), subject, body)) {
-                    sendVirtualMessage(F("❌ LOGDAY: Failed to start email task"), ERROR);
-                }
-            }
-        }
-        #else
-        // ENABLE_SDCARD=0: no crash log files; email today's PSRAM data folder instead.
-        {
-            String folder = storageGetTodayFolder();
-            if (folder.length() == 0 || !storageIsAvailable()) {
-                sendVirtualMessage(F("\u274C LOGDAY: no storage available (PSRAM inactive)."), ERROR);
-            } else {
-                time_t t = time(nullptr);
-                struct tm ti; localtime_r(&t, &ti);
-                char dateStr[16];
-                snprintf(dateStr, sizeof(dateStr), "%02d-%02d-%04d",
-                         ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
-                String sysName = configManager.getSystemName();
-                String subject  = String(F("\xF0\x9F\x93\x8B LogDay ")) + sysName + String(F(" ")) + dateStr + String(F(" [PSRAM]"));
-                String body     = buildEmailInfoTable(
-                                  L(activeLang->emailDataAttached),
-                                  "", "", "", getCurrentTriggeredEmailFrequencyLabel(), "", "", "");
-                emailDayCmdExtra = configManager.getLogdayExtraEmails();
-                if (!startEmailDayAsync(folder, subject, body)) {
-                    sendVirtualMessage(F("\u274C LOGDAY: Failed to start email task"), ERROR);
-                }
-            }
-        }
-        #endif
-    }
-#endif // ENABLE_SMTP || ENABLE_GOOGLE_EMAIL
     // =========================
     // Quick command: RS232 <TEMPLATE> <COMMAND>
     // =========================

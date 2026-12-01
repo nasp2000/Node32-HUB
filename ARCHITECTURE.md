@@ -160,7 +160,13 @@ yet — review checklist):
    `/sensor_history`, `/oee`, `/DEBUG`, dynamic `/<sys>/`); undated files are
    never deleted; 1 MB `/config` reserve always enforced before writing.
 6. **Email reads both** — day-email senders resolve SD files and LittleFS
-   mirrors transparently (`flashFbCollectEmailFiles`); nothing web-visible may
+   mirrors transparently; the mapping from a day folder to every LittleFS root
+   (`/data_fallback/<sys>`, `/<sys>`, `/logs`, `/sensor_history`, `/oee`) lives
+   in ONE resolver (`email_day_sources.h`, native-tested) used by
+   `flashFbCollectEmailFiles`/`flashFbHasDataForDate`, and the sender itself
+   compiles on every SMTP build — a pack without SD must still send its day
+   files (T52: a stub made EMAILDAY fail silently on LittleFS-only boards).
+   Nothing web-visible may
    be SD-only except the accepted exceptions below. `.chart` binaries NEVER
    ride emails in any pack (graphs/OEE charts only — enforced in all three
    attachment filters: SMTP, Google, flash-collect). One funnel

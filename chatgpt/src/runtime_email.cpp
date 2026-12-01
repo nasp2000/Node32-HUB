@@ -54,6 +54,9 @@ extern String collectMatchedRulesFromContent(const String &content);
 extern void markMatchedRulesPending(const String &matchedRules);
 extern void finalizeMatchedRulesResult(const String &matchedRules, bool success);
 extern bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, const String &bodyText, size_t maxBytesPerEmail, const String &shiftEmails = "");
+// Day files resolved by the last day-email listing (0 = nothing was listed).
+// Defined in smtp_core_impl.h; persisted as files= in the pipeline events.
+extern int emailDayLastAttachmentCount();
 extern void safeEnviarMensagemVirtual(const char* fmt, int level, ...);
 extern bool lastTriggerFromDb25;
 extern bool holdBusyDuringEmail;
@@ -651,12 +654,12 @@ void processEmailQueue() {
                                      (subject.indexOf(F("SensorDay")) >= 0) ? "SENSORDAY" : "EMAILDAY";
                 const char* tipo = (emailMethod == "google") ? "GAS" : "SMTP";
                 logEmailSent(tipo, motivo, subject, configManager.getEmailDestination());
-                observabilityLogEmailPipeline("emailday-queue", tipo, subject.c_str(), configManager.getEmailDestination().c_str(), true, 1);
+                observabilityLogEmailPipeline("emailday-queue", tipo, subject.c_str(), configManager.getEmailDestination().c_str(), true, emailDayLastAttachmentCount());
 #if ENABLE_SCHEDULER==1
                 dayReportEndAttempt(true);
 #endif
             } else {
-                observabilityLogEmailPipeline("emailday-queue", (emailMethod == "google") ? "GAS" : "SMTP", subject.c_str(), configManager.getEmailDestination().c_str(), false, 1,
+                observabilityLogEmailPipeline("emailday-queue", (emailMethod == "google") ? "GAS" : "SMTP", subject.c_str(), configManager.getEmailDestination().c_str(), false, emailDayLastAttachmentCount(),
                                               (emailMethod == "google") ? nullptr : smtpLastErrorText());
 #if ENABLE_SCHEDULER==1
                 dayReportEndAttempt(false);

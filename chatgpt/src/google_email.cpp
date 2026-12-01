@@ -36,6 +36,9 @@ static inline void wdt_delete_current_task() {
 
 // External references
 extern bool sdcardIsMounted();
+// Day files resolved by the last listing (defined in smtp_core_impl.h): the
+// EMAIL_PIPELINE events persist this instead of a hardcoded 1 (T52).
+extern void emailDayNoteAttachmentCount(int n);
 extern SemaphoreHandle_t sdcardMutex;
 extern bool sdMutexLock(TickType_t timeoutTicks);
 extern void sdMutexUnlock();
@@ -849,6 +852,10 @@ bool googleEmailSendEmailDay(const String &folderPath, const String &subject,
         sendVirtualMessage(F("❌ GOOGLE_EMAIL: Not available for EMAILDAY"), ERROR);
         return false;
     }
+
+    // Nothing listed yet: the EMAIL_PIPELINE event must not claim an attachment
+    // count this send never had (T52).
+    emailDayNoteAttachmentCount(0);
     
     // ✅ UNIFIED STORAGE: Check storage availability (SD or PSRAM)
     extern volatile StorageMode currentStorageMode;
@@ -1060,6 +1067,9 @@ bool googleEmailSendEmailDay(const String &folderPath, const String &subject,
         sendVirtualMessage(F("⚠️ GOOGLE_EMAIL: No files found"), WARN);
         return false;
     }
+
+    // Day files resolved for this send (persisted as files= in the events).
+    emailDayNoteAttachmentCount((int)files.size());
     
     sendVirtualMessage(String(F("📧 GOOGLE_EMAIL: Found ")) + String(files.size()) + String(F(" files")), INFO);
     

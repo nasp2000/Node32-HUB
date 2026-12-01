@@ -15,9 +15,12 @@
 //
 // Layouts:
 //   /data_fallback/<sys>/<SOURCE>_<DD-MM-YYYY>[_<idx>].<ext>   (RS232/LPT data)
+//   /<sys>/<SOURCE>_<DD-MM-YYYY>.csv   (SD-layout day files written straight to
+//                                       LittleFS when no SD: TDK/IPG day CSVs)
 //   /oee/PROXIMITY_<DD-MM-YYYY>.csv                            (OEE daily mirror)
 //   /oee/wk<NN>-oee.csv                                        (OEE weekly mirror)
 //   /logs/...                                                  (log mirror, see log.cpp)
+// Readers merge every root through one resolver (email_day_sources.h).
 //
 // Header-only (no new build units), like sd_layout.h. All helpers are
 // stateless (rotation resolved by directory scan, reboot-safe).
@@ -31,6 +34,7 @@
 #include "structures.h"
 #include "email_flash_rpc.h" // read helpers below go through the stack-safe flash API
 #include "flash_media_gate.h" // P5: no LittleFS unload while video/stream runs
+#include "email_day_sources.h" // one day-folder -> LittleFS roots resolver (T52)
 
 #if ENABLE_FILESYSTEM==1
 
@@ -45,8 +49,8 @@
 
 extern ConfigManager configManager;
 
-#define FLASH_FB_ROOT "/data_fallback"
-#define FLASH_FB_OEE_ROOT "/oee"
+#define FLASH_FB_ROOT EMAIL_DAY_FALLBACK_ROOT
+#define FLASH_FB_OEE_ROOT EMAIL_DAY_OEE_ROOT
 #define FLASH_FB_FILE_MAX_BYTES (256UL * 1024UL)   // 256KB per fallback file
 #define FLASH_FB_RESERVE_BYTES (1024ULL * 1024UL)  // keep 1MB free for /config
 #define FLASH_FB_BURST_BYTES (64UL * 1024UL)       // ...or earlier when 64KB coalesced
@@ -364,13 +368,8 @@ static bool flashFbAttachAllowed(const String& fileName) {
            l.endsWith(".log");
 }
 
-// YYYY-MM-DD -> DD-MM-YYYY (OEE / SD-layout names).
-static String flashFbIsoToBr(const String& iso) {
-    if (iso.length() >= 10 && iso.charAt(4) == '-' && iso.charAt(7) == '-') {
-        return iso.substring(8, 10) + "-" + iso.substring(5, 7) + "-" + iso.substring(0, 4);
-    }
-    return iso;
-}
+// YYYY-MM-DD -> DD-MM-YYYY (OEE / SD-layout names) lives in email_day_sources.h
+// (one truth for every day-email reader).
 
 static void flashFbCollectFromDir(const String& dir, const String& mustContain,
                                   std::vector<StorageFileInfo>& out) {
@@ -389,79 +388,40 @@ static void flashFbCollectFromDir(const String& dir, const String& mustContain,
 }
 
 // Collect LittleFS files relevant to a day-email folder request.
-// folderPath/dateFilter follow the senders' convention (actualFolderPath +
-// dateSuffixFilter, "@" already stripped by the caller).
-//   /logs/...              -> same path (log mirror, identical layout)
-//   /sensor_history/<date> -> same path (.csv/.chart) + /oee DD-MM-YYYY daily
-//   /data_fallback/...     -> same path
-//   /oee/...               -> same path
-//   /YYYY-MM-DD (VFS today)-> today's /data_fallback/<sys> + /logs/log_<DD-MM-YYYY>
-//   /<sys> (EMAILDAY layout)-> /data_fallback/<sys> filtered by dateFilter
-// includeBulk gates overlapping bulk data (/data_fallback, /logs): pass false
-// when the hot tier (VFS) already yielded files, so the same content is never
-// attached twice. /oee + /sensor_history never overlap VFS and are always
+// One resolver (email_day_sources.h) turns the request into every LittleFS
+// root that can hold the same day, so a pack never loses a day file because it
+// was written under another root:
+//   /logs/...               -> same path (log mirror, identical layout)
+//   /sensor_history/<date>  -> same path (.csv/.chart) + /oee DD-MM-YYYY daily
+//   /data_fallback/...      -> same path
+//   /oee/...                -> same path
+//   /YYYY-MM-DD (VFS today) -> /data_fallback/<sys> + /logs/log_<DD-MM-YYYY>
+//                              + /<sys> (SD-layout day files, TDK/IPG)
+//   /<sys>@<date> (SD layout)-> /data_fallback/<sys> + /<sys>, both by date
+// includeBulk gates overlapping bulk data (/data_fallback, /logs, /<sys>): pass
+// false when the hot tier (VFS) already yielded files, so the same content is
+// never attached twice. /oee + /sensor_history never overlap VFS and are always
 // included.
 static void flashFbCollectEmailFiles(const String& folderPath, const String& dateFilter,
                                      std::vector<StorageFileInfo>& out, bool includeBulk = true) {
     // No littlefsBegin() gate here: this helper is reachable from the PSRAM-
     // stacked email tasks, and an unmounted FS would turn that call into a
-    // flash op on an unsafe stack. The listing below goes through
-    // emailFlashListDir(), whose executor (loop or internal caller) does the
-    // begin/mount on a safe stack; failure simply yields an empty listing.
-    String fp = folderPath;
-    String filter = dateFilter;
-    // Callers sometimes pass the raw "/base@DD-MM-YYYY" form: split it here too.
-    int atPos = fp.indexOf('@');
-    if (atPos >= 0) {
-        if (filter.isEmpty()) filter = fp.substring(atPos + 1);
-        fp = fp.substring(0, atPos);
-    }
-    while (fp.endsWith("/") && fp.length() > 1) fp = fp.substring(0, fp.length() - 1);
-    if (fp.startsWith("/logs")) {
-        if (includeBulk) flashFbCollectFromDir(fp, filter, out);
-        return;
-    }
-    if (fp.startsWith(String(FLASH_FB_ROOT)) || fp.startsWith(String(FLASH_FB_OEE_ROOT))) {
-        if (fp.startsWith(String(FLASH_FB_ROOT))) {
-            if (includeBulk) flashFbCollectFromDir(fp, filter, out);
-        } else {
-            flashFbCollectFromDir(fp, filter, out);
-        }
-        return;
-    }
-    if (fp.startsWith("/sensor_history")) {
-        flashFbCollectFromDir(fp, "", out);
-        String tail = fp.substring(String("/sensor_history").length());
-        if (tail.startsWith("/")) tail = tail.substring(1);
-        int sl = tail.indexOf('/');
-        String dayIso = (sl >= 0) ? tail.substring(0, sl) : tail;
-        if (dayIso.length() >= 10) {
-            flashFbCollectFromDir(String(FLASH_FB_OEE_ROOT), flashFbIsoToBr(dayIso), out);
-        }
-        return;
-    }
-    if (fp.length() == 11 && fp.charAt(0) == '/' && fp.charAt(5) == '-' && fp.charAt(8) == '-') {
-        if (!includeBulk) return;
-        extern ConfigManager configManager;
-        String sys = configManager.getSdcardName();
-        if (sys.isEmpty()) sys = "SD_LOG";
-        String br = flashFbIsoToBr(fp.substring(1));
-        flashFbCollectFromDir(String(FLASH_FB_ROOT) + "/" + sys, filter.length() ? filter : br, out);
-        flashFbCollectFromDir(String("/logs/log_") + br, "", out);
-        return;
-    }
-    // SD-layout sys folder (EMAILDAY): map to the flash fallback mirror.
-    if (!includeBulk) return;
-    String base = fp;
-    if (base.startsWith("/")) base = base.substring(1);
-    int sl = base.indexOf('/');
-    if (sl > 0) base = base.substring(0, sl);
-    if (base.length() > 0) {
-        flashFbCollectFromDir(String(FLASH_FB_ROOT) + "/" + base, filter, out);
+    // flash op on an unsafe stack. The listing goes through emailFlashListDir(),
+    // whose executor (loop or internal caller) does the begin/mount on a safe
+    // stack; failure simply yields an empty listing.
+    String sys = configManager.getSdcardName();
+    if (sys.isEmpty()) sys = "SD_LOG";
+    EmailDaySource src[EMAIL_DAY_MAX_SOURCES];
+    int count = emailDayResolveSources(folderPath, dateFilter, sys, src, EMAIL_DAY_MAX_SOURCES);
+    for (int i = 0; i < count; i++) {
+        if (!includeBulk && src[i].bulk) continue;
+        flashFbCollectFromDir(src[i].dir, src[i].filter, out);
     }
 }
 
 // True when the flash mirror holds data for an SD-layout sys folder + date.
+// Uses the same resolver (and therefore the same roots) as the senders, so
+// "has data" can never disagree with what an EMAILDAY for that date attaches.
 static bool flashFbHasDataForDate(const String& sysBase, const String& dateDDMMYYYY) {
     if (!littlefsBegin() || !littlefsMounted()) return false;
     String base = sysBase;
@@ -469,10 +429,17 @@ static bool flashFbHasDataForDate(const String& sysBase, const String& dateDDMMY
     int sl = base.indexOf('/');
     if (sl > 0) base = base.substring(0, sl);
     if (base.isEmpty() || dateDDMMYYYY.isEmpty()) return false;
+    EmailDaySource src[EMAIL_DAY_MAX_SOURCES];
+    int count = emailDayResolveSources(String("/") + base + String("@") + dateDDMMYYYY,
+                                       dateDDMMYYYY, base, src, EMAIL_DAY_MAX_SOURCES);
     std::vector<std::pair<String, size_t>> entries;
-    flashFbListDir(String(FLASH_FB_ROOT) + "/" + base, entries);
-    for (auto& e : entries) {
-        if (e.first.indexOf(dateDDMMYYYY) >= 0 && e.second > 0) return true;
+    for (int i = 0; i < count; i++) {
+        entries.clear();
+        flashFbListDir(src[i].dir, entries);
+        for (auto& e : entries) {
+            if (!src[i].filter.isEmpty() && e.first.indexOf(src[i].filter) < 0) continue;
+            if (e.second > 0) return true;
+        }
     }
     return false;
 }
