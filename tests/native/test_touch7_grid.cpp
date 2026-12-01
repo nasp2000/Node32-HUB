@@ -207,10 +207,12 @@ TEST_CASE("layouts: A and B keep the card size, C gains a row") {
     CHECK(a.top_h == 32);
     CHECK(a.bar_y == 416);
     CHECK(a.bar_h == 64);
-    CHECK(a.grid.cols == 4 && a.grid.rows == 3);
+    CHECK(a.grid.cols == 4);
+    CHECK(a.grid.rows == 3);
     CHECK(touch7CellW(a.grid) == 186);
     CHECK(touch7CellH(a.grid) == 113);
-    CHECK(a.peer_w == 280 && a.peer_h == 157);
+    CHECK(a.peer_w == 280);
+    CHECK(a.peer_h == 157);
 
     const Touch7LayoutSpec b = touch7LayoutSpec(TOUCH7_LAYOUT_B);
     CHECK(b.top_h == 46);
@@ -219,14 +221,16 @@ TEST_CASE("layouts: A and B keep the card size, C gains a row") {
     CHECK(b.grid.rows == 3);
     CHECK(touch7CellW(b.grid) == 186);
     CHECK(touch7CellH(b.grid) == 121);   // the page bars cost 8 px, no more
-    CHECK(b.peer_w == 280 && b.peer_h == 157);
+    CHECK(b.peer_w == 280);
+    CHECK(b.peer_h == 157);
 
     const Touch7LayoutSpec c = touch7LayoutSpec(TOUCH7_LAYOUT_C);
     CHECK(c.top_h == 28);
     CHECK(c.bar_h == 0);                 // no page bar
     CHECK(c.grid.rows == 4);
     CHECK(touch7CellH(c.grid) == 100);
-    CHECK(c.peer_w == 170 && c.peer_h == 120);
+    CHECK(c.peer_w == 170);
+    CHECK(c.peer_h == 120);
 
     // Every layout's grid stays inside the glass, above its bar.
     for (uint8_t id = 0; id < TOUCH7_LAYOUT_COUNT; id++) {
