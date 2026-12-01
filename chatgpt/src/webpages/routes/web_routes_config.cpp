@@ -97,11 +97,7 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
     registerPageGet("/email", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
-        // A blocked module page changes state the moment Activate runs: never
-        // serve it from the 15 s cache (or answer 304) — the redirect after
-        // activation must reach the working page (T48-17).
-        const bool moduleBlocked = ENABLE_RS232 == 1 && !rs232ModuleIsActive(RS232_MOD_STRUCTURES);
-        if (!moduleBlocked && sendNotModifiedIfCached(request)) return;
+        if (sendNotModifiedIfCached(request)) return;
         if (!context.allowHtmlClient(request)) return;
 
         AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
@@ -112,8 +108,7 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
         }
 
         response->addHeader("ETag", FIRMWARE_BUILD);
-        response->addHeader("Cache-Control", moduleBlocked ? "no-store"
-                                                        : "private, max-age=15, must-revalidate");
+        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
         const size_t bytes = streamEmailPageToPrint(*response);
         request->send(response);
 #ifndef QUIET_HTTP_LOGS
@@ -148,7 +143,11 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
 #if ENABLE_STRUCTURES_PAGE==1
     registerPageGet("/structures", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
-        if (sendNotModifiedIfCached(request)) return;
+        // A blocked module page changes state the moment Activate runs: never
+        // serve it from the 15 s cache (or answer 304) — the redirect after
+        // activation must reach the working page (T48-17).
+        const bool moduleBlocked = ENABLE_RS232 == 1 && !rs232ModuleIsActive(RS232_MOD_STRUCTURES);
+        if (!moduleBlocked && sendNotModifiedIfCached(request)) return;
         if (!context.allowHtmlClient(request)) return;
 
         AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
@@ -159,7 +158,8 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
         }
 
         response->addHeader("ETag", FIRMWARE_BUILD);
-        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
+        response->addHeader("Cache-Control", moduleBlocked ? "no-store"
+                                                        : "private, max-age=15, must-revalidate");
         const size_t bytes = streamStructuresPageToPrint(*response);
         request->send(response);
 #ifndef QUIET_HTTP_LOGS

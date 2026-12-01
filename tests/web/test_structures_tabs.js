@@ -9,6 +9,8 @@ const renderer = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'sr
   'webpages', 'renderers', 'structures_page_renderer.cpp'), 'utf8');
 const asset = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
   'webpages', 'assets', 'page_structures_asset.cpp'), 'utf8');
+const routes = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
+  'webpages', 'routes', 'web_routes_config.cpp'), 'utf8');
 
 const body = (asset.match(/R"STRUCTURES\(([\s\S]*?)\)STRUCTURES"/) || [])[1] || '';
 const tabs = (renderer.match(/R"JSTABS\(([\s\S]*?)\)JSTABS"/) || [])[1] || '';
@@ -72,6 +74,23 @@ test('clicking a tab swaps exactly one visible section', function () {
   btns[3].click();
   is(d.getElementById('sec-errors').style.display, '', 'Errors visible');
   is(d.getElementById('sec-config').style.display, 'none', 'Configuration hidden again');
+});
+
+test('blocked /structures is never cached or answered with 304', function () {
+  const at = routes.indexOf('registerPageGet("/structures"');
+  const end = routes.indexOf('registerPageGet(', at + 1);
+  const block = routes.substring(at, end > at ? end : routes.length);
+  ok(at >= 0, 'structures route exists');
+  ok(block.indexOf('moduleBlocked') >= 0, 'checks the module state before the cache');
+  ok(block.indexOf('no-store') >= 0, 'blocked response is no-store');
+});
+
+test('/email is not gated by the structures module (copy-paste guard removed)', function () {
+  const at = routes.indexOf('registerPageGet("/email"');
+  const end = routes.indexOf('registerPageGet(', at + 1);
+  const block = routes.substring(at, end > at ? end : routes.length);
+  ok(at >= 0, 'email route exists');
+  ok(block.indexOf('moduleBlocked') < 0, 'email has no structures module gate');
 });
 
 console.log('\n=== Structures Tabs Tests ===');
