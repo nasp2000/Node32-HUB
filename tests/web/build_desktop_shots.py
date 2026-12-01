@@ -1044,8 +1044,7 @@ PAGES = {
     'recipients': ('page_recipients_asset.cpp', RECIPIENTS_SEED, 'recipients'),
 }
 
-# Some fragments rely on a PROGMEM block that lives in the renderer, printed before the
-# body — the structures tab engine is one. (file, R-string tag)
+# Extra footer scripts emulated after the body.
 FOOTER = {
     # emulated by the RTU routes' buildPageFrame(..., extraFooterScript)
     'modbus_rtu': "<script>if(document.readyState==='loading')"
@@ -1062,8 +1061,13 @@ RSTRING = {
     'modbus_live': 'PAGE_MODBUS_LIVE',
 }
 
-PRELUDE = {
+POSTLUDE = {
+    # printed AFTER the body by streamStructuresPageToPrint(): the tab engine
+    # needs #sec-overview/#sec-config/#sec-diagnostic/#sec-errors to exist.
     'structures': ('chatgpt/src/webpages/renderers/structures_page_renderer.cpp', 'JSTABS'),
+}
+
+PRELUDE = {
     # printed before the body by streamCanPageToPrint() — and it is broken on purpose:
     # the string contains C++ (L(activeLang->tabLabelState)) so the browser throws (CAN-7).
     'can': ('chatgpt/src/webpages/renderers/can_page_renderer.cpp', 'JSTABS'),
@@ -1232,6 +1236,12 @@ def build(name):
             assert pm, 'prelude ' + tag + ' not found in ' + src_file
             html += pm.group(1)
         html += body
+        if name in POSTLUDE:
+            src_file, tag = POSTLUDE[name]
+            post_src = (WEB / '..' / '..' / src_file).resolve().read_text(encoding='utf-8', errors='replace')
+            pm = re.search(r'R"' + tag + r'\((.*?)\)' + tag + r'"', post_src, re.S)
+            assert pm, 'postlude ' + tag + ' not found in ' + src_file
+            html += pm.group(1)
         if name in FOOTER:
             html += FOOTER[name]
         html += '</body></html>'

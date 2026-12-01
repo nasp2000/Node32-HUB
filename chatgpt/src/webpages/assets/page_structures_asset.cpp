@@ -35,16 +35,6 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
 
     <h1 data-i18n='structPageTitle'>&#127981; Amada Welding</h1>
 
-    <div id='sec-nav' class='section-box'>
-      <h2 class='section-title'>&#129517; Quick Navigation</h2>
-      <div style='display:flex;gap:8px;flex-wrap:wrap'>
-        <a href='#sec-overview' class='btn' style='padding:8px 14px'>&#8505;&#65039; Overview</a>
-        <a href='#sec-config' class='btn' style='padding:8px 14px'>&#9881;&#65039; Configuration</a>
-        <a href='#sec-diagnostic' class='btn' style='padding:8px 14px'>&#128200; Diagnostics</a>
-        <a href='#sec-errors' class='btn' style='padding:8px 14px'>&#9888;&#65039; Errors</a>
-      </div>
-    </div>
-
     <div id='sec-overview' class='section-box'>
       <h2 class='section-title'>1) &#8505;&#65039; Amada Overview</h2>
       
@@ -124,6 +114,10 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
           </div>
         </div>
       </form>
+
+      <div style='text-align:center;margin-top:16px'>
+        <button type='submit' form='structures-form' class='btn' title='Save structure settings' data-i18n-title='structTipSave' style='padding:10px 24px' data-i18n='btnSave'>&#128190; Save</button>
+      </div>
     </div>
 
     <div id='sec-diagnostic' class='section-box'>
@@ -171,10 +165,6 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
       <div style='margin-top:10px;font-size:12px;color:#cbd5e1'>
         Quick reference for operation; full validation should follow the machine manual.
       </div>
-    </div>
-
-    <div style='text-align:center;margin-top:20px'>
-      <button type='submit' form='structures-form' class='btn' title='Save structure settings' data-i18n-title='structTipSave' style='padding:10px 24px' data-i18n='btnSave'>&#128190; Save</button>
     </div>
 
     <script>

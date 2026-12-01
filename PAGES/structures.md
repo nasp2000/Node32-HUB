@@ -4,15 +4,16 @@
 > every button/input, client logic, API endpoints, persistence and the firmware-side
 > ISQ20 parsing/formatting engine. Written for both humans and AI agents.
 
-> Screenshot: `desktop/structures.png` (1440 × 1736, **smoke capture** — no live board serves the
+> Screenshot: `desktop/structures.png` (1440 × 940, **smoke capture** — no live board serves the
 > route: `ENABLE_STRUCTURES_PAGE` is 0 in `user_config.h` and in every reachable pack except
 > **`pack_rs232`**, which sets 1 again since 2026-11-30). Rendered from the shipped fragment + `STRUCTURES_TABS_JS` with the
 > `/api/config?section=system` payload it reads and `/api/rs232-cols` `{cols:12,
-> structure:"amada_isq20_awse"}`. Shows Home, `🏭 Amada Welding`, Quick Navigation, the four
-> sections (Overview / Settings with RS232 active `19200 baud · 8N1`, Parsing Rules, Diagnostics
-> `amada_isq20_awse (ok)` + 12 columns, Error Dictionary) and Save — **stacked**, which is finding
-> **STR-6**. The 2026-11-30 pass fixed the type scale (STR-7) and `impeccable detect` now reports
-> **0 findings** on the rendered page. Index and proof in `desktop/README.md` §3.12.
+> structure:"amada_isq20_awse"}`. Shows Home, `🏭 Amada Welding`, the four pill tabs
+> (Overview / Configuration / Diagnostics / Errors) and only the active panel — the page is
+> shorter instead of stacking every section. T57 fixed **STR-6** (the tab engine now runs after
+> the body); Save lives inside the Configuration panel. The 2026-11-30 pass fixed the type scale
+> (STR-7) and `impeccable detect` reports **0 findings** on the rendered page. Index and proof in
+> `desktop/README.md` §3.12.
 
 ---
 
@@ -53,28 +54,26 @@ Renderer order: shell → `STRUCTURES_TABS_JS` → `PAGE_STRUCTURES_BODY` →
 main.page > div.wrap
  ├ [🏠 Home]                          ← always first child of .wrap (project rule)
  ├ H1 "🏭 Amada Welding"
- ├ .aw-tab-bar                        ← intended: injected by STRUCTURES_TABS_JS before #sec-nav
- │                                      **STR-6: it is NOT injected** — the engine runs before the
- │                                      body exists (`structures_page_renderer.cpp:88-91`), so the
- │                                      four sections below are always stacked and Quick Navigation
- │                                      is the only section switcher
- ├ #sec-nav      "🧬 Quick Navigation" (anchors: ℹ️ Overview, ⚙️ Configuration, 📈 Diagnostics, ⚠️ Errors)
+ ├ .aw-tab-bar                        ← created by STRUCTURES_TABS_JS after the body
+ │                                      (Overview / Configuration / Diagnostics / Errors)
  ├ #sec-overview "1) ℹ️ Amada Overview" (3 static info cards: auto detection, MTF1/AWSE, header filter)
+ │                                      ← active by default; the other three stay display:none
  ├ #sec-config   "2) ⚙️ Amada Settings"
  │   ├ #amada-rs232-info → #amada-rs232-text + link "/rs232" ("✏️ configurar")
- │   └ form#structures-form (action='/api/config', method='POST')
- │       ├ hidden _html=1, structures_present=1
- │       ├ checkbox #structures_auto_detect
- │       ├ checkbox #amada_isq20_mtf1_enabled + checkbox #amada_isq20_awse_enabled
- │       ├ checkbox #amada_filter_headers
- │       └ select   #amada_header_every (0/10/20/30/50/100)
+ │   ├ form#structures-form (action='/api/config', method='POST')
+ │   │   ├ hidden _html=1, structures_present=1
+ │   │   ├ checkbox #structures_auto_detect
+ │   │   ├ checkbox #amada_isq20_mtf1_enabled + checkbox #amada_isq20_awse_enabled
+ │   │   ├ checkbox #amada_filter_headers
+ │   │   └ select   #amada_header_every (0/10/20/30/50/100)
+ │   └ [💾 Save] (type=submit, form='structures-form', inside the config panel)
  ├ #sec-diagnostic "3) 📈 Quick Parsing Diagnostics" (#amada-diag-structure/cols/mode)
- ├ #sec-errors     "4) ⚠️ Quick Amada Error Dictionary" (static 7-row table, codes 61–83)
- └ [💾 Save]  (type=submit, form='structures-form', outside the <form>)
+ └ #sec-errors     "4) ⚠️ Quick Amada Error Dictionary" (static 7-row table, codes 61–83)
 ```
 
-Tab bar groups: Overview (`sec-nav`+`sec-overview`), Configuration, Diagnostics, Errors;
-labels via `t('tabStructOverview', 'Visão geral')` etc. (`structures_page_renderer.cpp:54`).
+Tab bar groups: Overview (`sec-overview`), Configuration (`sec-config`), Diagnostics
+(`sec-diagnostic`), Errors (`sec-errors`); labels via `t('tabStructOverview', …)` etc. and
+`data-i18n` attributes (`structures_page_renderer.cpp`).
 
 ---
 
@@ -100,8 +99,7 @@ urlencoded `FormData` → read as false.
 | Button | Behaviour |
 |---|---|
 | 🏠 Home | link `/` — first child of `.wrap` |
-| Quick-nav anchors | `href='#sec-overview/#sec-config/#sec-diagnostic/#sec-errors'` — in-page jumps, no fetch |
-| Tab buttons (`.aw-tab-btn`) | injected (Overview/Configuration/Diagnostics/Errors); toggle section visibility, no server round-trip |
+| Tab buttons (`.aw-tab-btn`) | created after the body (Overview/Configuration/Diagnostics/Errors); toggle section visibility, no server round-trip |
 | ✏️ configurar | link `/rs232` next to the RS232 status line |
 | 💾 Save (submit) | `disableBtn` + `showLoading()` → `POST /api/config` (urlencoded, `section=system`) → `customAlert` + `showSavedCard()` on `d.success` |
 
@@ -111,6 +109,7 @@ urlencoded `FormData` → read as false.
 
 - **`syncManualState()`** (`:190`) — disables both manual checkboxes while auto-detect is checked.
 - **`bindEvents()`** (`:236`) — auto checkbox toggles `syncManualState()`; MTF1/AWSE change handlers uncheck the other (skipped while auto is on).
+- **Tab engine** (`STRUCTURES_TABS_JS`, renderer) — runs after `PAGE_STRUCTURES_BODY`, creates the four pill buttons, inserts the bar before `#sec-overview`, marks each button with its `data-i18n` key, and calls `activate(..., 0)` so only Overview is visible.
 - **`loadPageData()`** (`:261`) — `GET /api/config?section=system`, fills the 4 checkboxes + select from `d.structures` (defaults: auto `true`, filter `true`, header_every `20`), renders the RS232 info line from `d.saved_configs.rs232_*` (fallback baud list, index 3 = 9600), then calls `refreshDiagnostic(d.saved_configs)`. **Both `d.structures` and `d.saved_configs` are never returned by this endpoint — see STR-1.**
 - **`refreshDiagnostic(savedConfigs)`** (`:206`) — `GET /api/rs232-cols`, fills Detected Structure / Column Count; Mode = `"Auto detect"` only if `savedConfigs.structures.auto_detect` is truthy, else `"Manual"`; appends `(ok)` (green) for `amada_isq20_awse`/`amada_isq20_mtf1`, `(unrecognized)` (yellow) when cols > 0 but unknown.
 - **Submit handler** (`:307`) — `preventDefault`; `fd.set('section','system')`; POST urlencoded; `d.success` → `customAlert(d.message || sst('alertSaved', ...))` + `showSavedCard()` + `refreshDiagnostic(null)`; failure → `sst('alertSaveError', ...)`; network error → `sst('emailErrorPrefix', 'Error: ') + message`; `finally` → `hideLoading()` + `enableBtn(btn)`.
@@ -216,7 +215,7 @@ Static bodies (overview cards, diagnostics hint, error dictionary) and select op
 | STR-4 | **PT/EN mix and non-translated strings.** Select options `"10 linhas"`…`"100 linhas"` (`page_structures_asset.cpp:111`), link `"✏️ configurar"` (`:76`), tab fallback labels `'Visão geral'`/`'Configuração'`/`'Diagnóstico'`/`'Erros'` (`structures_page_renderer.cpp:55`); overview, diagnostic hint and error-dictionary bodies are hardcoded English with no `data-i18n`. | Low | Add i18n keys for options/link/tabs fallbacks (EN fallback) and the static bodies. |
 | STR-5 | **Structures applied for every POST section.** `applyStructuresFromBody()` runs unconditionally (`config_handler.cpp:429`), so any `POST /api/config` (e.g. `section=wifi`) carrying those keys mutates structures state and appends `"Structures "` to an unrelated message. | Low | Call it only when `section == "system"`. |
 | STR-7 | **Flat type hierarchy under `core.css`.** The page's `.section-title{font-size:20px}` never applied: core.css pins `h2.section-title` to 15 px `!important` (and `h3` to 16 px at ≥768 px), so the rendered roles were h2 18 px / h3 16 px / body 14 px (largest step 1.14:1) and `impeccable detect` reported *flat-type-hierarchy*. **Fixed:** `h1` 28 px, section titles 23 px and in-card `h3` 18 px, all `!important` and scoped above core's specificity (`.section-box > .section-title`). Detector on the rendered harness: **0 findings**. | Low | **fixed** |
-| STR-6 | **The tab engine never runs, so the four tabs never appear.** `streamStructuresPageToPrint()` prints `STRUCTURES_TABS_JS` **before** `PAGE_STRUCTURES_BODY` (`structures_page_renderer.cpp:88-91`), but that script ends with a bare `setup()` — at parse time `#sec-overview`, `#sec-config`, `#sec-diagnostic` and `#sec-errors` do not exist yet, the guard `if (!secOverview || !secConfig || !secDiagnostic || !secErrors) return;` fires and nothing is built. Measured on the rendered page (smoke capture, `PAGES/desktop/structures.png`): `.aw-tab-bar` = 0, `.aw-tab-btn` = 0, all four sections `display:block`; the page shows Quick Navigation plus the four sections stacked, not the tabs described in §3. Fix: `document.addEventListener('DOMContentLoaded', setup)` (or move the block after the body) and keep the anchor navigation as the fallback. | Medium | `structures_page_renderer.cpp` (`STRUCTURES_TABS_JS` tail), `PAGES/structures.md` §3 | open |
+| STR-6 | **The tab engine never ran, so the four tabs never appeared.** `streamStructuresPageToPrint()` printed `STRUCTURES_TABS_JS` **before** `PAGE_STRUCTURES_BODY`, so the DOM guard fired and nothing was built; Quick Navigation plus the four stacked sections was the only view. **Fixed 2026-12-01 (T57):** the body is printed first, then the tab engine; the Quick Navigation block is gone, Save moved inside `#sec-config`, and the engine marks the buttons with `data-i18n`. Browser proof: four `.aw-tab-btn`, one visible section per click. Tests: `tests/web/test_structures_tabs.js`. | Medium | `structures_page_renderer.cpp`, `page_structures_asset.cpp`, `tests/web/test_structures_tabs.js` | fixed |
 
 ---
 

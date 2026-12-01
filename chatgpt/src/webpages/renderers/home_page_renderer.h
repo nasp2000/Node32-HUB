@@ -48,6 +48,15 @@ inline String buildHomePageEtag() {
     etag += configManager.getSerialMonitorEnabled() ? '1' : '0';
     etag += F("|w");
     etag += shouldShowWifiButtonOnHome() ? '1' : '0';
+#if ENABLE_RS232==1
+    // Module visibility is a Home preference; it must invalidate the ETag or a
+    // cached Home keeps showing a button the user just hid (and vice versa).
+    etag += F("|h");
+    etag += rs232ModuleHidden(RS232_MOD_TDK) ? '1' : '0';
+    etag += rs232ModuleHidden(RS232_MOD_STRUCTURES) ? '1' : '0';
+    etag += rs232ModuleHidden(RS232_MOD_IPG) ? '1' : '0';
+    etag += rs232ModuleHidden(RS232_MOD_RAMBOX) ? '1' : '0';
+#endif
     return etag;
 }
 

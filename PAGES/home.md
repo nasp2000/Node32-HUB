@@ -24,7 +24,7 @@ Serve `GET /` as the device's **index of all pages**: hero banner with pack-spec
 | Page asset | `chatgpt/src/webpages/assets/page_home_asset.cpp:3` (`PAGE_HOME[] PROGMEM`; header `page_home_asset.h:5`) — skeleton with `%%TOKENS%%` only, no inline JS |
 | System fragment | `chatgpt/src/webpages/assets/fragments_system_asset.cpp:3-27` (`SYSTEM_SECTION`, `..._SETTINGS_BUTTON`, `..._OTA_BUTTON`, `..._ACCESS_BUTTON`, `..._API_REF_BUTTON`, `..._CLOSE`) |
 | Auth | WiFi: `ensureBasicAuth` + `allowHtmlClient` (`web_routes_core.cpp:194-195`); Ethernet: `ethernetIsAuthorized` except `/healthz` + `/favicon.ico` (`ethernet_bootstrap_routes.h:136`) |
-| Caching | `ETag = buildHomePageEtag()` (firmware build + charts/serial/wifi flags, `home_page_renderer.h:26-37`); `Cache-Control: private, max-age=15, must-revalidate`; 304 on match (WiFi `:197-204`, Ethernet `:156-162`) |
+| Caching | `ETag = buildHomePageEtag()` (firmware build + charts/serial/wifi flags + the four RS232 module `hide_*` flags, `home_page_renderer.h`); `Cache-Control: private, max-age=15, must-revalidate`; 304 on match (WiFi `:197-204`, Ethernet `:156-162`) |
 
 ---
 
@@ -96,7 +96,9 @@ Section headers render only when at least one button in the section exists (comp
 
 Each RS232 device row (TDK-Lambda / Amada / IPG / RAMBOX, when `ENABLE_RS232==1`) is just
 the page link; a module hidden in `/rs232` → Modules is not rendered at all. Activating,
-releasing and hiding live in that Modules tab, not on the Home.
+releasing and hiding live in that Modules tab, not on the Home. Because the hide flags are
+part of the Home ETag, toggling **Show on Home** is visible on the next request instead of
+being served from the 15 s browser cache.
 | "🔌 Porta RS232" (kept last deliberately) | `/rs232` | `ENABLE_RS232==1 \|\| ENABLE_SNIFFER==1` (`:207`) |
 | "📥 Receção de Dados" | `/monitor` | `ENABLE_PAGE_MONITOR==1` + `(SNIFER\|\|RS232)` + not RAMBOX pack + not 8DI8DO_POE board (`:307-314`) |
 | "📈 Modbus — Dados Live" | `/modbus-live` | runtime: modbus section enabled + (rtu or tcp) (`:262-271`) |
@@ -147,7 +149,7 @@ Stateless. The route performs **no writes** — no `ConfigManager` setters, no L
 
 - **Token streamer** (`home_page_renderer.h:82-416`): single pass over `PAGE_HOME` in PROGMEM, 512 B chunked copy (`streamHomeProgmemSpan`, `:39-52`); unknown `%%..%%` logs to Serial and is skipped (`:411-413`).
 - **Hero subtitle** (`:101-128`): pack switch — RAMBOX → `"Pigeon Race Management System"`; CAM/CAM_P4 → `"IP Camera &mdash; Live Stream & Record"`; RADIO → `"Network Radio & MP3 Player"`; ENVIRONMENT → `"Environmental Sensors Dashboard"`; P4_CNC/S3_CNC → `"CNC Motion & G-code Control"`; P4_USB_SERVER → `"USB/IP Device Sharing Hub"`; PSRAM → `"Development & Testing Platform"`; 8DI8DO_POE board → `"Industrial I/O &mdash; 8DI 8DO Controller"`; default → `"Serial Parallel Automation Node"`.
-- **ETag inputs** (`:26-37`): `FIRMWARE_BUILD` + charts flag + serial-monitor flag + WiFi-button visibility, so any runtime toggle invalidates the browser cache.
+- **ETag inputs** (`buildHomePageEtag`): `FIRMWARE_BUILD` + charts flag + serial-monitor flag + WiFi-button visibility + the four RS232 module hide flags, so any runtime toggle (including Show on Home) invalidates the browser cache.
 - **Version**: both `%%VERSION%%` occurrences (footer text + `auto.js?v=`) print `FIRMWARE_VERSION` (`:403-409`).
 
 ---

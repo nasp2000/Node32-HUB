@@ -1,0 +1,79 @@
+// /structures tab engine: the renderer must print the body BEFORE the tab
+// script, and the script must turn the four stacked sections into one visible
+// panel at a time. Static order + a jsdom click-through.
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const renderer = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
+  'webpages', 'renderers', 'structures_page_renderer.cpp'), 'utf8');
+const asset = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
+  'webpages', 'assets', 'page_structures_asset.cpp'), 'utf8');
+
+const body = (asset.match(/R"STRUCTURES\(([\s\S]*?)\)STRUCTURES"/) || [])[1] || '';
+const tabs = (renderer.match(/R"JSTABS\(([\s\S]*?)\)JSTABS"/) || [])[1] || '';
+const script = (tabs.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  \u2713 ' + name); }
+  catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + e.message); }
+}
+function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
+function is(a, b, m) { if (a !== b) throw new Error(m || ('expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a))); }
+
+test('renderer prints the body before the tab engine', function () {
+  const bodyAt = renderer.indexOf('out.print(FPSTR(PAGE_STRUCTURES_BODY))');
+  const tabsAt = renderer.indexOf('out.print(FPSTR(STRUCTURES_TABS_JS))');
+  ok(bodyAt >= 0 && tabsAt >= 0, 'both prints exist');
+  ok(bodyAt < tabsAt, 'PAGE_STRUCTURES_BODY must come first');
+});
+
+test('Quick Navigation is gone and the Save stays inside Configuration', function () {
+  ok(body.indexOf("id='sec-nav'") < 0, 'no sec-nav block');
+  const configAt = body.indexOf("id='sec-config'");
+  const diagAt = body.indexOf("id='sec-diagnostic'");
+  ok(configAt >= 0 && diagAt > configAt, 'sections present in order');
+  const config = body.substring(configAt, diagAt);
+  ok(config.indexOf("form='structures-form'") >= 0, 'Save button lives inside sec-config');
+});
+
+test('tab engine creates four i18n buttons and shows only Overview', function () {
+  const dom = new JSDOM('<!doctype html><html><body><div class="wrap">' +
+    "<div id='sec-overview'>overview</div>" +
+    "<div id='sec-config'>config</div>" +
+    "<div id='sec-diagnostic'>diagnostic</div>" +
+    "<div id='sec-errors'>errors</div>" +
+    '</div></body></html>', { runScripts: 'outside-only' });
+  dom.window.eval(script);
+  const d = dom.window.document;
+  const btns = d.querySelectorAll('.aw-tab-btn');
+  is(btns.length, 4, 'four tabs');
+  is(btns[1].getAttribute('data-i18n'), 'tabStructConfig', 'i18n key on Configuration');
+  is(d.getElementById('sec-overview').style.display, '', 'Overview visible');
+  is(d.getElementById('sec-config').style.display, 'none', 'Configuration hidden');
+  is(d.getElementById('sec-diagnostic').style.display, 'none', 'Diagnostics hidden');
+  is(d.getElementById('sec-errors').style.display, 'none', 'Errors hidden');
+});
+
+test('clicking a tab swaps exactly one visible section', function () {
+  const dom = new JSDOM('<!doctype html><html><body><div class="wrap">' +
+    "<div id='sec-overview'>overview</div>" +
+    "<div id='sec-config'>config</div>" +
+    "<div id='sec-diagnostic'>diagnostic</div>" +
+    "<div id='sec-errors'>errors</div>" +
+    '</div></body></html>', { runScripts: 'outside-only' });
+  dom.window.eval(script);
+  const d = dom.window.document;
+  const btns = d.querySelectorAll('.aw-tab-btn');
+  btns[1].click();
+  is(d.getElementById('sec-config').style.display, '', 'Configuration visible');
+  is(d.getElementById('sec-overview').style.display, 'none', 'Overview hidden');
+  btns[3].click();
+  is(d.getElementById('sec-errors').style.display, '', 'Errors visible');
+  is(d.getElementById('sec-config').style.display, 'none', 'Configuration hidden again');
+});
+
+console.log('\n=== Structures Tabs Tests ===');
+console.log('passed:', passed, 'failed:', failed);
+if (failed) process.exitCode = 1;

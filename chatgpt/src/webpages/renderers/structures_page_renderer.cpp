@@ -46,7 +46,6 @@ static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
     function setup(){
         var wrap = document.querySelector('.wrap');
         if (!wrap) return;
-        var secNav = byId('sec-nav');
         var secOverview = byId('sec-overview');
         var secConfig = byId('sec-config');
         var secDiagnostic = byId('sec-diagnostic');
@@ -54,10 +53,10 @@ static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
         if (!secOverview || !secConfig || !secDiagnostic || !secErrors) return;
 
         var groups = [
-            { label:t('tabStructOverview', 'Overview'), nodes:[secNav || secOverview, secOverview] },
-            { label:t('tabStructConfig', 'Configuration'), nodes:[secConfig] },
-            { label:t('tabStructDiagnostic', 'Diagnostics'), nodes:[secDiagnostic] },
-            { label:t('tabStructErrors', 'Erros'), nodes:[secErrors] }
+            { key:'tabStructOverview', label:t('tabStructOverview', 'Overview'), nodes:[secOverview] },
+            { key:'tabStructConfig', label:t('tabStructConfig', 'Configuration'), nodes:[secConfig] },
+            { key:'tabStructDiagnostic', label:t('tabStructDiagnostic', 'Diagnostics'), nodes:[secDiagnostic] },
+            { key:'tabStructErrors', label:t('tabStructErrors', 'Errors'), nodes:[secErrors] }
         ];
 
         var bar = document.createElement('div');
@@ -68,6 +67,7 @@ static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'aw-tab-btn';
+            btn.setAttribute('data-i18n', groups[i].key);
             btn.textContent = groups[i].label;
             (function(index){
                 btn.onclick = function(){ activate(buttons, groups, index); };
@@ -76,8 +76,7 @@ static const char STRUCTURES_TABS_JS[] PROGMEM = R"JSTABS(
             bar.appendChild(btn);
         }
 
-        var firstNode = secNav || secOverview;
-        wrap.insertBefore(bar, firstNode);
+        wrap.insertBefore(bar, secOverview);
         activate(buttons, groups, 0);
     }
     setup();
@@ -93,10 +92,11 @@ size_t streamStructuresPageToPrint(Print& out) {
     }
 #endif
     n += streamPageShellStart(out, "🏭 Amada Welding");
-    out.print(FPSTR(STRUCTURES_TABS_JS));
-    n += strlen_P(STRUCTURES_TABS_JS);
     out.print(FPSTR(PAGE_STRUCTURES_BODY));
     n += strlen_P(PAGE_STRUCTURES_BODY);
+    // After the body: the tab engine needs #sec-overview/#sec-config present.
+    out.print(FPSTR(STRUCTURES_TABS_JS));
+    n += strlen_P(STRUCTURES_TABS_JS);
     out.print("<script src='/config-manager.js'></script>");
     n += strlen("<script src='/config-manager.js'></script>");
     n += streamAutoJsTag(out, true);

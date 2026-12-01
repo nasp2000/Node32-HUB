@@ -9,6 +9,8 @@ function assert(c, m) { if (c) passed++; else { console.log('  FAIL:', m); faile
 var asset = path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'assets',
   'page_rs232_asset.cpp');
 var src = fs.readFileSync(asset, 'utf8');
+var home = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages',
+  'renderers', 'home_page_renderer.h'), 'utf8');
 var m = src.match(/<script>([\s\S]*?)<\/script>/);
 assert(!!m, 'asset carries one inline <script>');
 
@@ -26,6 +28,19 @@ assert(script.indexOf("action.split") < 0 && script.indexOf("'deactivate'") >= 0
 assert(script.indexOf("rt('rs232TabModules'") >= 0, 'third tab label is wired');
 assert(src.indexOf("id='rs232-modules-release-btn'") >= 0, 'release-port button exists');
 assert(src.indexOf("id='rs232-section-modules'") >= 0, 'Modules section exists');
+// Show-on-Home is a positive checkbox: checked = visible, so the POST carries
+// hidden=0 when checked and hidden=1 when unchecked.
+assert(script.indexOf('cb.checked=!m.hidden') >= 0, 'checkbox means Show on Home');
+assert(script.indexOf("rs232ModulesAction('hide',x,!c.checked)") >= 0,
+  'checkbox sends the inverted hidden flag');
+assert(src.indexOf("id='rs232-save-row'") >= 0, 'Save row has an id for the tab engine');
+assert(script.indexOf("idx===0?'none':''") >= 0, 'Save is hidden on the Modules tab');
+assert(script.indexOf("if(typeof showSavedCard==='function')showSavedCard();") >= 0,
+  'showSavedCard is guarded (no ReferenceError when auto.js is absent)');
+['RS232_MOD_TDK', 'RS232_MOD_STRUCTURES', 'RS232_MOD_IPG', 'RS232_MOD_RAMBOX'].forEach(function (mod) {
+  assert(home.indexOf('rs232ModuleHidden(' + mod + ')') >= 0,
+    'Home ETag includes the ' + mod + ' hide flag');
+});
 
 console.log('\n=== RS232 Modules Asset Tests ===');
 console.log('passed:', passed, 'failed:', failed);
