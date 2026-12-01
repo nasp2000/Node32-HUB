@@ -346,7 +346,7 @@ void streamSharedSerialMonitorPage(Print& out) {
 
     // Serial Monitor popup page — full-screen debug terminal with module tag filtering.
 
-    out.print(R"HTML(<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Serial Monitor</title><script>window._localPagesNeverExpire=true;</script><script src='/auto.js'></script><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:monospace;background:#020617;color:#b5bbc9;display:flex;flex-direction:column;height:100vh;overflow:hidden}#toolbar{display:flex;flex-wrap:wrap;gap:5px;padding:6px 10px;background:#060d28;border-bottom:2px solid #1e66c7;align-items:center;flex-shrink:0}#srch-wrap{position:relative;display:inline-flex;align-items:center}#srch-wrap input{background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:4px 22px 4px 7px;border-radius:5px;font-size:12px;width:155px}#srch-x{position:absolute;right:4px;background:none;border:none;color:#64748b;font-size:11px;cursor:pointer;padding:0 2px;line-height:1}#srch-x:hover{color:#e0e7ff}#toolbar select{background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:4px 5px;border-radius:5px;font-size:12px;max-width:160px}.tb-btn{background:#1e3a8a;border:1px solid #1e66c7;color:#e0e7ff;padding:4px 8px;border-radius:5px;font-size:12px;cursor:pointer;white-space:nowrap}.tb-btn:hover{background:#2563eb;border-color:#3b82f6}.tb-pause{background:#7c3aed;border-color:#a78bfa}.tb-pause:hover{background:#6d28d9}.tb-paused{background:#b91c1c;border-color:#f87171;animation:blk .8s step-end infinite}@keyframes blk{50%{opacity:.4}}#optbar{display:flex;gap:12px;padding:4px 10px;background:#060d28;border-bottom:1px solid #1e66c7;font-size:12px;align-items:center;flex-shrink:0;flex-wrap:wrap}#optbar label{display:flex;align-items:center;gap:4px;cursor:pointer;color:#94a3b8}#optbar input[type=checkbox]{accent-color:#3b82f6;width:13px;height:13px}#statbar{display:flex;gap:12px;padding:3px 10px;background:#060d28;border-bottom:1px solid #1e3a5f;font-size:11px;color:#64748b;flex-shrink:0;flex-wrap:wrap;align-items:center}#statbar b{color:#60a5fa}#buf{flex:1;overflow-y:auto;padding:5px 8px;font-size:12px;line-height:1.55;background:#020617}#buf::-webkit-scrollbar{width:7px}#buf::-webkit-scrollbar-track{background:#060d28}#buf::-webkit-scrollbar-thumb{background:#1e66c7;border-radius:4px}#buf::-webkit-scrollbar-thumb:hover{background:#3b82f6}.msg{padding:2px 4px;border-bottom:1px solid #0a1628;border-left:3px solid transparent;word-break:break-all}.msg.nw{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msg.wr{white-space:pre-wrap}.msg:hover{background:#0a1628;border-left-width:4px}.ts{color:#3b82f6;margin-right:5px;user-select:none;font-weight:bold}.lt{font-weight:bold;margin-right:4px}.mtag{font-weight:bold;margin-right:4px;cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px}.mtag:hover{opacity:.75}.msg-txt{color:#c0cce0}mark{background:#fbbf24;color:#000;padding:0 2px;border-radius:2px;font-style:normal}.empty-state{text-align:center;padding:40px;color:#475569;font-size:14px}#cbar{display:flex;gap:6px;padding:6px 10px;background:#060d28;border-top:2px solid #1e66c7;flex-shrink:0;align-items:center}#cbar select{background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:5px 6px;border-radius:5px;font-size:12px}#cbar input{flex:1;background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:5px 9px;border-radius:5px;font-size:12px}#cbar input::placeholder{color:#64748b}#cbar button{background:#1e66c7;border:none;color:#fff;padding:5px 13px;border-radius:5px;font-size:12px;cursor:pointer;white-space:nowrap;font-weight:bold}#cbar button:hover{background:#3b82f6}.bottom-nav{display:none!important}</style></head><body><div id='toolbar'><div id='srch-wrap'><input id='srch' type='text' placeholder='Filter...' oninput='renderMsgs()'><button id='srch-x' onclick='clearSearch()' title='Clear search'>&#215;</button></div><select id='ftype' onchange='renderMsgs()'><option value=''>All types</option><option value='INFO'>INFO</option><option value='WARN'>WARN</option><option value='ERROR'>ERROR</option><option value='DEBUG'>DEBUG</option><option value='CRITICAL_EVENT'>CRITICAL_EVENT</option><option value='COMMAND_RESPONSE'>COMMAND_RESPONSE</option><option value='TELNET_EVENT'>TELNET_EVENT</option></select><select id='ftag' onchange='renderMsgs()'><option value=''>All modules</option></select><button id='btn-pause' class='tb-btn tb-pause' onclick='togglePause()'>⏸ Pause</button><button id='btn-load' class='tb-btn' onclick='forceLoad()'>🔄 Refresh</button><button id='btn-copy-all' class='tb-btn' onclick='copyAll()'>📋 Copy</button><button id='btn-export' class='tb-btn' onclick='exportTxt()'>⬇ Export</button><button id='btn-clear' class='tb-btn' onclick='clearFilter()'>✕ Clear</button></div><div id='optbar'><label><input type='checkbox' id='optAuto' checked onchange='toggleAR()'><span>Auto 3s</span></label><label><input type='checkbox' id='optScroll' checked><span>Scroll</span></label><label><input type='checkbox' id='optWrap' checked onchange='renderMsgs()'><span>Wrap</span></label><label><input type='checkbox' id='optRegex' onchange='renderMsgs()'><span>Regex</span></label></div><div id='statbar'><span><b id='sMsgs'>0</b>/<b id='sTotal'>0</b> msgs</span><span>Heap: <b id='sHeap'>-</b> KB</span><span>Updated: <b id='sTime'>-</b></span><span>State: <b id='sStatus' style='color:#f59e0b'>&#9679;</b></span><b id='sPaused' style='display:none;color:#f87171'>&#9646;&#9646; PAUSED</b></div><div id='buf'><div class='empty-state'>Loading messages...</div></div><div id='cbar'><select id='ctype'><option value='sys'>System</option>)HTML");
+    out.print(R"HTML(<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Serial Monitor</title><script>window._localPagesNeverExpire=true;</script><script src='/auto.js'></script><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:monospace;background:#020617;color:#b5bbc9;display:flex;flex-direction:column;height:100vh;overflow:hidden}#toolbar{display:flex;flex-wrap:wrap;gap:5px;padding:6px 10px;background:#060d28;border-bottom:2px solid #1e66c7;align-items:center;flex-shrink:0}#srch-wrap{position:relative;display:inline-flex;align-items:center}#srch-wrap input{background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:4px 22px 4px 7px;border-radius:5px;font-size:12px;width:155px}#srch-x{position:absolute;right:4px;background:none;border:none;color:#64748b;font-size:11px;cursor:pointer;padding:0 2px;line-height:1}#srch-x:hover{color:#e0e7ff}#toolbar select{background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:4px 5px;border-radius:5px;font-size:12px;max-width:160px}.tb-btn{background:#1e3a8a;border:1px solid #1e66c7;color:#e0e7ff;padding:4px 8px;border-radius:5px;font-size:12px;cursor:pointer;white-space:nowrap}.tb-btn:hover{background:#2563eb;border-color:#3b82f6}.tb-pause{background:#7c3aed;border-color:#a78bfa}.tb-pause:hover{background:#6d28d9}.tb-paused{background:#b91c1c;border-color:#f87171;animation:blk .8s step-end infinite}@keyframes blk{50%{opacity:.4}}#optbar{display:flex;gap:12px;padding:4px 10px;background:#060d28;border-bottom:1px solid #1e66c7;font-size:12px;align-items:center;flex-shrink:0;flex-wrap:wrap}#optbar label{display:flex;align-items:center;gap:4px;cursor:pointer;color:#94a3b8}#optbar input[type=checkbox]{accent-color:#3b82f6;width:13px;height:13px}#statbar{display:flex;gap:12px;padding:3px 10px;background:#060d28;border-bottom:1px solid #1e3a5f;font-size:11px;color:#64748b;flex-shrink:0;flex-wrap:wrap;align-items:center}#statbar b{color:#60a5fa}#buf{flex:1;overflow-y:auto;padding:5px 8px;font-size:12px;line-height:1.55;background:#020617;overflow-anchor:none}#buf::-webkit-scrollbar{width:7px}#buf::-webkit-scrollbar-track{background:#060d28}#buf::-webkit-scrollbar-thumb{background:#1e66c7;border-radius:4px}#buf::-webkit-scrollbar-thumb:hover{background:#3b82f6}.msg{padding:2px 4px;border-bottom:1px solid #0a1628;border-left:3px solid transparent;word-break:break-all}.msg.nw{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msg.wr{white-space:pre-wrap}.msg:hover{background:#0a1628;border-left-width:4px}.ts{color:#3b82f6;margin-right:5px;user-select:none;font-weight:bold}.lt{font-weight:bold;margin-right:4px}.mtag{font-weight:bold;margin-right:4px;cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px}.mtag:hover{opacity:.75}.msg-txt{color:#c0cce0}mark{background:#fbbf24;color:#000;padding:0 2px;border-radius:2px;font-style:normal}.empty-state{text-align:center;padding:40px;color:#475569;font-size:14px}#cbar{display:flex;gap:6px;padding:6px 10px;background:#060d28;border-top:2px solid #1e66c7;flex-shrink:0;align-items:center}#cbar select{background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:5px 6px;border-radius:5px;font-size:12px}#cbar input{flex:1;background:#0b3069;border:1px solid #1e66c7;color:#e0e7ff;padding:5px 9px;border-radius:5px;font-size:12px}#cbar input::placeholder{color:#64748b}#cbar button{background:#1e66c7;border:none;color:#fff;padding:5px 13px;border-radius:5px;font-size:12px;cursor:pointer;white-space:nowrap;font-weight:bold}#cbar button:hover{background:#3b82f6}.bottom-nav{display:none!important}</style></head><body><div id='toolbar'><div id='srch-wrap'><input id='srch' type='text' placeholder='Filter...' oninput='renderMsgs()'><button id='srch-x' onclick='clearSearch()' title='Clear search'>&#215;</button></div><select id='ftype' onchange='renderMsgs()'><option value=''>All types</option><option value='INFO'>INFO</option><option value='WARN'>WARN</option><option value='ERROR'>ERROR</option><option value='DEBUG'>DEBUG</option><option value='CRITICAL_EVENT'>CRITICAL_EVENT</option><option value='COMMAND_RESPONSE'>COMMAND_RESPONSE</option><option value='TELNET_EVENT'>TELNET_EVENT</option></select><select id='ftag' onchange='renderMsgs()'><option value=''>All modules</option></select><button id='btn-pause' class='tb-btn tb-pause' onclick='togglePause()'>⏸ Pause</button><button id='btn-load' class='tb-btn' onclick='forceLoad()'>🔄 Refresh</button><button id='btn-copy-all' class='tb-btn' onclick='copyAll()'>📋 Copy</button><button id='btn-export' class='tb-btn' onclick='exportTxt()'>⬇ Export</button><button id='btn-clear' class='tb-btn' onclick='clearFilter()'>✕ Clear</button></div><div id='optbar'><label><input type='checkbox' id='optAuto' checked onchange='toggleAR()'><span>Auto 3s</span></label><label><input type='checkbox' id='optScroll' checked><span>Scroll</span></label><label><input type='checkbox' id='optWrap' checked onchange='renderMsgs()'><span>Wrap</span></label><label><input type='checkbox' id='optRegex' onchange='renderMsgs()'><span>Regex</span></label></div><div id='statbar'><span><b id='sMsgs'>0</b>/<b id='sTotal'>0</b> msgs</span><span>Heap: <b id='sHeap'>-</b> KB</span><span>Updated: <b id='sTime'>-</b></span><span>State: <b id='sStatus' style='color:#f59e0b'>&#9679;</b></span><b id='sPaused' style='display:none;color:#f87171'>&#9646;&#9646; PAUSED</b></div><div id='buf'><div class='empty-state'>Loading messages...</div></div><div id='cbar'><select id='ctype'><option value='sys'>System</option>)HTML");
 
 #if ENABLE_RS232==1
 
@@ -366,6 +366,10 @@ var allMsgs=[],arInterval=null,_msgCount=0,isLoading=false,isPaused=false;
 // MON-3: self-scheduled poll with backoff while the log is idle.
 var _pollTimer=0,_pollDelay=3000;
 var POLL_BASE_MS=3000,POLL_MAX_MS=15000;
+// MON-8: first paint asks for one short page, then walks backwards until the
+// 300-message cap, so a full buffer no longer blocks the page on one big dump.
+var MSG_CAP=300,PAGE_MSGS=60;
+var _olderTimer=0,_oldestSeq=0,_hasOlder=false;
 function nextPollDelay(cur,grew){if(grew)return POLL_BASE_MS;var n=(cur||POLL_BASE_MS)*2;return n>POLL_MAX_MS?POLL_MAX_MS:n;}
 
 var typeColors={INFO:'#10b981',WARN:'#f59e0b',ERROR:'#ef4444',DEBUG:'#71717a',CRITICAL_EVENT:'#f97316',COMMAND_RESPONSE:'#60a5fa',TELNET_EVENT:'#a78bfa'};
@@ -508,7 +512,7 @@ function hasActiveFilter(){
 }
 
 // MON-3: append only the new rows, in ONE DocumentFragment insertion, and drop
-// the rows the 500-message cap pushed out from the top.
+// the rows the MSG_CAP slice pushed out from the top.
 function appendNewRows(nNew,dropFromTop){
 
   var buf=document.getElementById('buf');
@@ -561,7 +565,7 @@ function load(){
 
   isLoading=true;document.getElementById('sStatus').style.color='#f59e0b';
 
-  var fl=_msgCount===0?500:200;
+  var fl=_msgCount===0?PAGE_MSGS:200;
 
   var prevTotal=_msgCount,prevLen=allMsgs.length;
 
@@ -573,15 +577,34 @@ function load(){
 
       var nw=d.messages||[];var tot=d.total||0;
 
-      var resetCase=(tot<prevTotal);
+      // A response whose window does not start where our list ends (behind or
+      // ahead) is not contiguous with it: treat it as a reset and refill the
+      // oldest side from window_start.
+      var contiguous=(d.window_start===undefined)||(d.window_start===prevTotal);
 
-      if(resetCase){allMsgs=nw;knownTags={};}
+      var resetCase=(!allMsgs.length)||(tot<prevTotal)||!contiguous;
 
-      else{allMsgs=allMsgs.concat(nw);if(allMsgs.length>500)allMsgs=allMsgs.slice(-500);}
+      var dropped=0;
+
+      if(resetCase){allMsgs=nw;}else{allMsgs=allMsgs.concat(nw);}
+
+      // Keep the newest MSG_CAP rows; whatever leaves the top moves _oldestSeq,
+      // otherwise the backfill would ask for a page below the real oldest.
+      if(allMsgs.length>MSG_CAP){dropped=allMsgs.length-MSG_CAP;allMsgs=allMsgs.slice(dropped);}
+
+      if(resetCase)knownTags={};
 
       nw.forEach(function(m){var t=extractTag(m.text);if(t)knownTags[t]=(knownTags[t]||0)+1;});
 
       buildTagFilter();_msgCount=tot;
+
+      if(resetCase){
+        // The list now starts at window_start: remember where to keep walking back.
+        _oldestSeq=(d.window_start!==undefined)?(d.window_start+dropped):Math.max(0,tot-nw.length);
+        _hasOlder=(d.oldest_seq!==undefined)&&(_oldestSeq>d.oldest_seq);
+      }else if(dropped){
+        _oldestSeq+=dropped;
+      }
 
       document.getElementById('sHeap').textContent=Math.round((d.heap_free||0)/1024);
 
@@ -613,6 +636,8 @@ function load(){
 
       schedulePoll(_pollDelay);
 
+      scheduleOlder();
+
     }).catch(function(e){
 
       isLoading=false;
@@ -625,7 +650,123 @@ function load(){
 
       schedulePoll(_pollDelay);
 
+      scheduleOlder();
+
     });
+
+}
+
+// MON-8: backfill. The newest page is already on screen; each step asks for the
+// messages immediately BELOW the oldest one held (until=<seq>) and puts them on
+// top, stopping at the 300-message cap or the oldest retained message.
+function stopOlder(){if(_olderTimer){clearTimeout(_olderTimer);_olderTimer=0;}}
+
+function scheduleOlder(){
+
+  stopOlder();
+
+  if(isPaused||isLoading||!_hasOlder||allMsgs.length>=MSG_CAP)return;
+
+  _olderTimer=setTimeout(function(){_olderTimer=0;loadOlder();},150);
+
+}
+
+function loadOlder(){
+
+  if(isPaused||!_hasOlder||allMsgs.length>=MSG_CAP)return;
+
+  _hasOlder=false; // one request in flight; the reply re-arms it
+
+  fetch('/api/serial-monitor?limit_msgs='+PAGE_MSGS+'&until='+_oldestSeq+'&no_cmds=1&t='+Date.now(),{cache:'no-store'})
+
+    .then(function(r){return r.ok?r.json():Promise.reject('HTTP '+r.status);})
+
+    .then(function(d){
+
+      var old=d.messages||[];
+
+      if(!old.length){_hasOlder=false;return;} // nothing older in the buffer
+
+      allMsgs=old.concat(allMsgs);
+
+      var dropped=0;
+
+      if(allMsgs.length>MSG_CAP){dropped=allMsgs.length-MSG_CAP;allMsgs=allMsgs.slice(dropped);}
+
+      old.forEach(function(m){var t=extractTag(m.text);if(t)knownTags[t]=(knownTags[t]||0)+1;});
+
+      if(d.window_start!==undefined){
+
+        _oldestSeq=d.window_start+dropped;
+
+        _hasOlder=(d.oldest_seq!==undefined)&&(_oldestSeq>d.oldest_seq);
+
+      }
+
+      buildTagFilter();
+
+      if(hasActiveFilter())renderMsgs();else prependOlderRows(old,dropped);
+
+      scheduleOlder();
+
+    }).catch(function(e){
+
+      document.getElementById('sStatus').style.color='#f59e0b';
+
+      _hasOlder=true; // retry on the next poll, not in a tight loop
+
+    });
+
+}
+
+// Older rows are inserted above the list, keeping the reader's position (or the
+// bottom, when autoscroll is on) instead of rebuilding 300 rows.
+function prependOlderRows(rows,dropFromTop){
+
+  var buf=document.getElementById('buf');
+
+  if(!buf||!rows.length)return;
+
+  var empty=buf.querySelector('.empty-state');
+
+  if(empty)buf.innerHTML='';
+
+  var wrapFont=document.getElementById('optWrap').checked?'wr':'nw';
+
+  var term=document.getElementById('srch').value;
+
+  var isRx=document.getElementById('optRegex').checked;
+
+  var tLow=term.toLowerCase();
+
+  var frag=document.createDocumentFragment();
+
+  for(var i=0;i<rows.length;i++){
+
+    var tmp=document.createElement('div');
+
+    tmp.innerHTML=msgHtml(rows[i],wrapFont,term,isRx,tLow);
+
+    if(tmp.firstChild)frag.appendChild(tmp.firstChild);
+
+  }
+
+  var atBottom=(buf.scrollHeight-buf.scrollTop-buf.clientHeight)<24;
+
+  var oldH=buf.scrollHeight;
+
+  buf.insertBefore(frag,buf.firstChild);
+
+  // The array kept the newest rows: the overflow comes off the TOP.
+  for(var d=0;d<dropFromTop&&buf.firstChild;d++)buf.removeChild(buf.firstChild);
+
+  if(document.getElementById('optScroll').checked||atBottom){buf.scrollTop=buf.scrollHeight;}
+
+  else{buf.scrollTop+=buf.scrollHeight-oldH;}
+
+  document.getElementById('sMsgs').textContent=allMsgs.length;
+
+  document.getElementById('sTotal').textContent=allMsgs.length;
 
 }
 
@@ -658,7 +799,7 @@ function togglePause(){
 
   document.getElementById('sPaused').style.display=isPaused?'':'none';
 
-  if(isPaused){stopPoll();}
+  if(isPaused){stopPoll();stopOlder();}
 
   else{_pollDelay=POLL_BASE_MS;load();}
 
@@ -672,7 +813,7 @@ function copyAll(){var lines=allMsgs.map(function(m){return fmtTs(msgTs(m))+' ['
 
 function exportTxt(){var lines=allMsgs.map(function(m){return fmtTs(msgTs(m))+' ['+m.type+'] '+m.text;}).join('\n');var bl=new Blob([lines],{type:'text/plain'});var url=URL.createObjectURL(bl);var a=document.createElement('a');a.href=url;a.download='serial_monitor_'+Date.now()+'.txt';a.click();URL.revokeObjectURL(url);}
 
-var _loadTimer=0,_retry429=0;function scheduleLoad(){if(_loadTimer)clearTimeout(_loadTimer);_loadTimer=setTimeout(function(){_loadTimer=0;if(!isLoading&&!isPaused)load();},1200);}function sendCmd(){var cmd=document.getElementById('cmd').value.trim();if(!cmd)return;var ctype=document.getElementById('ctype').value;var url=ctype==='rs232'?'/api/rs232-command':ctype==='modbus'?'/api/modbus-command':'/api/system-command';fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:cmd})}).then(function(r){return _readApiReply(r);}).then(function(rep){var j=rep.json;var resp=j?((j.response)?j.response:(j.success?'Sent':'Failed')):_apiReplyText(rep);if(!(j&&j.streamed)){var ts=Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/1000);allMsgs.push({ts:ts,type:j?'COMMAND_RESPONSE':'ERROR',text:'\u279c '+cmd+' \u2192 '+resp});if(allMsgs.length>500)allMsgs=allMsgs.slice(-500);}document.getElementById('cmd').value='';_retry429=0;renderMsgs();scheduleLoad();}).catch(function(e){customAlert('Error: '+e);scheduleLoad();});}
+var _loadTimer=0,_retry429=0;function scheduleLoad(){if(_loadTimer)clearTimeout(_loadTimer);_loadTimer=setTimeout(function(){_loadTimer=0;if(!isLoading&&!isPaused)load();},1200);}function sendCmd(){var cmd=document.getElementById('cmd').value.trim();if(!cmd)return;var ctype=document.getElementById('ctype').value;var url=ctype==='rs232'?'/api/rs232-command':ctype==='modbus'?'/api/modbus-command':'/api/system-command';fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:cmd})}).then(function(r){return _readApiReply(r);}).then(function(rep){var j=rep.json;var resp=j?((j.response)?j.response:(j.success?'Sent':'Failed')):_apiReplyText(rep);if(!(j&&j.streamed)){var ts=Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/1000);allMsgs.push({ts:ts,type:j?'COMMAND_RESPONSE':'ERROR',text:'\u279c '+cmd+' \u2192 '+resp});if(allMsgs.length>MSG_CAP){_oldestSeq+=allMsgs.length-MSG_CAP;allMsgs=allMsgs.slice(-MSG_CAP);}}document.getElementById('cmd').value='';_retry429=0;renderMsgs();scheduleLoad();}).catch(function(e){customAlert('Error: '+e);scheduleLoad();});}
 
 load();
 

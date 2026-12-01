@@ -72,6 +72,8 @@ void registerMonitorBufferRoutes(AsyncWebServer& server, const WebRouteContext& 
             readParamInt(request, "limit_msgs", readParamInt(request, "limit", 100)),
             request->hasParam("since"),
             (size_t)readParamInt(request, "since", 0),
+            request->hasParam("until"),
+            (size_t)readParamInt(request, "until", 0),
             request->hasParam("no_cmds") && readParamValue(request, "no_cmds") == String("1"),
             request->hasParam("last_seq"),
             (unsigned long)strtoul(readParamValue(request, "last_seq").c_str(), nullptr, 10),

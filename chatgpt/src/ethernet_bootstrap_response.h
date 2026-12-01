@@ -389,6 +389,7 @@ static void ethernetHandleModbusCommandPost(EthernetClient& client, const String
 static void ethernetHandleSerialMonitorGet(EthernetClient& client, const String& query) {
     String limitMsgsValue = ethernetGetFormValue(query, "limit_msgs");
     String sinceValue = ethernetGetFormValue(query, "since");
+    String untilValue = ethernetGetFormValue(query, "until");
     String lastSeqValue = ethernetGetFormValue(query, "last_seq");
     String maxBytesValue = ethernetGetFormValue(query, "max_bytes");
     String limitLinesValue = ethernetGetFormValue(query, "limit_lines");
@@ -400,6 +401,8 @@ static void ethernetHandleSerialMonitorGet(EthernetClient& client, const String&
         limitMsgsValue.toInt(),
         sinceValue.length() > 0,
         (size_t)sinceValue.toInt(),
+        untilValue.length() > 0,
+        (size_t)untilValue.toInt(),
         ethernetFormHasTruthyValue(query, "no_cmds"),
         lastSeqValue.length() > 0,
         (unsigned long)strtoul(lastSeqValue.c_str(), nullptr, 10),

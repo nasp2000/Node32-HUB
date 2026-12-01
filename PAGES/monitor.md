@@ -6,9 +6,11 @@
 
 > Screenshot: `desktop/monitor.png` (1440 × 1038 — `/monitor`: Actions, Send Command and the
 > live RX buffer with proximity telemetry) and `desktop/serial_monitor.png` (1440 × 900 —
-> `/serial-monitor` with 500/500 messages; captured with `--wait 95000` because the first
-> poll of 500 messages takes ≈90 s, `BACKLOG.md` MON-7, and with `--anon` so the device
-> MAC/IPs are placeholders). `desktop/buffer_viewer.png` (1440 × 900) covers the
+> `/serial-monitor` with 500/500 messages; captured with `--anon` so the device MAC/IPs are
+> placeholders). **That image predates MON-8** (it was taken with `--wait 95000` because the
+> old first poll asked 500 messages and took ≈90 s — `BACKLOG.md` MON-7); the page now
+> paints 60 messages and backfills to **300/300**, so the screenshot has to be recaptured on
+> the first build that ships MON-8. `desktop/buffer_viewer.png` (1440 × 900) covers the
 > full-screen **Buffer Viewer** opened from `/monitor` → Open RX Viewer. Index and proof in
 > `desktop/README.md`.
 
@@ -40,7 +42,7 @@ All three count as **concurrent web sessions** (`allowHtmlClient`) but are
 | Feature flag | `ENABLE_PAGE_MONITOR` (page + routes compiled out when `0`; both share the flag) |
 | WiFi server | `web_routes_monitor.cpp:467` (`/monitor`), `:526` (`/serial-monitor`), `:508` (`/buffer-viewer`) |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:183` (`/monitor`), `:196` (`/serial-monitor`) |
-| Shared streamer | `web_monitor_pages.cpp` — `streamSharedMonitorPage` (`:7`), `streamSharedSerialMonitorPage` (`:451`), `streamSharedBufferViewerPage` (`:443`) |
+| Shared streamer | `web_monitor_pages.cpp` — `streamSharedMonitorPage` (`:7`), `streamSharedSerialMonitorPage` (`:345`), `streamSharedBufferViewerPage` (`:337`) |
 | Home entry | Home page "📊 Data Reception" + "📺 Serial Monitor" buttons (`home_page_renderer.h`) |
 | Auth / session | `ensureBasicAuth` + `allowHtmlClient`; `ETag` + `private, max-age=15, must-revalidate` |
 | Session exemption | ALWAYS exempt (local processing) — never kicked by time, no option needed |
@@ -150,17 +152,27 @@ by that module (`filterTag`).
   `❌ Error: HTTP <status> — <body excerpt>` instead of a generic failure or "network error".
 - i18n via `data-i18n*` + `/api/lang` (auto.js); the runtime placeholder uses `_t()`.
 
-### `/serial-monitor` (`web_monitor_pages.cpp:471-681`)
+### `/serial-monitor` (`web_monitor_pages.cpp` — `streamSharedSerialMonitorPage`)
 
-- **State**: `allMsgs[]` (capped 500), `_msgCount` (last server total), `isLoading`,
-  `isPaused`, `knownTags{}` (module counts).
-- **`load()`**: `GET /api/serial-monitor?limit_msgs=200&since=<count>&t=<now>` (first load
-  `limit_msgs=500`). If server `total < _msgCount` (log cleared) → reset. Appends new msgs,
-  updates tag filter and heap/time/status bars. **MON-3:** an idle poll (`total` unchanged)
-  performs **no DOM work at all**; growth appends only the new rows through
-  `appendNewRows()` (one `DocumentFragment` insertion, and it removes exactly the rows the
-  500-message cap dropped). A reset or an active filter/search falls back to the full
-  render. 429 → retry up to 2× (1.2 s backoff).
+- **State**: `allMsgs[]` (capped **`MSG_CAP=300`**), `_msgCount` (last server total),
+  `_oldestSeq` (absolute seq of `allMsgs[0]`) + `_hasOlder` (older messages still in the
+  ring), `isLoading`, `isPaused`, `knownTags{}` (module counts).
+- **`load()`**: `GET /api/serial-monitor?limit_msgs=<PAGE_MSGS 60 | 200>&since=<count>&t=<now>`
+  — first paint asks **one short page (60)** instead of the whole buffer (**MON-8**). If the
+  reply's `window_start` is not exactly `_msgCount` (a hole, or the list is empty) the
+  response is a reset: `allMsgs` is replaced and the anchor is rebuilt from `window_start`.
+  Growth appends only the new rows through `appendNewRows()` (one `DocumentFragment`
+  insertion, and it removes exactly the rows the 300-message cap dropped); a reset or an
+  active filter/search falls back to the full render. Whenever rows leave the top,
+  `_oldestSeq` moves with them. 429 → retry up to 2× (1.2 s backoff).
+- **Backwards backfill (MON-8)**: the newest page renders first, then
+  `scheduleOlder()`/`loadOlder()` asks for the page **below** the oldest message held —
+  `GET /api/serial-monitor?limit_msgs=60&until=<_oldestSeq>&no_cmds=1` — and
+  `prependOlderRows()` puts it **on top** until the 300-message cap or
+  `window_start <= oldest_seq`. One request in flight; the poll re-arms the walk; pause
+  stops it. `#buf` carries `overflow-anchor:none` so the page owns the scroll position:
+  with **Scroll** on the view stays at the newest message, with Scroll off the prepend
+  compensates `scrollTop` by the inserted height and a reader keeps their place.
 - **Adaptive poll (MON-3)**: `schedulePoll(nextPollDelay(_pollDelay, grew))` — 3 s while
   `total` advances, doubling to a **15 s cap** while it stalls, snapping back to 3 s on
   the first new message (also on Refresh/Resume). Pause and the Auto checkbox stop/restart
@@ -192,7 +204,7 @@ by that module (`filterTag`).
 | `/api/clear-buffer` | POST | `sharedWebClearReceivedBuffer`; 503 `{status:busy}` if locked |
 | `/api/monitor-status` | GET | `sharedWebBuildMonitorStatusJson` (`web_shared_logic.cpp:533`): `{status,isReceiving,bufferUsage,bufferSize,buffer_seq,last_rx_ms,now_ms}` |
 | `/api/received-text` | GET | `sharedWebBuildReceivedText` (`web_shared_logic.cpp:566`): params `limit` (100), `max_bytes` (4096), `include_partial`, `download`; streamed with `HeavyApiRequestGuard` 400 ms |
-| `/api/serial-monitor` | GET | `sharedWebStreamSerialMonitorJson` — params `limit_msgs`, `since`, `no_cmds`, `last_seq`, `max_bytes`, `limit_lines`, `debug`; 500 ms guard. WiFi handler opens the response stream with a **16 KB initial buffer** (up from 1460 B) and the serializer feeds `esp_task_wdt_reset()` every 32 messages / 512 raw buffer bytes — prevents a **task-WDT reboot** when `/serial-monitor` is the first page opened right after boot (WiFi `async_tcp` is subscribed to TWDT and used to spend >5 s building the JSON, see `PAGES/BACKLOG.md` MON-6) |
+| `/api/serial-monitor` | GET | `sharedWebStreamSerialMonitorJson` — params `limit_msgs`, `since`, `until` (exclusive upper bound, the page walks backwards), `no_cmds`, `last_seq`, `max_bytes`, `limit_lines`, `debug`; window math in `serial_monitor_window.h` (`oldestAbs`/`since`/`until`, capped to the newest `limit_msgs`); the payload carries `total`, `window_start` (absolute seq of the first message emitted) and `oldest_seq` (oldest retained). 500 ms guard. WiFi handler opens the response stream with a **16 KB initial buffer** (up from 1460 B) and the serializer feeds `esp_task_wdt_reset()` every 32 messages / 512 raw buffer bytes — prevents a **task-WDT reboot** when `/serial-monitor` is the first page opened right after boot (WiFi `async_tcp` is subscribed to TWDT and used to spend >5 s building the JSON, see `PAGES/BACKLOG.md` MON-6) |
 | `/api/system-command` | POST | `command_api_handler.cpp:270` — form or JSON `{command}`; `status`/`help` inline, else queued via `enqueueRS232Command` |
 | `/api/rs232-command` | POST | same file `:303` — form or JSON `{command, template?}` → RS232 queue |
 | `/api/modbus-command` | POST | same file — sends command to Modbus engine |
@@ -245,9 +257,10 @@ None of these pages write persistent config. They are read-only views of runtime
 |---|---|---|---|
 | 1 | `/monitor` i18n was done by `_rxT(key, pt, en)` with a **PT fallback selected by `_rxLangCode()`** (browser-language heuristic), bypassing `data-i18n`/`/api/lang` and able to show PT to EN browsers. **Fixed (MON-1):** the ad-hoc helpers are gone; the page uses `data-i18n`/`data-i18n-html`/`data-i18n-placeholder` + `/api/lang` like every other page, and the runtime status strings use `window._t` (new `data-i18n-placeholder` support in `auto.js`). Tests: `test_monitor_i18n.js` (EN and PT dictionaries applied to the real markup). | Medium | **fixed** |
 | 2 | `/monitor` opened/closed a session via `POST /api/monitor-open|close`; the counters only fed an `override` flag. **Investigated and removed (MON-2):** `monitorOpenClients` was never read, `autoEmailMonitorOverrideActive` was set to false on both open and close and its only reader (`manage_email_impl.h:170`) explicitly ignored it; no status payload exposed them and the page never read `override`. The module is deleted, the handlers answer `{status:"ok"}`, and the stale include in `ethernet.cpp` is gone. Tests: `test_monitor_session_dead_state` (3 cases / 17 assertions). | Low | **fixed** |
-| 3 | `/serial-monitor` re-rendered up to 500 rows every 3 s regardless of activity. **Fixed (MON-3):** an unchanged `total` (buffer_seq) performs no DOM work; growth appends only the new rows in one `DocumentFragment` and trims exactly the rows the 500 cap drops; the poll backs off 3 s → 6 s → 12 s → 15 s while the log is idle and resets to 3 s on new data (self-scheduled `setTimeout`, no fixed interval). Tests: `test_serial_monitor_render` (4 cases / 23 assertions) + `tests/web/test_serial_monitor_render.js` (7 cases: stall keeps the same nodes, backoff/cap/reset, 500-cap trim, filtered fallback). | Low | **fixed** |
+| 3 | `/serial-monitor` re-rendered up to 500 rows every 3 s regardless of activity. **Fixed (MON-3):** an unchanged `total` (buffer_seq) performs no DOM work; growth appends only the new rows in one `DocumentFragment` and trims exactly the rows the cap drops; the poll backs off 3 s → 6 s → 12 s → 15 s while the log is idle and resets to 3 s on new data (self-scheduled `setTimeout`, no fixed interval). Tests: `test_serial_monitor_render` (native contract) + `tests/web/test_serial_monitor_render.js` (stall keeps the same nodes, backoff/cap/reset, cap trim, filtered fallback). | Low | **fixed** |
 | 4 | `sendCmd`/`send()` relied on `r.json()` — the command endpoints can return non-JSON (e.g. 503 text/HTML) and the `.catch` then masked the real cause as a network error. **Fixed (MON-4):** both read the reply with the shared `window._readApiReply` / `_apiReplyText` helpers in `auto.js` (body read as text, parsed only when possible; tags stripped and the excerpt capped at 120 chars). A non-JSON reply shows `HTTP <status> — <body excerpt>` — as `❌ Error:` in the `/monitor` placeholder and as an `ERROR` line in `/serial-monitor`; the JSON happy path is unchanged. Tests: `test_cmd_reply_nonjson` (native contract, 2 cases / 18 assertions), `test_serial_monitor.js` +4 cases (503 HTML, 503 text, truncated 200, JSON unchanged), `test_monitor_send_reply.js` (2 cases). | Low | **fixed** |
 | 5 | `#srch-x` and search rely on `document.getElementById('srch').value` at render time; the finding claimed the input had no `input` listener, so the list would only re-filter on the next poll. **Verified already implemented (MON-5):** the markup has carried `oninput='renderMsgs()'` since the initial import (same for `#ftype`/`#ftag` `onchange`), so typing re-filters immediately with no request; `#srch-x` calls `clearSearch()`. No page code was needed — a regression test now pins it: `tests/web/test_serial_monitor_render.js` (handler present, typing filters 6→3 rows without a fetch and without disturbing the poll, clear restores all 6). | Low | **already fixed** |
+| 6 | `/serial-monitor` first paint waited on the **whole 500-message buffer** in one blocking response (~90 s on a full log, MON-7). **Fixed (MON-8):** the first request asks 60 messages, the newest render immediately, and the page walks backwards with `until=<absolute seq>` until the **300-message cap** or the oldest retained message; each older page is prepended without rebuilding the list and without moving a reader who scrolled up. The server gained `until` plus `window_start`/`oldest_seq` anchors (`serial_monitor_window.h`), and a reply that does not continue the list (a gap) is a reset instead of a silent hole. Tests: `test_serial_monitor_window` (6 cases / 24 assertions), `test_serial_monitor_render` (MON-8 contract), `tests/web/test_serial_monitor_render.js` (first paint 60 + `until` walk + cap + prepend overflow + anchor move + stop at the oldest), plus a real-browser run of the page: 5 requests (1×60 + 4×60) → 300 rows 900–1199, autoscroll at the bottom, and a scrolled-up reader keeps their offset (`scrollTop` 200 → 1616 for a 1416 px page). | High | **fixed** |
 
 ---
 
@@ -261,6 +274,8 @@ None of these pages write persistent config. They are read-only views of runtime
 | Open/close/clear handlers | `chatgpt/src/webpages/handlers_unified/monitor_handler.cpp` |
 | Command send handlers | `chatgpt/src/webpages/handlers/command_api_handler.cpp` |
 | Buffer + log JSON builders | `chatgpt/src/web_shared_logic.cpp` (`:533`,`:566`) |
+| `/api/serial-monitor` window math (`since`/`until`/cap) | `chatgpt/src/serial_monitor_window.h` |
+| Tests | `tests/native/test_serial_monitor_render.cpp`, `tests/native/test_serial_monitor_window.cpp`, `tests/web/test_serial_monitor_render.js`, `tests/web/test_serial_monitor.js` |
 | Session state | `chatgpt/src/monitor_session_state.{h,cpp}` |
 | Log pipeline (source of serial-monitor data) | `chatgpt/src/logger_impl.h` |
 | Ethernet routes | `ethernet_bootstrap_routes.h:183,196` |

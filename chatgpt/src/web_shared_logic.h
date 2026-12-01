@@ -140,6 +140,8 @@ void sharedWebStreamSerialMonitorJson(
     int limitMsgs,
     bool hasSince,
     size_t sinceValue,
+    bool hasUntil,
+    size_t untilValue,
     bool skipCmds,
     bool hasLastSeq,
     unsigned long lastSeqValue,

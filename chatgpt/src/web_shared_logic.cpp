@@ -4,6 +4,7 @@
 // across 9 translation units. Moved here to compile once.
 
 #include "web_shared_logic.h"
+#include "serial_monitor_window.h"
 #include "usbip_server.h"
 #include "usb_host_manager.h"
 #include "littlefs_manager.h"
@@ -912,6 +913,8 @@ void sharedWebStreamSerialMonitorJson(
     int limitMsgs,
     bool hasSince,
     size_t sinceValue,
+    bool hasUntil,
+    size_t untilValue,
     bool skipCmds,
     bool hasLastSeq,
     unsigned long lastSeqValue,
@@ -930,6 +933,10 @@ void sharedWebStreamSerialMonitorJson(
     out.print(psramFound() ? F("true") : F("false"));
 
     out.print(F(",\"messages\":["));
+    // Absolute sequence window this dump covers, so the page can walk backwards
+    // (window_start = seq of the first message here, oldest_seq = oldest kept).
+    unsigned long windowStartSeq = 0;
+    unsigned long oldestSeq = 0;
     if (psramLogBuffer && psramLogCount > 0) {
         // When NTP becomes valid after boot, old log entries may still contain
         // boot-relative seconds (millis/1000). Remap those legacy entries to
@@ -963,23 +970,12 @@ void sharedWebStreamSerialMonitorJson(
 
         size_t bufCount = (psramLogCount < SHARED_WEB_LOG_BUFFER_SIZE) ? psramLogCount : SHARED_WEB_LOG_BUFFER_SIZE;
         size_t start = (psramLogCount >= SHARED_WEB_LOG_BUFFER_SIZE) ? psramLogHead : 0;
-        size_t iBegin = 0;
-        size_t iCount = bufCount;
-
-        if (hasSince) {
-            if (sinceValue >= psramLogCount) {
-                iCount = 0;
-            } else {
-                size_t oldestAbs = psramLogCount - bufCount;
-                iBegin = (sinceValue > oldestAbs) ? (sinceValue - oldestAbs) : 0;
-                iCount = bufCount - iBegin;
-            }
-        }
-
-        if ((int)iCount > limitMsgs) {
-            iBegin += iCount - (size_t)limitMsgs;
-            iCount = (size_t)limitMsgs;
-        }
+        const SerialMonitorWindow win = serialMonitorWindow(
+            psramLogCount, bufCount, hasSince, sinceValue, hasUntil, untilValue, limitMsgs);
+        const size_t iBegin = win.first;
+        const size_t iCount = win.count;
+        windowStartSeq = win.windowStart;
+        oldestSeq = win.oldest;
 
         bool first = true;
         unsigned int wdtFeedMsgs = 0;
@@ -1007,6 +1003,11 @@ void sharedWebStreamSerialMonitorJson(
         }
     }
     out.print(F("]"));
+
+    out.print(F(",\"window_start\":"));
+    out.print(windowStartSeq);
+    out.print(F(",\"oldest_seq\":"));
+    out.print(oldestSeq);
 
     out.print(F(",\"rs232_commands\":["));
 #if ENABLE_RS232==1

@@ -72,6 +72,7 @@ function makeHarness(fetchImpl) {
     _readApiReply: reply.read,
     _apiReplyText: reply.text,
     _retry429: 0,
+    MSG_CAP: 300,   // cap the page keeps (sendCmd echoes its reply into allMsgs)
     customAlert: function (m) { calls.alert.push(String(m)); },
     Date: Date
   };

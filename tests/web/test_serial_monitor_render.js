@@ -73,7 +73,8 @@ async function boot(first) {
     win: win, doc: win.document, timers: timers, intervals: intervals, queue: queue,
     fetches: fetches,
     push: function (d) { queue.push(d); },
-    load: async function () { win.load(); await tick(); }
+    load: async function () { win.load(); await tick(); },
+    loadOlder: async function () { win.loadOlder(); await tick(); }
   };
 }
 
@@ -129,17 +130,103 @@ async function run() {
     is(app.win._pollDelay, 3000, 'delay back to 3s');
   });
 
-  // Cap: 500 rows, then 3 more -> the 3 oldest nodes leave the DOM.
+  // Cap: the first paint keeps the newest 300 of a 500-message buffer, then 3
+  // more -> the 3 oldest nodes leave the DOM.
   var big = { total: 500, messages: Array.from({ length: 500 }, function (_, i) { return msg(i); }) };
   var app2 = await boot(big);
   var oldest = app2.doc.querySelector('#buf .msg');
+  test('the first paint stops at 300 messages', function () {
+    is(rowCount(app2.doc), 300, '300 rows');
+    is(app2.win.allMsgs.length, 300, '300 messages kept');
+    ok(app2.doc.querySelector('#buf').textContent.indexOf('line 499') >= 0, 'newest row present');
+    ok(app2.doc.querySelector('#buf').textContent.indexOf('line 199') < 0, 'older content dropped');
+    ok(app2.fetches[0].indexOf('limit_msgs=60') >= 0, 'first paint asks one short page');
+  });
   app2.push({ total: 503, messages: [msg(500), msg(501), msg(502)] });
   await app2.load();
-  test('the 500-message cap trims exactly the dropped rows', function () {
-    is(rowCount(app2.doc), 500, 'still 500 rows');
+  test('the 300-message cap trims exactly the dropped rows', function () {
+    is(rowCount(app2.doc), 300, 'still 300 rows');
     ok(app2.doc.querySelector('#buf .msg') !== oldest, 'the oldest row was removed');
-    ok(app2.doc.querySelector('#buf').textContent.indexOf('line 499') >= 0, 'newest row present');
-    ok(app2.doc.querySelector('#buf').textContent.indexOf('line 0') < 0, 'oldest content gone');
+    ok(app2.doc.querySelector('#buf').textContent.indexOf('line 502') >= 0, 'newest row present');
+  });
+
+  // MON-8: newest page first, then the page walks BACKWARDS with until=<seq>
+  // and puts each older page on top.
+  var page1 = {
+    total: 1000, window_start: 940, oldest_seq: 0,
+    messages: Array.from({ length: 60 }, function (_, i) { return msg(940 + i); })
+  };
+  var app5 = await boot(page1);
+  app5.push({
+    total: 1000, window_start: 880, oldest_seq: 0,
+    messages: Array.from({ length: 60 }, function (_, i) { return msg(880 + i); })
+  });
+  await app5.loadOlder();
+  test('older messages are fetched with until and prepended above the list', function () {
+    is(app5.win.allMsgs.length, 120, '120 messages held');
+    is(rowCount(app5.doc), 120, '120 rows rendered');
+    ok(app5.fetches[1].indexOf('until=940') >= 0, 'asked for the page below the oldest held');
+    ok(app5.doc.querySelector('#buf').textContent.indexOf('line 880') >= 0, 'oldest of the new page is on screen');
+    is(app5.doc.querySelector('#buf .msg').textContent.indexOf('line 880') >= 0, true, 'inserted at the top');
+    is(app5.win._oldestSeq, 880, 'next page starts below 880');
+    is(app5.win._hasOlder, true, 'more history available');
+  });
+
+  // Overflow while prepending keeps the NEWEST 300 and the DOM in step with
+  // the array (280 held + 60 older = 340 -> drop the 40 oldest).
+  var app6 = await boot({
+    total: 380, window_start: 100, oldest_seq: 0,
+    messages: Array.from({ length: 280 }, function (_, i) { return msg(100 + i); })
+  });
+  app6.push({
+    total: 380, window_start: 40, oldest_seq: 0,
+    messages: Array.from({ length: 60 }, function (_, i) { return msg(40 + i); })
+  });
+  await app6.loadOlder();
+  test('a prepend that overflows drops the oldest rows, not the newest', function () {
+    is(app6.win.allMsgs.length, 300, '300 messages kept');
+    is(rowCount(app6.doc), 300, 'array and DOM agree');
+    ok(app6.doc.querySelector('#buf .msg').textContent.indexOf('line 80') >= 0, 'first kept row is 80');
+    ok(app6.doc.querySelector('#buf').textContent.indexOf('line 379') >= 0, 'newest row still present');
+    ok(app6.doc.querySelector('#buf').textContent.indexOf('line 79') < 0, 'the 40 dropped rows are gone');
+  });
+
+  // Growth that drops the oldest held rows moves the backfill anchor with it,
+  // otherwise the walk would ask for a page below the real oldest (a hole).
+  var app8 = await boot({
+    total: 400, window_start: 100, oldest_seq: 0,
+    messages: Array.from({ length: 300 }, function (_, i) { return msg(100 + i); })
+  });
+  app8.push({
+    total: 450, window_start: 400, oldest_seq: 0,
+    messages: Array.from({ length: 50 }, function (_, i) { return msg(400 + i); })
+  });
+  await app8.load();
+  app8.win.MSG_CAP = 400;   // room for one more page, so the walk actually runs
+  app8.push({ total: 450, window_start: 90, oldest_seq: 0, messages: [] });
+  await app8.loadOlder();
+  test('the backfill anchor follows the rows the cap dropped', function () {
+    is(app8.win._oldestSeq, 150, 'anchor moved by the 50 dropped rows');
+    var last = app8.fetches[app8.fetches.length - 1];
+    ok(last.indexOf('until=150') >= 0, 'walked from the new oldest');
+  });
+
+  // The walk stops at the oldest retained message.
+  app5.push({ total: 1000, window_start: 0, oldest_seq: 0, messages: [] });
+  await app5.loadOlder();
+  test('the backwards walk stops at the oldest retained message', function () {
+    is(app5.win._hasOlder, false, 'nothing older');
+    is(app5.fetches.length, 3, 'no extra request');
+  });
+
+  var app7 = await boot({
+    total: 360, window_start: 60, oldest_seq: 0,
+    messages: Array.from({ length: 300 }, function (_, i) { return msg(60 + i); })
+  });
+  await app7.loadOlder();
+  test('a full list issues no backfill request', function () {
+    is(app7.win._hasOlder, true, 'history still exists');
+    is(app7.fetches.length, 1, 'capped at 300, no fetch');
   });
 
   // A filter active at growth time falls back to a full render (correctness).

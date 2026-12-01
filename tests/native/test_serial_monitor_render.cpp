@@ -7,8 +7,10 @@
 //     data advances, doubling to a 15 s cap while `total` (buffer_seq) stalls;
 //   - a stalled poll does not touch the DOM at all;
 //   - growth appends only the new rows, in one DocumentFragment, and drops the
-//     rows the 500-message cap removed;
+//     rows the 300-message cap removed;
 //   - a buffer reset or an active filter falls back to the full render.
+//   - the first paint asks one short page and then walks BACKWARDS with
+//     until=<seq>, prepending each older page until the 300-message cap.
 //
 // The runtime behaviour is exercised by tests/web/test_serial_monitor_render.js;
 // this pins the source wiring so neither half can be removed silently.
@@ -69,11 +71,35 @@ TEST_CASE("growth appends the delta in one fragment and trims the cap") {
     // One fragment insertion instead of a full innerHTML rebuild.
     CHECK(page.find("document.createDocumentFragment();") != std::string::npos);
     CHECK(page.find("buf.appendChild(frag);") != std::string::npos);
-    // Drop exactly the rows the 500-message slice removed.
+    // Drop exactly the rows the MSG_CAP slice removed.
     CHECK(page.find("buf.removeChild(buf.firstChild);") != std::string::npos);
     // The load path only appends when messages arrived...
     CHECK(page.find("}else if(nw.length){") != std::string::npos);
     CHECK(page.find("appendNewRows(nw.length,(prevLen+nw.length)-allMsgs.length);") != std::string::npos);
+}
+
+// MON-8: full buffers were dumped in one blocking response and the page waited
+// for all of it. The page now asks for PAGE_MSGS, then walks backwards.
+TEST_CASE("the page backfills older messages instead of one big dump") {
+    const std::string page = src();
+    CHECK(page.find("var MSG_CAP=300,PAGE_MSGS=60;") != std::string::npos);
+    CHECK(page.find("var fl=_msgCount===0?PAGE_MSGS:200;") != std::string::npos);
+    // Backwards request: the page below the oldest message held.
+    CHECK(page.find("'&until='+_oldestSeq+'&no_cmds=1&t='") != std::string::npos);
+    // Older rows go on top, newest kept when the cap is exceeded.
+    CHECK(page.find("function prependOlderRows(") != std::string::npos);
+    CHECK(page.find("buf.insertBefore(frag,buf.firstChild);") != std::string::npos);
+    CHECK(page.find("dropFromTop&&buf.firstChild") != std::string::npos);
+    // The walk stops at the cap or at the oldest retained message...
+    CHECK(page.find("!_hasOlder||allMsgs.length>=MSG_CAP") != std::string::npos);
+    CHECK(page.find("_hasOlder=(d.oldest_seq!==undefined)&&(_oldestSeq>d.oldest_seq);") != std::string::npos);
+    // ...and the anchor moves with the rows the cap drops, or the next page
+    // would start below the real oldest (a hole in the list).
+    CHECK(page.find("_oldestSeq+=dropped;") != std::string::npos);
+    CHECK(page.find("_oldestSeq=d.window_start+dropped;") != std::string::npos);
+    // ...and is re-armed after every poll.
+    CHECK(countOf(page, "scheduleOlder();") >= 3);
+    CHECK(page.find("if(allMsgs.length>MSG_CAP){dropped=allMsgs.length-MSG_CAP;allMsgs=allMsgs.slice(dropped);}") != std::string::npos);
 }
 
 TEST_CASE("a reset or an active filter still takes the full-render path") {
