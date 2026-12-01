@@ -216,6 +216,11 @@
 #endif
 
 // --- SD Card ---
+// 0 = SD backend not compiled (stubs only): persistent telemetry/pages use
+// LittleFS, bulk/session data uses the PSRAM VFS. Board profile owns the value
+// (user_config.h board defaults: N16R8 devkit 0, boards with a TF slot 1);
+// user_config.h STEP 1 can override. Packs only force it when the profile
+// needs the SD library (RADIO local playback) or never uses it (RS232).
 #ifndef ENABLE_SDCARD
   #define ENABLE_SDCARD             1
 #endif

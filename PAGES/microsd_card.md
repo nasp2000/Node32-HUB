@@ -19,6 +19,11 @@ touches `/config`) or **PSRAM** (volatile, temporary only — G-code, buffers). 
 interval, on/off switch, file format, email report, auto-cleanup (always active: only
 threshold % + keep days), and mount/unmount/refresh of the card. The page is **always
 available** — on SD-less boards it doubles as the Flash/PSRAM storage status/config page.
+Whether the SD backend exists at all is a **build decision of the board profile**
+(`ENABLE_SDCARD`), not a page setting: the N16R8 builds (RAMBOX, RS232, ENVIRONMENT,
+S3 CNC) ship with `0`, so the card buttons only answer on boards that have a TF
+socket. The page never promises SD when the firmware was built without it
+(§9 "Storage profile").
 
 ---
 
@@ -27,7 +32,8 @@ available** — on SD-less boards it doubles as the Flash/PSRAM storage status/c
 | Item | Value |
 |---|---|
 | Page URL | `GET /sdcard` |
-| Feature flag | `ENABLE_PAGE_SDCARD` (`config_defaults.h:270`, default `1`) |
+| Feature flag | `ENABLE_PAGE_SDCARD` (`config_defaults.h:308`, default `1`) |
+| Storage backend | `ENABLE_SDCARD` — **build profile of the board**, not this page: `1` = SD compiled, `0` = stubs only (LittleFS + PSRAM). N16R8 devkit = 0; 8DI8DO/CAM/Touch7/P4 = 1. See §9 and `ARCHITECTURE.md` §6.2. |
 | WiFi server | `web_routes_storage.cpp:84` — streams via `streamSdcardPageToPrint()` |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:176` → `streamSharedSdcardPage` (`web_shared_pages.cpp:95`) |
 | Home entry | Home page "💾 microSD/PSRAM" button (`home_page_renderer.h:375`, shown when flag on) |
@@ -246,6 +252,15 @@ but are no longer written).
 
 ## 9. Runtime engine
 
+- **Storage profile (build-time, owned by the board)** — `ENABLE_SDCARD` selects the
+  whole backend: `1` compiles `sdcard.cpp` + `sd_*_impl.h` (SDMMC or SPI driver, mount
+  and write tasks, retry timer, card pins); `0` compiles only the stubs in `sdcard.h`
+  and `runtime_storage.cpp`, so no SD driver/task/pin is linked. Defaults come from
+  `user_config.h` board A (N16R8 devkit = 0, no socket) and `board_pins.h` blocks
+  (8DI8DO, S3 CAM, Touch7 SPI, P4 = 1); `user_config.h` STEP 1 can override, and packs
+  only force it where the profile needs the library (RADIO local playback). Runtime
+  order afterwards: SD when `sdcardShouldUseSD()`, else LittleFS at the same path, else
+  the PSRAM VFS. Full matrix + A/B job: `ARCHITECTURE.md` §6.2.
 - **Data capture + buffered flush** — `runtime_storage.cpp`: per-source double buffers
   (`activeBuffer`/`flushBuffer`) swap and a dedicated `sdCardWriteTask` flush data at the
   configured `flush_interval`; everything short-circuits when `getSdcardEnabled()` is false

@@ -75,8 +75,8 @@
         <!-- PACK_NONE -->
         <div id="pck-n16r8-none" class="pck-content">
             <h2>PACK_NONE: Manual configuration</h2>
-            <p>All features configurable via <code>user_config.h</code>. Default: RS232, OLED, SDCARD enabled; everything else off.</p>
-            <p>Pins follow the defaults below: RS232 on GPIO16/17, OLED on 21/48, microSD on 39/38/40.</p>
+            <p>All features configurable via <code>user_config.h</code>. Default: RS232 and OLED enabled, <strong>SD card off</strong> (the N16R8 devkit has no TF socket) — storage runs on Flash LittleFS plus the PSRAM VFS. Wire a socket on 39/38/40 and set <code>ENABLE_SDCARD 1</code> in STEP 1 to use a card. Everything else off.</p>
+            <p>Pins follow the defaults below: RS232 on GPIO16/17, OLED on 21/48, and the optional microSD wiring on 39/38/40 (SD off by default).</p>
 
         <h2>Quick wiring reference: N16R8</h2>
         <pre class="diagram">RS232 option A: MAX3232 (original):
@@ -97,7 +97,8 @@ UDA1334A DAC (I2S - PACK_RADIO):
 OLED SSD1306 (Wire):
   SDA=GPIO21  SCL=GPIO48  VCC=3V3
 
-microSD (SDMMC 1-bit):
+microSD (SDMMC 1-bit) — OPTIONAL: the N16R8 devkit has no socket; wire one
+only if the build sets ENABLE_SDCARD 1 (otherwise LittleFS + PSRAM are used):
   CLK=GPIO39  CMD=GPIO38  D0=GPIO40
 
 AHT20/BMP280 + INA226 (Wire1, if ENABLE_ENVIRONMENT):
@@ -187,12 +188,13 @@ MQ-135 / HX711 / Sound / MAX31865 CS (pick ONE on GPIO5):
             <tr><td>SCL</td><td class="gpio">48</td><td>LCD_SCL. Remapped from GPIO9.</td></tr>
         </tbody></table>
 
-        <h3>microSD: SDMMC 1-bit</h3>
+        <h3>microSD: SDMMC 1-bit (optional — devkit has no socket)</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
             <tr><td>CLK</td><td class="gpio">39</td><td>SDCARD_CLK_PIN</td></tr>
             <tr><td>CMD</td><td class="gpio">38</td><td>SDCARD_CMD_PIN</td></tr>
             <tr><td>D0</td><td class="gpio">40</td><td>SDCARD_D0_PIN: conflicts with Modbus RTU TX</td></tr>
         </tbody></table>
+        <p class="note">Only compiled when the build sets <code>ENABLE_SDCARD=1</code>. Without a card the same data goes to LittleFS (persistent) and the PSRAM VFS (session), so nothing is lost.</p>
 
         <h3>Modbus RTU / DB25 Bridge: UART1</h3>
         <table><thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead><tbody>
@@ -275,7 +277,8 @@ UDA1334A DAC (I2S) default: BCLK=GPIO26  WSEL=GPIO25  DIN=GPIO27  (PACK_RADIO: B
 OLED SSD1306 (Wire):
   SDA=GPIO21  SCL=GPIO48  VCC=3V3
 
-microSD (SDMMC 1-bit):
+microSD (SDMMC 1-bit) — OPTIONAL: the N16R8 devkit has no socket; wire one
+only if the build sets ENABLE_SDCARD 1 (otherwise LittleFS + PSRAM are used):
   CLK=GPIO39  CMD=GPIO38  D0=GPIO40
 
 AHT20/BMP280 + INA226 (Wire1, safe to combine):
@@ -292,8 +295,8 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_RAMBOX -->
         <div id="pck-n16r8-rambox" class="pck-content">
             <h2>&#128038; PACK_RAMBOX: Pigeon racing (Unikon terminal)</h2>
-            <p>Enables: RS232 (+ charts), UNIKON, SMTP, GOOGLE_EMAIL, OTA, LCD_SCREEN, SDCARD, MDNS, NTP. Disables: ETHERNET, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, all sensors, TELNET.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>. The <code>/rs232</code> &rarr; <strong>Modules</strong> tab lists only the RAMBOX module in this pack (activate/hide/deactivate-all); the Unikon/Bricon switch stays on <code>/rambox</code>.</p>
+            <p>Enables: RS232 (+ charts), UNIKON, SMTP, GOOGLE_EMAIL, OTA, LCD_SCREEN, MDNS, NTP, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, SNIFFER, MODBUS, CAN, SCHEDULER, all sensors, TELNET.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>rambox32.local</code>. The <code>/rs232</code> &rarr; <strong>Modules</strong> tab lists only the RAMBOX module in this pack (activate/hide/deactivate-all); the Unikon/Bricon switch stays on <code>/rambox</code>. Storage: <strong>LittleFS</strong> (flash) for config/logs/charts and the PSRAM VFS for session data — the devkit has no TF socket, so this pack builds with <code>ENABLE_SDCARD=0</code>.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">16/17</td><td>RS232 TX/RX (UART2)</td><td>Talks to the RAMBOX/Unikon clock through MAX3232 or SZFYD</td></tr>
                 <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>Display SSD1306</td></tr>
@@ -325,14 +328,14 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_ENVIRONMENT -->
         <div id="pck-n16r8-env" class="pck-content">
             <h2>&#127758; PACK_ENVIRONMENT: Environmental sensors</h2>
-            <p>Enables: AHT20/BMP280, MQ135, RS232 (+ charts), SMTP, SCHEDULER, SDCARD, LCD_SCREEN, NTP, MDNS. Disables: ETHERNET, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>.</p>
+            <p>Enables: AHT20/BMP280, MQ135, RS232 (+ charts), SMTP, SCHEDULER, LCD_SCREEN, NTP, MDNS, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>. Storage: no TF socket, so <code>ENABLE_SDCARD=0</code> — sensor history, CSV and <code>.chart</code> persist in <strong>LittleFS</strong> at the same paths (SD first when a carrier wires a socket on 39/38/40 and sets <code>ENABLE_SDCARD 1</code> in STEP 1); RS232 session data uses the PSRAM VFS.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">5</td><td>MQ135 AOUT</td><td>ADC1_CH1 (voltage divider for 5&nbsp;V); shared with HX711 DATA, the sound sensor and MAX31865 CS, one at a time</td></tr>
                 <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (Wire1)</td></tr>
                 <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>MAX3232 or SZFYD, same as the RS232 pack</td></tr>
                 <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
-                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD (1-bit)</td></tr>
+                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>optional microSD (not fitted on the devkit; only with <code>ENABLE_SDCARD=1</code>)</td></tr>
 
             </tbody></table>
             <div class="info">packs/pack_environment.h</div>
@@ -342,7 +345,7 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <div id="pck-n16r8-radio" class="pck-content active">
             <h2>&#127911; PACK_RADIO: Harmonica-BOX (Internet radio &amp; MP3 player)</h2>
             <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA, MDNS, NTP. Disables: ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
-            <p>Answers at <code>harmonica-box.local</code>; Wi-Fi only, this pack does not build the Ethernet stack.</p>
+            <p>Answers at <code>harmonica-box.local</code>; Wi-Fi only, this pack does not build the Ethernet stack. Storage: <strong>SDCARD stays compiled</strong> because the local MP3 library needs the Harmonica Box TF socket (SDMMC 1-bit on 39/38/40); on a bare N16R8 without a socket the pack still boots and plays network streams (<code>/api/radio/status</code> reports <code>sd_mounted=false</code>).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">41</td><td>BCLK</td><td>UDA1334A module BCLK (I2S bit clock)</td></tr>
                 <tr><td class="gpio">42</td><td>WSEL</td><td>UDA1334A module WSEL (word select / LRCK)</td></tr>
@@ -379,11 +382,11 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_S3_CNC (USB Host OTG only) -->
         <div id="pck-n16r8-s3cnc" class="pck-content">
             <h2>&#9881; PACK_S3_CNC: GcodeSender-S3 (USB Host OTG only)</h2>
-            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, STRUCTURES_PAGE, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, OLED, SMTP.</p>
-            <p>Answers at <code>gcodesender-s3.local</code>. The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears.</p>
+            <p>Enables: GRBL, USB_HOST, ASYNC_WEBSOCKET, STRUCTURES_PAGE, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, OLED, SMTP.</p>
+            <p>Answers at <code>gcodesender-s3.local</code>. The controller is reached over <strong>USB Host OTG</strong>, and that is the only transport: the UART link is compiled out, so there is no Serial2 on GPIO16/17 and no runtime selector. The host starts in <code>setup()</code> and stays on; a CH340/CP2102 controller on the Type-A side is enumerated as soon as it appears. Storage: the <strong>board</strong> decides — the N16R8 devkit build has no socket (<code>ENABLE_SDCARD=0</code>, G-code rides the PSRAM VFS), while 8DI8DO/CAM builds compile SD and stream G-code from the card.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">19/20</td><td>USB D-/D+ (OTG)</td><td>the GRBL link: CH340/CP2102 controller on an OTG adapter</td></tr>
-                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>microSD for G-code files (PSRAM VFS fallback on a board without a slot)</td></tr>
+                <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>optional on N16R8 (build has <code>ENABLE_SDCARD=0</code>, G-code rides the PSRAM VFS); compiled on 8DI8DO/CAM</td></tr>
                 <tr><td class="gpio">43/44</td><td>UART0 TXD/RXD</td><td>debug console, with a USB-UART adapter</td></tr>
             </tbody></table>
             <div class="warn">&#9888; GPIO16/17 are OPI PSRAM pins on the N16R8 and this pack does not use them. Do not wire RS232 here: the RS232 pack is the one that drives those pins.</div>

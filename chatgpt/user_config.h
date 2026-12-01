@@ -184,7 +184,7 @@
 // STEP 2 -- MODULES, PROTOCOLS AND WEB PAGES
 //
 //  Board hardware is already ON for the selected board:
-//    A: N16R8       -- WiFi  (no screen, no SD; PSRAM VFS used as storage when SD=0)
+//    A: N16R8       -- WiFi  (no screen, no SD: LittleFS keeps telemetry, PSRAM VFS holds session data)
 //    B: 8DI8DO_POE  -- WiFi, W5500 Ethernet, SD, TCA9554 8DO, Buzzer, 8DI Proximity
 //    C: P4          -- RMII Ethernet, SD
 //
@@ -378,7 +378,7 @@
     #define ENABLE_ETHERNET         0
   #endif
   #ifndef ENABLE_SDCARD
-    #define ENABLE_SDCARD           0   // No SD slot on N16R8 devkit; PSRAM VFS is used as fallback storage
+    #define ENABLE_SDCARD           0   // No TF socket on the devkit: telemetry → LittleFS, session/bulk → PSRAM VFS
   #endif
   #ifndef ENABLE_RS232
     #define ENABLE_RS232            0

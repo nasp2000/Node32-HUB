@@ -104,7 +104,7 @@ Each pack defines:
 
 Build-time validation (`packs/pack_validator.h`, tested by `test_pack_validator`) enforces:
 - **Hardware conflicts**: Sniffer + RS232 (UART1), Sniffer + DB25 (UART1), Modbus RTU + DB25 (UART1)
-- **Dependency rules**: USBIP → USB_HOST, MODBUS_RTU/TCP/SLAVE → MODBUS, RS232_CHARTS → RS232, PAGE_GOOGLE_SCRIPT → GOOGLE_EMAIL, PAGE_SDCARD → SDCARD
+- **Dependency rules**: USBIP → USB_HOST, MODBUS_RTU/TCP/SLAVE → MODBUS, RS232_CHARTS → RS232, PAGE_GOOGLE_SCRIPT → GOOGLE_EMAIL. `PAGE_SDCARD` is **not** tied to `ENABLE_SDCARD`: the storage page exists on every pack (T12) and on SD-less builds it shows/configures the LittleFS/PSRAM tier.
 
 ## 6. Config & Persistence
 
@@ -228,6 +228,56 @@ flat 256 KB on flash — same content, rotation needs differ), blobs
 | modbus charts | configured (def. 30m) | yes (`.chart`) | ~30 min | yes (union) |
 | RS232 text/bulk | configured window + burst | trees differ (see above) | double buffers + live ring | yes (union: file + live tail, WiFi + Ethernet) |
 | RS232 `.chart` | configured (mirror; SD flush-driven as before) | yes (identical path, flash throttled) | live ring | yes (union, WiFi + Ethernet) |
+
+### 6.2 Storage backend by hardware profile (SD vs LittleFS)
+
+The board profile — not the pack — decides whether the SD backend exists.
+
+| Board profile (`env`) | TF socket | `ENABLE_SDCARD` default | Set in |
+|---|---|---|---|
+| N16R8 devkit (`n16r8`) | no | 0 | `user_config.h` board A |
+| Waveshare 8DI8DO (`waveshare_8di8do`) | yes | 1 | `board_pins.h` (8DI8DO block) |
+| S3 CAM (`n16r8` + `TARGET_BOARD_S3_CAM`) | yes (1-bit SDMMC) | 1 | `board_pins.h` (S3 CAM block) |
+| S3 TouchLCD-7 (`s3_touch7`) | yes (SPI, CS on CH422G EXIO4) | 1 | `board_pins.h` (TOUCH7 block) |
+| P4 CNC / P4 CAM (`esp32p4`, `esp32p4cam`) | yes (4-bit SDMMC) | 1 | `board_pins.h` (P4 blocks) |
+
+- **A pack may not invent an SD backend its board does not have.** N16R8 packs
+  keep the board value: RAMBOX, RS232, ENVIRONMENT and S3 CNC build
+  `ENABLE_SDCARD=0`. RADIO keeps `1` because its local MP3 library is the
+  reason the Harmonica Box carrier wires a socket on 39/38/40; without the
+  socket it still plays network streams. The same S3 CNC pack on 8DI8DO/CAM
+  gets SD from that board's block.
+- **User override:** `#define ENABLE_SDCARD 1` in `user_config.h` STEP 1 is read
+  before the board defaults (`#ifndef`) and before the pack, so an N16R8 carrier
+  with a socket wired on 39/38/40 keeps SD; removing the line returns to 0.
+- **Image per board:** `pio run -e <env>` builds one firmware per board+pack
+  (`build.yml` matrix); `rename_firmware.py` copies it to
+  `build/<version>_<env>_<pack>/`. Nothing switches images at runtime — the
+  board runs the image built for its env; the runtime chooses the backend.
+
+Runtime selection, identical in every pack:
+
+1. `sdcardBegin()` mounts SD (when compiled) on the board pins;
+   `sdcardShouldUseSD()` is true only when mounted and not in failure fallback.
+2. Persistent telemetry sinks (sensor history, `.chart`, proximity `/oee/`,
+   RS232 chart mirror, TDK CSV, `flash_fallback_store`) write SD while (1)
+   holds, else LittleFS **at the same path** — an absent card loses nothing.
+3. Bulk/session data (RS232/LPT live files, G-code above the PSRAM preload)
+   uses the PSRAM VFS (`currentStorageMode`): one-way `SD → PSRAM → NONE`
+   failover with manual retry, volatile by design. Large binaries
+   (`.bin`/`.avi`/`.gcode`) never go to LittleFS (§6.1 rule 5).
+4. `ENABLE_SDCARD=0` compiles the stubs in `sdcard.h` and `runtime_storage.cpp`
+   in place of `sdcard.cpp` + `sd_*_impl.h`: no SDMMC/SPI driver, mount/write
+   tasks, retry timer or SD pins claimed. `=1` on a board without a socket
+   compiles all of it and fails the mount at boot — cost without benefit.
+
+**Measured cost:** the `storage-ab` job in `.github/workflows/build.yml` builds
+`n16r8` + `PACK_ENVIRONMENT` twice (`-DENABLE_SDCARD=1`, then `0`), cleans
+between them and publishes the ELF footprint per region through
+`chatgpt/scripts/storage_ab_report.py` in the run's step summary. It measures
+the static image: SD_MMC/FatFS/VFS allocate their buffers at mount (only a
+board can trace that), and `CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL` (65536 B) is
+identical in both builds.
 
 ## 7. Memory Management
 

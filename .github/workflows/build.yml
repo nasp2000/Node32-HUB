@@ -194,3 +194,67 @@ jobs:
             # (the .elf only exists when the manual dispatch asked for it)
           if-no-files-found: warn
           retention-days: 7
+
+  # Storage profile A/B: same board + pack, SD backend compiled vs not. Proves
+  # both variants build and records the static IRAM/DRAM/PSRAM/flash delta that
+  # the SD stack adds (runtime FATFS/VFS/DMA heap growth needs a board, so it is
+  # not part of this number). Runs on the same push/PR filters as the firmware
+  # matrix; PACK_ENVIRONMENT is the no-socket N16R8 profile (ships with 0).
+  storage-ab:
+    name: Storage A/B (SD compiled vs not)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install system deps
+        # Same as the firmware matrix: g++/make are required, ccache is a
+        # speed-up only (scripts/ccache.py falls back when it is absent).
+        run: |
+          set -e
+          sudo apt-get update -qq
+          for i in 1 2 3; do sudo apt-get install -y -qq g++ make && break || sleep 20; done
+          command -v g++ >/dev/null && command -v make >/dev/null
+          sudo apt-get install -y -qq ccache || echo "::warning::ccache unavailable - building without it"
+      - name: Install PlatformIO
+        run: pip install --quiet platformio
+      - name: Cache PlatformIO platforms and packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-storage-ab-${{ hashFiles('chatgpt/platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-storage-ab-
+            ${{ runner.os }}-pio-
+      - name: Cache ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-ccache-storage-ab-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-storage-ab-
+      - name: Build with SD compiled (ENABLE_SDCARD=1)
+        env:
+          PLATFORMIO_BUILD_FLAGS: "-DSELECTED_PACK=PACK_ENVIRONMENT -DENABLE_SDCARD=1"
+        run: |
+          pio run --project-dir chatgpt -e n16r8 -j $(nproc)
+          cp chatgpt/.pio/build/n16r8/firmware.elf /tmp/sd_on.elf
+          cp chatgpt/.pio/build/n16r8/firmware.bin /tmp/sd_on.bin
+      - name: Clean build dir between variants
+        run: pio run --project-dir chatgpt -e n16r8 -t clean
+      - name: Build without SD (ENABLE_SDCARD=0)
+        env:
+          PLATFORMIO_BUILD_FLAGS: "-DSELECTED_PACK=PACK_ENVIRONMENT -DENABLE_SDCARD=0"
+        run: |
+          pio run --project-dir chatgpt -e n16r8 -j $(nproc)
+          cp chatgpt/.pio/build/n16r8/firmware.elf /tmp/sd_off.elf
+          cp chatgpt/.pio/build/n16r8/firmware.bin /tmp/sd_off.bin
+      - name: Report static footprint delta
+        run: |
+          ls -l /tmp/sd_on.bin /tmp/sd_off.bin
+          python chatgpt/scripts/storage_ab_report.py \
+            --with-sd /tmp/sd_on.elf --without-sd /tmp/sd_off.elf \
+            --reserve 65536 --summary "$GITHUB_STEP_SUMMARY"

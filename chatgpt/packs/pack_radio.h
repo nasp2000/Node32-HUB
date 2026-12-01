@@ -58,6 +58,10 @@
 
 #undef ENABLE_FILESYSTEM
 #define ENABLE_FILESYSTEM 1
+// Storage profile: the Harmonica Box carrier wires a TF socket (SDMMC 1-bit on
+// 39/38/40) for the local MP3 library, so SD stays compiled even though the
+// bare N16R8 devkit has no socket. Without a card the pack still boots and
+// plays network streams; /api/radio/status reports sd_mounted=false.
 #undef ENABLE_SDCARD
 #define ENABLE_SDCARD 1
 
@@ -141,7 +145,8 @@
 //   MUTE -> GPIO1 (OPTIONAL)  or  GND (no software control)
 //   SMT  -> GND (de-emphasis off)
 //   SF0  -> GND      SF1 -> GND               (I2S format, 00)
-// Note: microSD uses 1-bit SDMMC (CLK=48 CMD=47 D0=45). MUTE uses
+// Note: microSD uses 1-bit SDMMC on the N16R8 wiring (CLK=39 CMD=38 D0=40);
+//       the Harmonica carrier supplies the socket. MUTE uses
 //       GPIO1 (CAN_TX_PIN, free because CAN is disabled in this
 //       pack). OLED is disabled in this pack (ENABLE_LCD_SCREEN=0),
 //       so GPIO21/48 are also free.

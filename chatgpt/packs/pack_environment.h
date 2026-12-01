@@ -8,9 +8,11 @@
 // Access page:  NOT restricted
 //
 // Features ON:  WIFI, WIFI_WEB_SERVER, NTP, OTA, HTTP_BASIC_AUTH, SMTP,
-//               FILESYSTEM, SDCARD, LCD_SCREEN, PAGE_MONITOR, PAGE_ACCESS,
+//               FILESYSTEM, LCD_SCREEN, PAGE_MONITOR, PAGE_ACCESS,
 //               PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, RS232, SCHEDULER,
 //               AHT20_BMP280, MQ135
+// Storage:      LittleFS on flash (no TF socket on the N16R8 profile) — the
+//               sensor/chart history persists there at the same paths.
 // Features OFF: ETHERNET, MDNS, GOOGLE_EMAIL, PAGE_SDCARD, STRUCTURES_PAGE,
 //               API_REFERENCE_PAGE, DB25, SNIFFER, IPG_LASER, UNIKON, CAMERA,
 //               MODBUS*, CAN, TELNET, DEBUG_LOGS, ASYNC_WEBSOCKET,
@@ -55,8 +57,11 @@
 
 #undef ENABLE_FILESYSTEM
 #define ENABLE_FILESYSTEM 1
-#undef ENABLE_SDCARD
-#define ENABLE_SDCARD 1
+// Storage profile: the N16R8 devkit has no TF socket, so ENABLE_SDCARD keeps
+// the board default (0) and every telemetry sink hands over to LittleFS via
+// sdcardShouldUseSD() at the identical path. A carrier with a socket wired on
+// 39/38/40 opts in with `#define ENABLE_SDCARD 1` in user_config.h STEP 1
+// (STEP 1 is read before the board defaults, so the user value wins).
 
 #undef ENABLE_LCD_SCREEN
 #define ENABLE_LCD_SCREEN 1

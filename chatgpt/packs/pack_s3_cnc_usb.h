@@ -7,7 +7,10 @@
 // Email subj:   GcodeSender-S3
 // Branding:     enabled, emoji 🛠️, name "GcodeSender-S3"
 //
-// Features ON:  GRBL, SDCARD, ASYNC_WEBSOCKET, USB_HOST (lazy — see below)
+// Features ON:  GRBL, ASYNC_WEBSOCKET, USB_HOST (lazy — see below)
+// Storage:      board profile owns ENABLE_SDCARD — a board with a TF slot
+//               (8DI8DO, CAM…) compiles SD; the N16R8 devkit keeps 0 and
+//               G-code falls back to the PSRAM VFS (see STORAGE below).
 // Features OFF: RS232, TELNET,
 //               PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_SDCARD, SMTP, GOOGLE_EMAIL
 // Home page:    GcodeSender button (/grbl-controller), recipients section HIDDEN
@@ -43,8 +46,10 @@
 #undef ENABLE_GRBL
 #define ENABLE_GRBL 1
 
-#undef ENABLE_SDCARD
-#define ENABLE_SDCARD 1
+// ENABLE_SDCARD is NOT forced here: the board profile decides (N16R8 devkit 0
+// → the PSRAM VFS path below; 8DI8DO/CAM 1 → SD files). A N16R8 carrier with a
+// socket wired on 39/38/40 opts in with `#define ENABLE_SDCARD 1` in
+// user_config.h STEP 1 (read before the board defaults, so the user value wins).
 
 #undef ENABLE_FTP_CLIENT
 #define ENABLE_FTP_CLIENT 0
