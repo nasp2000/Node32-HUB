@@ -6,6 +6,7 @@
 // On device disconnect: marks slot as free.
 
 #include "usb_host_manager.h"
+#include "rtc_boot_report.h"
 #include "grbl_sender.h"
 
 #if ENABLE_USB_HOST == 1
@@ -70,6 +71,14 @@ void usbHostBeginStageBootMark() {
         strncpy(s_beginStageRam, s_beginStageRtc, sizeof(s_beginStageRam) - 1);
         s_beginStageRam[sizeof(s_beginStageRam) - 1] = '\0';
     }
+}
+
+// Compact RTC_BOOT summary (read-only, called once early in setup). Only a
+// known stage is reported; power-on garbage stays out of the log.
+void usbHostRtcBootSummary(char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (usbHostStageIsKnown(s_beginStageRtc)) snprintf(out, cap, "usb_stage=%s", s_beginStageRtc);
 }
 #endif
 

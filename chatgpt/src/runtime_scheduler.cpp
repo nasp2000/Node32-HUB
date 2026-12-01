@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "runtime_scheduler.h"
+#include "rtc_boot_report.h"
 #include "sched_dt_limits.h" // SCHED_DT_SLOT_MAX (CMD-2)
 #include "commands.h"
 #include "config_manager_runtime.h"
@@ -58,6 +59,23 @@ constexpr int kRebootShiftGraceMin = 1;                          // fire 1 min a
 constexpr unsigned long kRebootDeferMaxMs = 15UL * 60UL * 1000UL; // reboot anyway after 15 min busy
 constexpr unsigned long kRebootDeferLogMs = 60000UL;             // wait-progress log cadence
 } // namespace
+
+// Compact RTC_BOOT summary (read-only, called once early in setup). Only the
+// slot count is reported: the 19 day integers are not useful in one log line.
+void rebootAnchorRtcBootSummary(char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (s_rebootAnchorRtc.magic != kRebootAnchorMagic) return;
+    int daily = 0, sched = 0;
+    for (int i = 1; i < 3; i++) {
+        if (s_rebootAnchorRtc.dailyLastRunDay[i] > 0) daily++;
+    }
+    for (int i = 1; i < 17; i++) {
+        if (s_rebootAnchorRtc.schedDtLastRunDay[i] != 0) sched++;
+    }
+    snprintf(out, cap, "reboot_anchor=valid slots=%d daily=%d scheddt=%d",
+             daily + sched, daily, sched);
+}
 
 #if ENABLE_DAILY_REBOOT==1 || ENABLE_SCHEDULER==1
 namespace {

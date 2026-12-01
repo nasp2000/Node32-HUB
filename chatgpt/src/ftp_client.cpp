@@ -5,6 +5,7 @@
 #if ENABLE_FTP_CLIENT==1
 
 #include "ftp_client.h"
+#include "rtc_boot_report.h"
 #include "ftp_status_store.h"
 #include "config_manager_runtime.h"
 #include "runtime_environment.h" // hasNetworkConnectivity() for the monitor tick gate
@@ -290,6 +291,16 @@ static bool s_ftpRtcValid = false;
 
 static void _ftpRtcRead() {
     s_ftpRtcValid = (s_ftpRtc.magic == FTP_RTC_MAGIC && s_ftpRtc.version == FTP_RTC_VERSION);
+}
+
+// Compact RTC_BOOT summary (read-only, called once early in setup).
+void ftpRtcBootSummary(char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (s_ftpRtc.magic != FTP_RTC_MAGIC) return;
+    if (s_ftpRtc.version != FTP_RTC_VERSION) return;
+    snprintf(out, cap, "ftp_rtc=valid last_epoch=%lu",
+             (unsigned long)s_ftpRtc.lastCyEpoch);
 }
 
 static void _ftpRtcSaveEpoch() {

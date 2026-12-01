@@ -14,6 +14,7 @@
 #include <WiFiClient.h>
 #include "modbus_runtime.h"
 #include "feature_flags.h"
+#include "rtc_boot_report.h"
 #include "rtc_state_util.h"
 
 #if ENABLE_AHT20_BMP280==1
@@ -91,6 +92,16 @@ static void _uptimeRtcMirror() {
     s_uptimeRtc.accumSec = s_uptimeBaseSec;
     s_uptimeRtc.version  = UPTIME_RTC_VERSION;
     s_uptimeRtc.magic    = UPTIME_RTC_MAGIC; // written last: guards a partial mirror
+}
+
+// Compact RTC_BOOT summary (read-only, called once early in setup).
+void modbusUptimeRtcBootSummary(char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (s_uptimeRtc.magic != UPTIME_RTC_MAGIC) return;
+    if (s_uptimeRtc.version != UPTIME_RTC_VERSION) return;
+    snprintf(out, cap, "modbus_uptime=valid sec=%lu",
+             (unsigned long)s_uptimeRtc.accumSec);
 }
 
 // Advance the accumulated uptime by the elapsed whole seconds and persist the

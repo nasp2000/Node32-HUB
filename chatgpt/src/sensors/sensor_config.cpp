@@ -1,4 +1,5 @@
 #include "sensor_config.h"
+#include "../rtc_boot_report.h"
 #include "../languages/lang_active.h"
 #include "../log.h"  // LogLevel INFO (sendVirtualMessage level; direct: pack-dependent transitive chains omit it)
 #include "../sd_rotation_manager.h"  // stringToInterval + intervalToMs (direct: pack-dependent transitive chains omit them)
@@ -1225,6 +1226,27 @@ static void _sensorRtcMirror(SensorHistory& h) {
     s_sensorRtc.version = SENSOR_RTC_VERSION;
     s_sensorRtc.reserved= 0;
     s_sensorRtc.magic   = SENSOR_RTC_MAGIC; // LAST: a partial mirror keeps the old magic
+}
+
+// Compact RTC_BOOT summary (read-only, called once early in setup). No samples:
+// only validity, count, timestamp range and the temp_avg range.
+void sensorRtcBootSummary(char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (!sensorRtcTailValid(s_sensorRtc.magic, s_sensorRtc.version, s_sensorRtc.count)) return;
+    uint16_t n = s_sensorRtc.count;
+    int16_t minv = s_sensorRtc.p[0].temp_avg_x10;
+    int16_t maxv = minv;
+    for (uint16_t i = 1; i < n; i++) {
+        int16_t v = s_sensorRtc.p[i].temp_avg_x10;
+        if (v < minv) minv = v;
+        if (v > maxv) maxv = v;
+    }
+    snprintf(out, cap, "sensor_tail=valid n=%u first=%lu last=%lu tmin=%d tmax=%d",
+             (unsigned)n,
+             (unsigned long)s_sensorRtc.p[0].timestamp,
+             (unsigned long)s_sensorRtc.p[n - 1].timestamp,
+             (int)minv, (int)maxv);
 }
 
 void SensorConfigManager::updateHistory() {

@@ -316,7 +316,6 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
                 fixLogFilenameAfterNtp();  // Rename/merge pre-NTP log files (1970-01-01.txt)
                 panicHookInit();
                 panicContextReport();
-                diagTraceDumpToLog();   // RTC breadcrumbs of the previous run (survives WDT/panic)
 
                 // Write the full system header (name + firmware + IP) now that WiFi IP is valid.
                 // logWriteSystemInfo() prepends this to the log file, replacing the boot placeholder.
@@ -369,6 +368,10 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
                 panicContextReport();
             }
             #endif
+            // Last boot step after the SD/LittleFS mounts: dump the previous
+            // run's RTC RAM (stage, CPU hog, breadcrumb ring) as ONE RTC_BOOT
+            // line. No-op on a cold power-on.
+            diagBootDumpToLog();
             heapTraceMark("ntp_log");   // A8: crash-logger + log header + boot snapshot + debug writer
         } else {
             safeEnviarMensagemVirtual("NTP FAILED: invalid time after %d attempts", WARN, ntpRetries);

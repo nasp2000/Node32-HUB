@@ -36,10 +36,17 @@ void diagTraceMark(const char* tag);
 // True when the RTC ring holds a run from before this boot (magic + non-empty).
 bool diagTracePreviousValid();
 
-// Print the PREVIOUS run's ring into the daily log (and Serial). Call once per
-// boot after the log storage is ready; it clears the ring so the next crash
-// records its own steps.
-void diagTraceDumpToLog();
+// Capture the previous run's RTC areas (diag + the owner modules) into one
+// buffer. Call once, as early as possible in setup(), before any module
+// restores/mirrors over the data. The areas are cleared only after
+// diagBootDumpToLog() emits the line, so an early boot crash keeps the
+// evidence for the next boot. Cold power-on captures nothing.
+void diagBootSnapshot();
+
+// Emit the captured RTC_BOOT line through logSystemEvent (and Serial). Call
+// once per boot, after the SD/LittleFS mounts are ready. If the early snapshot
+// was never taken it is taken here (best effort, before the owners mutate).
+void diagBootDumpToLog();
 
 // Previous run's steps as one string ("" when there was nothing), served by
 // /api/status as `diag_trace_prev` so a crash can be read over HTTP even if the

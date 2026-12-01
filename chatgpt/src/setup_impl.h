@@ -1,6 +1,7 @@
 // setup_impl.h
 // Included only from chatgpt.ino (single translation unit).
 #include "heap_trace.h"
+#include "diag_trace.h"
 #include "rs232_modules.h"
 #include "ota_security.h"
 #include "CommandRegistry.h"
@@ -46,6 +47,10 @@ static int espLogToWebMonitor(const char *fmt, va_list args) {
 
 void setup(){ // setup function added (missing caused undefined reference at link)
     Serial.begin(115200); // Initialize Serial first so all boot messages are visible
+    // RTC RAM forensics: capture the previous run before any module restores or
+    // mirrors over its area. The single RTC_BOOT line is emitted after the
+    // SD/LittleFS mounts (rs232_config_impl.h).
+    diagBootSnapshot();
     heapTraceReset();
     heapTraceMark("boot");
 #if SCREEN_TYPE == 3

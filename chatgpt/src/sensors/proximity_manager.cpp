@@ -5,6 +5,7 @@
 //     hardware glitch filter, supports up to ~50 kHz. Limits: max 4 channels (4 PCNT units).
 
 #include "proximity_manager.h"
+#include "../rtc_boot_report.h"
 
 #include "feature_flags.h"
 #if ENABLE_PROXIMITY==1
@@ -1257,6 +1258,19 @@ static bool _proxRtcRestore() {
     s_proxFromRtc = true;
     sendVirtualMessage(F("Prox counters: restored from RTC RAM (pre-reboot mirror)"), INFO);
     return true;
+}
+
+// Compact RTC_BOOT summary (read-only, called once early in setup).
+void proximityRtcBootSummary(char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (s_proxRtc.magic != PROX_RTC_MAGIC) return;
+    if (s_proxRtc.version != PROX_RTC_VERSION) return;
+    if (s_proxRtc.channels != PROXIMITY_CHANNELS) return;
+    snprintf(out, cap, "prox_rtc=valid dayKey=%lu updMs=%lu ch=%u",
+             (unsigned long)s_proxRtc.dayKey,
+             (unsigned long)s_proxRtc.updBootMs,
+             (unsigned)s_proxRtc.channels);
 }
 
 // Power-cut recovery point: the LAST absolute (tick/shift_boundary) row of

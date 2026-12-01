@@ -7,10 +7,13 @@
 
 #include "diag_trace.h"
 #include "log.h"
+#include "feature_flags.h"
+#include "rtc_boot_report.h"
 
 #include <cstring>
 #include <cstdio>
 #include <esp_attr.h>
+#include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>   // uxTaskGetSystemState (CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y)
 
@@ -23,6 +26,8 @@ constexpr uint32_t kDiagTraceMagic = 0x44545231;   // "DTR1"
 RTC_NOINIT_ATTR DiagTraceRing gDiagTrace;
 char s_prevText[900];                               // previous run, for /api/status
 bool s_prevValid = false;
+char s_bootLine[1200];                              // captured once, logged after the mounts
+bool s_bootCaptured = false;
 
 // Stage/progress snapshot (see diag_trace.h). Own magic so a power-on cannot be
 // mistaken for a real record.
@@ -37,6 +42,22 @@ struct DiagStageRec {
 RTC_NOINIT_ATTR DiagStageRec gDiagStage;
 char s_prevStage[120];
 bool s_prevStageValid = false;
+
+static const char* resetReasonName(esp_reset_reason_t reason) {
+    switch (reason) {
+        case ESP_RST_POWERON:   return "POWER_ON";
+        case ESP_RST_EXT:       return "EXTERNAL_PIN";
+        case ESP_RST_SW:        return "SOFTWARE";
+        case ESP_RST_PANIC:     return "PANIC";
+        case ESP_RST_INT_WDT:   return "INT_WDT";
+        case ESP_RST_TASK_WDT:  return "TASK_WDT";
+        case ESP_RST_WDT:       return "WDT";
+        case ESP_RST_DEEPSLEEP: return "DEEP_SLEEP";
+        case ESP_RST_BROWNOUT:  return "BROWNOUT";
+        case ESP_RST_SDIO:      return "SDIO";
+        default:                return "UNKNOWN";
+    }
+}
 }  // namespace
 
 const char* diagTracePreviousText() {
@@ -190,27 +211,47 @@ bool diagTracePreviousValid() {
     return r.magic == kDiagTraceMagic && r.count > 0;
 }
 
-void diagTraceDumpToLog() {
+static void clearDiagRtc() {
+    gDiagStage.magic = kDiagStageMagic;
+    gDiagStage.stage = 0;
+    gDiagStage.a = 0;
+    gDiagStage.b = 0;
+    gDiagStage.ms = 0;
+    gDiagHog.magic = kDiagHogMagic;
+    gDiagHog.streak = 0;
+    gDiagTrace.head = 0;
+    gDiagTrace.count = 0;
+    gDiagTrace.magic = kDiagTraceMagic;
+}
+
+static void appendBootPart(int& used, const char* part) {
+    if (!part || !part[0] || used < 0 || used >= (int)sizeof(s_bootLine)) return;
+    int n = snprintf(s_bootLine + used, sizeof(s_bootLine) - (size_t)used, " | %s", part);
+    if (n > 0) used += n;
+}
+
+void diagBootSnapshot() {
+    if (s_bootCaptured) return;
+    s_bootCaptured = true;
+    s_bootLine[0] = '\0';
+
     DiagTraceRing& r = gDiagTrace;
-    // Stage snapshot of the previous run, independent of the ring: read it
-    // first (it survives even when the ring was never written), then clear.
+
+    // Read the previous run's RTC areas first (they survive a WDT/panic/OTA
+    // reset), into the strings served by /api/status. The areas are cleared
+    // only after the RTC_BOOT line is logged, so a crash before the mounts
+    // keeps the evidence for the next boot.
     if (gDiagStage.magic == kDiagStageMagic) {
         snprintf(s_prevStage, sizeof(s_prevStage),
                  "PREV-RUN-STAGE %u: a=%lu b=%lu @%lums",
                  (unsigned)gDiagStage.stage, (unsigned long)gDiagStage.a,
                  (unsigned long)gDiagStage.b, (unsigned long)gDiagStage.ms);
         s_prevStageValid = true;
-        Serial.println(s_prevStage);
-        logSystemEvent(String(F("CRASH_DETAIL")), String(s_prevStage), true, /*bypassThrottle=*/true);
-        gDiagStage.magic = kDiagStageMagic;
-        gDiagStage.stage = 0;
-        gDiagStage.a = 0;
-        gDiagStage.b = 0;
-        gDiagStage.ms = 0;
     } else {
         s_prevStageValid = false;
         s_prevStage[0] = '\0';
     }
+
     // CPU-hog record: the task that owned the CPU while IDLE0 was not running.
     if (gDiagHog.magic == kDiagHogMagic && gDiagHog.streak >= 2) {
         snprintf(s_prevHog, sizeof(s_prevHog),
@@ -219,41 +260,83 @@ void diagTraceDumpToLog() {
                  (unsigned)gDiagHog.idle0Pct, (unsigned)gDiagHog.streak,
                  (unsigned long)gDiagHog.ms, (unsigned long)gDiagHog.uptimeS);
         s_prevHogValid = true;
-        Serial.println(s_prevHog);
-        logSystemEvent(String(F("CRASH_DETAIL")), String(s_prevHog), true, /*bypassThrottle=*/true);
     } else {
         s_prevHogValid = false;
         s_prevHog[0] = '\0';
     }
-    gDiagHog.magic = kDiagHogMagic;
-    gDiagHog.streak = 0;
+
     if (r.magic != kDiagTraceMagic || r.count == 0) {
-        r.magic = kDiagTraceMagic;      // fresh ring for this run
-        r.head = 0;
-        r.count = 0;
         s_prevValid = false;
         s_prevText[0] = '\0';
+    } else {
+        // Oldest → newest, all in ONE line: logSystemEvent() throttles per
+        // event type (60 s), so one line per step would lose everything but the first.
+        const uint32_t n = (r.count < DIAG_TRACE_SLOTS) ? r.count : DIAG_TRACE_SLOTS;
+        int used = snprintf(s_prevText, sizeof(s_prevText), "PREV-RUN-TRACE %u steps:", (unsigned)n);
+        for (uint32_t i = 0; i < n && used > 0 && used < (int)sizeof(s_prevText) - 40; i++) {
+            const uint32_t idx = (r.head + DIAG_TRACE_SLOTS - n + i) % DIAG_TRACE_SLOTS;
+            used += snprintf(s_prevText + used, sizeof(s_prevText) - (size_t)used, " %lums:%s",
+                             (unsigned long)r.e[idx].ms, r.e[idx].tag);
+        }
+        if (used < 0) used = 0;
+        s_prevText[sizeof(s_prevText) - 1] = '\0';
+        s_prevValid = true;
+    }
+    // A cold power-on has no previous run to report: clear the stale areas and
+    // skip the log line.
+    const esp_reset_reason_t reason = esp_reset_reason();
+    if (reason == ESP_RST_POWERON) {
+        s_prevValid = false;
+        s_prevText[0] = '\0';
+        s_prevStageValid = false;
+        s_prevStage[0] = '\0';
+        s_prevHogValid = false;
+        s_prevHog[0] = '\0';
+        clearDiagRtc();
         return;
     }
-    // Oldest → newest, all in ONE log event: logSystemEvent() throttles per
-    // event type (60 s), so one line per step would lose everything but the first.
-    const uint32_t n = (r.count < DIAG_TRACE_SLOTS) ? r.count : DIAG_TRACE_SLOTS;
-    char line[900];
-    int used = snprintf(line, sizeof(line), "PREV-RUN-TRACE %u steps:", (unsigned)n);
-    for (uint32_t i = 0; i < n && used > 0 && used < (int)sizeof(line) - 40; i++) {
-        const uint32_t idx = (r.head + DIAG_TRACE_SLOTS - n + i) % DIAG_TRACE_SLOTS;
-        used += snprintf(line + used, sizeof(line) - (size_t)used, " %lums:%s",
-                         (unsigned long)r.e[idx].ms, r.e[idx].tag);
-    }
-    if (used < 0) used = 0;
-    line[sizeof(line) - 1] = '\0';
-    snprintf(s_prevText, sizeof(s_prevText), "%s", line);
-    s_prevValid = true;
-    Serial.println(line);
-    // CRASH_DETAIL type (its own 60 s bucket, not shared with PANIC_REPORT).
-    logSystemEvent(String(F("CRASH_DETAIL")), String(line), true, /*bypassThrottle=*/true);
+
+    int used = snprintf(s_bootLine, sizeof(s_bootLine), "RTC_BOOT reason=%s", resetReasonName(reason));
+    if (s_prevStageValid) appendBootPart(used, s_prevStage);
+    if (s_prevHogValid) appendBootPart(used, s_prevHog);
+    if (s_prevValid) appendBootPart(used, s_prevText);
+
+    // The other RTC owners are read here, early, before their boot path
+    // restores/mirrors over the previous run. Each part is a compact summary,
+    // never the raw area.
+    char part[200];
+#if ENABLE_MODBUS==1 && ENABLE_MODBUS_SLAVE==1
+    modbusUptimeRtcBootSummary(part, sizeof(part));
+    appendBootPart(used, part);
+#endif
+#if ENABLE_FTP_CLIENT==1
+    ftpRtcBootSummary(part, sizeof(part));
+    appendBootPart(used, part);
+#endif
+#if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) || ENABLE_MQ135==1
+    sensorRtcBootSummary(part, sizeof(part));
+    appendBootPart(used, part);
+#endif
+#if ENABLE_PROXIMITY==1
+    proximityRtcBootSummary(part, sizeof(part));
+    appendBootPart(used, part);
+#endif
+    rebootAnchorRtcBootSummary(part, sizeof(part));
+    appendBootPart(used, part);
+#if ENABLE_USB_HOST==1
+    usbHostRtcBootSummary(part, sizeof(part));
+    appendBootPart(used, part);
+#endif
+    s_bootLine[sizeof(s_bootLine) - 1] = '\0';
+}
+
+void diagBootDumpToLog() {
+    if (!s_bootCaptured) diagBootSnapshot();
+    if (!s_bootLine[0]) return;
+    Serial.println(s_bootLine);
+    // One consolidated RTC_BOOT line per warm boot. Bypass the per-event 60 s
+    // throttle: the boot happens once and this is the forensic record.
+    logSystemEvent(String(F("RTC_BOOT")), String(s_bootLine), true, /*bypassThrottle=*/true);
     // Start clean for this run so the next crash records only its own steps.
-    r.head = 0;
-    r.count = 0;
-    r.magic = kDiagTraceMagic;    // note: s_prevText keeps the copy served by /api/status
+    clearDiagRtc();
 }
