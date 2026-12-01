@@ -6,6 +6,20 @@
 #include "feature_flags.h"
 // Daily storage stats (defined in sd_tasks_impl.h)
 void storNoteSdWrite(uint64_t bytes);
+
+#if ENABLE_GRBL == 1
+// State declared by grbl_sender_internal.h for every GRBL build: the settings
+// flag and the captured job-start work position are API surface, not SD-only
+// (the no-SD build still streams from PSRAM and reports them). Only the trace
+// writer below needs a card.
+bool s_jobLogActive = false;
+bool s_jobLogEnabled = false;
+bool s_jobStartWorkPosValid = false;
+float s_jobStartWorkPos[3] = {0.0f, 0.0f, 0.0f};
+uint32_t s_jobLogLastBlockMs = 0;
+char s_jobLogLastBlockReason[32] = "";
+#endif
+
 #if ENABLE_GRBL == 1 && ENABLE_SDCARD == 1
 
 #include <time.h>
@@ -25,8 +39,6 @@ extern void sendVirtualMessage(const String& msg, int msgType,
 #define GRBL_JOB_LOG_BLOCK_THROTTLE_MS 250UL
 
 static File s_jobLogFile;
-bool s_jobLogActive = false;
-bool s_jobLogEnabled = false;
 static char s_jobLogPath[128] = "";
 static char* s_jobLogBuf = nullptr;
 static size_t s_jobLogBufLen = 0;
@@ -34,12 +46,8 @@ static uint32_t s_jobLogSeq = 0;
 static uint32_t s_jobLogDropped = 0;
 static uint32_t s_jobLogLastFlushMs = 0;
 static uint32_t s_jobLogLastStatusMs = 0;
-uint32_t s_jobLogLastBlockMs = 0;
-char s_jobLogLastBlockReason[32] = "";
 static bool s_jobStartMachinePosValid = false;
-bool s_jobStartWorkPosValid = false;
 static float s_jobStartMachinePos[3] = {0.0f, 0.0f, 0.0f};
-float s_jobStartWorkPos[3] = {0.0f, 0.0f, 0.0f};
 
 static void directLogPrintf(const char* fmt, ...) {
     char buffer[192];
