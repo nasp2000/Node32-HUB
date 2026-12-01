@@ -1880,12 +1880,15 @@ public:
         config["rs232"]["module_active"] = id;
         markDirtyAndScheduleSave();
     }
-    bool getRs232ModuleHidden(const String& key) {
-        if (!config.containsKey("rs232") || !config["rs232"].containsKey(key.c_str())) return false;
-        return config["rs232"][key.c_str()].as<bool>();
+    // Key must have static lifetime: ArduinoJson stores the const char* by
+    // reference, so a temporary String's c_str() left a dangling key that
+    // corrupted the rs232 object (the checkboxes reverted immediately).
+    bool getRs232ModuleHidden(const char* key) {
+        if (!config.containsKey("rs232") || !config["rs232"].containsKey(key)) return false;
+        return config["rs232"][key].as<bool>();
     }
-    void setRs232ModuleHidden(const String& key, bool hidden) {
-        config["rs232"][key.c_str()] = hidden;
+    void setRs232ModuleHidden(const char* key, bool hidden) {
+        config["rs232"][key] = hidden;
         markDirtyAndScheduleSave();
     }
     // Volatile setter: update current_template in RAM only, do not mark dirty or persist to NVS.

@@ -13,6 +13,8 @@ var home = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'w
   'renderers', 'home_page_renderer.h'), 'utf8');
 var modulesSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
   'rs232_modules.cpp'), 'utf8');
+var cfgSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
+  'ConfigManager.h'), 'utf8');
 var m = src.match(/<script>([\s\S]*?)<\/script>/);
 assert(!!m, 'asset carries one inline <script>');
 
@@ -47,6 +49,13 @@ assert(modulesSrc.indexOf('case RS232_MOD_STRUCTURES: return "115200 8N1";') >= 
   'Amada profile is 115200');
 assert(modulesSrc.indexOf('index = 7;              // 115200') >= 0,
   'activating Amada selects the 115200 index');
+assert(modulesSrc.indexOf('static const char* rs232ModuleHiddenKey') >= 0,
+  'hide keys come from a literal helper');
+assert(modulesSrc.indexOf('setRs232ModuleHidden(rs232ModuleHiddenKey(id), hidden)') >= 0,
+  'hide writes a static-lifetime key');
+assert(cfgSrc.indexOf('getRs232ModuleHidden(const char* key)') >= 0 &&
+       cfgSrc.indexOf('setRs232ModuleHidden(const char* key, bool hidden)') >= 0,
+  'ConfigManager stores the hide key by reference, never a temporary String');
 
 console.log('\n=== RS232 Modules Asset Tests ===');
 console.log('passed:', passed, 'failed:', failed);

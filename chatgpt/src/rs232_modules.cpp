@@ -133,10 +133,21 @@ bool rs232ModuleIsActive(Rs232ModuleId id) {
     return id != RS232_MOD_NONE && rs232ModulesActive() == id;
 }
 
+// Literal keys: ArduinoJson keeps the const char* by reference, so this must
+// never return a pointer into a temporary String.
+static const char* rs232ModuleHiddenKey(Rs232ModuleId id) {
+    switch (id) {
+        case RS232_MOD_TDK:        return "hide_tdk";
+        case RS232_MOD_STRUCTURES: return "hide_structures";
+        case RS232_MOD_IPG:        return "hide_ipg";
+        case RS232_MOD_RAMBOX:     return "hide_rambox";
+        default:                   return "hide_unknown";
+    }
+}
+
 bool rs232ModuleHidden(Rs232ModuleId id) {
     if (!rs232ModuleCompiled(id)) return false;
-    String key = String("hide_") + rs232ModuleKey(id);
-    return configManager.getRs232ModuleHidden(key);
+    return configManager.getRs232ModuleHidden(rs232ModuleHiddenKey(id));
 }
 
 // Hiding is a home-page preference, not an ownership change: the active
@@ -149,7 +160,7 @@ bool rs232ModuleCanHide(Rs232ModuleId id) {
 bool rs232ModulesSetHidden(Rs232ModuleId id, bool hidden) {
     if (!rs232ModuleCompiled(id)) return false;
     if (hidden && !rs232ModuleCanHide(id)) return false;
-    configManager.setRs232ModuleHidden(String("hide_") + rs232ModuleKey(id), hidden);
+    configManager.setRs232ModuleHidden(rs232ModuleHiddenKey(id), hidden);
     configManager.saveSection("rs232");
     return true;
 }
