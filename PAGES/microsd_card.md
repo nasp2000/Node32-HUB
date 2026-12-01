@@ -260,7 +260,9 @@ but are no longer written).
   (8DI8DO, S3 CAM, Touch7 SPI, P4 = 1); `user_config.h` STEP 1 can override, and packs
   only force it where the profile needs the library (RADIO local playback). Runtime
   order afterwards: SD when `sdcardShouldUseSD()`, else LittleFS at the same path, else
-  the PSRAM VFS. Full matrix + A/B job: `ARCHITECTURE.md` §6.2.
+  the PSRAM VFS. Full matrix + A/B job: `ARCHITECTURE.md` §6.2. Measured static cost of
+  compiling SD on a no-socket profile: **+10,208 B DRAM, +196,608 B PSRAM bss,
+  +186,560 B .bin** (CI run 46718291907); the 64 KB internal reserve is unchanged.
 - **Data capture + buffered flush** — `runtime_storage.cpp`: per-source double buffers
   (`activeBuffer`/`flushBuffer`) swap and a dedicated `sdCardWriteTask` flush data at the
   configured `flush_interval`; everything short-circuits when `getSdcardEnabled()` is false

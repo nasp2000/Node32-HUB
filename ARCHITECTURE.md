@@ -279,6 +279,23 @@ the static image: SD_MMC/FatFS/VFS allocate their buffers at mount (only a
 board can trace that), and `CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL` (65536 B) is
 identical in both builds.
 
+Measured 2026-12-01 (commit `5affda84`, run
+[46718291907](https://github.com/nasp2000/Node32-HUB/actions/runs/46718291907)):
+
+| Region | SD compiled | SD not compiled | Δ |
+|---|---:|---:|---:|
+| IRAM (static) | 82,688 B | 82,688 B | 0 |
+| DRAM (static) | 154,024 B | 143,816 B | **+10,208 B** |
+| PSRAM (`.ext_ram.bss`) | 3,801,056 B | 3,604,448 B | +196,608 B |
+| Flash image (sections) | 3,725,860 B | 3,539,644 B | +186,216 B |
+| `.bin` | 3,807,968 B | 3,621,408 B | +186,560 B |
+| Internal-DRAM reserve | 65,536 B | 65,536 B | 0 |
+
+The reserve is untouched, but on a board without a socket the SD build spends
+~10 KB of internal DRAM and ~182 KB of flash before the heap starts, for a
+driver and mount attempt that cannot succeed — which is why the profile keeps
+`ENABLE_SDCARD=0` there.
+
 ## 7. Memory Management
 
 - **PSRAM** (external SPI RAM, up to 8 MB on N16R8): camera frame buffers (MJPEG streaming), G-code files (GRBL sender loads into PSRAM), sensor history arrays (Chart.js data points), large JSON responses, USB host transfer buffers
