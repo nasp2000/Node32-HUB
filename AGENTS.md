@@ -11,7 +11,13 @@ pio run -e n16r8              # S3 N16R8
 pio run -e waveshare_8di8do   # Waveshare 8DI8DO
 pio run -e esp32p4            # P4 (RISC-V, ~5 min)
 pio run -e esp32p4cam         # P4 CAM only (Arduino 3.3.12 dual-platform, see platformio.ini)
+pio run -e s3cam -DSELECTED_PACK=PACK_S3_CNC   # S3 CAM board (SD 1-bit 38/39/40) + any S3 pack
 ```
+
+**Board = env, use-case = `-DSELECTED_PACK`**: `[env:s3cam]` (extends n16r8 + `TARGET_BOARD_S3_CAM=1`)
+is the only way to get the CAM board's pins/SD without editing `user_config.h` STEP 1;
+`build_firmware.sh -b s3cam -p S3_CNC` does it. A board-agnostic pack (S3_CNC) then compiles
+SD on a board that has it and PSRAM/LittleFS on one that does not.
 
 ## Repo quirks (read before touching build/source layout)
 - `src_dir = .` — project root IS the source tree. Unwanted dirs (`.pio/`, `.pio-linux/`, `.pio-p4cam/`, `build/`, some `managed_components/`) excluded via `build_src_filter` + pre-scripts. **`build/` must stay excluded**: it holds the `rename_firmware.py` output tree AND the generated LGPL bundle `build/third-party/lgpl-sources/**` (real `.cpp` — ESPAsyncWebServer examples, AsyncTCP, arduino-esp32); without `-<build/**>` PlatformIO compiles them and the build dies with `redefinition of 'class fs::File'`.

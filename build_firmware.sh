@@ -14,6 +14,8 @@
 #   ./build_firmware.sh                          interactive menus
 #   ./build_firmware.sh -e n16r8 -p RAMBOX       direct build (-c clean, -m elf/map)
 #   ./build_firmware.sh -e n16r8 -p RAMBOX --bg  same, detached from terminal
+#   ./build_firmware.sh -e n16r8 -p CAM          ESP32-S3 CAM board (SD 1-bit on 38/39/40)
+#   ./build_firmware.sh -b s3cam -p S3_CNC       same board, by name: -b s3cam|n16r8|8di8do|touch7|p4|p4cam
 #   ./build_firmware.sh -e esp32p4 -p CAM_P4     P4 camera pack (isolated 3.3.12 world)
 #   ./build_firmware.sh -e n16r8 -p CAM --thirdparty   also write third-party.zip
 #   ./build_firmware.sh --all                    all boards, default packs
@@ -22,7 +24,7 @@
 #   ./build_firmware.sh -t                       native C++ tests only
 #   ./build_firmware.sh --status                 background build status
 #
-# Boards: n16r8 | waveshare_8di8do | s3_touch7 | esp32p4
+# Boards: n16r8 | s3cam | waveshare_8di8do | s3_touch7 | esp32p4  (s3cam = ESP32-S3 CAM, SD + DVP)
 # Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO(alpha) S3_CNC(OTG only, no UART) WAVESHARE S3_TOUCH7(alpha) P4_CNC P4_USB_SERVER(alpha) CAM_P4(alpha)
 #
 # third-party.zip (LGPL sources + relinkable objects) is OPT-IN: interactive
@@ -137,9 +139,24 @@ detect_env_from_user_config() {
   [[ -f "$uc" ]] || { echo "$env"; return; }
   grep -Eq '^[[:space:]]*#define[[:space:]]+TARGET_BOARD_8DI8DO_POE[[:space:]]+1' "$uc" && env="waveshare_8di8do"
   grep -Eq '^[[:space:]]*#define[[:space:]]+TARGET_BOARD_P4[[:space:]]+1'      "$uc" && env="esp32p4"
-  grep -Eq '^[[:space:]]*#define[[:space:]]+TARGET_BOARD_S3_CAM[[:space:]]+1'  "$uc" && env="n16r8"
+  grep -Eq '^[[:space:]]*#define[[:space:]]+TARGET_BOARD_S3_CAM[[:space:]]+1'  "$uc" && env="s3cam"
   grep -Eq '^[[:space:]]*#define[[:space:]]+TARGET_BOARD_S3_TOUCH7[[:space:]]+1'  "$uc" && env="s3_touch7"
   echo "$env"
+}
+
+# board_env <name> — friendly board name -> PlatformIO env (the board owns the
+# profile: pins, SD backend, memory type). Packs stay -DSELECTED_PACK=..., so
+# "S3_CNC on the CAM board" is `-b s3cam -p S3_CNC` with no user_config edit.
+board_env() {
+  case "${1:-}" in
+    n16r8|devkit|s3)      echo "n16r8" ;;
+    s3cam|cam|s3-cam)     echo "s3cam" ;;
+    waveshare_8di8do|8di8do|oee|waveshare) echo "waveshare_8di8do" ;;
+    s3_touch7|touch7|touchlcd7) echo "s3_touch7" ;;
+    esp32p4|p4)           echo "esp32p4" ;;
+    esp32p4cam|p4cam|cam_p4) echo "esp32p4cam" ;;
+    *) return 1 ;;
+  esac
 }
 
 save_last() { # <profile> <items...>
@@ -303,6 +320,7 @@ if [[ $# -gt 0 ]]; then
   while [[ $# -gt 0 ]]; do
     case "$1" in
       -e|--env)    shift; CUR_ENV="${1:-}"; [[ -n "$CUR_ENV" ]] || die "-e needs a value"; shift ;;
+      -b|--board)  shift; CUR_ENV="$(board_env "${1:-}")" || die "-b/--board needs n16r8|s3cam|8di8do|touch7|p4|p4cam"; shift ;;
       -p|--pack)   shift; CUR_PACK="${1:-}"; [[ -n "$CUR_PACK" ]] || die "-p needs a value"
                    [[ -n "$CUR_ENV" ]] || die "use -e before -p"
                    ITEMS+=("$CUR_ENV:$CUR_PACK"); shift ;;
@@ -316,12 +334,14 @@ if [[ $# -gt 0 ]]; then
                       n16r8)          ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC") ;;
                       waveshare_8di8do) ITEMS+=("waveshare_8di8do:WAVESHARE") ;;
                       s3_touch7)      ITEMS+=("s3_touch7:S3_TOUCH7") ;;
+                      s3cam)          ITEMS+=("s3cam:S3_CNC" "s3cam:CAM") ;;  # board-agnostic pack + its own camera pack
                       esp32p4)        ITEMS+=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:CAM_P4") ;;  # CAM_P4 enabled
                       all)            ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC"
+                                              "s3cam:S3_CNC" "s3cam:CAM"
                                               "waveshare_8di8do:WAVESHARE"
                                               "s3_touch7:S3_TOUCH7"
                                               "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:CAM_P4") ;;  # +CAM_P4 now available
-                      *) die "--allpacks needs n16r8|waveshare_8di8do|s3_touch7|esp32p4|all" ;;
+                      *) die "--allpacks needs n16r8|s3cam|waveshare_8di8do|s3_touch7|esp32p4|all" ;;
                    esac
                    shift ;;
       -t|--tests)  run_native_tests; exit $? ;;
@@ -364,13 +384,14 @@ while true; do
   echo "  6 - Build ALL boards with ALL packs (sequential)"
   echo "  7 - Run native C++ tests only (no firmware build)"
   echo "  8 - S3 Touch-LCD-7 TouchMeteo-7 default build [ALPHA]"
+  echo "  9 - ESP32-S3 CAM board (SD 1-bit 38/39/40): S3 CNC, CAM, RS232, ..."
   if [[ "$HAS_LAST" == "1" ]]; then
     echo ""
     echo "  Last build: ${LAST_PROFILE:-?} | ${LAST_ITEMS:-?}"
     echo "  Press ENTER to repeat last build settings."
   fi
   echo ""
-  read -r -p "Board [1/2/3/4/5/6/7/8] (Enter=repeat last): " BOARD_PICK
+  read -r -p "Board [1/2/3/4/5/6/7/8/9] (Enter=repeat last): " BOARD_PICK
   if [[ -z "$BOARD_PICK" ]]; then
     if [[ "$HAS_LAST" == "1" ]]; then
       DO_CLEAN="$LAST_DO_CLEAN"; WANT_ELF="$LAST_ELF_MAP"; WANT_THIRDPARTY="${LAST_THIRDPARTY:-0}"
@@ -389,14 +410,16 @@ while true; do
     6) BOARD_PICK=6; break ;;
     7) run_native_tests; exit $? ;;
     8) ITEMS=("s3_touch7:S3_TOUCH7"); break ;;
+    9) ENV_SEL=s3cam; PACK_MENU=n16r8; break ;;
     *) echo "Invalid option. Try again." ;;
   esac
 done
 
 if [[ "${BOARD_PICK:-}" == "5" ]]; then
-  echo "" ; read -r -p "Board for all-packs build [n16r8/waveshare_8di8do/s3_touch7/esp32p4]: " APB
+  echo "" ; read -r -p "Board for all-packs build [n16r8/s3cam/waveshare_8di8do/s3_touch7/esp32p4]: " APB
   case "$APB" in
     n16r8)            ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC") ;;
+    s3cam)            ITEMS=("s3cam:S3_CNC" "s3cam:CAM") ;;
     waveshare_8di8do) ITEMS=("waveshare_8di8do:WAVESHARE") ;;
     s3_touch7)        ITEMS=("s3_touch7:S3_TOUCH7") ;;
     esp32p4)          ITEMS=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:CAM_P4") ;;  # CAM_P4 via isolated 3.3.12 world
@@ -404,6 +427,7 @@ if [[ "${BOARD_PICK:-}" == "5" ]]; then
   esac
 elif [[ "${BOARD_PICK:-}" == "6" ]]; then
   ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC"
+         "s3cam:S3_CNC" "s3cam:CAM"
          "waveshare_8di8do:WAVESHARE"
          "s3_touch7:S3_TOUCH7"
          "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:CAM_P4")  # CAM_P4 enabled
@@ -411,7 +435,7 @@ elif [[ "${PACK_MENU:-}" == "n16r8" ]]; then
   while true; do
     echo ""
     echo "============================================================"
-    echo "  Node32-HUB - Step 2/2: Choose pack for N16R8"
+    echo "  Node32-HUB - Step 2/2: Choose pack for ${ENV_SEL}"
     echo "============================================================"
     echo ""
     echo "  1 - No pack"

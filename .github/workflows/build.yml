@@ -95,9 +95,12 @@ jobs:
           - env: n16r8
             pack: RAMBOX
             flags: "-DSELECTED_PACK=PACK_RAMBOX"
-          - env: n16r8
+          - env: s3cam
             pack: CAM
-            flags: "-DSELECTED_PACK=PACK_CAM -DTARGET_BOARD_S3_CAM=1"
+            flags: "-DSELECTED_PACK=PACK_CAM"
+          - env: s3cam
+            pack: S3_CNC
+            flags: "-DSELECTED_PACK=PACK_S3_CNC"
           - env: n16r8
             pack: RS232
             flags: "-DSELECTED_PACK=PACK_RS232"
