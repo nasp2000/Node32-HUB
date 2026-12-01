@@ -61,7 +61,7 @@ static inline void help_renderBasic(HelpEmitFn emit) {
   emit(String(F("  VERSION / VER — version and build date")));
   emit(String(F("  GET_DATETIME / DATE / TIME")));
   emit(String(F("  HELLO / GETIP — wifi, ip, rssi and buffers")));
-  emit(String(F("  LED ON|OFF | LED? — onboard led control")));
+  emit(String(F("  LED ON|OFF | LED? — onboard led (ON only on S3 CAM)")));
   emit(String(F("  REBOOT")));
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
   emit(String(F("  EMAILDAY [DD-MM-YYYY] — send the whole day (data + sensor history)")));
@@ -147,7 +147,7 @@ static inline void help_renderMaintenance(HelpEmitFn emit) {
   emit(String(F("  CLEAR_PRINTER_DATA | CLEAR_TERMINAL")));
   emit(String(F("  DEBUG_LOGS_ON | DEBUG_LOGS_OFF")));
   emit(String(F("  BOOT-LOG ON|OFF | BOOT-LOG? — log boot messages to SD")));
-  emit(String(F("  LED OFF — keep onboard led off when supported")));
+  emit(String(F("  LED OFF — keep onboard led off (ON only on S3 CAM)")));
   emit(String(F("  REBOOT")));
   emit(String(F("  RETRYSD — retry sd mount (failover psram)")));
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1

@@ -282,6 +282,10 @@ static bool handleLedSet(const String& cmdLine, const String& upperCmd) {
             sendVirtualMessage(String(F("LED onboard: falha ao aplicar OFF.")), ERROR);
         }
     } else if (ledArg == String(F("ON"))) {
+        if (!isOnboardLedOnAllowed()) {
+            sendVirtualMessage(String(F("LED onboard: ON bloqueado nesta variante (apenas S3 CAM).")), WARN);
+            return true;
+        }
         if (setOnboardLedState(true)) {
             sendVirtualMessage(String(F("LED onboard: ON")), COMMAND_RESPONSE);
         } else {

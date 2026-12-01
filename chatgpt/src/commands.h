@@ -93,6 +93,7 @@ extern void enviarTodasConfiguracoesParaUI();
 extern bool setOnboardLedState(bool on);
 extern bool isOnboardLedSupported();
 extern bool isOnboardLedOn();
+extern bool isOnboardLedOnAllowed();
 
 #if ENABLE_RS232==1
 extern HardwareSerial RS232;

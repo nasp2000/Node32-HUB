@@ -1161,6 +1161,20 @@ bool isOnboardLedSupported() {
 #endif
 }
 
+// Policy: on ESP32-S3 the onboard LED must stay off; only the S3 CAM variant
+// may turn it on (camera-board status LED). Other targets are unchanged.
+bool isOnboardLedOnAllowed() {
+#if defined(CONFIG_IDF_TARGET_ESP32S3) || defined(ESP32S3) || defined(ARDUINO_ARCH_ESP32S3)
+  #if defined(TARGET_BOARD_S3_CAM) && TARGET_BOARD_S3_CAM == 1
+    return true;
+  #else
+    return false;
+  #endif
+#else
+    return true;
+#endif
+}
+
 bool isOnboardLedOn() {
     return onboardLedState;
 }
@@ -1169,6 +1183,11 @@ bool setOnboardLedState(bool on) {
 #if defined(RGB_BUILTIN)
     pinMode(RGB_BUILTIN, OUTPUT);
     const uint8_t rgbPin = static_cast<uint8_t>(RGB_BUILTIN);
+    if (on && !isOnboardLedOnAllowed()) {
+        rgbLedWrite(rgbPin, 0, 0, 0);
+        onboardLedState = false;
+        return false;
+    }
     if (on) {
         rgbLedWrite(rgbPin, 16, 16, 16);
     } else {
@@ -1178,6 +1197,11 @@ bool setOnboardLedState(bool on) {
     return true;
 #elif defined(LED_BUILTIN)
     pinMode(LED_BUILTIN, OUTPUT);
+    if (on && !isOnboardLedOnAllowed()) {
+        digitalWrite(LED_BUILTIN, LOW);
+        onboardLedState = false;
+        return false;
+    }
     digitalWrite(LED_BUILTIN, on ? HIGH : LOW);
     onboardLedState = on;
     return true;
