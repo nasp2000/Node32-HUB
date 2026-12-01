@@ -14,6 +14,11 @@ reserve kept out of the PSRAM allocator is a build constant
 (`CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL` in platformio.ini) and is shown so a
 reader can compare it with the static DRAM the backend adds.
 
+Reference measurement (2026-12-01, `n16r8` + `PACK_ENVIRONMENT`, run
+46718291907): SD compiled adds **+10,208 B DRAM**, **+196,608 B PSRAM bss**
+and **+186,560 B `.bin`**; the 65,536 B reserve is identical in both builds.
+Both runs produced the same numbers.
+
 Usage:
   python3 scripts/storage_ab_report.py --with-sd on.elf --without-sd off.elf \
       --reserve 65536 [--summary "$GITHUB_STEP_SUMMARY"]
