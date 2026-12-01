@@ -31,6 +31,7 @@ struct Touch7Config {
     int   read_interval_sec; // base peer poll cadence (auto-scaled by peer count)
     int   theme;             // 0 Claro / 1 Medio / 2 Escuro / 3 Sky / 4 Navy / 5 Bright
     int   clock_style;       // 0..4 (digital x3 + analog x2)
+    int   layout;            // 0 tabs (A) / 1 pages (B) / 2 dashboard (C); R3
     int   volume;            // 0..10 speaker phrases
     float t_max;             // alarm thresholds (0 = disabled for max pair use)
     float t_min;
@@ -50,6 +51,7 @@ struct Touch7Config {
         read_interval_sec(10),
         theme(1),
         clock_style(0),
+        layout(0),
         volume(6),
         t_max(27.5f),
         t_min(18.0f),

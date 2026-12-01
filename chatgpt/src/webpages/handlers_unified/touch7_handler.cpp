@@ -55,6 +55,8 @@ void handleTouch7ConfigPost(HttpRequest& req, HttpResponse& res) {
         const Touch7Config& cfg = touch7ConfigManager.getConfig();
         touch7Display.applyTheme((uint8_t)cfg.theme);
         touch7Display.applyClockStyle((uint8_t)cfg.clock_style);
+        // R3: the arrangement is rebuilt on the next loop tick, on the LVGL task.
+        touch7Display.applyLayout((uint8_t)cfg.layout);
         res.sendJson("{\"success\":true}");
     } else {
         res.send(400, "application/json", "{\"success\":false,\"msg\":\"JSON invalido\"}");

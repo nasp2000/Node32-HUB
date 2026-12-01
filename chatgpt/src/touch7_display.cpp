@@ -24,6 +24,7 @@
 #include "psram_helpers.h"
 #include "screen/display_profiles.h" // TOUCH7_WIDTH_PX/HEIGHT_PX
 #include "touch7_config.h"
+#include "touch7_grid.h"
 #include "touch7_audio.h"
 #include "touch7_pir.h"
 #include "touch7_alarms.h"
@@ -106,6 +107,12 @@ static uint32_t s_lastReportMs = 0;
 // T7-29 cross-task flash lock. Flash writers on other tasks hold this while
 // the cache is suspended; the flush try-locks through FB switch + VSYNC
 // confirmation so the published front buffer cannot race a capture.
+// R3: defined with the layout code far below; the touch callback and the tab
+// event need them earlier.
+struct Touch7Impl;
+static void t7SetPage(Touch7Impl* im, uint8_t page);
+static void t7HandleSwipe(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint32_t dtMs);
+
 static SemaphoreHandle_t s_flashMutex = nullptr;
 static void t7EnsureFlashMutex() {
     // Recursive: guards nest (central route dispatcher + per-handler guard +
@@ -242,12 +249,24 @@ static void touch7TouchCb(lv_indev_t* drv, lv_indev_data_t* data) {
     // idle timer every poll (dim/saver never engage).
     static unsigned long s_tPress = 0;
     static int s_xMin = 9999, s_yMin = 9999, s_xMax = -1, s_yMax = -1;
+    // R3: one contact, for the page swipe on a bar (see t7HandleSwipe).
+    static bool s_swDown = false;
+    static uint16_t s_swX0 = 0, s_swY0 = 0, s_swX1 = 0, s_swY1 = 0;
+    static uint32_t s_swMs = 0;
     unsigned long t0 = millis();
     bool pressed = (tp->readPoints(&point, 1, 0) > 0);
     unsigned long dtms = millis() - t0;
     s_tPolls++;
     if (dtms > 200) s_tSlow++;
     if (pressed) {
+        if (!s_swDown) {
+            s_swDown = true;
+            s_swX0 = point.x;
+            s_swY0 = point.y;
+            s_swMs = millis();
+        }
+        s_swX1 = point.x;
+        s_swY1 = point.y;
         s_tPress++;
         if (point.x < s_xMin) s_xMin = point.x;
         if (point.y < s_yMin) s_yMin = point.y;
@@ -257,6 +276,11 @@ static void touch7TouchCb(lv_indev_t* drv, lv_indev_data_t* data) {
         data->point.y = point.y;
         data->state = LV_INDEV_STATE_PRESSED;
         touch7PirTouchActivity(); // any touch = presence, wakes screensaver
+    } else if (s_swDown) {
+        s_swDown = false;
+        // Released: a quick horizontal drag that began in a bar turns the page
+        // (B). Cards and sliders live below the bars, so a tap is never a swipe.
+        t7HandleSwipe(s_swX0, s_swY0, s_swX1, s_swY1, millis() - s_swMs);
     }
     unsigned long nowMs = millis();
     if (s_tRepMs == 0) s_tRepMs = nowMs;
@@ -490,10 +514,68 @@ struct Touch7Impl {
     lv_obj_t* saverMin;
     lv_point_precise_t saverHandH[2];
     lv_point_precise_t saverHandM[2];
+    // R3: the arrangement on the glass, its chrome and the cards' own parts.
+    uint8_t layout;                 // TOUCH7_LAYOUT_A/B/C
+    volatile uint8_t pendingLayout; // requested by an event or the web UI
+    volatile bool pendingLayoutSet;
+    lv_obj_t* bar;                  // status bar / top bar / strip
+    lv_obj_t* pageTitle;
+    lv_obj_t* gearBtn;
+    lv_obj_t* pageBar;
+    lv_obj_t* chevPrev;
+    lv_obj_t* chevNext;
+    lv_obj_t* dots[4];
+    lv_obj_t* agoraSect;
+    lv_obj_t* clockBig;
+    lv_obj_t* dateBig;
+    lv_obj_t* humTitle;
+    lv_obj_t* humVal;
+    lv_obj_t* pressTitle;
+    lv_obj_t* pressVal;
+    lv_obj_t* luxTitle;
+    lv_obj_t* luxVal;
+    lv_obj_t* memTitle;
+    lv_obj_t* memVal;
+    lv_obj_t* stripTitle;
+    lv_obj_t* stripVal;
+    lv_obj_t* stripSub;
+    lv_obj_t* prevCard;
+    lv_obj_t* cfgBox;
+    lv_obj_t* cfgClose;
+    uint16_t peerW, peerH;          // this layout's peer picture (1:1)
     // Styles
     lv_style_t stPanel, stBtn, stBtnPr, stBar, stBarInd;
     uint8_t curTab;
 };
+
+// The last values the screen was shown. A rebuild (layout switch, or the panel
+// rebuilt after a flash write) puts them back: the weather only arrives every
+// few minutes and peers every few seconds.
+struct Touch7Show {
+    bool hasAgora;
+    float temp, hum, press, lux;
+    int code;
+    bool isDay;
+    bool hasWeather;
+    char condition[48], place[40], sunset[24];
+    bool hasForecast;
+    char today[96], day[5][96];
+    char status1[80], status2[80], status3[80];
+    char wifi[96];
+    bool peerSeen[TOUCH7_PEERS_MAX];
+    char peerName[TOUCH7_PEERS_MAX][32];
+    char peerStatus[TOUCH7_PEERS_MAX][80];
+    bool peerLive[TOUCH7_PEERS_MAX];
+    char toast[192];
+};
+static Touch7Show s_show;
+
+static void t7Copy(char* dst, size_t n, const char* src) {
+    if (!dst || n == 0) return;
+    if (!src) src = "";
+    strncpy(dst, src, n - 1);
+    dst[n - 1] = 0;
+}
 
 static Touch7Impl* IM = 0;
 static unsigned long s_lastTickMs = 0;
@@ -626,14 +708,9 @@ static void t7IconAnimSet(bool on) {
 // ---- events -------------------------------------------------------------------
 
 static void evtTab(lv_event_t* e) {
-    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    const int idx = (int)(intptr_t)lv_event_get_user_data(e);
     if (!IM) return;
-    for (int i = 0; i < 4; i++) {
-        if (i == idx) lv_obj_set_hidden(i == 0 ? IM->tabAgora : i == 1 ? IM->tabPrev : i == 2 ? IM->tabPeers : IM->tabCfg, false);
-        else lv_obj_set_hidden(i == 0 ? IM->tabAgora : i == 1 ? IM->tabPrev : i == 2 ? IM->tabPeers : IM->tabCfg, true);
-    }
-    IM->curTab = (uint8_t)idx;
-    t7RefreshSelectionStyles(touch7Display.theme(), touch7Display.clockStyle(), (uint8_t)idx);
+    t7SetPage(IM, (uint8_t)idx);
     t7IconAnimSet(idx == 0 && !touch7Display.isDimmed() && !touch7Display.isSaverShown());
     touch7AudioClickSafe();
 }
@@ -840,6 +917,10 @@ bool Touch7Display::begin() {
     lv_indev_set_type(s_indevRemote, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(s_indevRemote, touch7RemoteTapCb);
 
+    // R3: the arrangement the owner picked (A tabs / B pages / C dashboard).
+    IM->layout = (uint8_t)touch7ClampInt(
+        touch7ConfigManager.isInitialized() ? touch7ConfigManager.getConfig().layout : 0, 0,
+        TOUCH7_LAYOUT_COUNT - 1);
     buildUi();
     // Apply the persisted theme (was hardcoded Medio, so the saved theme was
     // ignored at boot).
@@ -860,6 +941,18 @@ bool Touch7Display::begin() {
 
 void Touch7Display::tick() {
     if (!_ready || !IM) return;
+    // A layout asked for by a gesture or the web is rebuilt here, on the loop
+    // task and outside lv_timer_handler(): an LVGL event must not delete the
+    // object it is running on.
+    if (IM->pendingLayoutSet) {
+        IM->pendingLayoutSet = false;
+        const uint8_t want = IM->pendingLayout;
+        if (want != IM->layout && touch7LayoutValid(want)) {
+            IM->layout = want;
+            rebuildUi();
+            T7LOG("layout -> %c", (char)('A' + want));
+        }
+    }
     unsigned long now = millis();
     unsigned long dt = now - s_lastTickMs;
     if (dt > 0) {
@@ -891,7 +984,13 @@ void Touch7Display::tick() {
         s_lastAutoMs = now;
         autoBrightness();
     }
-    // Once a minute: what the last window drew (see t7RenderReport).
+    // Once a minute: what the last window drew (see t7RenderReport) and the
+    // free internal RAM the Agora page shows as its fourth metric.
+    if (IM->memVal) {
+        char b[24];
+        snprintf(b, sizeof(b), "%u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+        t7LabelSet(IM->memVal, b);
+    }
     if (s_lastReportMs == 0) s_lastReportMs = now;
     if (now - s_lastReportMs >= 60000UL) {
         t7RenderReport(now - s_lastReportMs);
@@ -939,16 +1038,19 @@ void Touch7Display::showStatus(const String& line1, const String& line2, const S
     // Status bar is 32 px: keep the network line compact (no wrap).
     String short1 = line1;
     if (short1.length() > 64) short1 = short1.substring(0, 61) + "...";
-    t7LabelSet(IM->statusWifi, short1.c_str());
-    t7LabelSet(IM->cfgSys, line2.c_str());
-    t7LabelSet(IM->agoraSys, line3.c_str());
+    t7Copy(s_show.status1, sizeof(s_show.status1), short1.c_str());
+    t7Copy(s_show.status2, sizeof(s_show.status2), line2.c_str());
+    t7Copy(s_show.status3, sizeof(s_show.status3), line3.c_str());
+    t7LabelSet(IM->statusWifi, s_show.status1);
+    t7LabelSet(IM->cfgSys, s_show.status2);
 }
 
 void Touch7Display::showToast(const String& l1, const String& l2, const String& l3) {
     if (!_ready || !IM) return;
     String t = l1 + "\n" + l2;
     if (l3.length()) t += "\n" + l3;
-    t7LabelSet(IM->toast, t.c_str());
+    t7Copy(s_show.toast, sizeof(s_show.toast), t.c_str());
+    t7LabelSet(IM->toast, s_show.toast);
     if (lv_obj_is_hidden(IM->toast)) lv_obj_set_hidden(IM->toast, false);
 }
 
@@ -961,12 +1063,25 @@ void Touch7Display::setAgora(float tempC, float humPct, float pressHpa, float lu
                              int condCode, bool isDay) {
     if (!_ready || !IM) return;
     char b[64];
+    s_show.hasAgora = true;
+    s_show.temp = tempC;
+    s_show.hum = humPct;
+    s_show.press = pressHpa;
+    s_show.lux = lux;
+    s_show.code = condCode;
+    s_show.isDay = isDay;
     // T7-25: the 1 s job calls this unconditionally. t7LabelSet skips a
     // label whose text did not change, so an unchanged reading costs no redraw
     // (FULL rendered the whole screen for it; DIRECT only the card).
     snprintf(b, sizeof(b), "%.1f C", tempC);
     t7LabelSet(IM->agoraTemp, b);
     t7LabelSet(IM->statusTemp, b);
+    snprintf(b, sizeof(b), "%.0f %%", humPct);
+    t7LabelSet(IM->humVal, b);
+    snprintf(b, sizeof(b), "%.0f hPa", pressHpa);
+    t7LabelSet(IM->pressVal, b);
+    snprintf(b, sizeof(b), "%.0f lx", lux);
+    t7LabelSet(IM->luxVal, b);
     snprintf(b, sizeof(b), "Hum %.0f%%   Press %.0fhPa   Lux %.0f", humPct, pressHpa, lux);
     t7LabelSet(IM->agoraMeta, b);
     Touch7CondGroup g = touch7CondGroup(condCode);
@@ -992,12 +1107,14 @@ void Touch7Display::setWeatherNow(float tempC, float humPct, float pressureHpa,
                                   int condCode, bool isDay, const String& condition,
                                   const String& place, const String& sunset) {
     if (!_ready || !IM) return;
-    setAgora(tempC, humPct, pressureHpa, 0.0f, condCode, isDay);
-    t7LabelSet(IM->agoraSub, condition.c_str());
+    setAgora(tempC, humPct, pressureHpa, s_show.lux, condCode, isDay);
+    s_show.hasWeather = true;
+    t7Copy(s_show.condition, sizeof(s_show.condition), condition.c_str());
+    t7Copy(s_show.place, sizeof(s_show.place), place.c_str());
+    t7Copy(s_show.sunset, sizeof(s_show.sunset), sunset.c_str());
+    t7LabelSet(IM->agoraSub, s_show.condition);
 
     char details[96];
-    snprintf(details, sizeof(details), "Hum %.0f%%  Press %.0f hPa", humPct, pressureHpa);
-    t7LabelSet(IM->agoraMeta, details);
     snprintf(details, sizeof(details), L(activeLang->touch7LocalSunset).c_str(),
              place.c_str(), sunset.c_str());
     t7LabelSet(IM->agoraSys, details);
@@ -1005,8 +1122,11 @@ void Touch7Display::setWeatherNow(float tempC, float humPct, float pressureHpa,
 
 void Touch7Display::setForecast(const String& todayLine, const String dayLines[5]) {
     if (!_ready || !IM) return;
-    t7LabelSet(IM->prevToday, todayLine.c_str());
-    for (int i = 0; i < 5; i++) t7LabelSet(IM->prevDays[i], dayLines[i].c_str());
+    s_show.hasForecast = true;
+    t7Copy(s_show.today, sizeof(s_show.today), todayLine.c_str());
+    for (int i = 0; i < 5; i++) t7Copy(s_show.day[i], sizeof(s_show.day[i]), dayLines[i].c_str());
+    t7LabelSet(IM->prevToday, s_show.today);
+    for (int i = 0; i < 5; i++) t7LabelSet(IM->prevDays[i], s_show.day[i]);
 }
 
 uint16_t* Touch7Display::peerTileBuffer(uint8_t idx) {
@@ -1016,23 +1136,31 @@ uint16_t* Touch7Display::peerTileBuffer(uint8_t idx) {
 
 void Touch7Display::invalidatePeerTile(uint8_t idx) {
     if (!_ready || !IM || idx >= TOUCH7_PEERS_MAX) return;
-    lv_obj_invalidate(IM->peerImg[idx]);
+    if (IM->peerImg[idx]) lv_obj_invalidate(IM->peerImg[idx]);
 }
 
 void Touch7Display::setPeerStatus(uint8_t idx, const String& name, const String& status, bool live) {
     if (!_ready || !IM || idx >= TOUCH7_PEERS_MAX) return;
+    s_show.peerSeen[idx] = true;
+    s_show.peerLive[idx] = live;
+    t7Copy(s_show.peerName[idx], sizeof(s_show.peerName[idx]), name.c_str());
     String t = name + "\n" + status + (live ? "" : "\nOFFLINE");
-    t7LabelSet(IM->peerLbl[idx], t.c_str());
+    t7Copy(s_show.peerStatus[idx], sizeof(s_show.peerStatus[idx]), t.c_str());
+    t7LabelSet(IM->peerLbl[idx], s_show.peerStatus[idx]);
 }
 
 void Touch7Display::setWifiInfo(const String& info) {
     if (!_ready || !IM) return;
-    t7LabelSet(IM->cfgWifi, info.c_str());
+    t7Copy(s_show.wifi, sizeof(s_show.wifi), info.c_str());
+    t7LabelSet(IM->cfgWifi, s_show.wifi);
 }
 
 void Touch7Display::setClockNow(const String& hhmm, const String& date) {
     if (!_ready || !IM) return;
     t7LabelSet(IM->statusClock, hhmm.c_str());
+    // The Agora/clock card (every layout has one) and the screensaver.
+    t7LabelSet(IM->clockBig, hhmm.c_str());
+    t7LabelSet(IM->dateBig, date.c_str());
     String s = hhmm + "\n" + date;
     t7LabelSet(IM->saverClock, s.c_str());
 }
@@ -1049,28 +1177,31 @@ void Touch7Display::applyTheme(uint8_t theme) {
     // gets an explicit foreground in t7CreateLabel because the default theme
     // assigns label text directly instead of inheriting this property.
     lv_obj_set_style_text_color(lv_screen_active(), lv_color_hex(th.text), 0);
-    // On-gradient labels use the main text colour (white on the vivid bg).
-    lv_obj_t* onGrad[] = {
-        IM->agoraTemp, IM->agoraSub, IM->agoraMeta, IM->agoraSys,
-        IM->prevToday, IM->cfgWifi, IM->cfgSys,
+    // The values live on cards now (every layout), so they take the card's own
+    // foreground. A's status bar is a light panel; B and C write on the gradient
+    // and keep white, like the page name.
+    lv_obj_t* cardInk[] = {
+        IM->agoraTemp, IM->agoraMeta, IM->clockBig, IM->prevToday,
+        IM->humVal, IM->pressVal, IM->luxVal, IM->memVal, IM->cfgWifi,
     };
-    for (size_t i = 0; i < sizeof(onGrad) / sizeof(onGrad[0]); i++) {
-        if (onGrad[i]) lv_obj_set_style_text_color(onGrad[i], lv_color_hex(th.text), 0);
+    for (size_t i = 0; i < sizeof(cardInk) / sizeof(cardInk[0]); i++) {
+        if (cardInk[i]) lv_obj_set_style_text_color(cardInk[i], lv_color_hex(th.panelText), 0);
+    }
+    for (int i = 0; i < 5; i++) {
+        if (IM->prevDays[i]) lv_obj_set_style_text_color(IM->prevDays[i], lv_color_hex(th.panelText), 0);
+    }
+    const bool lightBar = (IM->layout == TOUCH7_LAYOUT_A);
+    lv_obj_t* barInk[] = { IM->statusWifi, IM->statusClock, IM->statusTemp, IM->pageTitle };
+    for (size_t i = 0; i < sizeof(barInk) / sizeof(barInk[0]); i++) {
+        if (barInk[i])
+            lv_obj_set_style_text_color(barInk[i], lightBar ? lv_color_hex(th.panelText) : lv_color_white(), 0);
     }
     // Tab containers: set the colour on the container too, so EVERY label
     // inside (e.g. the 'Tema'/'Relogio'/'Brilho' section titles) inherits it
     // instead of falling back to the LVGL default (black).
     lv_obj_t* onGradTabs[] = { IM->tabAgora, IM->tabPrev, IM->tabPeers, IM->tabCfg };
     for (size_t i = 0; i < sizeof(onGradTabs) / sizeof(onGradTabs[0]); i++) {
-        if (onGradTabs[i]) lv_obj_set_style_text_color(onGradTabs[i], lv_color_hex(th.text), 0);
-    }
-    for (int i = 0; i < 5; i++) {
-        if (IM->prevDays[i]) lv_obj_set_style_text_color(IM->prevDays[i], lv_color_hex(th.text), 0);
-    }
-    // On-panel labels (top bar, peer tiles) use the card foreground colour.
-    lv_obj_t* onPanel[] = { IM->statusWifi, IM->statusClock, IM->statusTemp };
-    for (size_t i = 0; i < sizeof(onPanel) / sizeof(onPanel[0]); i++) {
-        if (onPanel[i]) lv_obj_set_style_text_color(onPanel[i], lv_color_hex(th.panelText), 0);
+        if (onGradTabs[i]) lv_obj_set_style_text_color(onGradTabs[i], lv_color_hex(th.panelText), 0);
     }
     for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
         if (IM->peerLbl[i]) lv_obj_set_style_text_color(IM->peerLbl[i], lv_color_hex(th.panelText), 0);
@@ -1417,6 +1548,13 @@ void touch7FlashHold(bool hold) {
     d->setFlashHold(hold);
 }
 
+// The picture the peers decode into for the layout on the glass (A/B 280x157,
+// C 170x120, from touch7_grid.h): the peers module asks before every blit.
+void touch7PeerPictureSize(uint16_t* w, uint16_t* h) {
+    if (w) *w = IM ? IM->peerW : TOUCH7_TILE_W;
+    if (h) *h = IM ? IM->peerH : TOUCH7_TILE_H;
+}
+
 bool touch7FlashHeld() {
     return s_flashHold;
 }
@@ -1447,21 +1585,912 @@ void touch7OtaAbort() {
     touch7Display.resumePanelAfterWrite();
 }
 
+
+// ---- R3 events ---------------------------------------------------------------
+// A long press on the bar (or on B's chevrons) walks the three arrangements; the
+// request is applied by the tick, never inside an LVGL event.
+static void t7RequestNextLayout() {
+    if (!IM) return;
+    IM->pendingLayout = touch7NextLayout(IM->layout);
+    IM->pendingLayoutSet = true;
+    if (touch7ConfigManager.isInitialized()) {
+        char js[32];
+        snprintf(js, sizeof(js), "{\"layout\":%u}", (unsigned)IM->pendingLayout);
+        touch7ConfigManager.updateFromJsonDeferred(String(js));
+    }
+}
+
+static void evtLayoutHold(lv_event_t* e) {
+    (void)e;
+    t7RequestNextLayout();
+}
+
+static void evtChevPrev(lv_event_t* e) {
+    (void)e;
+    if (!IM) return;
+    t7SetPage(IM, (uint8_t)((IM->curTab + 3) % 4));
+}
+
+static void evtChevNext(lv_event_t* e) {
+    (void)e;
+    if (!IM) return;
+    t7SetPage(IM, (uint8_t)((IM->curTab + 1) % 4));
+}
+
+static void evtGear(lv_event_t* e) {
+    (void)e;
+    if (!IM) return;
+    if (IM->layout == TOUCH7_LAYOUT_C) {
+        if (IM->cfgBox) lv_obj_set_hidden(IM->cfgBox, false);
+    } else if (IM->layout == TOUCH7_LAYOUT_B) {
+        t7SetPage(IM, 3);
+    }
+}
+
+static void evtCfgClose(lv_event_t* e) {
+    (void)e;
+    if (IM && IM->cfgBox) lv_obj_set_hidden(IM->cfgBox, true);
+}
+
+// ---------------------------------------------------------------------------
+// R3: the three arrangements (A tabs, B pages, C dashboard).
+// Geometry comes from touch7_grid.h; the widgets keep the pointers the rest of
+// this file updates (agoraTemp, prevDays, peerImg, cfgBright...). A layout
+// change deletes the screen's children and builds again from the model in
+// s_show, so nothing is ever reparented and no pointer goes stale.
+// ---------------------------------------------------------------------------
+
+enum T7Align : uint8_t { T7_TOP, T7_MID, T7_RIGHT, T7_CENTER };
+
+// Forward: the builders below call these, and the touch/event handlers (which
+// sit higher in the file) do too.
+static void t7SetPage(Touch7Impl* im, uint8_t page);
+static void t7HandleSwipe(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint32_t dtMs);
+
+// Forget every widget pointer before its object is deleted by a rebuild.
+static void t7ForgetObjects(Touch7Impl* im) {
+    im->bar = nullptr;
+    im->pageTitle = nullptr;
+    im->gearBtn = nullptr;
+    im->pageBar = nullptr;
+    im->chevPrev = nullptr;
+    im->chevNext = nullptr;
+    im->agoraSect = nullptr;
+    im->clockBig = nullptr;
+    im->dateBig = nullptr;
+    im->humTitle = im->humVal = nullptr;
+    im->pressTitle = im->pressVal = nullptr;
+    im->luxTitle = im->luxVal = nullptr;
+    im->memTitle = im->memVal = nullptr;
+    im->stripTitle = im->stripVal = im->stripSub = nullptr;
+    im->prevCard = nullptr;
+    im->cfgBox = nullptr;
+    im->cfgClose = nullptr;
+    for (int i = 0; i < 4; i++) {
+        im->dots[i] = nullptr;
+        im->tabBtns[i] = nullptr;
+    }
+    im->tabAgora = im->tabPrev = im->tabPeers = im->tabCfg = nullptr;
+    im->statusWifi = im->statusClock = im->statusTemp = nullptr;
+    im->agoraTemp = im->agoraSub = im->agoraMeta = im->agoraSys = nullptr;
+    im->iconImg = nullptr;
+    im->prevToday = nullptr;
+    for (int i = 0; i < 5; i++) im->prevDays[i] = nullptr;
+    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
+        im->peerTile[i] = nullptr;
+        im->peerImg[i] = nullptr;
+        im->peerLbl[i] = nullptr;
+    }
+    im->fsBox = nullptr;
+    im->fsImg = nullptr;
+    for (int i = 0; i < TOUCH7_THEME_COUNT; i++) im->cfgThemeBtns[i] = nullptr;
+    for (int i = 0; i < 5; i++) im->cfgClockBtns[i] = nullptr;
+    im->cfgBright = nullptr;
+    im->cfgBrightValue = nullptr;
+    im->cfgDim = nullptr;
+    im->cfgSaver = nullptr;
+    im->cfgWifi = nullptr;
+    im->cfgSys = nullptr;
+    im->toast = nullptr;
+    im->saver = nullptr;
+    im->saverClock = nullptr;
+    im->saverSub = nullptr;
+    im->saverArc = nullptr;
+    im->saverHour = nullptr;
+    im->saverMin = nullptr;
+}
+
+// A label inside one of a card's parts. `box` is the card, so the part's screen
+// rectangle becomes a local position; the line is centred in the part vertically
+// unless T7_TOP asks otherwise (a 48 px value in a 137 px box would float).
+static lv_obj_t* t7Part(lv_obj_t* card, const Touch7Rect& part, const Touch7Rect& box,
+                        const lv_font_t* font, T7Align align, uint32_t color) {
+    if (!card || touch7Empty(part)) return nullptr;
+    lv_obj_t* l = t7CreateLabel(card);
+    const int line = (int)lv_font_get_line_height(font);
+    int y = part.y - box.y;
+    if (align != T7_TOP) y += (part.h - line) / 2;
+    lv_obj_set_pos(l, part.x - box.x, y);
+    lv_obj_set_width(l, part.w);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    if (align == T7_RIGHT) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+    if (align == T7_CENTER) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+    return l;
+}
+
+static lv_obj_t* t7CardPanel(Touch7Impl* im, lv_obj_t* parent, const Touch7Rect& r) {
+    lv_obj_t* c = lv_obj_create(parent);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(c, r.x, r.y);
+    lv_obj_set_size(c, r.w, r.h);
+    lv_obj_add_style(c, &im->stPanel, 0);
+    lv_obj_set_style_radius(c, touch7Look().radius, 0);
+    lv_obj_set_style_pad_all(c, 0, 0);
+    lv_obj_set_style_border_width(c, 0, 0);
+    return c;
+}
+
+// The icon chip: a tinted circle with one symbol glyph, as in the mockups.
+static void t7Chip(lv_obj_t* card, const Touch7Rect& chip, const Touch7Rect& box, const char* glyph,
+                   uint32_t tint, uint32_t ink) {
+    if (!card || touch7Empty(chip) || !glyph) return;
+    lv_obj_t* c = lv_obj_create(card);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(c, chip.x - box.x, chip.y - box.y);
+    lv_obj_set_size(c, chip.w, chip.h);
+    lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(c, lv_color_hex(tint), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(c, 0, 0);
+    lv_obj_set_style_pad_all(c, 0, 0);
+    lv_obj_t* l = t7CreateLabel(c);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(ink), 0);
+    lv_label_set_text(l, glyph);
+    lv_obj_center(l);
+}
+
+// The 160x160 procedural icon the Aura assets fall back to (allocated once).
+static void t7IconBuffer(Touch7Impl* im) {
+    if (!im->iconBuf) im->iconBuf = (uint16_t*)ps_malloc(TOUCH7_ICON_PX * TOUCH7_ICON_PX * 2UL);
+    if (!im->iconBuf) return;
+    im->iconDsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    im->iconDsc.header.cf = LV_COLOR_FORMAT_RGB565;
+    im->iconDsc.header.w = TOUCH7_ICON_PX;
+    im->iconDsc.header.h = TOUCH7_ICON_PX;
+    im->iconDsc.header.stride = TOUCH7_ICON_PX * 2;
+    im->iconDsc.data_size = TOUCH7_ICON_PX * TOUCH7_ICON_PX * 2UL;
+    im->iconDsc.data = (const uint8_t*)im->iconBuf;
+    im->iconGroup = TOUCH7_COND_PARTLY;
+    im->iconDay = true;
+    touch7PaintIcon(im->iconBuf, im->iconGroup, true, 0x0E2A);
+}
+
+// The peer pictures of this layout (freed and re-made when the layout changes).
+static void t7PeerBuffers(Touch7Impl* im) {
+    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
+        if (im->peerBuf[i]) {
+            heap_caps_free(im->peerBuf[i]);
+            im->peerBuf[i] = nullptr;
+        }
+    }
+    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
+        const size_t bytes = (size_t)im->peerW * im->peerH * 2UL;
+        im->peerBuf[i] = (uint16_t*)ps_malloc(bytes);
+        if (!im->peerBuf[i]) continue;
+        memset(im->peerBuf[i], 0, bytes);
+        im->peerDsc[i].header.magic = LV_IMAGE_HEADER_MAGIC;
+        im->peerDsc[i].header.cf = LV_COLOR_FORMAT_RGB565;
+        im->peerDsc[i].header.w = im->peerW;
+        im->peerDsc[i].header.h = im->peerH;
+        im->peerDsc[i].header.stride = im->peerW * 2;
+        im->peerDsc[i].data_size = bytes;
+        im->peerDsc[i].data = (const uint8_t*)im->peerBuf[i];
+    }
+}
+
+// ---- chrome -----------------------------------------------------------------
+// A: the status bar and the four tab buttons the pack always had.
+// B: a transparent top bar (page name, temperature, clock, settings) and a page
+//    bar with chevrons + dots.
+// C: a slim strip with the name, the readings and the settings glyph.
+static void t7BuildChrome(Touch7Impl* im, lv_obj_t* scr, const Touch7LayoutSpec& s) {
+    const Touch7Look look = touch7Look();
+    const uint32_t ink = 0xFFFFFF;
+
+    im->bar = lv_obj_create(scr);
+    lv_obj_remove_flag(im->bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(im->bar, 0, 0);
+    lv_obj_set_size(im->bar, 800, s.top_h);
+    lv_obj_set_style_pad_all(im->bar, 0, 0);
+    lv_obj_set_style_radius(im->bar, 0, 0);
+    lv_obj_set_style_border_width(im->bar, 0, 0);
+    if (s.id == TOUCH7_LAYOUT_A) {
+        lv_obj_add_style(im->bar, &im->stPanel, 0);       // the pack's light bar
+    } else {
+        lv_obj_set_style_bg_opa(im->bar, LV_OPA_TRANSP, 0);
+    }
+    // A long press anywhere on the bar switches arrangement (A -> B -> C).
+    lv_obj_add_flag(im->bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(im->bar, evtLayoutHold, LV_EVENT_LONG_PRESSED, nullptr);
+
+    const bool lightBar = (s.id == TOUCH7_LAYOUT_A);
+    const uint32_t barInk = lightBar ? TOUCH7_THEMES[1].panelText : ink;
+    const int midY = (s.top_h - 20) / 2;
+
+    if (s.id == TOUCH7_LAYOUT_B) {
+        im->pageTitle = t7Part(im->bar, touch7Rect(14, 0, 320, s.top_h),
+                               touch7Rect(0, 0, 800, s.top_h), &lv_font_montserrat_20, T7_MID, ink);
+        t7LabelSet(im->pageTitle, "Agora");
+    }
+    im->statusWifi = t7Part(im->bar, touch7Rect(8, 0, 460, s.top_h),
+                            touch7Rect(0, 0, 800, s.top_h), &lv_font_montserrat_12, T7_MID, barInk);
+    // In A the name sits left and the clock/temperature at the right, as the
+    // mockup shows; B/C share the same right-hand pair.
+    const int clockX = (s.id == TOUCH7_LAYOUT_A) ? 560 : 590;
+    im->statusClock = t7Part(im->bar, touch7Rect(clockX, 0, 100, s.top_h),
+                             touch7Rect(0, 0, 800, s.top_h), &lv_font_montserrat_16, T7_RIGHT, barInk);
+    im->statusTemp = t7Part(im->bar,
+                            touch7Rect(clockX + 104, 0, 792 - (clockX + 104), s.top_h),
+                            touch7Rect(0, 0, 800, s.top_h), &lv_font_montserrat_16, T7_RIGHT, barInk);
+
+    if (s.id == TOUCH7_LAYOUT_A) {
+        // The four tabs (188x56 in a 64 px band at the foot).
+        const char* tabN[4] = {"AGORA", "PREVISÃO", "PEERS", "CFG"};
+        for (int i = 0; i < 4; i++) {
+            im->tabBtns[i] = lv_button_create(scr);
+            t7StyleBtn(im, im->tabBtns[i]);
+            lv_obj_set_size(im->tabBtns[i], 188, 56);
+            lv_obj_set_pos(im->tabBtns[i], 8 + i * 196, 418);
+            lv_obj_t* l = t7CreateLabel(im->tabBtns[i]);
+            lv_label_set_text(l, tabN[i]);
+            lv_obj_center(l);
+            lv_obj_add_event_cb(im->tabBtns[i], evtTab, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        }
+    } else if (s.id == TOUCH7_LAYOUT_B) {
+        // Page bar: chevrons at the ends, four dots in the middle. A long press
+        // on an arrow switches arrangement (the owner's "gesto nas setas").
+        lv_obj_t* bar = lv_obj_create(scr);
+        lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(bar, 0, s.bar_y);
+        lv_obj_set_size(bar, 800, s.bar_h);
+        lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(bar, 0, 0);
+        im->pageBar = bar;
+        im->chevPrev = lv_button_create(bar);
+        t7StyleBtn(im, im->chevPrev);
+        lv_obj_set_size(im->chevPrev, 44, s.bar_h - 4);
+        lv_obj_set_pos(im->chevPrev, 16, 2);
+        lv_obj_t* lp = t7CreateLabel(im->chevPrev);
+        lv_label_set_text(lp, LV_SYMBOL_LEFT);
+        lv_obj_center(lp);
+        lv_obj_add_event_cb(im->chevPrev, evtChevPrev, LV_EVENT_CLICKED, nullptr);
+        lv_obj_add_event_cb(im->chevPrev, evtLayoutHold, LV_EVENT_LONG_PRESSED, nullptr);
+        im->chevNext = lv_button_create(bar);
+        t7StyleBtn(im, im->chevNext);
+        lv_obj_set_size(im->chevNext, 44, s.bar_h - 4);
+        lv_obj_set_pos(im->chevNext, 740, 2);
+        lv_obj_t* ln = t7CreateLabel(im->chevNext);
+        lv_label_set_text(ln, LV_SYMBOL_RIGHT);
+        lv_obj_center(ln);
+        lv_obj_add_event_cb(im->chevNext, evtChevNext, LV_EVENT_CLICKED, nullptr);
+        lv_obj_add_event_cb(im->chevNext, evtLayoutHold, LV_EVENT_LONG_PRESSED, nullptr);
+        for (int i = 0; i < 4; i++) {
+            im->dots[i] = lv_obj_create(bar);
+            lv_obj_remove_flag(im->dots[i], LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_remove_flag(im->dots[i], LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_size(im->dots[i], 9, 9);
+            lv_obj_set_pos(im->dots[i], 372 + i * 16, (s.bar_h - 9) / 2);
+            lv_obj_set_style_radius(im->dots[i], LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_border_width(im->dots[i], 0, 0);
+            lv_obj_set_style_bg_color(im->dots[i], lv_color_white(), 0);
+            lv_obj_set_style_bg_opa(im->dots[i], i == 0 ? LV_OPA_COVER : LV_OPA_40, 0);
+        }
+    }
+
+    if (s.id == TOUCH7_LAYOUT_B || s.id == TOUCH7_LAYOUT_C) {
+        im->gearBtn = lv_button_create(scr);
+        t7StyleBtn(im, im->gearBtn);
+        lv_obj_set_size(im->gearBtn, 40, s.top_h > 40 ? 40 : s.top_h - 4);
+        lv_obj_set_pos(im->gearBtn, 752, (s.top_h - (s.top_h > 40 ? 40 : s.top_h - 4)) / 2);
+        lv_obj_t* g = t7CreateLabel(im->gearBtn);
+        lv_obj_set_style_text_font(g, &lv_font_montserrat_16, 0);
+        lv_label_set_text(g, LV_SYMBOL_SETTINGS);
+        lv_obj_center(g);
+        lv_obj_add_event_cb(im->gearBtn, evtGear, LV_EVENT_CLICKED, nullptr);
+    }
+    (void)look;
+    (void)midY;
+}
+
+// ---- the Agora page ----------------------------------------------------------
+static void t7BuildAgora(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpec& s) {
+    const Touch7Look look = touch7Look();
+    const uint32_t ink = TOUCH7_THEMES[1].panelText;
+    const uint32_t muted = 0x6B7280;
+    const uint32_t accent = TOUCH7_THEMES[1].accent;
+
+    Touch7Rect heroR = touch7Rect(0, 0, 0, 0), clockR = touch7Rect(0, 0, 0, 0);
+    Touch7Rect humR = touch7Rect(0, 0, 0, 0), pressR = touch7Rect(0, 0, 0, 0);
+    Touch7Rect luxR = touch7Rect(0, 0, 0, 0), memR = touch7Rect(0, 0, 0, 0);
+    Touch7Rect stripR = touch7Rect(0, 0, 0, 0);
+    bool wantHum = false, wantPress = false, wantLux = false, wantMem = false, wantStrip = false;
+    if (s.id == TOUCH7_LAYOUT_B) {
+        // One section: hero and clock inside it, four metric cards under it.
+        const Touch7Rect secR = touch7Cell(s.grid, 0, 0, 4, 2);
+        const Touch7Section sec = touch7Section(secR, look);
+        im->agoraSect = lv_obj_create(im->tabAgora);
+        lv_obj_remove_flag(im->agoraSect, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_remove_flag(im->agoraSect, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_pos(im->agoraSect, sec.panel.x, sec.panel.y);
+        lv_obj_set_size(im->agoraSect, sec.panel.w, sec.panel.h);
+        lv_obj_set_style_bg_color(im->agoraSect, lv_color_white(), 0);
+        lv_obj_set_style_bg_opa(im->agoraSect, 38, 0);
+        lv_obj_set_style_radius(im->agoraSect, look.radius + 4, 0);
+        lv_obj_set_style_border_width(im->agoraSect, 1, 0);
+        lv_obj_set_style_border_color(im->agoraSect, lv_color_white(), 0);
+        lv_obj_set_style_border_opa(im->agoraSect, 46, 0);
+        t7Chip(im->agoraSect, sec.icon, sec.panel, LV_SYMBOL_IMAGE, 0x463A78, 0xFFFFFF);
+        lv_obj_t* st = t7Part(im->agoraSect, sec.title, sec.panel, &lv_font_montserrat_16,
+                              T7_MID, 0xFFFFFF);
+        char sect[48];
+        const char* place = (s_show.place[0] || !touch7ConfigManager.isInitialized())
+                                ? s_show.place
+                                : touch7ConfigManager.getConfig().wx_place;
+        snprintf(sect, sizeof(sect), "Agora · %s", place[0] ? place : "Lisboa");
+        t7LabelSet(st, sect);
+        const int third = sec.body.w / 3;
+        heroR = touch7Rect(sec.body.x, sec.body.y, sec.body.w - third - look.gap, sec.body.h);
+        clockR = touch7Rect(heroR.x + heroR.w + look.gap, sec.body.y, third, sec.body.h);
+        wantHum = wantPress = wantLux = wantMem = true;
+    } else if (s.id == TOUCH7_LAYOUT_C) {
+        heroR = touch7Cell(s.grid, 0, 0, 3, 2);
+        clockR = touch7Cell(s.grid, 3, 0, 1, 2);
+    } else {
+        heroR = touch7Cell(s.grid, 0, 0, 2, 2);
+        clockR = touch7Cell(s.grid, 2, 0, 2, 1);
+        humR = touch7Cell(s.grid, 2, 1, 1, 1);
+        pressR = touch7Cell(s.grid, 3, 1, 1, 1);
+        stripR = touch7Cell(s.grid, 0, 2, 4, 1);
+        wantHum = wantPress = wantStrip = true;
+    }
+    if (wantHum) {
+        humR = (s.id == TOUCH7_LAYOUT_B) ? touch7Cell(s.grid, 0, 2, 1, 1) : humR;
+        pressR = (s.id == TOUCH7_LAYOUT_B) ? touch7Cell(s.grid, 1, 2, 1, 1) : pressR;
+        luxR = touch7Cell(s.grid, 2, 2, 1, 1);
+        memR = touch7Cell(s.grid, 3, 2, 1, 1);
+        wantLux = wantMem = (s.id == TOUCH7_LAYOUT_B);
+    }
+
+    // Hero: the picture leads, the temperature is the value, the condition the
+    // second line (the 100 px asset at 1:1, no draw-time scale).
+    {
+        const Touch7Card c = touch7Card(heroR, TOUCH7_CARD_HERO, false, true);
+        lv_obj_t* card = t7CardPanel(im, parent, heroR);
+        im->iconImg = lv_image_create(card);
+        lv_image_set_src(im->iconImg, t7ChooseImage(2, true));
+        lv_obj_set_pos(im->iconImg, c.art.x - heroR.x, c.art.y - heroR.y);
+        lv_obj_t* ttl = t7Part(card, c.title, heroR, &lv_font_montserrat_16, T7_MID, muted);
+        t7LabelSet(ttl, "Agora");
+        im->agoraTemp = t7Part(card, c.value, heroR, &lv_font_montserrat_48, T7_MID, ink);
+        t7LabelSet(im->agoraTemp, "--.- C");
+        im->agoraSub = t7Part(card, c.extra, heroR, &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(im->agoraSub, "A ligar...");
+    }
+    // Clock: the big time, the date under it.
+    {
+        const Touch7Card c = touch7Card(clockR, TOUCH7_CARD_HERO, false, false);
+        lv_obj_t* card = t7CardPanel(im, parent, clockR);
+        lv_obj_t* ttl = t7Part(card, c.title, clockR, &lv_font_montserrat_16, T7_MID, muted);
+        t7LabelSet(ttl, "Hora");
+        im->clockBig = t7Part(card, c.value, clockR, &lv_font_montserrat_48, T7_MID, ink);
+        t7LabelSet(im->clockBig, "--:--");
+        im->dateBig = t7Part(card, c.extra, clockR, &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(im->dateBig, "");
+    }
+    // Metric cards (A: humidity + pressure; B: four).
+    struct Metric {
+        Touch7Rect r;
+        bool on;
+        const char* glyph;
+        const char* title;
+        lv_obj_t** titleOut;
+        lv_obj_t** valueOut;
+        const char* initial;
+    } metrics[4] = {
+        {humR, wantHum, LV_SYMBOL_TINT, "Humidade", &im->humTitle, &im->humVal, "-- %"},
+        {pressR, wantPress, LV_SYMBOL_BARS, "Pressão", &im->pressTitle, &im->pressVal, "---- hPa"},
+        {luxR, wantLux, LV_SYMBOL_EYE_OPEN, "Luz", &im->luxTitle, &im->luxVal, "--- lx"},
+        {memR, wantMem, LV_SYMBOL_SAVE, "Memória", &im->memTitle, &im->memVal, "--- KB"},
+    };
+    for (int i = 0; i < 4; i++) {
+        Metric& m = metrics[i];
+        if (!m.on || touch7Empty(m.r)) continue;
+        const Touch7Card c = touch7Card(m.r, TOUCH7_CARD_NORMAL, false, false);
+        lv_obj_t* card = t7CardPanel(im, parent, m.r);
+        if (!touch7Empty(c.icon)) t7Chip(card, c.icon, m.r, m.glyph, 0xEDE9FF, accent);
+        *m.titleOut = t7Part(card, c.title, m.r, &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(*m.titleOut, m.title);
+        *m.valueOut = t7Part(card, c.value, m.r, &lv_font_montserrat_20, T7_MID, ink);
+        t7LabelSet(*m.valueOut, m.initial);
+    }
+    // Strip: what the pack's agora tab showed under the hero (A only).
+    if (wantStrip) {
+        const Touch7Card c = touch7Card(stripR, TOUCH7_CARD_NORMAL, false, false);
+        lv_obj_t* card = t7CardPanel(im, parent, stripR);
+        if (!touch7Empty(c.icon)) t7Chip(card, c.icon, stripR, LV_SYMBOL_HOME, 0xEDE9FF, accent);
+        im->stripTitle = t7Part(card, c.title, stripR, &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(im->stripTitle, "Hoje");
+        im->agoraMeta = t7Part(card, c.value, stripR, &lv_font_montserrat_20, T7_MID, ink);
+        t7LabelSet(im->agoraMeta, "Hum -- %   Press ---- hPa");
+        im->agoraSys = t7Part(card, c.extra, stripR, &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(im->agoraSys, "");
+    }
+}
+
+// ---- the forecast page -------------------------------------------------------
+static void t7BuildPrev(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpec& s) {
+    const uint32_t ink = TOUCH7_THEMES[1].panelText;
+    const uint32_t muted = 0x6B7280;
+    if (s.id == TOUCH7_LAYOUT_C) {
+        // One card: today, then the four days under it.
+        const Touch7Rect r = touch7Cell(s.grid, 2, 2, 2, 2);
+        im->prevCard = t7CardPanel(im, parent, r);
+        lv_obj_t* title = t7Part(im->prevCard, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 20),
+                                 r, &lv_font_montserrat_16, T7_MID, muted);
+        t7LabelSet(title, "Previsão");
+        const int rowH = (r.h - 40 - 8) / 6;
+        const int x = r.x + 12;
+        const int w = r.w - 24;
+        im->prevToday = t7Part(im->prevCard, touch7Rect(x, r.y + 36, w, rowH), r,
+                               &lv_font_montserrat_12, T7_MID, ink);
+        t7LabelSet(im->prevToday, "---");
+        for (int i = 0; i < 5; i++) {
+            im->prevDays[i] = t7Part(im->prevCard,
+                                     touch7Rect(x, r.y + 36 + (i + 1) * rowH, w, rowH), r,
+                                     &lv_font_montserrat_12, T7_MID, ink);
+            t7LabelSet(im->prevDays[i], "---");
+        }
+        return;
+    }
+    // A/B: a card per day on the page grid.
+    const Touch7Rect todayR = touch7Cell(s.grid, 0, 0, 4, 1);
+    im->prevCard = t7CardPanel(im, parent, todayR);
+    im->prevToday = t7Part(im->prevCard, touch7Rect(todayR.x + 14, todayR.y + 10, todayR.w - 28,
+                                                    todayR.h - 20),
+                           todayR, &lv_font_montserrat_20, T7_MID, ink);
+    t7LabelSet(im->prevToday, "---");
+    for (int i = 0; i < 5; i++) {
+        const Touch7Rect r = (i < 4) ? touch7Cell(s.grid, (uint8_t)i, 1, 1, 1)
+                                     : touch7Cell(s.grid, 0, 2, 2, 1);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        im->prevDays[i] = t7Part(card, touch7Rect(r.x + 12, r.y + 10, r.w - 24, r.h - 20), r,
+                                 &lv_font_montserrat_16, T7_MID, ink);
+        t7LabelSet(im->prevDays[i], "---");
+    }
+}
+
+// ---- the peers ---------------------------------------------------------------
+static void t7BuildPeers(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpec& s) {
+    if (s.id == TOUCH7_LAYOUT_C) {
+        // One "Câmaras" card with two pictures at their own size (170x120).
+        const Touch7Rect r = touch7Cell(s.grid, 0, 2, 2, 2);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        lv_obj_t* title = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 20), r,
+                                 &lv_font_montserrat_16, T7_MID, 0x6B7280);
+        t7LabelSet(title, "Câmaras");
+        const int gap = 12;
+        const int x = r.x + 12;
+        const int sw = im->peerW;
+        const int sh = im->peerH;
+        for (int i = 0; i < 2; i++) {
+            im->peerTile[i] = lv_obj_create(card);
+            lv_obj_remove_flag(im->peerTile[i], LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_pos(im->peerTile[i], x - r.x + i * (sw + gap), r.y + 34 - r.y);
+            lv_obj_set_size(im->peerTile[i], sw, sh);
+            lv_obj_set_style_radius(im->peerTile[i], 10, 0);
+            lv_obj_set_style_border_width(im->peerTile[i], 0, 0);
+            lv_obj_set_style_bg_color(im->peerTile[i], lv_color_hex(0x1B2436), 0);
+            lv_obj_set_style_pad_all(im->peerTile[i], 0, 0);
+            im->peerImg[i] = lv_image_create(im->peerTile[i]);
+            lv_image_set_src(im->peerImg[i], &im->peerDsc[i]);
+            lv_obj_set_pos(im->peerImg[i], 0, 0);
+            im->peerLbl[i] = t7Part(card, touch7Rect(x + i * (sw + gap), r.y + 34 + sh + 2, sw, 18),
+                                    r, &lv_font_montserrat_12, T7_TOP, 0x6B7280);
+            t7LabelSet(im->peerLbl[i], "---");
+            lv_obj_add_flag(im->peerTile[i], LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(im->peerTile[i], evtPeerOpen, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        }
+        return;
+    }
+    // A/B: four tiles of two by two cells, the picture 1:1 at its left.
+    const Touch7Grid tg = touch7Grid(s.grid.x, s.grid.y, s.grid.w, s.grid.h, 2, 2, touch7Look().gap);
+    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
+        const Touch7Rect r = touch7Cell(tg, (uint8_t)(i % 2), (uint8_t)(i / 2), 1, 1);
+        im->peerTile[i] = t7CardPanel(im, parent, r);
+        im->peerImg[i] = lv_image_create(im->peerTile[i]);
+        lv_image_set_src(im->peerImg[i], &im->peerDsc[i]);
+        lv_obj_set_pos(im->peerImg[i], 6, 4);
+        im->peerLbl[i] = t7Part(im->peerTile[i],
+                                touch7Rect(r.x + 6 + im->peerW + 8, r.y + 8,
+                                           r.w - im->peerW - 22, r.h - 16),
+                                r, &lv_font_montserrat_12, T7_TOP, 0x2D3748);
+        t7LabelSet(im->peerLbl[i], "---");
+        lv_obj_add_flag(im->peerTile[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(im->peerTile[i], evtPeerOpen, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+    }
+}
+
+// ---- the settings page -------------------------------------------------------
+// Same five blocks in all three layouts; only the grid they stand on changes
+// (the C dashboard shows them in an overlay over the same 800x480 glass).
+static void t7BuildCfg(Touch7Impl* im, lv_obj_t* parent, const Touch7Grid& g) {
+    const Touch7Look look = touch7Look();
+    const uint32_t ink = TOUCH7_THEMES[1].panelText;
+    const uint32_t muted = 0x6B7280;
+
+    // "Aparência": the six themes, three to a row.
+    {
+        const Touch7Rect r = touch7Cell(g, 0, 0, 2, 2);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        lv_obj_t* t = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 18), r,
+                             &lv_font_montserrat_16, T7_MID, muted);
+        t7LabelSet(t, "Aparência · tema");
+        const char* thN[TOUCH7_THEME_COUNT] = {"Claro", "Medio", "Escuro", "Sky", "Navy", "Bright"};
+        const int pw = (r.w - 24 - 2 * 8) / 3;
+        const int ph = (r.h - 40 - 8) / 2;
+        for (int i = 0; i < TOUCH7_THEME_COUNT; i++) {
+            im->cfgThemeBtns[i] = lv_button_create(card);
+            t7StyleBtn(im, im->cfgThemeBtns[i]);
+            lv_obj_set_size(im->cfgThemeBtns[i], pw, ph);
+            lv_obj_set_pos(im->cfgThemeBtns[i], 12 + (i % 3) * (pw + 8), 32 + (i / 3) * (ph + 8));
+            lv_obj_t* l = t7CreateLabel(im->cfgThemeBtns[i]);
+            lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+            lv_label_set_text(l, thN[i]);
+            lv_obj_center(l);
+            lv_obj_add_event_cb(im->cfgThemeBtns[i], evtTheme, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        }
+    }
+    // "Relógio": the five clock styles.
+    {
+        const Touch7Rect r = touch7Cell(g, 2, 0, 2, 1);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        lv_obj_t* t = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 18), r,
+                             &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(t, L(activeLang->touch7MenuClock).c_str());
+        const char* clN[5] = {"Digital 1", "Digital 2", "Digital 3",
+                              activeLang->touch7MenuAnalog, activeLang->touch7MenuArc};
+        const int pw = (r.w - 24 - 8) / 2;
+        const int ph = (r.h - 34 - 8) / 2;
+        for (int i = 0; i < 5; i++) {
+            im->cfgClockBtns[i] = lv_button_create(card);
+            t7StyleBtn(im, im->cfgClockBtns[i]);
+            lv_obj_set_size(im->cfgClockBtns[i], pw, ph > 40 ? 40 : ph);
+            lv_obj_set_pos(im->cfgClockBtns[i], 12 + (i % 2) * (pw + 8),
+                           32 + (i / 2) * ((ph > 40 ? 40 : ph) + 6));
+            lv_obj_t* l = t7CreateLabel(im->cfgClockBtns[i]);
+            lv_obj_set_style_text_font(l, &lv_font_montserrat_12, 0);
+            lv_label_set_text(l, clN[i]);
+            lv_obj_center(l);
+            lv_obj_add_event_cb(im->cfgClockBtns[i], evtClock, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        }
+    }
+    // "Brilho": the slider, its percentage, AUTO when the light sensor exists.
+    {
+        const Touch7Rect r = touch7Cell(g, 2, 1, 2, 1);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        lv_obj_t* t = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 18), r,
+                             &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(t, "Brilho");
+        im->cfgBright = lv_slider_create(card);
+        lv_obj_set_size(im->cfgBright, r.w - 24, 24);
+        lv_obj_set_pos(im->cfgBright, 12, 36);
+        lv_obj_add_style(im->cfgBright, &im->stBar, 0);
+        lv_obj_add_style(im->cfgBright, &im->stBarInd, LV_PART_INDICATOR);
+        lv_slider_set_range(im->cfgBright, 5, 100);
+        const int initialBright = touch7ConfigManager.isInitialized()
+                                      ? touch7ClampInt(touch7ConfigManager.getConfig().backlight_pct, 5, 100)
+                                      : 85;
+        lv_slider_set_value(im->cfgBright, initialBright, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(im->cfgBright, lv_color_white(), LV_PART_KNOB);
+        lv_obj_set_style_border_color(im->cfgBright, lv_color_hex(TOUCH7_THEMES[1].accent),
+                                      LV_PART_KNOB);
+        lv_obj_set_style_border_width(im->cfgBright, 2, LV_PART_KNOB);
+        lv_obj_add_event_cb(im->cfgBright, evtBright, LV_EVENT_VALUE_CHANGED, nullptr);
+        im->cfgBrightValue = t7Part(card, touch7Rect(r.x + 12, r.y + 64, r.w - 24, 16), r,
+                                    &lv_font_montserrat_12, T7_MID, muted);
+        char txt[16];
+        snprintf(txt, sizeof(txt), "%d%%", initialBright);
+        t7LabelSet(im->cfgBrightValue, txt);
+#if ENABLE_BH1750==1
+        lv_obj_t* autoBtn = lv_button_create(card);
+        t7StyleBtn(im, autoBtn);
+        lv_obj_set_size(autoBtn, 96, 30);
+        lv_obj_set_pos(autoBtn, r.w - 12 - 96, 62);
+        lv_obj_t* al = t7CreateLabel(autoBtn);
+        lv_label_set_text(al, "AUTO");
+        lv_obj_center(al);
+        lv_obj_add_event_cb(autoBtn, evtBrightAuto, LV_EVENT_CLICKED, nullptr);
+#endif
+    }
+    // "Ecrã": dim and screensaver steppers.
+    {
+        const Touch7Rect r = touch7Cell(g, 0, 2, 2, 1);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        lv_obj_t* t = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 18), r,
+                             &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(t, L(activeLang->touch7MenuScreen).c_str());
+        const int bh = (r.h - 34 - 8) / 2;
+        im->cfgDim = lv_button_create(card);
+        t7StyleBtn(im, im->cfgDim);
+        lv_obj_set_size(im->cfgDim, r.w - 24, bh);
+        lv_obj_set_pos(im->cfgDim, 12, 32);
+        lv_obj_t* dl = t7CreateLabel(im->cfgDim);
+        lv_obj_center(dl);
+        lv_obj_add_event_cb(im->cfgDim, evtDimStep, LV_EVENT_CLICKED, nullptr);
+        im->cfgSaver = lv_button_create(card);
+        t7StyleBtn(im, im->cfgSaver);
+        lv_obj_set_size(im->cfgSaver, r.w - 24, bh);
+        lv_obj_set_pos(im->cfgSaver, 12, 32 + bh + 6);
+        lv_obj_t* sl = t7CreateLabel(im->cfgSaver);
+        lv_obj_center(sl);
+        lv_obj_add_event_cb(im->cfgSaver, evtSaverStep, LV_EVENT_CLICKED, nullptr);
+        t7DimSaverLabel(im->cfgDim, "Escurecer",
+                        touch7ConfigManager.isInitialized()
+                            ? touch7ConfigManager.getConfig().pir_dim_sec : 300);
+        t7DimSaverLabel(im->cfgSaver, "Saver",
+                        touch7ConfigManager.isInitialized()
+                            ? touch7ConfigManager.getConfig().screensaver_sec : 600);
+    }
+    // "Rede e sistema": what the pack's CFG tab showed, plus the restart key.
+    {
+        const Touch7Rect r = touch7Cell(g, 2, 2, 2, 1);
+        lv_obj_t* card = t7CardPanel(im, parent, r);
+        lv_obj_t* t = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 18), r,
+                             &lv_font_montserrat_12, T7_MID, muted);
+        t7LabelSet(t, "Rede e sistema");
+        im->cfgWifi = t7Part(card, touch7Rect(r.x + 12, r.y + 28, r.w - 24, 16), r,
+                             &lv_font_montserrat_12, T7_MID, ink);
+        im->cfgSys = t7Part(card, touch7Rect(r.x + 12, r.y + 46, r.w - 24, 16), r,
+                            &lv_font_montserrat_12, T7_MID, muted);
+        lv_obj_t* rb = lv_button_create(card);
+        t7StyleBtn(im, rb);
+        lv_obj_set_size(rb, 140, 30);
+        lv_obj_set_pos(rb, r.w - 12 - 140, r.h - 12 - 30);
+        lv_obj_t* rl = t7CreateLabel(rb);
+        lv_label_set_text(rl, "Reiniciar");
+        lv_obj_center(rl);
+        lv_obj_add_event_cb(rb, evtReboot, LV_EVENT_CLICKED, nullptr);
+    }
+}
+
+// The full-screen containers every layout shares (created once per build).
+static void t7BuildPages(Touch7Impl* im, lv_obj_t* scr, const Touch7LayoutSpec& s) {
+    im->tabAgora = lv_obj_create(scr);
+    im->tabPrev = lv_obj_create(scr);
+    im->tabPeers = lv_obj_create(scr);
+    im->tabCfg = lv_obj_create(scr);
+    lv_obj_t* tabs[4] = {im->tabAgora, im->tabPrev, im->tabPeers, im->tabCfg};
+    for (int i = 0; i < 4; i++) {
+        lv_obj_set_size(tabs[i], 800, 480);
+        lv_obj_set_pos(tabs[i], 0, 0);
+        lv_obj_set_style_bg_opa(tabs[i], LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(tabs[i], 0, 0);
+        lv_obj_set_style_pad_all(tabs[i], 0, 0);
+        lv_obj_remove_flag(tabs[i], LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_remove_flag(tabs[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_hidden(tabs[i], true);
+    }
+    // C shows three of them at once (hero+clock, forecast, cameras); A/B show
+    // one at a time, and the settings page is the fourth.
+    const bool allAtOnce = (s.id == TOUCH7_LAYOUT_C);
+    lv_obj_set_hidden(im->tabAgora, false);
+    if (allAtOnce) {
+        lv_obj_set_hidden(im->tabPrev, false);
+        lv_obj_set_hidden(im->tabPeers, false);
+    }
+
+    t7BuildAgora(im, im->tabAgora, s);
+    t7BuildPrev(im, im->tabPrev, s);
+    t7BuildPeers(im, im->tabPeers, s);
+    if (s.id == TOUCH7_LAYOUT_C) {
+        // The settings live in an overlay the strip's gear opens.
+        im->cfgBox = lv_obj_create(scr);
+        lv_obj_remove_flag(im->cfgBox, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(im->cfgBox, 0, 0);
+        lv_obj_set_size(im->cfgBox, 800, 480);
+        lv_obj_set_style_bg_color(im->cfgBox, lv_color_hex(TOUCH7_THEMES[1].bg), 0);
+        lv_obj_set_style_bg_grad_color(im->cfgBox, lv_color_hex(TOUCH7_THEMES[1].bg2), 0);
+        lv_obj_set_style_bg_grad_dir(im->cfgBox, LV_GRAD_DIR_VER, 0);
+        lv_obj_set_style_border_width(im->cfgBox, 0, 0);
+        lv_obj_set_style_pad_all(im->cfgBox, 0, 0);
+        lv_obj_t* ttl = t7Part(im->cfgBox, touch7Rect(14, 8, 400, 32), touch7Rect(0, 0, 1, 1),
+                               &lv_font_montserrat_20, T7_MID, 0xFFFFFF);
+        t7LabelSet(ttl, "Configuração");
+        im->cfgClose = lv_button_create(im->cfgBox);
+        t7StyleBtn(im, im->cfgClose);
+        lv_obj_set_size(im->cfgClose, 120, 36);
+        lv_obj_set_pos(im->cfgClose, 660, 8);
+        lv_obj_t* cl = t7CreateLabel(im->cfgClose);
+        lv_label_set_text(cl, "Fechar");
+        lv_obj_center(cl);
+        lv_obj_add_event_cb(im->cfgClose, evtCfgClose, LV_EVENT_CLICKED, nullptr);
+        t7BuildCfg(im, im->cfgBox, touch7Grid(13, 56, 774, 411, 4, 4, touch7Look().gap));
+        lv_obj_set_hidden(im->cfgBox, true);
+    } else {
+        t7BuildCfg(im, im->tabCfg, s.grid);
+    }
+    lv_obj_set_hidden(im->tabCfg, true);
+    im->curTab = 0;
+    if (s.id == TOUCH7_LAYOUT_A || s.id == TOUCH7_LAYOUT_B) t7SetPage(im, 0);
+}
+
+// ---- overlays (toast, screensaver, full-screen peer) -------------------------
+static void t7BuildOverlays(Touch7Impl* im, lv_obj_t* scr) {
+    im->toast = lv_label_create(scr);
+    lv_obj_set_pos(im->toast, 150, 180);
+    lv_obj_set_width(im->toast, 500);
+    lv_label_set_long_mode(im->toast, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(im->toast, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(im->toast, lv_color_white(), 0);
+    lv_obj_add_style(im->toast, &im->stPanel, 0);
+    lv_obj_set_style_pad_all(im->toast, 8, 0);
+    lv_obj_set_hidden(im->toast, true);
+
+    im->saver = lv_obj_create(scr);
+    lv_obj_set_size(im->saver, 800, 480);
+    lv_obj_set_pos(im->saver, 0, 0);
+    lv_obj_set_style_bg_color(im->saver, lv_color_black(), 0);
+    lv_obj_set_style_border_width(im->saver, 0, 0);
+    im->saverClock = t7Label(im->saver, &lv_font_montserrat_48, 0, 150, 800);
+    lv_obj_set_style_text_align(im->saverClock, LV_TEXT_ALIGN_CENTER, 0);
+    im->saverSub = t7Label(im->saver, &lv_font_montserrat_20, 0, 280, 800);
+    lv_obj_set_style_text_align(im->saverSub, LV_TEXT_ALIGN_CENTER, 0);
+    im->saverArc = lv_arc_create(im->saver);
+    lv_obj_set_size(im->saverArc, 300, 300);
+    lv_obj_set_pos(im->saverArc, 250, 60);
+    lv_arc_set_bg_angles(im->saverArc, 0, 360);
+    lv_arc_set_angles(im->saverArc, 0, 360);
+    lv_obj_set_clickable(im->saverArc, false);
+    static lv_point_precise_t handH0[2] = {{0, 0}, {0, -70}};
+    static lv_point_precise_t handM0[2] = {{0, 0}, {0, -110}};
+    im->saverHandH[0] = handH0[0];
+    im->saverHandH[1] = handH0[1];
+    im->saverHandM[0] = handM0[0];
+    im->saverHandM[1] = handM0[1];
+    im->saverHour = lv_line_create(im->saver);
+    lv_line_set_points(im->saverHour, im->saverHandH, 2);
+    lv_obj_set_pos(im->saverHour, 400, 210);
+    lv_obj_set_style_line_width(im->saverHour, 6, 0);
+    lv_obj_set_style_line_color(im->saverHour, lv_color_white(), 0);
+    im->saverMin = lv_line_create(im->saver);
+    lv_line_set_points(im->saverMin, im->saverHandM, 2);
+    lv_obj_set_pos(im->saverMin, 400, 210);
+    lv_obj_set_style_line_width(im->saverMin, 4, 0);
+    lv_obj_set_style_line_color(im->saverMin, lv_color_white(), 0);
+    lv_obj_set_hidden(im->saver, true);
+
+    im->fsBox = lv_obj_create(scr);
+    lv_obj_set_size(im->fsBox, 800, 480);
+    lv_obj_set_pos(im->fsBox, 0, 0);
+    lv_obj_set_style_bg_color(im->fsBox, lv_color_black(), 0);
+    lv_obj_set_style_border_width(im->fsBox, 0, 0);
+    im->fsImg = lv_image_create(im->fsBox);
+    lv_obj_set_pos(im->fsImg, 80, 0);
+    im->fsBuf = 0;
+    lv_obj_t* fsClose = lv_button_create(im->fsBox);
+    t7StyleBtn(im, fsClose);
+    lv_obj_set_size(fsClose, 120, 48);
+    lv_obj_set_pos(fsClose, 660, 420);
+    lv_obj_t* fsCloseL = t7CreateLabel(fsClose);
+    lv_label_set_text(fsCloseL, "Fechar");
+    lv_obj_center(fsCloseL);
+    lv_obj_add_event_cb(fsClose, evtFsClose, LV_EVENT_CLICKED, nullptr);
+    lv_obj_set_hidden(im->fsBox, true);
+}
+
+// ---- what the screen was showing, put back after a rebuild -------------------
+static void t7ReplayModel() {
+    Touch7Impl* im = IM;
+    if (!im) return;
+    t7LabelSet(im->statusWifi, s_show.status1);
+    t7LabelSet(im->cfgSys, s_show.status2);
+    t7LabelSet(im->cfgWifi, s_show.wifi);
+    if (s_show.hasAgora) {
+        char b[64];
+        snprintf(b, sizeof(b), "%.1f C", s_show.temp);
+        t7LabelSet(im->agoraTemp, b);
+        t7LabelSet(im->statusTemp, b);
+        snprintf(b, sizeof(b), "%.0f %%", s_show.hum);
+        t7LabelSet(im->humVal, b);
+        snprintf(b, sizeof(b), "%.0f hPa", s_show.press);
+        t7LabelSet(im->pressVal, b);
+        snprintf(b, sizeof(b), "%.0f lx", s_show.lux);
+        t7LabelSet(im->luxVal, b);
+    }
+    if (s_show.hasWeather) {
+        t7LabelSet(im->agoraSub, s_show.condition);
+        if (im->agoraMeta) {
+            char b[96];
+            snprintf(b, sizeof(b), "Hum %.0f%%   Press %.0fhPa   Lux %.0f", s_show.hum,
+                     s_show.press, s_show.lux);
+            t7LabelSet(im->agoraMeta, b);
+        }
+        if (im->agoraSys) {
+            char b[96];
+            snprintf(b, sizeof(b), L(activeLang->touch7LocalSunset).c_str(), s_show.place,
+                     s_show.sunset);
+            t7LabelSet(im->agoraSys, b);
+        }
+    }
+    if (im->memVal) {
+        char b[24];
+        snprintf(b, sizeof(b), "%u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+        t7LabelSet(im->memVal, b);
+    }
+    if (s_show.hasForecast) {
+        t7LabelSet(im->prevToday, s_show.today);
+        for (int i = 0; i < 5; i++) t7LabelSet(im->prevDays[i], s_show.day[i]);
+    }
+    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
+        if (s_show.peerSeen[i]) t7LabelSet(im->peerLbl[i], s_show.peerStatus[i]);
+    }
+    if (s_show.toast[0]) t7LabelSet(im->toast, s_show.toast);
+}
+
+// ---- the page/arrangement switch --------------------------------------------
+static void t7SetPage(Touch7Impl* im, uint8_t page) {
+    if (!im || page > 3) return;
+    im->curTab = page;
+    lv_obj_t* tabs[4] = {im->tabAgora, im->tabPrev, im->tabPeers, im->tabCfg};
+    if (im->layout == TOUCH7_LAYOUT_C) return;  // nothing to page through
+    for (int i = 0; i < 4; i++) {
+        if (tabs[i]) lv_obj_set_hidden(tabs[i], i != page);
+    }
+    if (im->layout == TOUCH7_LAYOUT_B) {
+        static const char* names[4] = {"Agora", "Previsão", "Peers", "Config"};
+        t7LabelSet(im->pageTitle, names[page]);
+        for (int i = 0; i < 4; i++) {
+            if (im->dots[i]) {
+                lv_obj_set_style_bg_opa(im->dots[i], i == page ? LV_OPA_COVER : LV_OPA_40, 0);
+            }
+        }
+    } else {
+        t7RefreshSelectionStyles(touch7Display.theme(), touch7Display.clockStyle(), page);
+    }
+}
+
+// A swipe on a bar: B turns pages, A/C ignore it (the bars hold no cards).
+static void t7HandleSwipe(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint32_t dtMs) {
+    if (!IM || IM->layout != TOUCH7_LAYOUT_B) return;
+    const Touch7LayoutSpec spec = touch7LayoutSpec(IM->layout);
+    const int8_t dir = touch7Swipe((int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, dtMs, spec);
+    if (!dir) return;
+    const int page = (int)IM->curTab + dir;
+    t7SetPage(IM, (uint8_t)((page + 4) % 4));
+}
+
 void Touch7Display::buildUi() {
     Touch7Impl* im = IM;
+    if (!im) return;
     lv_obj_t* scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(TOUCH7_THEMES[1].bg), 0);
     lv_obj_set_style_bg_grad_color(scr, lv_color_hex(TOUCH7_THEMES[1].bg2), 0);
     lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_text_color(scr, lv_color_hex(TOUCH7_THEMES[1].text), 0);
+    lv_obj_set_style_pad_all(scr, 0, 0);
+    lv_obj_set_style_border_width(scr, 0, 0);
 
     // Panel + button 3D styles (rebordo elevado; pressed afundado).
     lv_style_init(&im->stPanel);
     lv_style_set_bg_color(&im->stPanel, lv_color_hex(TOUCH7_THEMES[1].panel));
     lv_style_set_text_color(&im->stPanel, lv_color_hex(TOUCH7_THEMES[1].panelText));
-    lv_style_set_radius(&im->stPanel, 10);
-    lv_style_set_border_width(&im->stPanel, 2);
-    lv_style_set_border_color(&im->stPanel, lv_color_hex(0x3B82F6));
+    lv_style_set_radius(&im->stPanel, touch7Look().radius);
+    lv_style_set_pad_all(&im->stPanel, 0);
+    lv_style_set_border_width(&im->stPanel, 0);
     lv_style_init(&im->stBtn);
     lv_style_set_bg_color(&im->stBtn, lv_color_hex(TOUCH7_THEMES[1].accent));
     lv_style_set_bg_grad_color(&im->stBtn, lv_color_hex(TOUCH7_THEMES[1].accentDk));
@@ -1486,260 +2515,53 @@ void Touch7Display::buildUi() {
     lv_style_set_bg_color(&im->stBarInd, lv_color_hex(TOUCH7_THEMES[1].accent));
     lv_style_set_radius(&im->stBarInd, 6);
 
-    // Status bar (800x32).
-    lv_obj_t* bar = lv_obj_create(scr);
-    lv_obj_set_size(bar, 800, 32);
-    lv_obj_set_pos(bar, 0, 0);
-    lv_obj_add_style(bar, &im->stPanel, 0);
-    im->statusWifi = t7Label(bar, &lv_font_montserrat_12, 8, 6, 420);
-    im->statusClock = t7Label(bar, &lv_font_montserrat_16, 440, 4, 160);
-    im->statusTemp = t7Label(bar, &lv_font_montserrat_16, 620, 4, 170);
-
-    // Tabs (800x384 @y=32).
-    im->tabAgora = lv_obj_create(scr);
-    im->tabPrev = lv_obj_create(scr);
-    im->tabPeers = lv_obj_create(scr);
-    im->tabCfg = lv_obj_create(scr);
-    lv_obj_t* tabs[4] = {im->tabAgora, im->tabPrev, im->tabPeers, im->tabCfg};
-    for (int i = 0; i < 4; i++) {
-        lv_obj_set_size(tabs[i], 800, 384);
-        lv_obj_set_pos(tabs[i], 0, 32);
-        lv_obj_set_style_bg_opa(tabs[i], LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(tabs[i], 0, 0);
-        if (i) lv_obj_set_hidden(tabs[i], true);
-    }
-
-    // AGORA tab.
-    im->iconBuf = (uint16_t*)ps_malloc(TOUCH7_ICON_PX * TOUCH7_ICON_PX * 2UL);
-    im->iconDsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-    im->iconDsc.header.cf = LV_COLOR_FORMAT_RGB565;
-    im->iconDsc.header.w = TOUCH7_ICON_PX;
-    im->iconDsc.header.h = TOUCH7_ICON_PX;
-    im->iconDsc.header.stride = TOUCH7_ICON_PX * 2;
-    im->iconDsc.data_size = TOUCH7_ICON_PX * TOUCH7_ICON_PX * 2UL;
-    im->iconDsc.data = (const uint8_t*)im->iconBuf;
-    im->iconGroup = TOUCH7_COND_PARTLY;
-    im->iconDay = true;
-    touch7PaintIcon(im->iconBuf, im->iconGroup, true, 0x0E2A);
-    im->iconImg = lv_image_create(im->tabAgora);
-    lv_image_set_src(im->iconImg, t7ChooseImage(2, true)); // Aura asset
-    lv_image_set_scale(im->iconImg, 400);                  // ~1.56x the 100px asset
-    lv_obj_set_pos(im->iconImg, 30, 80);
-    im->agoraTemp = t7Label(im->tabAgora, &lv_font_montserrat_48, 260, 60, 300);
-    lv_label_set_text(im->agoraTemp, "--.- C");
-    im->agoraSub = t7Label(im->tabAgora, &lv_font_montserrat_20, 260, 130, 300);
-    lv_label_set_text(im->agoraSub, "A iniciar...");
-    im->agoraMeta = t7Label(im->tabAgora, &lv_font_montserrat_16, 260, 165, 300);
-    im->agoraSys = t7Label(im->tabAgora, &lv_font_montserrat_12, 40, 300, 720);
-
-    // PREVISÃO tab.
-    im->prevToday = t7Label(im->tabPrev, &lv_font_montserrat_20, 20, 12, 760);
-    for (int i = 0; i < 5; i++) {
-        im->prevDays[i] = t7Label(im->tabPrev, &lv_font_montserrat_16, 20 + (i % 2) * 380, 70 + (i / 2) * 60, 360);
-        lv_label_set_text(im->prevDays[i], "---");
-    }
-
-    // PEERS tab (2x2 tiles).
-    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
-        int col = i % 2, row = i / 2;
-        im->peerTile[i] = lv_obj_create(im->tabPeers);
-        lv_obj_set_size(im->peerTile[i], 384, 182);
-        lv_obj_set_pos(im->peerTile[i], 8 + col * 392, 4 + row * 188);
-        lv_obj_add_style(im->peerTile[i], &im->stPanel, 0);
-        im->peerBuf[i] = (uint16_t*)ps_malloc(TOUCH7_TILE_W * TOUCH7_TILE_H * 2UL);
-        if (im->peerBuf[i]) memset(im->peerBuf[i], 0, TOUCH7_TILE_W * TOUCH7_TILE_H * 2UL);
-        im->peerDsc[i].header.magic = LV_IMAGE_HEADER_MAGIC;
-        im->peerDsc[i].header.cf = LV_COLOR_FORMAT_RGB565;
-        im->peerDsc[i].header.w = TOUCH7_TILE_W;
-        im->peerDsc[i].header.h = TOUCH7_TILE_H;
-        im->peerDsc[i].header.stride = TOUCH7_TILE_W * 2;
-        im->peerDsc[i].data_size = TOUCH7_TILE_W * TOUCH7_TILE_H * 2UL;
-        im->peerDsc[i].data = (const uint8_t*)im->peerBuf[i];
-        im->peerImg[i] = lv_image_create(im->peerTile[i]);
-        lv_image_set_src(im->peerImg[i], &im->peerDsc[i]);
-        // 1:1: the decoder lands on TOUCH7_TILE_W x TOUCH7_TILE_H itself
-        // (touch7_blit.h), so LVGL never resamples the tile on a redraw.
-        lv_obj_set_pos(im->peerImg[i], 6, 4);
-        im->peerLbl[i] = t7Label(im->peerTile[i], &lv_font_montserrat_12, 290, 10, 90);
-        lv_label_set_text(im->peerLbl[i], "---");
-        lv_obj_set_clickable(im->peerTile[i], true);
-        lv_obj_add_event_cb(im->peerTile[i], evtPeerOpen, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-    }
-
-    // Fullscreen peer box (hidden).
-    im->fsBox = lv_obj_create(scr);
-    lv_obj_set_size(im->fsBox, 800, 480);
-    lv_obj_set_pos(im->fsBox, 0, 0);
-    lv_obj_set_style_bg_color(im->fsBox, lv_color_black(), 0);
-    im->fsImg = lv_image_create(im->fsBox);
-    lv_obj_set_pos(im->fsImg, 80, 0);
-    im->fsBuf = 0;
-    lv_obj_t* fsClose = lv_button_create(im->fsBox);
-    t7StyleBtn(im, fsClose);
-    lv_obj_set_size(fsClose, 120, 48);
-    lv_obj_set_pos(fsClose, 660, 420);
-    lv_obj_t* fsCloseL = t7CreateLabel(fsClose);
-    lv_label_set_text(fsCloseL, "Fechar");
-    lv_obj_center(fsCloseL);
-    lv_obj_add_event_cb(fsClose, evtFsClose, LV_EVENT_CLICKED, NULL);
-    lv_obj_set_hidden(im->fsBox, true);
-
-    // CFG tab.
-    lv_obj_t* thL = t7Label(im->tabCfg, &lv_font_montserrat_16, 20, 8, 340);
-    lv_label_set_text(thL, "Tema");
-    const char* thN[TOUCH7_THEME_COUNT] = {"Claro", "Medio", "Escuro", "Sky", "Navy", "Bright"};
-    for (int i = 0; i < TOUCH7_THEME_COUNT; i++) {
-        im->cfgThemeBtns[i] = lv_button_create(im->tabCfg);
-        t7StyleBtn(im, im->cfgThemeBtns[i]);
-        lv_obj_set_size(im->cfgThemeBtns[i], 108, 44);
-        lv_obj_set_pos(im->cfgThemeBtns[i], 20 + (i % 3) * 116, 34 + (i / 3) * 50);
-        lv_obj_t* l = t7CreateLabel(im->cfgThemeBtns[i]);
-        lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
-        lv_label_set_text(l, thN[i]);
-        lv_obj_center(l);
-        lv_obj_add_event_cb(im->cfgThemeBtns[i], evtTheme, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-    }
-    lv_obj_t* clL = t7Label(im->tabCfg, &lv_font_montserrat_16, 20, 140, 340);
-    lv_label_set_text(clL, L(activeLang->touch7MenuClock).c_str());
-    const char* clN[5] = {"Digital 1", "Digital 2", "Digital 3", activeLang->touch7MenuAnalog, activeLang->touch7MenuArc};
-    for (int i = 0; i < 5; i++) {
-        im->cfgClockBtns[i] = lv_button_create(im->tabCfg);
-        t7StyleBtn(im, im->cfgClockBtns[i]);
-        lv_obj_set_size(im->cfgClockBtns[i], 108, 44);
-        lv_obj_set_pos(im->cfgClockBtns[i], 20 + (i % 3) * 116, 166 + (i / 3) * 50);
-        lv_obj_t* l = t7CreateLabel(im->cfgClockBtns[i]);
-        lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
-        lv_label_set_text(l, clN[i]);
-        lv_obj_center(l);
-        lv_obj_add_event_cb(im->cfgClockBtns[i], evtClock, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-    }
-    lv_obj_t* brL = t7Label(im->tabCfg, &lv_font_montserrat_16, 20, 270, 220);
-    lv_label_set_text(brL, "Brilho");
-    im->cfgBright = lv_slider_create(im->tabCfg);
-#if ENABLE_BH1750==1
-    lv_obj_set_size(im->cfgBright, 232, 28);
-#else
-    // This pack has no light sensor; give the manual control the full column
-    // rather than showing an AUTO button that cannot work.
-    lv_obj_set_size(im->cfgBright, 352, 28);
-#endif
-    lv_obj_set_pos(im->cfgBright, 20, 300);
-    lv_obj_add_style(im->cfgBright, &im->stBar, 0);
-    lv_obj_add_style(im->cfgBright, &im->stBarInd, LV_PART_INDICATOR);
-    lv_slider_set_range(im->cfgBright, 5, 100);
-    int initialBright = touch7ConfigManager.isInitialized()
-        ? touch7ClampInt(touch7ConfigManager.getConfig().backlight_pct, 5, 100) : 85;
-    lv_slider_set_value(im->cfgBright, initialBright, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(im->cfgBright, lv_color_white(), LV_PART_KNOB);
-    lv_obj_set_style_border_color(im->cfgBright, lv_color_hex(TOUCH7_THEMES[1].accent), LV_PART_KNOB);
-    lv_obj_set_style_border_width(im->cfgBright, 2, LV_PART_KNOB);
-    lv_obj_add_event_cb(im->cfgBright, evtBright, LV_EVENT_VALUE_CHANGED, NULL);
-#if ENABLE_BH1750==1
-    im->cfgBrightValue = t7Label(im->tabCfg, &lv_font_montserrat_12, 20, 330, 232);
-#else
-    im->cfgBrightValue = t7Label(im->tabCfg, &lv_font_montserrat_12, 20, 330, 352);
-#endif
-    char initialBrightText[16];
-    snprintf(initialBrightText, sizeof(initialBrightText), "%d%%", initialBright);
-    lv_label_set_text(im->cfgBrightValue, initialBrightText);
-#if ENABLE_BH1750==1
-    lv_obj_t* brAuto = lv_button_create(im->tabCfg);
-    t7StyleBtn(im, brAuto);
-    lv_obj_set_size(brAuto, 112, 44);
-    lv_obj_set_pos(brAuto, 268, 292);
-    lv_obj_t* brAutoL = t7CreateLabel(brAuto);
-    lv_label_set_text(brAutoL, "AUTO");
-    lv_obj_center(brAutoL);
-    lv_obj_add_event_cb(brAuto, evtBrightAuto, LV_EVENT_CLICKED, NULL);
-#endif
-    lv_obj_t* statusTitle = t7Label(im->tabCfg, &lv_font_montserrat_16, 400, 8, 372);
-    lv_label_set_text(statusTitle, "Rede e sistema");
-    im->cfgWifi = t7Label(im->tabCfg, &lv_font_montserrat_16, 400, 36, 372);
-    im->cfgSys = t7Label(im->tabCfg, &lv_font_montserrat_12, 400, 78, 372);
-    lv_obj_t* idleTitle = t7Label(im->tabCfg, &lv_font_montserrat_16, 400, 150, 372);
-    lv_label_set_text(idleTitle, L(activeLang->touch7MenuScreen).c_str());
-
-    // Dim / screensaver timeout steppers (persisted, apply live).
-    im->cfgDim = lv_button_create(im->tabCfg);
-    t7StyleBtn(im, im->cfgDim);
-    lv_obj_set_size(im->cfgDim, 372, 46);
-    lv_obj_set_pos(im->cfgDim, 400, 178);
-    lv_obj_t* dimL = t7CreateLabel(im->cfgDim);
-    lv_obj_center(dimL);
-    lv_obj_add_event_cb(im->cfgDim, evtDimStep, LV_EVENT_CLICKED, NULL);
-    im->cfgSaver = lv_button_create(im->tabCfg);
-    t7StyleBtn(im, im->cfgSaver);
-    lv_obj_set_size(im->cfgSaver, 372, 46);
-    lv_obj_set_pos(im->cfgSaver, 400, 232);
-    lv_obj_t* savL = t7CreateLabel(im->cfgSaver);
-    lv_obj_center(savL);
-    lv_obj_add_event_cb(im->cfgSaver, evtSaverStep, LV_EVENT_CLICKED, NULL);
-    t7DimSaverLabel(im->cfgDim, "Escurecer",
-                    touch7ConfigManager.isInitialized()
-                        ? touch7ConfigManager.getConfig().pir_dim_sec : 300);
-    t7DimSaverLabel(im->cfgSaver, "Saver",
-                    touch7ConfigManager.isInitialized()
-                        ? touch7ConfigManager.getConfig().screensaver_sec : 600);
-    lv_obj_t* rb = lv_button_create(im->tabCfg);
-    t7StyleBtn(im, rb);
-    lv_obj_set_size(rb, 180, 46);
-    lv_obj_set_pos(rb, 400, 294);
-    lv_obj_t* rbl = t7CreateLabel(rb);
-    lv_label_set_text(rbl, "Reiniciar");
-    lv_obj_center(rbl);
-    lv_obj_add_event_cb(rb, evtReboot, LV_EVENT_CLICKED, NULL);
-
-    // Tab bar (800x64 @y=416).
-    const char* tabN[4] = {"AGORA", "PREVISÃO", "PEERS", "CFG"};
-    for (int i = 0; i < 4; i++) {
-        im->tabBtns[i] = lv_button_create(scr);
-        t7StyleBtn(im, im->tabBtns[i]);
-        lv_obj_set_size(im->tabBtns[i], 188, 56);
-        lv_obj_set_pos(im->tabBtns[i], 8 + i * 196, 418);
-        lv_obj_t* l = t7CreateLabel(im->tabBtns[i]);
-        lv_label_set_text(l, tabN[i]);
-        lv_obj_center(l);
-        lv_obj_add_event_cb(im->tabBtns[i], evtTab, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-    }
-    im->curTab = 0;
-    t7RefreshSelectionStyles(_theme, _clockStyle, im->curTab);
-
-    // Toast + screensaver (hidden).
-    im->toast = t7Label(scr, &lv_font_montserrat_20, 150, 180, 500);
-    lv_obj_add_style(im->toast, &im->stPanel, 0);
-    lv_obj_set_hidden(im->toast, true);
-    im->saver = lv_obj_create(scr);
-    lv_obj_set_size(im->saver, 800, 480);
-    lv_obj_set_pos(im->saver, 0, 0);
-    lv_obj_set_style_bg_color(im->saver, lv_color_black(), 0);
-    im->saverClock = t7Label(im->saver, &lv_font_montserrat_48, 0, 150, 800);
-    lv_obj_set_style_text_align(im->saverClock, LV_TEXT_ALIGN_CENTER, 0);
-    im->saverSub = t7Label(im->saver, &lv_font_montserrat_20, 0, 280, 800);
-    lv_obj_set_style_text_align(im->saverSub, LV_TEXT_ALIGN_CENTER, 0);
-    // Analog face (styles 3-4): arc dial + hour/min hands, hidden by default.
-    im->saverArc = lv_arc_create(im->saver);
-    lv_obj_set_size(im->saverArc, 300, 300);
-    lv_obj_set_pos(im->saverArc, 250, 60);
-    lv_arc_set_bg_angles(im->saverArc, 0, 360);
-    lv_arc_set_angles(im->saverArc, 0, 360);
-    lv_obj_set_clickable(im->saverArc, false);
-    static lv_point_precise_t handH0[2] = {{0, 0}, {0, -70}};
-    static lv_point_precise_t handM0[2] = {{0, 0}, {0, -110}};
-    im->saverHandH[0] = handH0[0]; im->saverHandH[1] = handH0[1];
-    im->saverHandM[0] = handM0[0]; im->saverHandM[1] = handM0[1];
-    im->saverHour = lv_line_create(im->saver);
-    lv_line_set_points(im->saverHour, im->saverHandH, 2);
-    lv_obj_set_pos(im->saverHour, 400, 210);
-    lv_obj_set_style_line_width(im->saverHour, 6, 0);
-    lv_obj_set_style_line_color(im->saverHour, lv_color_white(), 0);
-    im->saverMin = lv_line_create(im->saver);
-    lv_line_set_points(im->saverMin, im->saverHandM, 2);
-    lv_obj_set_pos(im->saverMin, 400, 210);
-    lv_obj_set_style_line_width(im->saverMin, 4, 0);
-    lv_obj_set_style_line_color(im->saverMin, lv_color_white(), 0);
-    lv_obj_set_hidden(im->saver, true);
-
+    const Touch7LayoutSpec spec = touch7LayoutSpec(im->layout);
+    im->peerW = spec.peer_w;
+    im->peerH = spec.peer_h;
+    t7IconBuffer(im);
+    t7PeerBuffers(im);
+    t7BuildChrome(im, scr, spec);
+    t7BuildPages(im, scr, spec);
+    t7BuildOverlays(im, scr);
+    lv_obj_invalidate(scr);
     startIconAnim(im);
+}
+
+void Touch7Display::rebuildUi() {
+    Touch7Impl* im = IM;
+    if (!im) return;
+    const bool wasSaver = isSaverShown();
+    lv_obj_t* scr = lv_screen_active();
+    lv_obj_clean(scr);          // every child goes, the screen keeps its styles
+    t7ForgetObjects(im);
+    if (im->fsBuf) {            // the full-screen picture belonged to a dead image
+        heap_caps_free(im->fsBuf);
+        im->fsBuf = nullptr;
+    }
+    im->layout = (uint8_t)(touch7LayoutValid(im->layout) ? im->layout : TOUCH7_LAYOUT_A);
+    const Touch7LayoutSpec spec = touch7LayoutSpec(im->layout);
+    im->peerW = spec.peer_w;
+    im->peerH = spec.peer_h;
+    t7PeerBuffers(im);
+    t7BuildChrome(im, scr, spec);
+    t7BuildPages(im, scr, spec);
+    t7BuildOverlays(im, scr);
+    applyTheme(_theme);
+    t7ReplayModel();
+    if (wasSaver && im->saver) lv_obj_set_hidden(im->saver, false);
+    startIconAnim(im);
+    lv_obj_invalidate(scr);
+}
+
+void Touch7Display::applyLayout(uint8_t id) {
+    if (!touch7LayoutValid(id)) return;
+    if (!IM) return;
+    IM->pendingLayout = id;
+    IM->pendingLayoutSet = true;
+}
+
+uint8_t Touch7Display::layout() const {
+    return IM ? IM->layout : TOUCH7_LAYOUT_A;
 }
 
 void Touch7Display::refreshClock() {
@@ -1798,12 +2620,11 @@ void Touch7Display::refreshAgora() {
         int code = touch7WeatherHasData() ? touch7WeatherCode() : 1;
         bool isDay = touch7WeatherHasData() ? touch7WeatherIsDay() : true;
         setAgora(cfg.last_temp_avg, cfg.last_humidity, cfg.last_pressure_hpa, lux, code, isDay);
-        // T7-25: t7LabelSet skips a label whose text did not change, so
-        // this 1 s job costs no redraw while the reading is steady.
-        char sub[96];
-        snprintf(sub, sizeof(sub), "Min %.1f  Max %.1f", cfg.last_temp_avg - 1.0f, cfg.last_temp_avg + 1.0f);
-        t7LabelSet(IM->agoraSub, sub);
+        // The hero's second line is the weather condition (setWeatherNow); this
+        // job only keeps the screensaver line current. T7-25: t7LabelSet skips
+        // labels whose text did not change, so a steady reading costs nothing.
         if (_clockStyle != 1) {
+            char sub[96];
             snprintf(sub, sizeof(sub), "%.1fC  %.0f%%", cfg.last_temp_avg, cfg.last_humidity);
             t7LabelSet(IM->saverSub, sub);
         }

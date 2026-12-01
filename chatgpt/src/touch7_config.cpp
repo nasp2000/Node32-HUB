@@ -3,6 +3,7 @@
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
 
 #include "touch7_peers_logic.h"
+#include "touch7_grid.h"
 #include "touch7_weather.h"
 #include <ArduinoJson.h>
 #include "psram_helpers.h"
@@ -22,6 +23,7 @@ bool Touch7ConfigManager::begin(const String& filePath) {
     // Clamp loaded values (never trust flash).
     _config.theme = touch7ClampInt(_config.theme, 0, 5); // 0..5 (see TOUCH7_THEMES)
     _config.clock_style = touch7ClampInt(_config.clock_style, 0, 4);
+    if (!touch7LayoutValid((uint8_t)_config.layout)) _config.layout = TOUCH7_LAYOUT_A;
     _config.volume = touch7ClampInt(_config.volume, 0, 10);
     _config.backlight_pct = touch7ClampInt(_config.backlight_pct, 5, 100);
     _config.read_interval_sec = touch7ClampInt(_config.read_interval_sec, 5, 60);
@@ -47,6 +49,7 @@ String Touch7ConfigManager::toJson() const {
     doc["read_interval_sec"] = _config.read_interval_sec;
     doc["theme"] = _config.theme;
     doc["clock_style"] = _config.clock_style;
+    doc["layout"] = _config.layout;
     doc["volume"] = _config.volume;
     doc["t_max"] = _config.t_max;
     doc["t_min"] = _config.t_min;
@@ -119,6 +122,11 @@ bool Touch7ConfigManager::applyJson(const String& json) {
         _config.theme = (int)doc["theme"];
     if (doc.containsKey("clock_style") && touch7ClockValid((int)doc["clock_style"]))
         _config.clock_style = (int)doc["clock_style"];
+    if (doc.containsKey("layout")) {
+        // Unknown ids keep the current layout (the panels only know three).
+        const int want = (int)doc["layout"];
+        if (touch7LayoutValid((uint8_t)want)) _config.layout = want;
+    }
     if (doc.containsKey("volume"))
         _config.volume = touch7ClampInt((int)doc["volume"], 0, 10);
     if (doc.containsKey("t_max")) _config.t_max = (float)doc["t_max"];

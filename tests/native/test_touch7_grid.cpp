@@ -201,3 +201,72 @@ TEST_CASE("section: a narrow block drops the summary, a tiny one still fits insi
     CHECK(touch7Contains(tiny.panel, tiny.body));  // even when empty
     CHECK(touch7Contains(tiny.header, tiny.icon));
 }
+
+TEST_CASE("layouts: A and B keep the card size, C gains a row") {
+    const Touch7LayoutSpec a = touch7LayoutSpec(TOUCH7_LAYOUT_A);
+    CHECK(a.top_h == 32);
+    CHECK(a.bar_y == 416);
+    CHECK(a.bar_h == 64);
+    CHECK(a.grid.cols == 4 && a.grid.rows == 3);
+    CHECK(touch7CellW(a.grid) == 186);
+    CHECK(touch7CellH(a.grid) == 113);
+    CHECK(a.peer_w == 280 && a.peer_h == 157);
+
+    const Touch7LayoutSpec b = touch7LayoutSpec(TOUCH7_LAYOUT_B);
+    CHECK(b.top_h == 46);
+    CHECK(b.bar_y == 440);
+    CHECK(b.bar_h == 40);
+    CHECK(b.grid.rows == 3);
+    CHECK(touch7CellW(b.grid) == 186);
+    CHECK(touch7CellH(b.grid) == 121);   // the page bars cost 8 px, no more
+    CHECK(b.peer_w == 280 && b.peer_h == 157);
+
+    const Touch7LayoutSpec c = touch7LayoutSpec(TOUCH7_LAYOUT_C);
+    CHECK(c.top_h == 28);
+    CHECK(c.bar_h == 0);                 // no page bar
+    CHECK(c.grid.rows == 4);
+    CHECK(touch7CellH(c.grid) == 100);
+    CHECK(c.peer_w == 170 && c.peer_h == 120);
+
+    // Every layout's grid stays inside the glass, above its bar.
+    for (uint8_t id = 0; id < TOUCH7_LAYOUT_COUNT; id++) {
+        const Touch7LayoutSpec s = touch7LayoutSpec(id);
+        CHECK(s.grid.y >= s.top_h);
+        const Touch7Rect last = touch7Cell(s.grid, s.grid.cols - 1, s.grid.rows - 1, 1, 1);
+        CHECK(touch7Bottom(last) <= 480);
+        if (s.bar_h) CHECK(touch7Bottom(last) <= s.bar_y);
+    }
+}
+
+TEST_CASE("layout switch cycles A, B, C and survives a bad value") {
+    CHECK(touch7NextLayout(TOUCH7_LAYOUT_A) == TOUCH7_LAYOUT_B);
+    CHECK(touch7NextLayout(TOUCH7_LAYOUT_B) == TOUCH7_LAYOUT_C);
+    CHECK(touch7NextLayout(TOUCH7_LAYOUT_C) == TOUCH7_LAYOUT_A);
+    CHECK(touch7NextLayout(200) == TOUCH7_LAYOUT_A);   // never out of range
+    CHECK(touch7LayoutSpec(200).id == TOUCH7_LAYOUT_A);
+    CHECK(touch7LayoutValid(TOUCH7_LAYOUT_C));
+    CHECK(!touch7LayoutValid(TOUCH7_LAYOUT_COUNT));
+}
+
+TEST_CASE("swipe: a quick horizontal drag in a bar, nothing else") {
+    const Touch7LayoutSpec b = touch7LayoutSpec(TOUCH7_LAYOUT_B);
+
+    // Left in the top bar = next page, right = previous.
+    CHECK(touch7Swipe(600, 20, 400, 24, 300, b) == 1);
+    CHECK(touch7Swipe(200, 20, 400, 16, 300, b) == -1);
+    // The page bar works the same way.
+    CHECK(touch7Swipe(600, 455, 420, 458, 250, b) == 1);
+
+    // A drag on a card (not a bar) never turns the page.
+    CHECK(touch7Swipe(600, 200, 400, 204, 300, b) == 0);
+    // A tap, a vertical drag, a slow drag and a short drag are not swipes.
+    CHECK(touch7Swipe(400, 455, 420, 455, 200, b) == 0);
+    CHECK(touch7Swipe(400, 455, 404, 380, 200, b) == 0);
+    CHECK(touch7Swipe(600, 455, 400, 455, 1200, b) == 0);
+    CHECK(touch7Swipe(400, 455, 440, 455, 200, b) == 0);
+
+    // In C there is no page bar, but the strip still takes the gesture.
+    const Touch7LayoutSpec c = touch7LayoutSpec(TOUCH7_LAYOUT_C);
+    CHECK(touch7Swipe(600, 10, 460, 12, 300, c) == 1);
+    CHECK(touch7Swipe(600, 455, 460, 456, 300, c) == 0);   // nothing at the foot
+}

@@ -79,16 +79,39 @@ div.wrap (column)
               are EN fallbacks in the asset, the third is PT)
 ```
 
-Physical TouchMeteo-7 LCD (800×480):
+Physical TouchMeteo-7 LCD (800×480) — **three arrangements**, R3. Every card is
+placed by `chatgpt/src/touch7_grid.h` (cells, spans, card anatomy, section
+header); the arrangement is the pack's `layout` setting (0/1/2, `/config/touch7.json`),
+applied at boot and switchable on the glass with a **long press** on the top bar
+(or on B's chevrons) — A → B → C → A, persisted. Layouts A/B/C keep the card
+size (186×113 vs 186×121) and each was rendered as a mockup in `~/lvgl-sim`.
+
 ```
-y=0..31    Status bar: WiFi/IP (left), clock (middle), temperature (right)
-y=32..415  Active content tab:
-           AGORA: weather icon, temperature, humidity/pressure and system data
-           PREVISÃO: current day + five forecast entries
-           PEERS: four 2×2 snapshot tiles; tap a tile for fullscreen
-           CFG: left = 6 themes, 5 clock styles, brightness slider;
-               right = WiFi/system status, dim/saver timers, restart
+A — tabs (default, the pack's own navigation)
+y=0..31    Status bar: WiFi/IP left, clock + temperature right
+y=32..415  4×3 grid: hero 2×2 (weather icon + temperature + condition),
+           clock 2×1 (big time + date), two metric cards (humidity,
+           pressure), and a 4×1 "Hoje" strip (readings + sunset)
+           PREVISÃO: today 4×1 + four day cards + one wide day card
+           PEERS: four 2×2 tiles (280×157 picture at its left); tap → fullscreen
+           CFG: Aparência (6 themes) · Relógio (5 styles) · Brilho · Ecrã · Sistema
 y=416..479 Fixed four-button navigation; active tab has a white outline
+
+B — pages (the Home-Assistant-dashboard look)
+y=0..45    Top bar: page name left, temperature + clock right, settings glyph
+y=58..439  4×3 grid: one "Agora" section (header + hero + clock) and four
+           metric cards (humidity, pressure, light, RAM); PREVISÃO, PEERS, CFG
+           are the other three pages, same card geometry as A
+y=440..479 Page bar: chevrons (tap = previous/next page, long press = switch
+           arrangement) and four dots; a quick horizontal swipe on the top or
+           page bar also turns the page (cards/keys are never in the bars)
+
+C — dashboard (everything at once)
+y=0..27    Slim strip: name left, temperature + clock right, settings glyph
+y=40..466  4×4 grid: hero 3×2 + clock 1×2, "Câmaras" 2×2 (two 170×120
+           pictures), "Previsão" 2×2 (today + four days)
+           no page bar; the settings glyph opens the CFG blocks as an overlay
+           with a Fechar key
 ```
 
 `/ecra` page:
@@ -197,7 +220,7 @@ JSON-body POST accumulators (`Touch7BodyAccum`). JSON responses stay under 4 KB;
   Physical LCD controls update RAM and defer the write until dim/screensaver
   (3 s quiet) or a 60 s fallback; flush runs under `Touch7PanelHold` after
   `lv_timer_handler()` has returned. Web config POSTs remain synchronous under
-  the same panel hold. Clamps: theme 0-5, clock 0-4, brightness `backlight_pct` 5-100% (default 85; added field defaults safely for older JSON), volume 0-10, cadence 5-60 s, PIR/screensaver 0-3600 s,
+  the same panel hold. Clamps: theme 0-5, clock 0-4, `layout` 0-2 (unknown ids keep the current one; added field defaults safely for older JSON), brightness `backlight_pct` 5-100% (default 85), volume 0-10, cadence 5-60 s, PIR/screensaver 0-3600 s,
   `wx_lat` -90..90, `wx_lon` -180..180, `wx_place` 63 chars (default Lisboa 38.72,-9.14).
 - `/config/sensor_bh1750.json` via `BH1750ConfigManager` (same machinery; pack-off 17-09-2026).
 - `/falas/*.wav` in LittleFS (16-bit PCM mono 16 kHz preferred; header

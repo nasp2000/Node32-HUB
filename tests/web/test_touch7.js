@@ -47,6 +47,42 @@ function run() {
     ok(!T.falasSafe(new Array(70).join('a') + '.wav'));
   });
 
+  console.log('  --- R3: layout in the config JSON ---');
+  // The pack's settings are edited as one opaque JSON blob (#peersJson): the
+  // page must pass the layout field through untouched, for each arrangement.
+  function cfgWith(layout) {
+    return JSON.stringify({
+      sensor_enabled: true,
+      read_interval_sec: 10,
+      theme: 1,
+      clock_style: 0,
+      layout: layout,
+      volume: 6,
+      peers: [{ name: 'Oficina', host: '192.168.1.60', enabled: true }]
+    });
+  }
+  test('layout: the textarea keeps 0, 1 and 2', function() {
+    var ta = w.document.getElementById('peersJson');
+    [0, 1, 2].forEach(function(n) {
+      ta.value = cfgWith(n);
+      var back = JSON.parse(ta.value);
+      is(back.layout, n, 'layout ' + n + ' must survive the page');
+    });
+  });
+  test('layout: an unknown value is not rewritten by the page', function() {
+    var ta = w.document.getElementById('peersJson');
+    ta.value = cfgWith(7);
+    is(JSON.parse(ta.value).layout, 7, 'the firmware decides, not the page');
+  });
+  test('layout: the rest of the config rides along', function() {
+    var ta = w.document.getElementById('peersJson');
+    ta.value = cfgWith(2);
+    var back = JSON.parse(ta.value);
+    is(back.theme, 1);
+    is(back.peers.length, 1);
+    is(back.peers[0].host, '192.168.1.60');
+  });
+
   console.log('  --- DOM ---');
   test('DOM: buttons and table exist', function() {
     ok(w.document.getElementById('bFalasRef'), 'bFalasRef');

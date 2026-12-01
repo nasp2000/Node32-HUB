@@ -297,3 +297,83 @@ static inline Touch7Section touch7Section(const Touch7Rect& r, const Touch7Look&
     s.fits = s.body.h >= 16;
     return s;
 }
+
+// --- the three layouts ---------------------------------------------------------
+// The pack draws its UI in one of three arrangements (R2 mockups, R3 firmware):
+//   A  the four tabs stay; the status bar is the one it always had
+//   B  four pages; a top bar with the page name, a page bar with chevrons + dots
+//   C  one dashboard: a slim strip, the hero and the clock, cameras, forecast
+// Each keeps its own top bar and bar band, so the cards' grid differs by a few
+// pixels only. `touch7Swipe()` is the one gesture rule: a horizontal swipe that
+// starts in a bar (where no card lives) turns the page, or the layout.
+#define TOUCH7_LAYOUT_A 0
+#define TOUCH7_LAYOUT_B 1
+#define TOUCH7_LAYOUT_C 2
+#define TOUCH7_LAYOUT_COUNT 3
+
+struct Touch7LayoutSpec {
+    uint8_t id;
+    Touch7Grid grid;     // the cells cards stand on (screen coordinates)
+    uint16_t top_h;      // status bar (A) / top bar (B) / strip (C)
+    uint16_t bar_y;      // tab bar (A) / page bar (B); 0 when the layout has none
+    uint16_t bar_h;
+    uint16_t peer_w, peer_h;  // a peer picture, decoded 1:1 (no draw-time scale)
+};
+
+static inline bool touch7LayoutValid(uint8_t id) { return id < TOUCH7_LAYOUT_COUNT; }
+
+static inline Touch7LayoutSpec touch7LayoutSpec(uint8_t id) {
+    if (!touch7LayoutValid(id)) id = TOUCH7_LAYOUT_A;
+    Touch7LayoutSpec s;
+    s.id = id;
+    s.bar_y = 0;
+    s.bar_h = 0;
+    if (id == TOUCH7_LAYOUT_B) {
+        // 46 px top bar, 40 px page bar; the cards keep the same size as A.
+        s.grid = touch7Grid(13, 58, 774, 382, 4, 3, 9);
+        s.top_h = 46;
+        s.bar_y = 440;
+        s.bar_h = 40;
+        s.peer_w = 280;
+        s.peer_h = 157;
+    } else if (id == TOUCH7_LAYOUT_C) {
+        // 28 px strip, no page bar: four rows of cards down to the glass edge.
+        s.grid = touch7Grid(13, 40, 774, 427, 4, 4, 9);
+        s.top_h = 28;
+        // Two cameras side by side in a 2x2 card, decoded at their own size.
+        s.peer_w = 170;
+        s.peer_h = 120;
+    } else {
+        // 32 px status bar, the pack's 64 px tab band at the foot.
+        s.grid = touch7Grid(13, 45, 774, 358, 4, 3, 9);
+        s.top_h = 32;
+        s.bar_y = 416;
+        s.bar_h = 64;
+        s.peer_w = 280;
+        s.peer_h = 157;
+    }
+    return s;
+}
+
+// The layout the switch gesture goes to (A -> B -> C -> A).
+static inline uint8_t touch7NextLayout(uint8_t id) {
+    if (!touch7LayoutValid(id)) return TOUCH7_LAYOUT_A;
+    return (uint8_t)((id + 1) % TOUCH7_LAYOUT_COUNT);
+}
+
+// A horizontal swipe that starts in a bar and ends 60 px or more away within
+// 0.9 s: -1 previous, +1 next, 0 not a swipe. Cards, sliders and keys never
+// live in the bars, so this cannot steal a tap or a drag.
+static inline int8_t touch7Swipe(int16_t x0, int16_t y0, int16_t x1, int16_t y1,
+                                 uint32_t dt_ms, const Touch7LayoutSpec& s) {
+    if (dt_ms > 900) return 0;
+    int dx = (int)x1 - (int)x0;
+    int dy = (int)y1 - (int)y0;
+    const int adx = (dx < 0) ? -dx : dx;
+    const int ady = (dy < 0) ? -dy : dy;
+    if (adx < 60 || ady > 40 || adx < ady * 2) return 0;
+    const bool in_top = y0 >= 0 && y0 < (int)s.top_h;
+    const bool in_bar = s.bar_h != 0 && y0 >= (int)s.bar_y && y0 < (int)(s.bar_y + s.bar_h);
+    if (!in_top && !in_bar) return 0;
+    return (dx < 0) ? 1 : -1;
+}

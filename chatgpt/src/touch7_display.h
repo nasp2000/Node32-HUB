@@ -91,6 +91,11 @@ public:
     // Theme / clock style (applied immediately; physical control writes defer
     // to the hidden-screen flush window, web POSTs persist under PanelHold).
     void applyTheme(uint8_t theme);
+    // R3: A (tabs) / B (pages) / C (dashboard). The switch is applied on the
+    // next tick, never inside an LVGL event or the web task: the UI is rebuilt
+    // from the model, not reparented.
+    void applyLayout(uint8_t id);
+    uint8_t layout() const;
     void applyClockStyle(uint8_t style);
 
     // Screensaver clock (PIR timeout). Any touch wakes (LVGL event).
@@ -147,6 +152,7 @@ private:
     void* _impl; // Touch7Impl* (LVGL objects, panel board) — hidden from headers
 
     void buildUi();
+    void rebuildUi();   // R3: delete the children and build the current layout again
     void refreshClock();
     void refreshAgora();
     void autoBrightness();
@@ -157,6 +163,10 @@ extern Touch7Display touch7Display;
 // Free functions for call sites that only have the header (web handlers).
 void touch7FlashHold(bool hold);
 bool touch7FlashHeld();
+
+// The peer picture size of the layout on the glass (A/B 280x157, C 170x120):
+// the peers module decodes straight into it, so nothing is resampled at draw.
+void touch7PeerPictureSize(uint16_t* w, uint16_t* h);
 
 // T7-29 anti-tearing cross-task flash lock. Every flash writer/reader running
 // on a task OTHER than the LVGL pump takes this for the operation's duration;

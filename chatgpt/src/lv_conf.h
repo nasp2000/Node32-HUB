@@ -19,8 +19,9 @@
 #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
 
 /* Object heap: internal RAM (v9 value is in BYTES). Draw buffers are separate,
- * in PSRAM. Raise if widgets ever fail to allocate on HW. */
-#define LV_MEM_SIZE (48U * 1024U)
+ * in PSRAM. Raised for R3: one arrangement now builds four pages of cards at
+ * once (hero, clock, metrics, forecasts, peers, settings) plus its chrome. */
+#define LV_MEM_SIZE (64U * 1024U)
 
 /* Default display refresh period (ms) — we pump lv_tick_inc from the loop. */
 #define LV_DEF_REFR_PERIOD 30

@@ -165,7 +165,9 @@ static void pollPeer(uint8_t idx) {
     bool snapOk = false;
     if (fetchSnapshot(p)) {
         uint16_t* tile = touch7Display.peerTileBuffer(idx);
-        blitTile(tile, TOUCH7_TILE_W, TOUCH7_TILE_H);
+        uint16_t pw = TOUCH7_TILE_W, ph = TOUCH7_TILE_H;
+        touch7PeerPictureSize(&pw, &ph);   // the layout's own picture (C is smaller)
+        blitTile(tile, pw, ph);
         touch7Display.invalidatePeerTile(idx);
         snapOk = true;
     }
