@@ -2220,14 +2220,17 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
     }
 
     // Flash fallback mirror (no-SD only): merge persisted LittleFS files.
-    // Bulk overlap is skipped once the hot tier yielded files (/oee never overlaps).
+    // ALWAYS merge the bulk roots (not only when the hot tier was empty): the
+    // volatile day folder can hold the raw capture while the mirror holds the
+    // structured per-source day CSVs (TDK, OEE, sensor history) — the standard
+    // day email must carry those. Same-name files are deduped just below.
     // Skipped in single-file mode (SHIFTDAY explicit path): remap handles it.
     // flashFbCollectEmailFiles lists via emailFlash*() — locking + direct/RPC
     // dispatch happen inside; no caller-held lfsMutex (deadlock vs serve), and
     // busy/timeout just yields no flash merge (same outcome as the old skip).
     if (!emaildayFileMode && !sdcardShouldUseSD()) {
         std::vector<StorageFileInfo> flashFiles;
-        flashFbCollectEmailFiles(actualFolderPath, dateSuffixFilter, flashFiles, files.empty());
+        flashFbCollectEmailFiles(actualFolderPath, dateSuffixFilter, flashFiles, true);
         for (auto& fi : flashFiles) {
             if (!isAllowedEmailDayAttachment(fi.name)) continue;
             bool dup = false;

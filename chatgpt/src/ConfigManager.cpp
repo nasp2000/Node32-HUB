@@ -506,7 +506,9 @@ void ConfigManager::ensureAllFieldsExist() {
         config["tdklambda"]["poll_s"] = 60;
         config["tdklambda"]["csv_every"] = 1;   // one CSV row per poll
         config["tdklambda"]["csv"] = true;
-        config["tdklambda"]["csv_format"] = "sensor";
+        // Day CSV in the standard table shape (same as OEE/sensor day files):
+        // first line `timestamp,<columns>`, one timestamped row per window.
+        config["tdklambda"]["csv_format"] = "table";
         config["tdklambda"]["mode"]      = "dvc";
         config["tdklambda"]["cmd_v"]     = "DVC?";
         config["tdklambda"]["cmd_i"]     = "MC?";
@@ -586,6 +588,21 @@ void ConfigManager::ensureAllFieldsExist() {
         config["sdcard"]["cleanup_v2"] = true;
     }
     if (!config["sdcard"].containsKey("keep_days")) config["sdcard"]["keep_days"] = 0;
+
+    // One-time migration (2026-12-01): the day-email CSV standard is the table
+    // shape (`timestamp,<columns>` + timestamped rows), the same as the OEE and
+    // sensor day files. The old firmware default was the sensor key/value line;
+    // a deliberate sensor choice is indistinguishable from that default, so it
+    // is switched once and the marker keeps it from ever happening twice.
+    if (config.containsKey("tdklambda") && config["tdklambda"].is<JsonObject>() &&
+        !config["tdklambda"].containsKey("csv_fmt_v2")) {
+        String fmt = config["tdklambda"]["csv_format"] | String("table");
+        if (fmt == "sensor") {
+            config["tdklambda"]["csv_format"] = "table";
+            Serial.println(F("CFG: tdklambda csv_format migrated sensor -> table"));
+        }
+        config["tdklambda"]["csv_fmt_v2"] = true;
+    }
 
     // Inactivity alerts — 6 independent slots + global sensors_reset_timer.
     if (!config.containsKey("inactivity_alerts") || !config["inactivity_alerts"].is<JsonObject>())

@@ -578,7 +578,27 @@ static bool handleEmailDay(const String& cmdLine, const String& upperCmd) {
                 folderName = folderName.substring(1);
             }
             extern String getCurrentTriggeredEmailFrequencyLabel();
-            String subject = String(F("- ")) + buildEmailTitlePrefix() + String(F(" - EmailDay"));
+            // Standard subject, same shape as the OEE shift report
+            // ("<sys> - ShiftEnd - DD-MM-YYYY"): "<sys> - EmailDay - DD-MM-YYYY".
+            char emailDayLabel[16];
+            bool emailDayHaveDate = (dateParam.length() == 10 &&
+                                     dateParam.charAt(2) == '-' && dateParam.charAt(5) == '-');
+            if (emailDayHaveDate) {
+                int dd = dateParam.substring(0, 2).toInt();
+                int mm = dateParam.substring(3, 5).toInt();
+                int yy = dateParam.substring(6).toInt();
+                emailDayHaveDate = (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 2000 && yy <= 2099);
+            }
+            if (emailDayHaveDate) {
+                snprintf(emailDayLabel, sizeof(emailDayLabel), "%s", dateParam.c_str());
+            } else {
+                time_t nowDay = time(nullptr);
+                struct tm tiDay;
+                localtime_r(&nowDay, &tiDay);
+                snprintf(emailDayLabel, sizeof(emailDayLabel), "%02d-%02d-%04d",
+                         tiDay.tm_mday, tiDay.tm_mon + 1, tiDay.tm_year + 1900);
+            }
+            String subject = buildEmailTitlePrefix() + String(F(" - EmailDay - ")) + String(emailDayLabel);
             String body = buildEmailInfoTable(
                           L(activeLang->emailDataAttached),
                           "", "", "", getCurrentTriggeredEmailFrequencyLabel(), "", "", "");
@@ -687,7 +707,7 @@ folderPath = String(F("/logs/log_")) + dateLabel;
                 sendVirtualMessage(String(F("LOGDAY: folder not found: ")) + folderPath, ERROR);
             } else {
                 extern String getCurrentTriggeredEmailFrequencyLabel();
-                String subject = String(F("- ")) + buildEmailTitlePrefix() + String(F(" - LogDay ")) + dateLabel;
+                String subject = buildEmailTitlePrefix() + String(F(" - LogDay - ")) + dateLabel;
                 String body = buildEmailInfoTable(
                               L(activeLang->emailDataAttached),
                               "", "", "", getCurrentTriggeredEmailFrequencyLabel(), "", "", "");

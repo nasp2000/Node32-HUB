@@ -1309,7 +1309,9 @@ public:
         return config["tdklambda"]["csv"].as<bool>();
     }
     bool getTdkLambdaCsvFormat() {   // true = sensor-style key/value line
-        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("csv_format")) return true;
+        // Standard for every pack: the table shape (`timestamp,<columns>` + one
+        // timestamped row per window), the same as the OEE and sensor day CSVs.
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("csv_format")) return false;
         String f = config["tdklambda"]["csv_format"].as<String>();
         return !(f == "table");
     }

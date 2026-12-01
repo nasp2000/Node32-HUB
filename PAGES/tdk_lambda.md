@@ -177,7 +177,7 @@ primeiro parágrafo de cada secção tem `title=…` com o texto em inglês e `d
 | Intervalo | `tdkPollSec` | **60…3600 s** entre leituras (piso de 1 minuto: servidor, ConfigManager e input `min='60'`) |
 | Linhas por leitura | `tdkCsvEvery` | 1…60: uma linha de CSV a cada N leituras. Com N>1 a linha leva **min/média/máx** e a energia da janela (`samples,v_min,v_max,i_min,i_max,wh`) |
 | Gravar CSV | `tdkCsvOn` | checkbox |
-| Formato CSV | `tdkFmt` | `sensor` (chave, valor — igual aos sensores de temperatura) ou `table` (colunas) |
+| Formato CSV | `tdkFmt` | `table` (default, standard: colunas, igual ao CSV do OEE/sensores) ou `sensor` (chave, valor — legado) |
 | Modo do perfil | `tdkMode2` | `dvc` (uma pergunta devolve N campos) ou `split` (V e I separadas) |
 | Perguntas | `tdkCmdV` `tdkCmdI` `tdkCmdSt` | comandos a enviar no ciclo de poll |
 | Mapa de campos | `tdkMap` | índices (0-based) de V medida, V set, I medida, I set, OVP, UVL na resposta |
@@ -347,14 +347,18 @@ O programa do separador Program fica em `tdklambda.program_json` (JSON canónico
 | CSV | `/<sistema>/TDK_DD-MM-AAAA.csv` — **SD** quando `sdcardShouldUseSD()`, senão **LittleFS no mesmo caminho** (root dinâmico `/<sys>/` já coberto por `flash_fallback_cleanup.h`) |
 | Log TX/RX | RAM (32 linhas); o histórico completo vive no pipeline RS232 (`/monitor`, `.chart`, CSV de texto) |
 
-**Dois formatos** (`csv_format` na config, default `sensor`). **Ambos começam com o
-timestamp completo (`AAAA-MM-DD HH:MM:SS`)** e ambos têm **cabeçalho na primeira linha** de um
-ficheiro novo:
+**Dois formatos** (`csv_format` na config, **default `table`** — o standard, igual ao CSV
+diário do OEE e dos sensores). **Ambos começam com o timestamp completo (`AAAA-MM-DD HH:MM:SS`)**
+e ambos têm **cabeçalho na primeira linha** de um ficheiro novo:
 
 | Formato | Primeira linha | Linha de dados |
 |---|---|---|
-| `sensor` (default) | `# timestamp, vout, vmin, vmax, iout, imin, imax, power, wh, n, vset, iset, ovp, uvl, mode, out` (comentário: a linha é chave/valor, igual aos sensores de temperatura — `SensorConfigManager::formatCSV`) | `2026-11-28 10:00:00, vout, 599.99, vmin, 599.90, vmax, 600.10, …, mode, CV, out, ON` |
-| `table` | `timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,v_min,v_max,i_min,i_max,wh` | `2026-11-28 10:00:00,599.99,600.00,0.500,1.300,300.00,660.0,0.0,CV,1,1,599.99,599.99,0.500,0.500,0.0833` |
+| `table` (**default**, standard) | `timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,v_min,v_max,i_min,i_max,wh` | `2026-11-28 10:00:00,599.99,600.00,0.500,1.300,300.00,660.0,0.0,CV,1,1,599.99,599.99,0.500,0.500,0.0833` |
+| `sensor` (opt-in, legado) | `# timestamp, vout, vmin, vmax, iout, imin, imax, power, wh, n, vset, iset, ovp, uvl, mode, out` (a linha é chave/valor, como os sensores de temperatura — `SensorConfigManager::formatCSV`) | `2026-11-28 10:00:00, vout, 599.99, vmin, 599.90, vmax, 600.10, …, mode, CV, out, ON` |
+
+Uma config antiga com `sensor` é migrada **uma vez** para `table` no arranque
+(`ensureAllFieldsExist`, marcador `csv_fmt_v2`), porque `sensor` era o default do firmware e não
+uma escolha do utilizador. O CSV diário do TDK é o que o EMAILDAY anexa (`/HomeE32/TDK_<data>.csv`).
 
 Trocar de formato a meio do dia **não mistura** os dois no mesmo ficheiro: o ficheiro do dia é
 renomeado com o sufixo do formato que tinha (`TDK_28-11-2026_sensor.csv` / `…_table.csv`) e o novo

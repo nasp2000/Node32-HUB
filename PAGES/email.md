@@ -226,6 +226,14 @@ gathers the whole day:
   (`email_day_sources.h`): `/data_fallback/<sys>`, `/<sys>` (SD-layout day files such as the
   TDK/IPG CSVs), `/logs/log_<date>`, `/sensor_history/<date>` and `/oee`. A no-SD pack with
   data only under `/<sys>/` used to resolve zero files and send nothing.
+- **One subject standard** (2026-12-01): every automatic day email is
+  `<sys> - <Tag> - DD-MM-YYYY` — the same shape as the OEE shift report
+  (`<sys> - ShiftEnd - DD-MM-YYYY`). EMAILDAY used to send `- <sys> - EmailDay` (no date,
+  stray leading dash) and LOGDAY `- <sys> - LogDay <date>`.
+- **The mirror is always merged** (2026-12-01): the day email lists the hot tier *and* every
+  LittleFS root (`flashFbCollectEmailFiles(..., includeBulk=true)`), de-duplicated by name.
+  Before, one volatile file was enough to skip the mirror, so a board whose structured day
+  CSV lived on LittleFS emailed only the raw capture.
 - **Sensor history** (`/sensor_history/YYYY-MM-DD/`): when the pack compiles the sensor stack,
   the command queues that folder and the watchdog sends it right after the first message, with
   the same subject, body and recipients (the old SENSORDAY content). On PSRAM-only units the
