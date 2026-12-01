@@ -203,6 +203,15 @@ harness page: 2 seeded devices render, Add → 3/4, `✕` → 2/4, Save POSTs
 missing init fails there. Cosmetic leftover: `core.css` still stretches the row `✕` to a
 full-width pill (T48-14).
 
+### T48-6 verified (2026-12-01)
+
+The contrast pairs of the impeccable P1 table are closed in the shipped code:
+detector **low-contrast 0** on can, modbus_live, modbus_rtu, ipg_laser,
+recipients and structures. This page's share: the write button on
+`#d97706` -> `#b45309` (modbus_live), the `<th>` tint `#eaf2ff`
+(modbus_rtu), `#7dd3fc` on the recommendation box and `#eaf2ff` on the
+catalogue headers (ipg_laser). BACKLOG T48-6 = fixed.
+
 ### T48-22 — the last P1 contrast pair (order §7 nº 3)
 
 `/modbus-rtu` was the one page of the contrast table still carrying a failing pair:

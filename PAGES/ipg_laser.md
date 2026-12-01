@@ -200,6 +200,15 @@ state (log ring, capture window, last command) is RAM-only and lost on reboot
 
 T48-6: the recommendation box text `#0ea5e9` on `#1e3a8a` (3.7:1) -> `#7dd3fc`; catalogue `<th>` text `#60a5fa` on core's blue header (2.2:1) -> `#eaf2ff`. T48-8: section titles are `<h2 class='section-title'>` (outline h1->h2, same 15 px).
 
+### T48-6 verified (2026-12-01)
+
+The contrast pairs of the impeccable P1 table are closed in the shipped code:
+detector **low-contrast 0** on can, modbus_live, modbus_rtu, ipg_laser,
+recipients and structures. This page's share: the write button on
+`#d97706` -> `#b45309` (modbus_live), the `<th>` tint `#eaf2ff`
+(modbus_rtu), `#7dd3fc` on the recommendation box and `#eaf2ff` on the
+catalogue headers (ipg_laser). BACKLOG T48-6 = fixed.
+
 ### T48-19 — the page is tabbed like /tdk-lambda
 
 Sections became tabs (**Connection · Console · Responses · Catalog**) with the same
