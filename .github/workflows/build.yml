@@ -241,8 +241,8 @@ jobs:
           PLATFORMIO_BUILD_FLAGS: "-DSELECTED_PACK=PACK_ENVIRONMENT -DENABLE_SDCARD=1"
         run: |
           pio run --project-dir chatgpt -e n16r8 -j $(nproc)
-          cp chatgpt/.pio/build/n16r8/firmware.elf /tmp/sd_on.elf
-          cp chatgpt/.pio/build/n16r8/firmware.bin /tmp/sd_on.bin
+          cp /tmp/pio-build/n16r8/firmware.elf /tmp/sd_on.elf
+          cp /tmp/pio-build/n16r8/firmware.bin /tmp/sd_on.bin
       - name: Clean build dir between variants
         run: pio run --project-dir chatgpt -e n16r8 -t clean
       - name: Build without SD (ENABLE_SDCARD=0)
@@ -250,8 +250,8 @@ jobs:
           PLATFORMIO_BUILD_FLAGS: "-DSELECTED_PACK=PACK_ENVIRONMENT -DENABLE_SDCARD=0"
         run: |
           pio run --project-dir chatgpt -e n16r8 -j $(nproc)
-          cp chatgpt/.pio/build/n16r8/firmware.elf /tmp/sd_off.elf
-          cp chatgpt/.pio/build/n16r8/firmware.bin /tmp/sd_off.bin
+          cp /tmp/pio-build/n16r8/firmware.elf /tmp/sd_off.elf
+          cp /tmp/pio-build/n16r8/firmware.bin /tmp/sd_off.bin
       - name: Report static footprint delta
         run: |
           ls -l /tmp/sd_on.bin /tmp/sd_off.bin

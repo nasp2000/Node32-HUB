@@ -17,13 +17,14 @@
 #include <esp_heap_caps.h>
 #endif
 
-#if ENABLE_SDCARD==1
+// Storage includes are unconditional: the no-SD fallback writes to LittleFS
+// (littlefs_manager.h carries stubs when ENABLE_FILESYSTEM=0, sdcard.h carries
+// stubs when ENABLE_SDCARD=0), and chart_history is always compiled.
 #include "../sdcard.h"
 #include "../chart_history.h"
 #include "../littlefs_manager.h" // no-SD LittleFS fallback (begin/mounted/free)
 #include <LittleFS.h>
 #include <FS.h>
-#endif
 
 // PSRAM VFS support (fallback when SD card is absent)
 #if defined(BOARD_HAS_PSRAM) || defined(CONFIG_SPIRAM_SUPPORT)

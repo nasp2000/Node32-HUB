@@ -402,6 +402,7 @@ static inline void jobLogEventLocked(const char*, const char*) {}
 static inline void jobLogTickLocked() {}
 static inline bool jobLogOpenLocked(const char*, const char*) { return false; }
 static inline void jobLogCloseLocked(const char*, const char*) {}
+static inline void jobLogFlush(bool) {}
 #endif
 
 // PSRAM streaming
