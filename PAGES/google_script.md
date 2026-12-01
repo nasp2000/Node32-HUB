@@ -182,7 +182,7 @@ default `1` per `config_defaults.h:49-50`):
 
 ### T48 impeccable (2026-11-30)
 
-T48-7/9: callout boxes are 1 px bordered (no left stripe) and the violet `#8b5cf6` accent is the page blue (`#3b82f6`/`#93c5fd`).
+T48-7/9: callout boxes are 1 px bordered (no left stripe) and the violet `#8b5cf6` accent is the page blue (`#3b82f6`/`#93c5fd`). Verified 2026-12-01: no `border-left:Npx` remains in the shipped asset and the detector reports 0 `side-tab` findings.
 
 ## 10. i18n keys
 

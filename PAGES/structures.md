@@ -192,7 +192,7 @@ All consumers read flags at processing time → changes apply immediately.
 
 ### T48 impeccable (2026-11-30)
 
-T48-6/7/8: callout boxes are 1 px bordered (no left stripe), secondary text `#cbd5e1`, `<th>` text `#e0f2fe`, and the five sections are `<h2 class='section-title'>` (outline h1->h2, same 15 px).
+T48-6/7/8: callout boxes are 1 px bordered (no left stripe), secondary text `#cbd5e1`, `<th>` text `#e0f2fe`, and the five sections are `<h2 class='section-title'>` (outline h1->h2, same 15 px). Verified 2026-12-01: no `border-left:Npx` remains in the shipped asset and the detector reports 0 `side-tab` findings.
 
 ## 10. i18n keys
 

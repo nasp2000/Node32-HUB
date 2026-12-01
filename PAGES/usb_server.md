@@ -181,7 +181,7 @@ Implemented in `usbip_server.cpp` (guarded `#if ENABLE_USBIP_SERVER == 1`, `:4`)
 
 ### T48 impeccable (2026-11-30)
 
-T48-7: the status/devices/info boxes are 1 px bordered callouts (no left accent stripe), 8 px radius.
+T48-7: the status/devices/info boxes are 1 px bordered callouts (no left accent stripe), 8 px radius. Verified 2026-12-01: no `border-left:Npx` remains in the shipped asset and the detector reports 0 `side-tab` findings.
 
 ## 10. i18n keys
 
