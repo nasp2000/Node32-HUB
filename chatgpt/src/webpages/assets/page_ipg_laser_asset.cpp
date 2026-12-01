@@ -63,7 +63,6 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
     <div class='ipg-tab-bar'>
       <button type='button' class='ipg-tab-btn active' data-ipg-tab='link' data-i18n='ipgTabLink'>Connection</button>
       <button type='button' class='ipg-tab-btn' data-ipg-tab='console' data-i18n='ipgTabConsole'>Console</button>
-      <button type='button' class='ipg-tab-btn' data-ipg-tab='log' data-i18n='ipgTabLog'>Responses</button>
       <button type='button' class='ipg-tab-btn' data-ipg-tab='catalog' data-i18n='ipgTabCatalog'>Catalog</button>
     </div>
 
@@ -134,15 +133,12 @@ const char PAGE_IPG_LASER[] PROGMEM = R"HTML(
           <div id='ipgSequenceStatus' style='font-size:12px;color:#94a3b8;margin-top:10px' data-i18n='ipgNoSequence'>No sequence running.</div>
         </div>
       </div>
-    </div>
 
-    </div>
-
-    <div class='ipg-panel' data-ipg-panel='log'>
-    <div id='sec-ipg-log' class='section-box'>
-      <h2 class='section-title' data-i18n='ipgSecLog'>3) Laser responses</h2>
-      <div style='font-size:13px;color:#94a3b8;margin-bottom:10px' data-i18n='ipgConsoleDesc'>The window below shows TX and RX captured from this page.</div>
-      <pre id='ipgLog' style='margin:0;height:200px;overflow-y:auto;background:#020617;color:#e2e8f0;border:1px solid #1d4ed8;border-radius:8px;padding:14px;font-size:13px;line-height:1.5'><span data-i18n='ipgNoResponses'>No responses yet.</span></pre>
+      <div style='margin-top:16px;padding:14px;border:1px solid #1e40af;border-radius:8px;background:#020617'>
+        <div style='font-size:14px;font-weight:700;color:#93c5fd;margin-bottom:10px'>2.3 &#128172; <span data-i18n='ipgSecLog'>Laser responses</span></div>
+        <div style='font-size:13px;color:#94a3b8;margin-bottom:10px' data-i18n='ipgConsoleDesc'>The window below shows TX and RX captured from this page.</div>
+        <pre id='ipgLog' style='margin:0;height:200px;overflow-y:auto;background:#020617;color:#e2e8f0;border:1px solid #1d4ed8;border-radius:8px;padding:14px;font-size:13px;line-height:1.5'><span data-i18n='ipgNoResponses'>No responses yet.</span></pre>
+      </div>
     </div>
 
     </div>
@@ -213,6 +209,9 @@ function ipgShowTab(key) {
   }
   var last = 'link';
   try { last = localStorage.getItem('ipg.tab') || 'link'; } catch (e) {}
+  // The old separate Responses tab is now part of Console; an old saved key
+  // must not leave every panel hidden.
+  if (!document.querySelector('.ipg-panel[data-ipg-panel="' + last + '"]')) last = 'console';
   ipgShowTab(last);
 })();
 
@@ -586,11 +585,9 @@ function checkIpgModuleAvailable() {
 function showIpgModuleDisabledMessage() {
   var consoleSection = document.getElementById('sec-ipg-console');
   var catalogSection = document.getElementById('sec-ipg-catalog');
-  var logSection = document.getElementById('sec-ipg-log');
-  
+
   if (consoleSection) consoleSection.style.display = 'none';
   if (catalogSection) catalogSection.style.display = 'none';
-  if (logSection) logSection.style.display = 'none';
   
   var statusEl = document.getElementById('ipgStatus');
   if (statusEl) {
@@ -601,11 +598,9 @@ function showIpgModuleDisabledMessage() {
 function hideIpgModuleDisabledMessage() {
   var consoleSection = document.getElementById('sec-ipg-console');
   var catalogSection = document.getElementById('sec-ipg-catalog');
-  var logSection = document.getElementById('sec-ipg-log');
-  
+
   if (consoleSection) consoleSection.style.display = 'block';
   if (catalogSection) catalogSection.style.display = 'block';
-  if (logSection) logSection.style.display = 'block';
 }
 
 document.addEventListener('DOMContentLoaded', function() {

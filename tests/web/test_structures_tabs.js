@@ -79,6 +79,11 @@ test('clicking the second tab shows Diagnostics + Errors and hides the first pai
   is(d.getElementById('sec-config').style.display, '', 'Configuration back');
 });
 
+test('Amada RS232 fallback is 115200, not 9600', function () {
+  ok(asset.indexOf('saved.rs232_baudrate_index : 7') >= 0, 'fallback index is 7');
+  ok(asset.indexOf('baudList[idx] || 115200') >= 0, 'fallback text is 115200');
+});
+
 test('blocked /structures is never cached or answered with 304', function () {
   const at = routes.indexOf('registerPageGet("/structures"');
   const end = routes.indexOf('registerPageGet(', at + 1);

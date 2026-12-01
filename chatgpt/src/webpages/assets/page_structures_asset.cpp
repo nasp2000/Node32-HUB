@@ -281,8 +281,8 @@ const char PAGE_STRUCTURES_BODY[] PROGMEM = R"STRUCTURES(
 
             var saved = d && d.saved_configs ? d.saved_configs : {};
             var baudList = Array.isArray(saved.rs232_baudrate_list) ? saved.rs232_baudrate_list : [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
-            var idx = saved.rs232_baudrate_index !== undefined ? saved.rs232_baudrate_index : 3;
-            var baud = baudList[idx] || 9600;
+            var idx = saved.rs232_baudrate_index !== undefined ? saved.rs232_baudrate_index : 7;
+            var baud = baudList[idx] || 115200;
             var db = saved.rs232_data_bits || 8;
             var par = (saved.rs232_parity || 'none').charAt(0).toUpperCase();
             var sb = saved.rs232_stop_bits || 1;

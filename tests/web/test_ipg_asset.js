@@ -29,6 +29,13 @@ assert(script.indexOf("data-i18n='") < 0, 'no single-quoted data-i18n inside the
 assert(src.indexOf("> data-i18n='ipgLinkRecomm'") < 0, 'recommendation heading tag is well formed');
 assert(src.indexOf("data-i18n='ipgLinkRecomm'") >= 0, 'recommendation key is wired');
 
+// T57 follow-up: responses live on the Console page, not in a separate tab.
+assert(src.indexOf("data-ipg-tab='log'") < 0, 'no separate Responses tab');
+assert(src.indexOf("data-ipg-panel='log'") < 0, 'no separate Responses panel');
+assert(src.indexOf("id='ipgLog'") >= 0, 'response log still exists');
+assert(script.indexOf("if (!document.querySelector('.ipg-panel[data-ipg-panel=\"' + last + '\"]')) last = 'console';") >= 0,
+  'old saved log tab falls back to Console');
+
 console.log('\n=== IPG Laser Asset Tests ===');
 console.log('passed:', passed, 'failed:', failed);
 if (failed) process.exitCode = 1;

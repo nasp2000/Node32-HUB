@@ -5,12 +5,13 @@
 > firmware-side laser engine. Written for both humans and AI agents.
 
 
-> Screenshot: `desktop/ipg_laser.png` (1440 × 3411, **smoke capture** — `ENABLE_IPG_LASER` is 0 in
+> Screenshot: `desktop/ipg_laser.png` (1440 × 1195, **smoke capture** — `ENABLE_IPG_LASER` is 0 in
 > `user_config.h` and every reachable build except **`pack_rs232`**, which sets 1 since
 > 2026-11-30). Rendered from the shipped fragment + the page shell, with
 > `/api/ipg-laser-status` / `-commands` / `-log` / `/api/config?section=rs232` seeded from the
 > real handlers (a laser-ready board: 57600 8N1, no flow control; **all 61** `kCommandCatalog`
-> entries; a 14-line TX/RX log). The 2026-11-30 pass fixed **IPG-7** (the six unescaped
+> entries; a 14-line TX/RX log). The capture clicks **Console**, where the TX/RX log now lives
+> (the separate Responses tab is gone). The 2026-11-30 pass fixed **IPG-7** (the six unescaped
 > `data-i18n='…'` attributes inside the inline script) and **IPG-9** (the broken heading tag), so
 > the page now runs: status `● Compatible profile` with the live framing, the TX/RX log and the
 > filterable 61-command catalog all render. `impeccable detect` reports **0 findings** on the
@@ -61,7 +62,7 @@ div.page.ipg-laser > div.wrap
  ├ <style> (.section-box, .section-title, mobile hint)  ← precedes Home link
  ├ div.actions.nav-inicio > a.btn[href='/'] "🏠 Início"
  ├ H1 "🔥 IPG Laser RS232"
- ├ div.section-box (quick nav: anchors #sec-ipg-link/#sec-ipg-console/#sec-ipg-log/#sec-ipg-catalog)
+ ├ div.ipg-tab-bar (Connection / Console / Catalog; one panel visible)
  ├ div#sec-ipg-link.section-box "1) Ligação RS232"
  │   ├ #ipgStatus ("A carregar estado do módulo...")
  │   ├ RS232-active strip: #ipg-rs232-text + link /rs232 "🛠️ configurar"
@@ -118,7 +119,7 @@ No form element — all sends go through `fetch` POSTs. No `ConfigManager`-bound
 - **`checkIpgModuleAvailable()`** (`:512`) — `GET /api/ipg-laser-available`; hides console/log/catalog via `showIpgModuleDisabledMessage()` (`:527`) when `available` is false (or fetch fails); `hideIpgModuleDisabledMessage()` (`:542`) restores them.
 - **`loadStatus()`** (`:286`) → `GET /api/ipg-laser-status` → **`renderStatus(data)`** (`:266`): compares current RS232 profile vs required (57600/8/`none`/1/no-flow) and renders a green `● Perfil compatível` or amber `● Ajustar perfil RS232` badge plus current/required/template/last-command/capture/remote-mode lines (`escapeHtml` on all interpolated values).
 - **`loadCommands()`** (`:295`) → `GET /api/ipg-laser-commands` → fills `gIpgCommands`, then `updateCategoryFilter()` (`:314`, builds sorted category list) + `renderFilteredCommands()` (`:340`, search+category filter, `N de M comandos visíveis.` counter, per-row `Usar` button).
-- **`loadLog()`** (`:406`) → `GET /api/ipg-laser-log` → renders `[TX|RX|SYS] text` lines into `pre#ipgLog`.
+- **`loadLog()`** (`:406`) → `GET /api/ipg-laser-log` → renders `[TX|RX|SYS] text` lines into `pre#ipgLog`, now inside the Console panel (the separate Responses tab is gone; an old saved `ipg.tab='log'` falls back to Console).
 - **`sendIpgCommandWithOptions(command, showSuccessAlert, doneCallback)`** (`:436`) → `POST /api/ipg-laser-send` JSON `{command}`; used directly (with alert) and by sequences (with callback, no alert).
 - **`loadRs232Status()`** (`:489`) → `GET /api/config?section=rs232` → renders `baud · DBP · ● ativo/○ desabilitado` into `#ipg-rs232-text`.
 - **Boot + polling** (`:552-569`): `DOMContentLoaded` runs all five loaders, wires `input`/`change`/`Enter` handlers, then `setInterval(loadStatus, 1500)`, `setInterval(loadLog, 1500)`, `setInterval(loadRs232Status, 3000)`.
@@ -255,6 +256,7 @@ in `languages/lang_en_ui.h` (and PT twins in `lang_pt_ui.h`):
 | IPG-5 | Dead `template` parameter. Both send handlers parse `doc["template"]` (`handlers/ipg_laser_handler.cpp:151`, `ethernet_bootstrap_handlers.h:2822`) but the page body only ever contains `{command}` (`page_ipg_laser_asset.cpp:440`). | Info | Either expose a template selector or drop the field. |
 | IPG-6 | Wrong escaping context in catalog rows. The `Usar` button interpolates `escapeHtml(row.code)` into a JS single-quoted `onclick` string (`:391`) — HTML-escaping does not neutralise quotes for JS context. Currently safe only because catalog codes are `[A-Z0-9]+` (`ipg_laser_module.cpp:24-86`). | Info | Use `data-code` + delegated listener instead of inline `onclick`. |
 | IPG-7 | **The whole page script is dead: a quoting bug kills the inline `<script>`.** Six single-quoted JS strings carry an unescaped single-quoted attribute, so the literal ends at `data-i18n=` and the parser hits the key as an identifier: `SyntaxError: Unexpected identifier 'ipgProfileOk'` at the first one (`page_ipg_laser_asset.cpp:273`, then `:280`, `:291`, `:310`, `:372`, `:538`). **Fixed (2026-11-30):** all six attributes are double-quoted; the page runs end to end (status, RS232 line, TX/RX log, all 61 catalog rows, pollers, send buttons). Smoke render: 3 411 px, 1 795 → 3 411 text height, 61 catalog rows, `impeccable detect` 0 findings. | High | **fixed** |
+| IPG-10 | **Responses were a separate tab instead of part of the console.** The Console page sent commands but the TX/RX result was hidden behind a fourth **Responses** tab. **Fixed 2026-12-01:** the log moved into the Console panel as **2.3 Laser responses**, the Responses tab/panel were removed, and an old saved `ipg.tab='log'` falls back to Console. Test: `tests/web/test_ipg_asset.js` (13/13). | Low | **fixed** |
 | IPG-8 | **The page's jsdom suite cannot see the bug above.** `tests/web/test_ipg.js` runs `tests/web/pages/ipg.html`, a standalone copy with its own mock layer and its own JS (badge without `data-i18n`, PT text like `Perfil compatível`), untouched since the initial source drop (`c7ea5cf`) — so it reports 29/29 while the shipped asset throw. **Partially mitigated 2026-11-30:** `tests/web/test_ipg_asset.js` now parses the shipped asset (compiles + key functions + quote-class guard, 9/9). The copied fixture is still the behavioural suite → open. | Medium | Generate `pages/ipg.html` from the asset (like `build_desktop_shots.py` does) and run the behavioural suite on it. |
 | IPG-9 | **The Connection Recommendation heading prints a broken attribute as text.** `page_ipg_laser_asset.cpp:57` was `<div style='…;margin-bottom:8px'> data-i18n='ipgLinkRecomm'>ⓘ Connection Recommendation</div>`: the stray `>` closed the element, so the literal `data-i18n='ipgLinkRecomm'>` was rendered and the key (present in both packs) never applied. **Fixed (2026-11-30):** the attribute is inside the tag and the heading translates. | Low | **fixed** |
 
@@ -274,5 +276,5 @@ in `languages/lang_en_ui.h` (and PT twins in `lang_pt_ui.h`):
 | Wiring (setup/loop/RS232 tap) | `chatgpt/src/setup_impl.h:292-293`, `chatgpt/src/loop_impl.h:31-32,700-702`, `chatgpt/src/webpages/webpage_impl.h:47,109` |
 | Feature flag default / opt-in / packs | `chatgpt/src/config_defaults.h:238-241`, `chatgpt/user_config.h:238` (`config_defaults.h:254-255` is the 0 default), `chatgpt/packs/pack_rs232.h` (1) and every other pack (0) |
 | i18n keys | `chatgpt/src/languages/lang_en_ui.h:1958-1967` (+ `:7`), `chatgpt/src/languages/lang_pt_ui.h:1958-1967` (+ `:7`) |
-| Tests | `tests/web/test_ipg_asset.js` (parses the **shipped asset** and asserts the script compiles + key functions + no single-quoted `data-i18n`/malformed heading), `tests/web/test_ipg.js` on `tests/web/pages/ipg.html` (behaviour on a **copy**, still blind to asset drift → IPG-8), `tests/native/test_config_defaults.cpp:63,124` (flag is 0/1, default 0) |
+| Tests | `tests/web/test_ipg_asset.js` (parses the **shipped asset** and asserts the script compiles + key functions + no single-quoted `data-i18n`/malformed heading + Console carries the log), `tests/web/test_ipg.js` on `tests/web/pages/ipg.html` (behaviour on a **copy**, still blind to asset drift → IPG-8), `tests/native/test_config_defaults.cpp:63,124` (flag is 0/1, default 0) |
 | Manifest / self-test / status | `chatgpt/src/webpages/handlers_unified/test_manifest_handler.cpp:278`, `.../selftest_handler.cpp:77,147`, `chatgpt/src/system_status_payload.h:552` |

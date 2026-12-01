@@ -11,6 +11,8 @@ var asset = path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'asse
 var src = fs.readFileSync(asset, 'utf8');
 var home = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages',
   'renderers', 'home_page_renderer.h'), 'utf8');
+var modulesSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src',
+  'rs232_modules.cpp'), 'utf8');
 var m = src.match(/<script>([\s\S]*?)<\/script>/);
 assert(!!m, 'asset carries one inline <script>');
 
@@ -41,6 +43,10 @@ assert(script.indexOf("if(typeof showSavedCard==='function')showSavedCard();") >
   assert(home.indexOf('rs232ModuleHidden(' + mod + ')') >= 0,
     'Home ETag includes the ' + mod + ' hide flag');
 });
+assert(modulesSrc.indexOf('case RS232_MOD_STRUCTURES: return "115200 8N1";') >= 0,
+  'Amada profile is 115200');
+assert(modulesSrc.indexOf('index = 7;              // 115200') >= 0,
+  'activating Amada selects the 115200 index');
 
 console.log('\n=== RS232 Modules Asset Tests ===');
 console.log('passed:', passed, 'failed:', failed);

@@ -48,7 +48,7 @@
 <div class="container">
     <header>
         <h1>Hardware Connections: Node32-Hub Firmware</h1>
-        <p>ESP32-S3 &middot; Waveshare 8DI8DO &middot; ESP32-P4: complete pinout, feature flags and conflict analysis. Last updated 2026-11-30</p>
+        <p>ESP32-S3 &middot; Waveshare 8DI8DO &middot; ESP32-P4: complete pinout, feature flags and conflict analysis. Last updated 2026-12-01</p>
         <p style="margin-top:0;color:#888;font-size:12px">Top row: the board. Bottom row: the packs of that board &mdash; each pack lists only the wiring it uses; the full wiring reference and every conflict live under <strong>PACK_NONE</strong>.</p>
     </header>
 
@@ -313,7 +313,7 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <div id="pck-n16r8-rs232" class="pck-content">
             <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, Amada, IPG, email, FTP)</h2>
             <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, STRUCTURES_PAGE (Amada ISQ20), IPG_LASER, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, UDA1334A, ASYNC_WEBSOCKET.</p>
-            <p>The three instruments (TDK-Lambda, Amada, IPG Laser) share <strong>UART2</strong>: the <code>/rs232</code> &rarr; <strong>Modules</strong> tab keeps at most one active, applies that device's default link on activation (TDK 9600&nbsp;8N1/1.5&nbsp;s, Amada 9600&nbsp;8N1, IPG 57600&nbsp;8N1) and marks the other two inactive. <strong>Deactivate all</strong> frees the port for other RS232 links; the Configuration tab can always override the active profile.</p>
+            <p>The three instruments (TDK-Lambda, Amada, IPG Laser) share <strong>UART2</strong>: the <code>/rs232</code> &rarr; <strong>Modules</strong> tab keeps at most one active, applies that device's default link on activation (TDK 9600&nbsp;8N1/1.5&nbsp;s, Amada 115200&nbsp;8N1, IPG 57600&nbsp;8N1) and marks the other two inactive. <strong>Deactivate all</strong> frees the port for other RS232 links; the Configuration tab can always override the active profile.</p>
             <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-rs232.local</code>. PSRAM is a storage layer, not a pack: this build keeps its configuration and logs in LittleFS on flash.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>through MAX3232 (R1OUT / T1IN) or an SZFYD module</td></tr>
