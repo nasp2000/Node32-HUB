@@ -155,14 +155,14 @@ yet — review checklist):
    one stride budget (`chartHistoryReadRawPoints` + `chartMergePoints` +
    `chartHistoryServePointsJson`, `chart_ring_serve.h`), always minute-fresh on
    either backend, same JSON envelope.
-5. **Cleanup-covered** — every LittleFS data root is listed in
-   `flash_fallback_cleanup.h` (today: `/logs`, `/data_fallback`,
-   `/sensor_history`, `/oee`, `/DEBUG`, dynamic `/<sys>/`); undated files are
-   never deleted; 1 MB `/config` reserve always enforced before writing.
+5. **Cleanup-covered** — the one LittleFS data root `/data` is walked by
+   `flash_fallback_cleanup.h` (descending one level: `/data/<sys>`, `/data/logs`,
+   `/data/sensor_history`, `/data/DEBUG`); undated files are never deleted; the
+   1 MB `/config` reserve is always enforced before writing.
 6. **Email reads both** — day-email senders resolve SD files and LittleFS
-   mirrors transparently; the mapping from a day folder to every LittleFS root
-   (`/data_fallback/<sys>`, `/<sys>`, `/logs`, `/sensor_history`, `/oee`) lives
-   in ONE resolver (`email_day_sources.h`, native-tested) used by
+   mirrors transparently; the mapping from a day folder to the LittleFS root
+   (`/data/<sys>`, `/data/logs`, `/data/sensor_history`) lives in ONE resolver
+   (`email_day_sources.h`, native-tested) used by
    `flashFbCollectEmailFiles`/`flashFbHasDataForDate`, and the sender itself
    compiles on every SMTP build — a pack without SD must still send its day
    files (T52: a stub made EMAILDAY fail silently on LittleFS-only boards).
@@ -178,7 +178,7 @@ yet — review checklist):
 **Accepted exceptions (by design, documented — not gaps):** camera photo/video
 (SD-only, size), GRBL gcode file ops (503 `sd_unavailable` without SD),
 `LPT_COPIES` (SD-only), bulk RS232/LPT/Modbus trees differ by backend
-(`/{sys}/{FONTE}_{data}/` rotated 1 MB on SD vs `/data_fallback/<sys>/`
+(`/{sys}/{FONTE}_{data}.{ext}` mirrored verbatim under `/data` (rotated 1 MB on SD vs 256 KB on LittleFS — see `storage_paths.h`; the old `/data_fallback` name is gone)
 flat 256 KB on flash — same content, rotation needs differ), blobs
 (`.bin`/`.avi`/`.jpg`/`.gcode`) never touch LittleFS.
 

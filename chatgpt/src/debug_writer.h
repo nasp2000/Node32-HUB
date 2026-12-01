@@ -30,6 +30,7 @@
 #include <Preferences.h> // 💾 Persistence
 #include "structures.h"
 #include "sdcard.h"
+#include "storage_paths.h" // /DEBUG -> /data/DEBUG on LittleFS
 #include "sd_layout.h" // standard layout + clockReady() gate
 #include "priority_manager.h"
 #include "psram_vfs.h" // PSRAM Virtual Filesystem fallback
@@ -239,15 +240,18 @@ static inline bool debugWriterFlush() {
         success = false;
         if (!sdcardShouldUseSD() && littlefsBegin() && littlefsMounted() &&
             littlefsFreeBytes() >= (1024ULL * 1024ULL)) {
-            int slash = filepath.lastIndexOf('/');
+            // Same SD path under /data (storage_paths.h): /data/DEBUG/<date>.txt
+            const String fsPath = storageOnLittleFs(filepath);
+            int slash = fsPath.lastIndexOf('/');
             if (slash > 0) {
-                String dir = filepath.substring(0, slash);
+                String dir = fsPath.substring(0, slash);
+                if (!LittleFS.exists(STORAGE_DATA_ROOT)) LittleFS.mkdir(STORAGE_DATA_ROOT);
                 int second = dir.indexOf('/', 1);
                 if (second > 0 && !LittleFS.exists(dir.substring(0, second).c_str()))
                     LittleFS.mkdir(dir.substring(0, second).c_str());
                 if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
             }
-            File f = LittleFS.open(filepath.c_str(), FILE_APPEND);
+            File f = LittleFS.open(fsPath.c_str(), FILE_APPEND);
             if (f) {
                 size_t w = f.write((const uint8_t*)debugWriterBuffer.data(), totalToWrite);
                 f.close();

@@ -3,6 +3,7 @@
 // See tdk_lambda.h for the design rules. Everything here is compiled out when
 // ENABLE_TDK_LAMBDA is 0 (zero RAM, zero code).
 #include "tdk_lambda.h"
+#include "storage_paths.h" // one LittleFS data root (T52 standard)
 #include "tdk_lambda_scpi.h"
 
 #include "feature_flags.h"
@@ -377,11 +378,13 @@ void rotateCsvIfFormatChanged(const String& path) {
 #else
     const bool sd = false;
 #endif
+    // LittleFS keeps the SD tree under /data (storage_paths.h).
+    const String fsPath = storageOnLittleFs(path);
     auto fileExists = [&](const String& p) -> bool {
 #if ENABLE_SDCARD==1
         if (sd) return SD_MMC.exists(p.c_str());
 #endif
-        return LittleFS.exists(p.c_str());
+        return LittleFS.exists(storageOnLittleFs(p).c_str());
     };
     if (!fileExists(path)) return;
     char head[48] = {0};
@@ -393,7 +396,7 @@ void rotateCsvIfFormatChanged(const String& path) {
     } else
 #endif
     {
-        File f = LittleFS.open(path.c_str(), "r");
+        File f = LittleFS.open(fsPath.c_str(), "r");
         if (f) { got = f.read((uint8_t*)head, sizeof(head) - 1); f.close(); }
     }
     if (!got) return;
@@ -410,9 +413,9 @@ void rotateCsvIfFormatChanged(const String& path) {
     }
 #if ENABLE_SDCARD==1
     const bool ok = sd ? SD_MMC.rename(path.c_str(), target.c_str())
-                       : LittleFS.rename(path.c_str(), target.c_str());
+                       : LittleFS.rename(fsPath.c_str(), storageOnLittleFs(target).c_str());
 #else
-    const bool ok = LittleFS.rename(path.c_str(), target.c_str());
+    const bool ok = LittleFS.rename(fsPath.c_str(), storageOnLittleFs(target).c_str());
 #endif
     tdkLogSys(ok ? "CSV format changed: previous file kept with a format suffix"
                  : "CSV format changed: could not rotate the previous file");
@@ -441,7 +444,7 @@ bool appendRowsFlash(const String& path, const String& rows) {
     if (!littlefsBegin() || !littlefsMounted()) return false;
     if (littlefsFreeBytes() < (1024ULL * 1024ULL)) return false;   // /config reserve
     if (!lfsMutexLock(pdMS_TO_TICKS(2000))) return false;
-    File f = LittleFS.open(path.c_str(), FILE_APPEND);
+    File f = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_APPEND);
     if (!f) { lfsMutexUnlock(); return false; }
     csvHeader(f);
     f.print(rows);

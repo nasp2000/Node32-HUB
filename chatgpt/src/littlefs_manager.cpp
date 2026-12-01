@@ -26,6 +26,8 @@ const char* FS_NAME = "SPIFFS";
 #include <esp_task_wdt.h>
 
 #include "lfs_mutex_guard.h"
+#include "storage_migrate.h" // one-time /data migration (T52 standard)
+#include "config_manager_runtime.h" // configManager.getSdcardName() for the migration
 
 static volatile bool _fsMounting = false;
 static bool _fsMounted = false;
@@ -118,6 +120,7 @@ bool littlefsBegin() {
         Serial.println("[FS_MANAGER] Filesystem already mounted by external caller - adopting mount");
         _fsMounted = true;
         _fsMounting = false;
+        storageMigrateLegacyTreeOnce(configManager.getSdcardName());
         return true;
     }
 
@@ -206,6 +209,8 @@ bool littlefsBegin() {
     _fsMounted = true;
     _fsMounting = false;
     Serial.printf("[%s] Mounted successfully\n", FS_NAME);
+    // One-time move of the pre-T52 roots into /data (idempotent per boot).
+    storageMigrateLegacyTreeOnce(configManager.getSdcardName());
 
     uint64_t total = FS_INSTANCE.totalBytes();
     uint64_t used = FS_INSTANCE.usedBytes();

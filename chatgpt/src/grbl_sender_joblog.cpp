@@ -4,6 +4,7 @@
 #include "grbl_sender_internal.h"
 
 #include "feature_flags.h"
+#include "storage_paths.h" // /GRBL_JOBS -> /data/GRBL_JOBS on LittleFS
 // Daily storage stats (defined in sd_tasks_impl.h)
 void storNoteSdWrite(uint64_t bytes);
 
@@ -218,8 +219,15 @@ bool jobLogOpenLocked(const char* kind, const char* sourcePath) {
         if (!s_jobLogBuf) return false;
     }
 
-    if (!SD_MMC.exists(GRBL_JOB_LOG_DIR)) {
-        if (!SD_MMC.mkdir(GRBL_JOB_LOG_DIR)) return false;
+    // Dual tier: SD keeps /GRBL_JOBS; no card writes the same path under /data
+    // (storage_paths.h). The File object is FS-agnostic, so only the target
+    // changes.
+    fs::FS* jobFs = sdcardShouldUseSD() ? (fs::FS*)&SD_MMC : (fs::FS*)&LittleFS;
+    const String jobDir = sdcardShouldUseSD()
+        ? String(GRBL_JOB_LOG_DIR)
+        : storageOnLittleFs(String(GRBL_JOB_LOG_DIR));
+    if (!jobFs->exists(jobDir.c_str())) {
+        if (!jobFs->mkdir(jobDir.c_str())) return false;
     }
 
     const time_t now = time(nullptr);
@@ -230,11 +238,12 @@ bool jobLogOpenLocked(const char* kind, const char* sourcePath) {
     else snprintf(ts, sizeof(ts), "MS_%lu", (unsigned long)millis());
 
     char filename[128];
-    snprintf(filename, sizeof(filename), "%s/%s_%s.log", GRBL_JOB_LOG_DIR, ts,
+    snprintf(filename, sizeof(filename), "%s/%s_%s.log", jobDir.c_str(), ts,
              (kind && kind[0]) ? kind : "job");
     strlcpy(s_jobLogPath, filename, sizeof(s_jobLogPath));
 
-    s_jobLogFile = SD_MMC.open(s_jobLogPath, FILE_WRITE);
+    if (!sdcardShouldUseSD() && !(littlefsBegin() && littlefsMounted())) return false;
+    s_jobLogFile = jobFs->open(s_jobLogPath, FILE_WRITE);
     if (!s_jobLogFile) {
         s_jobLogPath[0] = '\0';
         return false;

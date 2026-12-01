@@ -1,4 +1,5 @@
 #include "log.h"
+#include "storage_paths.h" // one LittleFS data root (T52 standard)
 
 #include "sd_lib.h" // SD backend shim (SDMMC or SPI)
 #include <WiFi.h>
@@ -88,10 +89,11 @@ static const char* getLogStorageName(LogStorageType storageType) {
 }
 
 #if ENABLE_FILESYSTEM==1
-// Best-effort, wear-safe no-SD persistence to LittleFS at the same /logs path
-// used on SD (persistent across reboots). Config space is protected: skips when
-// free flash drops below 1MB. Never fails the caller on flash pressure.
-static bool writeLogToLittleFS(const String& logPath, const char* data, size_t len) {
+// Best-effort, wear-safe no-SD persistence to LittleFS at the SD path under
+// /data (storage_paths.h): /logs/log_<date>/<date>.txt -> /data/logs/...
+// Config space is protected: skips when free flash drops below 1MB. Never fails
+// the caller on flash pressure.
+static bool writeLogToLittleFS(const String& sdLogPath, const char* data, size_t len) {
     if (sdcardShouldUseSD()) return false; // SD owns persistence
     if (!data || len == 0) return false;
     if (!littlefsBegin() || !littlefsMounted()) return false;
@@ -101,9 +103,12 @@ static bool writeLogToLittleFS(const String& logPath, const char* data, size_t l
     extern bool lfsMutexLock(TickType_t timeoutTicks);
     extern void lfsMutexUnlock();
     if (!lfsMutexLock(pdMS_TO_TICKS(1000))) return false;
+    const String logPath = storageOnLittleFs(sdLogPath);
     int slash = logPath.lastIndexOf('/');
     if (slash > 0) {
         String dir = logPath.substring(0, slash);
+        String root = String(STORAGE_DATA_ROOT);
+        if (!LittleFS.exists(root.c_str())) LittleFS.mkdir(root.c_str());
         int second = dir.indexOf('/', 1);
         if (second > 0 && !LittleFS.exists(dir.substring(0, second).c_str()))
             LittleFS.mkdir(dir.substring(0, second).c_str());
@@ -543,8 +548,9 @@ bool logSystemEvent(const String &eventType, const String &details, bool useMute
 static void appendBootEventToLittleFS(const char* eventType, const String& details) {
     if (sdcardIsMounted()) return;      // SD already stores the full log
     if (!littlefsBegin()) return;
-    if (!LittleFS.exists("/logs")) LittleFS.mkdir("/logs");
-    File f = LittleFS.open("/logs/boot.log", FILE_APPEND);
+    if (!LittleFS.exists(STORAGE_DATA_ROOT)) LittleFS.mkdir(STORAGE_DATA_ROOT);
+    if (!LittleFS.exists(STORAGE_DATA_ROOT "/logs")) LittleFS.mkdir(STORAGE_DATA_ROOT "/logs");
+    File f = LittleFS.open(STORAGE_DATA_ROOT "/logs/boot.log", FILE_APPEND);
     if (!f) return;
     f.printf("%lu | %s | %s\n", (unsigned long)millis(), eventType, details.c_str());
     f.close();

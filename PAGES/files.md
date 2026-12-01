@@ -205,3 +205,8 @@ server-side (10 rows/page, `p` param). Storage stats come live from `sdcardTotal
 | Flash (LittleFS) | `chatgpt/src/littlefs_manager.{h,cpp}` |
 | Session guard | `files_page_handler.cpp:30-94` (`MAX_BROWSER_SESSIONS`) |
 | Self-test manifest | `test_manifest_handler.cpp` (`PAGE("/files", ENABLE_PAGE_FILES)`), `selftest_handler.cpp` |
+
+- **LittleFS root (standard UID368)**: the flash explorer starts at `/`, where telemetry lives
+  under ONE folder — `/data/<sys>/…` (same relative path as the SD card, see
+  `storage_paths.h`); `/config` stays outside. `/data_fallback` and `/oee` no longer exist
+  (moved into `/data` on the first boot after the update).

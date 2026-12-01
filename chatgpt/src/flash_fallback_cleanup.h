@@ -12,6 +12,7 @@
 #include <vector>
 #include <algorithm>
 #include "feature_flags.h"
+#include "storage_paths.h" // one LittleFS data root (T52 standard)
 
 #if ENABLE_FILESYSTEM==1
 
@@ -102,22 +103,13 @@ static void flashAutoCleanupIfNeeded() {
 
     // Allowlist only: fallback data roots. /config is never listed here and
     // flashCleanupIsProtected() double-guards every candidate.
-    // Note: /data_fallback/<sys>/ nests one level deeper than the other roots,
-    // so undated directories are descended once to find dated entries.
-    // The /<sys>/ parity root (identical-path .chart mirrors + dated turno
-    // files) is appended dynamically: without it those mirrors would grow
-    // until the 1MB reserve gate stops all flash writes.
-    const char* flashRoots[] = { "/logs", "/data_fallback", "/sensor_history", "/oee", "/DEBUG" };
+    // One data root (storage_paths.h): /data/<sys>/... + /data/logs/... +
+    // /data/sensor_history/... + /data/DEBUG/... . /config is never listed here
+    // and flashCleanupIsProtected() double-guards every candidate.
+    // Undated directories (<sys>, logs, sensor_history, DEBUG) are descended
+    // once to reach the dated entries.
     std::vector<String> rootList;
-    for (size_t sr = 0; sr < sizeof(flashRoots) / sizeof(flashRoots[0]); sr++) {
-        rootList.push_back(String(flashRoots[sr]));
-    }
-    {
-        String sysName = configManager.getSdcardName();
-        if (sysName.isEmpty()) sysName = "SD_LOG";
-        String sysRoot = String("/") + sysName;
-        if (sysRoot.length() > 1) rootList.push_back(sysRoot);
-    }
+    rootList.push_back(String(STORAGE_DATA_ROOT));
     struct FlashCandidate {
         String path;
         int year, month, day;
@@ -153,7 +145,7 @@ static void flashAutoCleanupIfNeeded() {
             String fullPath = String(rootPath) + "/" + base;
             if (entryIsDir && sd_layout::parseDateFromName(base) <= 0 &&
                 !flashCleanupIsProtected(fullPath)) {
-                // Undated directory (e.g. /data_fallback/<sys>): descend once.
+                // Undated directory (e.g. /data/<sys>): descend once.
                 File sub = LittleFS.open(fullPath.c_str());
                 if (sub && sub.isDirectory()) {
                     File se = sub.openNextFile();

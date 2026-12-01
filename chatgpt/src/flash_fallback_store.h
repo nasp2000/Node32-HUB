@@ -14,13 +14,12 @@
 //   - Readers and cleanup understand these layouts (see flash_fallback_cleanup.h).
 //
 // Layouts:
-//   /data_fallback/<sys>/<SOURCE>_<DD-MM-YYYY>[_<idx>].<ext>   (RS232/LPT data)
-//   /<sys>/<SOURCE>_<DD-MM-YYYY>.csv   (SD-layout day files written straight to
-//                                       LittleFS when no SD: TDK/IPG day CSVs)
-//   /oee/PROXIMITY_<DD-MM-YYYY>.csv                            (OEE daily mirror)
-//   /oee/wk<NN>-oee.csv                                        (OEE weekly mirror)
-//   /logs/...                                                  (log mirror, see log.cpp)
-// Readers merge every root through one resolver (email_day_sources.h).
+//   /data/<sys>/<SOURCE>_<DD-MM-YYYY>[_<idx>].<ext>   telemetry (RS232/LPT/TDK/
+//                                                     IPG/PROXIMITY/OEE weekly)
+//   /data/logs/...                                    log mirror (see log.cpp)
+//   /data/sensor_history/<date>/...                   sensor history
+// Same relative path as the SD tree (storage_paths.h); readers use one resolver
+// (email_day_sources.h). /config stays outside /data (configuration, not data).
 //
 // Header-only (no new build units), like sd_layout.h. All helpers are
 // stateless (rotation resolved by directory scan, reboot-safe).
@@ -49,8 +48,8 @@
 
 extern ConfigManager configManager;
 
-#define FLASH_FB_ROOT EMAIL_DAY_FALLBACK_ROOT
-#define FLASH_FB_OEE_ROOT EMAIL_DAY_OEE_ROOT
+// One LittleFS data root (storage_paths.h): the SD tree under /data.
+#define FLASH_FB_ROOT EMAIL_DAY_DATA_ROOT
 #define FLASH_FB_FILE_MAX_BYTES (256UL * 1024UL)   // 256KB per fallback file
 #define FLASH_FB_RESERVE_BYTES (1024ULL * 1024UL)  // keep 1MB free for /config
 #define FLASH_FB_BURST_BYTES (64UL * 1024UL)       // ...or earlier when 64KB coalesced
@@ -317,8 +316,11 @@ static bool flashOeeAppend(const String& fileName, const char* headerLine,
     extern void lfsMutexUnlock();
     if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;
 #endif
-    String path = String(FLASH_FB_OEE_ROOT) + "/" + fileName;
-    if (!LittleFS.exists(FLASH_FB_OEE_ROOT)) LittleFS.mkdir(FLASH_FB_OEE_ROOT);
+    String sysName = configManager.getSdcardName();
+    if (sysName.isEmpty()) sysName = "SD_LOG";
+    String dirPath = String(FLASH_FB_ROOT) + "/" + sysName;
+    String path = dirPath + "/" + fileName;
+    if (!LittleFS.exists(dirPath.c_str())) LittleFS.mkdir(dirPath.c_str());
     bool isNew = !LittleFS.exists(path.c_str());
     if (!isNew) {
         File rf = LittleFS.open(path.c_str(), FILE_READ);
@@ -391,17 +393,14 @@ static void flashFbCollectFromDir(const String& dir, const String& mustContain,
 // One resolver (email_day_sources.h) turns the request into every LittleFS
 // root that can hold the same day, so a pack never loses a day file because it
 // was written under another root:
-//   /logs/...               -> same path (log mirror, identical layout)
-//   /sensor_history/<date>  -> same path (.csv/.chart) + /oee DD-MM-YYYY daily
-//   /data_fallback/...      -> same path
-//   /oee/...                -> same path
-//   /YYYY-MM-DD (VFS today) -> /data_fallback/<sys> + /logs/log_<DD-MM-YYYY>
-//                              + /<sys> (SD-layout day files, TDK/IPG)
-//   /<sys>@<date> (SD layout)-> /data_fallback/<sys> + /<sys>, both by date
-// includeBulk gates overlapping bulk data (/data_fallback, /logs, /<sys>): pass
-// false when the hot tier (VFS) already yielded files, so the same content is
-// never attached twice. /oee + /sensor_history never overlap VFS and are always
-// included.
+//   /logs/...               -> /data/logs/...   (log mirror, identical layout)
+//   /sensor_history/<date>  -> /data/sensor_history/<date> + /data/<sys> daily OEE
+//   /data/...               -> same path (already rooted)
+//   /YYYY-MM-DD (VFS today) -> /data/<sys> + /data/logs/log_<DD-MM-YYYY>
+//   /<sys>@<date> (SD layout)-> /data/<sys>, by date
+// includeBulk gates the data root (/data): pass false when the hot tier (VFS)
+// already yielded files, so the same content is never attached twice.
+// /sensor_history never overlaps VFS and is always included.
 static void flashFbCollectEmailFiles(const String& folderPath, const String& dateFilter,
                                      std::vector<StorageFileInfo>& out, bool includeBulk = true) {
     // No littlefsBegin() gate here: this helper is reachable from the PSRAM-
@@ -450,18 +449,11 @@ static bool flashFbHasDataForDate(const String& sysBase, const String& dateDDMMY
 // inside (this helper is reachable from the PSRAM-stacked email tasks via the
 // no-SD flash fallback, HISTORIC/HomeE32 (8)).
 static bool flashFbFindFile(const String& sdPath, String& outFlashPath) {
+    // One rule: the mirror is the SD path under /data (storage_paths.h).
+    String mirrorPath = storageOnLittleFs(sdPath);
     size_t sz = 0;
-    if (emailFlashProbeSize(sdPath, sz) && sz > 0) {
-        outFlashPath = sdPath;
-        return true;
-    }
-    int slash = sdPath.lastIndexOf('/');
-    String base = (slash >= 0) ? sdPath.substring(slash + 1) : sdPath;
-    if (base.length() == 0) return false;
-    String oeePath = String(FLASH_FB_OEE_ROOT) + "/" + base;
-    sz = 0;
-    if (emailFlashProbeSize(oeePath, sz) && sz > 0) {
-        outFlashPath = oeePath;
+    if (emailFlashProbeSize(mirrorPath, sz) && sz > 0) {
+        outFlashPath = mirrorPath;
         return true;
     }
     return false;

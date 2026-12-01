@@ -279,7 +279,8 @@ but are no longer written).
   the capture buffer fills (64KB coalesced), and always before reboot/OTA
   (`safeReboot()` flushes all slots — same guarantee as the SD path). Single
   funnel: pipeline entry points + MODBUS direct (same TU as the pre-reboot
-  flush, one slot instance). Layouts: `/data_fallback/<sys>/<SOURCE>_<DD-MM-YYYY>[_<idx>].<ext>`
+  flush, one slot instance). Layout: `/data/<sys>/<SOURCE>_<DD-MM-YYYY>[_<idx>].<ext>`
+  (o espelho LittleFS é a árvore do SD sob `/data` — `storage_paths.h`; `/data_fallback` e `/oee` desapareceram)
   (256KB/file rotation), `/oee/PROXIMITY_<DD-MM-YYYY>.csv` + `/oee/wk<NN>-oee.csv`
   (OEE mirrors, same bytes/layout as SD), `/sensor_history/<YYYY-MM-DD>/` (`.csv` +
   `.chart`, identical paths), `/logs/...` (log mirror, identical paths).
@@ -300,7 +301,7 @@ but are no longer written).
   never starved. Sporadic events + 4KB/30min cap → negligible wear.
 - **Auto-cleanup (always active, no toggle)** — `data_sd_pipeline_impl.h:sdAutoCleanupIfNeeded()`
   for SD; `flash_fallback_cleanup.h:flashAutoCleanupIfNeeded()` for Flash (allowlist
-  `/logs,/data_fallback,/sensor_history,/oee,/DEBUG`; `/config`, `pages.reg`, `/falas`,
+  `/data` (uma raiz: `<sys>`, `logs`, `sensor_history`, `DEBUG`); `/config`, `pages.reg`, `/falas`,
   `/playlists`, `/library` never candidates; aggregates/`PENDING`/`nodate` skipped).
   Two tiers, same on SD/Flash/PSRAM-VFS: HARD (usage > threshold %) deletes the oldest
   entry whatever its age; SOFT (at/below threshold) deletes only entries older than

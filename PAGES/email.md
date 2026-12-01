@@ -222,10 +222,11 @@ gathers the whole day:
 - **One handler, one resolver** (2026-12-01): `EMAILDAY`/`LOGDAY` are handled only by the
   command registry (`command_executor.cpp`), which honours `EMAILDAY DD-MM-YYYY`; the
   duplicate branch in `process_line_impl.h` (which ignored the date and asked the volatile
-  PSRAM folder) is gone. Every LittleFS root that can hold the day is resolved in one place
-  (`email_day_sources.h`): `/data_fallback/<sys>`, `/<sys>` (SD-layout day files such as the
-  TDK/IPG CSVs), `/logs/log_<date>`, `/sensor_history/<date>` and `/oee`. A no-SD pack with
-  data only under `/<sys>/` used to resolve zero files and send nothing.
+  PSRAM folder) is gone. The LittleFS tree is the SD tree under `/data`
+  (`storage_paths.h`), so one resolver (`email_day_sources.h`) maps a day request to
+  `/data/<sys>` (every source of that day, incl. TDK/IPG/OEE), `/data/logs/log_<date>` and
+  `/data/sensor_history/<date>`. A no-SD pack with data only under `/<sys>/` used to resolve
+  zero files and send nothing.
 - **One subject standard** (2026-12-01): every automatic day email is
   `<sys> - <Tag> - DD-MM-YYYY` — the same shape as the OEE shift report
   (`<sys> - ShiftEnd - DD-MM-YYYY`). EMAILDAY used to send `- <sys> - EmailDay` (no date,

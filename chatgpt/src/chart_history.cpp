@@ -17,8 +17,15 @@
 #include <vector>
 #include <cstring>
 #include "feature_flags.h"
+#include "storage_paths.h" // one data root for the LittleFS mirror (T52 standard)
 
 static const char CHART_HISTORY_MAGIC[8] = "N32CHT1";
+
+// One rule: the LittleFS chart lives at the SD path under /data; SD keeps the
+// path as-is. Idempotent, so callers may pass either form.
+static inline String chartFsPath(fs::FS &fs, const String &sdPath) {
+    return (&fs == &LittleFS) ? storageOnLittleFs(sdPath) : sdPath;
+}
 
 static bool chartHistoryReadHeaderFor(File &file, ChartFileHeader &header,
                                       uint8_t sourceType, uint8_t recordFormat,
@@ -159,9 +166,10 @@ bool chartHistoryOpenSensorWriterFS(ChartSensorWriter &writer, fs::FS &fs, const
     writer.columnCount = 0;
     if (columnCount == 0 || columnCount > CHART_HISTORY_SENSOR_MAX_COLUMNS) return false;
 
-    bool fileExists = fs.exists(path.c_str());
+    const String fsPath = chartFsPath(fs, path);
+    bool fileExists = fs.exists(fsPath.c_str());
     if (!fileExists) {
-        int slash = path.lastIndexOf('/');
+        int slash = fsPath.lastIndexOf('/');
         if (slash > 0) {
             String dir = path.substring(0, slash);
             int second = dir.indexOf('/', 1);
@@ -169,7 +177,7 @@ bool chartHistoryOpenSensorWriterFS(ChartSensorWriter &writer, fs::FS &fs, const
                 fs.mkdir(dir.substring(0, second).c_str());
             if (!fs.exists(dir.c_str())) fs.mkdir(dir.c_str());
         }
-        File createFile = fs.open(path.c_str(), FILE_WRITE);
+        File createFile = fs.open(fsPath.c_str(), FILE_WRITE);
         if (!createFile) return false;
 
         ChartFileHeader header = {};
@@ -194,7 +202,7 @@ bool chartHistoryOpenSensorWriterFS(ChartSensorWriter &writer, fs::FS &fs, const
         }
         createFile.close();
     } else {
-        File verifyFile = fs.open(path.c_str(), FILE_READ);
+        File verifyFile = fs.open(fsPath.c_str(), FILE_READ);
         if (!verifyFile) return false;
         ChartFileHeader header;
         bool ok = chartHistoryReadHeader(verifyFile, header) && header.columnCount == columnCount;
@@ -202,7 +210,7 @@ bool chartHistoryOpenSensorWriterFS(ChartSensorWriter &writer, fs::FS &fs, const
         if (!ok) return false;
     }
 
-    writer.file = fs.open(path.c_str(), FILE_APPEND);
+    writer.file = fs.open(fsPath.c_str(), FILE_APPEND);
     writer.columnCount = columnCount;
     writer.valid = (bool)writer.file;
     writer.startSize = writer.valid ? writer.file.size() : 0;
@@ -279,7 +287,7 @@ bool chartHistoryForEachChartFile(const String &dir, ChartDirEntryFn onEntry, vo
     fs::FS *fs = chartHistoryActiveFS();
     if (!fs) return false;
     if (!chartHistoryStorageLock(5000)) return false;
-    File root = fs->open(dir.c_str());
+    File root = fs->open(chartFsPath(*fs, dir).c_str());
     if (root && root.isDirectory()) {
         File entry = root.openNextFile();
         while (entry) {
@@ -314,10 +322,11 @@ static bool chartHistoryOpenFloat32WriterFS(ChartRs232Writer &writer, fs::FS &fs
     writer.onFlash = (&fs != (fs::FS*)&SD_MMC);
     if (columnCount == 0 || columnCount > maxCols) return false;
 
-    bool fileExists = fs.exists(path.c_str());
+    const String fsPath = chartFsPath(fs, path);
+    bool fileExists = fs.exists(fsPath.c_str());
     if (!fileExists) {
         chartHistoryEnsureParentDirsFS(fs, path);
-        File createFile = fs.open(path.c_str(), FILE_WRITE);
+        File createFile = fs.open(fsPath.c_str(), FILE_WRITE);
         if (!createFile) return false;
 
         ChartFileHeader header = {};
@@ -361,7 +370,7 @@ static bool chartHistoryOpenFloat32WriterFS(ChartRs232Writer &writer, fs::FS &fs
         if (writer.onFlash) storNoteLfsWrite(cfSize);
         else storNoteSdWrite(cfSize);
     } else {
-        File verifyFile = fs.open(path.c_str(), FILE_READ);
+        File verifyFile = fs.open(fsPath.c_str(), FILE_READ);
         if (!verifyFile) return false;
         ChartFileHeader header;
         bool ok = chartHistoryReadHeaderFor(verifyFile, header, sourceType,
@@ -372,7 +381,7 @@ static bool chartHistoryOpenFloat32WriterFS(ChartRs232Writer &writer, fs::FS &fs
         if (!ok) return false;
     }
 
-    writer.file = fs.open(path.c_str(), FILE_APPEND);
+    writer.file = fs.open(fsPath.c_str(), FILE_APPEND);
     writer.columnCount = columnCount;
     writer.valid = (bool)writer.file;
     writer.startSize = writer.valid ? writer.file.size() : 0;
@@ -420,7 +429,7 @@ bool chartHistoryReadRs232Meta(const String &path, uint8_t &columnCount,
     File file;
     if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
     if (!file && littlefsBegin() && littlefsMounted()) {
-        file = LittleFS.open(path.c_str(), FILE_READ);
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
     }
     if (!file) return false;
     ChartFileHeader header;
@@ -456,7 +465,7 @@ bool chartHistoryReadSensorJson(ChartSensorJsonSet &set, const String &path,
     File file;
     if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
     if (!file && littlefsBegin() && littlefsMounted()) {
-        file = LittleFS.open(path.c_str(), FILE_READ);
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
     }
     if (!file) return false;
 
@@ -718,7 +727,7 @@ static bool chartHistoryStreamFloat32JsonImpl(Print &out, const String &path,
     File file;
     if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
     if (!file && littlefsBegin() && littlefsMounted()) {
-        file = LittleFS.open(path.c_str(), FILE_READ);
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
     }
     if (!file) return false;
 
@@ -947,7 +956,7 @@ bool chartHistoryReadModbusMeta(const String &path, uint8_t &columnCount,
     File file;
     if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
     if (!file && littlefsBegin() && littlefsMounted()) {
-        file = LittleFS.open(path.c_str(), FILE_READ);
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
     }
     if (!file) return false;
     ChartFileHeader header;
@@ -1027,7 +1036,7 @@ bool chartHistoryReadProximityMeta(const String &path, uint8_t &columnCount,
     File file;
     if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
     if (!file && littlefsBegin() && littlefsMounted()) {
-        file = LittleFS.open(path.c_str(), FILE_READ);
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
     }
     if (!file) return false;
     ChartFileHeader header;
@@ -1075,7 +1084,7 @@ uint16_t chartHistoryReadRawPoints(const String &path, uint8_t sourceType, uint8
     File file;
     if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
     if (!file && littlefsBegin() && littlefsMounted()) {
-        file = LittleFS.open(path.c_str(), FILE_READ);
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
     }
     if (!file) {
 #if ENABLE_FILESYSTEM==1

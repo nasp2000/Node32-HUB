@@ -56,7 +56,7 @@ String storageGetTodayFolder() {
     }
 #if ENABLE_FILESYSTEM==1
     // No SD and no PSRAM VFS: the day files still exist on the LittleFS mirror,
-    // in the SD layout (/<sys>/ day files + /data_fallback bulk + /logs). Return
+    // in the SD layout, mirrored under /data (/data/<sys>, /data/logs). Return
     // the same "@" encoding sdcardGetTodayFolder uses, so the day-email resolver
     // maps the request to every mirror root (T52: EMAILDAY found 0 files and
     // refused to send on a no-SD board).

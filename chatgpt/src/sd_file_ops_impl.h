@@ -130,22 +130,33 @@ String sdcardGetFolderByDate(int day, int month, int year) {
     return foundFolder; // Returns empty string if folder does not exist
 }
 
-// Fold the pre-NTP "PENDING" staging folder for a source into the real day
-// folder on the first write after NTP sync, so no fake/1970 dated folders
-// remain on the card. Caller must hold the SD mutex.
-static void sdcardMigratePendingFolder(const String &parentFolder, const String &sourceUpper,
-                                       const String &targetFolder, const char* dateSufixBuf) {
+// Fold the pre-NTP staging file of a source into the real day file on the first
+// write after NTP sync, so no fake/1970 dated name remains on the card.
+// One file per source: /<sys>/<SOURCE>_PENDING.<ext> -> /<sys>/<SOURCE>_<date>.<ext>
+// Caller must hold the SD mutex.
+static void sdcardMigratePendingFile(const String &parentFolder, const String &sourceUpper,
+                                     const char* dateSufixBuf, const String &format) {
     if (!_sdMounted) return;
-    String pendingFolder = parentFolder + "/" + sourceUpper + "_PENDING";
-    if (pendingFolder == targetFolder) return;
-    if (!SD_MMC.exists(pendingFolder.c_str())) return;
-    if (SD_MMC.exists(targetFolder.c_str())) {
-        // Real day folder already has data (rare clock flicker) — keep both,
-        // the PENDING one is user-manageable and never auto-deleted.
+    String pendingPath = parentFolder + "/" + sourceUpper + "_PENDING." + format;
+    if (!SD_MMC.exists(pendingPath.c_str())) return;
+    String targetPath = parentFolder + "/" + sourceUpper + "_" + String(dateSufixBuf) + "." + format;
+    if (SD_MMC.exists(targetPath.c_str())) {
+        // Day file already exists (rare clock flicker): append the staged bytes
+        // so no data is lost, then drop the staging file.
+        File src = SD_MMC.open(pendingPath.c_str(), FILE_READ);
+        File dst = SD_MMC.open(targetPath.c_str(), FILE_APPEND);
+        if (src && dst) {
+            while (src.available()) dst.write((uint8_t)src.read());
+            dst.close();
+            src.close();
+        }
+        if (src) src.close();
+        if (dst) dst.close();
+        SD_MMC.remove(pendingPath.c_str());
         return;
     }
-    if (SD_MMC.rename(pendingFolder.c_str(), targetFolder.c_str())) {
-        sendVirtualMessage(String(F("🗂️ SD: pre-NTP data migrated to ")) + targetFolder, INFO);
+    if (SD_MMC.rename(pendingPath.c_str(), targetPath.c_str())) {
+        sendVirtualMessage(String(F("🗂️ SD: pre-NTP data migrated to ")) + targetPath, INFO);
     }
 }
 
@@ -250,18 +261,15 @@ bool sdcardWriteData(const String &source, const String &data) {
         strncpy(dateComp, dateSufixBuf, sizeof(dateComp));
     }
 
-    // Build new hierarchical folder: /{sdcardName}/{SOURCE_DD-MM-YYYY}/
-    // Structure: parent = "/{sdcardName}/", actual = "/{sdcardName}/{SOURCE}_{date}/"
+    // ONE flat standard (T52/UID368), the same structure LittleFS mirrors under
+    // /data: /<sdcardName>/<SOURCE>_<DD-MM-YYYY>.<ext>  (no per-source subfolder,
+    // no system-name prefix — the file name is the source, like TDK/PROXIMITY).
     String sdcardNameBase = configManager.getSdcardName();
     if (sdcardNameBase.isEmpty()) sdcardNameBase = "SD_LOG";
     String parentFolder = String("/") + sdcardNameBase;
     String sourceUpper = source;
     sourceUpper.toUpperCase();
-    String folderPath = parentFolder + String("/") + sourceUpper + String("_") + String(dateSufixBuf);
-
-    if (clockReadyFlag) {
-        sdcardMigratePendingFolder(parentFolder, sourceUpper, folderPath, dateSufixBuf);
-    }
+    String folderPath = parentFolder;
 
     // Create parent folder first, then the source+date subfolder
     if (!SD_MMC.exists(parentFolder.c_str())) {
@@ -284,6 +292,11 @@ bool sdcardWriteData(const String &source, const String &data) {
     String format = configManager.getSdcardFormat();
     if (format.isEmpty() || (format != "txt" && format != "csv" && format != "bin")) {
         format = "txt";
+    }
+
+    // Pre-NTP staging file -> real day file on the first post-sync write.
+    if (clockReadyFlag) {
+        sdcardMigratePendingFile(parentFolder, sourceUpper, dateSufixBuf, format);
     }
     
     // Lookup (or create) the rotation entry for this source.
@@ -310,17 +323,17 @@ bool sdcardWriteData(const String &source, const String &data) {
         lastNameLog = millis();
     }
     
-    // 📝 Build file name (system name + date)
+    // 📝 File name = <SOURCE>_<date>[_NNN].<ext> — same name on SD and /data.
     char fileName[128];
     if (rot && rot->index > 0) {
         snprintf(fileName, sizeof(fileName), "%s_%s_%03d.%s",
-                 systemName.c_str(),
+                 sourceUpper.c_str(),
                  dateComp,
                  rot->index,
                  format.c_str());
     } else {
         snprintf(fileName, sizeof(fileName), "%s_%s.%s",
-                 systemName.c_str(),
+                 sourceUpper.c_str(),
                  dateComp,
                  format.c_str());
     }
@@ -355,7 +368,7 @@ bool sdcardWriteData(const String &source, const String &data) {
             
             // Rebuild filename with new index
             snprintf(fileName, sizeof(fileName), "%s_%s_%03d.%s",
-                     systemName.c_str(),
+                     sourceUpper.c_str(),
                      dateComp,
                      rot->index,
                      format.c_str());
@@ -389,13 +402,13 @@ bool sdcardWriteData(const String &source, const String &data) {
         // Rebuild the path for the current rotation index (may change on retry).
         if (rot && rot->index > 0) {
             snprintf(fileName, sizeof(fileName), "%s_%s_%03d.%s",
-                     systemName.c_str(),
+                     sourceUpper.c_str(),
                      dateComp,
                      rot->index,
                      format.c_str());
         } else {
             snprintf(fileName, sizeof(fileName), "%s_%s.%s",
-                     systemName.c_str(),
+                     sourceUpper.c_str(),
                      dateComp,
                      format.c_str());
         }

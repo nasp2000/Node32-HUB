@@ -2,6 +2,7 @@
 #define SENSOR_CONFIG_H
 
 #include "../feature_flags.h"
+#include "../storage_paths.h" // one LittleFS data root (T52 standard)
 #include "../sensor_rtc_tail.h"
 
 // Compile this module when AHT20/BMP280 is active, or when MQ-135 needs the
@@ -589,6 +590,15 @@ struct SensorHistory {
     // File path: /sensor_history/YYYY-MM-DD/YYYY-MM-DD.csv (one subfolder per day).
     // Only writes columns for readings that are enabled in cfg.
     // Called every 30 minutes from SensorConfigManager::periodicPersist().
+
+    // LittleFS keeps the SD tree under /data (storage_paths.h): the sensor day
+    // file is /sensor_history/<d>/<d>.csv on SD and /data/sensor_history/... on
+    // flash, so both tiers can serve the same request.
+    static String sensorFsPath(fs::FS* fs, const String& rel) {
+        if (!fs) return rel;
+        if (fs == &LittleFS) return storageOnLittleFs(rel);
+        return rel;
+    }
     bool periodicFlushToSD(const SensorConfig &cfg) {
 #if ENABLE_SDCARD==1
         if (!buffer || count == 0) return false;
@@ -640,19 +650,20 @@ struct SensorHistory {
             }
         }
 #endif
-        if (!fsp->exists(dirPath)) {
-            fsp->mkdir(dirPath);
-        }
-        if (!fsp->exists(subDirPath)) {
-            fsp->mkdir(subDirPath);
-        }
+        const String fsDir = sensorFsPath(fsp, String(dirPath));
+        const String fsSubDir = sensorFsPath(fsp, String(subDirPath));
+        const String fsFile = sensorFsPath(fsp, String(filename));
+        const String fsRoot = sensorFsPath(fsp, String(STORAGE_DATA_ROOT));
+        if (fsp == &LittleFS && !fsp->exists(fsRoot)) fsp->mkdir(fsRoot);
+        if (!fsp->exists(fsDir)) fsp->mkdir(fsDir);
+        if (!fsp->exists(fsSubDir)) fsp->mkdir(fsSubDir);
 
         // Resume from the newest row already in today's file. Without this,
         // every reboot re-appended the whole in-RAM ring to the same day file
         // (last_periodic_flush_ts starts at 0, and the ring is seeded with the
         // pre-reboot tail), so the day file accumulated duplicates.
         if (last_periodic_flush_ts < dayStartTs) {
-            File rf = fsp->open(filename, FILE_READ);
+            File rf = fsp->open(fsFile, FILE_READ);
             if (rf && rf.size() > 40) {
                 const size_t sz = rf.size();
                 const size_t startAt = (sz > 192) ? (sz - 192) : 0;
@@ -682,9 +693,9 @@ struct SensorHistory {
             if (rf) rf.close();
         }
 
-        File file = fsp->open(filename, FILE_APPEND);
+        File file = fsp->open(fsFile, FILE_APPEND);
         if (!file) {
-            Serial.printf("[SENSOR_HISTORY] periodicFlushToSD: cannot open %s\n", filename);
+            Serial.printf("[SENSOR_HISTORY] periodicFlushToSD: cannot open %s\n", fsFile.c_str());
 #if ENABLE_FILESYSTEM==1
             if (sensLfsHeld) lfsMutexUnlock();
 #endif
@@ -1461,7 +1472,7 @@ struct SensorHistory {
         File file;
         if (sdcardShouldUseSD()) file = SD_MMC.open(filename.c_str(), FILE_READ);
         if (!file && littlefsBegin() && littlefsMounted()) {
-            file = LittleFS.open(filename.c_str(), FILE_READ);
+            file = LittleFS.open(storageOnLittleFs(filename).c_str(), FILE_READ);
         }
         if (!file) {
             Serial.printf("[SENSOR_HISTORY] Daily file not found on SD/Flash: %s, serving from RAM buffer\n", filename.c_str());
