@@ -104,9 +104,9 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
     <h3 style='color:#a78bfa;font-size:15px;margin-bottom:8px'>Resultados</h3>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:13px' id='scan_table'>
       <thead><tr>
-       <th style='text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #581c87'>ID Escravo</th>
-       <th style='text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #581c87'>Reg 0 (FC03)</th>
-       <th style='text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #581c87' data-i18n='mbColAction'>Action</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87'>ID Escravo</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87'>Reg 0 (FC03)</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87' data-i18n='mbColAction'>Action</th>
       </tr></thead>
       <tbody id='scan_tbody'></tbody>
      </table></div>
@@ -423,8 +423,8 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
     <p style='font-size:12px;color:#94a3b8;margin:8px 0 12px 0'>Cada registo configura um valor a ler (ou escrever) no dispositivo escravo Modbus.</p>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:12px'>
       <thead><tr style='background:#0f172a'>
-       <th style='text-align:left;padding:6px 10px;color:#60a5fa;border-bottom:1px solid #1e3a5f;white-space:nowrap'>Campo</th>
-       <th style='text-align:left;padding:6px 10px;color:#60a5fa;border-bottom:1px solid #1e3a5f' data-i18n='mbHelpColDesc'>Description</th>
+       <th style='text-align:left;padding:6px 10px;color:#eaf2ff;border-bottom:1px solid #1e3a5f;white-space:nowrap'>Campo</th>
+       <th style='text-align:left;padding:6px 10px;color:#eaf2ff;border-bottom:1px solid #1e3a5f' data-i18n='mbHelpColDesc'>Description</th>
       </tr></thead>
       <tbody>
        <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Addr</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpAddr'>Register address on the slave device (0–65535), per the equipment manual.</td></tr>
@@ -490,9 +490,9 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
     <h3 style='color:#67e8f9;font-size:15px;margin-bottom:8px'>Resultados</h3>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:13px'>
       <thead><tr>
-       <th style='text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #0e7490'>IP</th>
-       <th style='text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #0e7490' data-i18n='mbColIdent'>Identification (FC43)</th>
-       <th style='text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #0e7490' data-i18n='mbColAction'>Action</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490'>IP</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490' data-i18n='mbColIdent'>Identification (FC43)</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490' data-i18n='mbColAction'>Action</th>
       </tr></thead>
       <tbody id='tcp_tbody'></tbody>
      </table></div>
@@ -856,10 +856,10 @@ function mbRenderLive(devs){
   }).join('');
    var tbl=rows?('<div class="table-wrapper"><table style="width:100%;border-collapse:collapse;font-size:13px">'
     +'<thead><tr>'
-    +'<th style="text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #1e40af">Label</th>'
-    +'<th style="text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #1e40af">Valor</th>'
-    +'<th style="text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #1e40af">Unid.</th>'
-    +'<th style="text-align:left;padding:7px 10px;color:#60a5fa;border-bottom:2px solid #1e40af">OK</th>'
+    +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">Label</th>'
+    +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">Valor</th>'
+    +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">Unid.</th>'
+    +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">OK</th>'
     +'</tr></thead><tbody>'+rows+'</tbody></table></div>')
    :'<div style="color:#94a3b8;font-size:13px">Sem registos configurados.</div>';
   return '<div style="border:2px solid #2563eb;border-radius:8px;padding:14px;background:#0f172a;margin-bottom:14px">'

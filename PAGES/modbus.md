@@ -203,6 +203,15 @@ harness page: 2 seeded devices render, Add → 3/4, `✕` → 2/4, Save POSTs
 missing init fails there. Cosmetic leftover: `core.css` still stretches the row `✕` to a
 full-width pill (T48-14).
 
+### T48-22 — the last P1 contrast pair (order §7 nº 3)
+
+`/modbus-rtu` was the one page of the contrast table still carrying a failing pair:
+the table headers used `#60a5fa` on `core.css`'s `th{background:#1e66c7}` — **2.2:1**.
+All twelve `<th>` of the three config tables (RTU devices, help, TCP editor) now use
+`#eaf2ff`, the same tint the IPG headers got in T48-6. Detector on the harness:
+**1 → 0**. The remaining declared residues on the other pages of this order item are
+copy (`em-dash-overuse` on `/recipients`) and the TDK chart stripes.
+
 ## 10. i18n keys
 
 **Firmware-side i18n (also added):** the API messages above are no longer hardcoded Portuguese in the handler — they now come from the firmware pack (`LangStrings`, `L(activeLang->…)`) and follow `system_language`. Page `<title>` and tab labels follow the same rule.
