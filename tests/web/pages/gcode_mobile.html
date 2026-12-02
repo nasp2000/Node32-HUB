@@ -441,7 +441,7 @@
       <span class="pack" id="gmPack"></span>
       <h1 id="gmTitle" data-i18n="gmTitle1">Send G-code</h1>
       <span class="badge" id="gmLink">--</span>
-      <button type="button" class="mini" id="gmUsb" data-i18n-title="gmUsbRestart" title="Restart the USB host">&#9889;</button>
+      <button type="button" class="mini" id="gmUsb" data-i18n-title="gmUsbRestart" title="Start / restart the USB OTG host">&#9889;</button>
     </div>
   </header>
 
@@ -1790,8 +1790,31 @@
     return true;
   }
 
+  function otgOn() { return window.GRBL_TRANSPORT_SELECTOR === true; }
+
+  // S3 CNC: boot leaves the USB host off. The phone page is the default entry
+  // for the GcodeSender route, so a visit must start the host here too (the
+  // desktop page has always done it) — otherwise the machine stays offline.
+  function startOtg() {
+    return post('/api/grbl/transport', { mode: 'usb' }).then(function (res) {
+      return !!(res.body && res.body.success === true);
+    }).catch(function () { return false; });
+  }
+
   function restartUsb() {
     if (st.busy) return false;
+    if (otgOn() && !st.usbRunning) {
+      st.busy = true; render();
+      setMsg(t('gmUsbStarting', 'Starting the USB OTG host\u2026'), '');
+      startOtg().then(function (ok) {
+        st.busy = false;
+        setMsg(ok ? t('gmUsbStarted', 'USB OTG host started.')
+                  : errorText('network'), ok ? 'ok' : 'err');
+        setTimeout(function () { pollStatus(true); }, 2000);
+        render();
+      });
+      return true;
+    }
     st.busy = true; render();
     setMsg(t('gmUsbRestarting', 'Restarting the USB host\u2026'), '');
     post('/api/grbl/usb-restart', { slot: 0 }).then(function (res) {
@@ -2265,6 +2288,12 @@
         linkBadge(false, t('gmOffline', 'offline'));
       }
       render();
+      if (otgOn() && !st.usbRunning) {
+        startOtg().then(function (ok) {
+          if (!ok) return;
+          setTimeout(function () { pollStatus(true); }, 3000);
+        });
+      }
     });
 
     listSd('');

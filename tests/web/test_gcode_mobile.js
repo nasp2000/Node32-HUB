@@ -35,14 +35,18 @@ function eq(a, b, m) {
   if (sa !== sb) throw new Error(m || ('expected ' + sb + ' got ' + sa));
 }
 
-function loadPage(api, hash) {
+function loadPage(api, hash, selector) {
   var html = fs.readFileSync(PAGE, 'utf8');
   return new JSDOM(html, {
     url: 'http://localhost/m' + (hash || ''),
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     virtualConsole: quietConsole(),
-    beforeParse: function (w) { w.__MOCK_API__ = api || {}; },
+    beforeParse: function (w) {
+      w.__MOCK_API__ = api || {};
+      if (selector === true) w.GRBL_TRANSPORT_SELECTOR = true;
+      if (selector === false) w.GRBL_TRANSPORT_SELECTOR = false;
+    },
   });
 }
 function wait(dom, ms) { return new Promise(function (r) { setTimeout(function () { r(dom); }, ms || 300); }); }
@@ -901,6 +905,49 @@ async function run() {
       var body = (w2.__postBodies || []).map(function (b) { return b.url; }).join(' ');
       ok(body.indexOf('/api/grbl/usb-restart') >= 0, 'restart requested');
       off.window.close();
+    });
+
+    await test('S3 CNC: opening /m starts the USB OTG host when it is off', async function () {
+      var off = loadPage(Object.assign({}, BASE_API, {
+        '/api/grbl/status': { success: true, usb_running: false, machine_state: 'IDLE', workflow_state: 'idle' },
+        '/api/grbl/transport': { success: true, message: 'ok', grbl_transport: 'usb', starting: true }
+      }), '', true);
+      await wait(off, 400);
+      var posts = off.window.__postBodies || [];
+      var start = posts.filter(function (b) { return b.url.indexOf('/api/grbl/transport') >= 0; });
+      is(start.length, 1, 'one transport start on the visit');
+      ok(String(start[0] && start[0].body).indexOf('mode=usb') >= 0, 'asks for USB');
+      off.window.close();
+    });
+
+    await test('S3 CNC: the ⚡ action starts the host instead of restarting it', async function () {
+      var off = loadPage(Object.assign({}, BASE_API, {
+        '/api/grbl/status': { success: true, usb_running: false, machine_state: 'IDLE', workflow_state: 'idle' },
+        '/api/grbl/transport': { success: true, message: 'ok', grbl_transport: 'usb', starting: true },
+        '/api/grbl/usb-restart': { success: true, message: 'ok' }
+      }), '', true);
+      await wait(off, 400);
+      var w2 = off.window;
+      w2.__postBodies = [];
+      w2.__test__.gmUsb();
+      await wait(off, 300);
+      var posts = w2.__postBodies || [];
+      ok(posts.some(function (b) { return b.url.indexOf('/api/grbl/transport') >= 0 && String(b.body).indexOf('mode=usb') >= 0; }),
+         'transport start requested');
+      ok(!posts.some(function (b) { return b.url.indexOf('/api/grbl/usb-restart') >= 0; }),
+         'no pointless restart while the host is off');
+      off.window.close();
+    });
+
+    await test('other packs never start the host from the phone page', async function () {
+      var other = loadPage(Object.assign({}, BASE_API, {
+        '/api/grbl/status': { success: true, usb_running: false, machine_state: 'IDLE', workflow_state: 'idle' }
+      }), '', false);
+      await wait(other, 400);
+      var posts = other.window.__postBodies || [];
+      ok(!posts.some(function (b) { return b.url.indexOf('/api/grbl/transport') >= 0; }),
+         'no OTG start outside the S3 CNC pack');
+      other.window.close();
     });
 
     dom.window.close();

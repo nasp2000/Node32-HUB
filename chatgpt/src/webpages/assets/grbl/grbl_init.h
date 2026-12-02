@@ -55,13 +55,13 @@ R"GRBL(
       function autoStartOtg() {
         if (window.GRBL_TRANSPORT_SELECTOR !== true) return;
         var btn = byId('grbl_transport_toggle');
-        if (!btn || btn.offsetParent === null) return;
-        if (btn.dataset.on === '1') return;  // already on
+        // Never gate on layout: the OTG toggle lives in a dock widget the user
+        // may have collapsed, and the host must still start on the visit.
+        if (btn && btn.dataset.on === '1') return;  // already on
         apiPost('/api/grbl/transport', { mode: 'usb' })
           .then(function(data) {
             if (data && data.success && data.grbl_transport === 'usb') {
               setTransportToggleState(true);
-              showAlert(wtSafe('grblTransportUsbOn', 'USB OTG started — plug the adapter to connect GRBL'));
             }
             refreshStatus(true);
           })

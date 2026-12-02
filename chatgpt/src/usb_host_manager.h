@@ -1,6 +1,9 @@
 // usb_host_manager.h
 // USB Host stack manager for ESP32-P4 (USB 2.0 OTG HS).
-// Supports CDC-ACM class devices (USB-RS232 adapters: CP210x, CH343, FTDI VCP).
+// Supports CDC-ACM class devices and the vendor-class bridges the driver
+// implements: CH340/CH341 (vendor line coding), CH9102/CH343 (CDC-ACM).
+// FTDI FT232 (genuine or counterfeit) is refused on the DWC2 host: its vendor
+// requests can STALL EP0 and leave the shared control pipe wedged.
 // Data received from CDC-ACM devices is injected into the RS232 RX pipeline
 // via injectDataToRXBuffer(), making them transparent to the rest of the firmware.
 //

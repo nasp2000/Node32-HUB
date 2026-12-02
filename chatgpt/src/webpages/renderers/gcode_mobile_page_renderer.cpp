@@ -15,6 +15,20 @@ size_t streamGcodeMobilePageToPrint(Print& out) {
     out.print(PACK_SYSTEM_NAME);
     out.print(F("\";</script>"));
     n += 24 + strlen(PACK_SYSTEM_NAME);
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_CNC) && ENABLE_USB_HOST == 1
+    // S3 CNC (single OTG port): the phone page is the default entry for this
+    // route, so it must start the host on the visit exactly like the desktop
+    // page does. The flag also turns the ⚡ action into "start" when off.
+    static const char kTransportSelectorTrue[] PROGMEM =
+        "<script>window.GRBL_TRANSPORT_SELECTOR=true;</script>";
+    out.print(FPSTR(kTransportSelectorTrue));
+    n += strlen_P(kTransportSelectorTrue);
+#else
+    static const char kTransportSelectorFalse[] PROGMEM =
+        "<script>window.GRBL_TRANSPORT_SELECTOR=false;</script>";
+    out.print(FPSTR(kTransportSelectorFalse));
+    n += strlen_P(kTransportSelectorFalse);
+#endif
     // Shared phone building blocks, then the pack's own screens, the shared
     // System screen and the pack's footer + script.
     out.print(FPSTR(MOBILE_COMMON_CSS));

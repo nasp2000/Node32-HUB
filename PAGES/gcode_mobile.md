@@ -63,7 +63,7 @@ first row); the Send list and the Log pane fill instead.
 ```
 header   strip: Send · Preview · Play · Jog · System  (one column per page,
                 name on top, its own line below; current highlighted, visited blue)
-         pack name (left) · link badge (right) · ⚡ USB restart when the host is down
+         pack name (left) · link badge (right) · ⚡ USB start/restart when the host is down
 screen   the active page only (flex:1, min-height:0, overflow:hidden)
 msg      one line of status / error
 bar      upload / measure / preview progress
@@ -150,7 +150,10 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
   readable sentence (USB off, no machine, busy, ALARM:9, door, bad file, sd_busy).
 - **Confirmation** — OTA and restart use the firmware's `customConfirm` (OK/Cancel);
   HOME/ZERO/RESET/0,0 use two-tap arming; everything else acts immediately.
-- One-shot on load: token, `psram-file`, one status read, SD list.
+- One-shot on load: token, `psram-file`, one status read, SD list. On the S3 CNC
+  pack (`GRBL_TRANSPORT_SELECTOR`) the same read also **starts the USB OTG host**
+  when it is off (boot leaves it off) and re-polls once after ~3 s; the ⚡ action
+  starts the host while it is off and only restarts it once it is running.
 
 ---
 
@@ -232,6 +235,7 @@ Environment, Node32-OEE, etc.
 | 15 | `defaultMsg()` had a duplicated `step === STEP_PREVIEW` branch (dead code, stale `gmStep3Hint`), and `goNext/goPrev/updateNavStrip` were defined twice | fixed |
 | 16 | Focusing the SD filter / MDI line (13 px) makes iOS Safari **zoom the page**, which breaks the fixed `100dvh` column | fixed (`@media (pointer: coarse)` → 16 px fields) |
 | 17 | Smallest tap targets: strip 28 px, `.mini` 32 px, chips/tabs 32–34 px — above WCAG 2.2 AA (24 px), below Apple's 44 px suggestion | accepted (deliberate: keeps all five screens inside one viewport) |
+| 18 | **S3 CNC (T54): the phone page is the default entry for `/grbl-controller`, but it never started the USB OTG host** (boot leaves it off) and its ⚡ only called `/api/grbl/usb-restart` (a no-op while the host is off), so the machine stayed offline from a phone | fixed (auto-start on load + ⚡ starts the host while off; `test_gcode_mobile.js` covers it) |
 
 ---
 

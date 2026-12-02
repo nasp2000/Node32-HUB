@@ -86,7 +86,7 @@ Rules are additive (later blocks win), so ≤480px inherits the 768px/640px fixe
 
 | Widget | Purpose |
 |---|---|
-| Transport toggle (USB OTG on/off) | **S3 CNC only** (`GRBL_TRANSPORT_SELECTOR=true`): button lives in the USB Connection widget where P4 shows Reconnect USB. Boot is always OTG OFF; opening the page auto-starts the host (POST `/api/grbl/transport` `mode=usb`, session-only, **no localStorage persistence** — every visit re-fires; rejection e.g. job active simply stays off). Button state synced from `usb_running` on every status poll. P4: button removed |
+| Transport toggle (USB OTG on/off) | **S3 CNC only** (`GRBL_TRANSPORT_SELECTOR=true`): button lives in the USB Connection widget where P4 shows Reconnect USB. Boot is always OTG OFF; opening the page auto-starts the host (POST `/api/grbl/transport` `mode=usb`, session-only, **no localStorage persistence** — every visit re-fires; rejection e.g. job active simply stays off). The auto-start never depends on the widget being visible/collapsed. **The phone page `/m` (the default entry on a phone) does the same start on load and the ⚡ action starts the host while it is OFF** (it only restarts when it is already running). Button state synced from `usb_running` on every status poll. P4: button removed |
 | Baud select | sets serial baud (`/api/grbl/transport`, `/api/grbl/usb-line-coding`; USB endpoints 404 when USB Host is off) |
 | Jog pad + step/distance inputs | manual jog (`/api/grbl/send` with jog codes) |
 | Feed override | `/api/grbl/override` |
@@ -266,9 +266,11 @@ in `handlers_unified/grbl_handler.cpp`; engine in `grbl_web_api.cpp` / `grbl_sen
   (`USB_CHIP_FLAG_VENDOR_LINE_CODING`, used by the CH340-style vendor baud path).
   `usbChipName()`/`usbChipNeedsVendorLineCoding()`/`usbChipFamilyFlags()` key off it (exact
   VID:PID match, then PID-`0xFFFF` VID-only fallback). Both the native and TinyUSB backends
-  use the same table — adding a chip (e.g. `067B:2303` PL2303, `10C4:EA60` CP210x) is one row,
-  no logic changes. `chip`/`name` in `/api/grbl/status` become accurate as soon as vid/pid are
-  read.
+  use the same table — the **name** is data-driven, but support still needs a class gate and,
+  for vendor-class chips, a driver: CH340/CH9102 work, **FTDI FT232 (genuine or counterfeit)
+  is refused** and logged to the GcodeSender console (`FTDI … refused — use a CH340`), and
+  CP210x/PL2303 are vendor-class so they are NOT accepted by the CDC class gate. `chip`/`name`
+  in `/api/grbl/status` become accurate as soon as vid/pid are read.
 - **CH340 driver: kernel-order EP0-safe init + baud divisor** — CH340 (1A86:7523) init uses
   vendor control requests on EP0 (0x5F version read, 0xA1 serial init, 0x9A register write,
   0xA4 handshake) driven by `usb_ch340_init_seq.h` in the exact Linux kernel `ch341.c` v6.6
@@ -325,6 +327,7 @@ missing from both files** (fall back to English) — see findings.
 | 9 | **S3 reboot loop with OTG+UART (fixed 2026-09-06, reworked 2026-09-09)**: board rebooted ~every 30 s with both the USB-OTG cable and the UART adapter plugged — host tasks + Serial2 contention (TWDT), GPIO20 boot glitch, VBUS backpower. | Fixed | Pack S3 is now USB-OTG-only with lazy host start (`ENABLE_USB_HOST=1`, host off at boot, UART `#if 0`-disabled); toggle button starts/stops host per session, hub UI hidden (P4-only). |
 | 11 | **T48 impeccable pass** (detector on the harness render, 1440 × 900): 27 functional labels at 8–10 px (`.glp-section-title` 8, `.cncjs-jog-field label` 8, DRO cells and status pills 10, the `--ui-fs` token 10 for every compact button/input) and 3 contrast failures — white on the cyan jog gradient **2.1:1** at `#btn_jog_xy_center`/arrows, `.glp-close:hover` cyan on core's teal 2.5:1, tertiary text `--g-txt3:#687590` 3.9:1 — plus the cyan/pink glows and 3 flush containers. | **Fixed** | `--ui-fs:11px` + every `font-size:<11px` raised to 11 px (icon buttons 18×16 → 22×20); jog gradient darkened (`--g-jog-top:#0B74B8`, centre `#0B74B8→#064E78`) so white ink passes 5:1; `.glp-close:hover` gets its own dark surface; `--g-txt3:#8494a8` (4.9:1); glows → neutral shadows; 3 px inset on the DRO grid / 2D wrap / status pills. Detector 36 → **0** (2026-12-01: the residue closed). The page keeps its full-bleed background but the content is inset 8–10 px, so it no longer reads as flush; widgets are square panels (1 px border, no radius) and the inner macro groups / SD list are flat sections with hairline dividers, so nothing is a card inside a card. Layout re-checked at 1440 and 1280 (no overflow; 1 270 px content at 1 280). |
 | 10 | **The three-column layout leaves a third of the page empty.** At 1440 × 900 the rendered page is **2 240 px** tall: the left rail ends at ~940 px and the Workspace/Console at ~1 100 px, while the right rail (Jog & Shortcuts, Frame, Macros, Z Probe, Height Map) runs to the bottom — so ~1 100 px of empty canvas sit under two thirds of the screen and the operator scrolls a long way for the right-hand cards. Measured on the smoke capture (`PAGES/desktop/grbl_controller.png`). Fix: rebalance the grid (move Macros + Height Map into the centre column under the Console, or make each column independently scrollable with `align-items:start`). | Low | `grbl_css.h` (grid), `grbl_html_shell.h` (column order), `PAGES/grbl_controller.md` | open |
+| 12 | **S3 CNC OTG did not start on every entry point** (T54, 2026-12-02): the phone `/m` page (the default on a phone) had no auto-start and its ⚡ only called `/api/grbl/usb-restart`, a no-op while the host is OFF; the desktop auto-start also returned early when the connection widget was collapsed (`offsetParent === null`). With the host ON the board reported `usb_error=no_devices_on_bus` and `hprt0_pcsts=0` continuously — the OTG port never saw a D+ pull-up. Root cause is electrical: the N16R8 USB-C does not source VBUS, so a bus-powered Nano is dead, and FTDI FT232 controllers are refused by the DWC2 host (counterfeit chips wedge EP0). | Fixed | `/m` starts the host on load and ⚡ starts it while OFF; desktop auto-start ignores layout; FTDI refusal is echoed on the GcodeSender console; PINOUT documents the power/GPIO20/CH340 requirements. |
 
 ---
 

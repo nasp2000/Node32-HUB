@@ -28,13 +28,13 @@
 // #define SELECTED_PACK PACK_RS232
 // #define SELECTED_PACK PACK_ENVIRONMENT
 // #define SELECTED_PACK PACK_RADIO
-// #define SELECTED_PACK PACK_S3_CNC         // S3 CNC GcodeSender (UART default + USB Host/OTG selector)
+// #define SELECTED_PACK PACK_S3_CNC         // S3 CNC GcodeSender (USB Host/OTG, lazy on the first page visit)
 // #define SELECTED_PACK PACK_P4_CNC         // P4 GcodeSender pack
 // #define SELECTED_PACK PACK_P4_USB_SERVER
 // #define SELECTED_PACK PACK_CAM_P4         // P4 camera pack (same pages as Cam-M)
 // #define SELECTED_PACK PACK_S3_TOUCH7      // TouchMeteo-7 (Waveshare ESP32-S3-Touch-LCD-7)
 #ifndef SELECTED_PACK
-#define SELECTED_PACK PACK_S3_CNC // S3 CNC / GcodeSender (GRBL via UART default, USB Host OTG per-session)
+#define SELECTED_PACK PACK_S3_CNC // S3 CNC / GcodeSender (USB Host OTG, host starts on the first page visit, until reboot)
 // Override for P4 builds: pio run -e esp32p4 uses -DSELECTED_PACK=6 (PACK_P4_CNC)
 #endif
 // -----------------------------------------------------------------------------

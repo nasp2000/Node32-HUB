@@ -36,19 +36,19 @@ static const UsbChipDef s_usbChipTable[] = {
     { 0x1A86, 0xFFFF, 0,                                "CH34x" },
     // FTDI FTxxx — NOT standard CDC: interface class 0xFF vendor-specific,
     // driven through FTDI SIO vendor requests (SIO_SET_BAUDRATE 0x03 +
-    // SIO_SET_MODEM_CTRL 0x01). The native backend routes these via
-    // isFtdiFamilyVidPid(), so no USB_CHIP_FLAG_VENDOR_LINE_CODING flag here
-    // (that flag means CH340-style requests, which FTDI does not accept).
+    // SIO_SET_MODEM_CTRL 0x01). The native backend REFUSES these up front via
+    // isFtdiFamilyVidPid() — counterfeit FT232 chips on CNC boards STALL the
+    // vendor requests and can wedge the shared EP0. Rows exist for the name.
     { 0x0403, 0x6001, 0, "FT232R" },
     { 0x0403, 0x6015, 0, "FT231X" },
     { 0x0403, 0x6010, 0, "FT2232H" },
     { 0x0403, 0x6011, 0, "FT4232H" },
     { 0x0403, 0xFFFF, 0, "FTDI" },
-    // Prolific PL2303 — standard CDC.
+    // Prolific PL2303 — vendor class (0xFF), no CDC class gate; name only.
     { 0x067B, 0x2303, 0, "PL2303" },
     { 0x067B, 0x23A3, 0, "PL2303TA" },
     { 0x067B, 0xFFFF, 0, "PL230x" },
-    // Silicon Labs CP210x — standard CDC.
+    // Silicon Labs CP210x — vendor class (0xFF), no CDC class gate; name only.
     { 0x10C4, 0xEA60, 0, "CP2102/04" },
     { 0x10C4, 0xEA70, 0, "CP2105" },
     { 0x10C4, 0xEA71, 0, "CP2108" },

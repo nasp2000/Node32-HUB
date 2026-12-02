@@ -1,6 +1,6 @@
 #pragma once
 
-// ── GcodeSender-S3 (UART default + USB Host/OTG selector) ─────────────────────
+// ── GcodeSender-S3 (USB Host / OTG, lazy host start) ─────────────────────────
 // Board lock:   ESP32-S3 (any S3 board — N16R8, 8DI8DO, CAM)
 // System name:  GcodeSender-S3
 // AP SSID:      NODE32-HUB (default for all packs)
@@ -15,16 +15,22 @@
 //               PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_SDCARD, SMTP, GOOGLE_EMAIL
 // Home page:    GcodeSender button (/grbl-controller), recipients section HIDDEN
 // Custom pages: GRBL Controller (/grbl-controller), ~50 GRBL Web API handlers
-// Other:        USB-OTG-only, host at boot (plan B, 2026-09-14):
-//               • Boot: usbHostBegin() runs in setup (all packs). The old
-//                 ~30 s reboot loop was host tasks + Serial2 together —
-//                 Serial2 is compiled out (#if 0), so host-alone is safe.
-//               • Booting WITH the OTG cable plugged: supported (daemon
-//                 enumerates async); 10 kΩ GPIO20→GND recommended (power-up
-//                 glitch) and avoid VBUS backpower from the machine.
-//               • Runtime begin proved unstable on S3 (INT_WDT); the web
-//                 ON/OFF toggle is hidden, host stays on. USB OTG metric
-//                 shows the live state; hub/slot UI is P4-only, hidden.
+// Other:        USB-OTG only, host lazy on the first page visit (2026-10-11):
+//               • Boot: setup() skips usbHostBegin() for this pack, so the
+//                 OTG host is OFF until a page asks for it.
+//               • Visit /grbl-controller (desktop) or /m (phone default):
+//                 POST /api/grbl/transport mode=usb starts the host; it stays
+//                 on until reboot. Session-only, never persisted.
+//               • UART transport is compiled out; Serial2 does not exist.
+//               • Booting WITH the OTG cable plugged: 10 kΩ GPIO20→GND
+//                 recommended (power-up glitch) and avoid VBUS backpower from
+//                 the machine.
+//               • The S3 devkit's USB-C does NOT source 5 V: the GRBL
+//                 controller must be powered (machine supply / powered OTG
+//                 adapter) or the host sees no device at all.
+//               • USB-serial chips: CH340/CH9102 and CDC-ACM work; FTDI
+//                 FT232 (genuine or counterfeit) is refused — DWC2 cannot
+//                 drive its vendor requests safely. Use a CH340 controller.
 //               Serial monitor via CP2102 UART0 (GPIO43/44) or Telnet.
 //
 // STORAGE (SD + PSRAM fallback):

@@ -8,6 +8,9 @@
 #include "usb_host_manager.h"
 #include "rtc_boot_report.h"
 #include "grbl_sender.h"
+#if ENABLE_GRBL == 1
+#include "grbl_web_api.h"
+#endif
 
 #if ENABLE_USB_HOST == 1
 #include <string.h>
@@ -952,6 +955,12 @@ static void onDeviceConnect(uint8_t devAddr) {
                         (unsigned)dev_vid, (unsigned)dev_pid, devAddr);
         sendVirtualMessage(String("[USB] FTDI USB-UART (") + String(usbChipName(dev_vid, dev_pid)) +
                               String(") not supported on this board — use a CH340 adapter instead"), WARN, false, false);
+#if ENABLE_GRBL == 1
+        // The GcodeSender console must say why the controller is missing;
+        // otherwise the page only shows "OTG on / WAIT" with no reason.
+        grblWebPublishConsoleLine(String("USB: FTDI ") + String(usbChipName(dev_vid, dev_pid)) +
+                                  " refused — use a CH340 USB-serial controller");
+#endif
         addNonCdcAddr(devAddr);
         s_lastError = "ftdi_not_supported";
         (void)usb_host_device_close(s_clientHandle, dev_hdl);
