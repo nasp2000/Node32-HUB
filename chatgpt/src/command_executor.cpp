@@ -627,21 +627,24 @@ static bool handleEmailDay(const String& cmdLine, const String& upperCmd) {
                     time_t _n = time(nullptr); struct tm _ti; localtime_r(&_n, &_ti);
                     dd = _ti.tm_mday; mo = _ti.tm_mon + 1; yy = _ti.tm_year + 1900;
                 }
-                char _sl[40];
-                snprintf(_sl, sizeof(_sl), "/sensor_history/%04d-%02d-%02d", yy, mo, dd);
+                char isoDay[16];
+                snprintf(isoDay, sizeof(isoDay), "%04d-%02d-%02d", yy, mo, dd);
                 extern SensorConfigManager sensorConfigManager;
                 sensorConfigManager.getHistory().periodicFlushToSD(sensorConfigManager.getConfig());
-                if (!storageListFiles(String(_sl)).empty()) {
+                // Day data standard (UID368): /<sys>/<sys>_SENSORS_<date>.csv
+                String sensorSys = configManager.getSdcardName();
+                if (sensorSys.isEmpty()) sensorSys = configManager.getSystemName();
+                if (sensorSys.isEmpty()) sensorSys = "SD_LOG";
+                String sensorCsvPath = String("/") + sensorSys + "/" + sensorSys + "_SENSORS_" + String(isoDay) + ".csv";
+                String csvData = sensorConfigManager.getHistory().exportDayCSV(String(isoDay), sensorConfigManager.getConfig());
+                if (csvData.length() > 0) {
                     // Same summary the old SENSORDAY carried (min/avg/max + ASCII
                     // bars), built from the day CSV; fall back to the plain body.
                     String sensorBody = body;
-                    String csvData = sensorConfigManager.getHistory().exportDayCSV(String(_sl), sensorConfigManager.getConfig());
-                    if (csvData.length() > 0) {
-                        std::string b = sensorDayBuildFromCsv(std::string(csvData.c_str()), std::string(_sl));
-                        if (!b.empty()) sensorBody = String(b.c_str());
-                    }
+                    std::string b = sensorDayBuildFromCsv(std::string(csvData.c_str()), std::string(isoDay));
+                    if (!b.empty()) sensorBody = String(b.c_str());
                     extern void emailDayQueueSource(const String&, const String&, const String&);
-                    emailDayQueueSource(String(_sl), subject, sensorBody);
+                    emailDayQueueSource(sensorCsvPath, subject, sensorBody);
                 }
 #endif
                 sendVirtualMessage(String(F("EMAILDAY: iniciado em background")), COMMAND_RESPONSE);

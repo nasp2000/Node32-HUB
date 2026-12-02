@@ -2,7 +2,8 @@
 #define SENSOR_CONFIG_H
 
 #include "../feature_flags.h"
-#include "../storage_paths.h" // one LittleFS data root (T52 standard)
+#include "../storage_paths.h"
+#include "../config_manager_runtime.h" // configManager (sys name in the day path) // one LittleFS data root (T52 standard)
 #include "../sensor_rtc_tail.h"
 
 // Compile this module when AHT20/BMP280 is active, or when MQ-135 needs the
@@ -599,6 +600,20 @@ struct SensorHistory {
         if (fs == &LittleFS) return storageOnLittleFs(rel);
         return rel;
     }
+
+    // Day data standard (UID368): <sys>/<sys>_SENSORS_<YYYY-MM-DD>.<ext>, the
+    // same relative path on SD and LittleFS (/data prefix, storage_paths.h).
+    static String sensorSysName() {
+        extern ConfigManager configManager;
+        String s = configManager.getSdcardName();
+        if (s.isEmpty()) s = configManager.getSystemName();
+        if (s.isEmpty()) s = "SD_LOG";
+        return s;
+    }
+    static String sensorDayPath(const String &dateId, const char* ext) {
+        const String sys = sensorSysName();
+        return String("/") + sys + "/" + sys + "_SENSORS_" + dateId + "." + ext;
+    }
     bool periodicFlushToSD(const SensorConfig &cfg) {
 #if ENABLE_SDCARD==1
         if (!buffer || count == 0) return false;
@@ -621,15 +636,14 @@ struct SensorHistory {
         struct tm ti;
         localtime_r(&now, &ti);
 
-        // Daily file: /sensor_history/YYYY-MM-DD/YYYY-MM-DD.csv (one subfolder per day)
-        char dirPath[] = "/sensor_history";
-        char subDirPath[36];
-        snprintf(subDirPath, sizeof(subDirPath), "/sensor_history/%04d-%02d-%02d",
+        // Daily file: /<sys>/<sys>_SENSORS_YYYY-MM-DD.csv (standard, UID368).
+        String sysName = sensorSysName();
+        String dirPath = String("/") + sysName;
+        char isoDay[16];
+        snprintf(isoDay, sizeof(isoDay), "%04d-%02d-%02d",
                  ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday);
-        char filename[64];
-        snprintf(filename, sizeof(filename), "/sensor_history/%04d-%02d-%02d/%04d-%02d-%02d.csv",
-                 ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
-                 ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday);
+        String subDirPath = dirPath;                    // flat: no per-day subfolder
+        String filename = sensorDayPath(String(isoDay), "csv");
         String chartFilename = chartHistorySensorPathForTm(ti);
         uint32_t dayStartTs = (uint32_t)now - (uint32_t)(ti.tm_hour * 3600UL) - (uint32_t)(ti.tm_min * 60UL) - (uint32_t)ti.tm_sec;
 
@@ -831,7 +845,7 @@ struct SensorHistory {
     // longer produces duplicates (day gate + resume-from-last-row).
     // ==========================================================================
     static String dailyCsvPath(const String &dateId) {
-        return String(F("/sensor_history/")) + dateId + "/" + dateId + ".csv";
+        return sensorDayPath(dateId, "csv");
     }
 
     // "2026-11-10 19:15:52" -> epoch (0 when unparseable).
@@ -1359,8 +1373,11 @@ struct SensorHistory {
             }
             if (nSeen < 24) seen[nSeen++] = d;
         };
-        if (littlefsBegin() && littlefsMounted() && LittleFS.exists("/sensor_history")) {
-            File root = LittleFS.open("/sensor_history");
+        // Standard flat day files: <sys>/<sys>_SENSORS_<YYYY-MM-DD>.csv
+        const String sysDirPath = String("/") + sensorSysName();
+        const String dayPrefix = sensorSysName() + String("_SENSORS_");
+        if (littlefsBegin() && littlefsMounted() && LittleFS.exists(storageOnLittleFs(sysDirPath).c_str())) {
+            File root = LittleFS.open(storageOnLittleFs(sysDirPath).c_str());
             if (root && root.isDirectory()) {
                 File file = root.openNextFile();
                 while (file) {
@@ -1369,9 +1386,9 @@ struct SensorHistory {
                     int slashPos = name.lastIndexOf('/');
                     String base = name.substring(slashPos + 1);
                     file.close();
-                    if (isDir && base.length() == 10 &&
-                        isDigit(base[0]) && base[4] == '-' && base[7] == '-') {
-                        note(base);
+                    if (!isDir && base.startsWith(dayPrefix) && base.endsWith(".csv") &&
+                        base.length() == dayPrefix.length() + 14) {
+                        note(base.substring(dayPrefix.length(), dayPrefix.length() + 10));
                     }
                     file = root.openNextFile();
                     yield();
@@ -1423,9 +1440,11 @@ struct SensorHistory {
                 return result;
             }
         }
-        if (!SD_MMC.exists("/sensor_history")) return buildBufferDateList();
+        const String sdSysDir = String("/") + sensorSysName();
+        const String sdDayPrefix = sensorSysName() + String("_SENSORS_");
+        if (!SD_MMC.exists(sdSysDir.c_str())) return buildBufferDateList();
 
-        File root = SD_MMC.open("/sensor_history");
+        File root = SD_MMC.open(sdSysDir.c_str());
         if (!root || !root.isDirectory()) return buildBufferDateList();
 
         String result = "[";
@@ -1434,13 +1453,13 @@ struct SensorHistory {
         File file = root.openNextFile();
         while (file) {
             String name = file.name();
-            // Match per-day subdirectory names: YYYY-MM-DD (10 chars)
+            // Standard flat day files: <sys>_SENSORS_YYYY-MM-DD.csv
             int slashPos = name.lastIndexOf('/');
             String base = name.substring(slashPos + 1);
-            if (file.isDirectory() && base.length() == 10 &&
-                isDigit(base[0]) && base[4] == '-' && base[7] == '-') {
+            if (!file.isDirectory() && base.startsWith(sdDayPrefix) && base.endsWith(".csv") &&
+                base.length() == sdDayPrefix.length() + 14) {
                 if (!first) result += ",";
-                result += "\"" + base + "\"";
+                result += "\"" + base.substring(sdDayPrefix.length(), sdDayPrefix.length() + 10) + "\"";
                 first = false;
             }
             file.close();
@@ -1467,8 +1486,8 @@ struct SensorHistory {
     String loadDailyFile(const String &dateId, const SensorConfig *cfgPtr = nullptr) const {
         const String empty = "{\"count\":0,\"labels\":[],\"timestamps\":[]}";
 #if ENABLE_SDCARD==1
-        // Files are stored in per-day subfolders: /sensor_history/YYYY-MM-DD/YYYY-MM-DD.csv
-        String filename = "/sensor_history/" + dateId + "/" + dateId + ".csv";
+        // Standard path: /<sys>/<sys>_SENSORS_<date>.csv (UID368).
+        String filename = sensorDayPath(dateId, "csv");
         File file;
         if (sdcardShouldUseSD()) file = SD_MMC.open(filename.c_str(), FILE_READ);
         if (!file && littlefsBegin() && littlefsMounted()) {

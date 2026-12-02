@@ -84,8 +84,18 @@ static bool chartHistoryReadDefs(File &file, const ChartFileHeader &header,
     return file.read((uint8_t*)defs, defsBytes) == defsBytes;
 }
 
+// Day data standard (UID368): <sys>/<sys>_SENSORS_<date>.chart on both tiers.
+static String chartHistorySysName() {
+    extern ConfigManager configManager;
+    String s = configManager.getSdcardName();
+    if (s.isEmpty()) s = configManager.getSystemName();
+    if (s.isEmpty()) s = "SD_LOG";
+    return s;
+}
+
 String chartHistorySensorPathForDate(const String &dateId) {
-    return "/sensor_history/" + dateId + "/" + dateId + ".chart";
+    const String sys = chartHistorySysName();
+    return "/" + sys + "/" + sys + "_SENSORS_" + dateId + ".chart";
 }
 
 String chartHistorySanitizeSystemName(const String &systemName) {
@@ -98,10 +108,9 @@ String chartHistorySanitizeSystemName(const String &systemName) {
 
 String chartHistoryRs232PathForDate(const String &systemName, const String &dateId) {
     String safeName = chartHistorySanitizeSystemName(systemName);
-    // Chart lives in the parent folder (source-agnostic): /{safeName}/{safeName}_{dateId}.chart
-    // All sources (RS232, LPT, MODBUS_RTU, ...) share the same chart per day.
-    // chartHistoryEnsureParentDirs() will auto-create "/{safeName}/" on first write.
-    return "/" + safeName + "/" + safeName + "_" + dateId + ".chart";
+    // Standard: system first, then the module (UID368):
+    // /{sys}/{sys}_RS232_{dateId}.chart. MODBUS/PROXIMITY already carry theirs.
+    return "/" + safeName + "/" + safeName + "_RS232_" + dateId + ".chart";
 }
 
 String chartHistorySensorPathForTm(const struct tm &ti) {

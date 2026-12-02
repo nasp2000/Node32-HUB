@@ -61,18 +61,6 @@ TEST_CASE("an already rooted /data request passes through") {
     CHECK(src[0].bulk == true);
 }
 
-TEST_CASE("sensor history also resolves the day OEE aggregate in the sys root") {
-    int n = emailDayResolveSources(String("/sensor_history/2026-12-01"), String(""),
-                                   String("HomeE32"), src, EMAIL_DAY_MAX_SOURCES);
-    CHECK(n == 2);
-    CHECK(src[0].dir == String("/data/sensor_history/2026-12-01"));
-    CHECK(src[0].filter == String(""));
-    CHECK(src[0].bulk == false);
-    CHECK(src[1].dir == String("/data/HomeE32"));
-    CHECK(src[1].filter == String("01-12-2026"));
-    CHECK(src[1].bulk == false);
-}
-
 TEST_CASE("an undated SD-layout folder never dumps every day of the root") {
     int n = emailDayResolveSources(String("/HomeE32"), String(""), String("HomeE32"),
                                    src, EMAIL_DAY_MAX_SOURCES);

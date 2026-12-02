@@ -132,7 +132,6 @@ static inline void storageMigrateLegacyTreeOnce(const String& sysName) {
 
     // Same-path roots used before the standard.
     storageMigrateMoveDir("/logs", String(STORAGE_DATA_ROOT) + "/logs");
-    storageMigrateMoveDir("/sensor_history", String(STORAGE_DATA_ROOT) + "/sensor_history");
     storageMigrateMoveDir("/DEBUG", String(STORAGE_DATA_ROOT) + "/DEBUG");
     // The old SD-layout mirror root of the configured system (TDK/IPG/.chart).
     if (sys.length()) storageMigrateMoveDir("/" + sys, String(STORAGE_DATA_ROOT) + "/" + sys);

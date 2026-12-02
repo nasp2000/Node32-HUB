@@ -172,9 +172,10 @@ yet — review checklist):
    every module writer use it, and `rs232_capture_policy.h` keeps the passive
    capture silent while the module owns the port (`rs232ModuleFileTag()` names
    the module in the capture). LittleFS keeps the same tree under `/data`
-   (`storage_paths.h`). Exceptions: I2C sensor history keeps its
-   `/sensor_history/<date>/<date>.csv` folder (one CSV per day, API contract)
-   and the `.chart` binaries are not CSV.
+   (`storage_paths.h`). I2C sensors follow the same rule —
+   `/<sys>/<sys>_SENSORS_<YYYY-MM-DD>.csv` (+ `.chart`) — and every chart is
+   `/<sys>/<sys>_<MODULE>_<date>.chart` (RS232/MODBUS/PROXIMITY/SENSORS). The
+   only non-CSV artefacts are the binaries themselves.
 
 6. **Email reads both** — day-email senders resolve SD files and LittleFS
    mirrors transparently; the mapping from a day folder to the LittleFS root

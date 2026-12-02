@@ -190,7 +190,16 @@ static String storageReadFile(const String &folderPath, const String &filename) 
 static inline String rs232CaptureSourceName(const String& source) {
     if (!source.equalsIgnoreCase("RS232")) return source;
 #if ENABLE_RS232==1
-    const char* tag = rs232ModuleFileTag(rs232ModulesActive());
+    const Rs232ModuleId id = rs232ModulesActive();
+    if (id == RS232_MOD_NONE) return source;
+#if ENABLE_TDK_LAMBDA==1
+    // A module with its own writer keeps its file to itself: with its CSV off the
+    // capture goes to the plain RS232 file, never into TDK_<date>.csv (no mixed
+    // formats in one day file).
+    if (id == RS232_MOD_TDK && configManager.getTdkLambdaEnabled() &&
+        configManager.getTdkLambdaCsv()) return source;
+#endif
+    const char* tag = rs232ModuleFileTag(id);
     return (tag && tag[0]) ? String(tag) : source;
 #else
     return source;

@@ -84,20 +84,6 @@ static inline int emailDayResolveSources(const String& folderPath, const String&
         add(fp, filter, true);
         return n;
     }
-    // Sensor history + the day's OEE aggregate, which lives in the sys root.
-    if (emailDayPathStartsWith(fp, EMAIL_DAY_SENSOR_ROOT)) {
-        add(storageOnLittleFs(fp), "", false);
-        String tail = fp.substring(String(EMAIL_DAY_SENSOR_ROOT).length());
-        if (tail.length() > 0 && tail.charAt(0) == '/') tail = tail.substring(1);
-        int sl = tail.indexOf('/');
-        String dayIso = (sl >= 0) ? tail.substring(0, sl) : tail;
-        if (dayIso.length() >= 10) {
-            String sys = sysBase;
-            if (sys.length() == 0) sys = "SD_LOG";
-            add(String(EMAIL_DAY_DATA_ROOT) + "/" + sys, emailDayIsoToBr(dayIso), false);
-        }
-        return n;
-    }
     // Volatile storage layout: "/YYYY-MM-DD" (PSRAM VFS today folder). The same
     // day's files live in the LittleFS data root: the sys folder + the log.
     if (fp.length() == 11 && fp.charAt(0) == '/' && fp.charAt(5) == '-' && fp.charAt(8) == '-') {
