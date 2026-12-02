@@ -2,6 +2,7 @@
 // Implementation-include: include ONLY from ethernet.cpp inside #if ENABLE_ETHERNET==1
 // Do NOT add include guards - this file must be included exactly once.
 #include "languages/lang_active.h"
+#include "ota_progress.h" // OTA upload stall visibility
 #include <ctype.h>
 
 #include "psram_helpers.h"
@@ -1097,7 +1098,7 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
     if (begun) {
         otaUploadActive = true;
         otaLastChunkMs = millis();
-        sendVirtualMessage(buildMessage("📥 OTA(Eth): Update.begin OK (%u bytes)", (unsigned)fwSize), INFO, false, true);
+        sendVirtualMessage(String(F("📥 OTA(Eth): Update.begin OK (")) + String((unsigned)fwSize) + String(F(" bytes)")), INFO, false, true);
     }
     if (!begun) {
         String json = (String(F("{\"success\":false,\"message\":\"")) + L(activeLang->apiErrOtaBegin)) + String(Update.getError()) + String(F("\"}"));
@@ -1192,7 +1193,7 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
 
     otaUploadActive = false;
     if (!Update.end(true)) {
-        sendVirtualMessage(buildMessage("❌ OTA(Eth): Update.end falhou (err %d)", (int)Update.getError()), ERROR, false, true);
+        sendVirtualMessage(String(F("❌ OTA(Eth): Update.end falhou (err ")) + String((int)Update.getError()) + String(F(")")), ERROR, false, true);
         String json = String(F("{\"success\":false,\"message\":\"Update.end falhou | Update.error=")) + String(Update.getError()) + String(F("\"}"));
         ethernetBootstrapSendResponse(client, "400 Bad Request", "application/json", json);
         return;
