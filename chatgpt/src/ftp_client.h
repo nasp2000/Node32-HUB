@@ -33,23 +33,28 @@
 // legacy bare path (e.g. "/logs") resolved at runtime by ftpResolveLocalFs.
 enum FtpLocalFs { FTP_FS_SD = 0, FTP_FS_PSRAM, FTP_FS_LFS, FTP_FS_AUTO };
 
-// TDK daily CSV ("TDK_DD-MM-YYYY.csv", with or without a folder in front).
-// The FTP client flushes the PSU buffer before streaming such a file, so the
-// upload carries every row and the journal records the size really sent.
+// The PSU daily CSV carries the system first, then the module:
+// "<sys>_TDK_DD-MM-YYYY.csv" (or the capture "<sys>_RS232_..."). The legacy
+// names "TDK_..." / "RS232_..." are still accepted (days written before the
+// rename). The FTP client flushes the PSU buffer before streaming such a file,
+// so the upload carries every row and the journal records the size really sent.
 inline bool ftpIsTdkCsvName(const char* relPath) {
     if (!relPath) return false;
     const char* base = relPath;
     for (const char* q = relPath; *q; q++) if (*q == '/' || *q == '\\') base = q + 1;
     const size_t n = strlen(base);
     if (n < 9) return false;                       // shortest: "TDK_x.csv"
-    if (!(base[0] == 'T' || base[0] == 't') ||
-        !(base[1] == 'D' || base[1] == 'd') ||
-        !(base[2] == 'K' || base[2] == 'k') || base[3] != '_') return false;
     const char* ext = base + n - 4;                // ".csv"
-    return ext[0] == '.' &&
-           (ext[1] == 'c' || ext[1] == 'C') &&
-           (ext[2] == 's' || ext[2] == 'S') &&
-           (ext[3] == 'v' || ext[3] == 'V');
+    if (!(ext[0] == '.' && (ext[1] == 'c' || ext[1] == 'C') &&
+          (ext[2] == 's' || ext[2] == 'S') && (ext[3] == 'v' || ext[3] == 'V'))) return false;
+    // Anywhere in the stem: "_TDK_" (system-prefixed) or "_RS232_" (capture).
+    for (const char* q = base; q + 5 < ext; q++) {
+        if (strncmp(q, "_TDK_", 5) == 0 || strncmp(q, "_tdk_", 5) == 0) return true;
+        if (strncmp(q, "_RS232_", 7) == 0 || strncmp(q, "_rs232_", 7) == 0) return true;
+    }
+    // Legacy (no system prefix).
+    return strncmp(base, "TDK_", 4) == 0 || strncmp(base, "tdk_", 4) == 0 ||
+           strncmp(base, "RS232_", 6) == 0 || strncmp(base, "rs232_", 6) == 0;
 }
 
 // Split a local_dir ref into filesystem + path part.

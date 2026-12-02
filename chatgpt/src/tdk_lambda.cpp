@@ -338,10 +338,14 @@ const char* csvDateSuffix() {
 }
 
 String csvPathNow() {
+    // ONE .csv per module per day (UID368): the file carries the module name
+    // (TDK_<date>.csv, AMADA_<date>.csv, IPG_<date>.csv). The module writes its
+    // standard table rows; the passive capture stays silent while it does
+    // (rs232_capture_policy.h), so a day never holds two files for one source.
     String sys = configManager.getSdcardName();
     if (sys.isEmpty()) sys = configManager.getSystemName();
     if (sys.isEmpty()) sys = "SD_LOG";
-    return sd_layout::dayFile(sys, "TDK", String(csvDateSuffix()), "csv");
+    return sd_layout::dayDataFile(sys, "TDK", String(csvDateSuffix()), "csv");
 }
 
 unsigned long csvWindowMs() {

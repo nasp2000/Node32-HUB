@@ -184,6 +184,19 @@ static String storageReadFile(const String &folderPath, const String &filename) 
 // writes its own standard day CSV (TDK today), the passive capture writes no
 // day file — the module file is the only one. Modules without a CSV (Amada/
 // IPG/plain) keep the capture, which is their only file. LPT is never affected.
+// One .csv per module: the capture writes <MODULE>_<date>.csv (TDK_/AMADA_/IPG_/
+// RAMBOX_ when the registry has an owner, RS232_ otherwise), so swapping modules
+// never mixes two sources in one file. Pure tag lookup in rs232_modules.h.
+static inline String rs232CaptureSourceName(const String& source) {
+    if (!source.equalsIgnoreCase("RS232")) return source;
+#if ENABLE_RS232==1
+    const char* tag = rs232ModuleFileTag(rs232ModulesActive());
+    return (tag && tag[0]) ? String(tag) : source;
+#else
+    return source;
+#endif
+}
+
 static inline bool rs232CaptureDayFileAllowed(const String& source) {
     if (!source.equalsIgnoreCase("RS232")) return true;
 #if ENABLE_TDK_LAMBDA==1
@@ -349,7 +362,7 @@ static void logDataToSdcard(const String &source, const String &data, unsigned l
     
     if (currentStorageMode == STORAGE_MODE_SD) {
         // PRIMARY: Write to SD card
-        ok = rs232CaptureDayFileAllowed(source) ? sdcardWriteData(source, dataToLog) : true;
+        ok = rs232CaptureDayFileAllowed(source) ? sdcardWriteData(rs232CaptureSourceName(source), dataToLog) : true;
         if (!ok) {
             // SD write failed - log and try PSRAM fallback
             char errBuf[120];
@@ -568,7 +581,7 @@ static size_t logDataToSdcardTimestamped(const String &source, std::vector<Times
         }
         
         // Write this chunk to SD. On failure, stop so caller can retry without reordering.
-        bool ok = rs232CaptureDayFileAllowed(source) ? sdcardWriteData(source, dataToLog) : true;
+        bool ok = rs232CaptureDayFileAllowed(source) ? sdcardWriteData(rs232CaptureSourceName(source), dataToLog) : true;
         if (!ok) {
             return chunkIndex;
         }

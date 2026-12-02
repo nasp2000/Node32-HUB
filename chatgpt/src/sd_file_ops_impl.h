@@ -134,12 +134,13 @@ String sdcardGetFolderByDate(int day, int month, int year) {
 // write after NTP sync, so no fake/1970 dated name remains on the card.
 // One file per source: /<sys>/<SOURCE>_PENDING.<ext> -> /<sys>/<SOURCE>_<date>.<ext>
 // Caller must hold the SD mutex.
-static void sdcardMigratePendingFile(const String &parentFolder, const String &sourceUpper,
+static void sdcardMigratePendingFile(const String &parentFolder, const String &systemName,
+                                     const String &sourceUpper,
                                      const char* dateSufixBuf, const String &format) {
     if (!_sdMounted) return;
-    String pendingPath = parentFolder + "/" + sourceUpper + "_PENDING." + format;
+    String pendingPath = parentFolder + "/" + systemName + "_" + sourceUpper + "_PENDING." + format;
     if (!SD_MMC.exists(pendingPath.c_str())) return;
-    String targetPath = parentFolder + "/" + sourceUpper + "_" + String(dateSufixBuf) + "." + format;
+    String targetPath = parentFolder + "/" + systemName + "_" + sourceUpper + "_" + String(dateSufixBuf) + "." + format;
     if (SD_MMC.exists(targetPath.c_str())) {
         // Day file already exists (rare clock flicker): append the staged bytes
         // so no data is lost, then drop the staging file.
@@ -294,11 +295,6 @@ bool sdcardWriteData(const String &source, const String &data) {
         format = "txt";
     }
 
-    // Pre-NTP staging file -> real day file on the first post-sync write.
-    if (clockReadyFlag) {
-        sdcardMigratePendingFile(parentFolder, sourceUpper, dateSufixBuf, format);
-    }
-    
     // Lookup (or create) the rotation entry for this source.
     SourceRotationEntry* rot = getSourceRotation(sourceUpper.c_str());
     
@@ -316,6 +312,12 @@ bool sdcardWriteData(const String &source, const String &data) {
         systemName = systemName.substring(0, 20);
     }
     
+    // Pre-NTP staging file -> real day file on the first post-sync write
+    // (needs the sanitised system name: the file name starts with it).
+    if (clockReadyFlag) {
+        sdcardMigratePendingFile(parentFolder, systemName, sourceUpper, dateSufixBuf, format);
+    }
+
     // Debug: Log system name used for filename
     static unsigned long lastNameLog = 0;
     if (millis() - lastNameLog > 60000) { // Log once per minute
@@ -326,13 +328,15 @@ bool sdcardWriteData(const String &source, const String &data) {
     // 📝 File name = <SOURCE>_<date>[_NNN].<ext> — same name on SD and /data.
     char fileName[128];
     if (rot && rot->index > 0) {
-        snprintf(fileName, sizeof(fileName), "%s_%s_%03d.%s",
+        snprintf(fileName, sizeof(fileName), "%s_%s_%s_%03d.%s",
+                 systemName.c_str(),
                  sourceUpper.c_str(),
                  dateComp,
                  rot->index,
                  format.c_str());
     } else {
-        snprintf(fileName, sizeof(fileName), "%s_%s.%s",
+        snprintf(fileName, sizeof(fileName), "%s_%s_%s.%s",
+                 systemName.c_str(),
                  sourceUpper.c_str(),
                  dateComp,
                  format.c_str());
@@ -367,7 +371,8 @@ bool sdcardWriteData(const String &source, const String &data) {
             sendVirtualMessage(String(msg), INFO);
             
             // Rebuild filename with new index
-            snprintf(fileName, sizeof(fileName), "%s_%s_%03d.%s",
+            snprintf(fileName, sizeof(fileName), "%s_%s_%s_%03d.%s",
+                     systemName.c_str(),
                      sourceUpper.c_str(),
                      dateComp,
                      rot->index,

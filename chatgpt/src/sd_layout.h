@@ -23,6 +23,14 @@ inline String dayFile(const String& sys, const String& source, const String& dat
     return sysDir(sys) + String("/") + source + String("_") + date + String(".") + ext;
 }
 
+// Standard day DATA file (UID368): system first, then the module, then the day.
+// "/HomeE32/HomeE32_TDK_02-12-2026.csv" — an emailed/FTP'd file keeps the board
+// it came from even when the folder is lost.
+inline String dayDataFile(const String& sys, const String& source, const String& date, const String& ext) {
+    if (sys.length() == 0) return dayFile(sys, source, date, ext);
+    return sysDir(sys) + String("/") + sys + String("_") + source + String("_") + date + String(".") + ext;
+}
+
 // Dated subfolder for rotated sources: "/Equip15/RS232_18-09-2026".
 inline String dayDir(const String& sys, const String& source, const String& date) {
     return sysDir(sys) + String("/") + source + String("_") + date;

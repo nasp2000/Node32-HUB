@@ -1295,7 +1295,7 @@ static bool _proxRestoreFromSdCsvTail() {
     char dateSuf[16];
     snprintf(dateSuf, sizeof(dateSuf), "%02d-%02d-%04d",
              fdate.tm_mday, fdate.tm_mon + 1, fdate.tm_year + 1900);
-    String filePathS = sd_layout::dayFile(sdName, "PROXIMITY", String(dateSuf), "csv");
+    String filePathS = sd_layout::dayDataFile(sdName, "PROXIMITY", String(dateSuf), "csv");
 
     if (!sdMutexLock(pdMS_TO_TICKS(1500))) return false;
     if (!SD_MMC.exists(filePathS.c_str())) { sdMutexUnlock(); return false; }
@@ -1741,13 +1741,15 @@ static void _proxWriteCSVRow(const char* type, int8_t shiftNum,
                 p += n; rem -= n;
             }
         }
-        String fbName = String("PROXIMITY_") + dateSuf + ".csv";
+        // Standard name (system first, then module): the flash sink must match
+        // the SD file, otherwise the two tiers hold different names.
+        String fbName = sdName + String("_PROXIMITY_") + dateSuf + ".csv";
         flashOeeAppend(fbName, hdr, row);
         return;
     }
 
     String rootDir   = String("/") + sdName;
-    String filePathS = sd_layout::dayFile(sdName, "PROXIMITY", String(dateSuf), "csv");
+    String filePathS = sd_layout::dayDataFile(sdName, "PROXIMITY", String(dateSuf), "csv");
 
     if (!SD_MMC.exists(rootDir.c_str()))   SD_MMC.mkdir(rootDir.c_str());
 
@@ -2255,8 +2257,10 @@ static void _proxWriteWeeklyOee(int8_t endedShift, int startHour, int durHours,
     String sdName = configManager.getSdcardName();
     if (sdName.isEmpty()) sdName = "SD_LOG";
     String rootDir = String("/") + sdName;
-    char wkName[24];
-    proximityWeeklyOeeFileName(week, wkName, sizeof(wkName));
+    char wkNameBase[24];
+    proximityWeeklyOeeFileName(week, wkNameBase, sizeof(wkNameBase));
+    // Standard name: system first, then the module artefact (UID368).
+    String wkName = sdName + String("_") + String(wkNameBase);
     String filePathS = rootDir + "/" + wkName;
 
     // Weekly header (shared by both sinks — keep identical). The first 18 columns
@@ -2311,7 +2315,7 @@ static void _proxWriteWeeklyOee(int8_t endedShift, int startHour, int durHours,
     char dateSuf[16];
     snprintf(dateSuf, sizeof(dateSuf), "%02d-%02d-%04d",
              fdate.tm_mday, fdate.tm_mon + 1, fdate.tm_year + 1900);
-    String csvPath = sd_layout::dayFile(sdName, "PROXIMITY", String(dateSuf), "csv");
+    String csvPath = sd_layout::dayDataFile(sdName, "PROXIMITY", String(dateSuf), "csv");
 
     long hourVal[24];
     for (int h = 0; h < 24; h++) hourVal[h] = -1;
@@ -3198,7 +3202,7 @@ static void _proxShiftTick(uint32_t nowMs) {    ProximityShiftConfig sc = proxim
                      tnT8.tm_mday, tnT8.tm_mon + 1, tnT8.tm_year + 1900);
             shiftEndSys = configManager.getSdcardName();
             if (shiftEndSys.isEmpty()) shiftEndSys = "SD_LOG";
-            String csvPathT8 = sd_layout::dayFile(shiftEndSys, "PROXIMITY", String(dateSufT8), "csv");
+            String csvPathT8 = sd_layout::dayDataFile(shiftEndSys, "PROXIMITY", String(dateSufT8), "csv");
             int chartStartHourT8 = 0, durHoursT8 = 0;
             proximityGetShiftWindow(endedShift, chartStartHourT8, durHoursT8, false);
             shiftEndBody = proximityBuildShiftEmailBody(csvPathT8, chartStartHourT8, durHoursT8,
@@ -3256,7 +3260,7 @@ static void _proxShiftTick(uint32_t nowMs) {    ProximityShiftConfig sc = proxim
                 extern ConfigManager configManager;
                 String sdName = configManager.getSdcardName();
                 if (sdName.isEmpty()) sdName = "SD_LOG";
-                String csvPath = sd_layout::dayFile(sdName, "PROXIMITY", String(dateSuf), "csv");
+                String csvPath = sd_layout::dayDataFile(sdName, "PROXIMITY", String(dateSuf), "csv");
 
 #if ENABLE_SDCARD==1
                 bool usingSD = (currentStorageMode == STORAGE_MODE_SD && sdcardIsMounted());

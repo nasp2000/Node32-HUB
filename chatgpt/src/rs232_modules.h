@@ -22,6 +22,17 @@ bool rs232ModulesAnyCompiled();
 bool rs232ModuleCompiled(Rs232ModuleId id);
 // Stable key ("tdk", "structures", "ipg", "rambox"); nullptr for NONE.
 const char* rs232ModuleKey(Rs232ModuleId id);
+// Short uppercase token for the day CSV name: TDK_/AMADA_/IPG_/RAMBOX_<date>.csv.
+// Empty for NONE. Pure (header-only) so the naming is native-testable.
+static inline const char* rs232ModuleFileTag(Rs232ModuleId id) {
+    switch (id) {
+        case RS232_MOD_TDK:        return "TDK";
+        case RS232_MOD_STRUCTURES: return "AMADA";
+        case RS232_MOD_IPG:        return "IPG";
+        case RS232_MOD_RAMBOX:     return "RAMBOX";
+        default:                   return "";
+    }
+}
 // Reverse of rs232ModuleKey(); NONE for an unknown key.
 Rs232ModuleId rs232ModuleFromKey(const String& key);
 const char* rs232ModuleLabel(Rs232ModuleId id);

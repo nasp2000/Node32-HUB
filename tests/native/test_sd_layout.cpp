@@ -159,3 +159,14 @@ TEST_CASE("shiftDataTxtUseSD: SD only when mode is SD and mounted") {
     CHECK(proximityShiftDataTxtUseSD(false, true) == false);  // PSRAM/NONE mode -> LittleFS
     CHECK(proximityShiftDataTxtUseSD(false, false) == false); // no storage -> LittleFS attempt
 }
+
+TEST_CASE("day data file: system first, then the module") {
+    // UID368 rule — the name carries the board, so an emailed/FTP'd file keeps
+    // its origin; the folder is the same system.
+    CHECK(sd_layout::dayDataFile("HomeE32", "TDK", "02-12-2026", "csv") ==
+          String("/HomeE32/HomeE32_TDK_02-12-2026.csv"));
+    CHECK(sd_layout::dayDataFile("Equip15", "RS232", "01-12-2026", "csv") ==
+          String("/Equip15/Equip15_RS232_01-12-2026.csv"));
+    CHECK(sd_layout::dayDataFile("", "RS232", "01-12-2026", "csv") ==
+          String("//RS232_01-12-2026.csv"));  // empty sys: no doubled prefix
+}

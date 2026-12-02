@@ -1032,6 +1032,7 @@ static void taskInitEthernet(void *param){
 #if ENABLE_SDCARD==0
 #include "flash_fallback_store.h" // no-SD LittleFS mirror (stub when disabled)
 #include "rs232_capture_policy.h" // ONE .csv per port when a module owns it
+#include "rs232_modules.h" // module day-file tag (TDK_/AMADA_/IPG_/RAMBOX_)
 static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, size_t dataLen, unsigned long) {
     // ONE .csv per port (rs232_capture_policy.h): TDK owns the RS232 UART and
     // writes TDK_<date>.csv, so the passive capture (PSRAM + LittleFS mirror)
@@ -1040,10 +1041,20 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
     if (isRS232 && !rs232CaptureKeepsDayFile(configManager.getTdkLambdaEnabled(),
                                              configManager.getTdkLambdaCsv())) return;
 #endif
+    // One .csv per module (rs232_modules.h): TDK_/AMADA_/IPG_/RAMBOX_<date>.csv
+    // when the registry has an owner, RS232_ otherwise. The same name on the
+    // PSRAM tier and on the LittleFS mirror.
+    const char* captureSource = isRS232 ? "RS232" : "LPT";
+#if ENABLE_RS232==1
+    if (isRS232) {
+        const char* tag = rs232ModuleFileTag(rs232ModulesActive());
+        if (tag && tag[0]) captureSource = tag;
+    }
+#endif
     if (psramVFSIsEnabled() && data && dataLen > 0) {
-        psramVFSWrite(String(isRS232 ? "RS232" : "LPT"), data, dataLen);
+        psramVFSWrite(String(captureSource), data, dataLen);
         // Best-effort LittleFS unload (small text only; .bin stays in PSRAM).
-        flashFbWrite(isRS232 ? "RS232" : "LPT", data, dataLen);
+        flashFbWrite(captureSource, data, dataLen);
     }
 }
 static char* sdcardLineAccumulator_RS232 = nullptr;

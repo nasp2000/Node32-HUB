@@ -159,6 +159,23 @@ yet — review checklist):
    `flash_fallback_cleanup.h` (descending one level: `/data/<sys>`, `/data/logs`,
    `/data/sensor_history`, `/data/DEBUG`); undated files are never deleted; the
    1 MB `/config` reserve is always enforced before writing.
+2b. **One CSV per source, named SYSTEM first then MODULE** — a day data file
+   carries the board it came from, then the module, then the day:
+   `/<sys>/<sys>_TDK_<DD-MM-YYYY>.csv` (PSU), `/<sys>/<sys>_AMADA_<DD-MM-YYYY>.csv`
+   (structures), `/<sys>/<sys>_IPG_<DD-MM-YYYY>.csv` (laser),
+   `/<sys>/<sys>_LPT_<DD-MM-YYYY>.csv` (DB25),
+   `/<sys>/<sys>_PROXIMITY_<DD-MM-YYYY>.csv` (OEE counters) and
+   `/<sys>/<sys>_wk<NN>-oee.csv` (OEE weekly); a plain RS232 port with no module
+   keeps `/<sys>/<sys>_RS232_<DD-MM-YYYY>.csv`. The name travels with the file
+   (email, FTP), so its origin is never lost when the folder is.
+   `sd_layout::dayDataFile()` builds it; the capture (`sd_file_ops_impl.h`) and
+   every module writer use it, and `rs232_capture_policy.h` keeps the passive
+   capture silent while the module owns the port (`rs232ModuleFileTag()` names
+   the module in the capture). LittleFS keeps the same tree under `/data`
+   (`storage_paths.h`). Exceptions: I2C sensor history keeps its
+   `/sensor_history/<date>/<date>.csv` folder (one CSV per day, API contract)
+   and the `.chart` binaries are not CSV.
+
 6. **Email reads both** — day-email senders resolve SD files and LittleFS
    mirrors transparently; the mapping from a day folder to the LittleFS root
    (`/data/<sys>`, `/data/logs`, `/data/sensor_history`) lives in ONE resolver
