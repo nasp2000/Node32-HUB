@@ -35,8 +35,14 @@ function payload(over) {
     cardsSeconds: 10, scroll: true,
     night: { on: true, start: 20, end: 8, brightness: 30 },
     theme: 4, clock: 3,
+    sources: { l1: 'auto', l2: 'auto', l3: 'auto' }, clock24h: true,
+    fields: { clock: '21:04', date: '02/12/2026', ip: 'IP: 192.168.1.29',
+              ssid: 'SSID: nasp2000', signal: 'Signal: |||', uptime: 'Uptime: 3d 04:12',
+              heap: 'Heap: 210KB', storage: 'SD: 12GB free', card: 'TDK 600V 1.30A CV' },
     caps: { rotation: true, lines: true, content: true, night: true, theme: false, scroll: true },
-    preview: { valid: true, cards: 3, l1: 'IP: 192.168.1.29', l2: 'Uptime: 3d 04:12', l3: 'TDK 600V 1.30A CV' }
+    preview: { valid: true, cards: 3, l1: 'IP: 192.168.1.29', l2: 'Uptime: 3d 04:12',
+               l3: 'TDK 600V 1.30A CV', a1: 'IP: 192.168.1.29', a2: 'Uptime: 3d 04:12',
+               a3: 'TDK 600V 1.30A CV' }
   }, over || {});
 }
 
@@ -78,7 +84,8 @@ test('the fragment is a tab body with the controls the script needs', function (
    'disp_meta', 'disp_rot_row', 'disp_lines_row', 'disp_content_row',
    'disp_cards_seconds', 'disp_scroll', 'disp_night_on', 'disp_night_start',
    'disp_night_end', 'disp_night_brightness', 'disp_night_row',
-   'disp_theme', 'disp_clock', 'disp_theme_row', 'disp_clock_row', 'disp_scroll_row']
+   'disp_theme', 'disp_clock', 'disp_theme_row', 'disp_clock_row', 'disp_scroll_row',
+   'disp_src1', 'disp_src2', 'disp_src3', 'disp_clock24']
     .forEach(function (id) { ok(BODY.indexOf("id='" + id + "'") >= 0, id + ' missing'); });
   ok(BODY.indexOf("data-i18n='settTabDisplay'") < 0, 'tab button belongs to the page, not the panel');
   // The rows are flex boxes: [hidden] alone loses to `display:flex`, so the
@@ -109,6 +116,8 @@ test('the OLED payload fills the controls and draws the preview', async function
   is(d.getElementById('disp_l2').style.visibility, 'hidden', 'line 2 off hides its row');
   is(d.getElementById('disp_cards_seconds').value, '10', 'cadence loaded');
   is(d.getElementById('disp_scroll').checked, true, 'scroll loaded');
+  is(d.getElementById('disp_src1').value, 'auto', 'line source loaded');
+  is(d.getElementById('disp_clock24').checked, true, '24h clock loaded');
   is(d.getElementById('disp_scroll_row').hidden, false, 'scroll offered on OLED');
   is(d.getElementById('disp_night_row').hidden, false, 'night block offered on OLED');
   is(d.getElementById('disp_night_on').checked, true, 'night on');
@@ -164,10 +173,33 @@ test('Save posts every option and reloads the preview', async function () {
   is(JSON.stringify(seen.posts[0]),
      JSON.stringify({ brightness: 80, rotation: 2, l1: true, l2: false, l3: true, content: 'primary',
                       cardsSeconds: 10, scroll: true,
+                      sources: { l1: 'auto', l2: 'auto', l3: 'auto' }, clock24h: true,
                       night: { on: true, start: 20, end: 8, brightness: 30 },
                       theme: 4, clock: 3 }));
   ok(seen.gets >= 2, 'preview reloaded after save');
   is(d.getElementById('disp_msg').textContent, 'Saved');
+});
+
+test('picking a line source previews that field, auto returns to the template line', async function () {
+  const { w } = await boot(payload());
+  const d = w.document;
+  is(d.getElementById('disp_l1').textContent, 'IP: 192.168.1.29', 'auto shows the template line');
+  d.getElementById('disp_src1').value = 'clock';
+  d.getElementById('disp_src1').dispatchEvent(new w.Event('change'));
+  is(d.getElementById('disp_l1').textContent, '21:04', 'clock source uses the field');
+  d.getElementById('disp_src2').value = 'date';
+  d.getElementById('disp_src2').dispatchEvent(new w.Event('change'));
+  is(d.getElementById('disp_l2').textContent, '02/12/2026', 'date source uses the field');
+  d.getElementById('disp_src1').value = 'auto';
+  d.getElementById('disp_src1').dispatchEvent(new w.Event('change'));
+  is(d.getElementById('disp_l1').textContent, 'IP: 192.168.1.29', 'auto restores the template line');
+});
+
+test('the cards source only exists when the view prints line 3', async function () {
+  const { w } = await boot(payload({ caps: { rotation: true, lines: true, content: false, night: true, theme: false, scroll: true } }));
+  const opt = w.document.querySelector("#disp_src1 option[value='cards']");
+  ok(opt, 'cards option present in the markup');
+  is(opt.hidden, true, 'cards option hidden without a card line');
 });
 
 test('the preview polls every 5 s only while the tab is visible', async function () {

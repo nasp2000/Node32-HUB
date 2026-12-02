@@ -1043,9 +1043,15 @@ PRINTER_SEED = r"""
       cardsSeconds: 5, scroll: true,
       night: { on: false, start: 20, end: 8, brightness: 30 },
       theme: 1, clock: 0,
+      sources: { l1: 'auto', l2: 'auto', l3: 'auto' }, clock24h: true,
       caps: { rotation: true, lines: true, content: true, night: true, theme: false, scroll: true },
+      fields: { clock: '21:04', date: '02/12/2026', ip: 'IP: 192.168.1.29',
+                ssid: 'SSID: nasp2000', signal: 'Signal: |||', uptime: 'Uptime: 3d 04:12',
+                heap: 'Heap: 210KB', storage: 'SD: 12GB free', card: 'TDK 600V 1.30A CV' },
       preview: { valid: true, cards: 4, l1: 'IP: 192.168.1.29',
-                 l2: 'Uptime: 3d 04:12 | Heap: 210KB', l3: 'TDK 600V 1.30A CV' }
+                 l2: 'Uptime: 3d 04:12 | Heap: 210KB', l3: 'TDK 600V 1.30A CV',
+                 a1: 'IP: 192.168.1.29', a2: 'Uptime: 3d 04:12 | Heap: 210KB',
+                 a3: 'TDK 600V 1.30A CV' }
     },
     '/api/config': { success: true }
   };

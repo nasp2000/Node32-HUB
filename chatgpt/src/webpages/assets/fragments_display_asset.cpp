@@ -43,6 +43,55 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                 <label class='disp-check'><input type='checkbox' id='disp_line2' checked><span data-i18n='dispLine2'>Uptime / heap / storage</span></label>
                 <label class='disp-check'><input type='checkbox' id='disp_line3' checked><span data-i18n='dispLine3'>Status cards</span></label>
               </fieldset>
+              <fieldset id='disp_src_row'>
+                <legend data-i18n='dispSources'>Line content</legend>
+                <div class='disp-row'>
+                  <label for='disp_src1' data-i18n='dispSrcLine1'>Line 1</label>
+                  <select id='disp_src1'>
+                    <option value='auto' data-i18n='dispSrcAuto'>Auto</option>
+                    <option value='clock' data-i18n='dispSrcClock'>Clock</option>
+                    <option value='date' data-i18n='dispSrcDate'>Date</option>
+                    <option value='ip' data-i18n='dispSrcIp'>IP</option>
+                    <option value='ssid' data-i18n='dispSrcSsid'>SSID</option>
+                    <option value='signal' data-i18n='dispSrcSignal'>Signal</option>
+                    <option value='uptime' data-i18n='dispSrcUptime'>Uptime</option>
+                    <option value='heap' data-i18n='dispSrcHeap'>Heap</option>
+                    <option value='storage' data-i18n='dispSrcStorage'>Storage</option>
+                    <option value='cards' data-i18n='dispSrcCards'>Status cards</option>
+                  </select>
+                </div>
+                <div class='disp-row'>
+                  <label for='disp_src2' data-i18n='dispSrcLine2'>Line 2</label>
+                  <select id='disp_src2'>
+                    <option value='auto' data-i18n='dispSrcAuto'>Auto</option>
+                    <option value='clock' data-i18n='dispSrcClock'>Clock</option>
+                    <option value='date' data-i18n='dispSrcDate'>Date</option>
+                    <option value='ip' data-i18n='dispSrcIp'>IP</option>
+                    <option value='ssid' data-i18n='dispSrcSsid'>SSID</option>
+                    <option value='signal' data-i18n='dispSrcSignal'>Signal</option>
+                    <option value='uptime' data-i18n='dispSrcUptime'>Uptime</option>
+                    <option value='heap' data-i18n='dispSrcHeap'>Heap</option>
+                    <option value='storage' data-i18n='dispSrcStorage'>Storage</option>
+                    <option value='cards' data-i18n='dispSrcCards'>Status cards</option>
+                  </select>
+                </div>
+                <div class='disp-row'>
+                  <label for='disp_src3' data-i18n='dispSrcLine3'>Line 3</label>
+                  <select id='disp_src3'>
+                    <option value='auto' data-i18n='dispSrcAuto'>Auto</option>
+                    <option value='clock' data-i18n='dispSrcClock'>Clock</option>
+                    <option value='date' data-i18n='dispSrcDate'>Date</option>
+                    <option value='ip' data-i18n='dispSrcIp'>IP</option>
+                    <option value='ssid' data-i18n='dispSrcSsid'>SSID</option>
+                    <option value='signal' data-i18n='dispSrcSignal'>Signal</option>
+                    <option value='uptime' data-i18n='dispSrcUptime'>Uptime</option>
+                    <option value='heap' data-i18n='dispSrcHeap'>Heap</option>
+                    <option value='storage' data-i18n='dispSrcStorage'>Storage</option>
+                    <option value='cards' data-i18n='dispSrcCards'>Status cards</option>
+                  </select>
+                </div>
+                <label class='disp-check'><input type='checkbox' id='disp_clock24' checked><span data-i18n='dispClock24'>24-hour clock</span></label>
+              </fieldset>
               <div class='disp-row' id='disp_content_row'>
                 <label for='disp_content' data-i18n='dispContent'>&#128203; Content</label>
                 <select id='disp_content'>

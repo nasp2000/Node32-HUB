@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include "screen_fields.h"
 
 #define SCREEN_PREVIEW_LINE1_MAX 64
 #define SCREEN_PREVIEW_LINE2_MAX 96
@@ -25,6 +26,11 @@ struct ScreenPreviewText {
     char    line1[SCREEN_PREVIEW_LINE1_MAX];
     char    line2[SCREEN_PREVIEW_LINE2_MAX];
     char    line3[SCREEN_PREVIEW_LINE3_MAX];
+    // The template's own lines, before the per-line source overrides: the page
+    // needs them to preview "auto" while another source is selected.
+    char    auto1[SCREEN_PREVIEW_LINE1_MAX];
+    char    auto2[SCREEN_PREVIEW_LINE2_MAX];
+    char    auto3[SCREEN_PREVIEW_LINE3_MAX];
 };
 
 // Copy into a fixed buffer, always NUL-terminated (truncates silently).
@@ -68,6 +74,9 @@ struct ScreenPreviewInfo {
     uint8_t     nightBrightness;
     uint8_t     theme;        // Touch7 only (0..5)
     uint8_t     clock;        // Touch7 only (0..4)
+    uint8_t     src1, src2, src3;   // per-line source ids (ScreenLineSource)
+    bool        clock24h;
+    const ScreenFieldValues* fields;
     bool        canRotate;
     bool        canLines;
     bool        canContent;
@@ -117,8 +126,7 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
     if (!out || outSize == 0) return 0;
     out[0] = '\0';
     size_t len = 0;
-    len = screenPreviewAppend(out, outSize, len,
-        "{\"ok\":true,\"profile\":");
+    len = screenPreviewAppend(out, outSize, len, "{\"ok\":true,\"profile\":");
     len = screenPreviewAppendJsonString(out, outSize, len, in.profile);
     len = screenPreviewAppend(out, outSize, len,
         ",\"w\":%u,\"h\":%u,\"textSize\":%u,\"brightness\":%u,\"rotation\":%u"
@@ -127,7 +135,10 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
         ",\"cardsSeconds\":%u,\"scroll\":%s"
         ",\"night\":{\"on\":%s,\"start\":%u,\"end\":%u,\"brightness\":%u}"
         ",\"theme\":%u,\"clock\":%u"
-        ",\"caps\":{\"rotation\":%s,\"lines\":%s,\"content\":%s,\"night\":%s,\"theme\":%s,\"scroll\":%s}",
+        ",\"sources\":{\"l1\":\"%s\",\"l2\":\"%s\",\"l3\":\"%s\"}"
+        ",\"clock24h\":%s"
+        ",\"fields\":{"
+            "\"clock\":",
         (unsigned)in.width, (unsigned)in.height, (unsigned)in.textSize,
         (unsigned)in.brightness, (unsigned)in.rotation,
         in.line1 ? "true" : "false", in.line2 ? "true" : "false", in.line3 ? "true" : "false",
@@ -135,6 +146,30 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
         (unsigned)in.cardSeconds, in.scroll ? "true" : "false",
         in.nightEnabled ? "true" : "false", (unsigned)in.nightStart, (unsigned)in.nightEnd,
         (unsigned)in.nightBrightness, (unsigned)in.theme, (unsigned)in.clock,
+        screenLineSourceId(in.src1), screenLineSourceId(in.src2), screenLineSourceId(in.src3),
+        in.clock24h ? "true" : "false");
+
+    const ScreenFieldValues* f = in.fields;
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->clock : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"date\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->date : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"ip\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->ip : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"ssid\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->ssid : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"signal\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->signal : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"uptime\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->uptime : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"heap\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->heap : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"storage\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->storage : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"card\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->card : "");
+    len = screenPreviewAppend(out, outSize, len,
+        "},\"caps\":{\"rotation\":%s,\"lines\":%s,\"content\":%s,\"night\":%s,"
+        "\"theme\":%s,\"scroll\":%s}",
         in.canRotate ? "true" : "false", in.canLines ? "true" : "false",
         in.canContent ? "true" : "false", in.canNight ? "true" : "false",
         in.canTheme ? "true" : "false", in.canScroll ? "true" : "false");
@@ -149,6 +184,13 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
     len = screenPreviewAppendJsonString(out, outSize, len, p ? p->line2 : "");
     len = screenPreviewAppend(out, outSize, len, ",\"l3\":");
     len = screenPreviewAppendJsonString(out, outSize, len, p ? p->line3 : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"a1\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, p ? p->auto1 : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"a2\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, p ? p->auto2 : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"a3\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, p ? p->auto3 : "");
     len = screenPreviewAppend(out, outSize, len, "}}");
     return len;
 }
+

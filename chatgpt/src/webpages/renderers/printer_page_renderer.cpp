@@ -40,6 +40,16 @@ ready(function(){
   var root=byId('sec-display');if(!root)return;
   var st=null,busy=false;
   function msg(text,ok){var m=byId('disp_msg');if(!m)return;m.textContent=text||'';m.style.color=ok?'#34d399':'#f87171';}
+  function composeLine(n){
+    if(!st||!st.ok)return '';
+    var sel=byId('disp_src'+n);
+    var src=sel?sel.value:'auto';
+    var pv=st.preview||{};
+    if(src==='auto')return pv['a'+n]||pv['l'+n]||'';
+    var map={clock:'clock',date:'date',ip:'ip',ssid:'ssid',signal:'signal',uptime:'uptime',heap:'heap',storage:'storage',cards:'card'};
+    var f=st.fields||{};
+    return f[map[src]]||'';
+  }
   function applyLocal(){
     var b=parseInt(byId('disp_brightness').value,10)||100;
     byId('disp_brightness_val').textContent=b+'%';
@@ -56,6 +66,10 @@ ready(function(){
       var contentLabel=(sel.options[sel.selectedIndex]||{}).text||'';
       var secs=byId('disp_cards_seconds').value;
       meta.textContent=(st.profile||'')+' · '+contentLabel+' · '+secs+' s · '+b+'%';
+      var pv2=st.preview||{};
+      byId('disp_l1').textContent=composeLine(1)||pv2.l1||'';
+      byId('disp_l2').textContent=composeLine(2)||pv2.l2||'';
+      byId('disp_l3').textContent=composeLine(3)||pv2.l3||'';
     }
   }
   function render(){
@@ -70,6 +84,13 @@ ready(function(){
     byId('disp_line1').checked=!!lines.l1;
     byId('disp_line2').checked=!!lines.l2;
     byId('disp_line3').checked=!!lines.l3;
+    var sources=st.sources||{};
+    byId('disp_src1').value=sources.l1||'auto';
+    byId('disp_src2').value=sources.l2||'auto';
+    byId('disp_src3').value=sources.l3||'auto';
+    byId('disp_clock24').checked=!!st.clock24h;
+    var cardsOpt=byId('disp_src1').querySelector("option[value='cards']");
+    if(cardsOpt)cardsOpt.hidden=!caps.content;
     byId('disp_content').value=st.content;
     byId('disp_cards_seconds').value=String(st.cardsSeconds||5);
     byId('disp_scroll').checked=!!st.scroll;
@@ -85,9 +106,9 @@ ready(function(){
     byId('disp_theme').value=String(st.theme||0);
     byId('disp_clock').value=String(st.clock||0);
     var pv=st.preview||{};
-    byId('disp_l1').textContent=pv.l1||'';
-    byId('disp_l2').textContent=pv.l2||'';
-    byId('disp_l3').textContent=pv.l3||'';
+    byId('disp_l1').textContent=composeLine(1)||pv.l1||'';
+    byId('disp_l2').textContent=composeLine(2)||pv.l2||'';
+    byId('disp_l3').textContent=composeLine(3)||pv.l3||'';
     byId('disp_panel').style.aspectRatio=(st.w||128)+' / '+(st.h||64);
     applyLocal();
   }
@@ -102,6 +123,9 @@ ready(function(){
   byId('disp_content').addEventListener('change',applyLocal);
   byId('disp_cards_seconds').addEventListener('change',applyLocal);
   byId('disp_night_brightness').addEventListener('input',applyLocal);
+  byId('disp_src1').addEventListener('change',applyLocal);
+  byId('disp_src2').addEventListener('change',applyLocal);
+  byId('disp_src3').addEventListener('change',applyLocal);
   var boxes=['disp_line1','disp_line2','disp_line3'];
   for(var i=0;i<boxes.length;i++){byId(boxes[i]).addEventListener('change',applyLocal);}
   byId('disp_save').addEventListener('click',function(){
@@ -111,6 +135,8 @@ ready(function(){
               content:byId('disp_content').value,
               cardsSeconds:parseInt(byId('disp_cards_seconds').value,10)||5,
               scroll:byId('disp_scroll').checked,
+              sources:{l1:byId('disp_src1').value,l2:byId('disp_src2').value,l3:byId('disp_src3').value},
+              clock24h:byId('disp_clock24').checked,
               night:{on:byId('disp_night_on').checked,
                      start:parseInt(byId('disp_night_start').value,10)||0,
                      end:parseInt(byId('disp_night_end').value,10)||0,

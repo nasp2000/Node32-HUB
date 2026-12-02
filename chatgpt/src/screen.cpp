@@ -905,6 +905,54 @@ void ScreenManager::showStatusScreen() {
         line3 = String(screenCardLabels().noModules);
     }
 
+    // Display tab: keep the template's own lines, then compute the field set a
+    // line can be pointed at. Fixed buffers, no extra heap on top of the
+    // Strings the path already builds.
+    screenPreviewSet(preview_.auto1, sizeof(preview_.auto1), line1.c_str());
+    screenPreviewSet(preview_.auto2, sizeof(preview_.auto2), line2.c_str());
+    screenPreviewSet(preview_.auto3, sizeof(preview_.auto3), line3.c_str());
+
+    fields_.valid = true;
+    screenPreviewSet(fields_.ip, sizeof(fields_.ip), ("IP: " + ipStr).c_str());
+    screenPreviewSet(fields_.ssid, sizeof(fields_.ssid), ("SSID: " + ssidStr).c_str());
+    screenPreviewSet(fields_.signal, sizeof(fields_.signal),
+                     (String(screenCardLabels().signal) + " " + sinalStr).c_str());
+    screenPreviewSet(fields_.uptime, sizeof(fields_.uptime),
+                     ("Uptime: " + formatUptime(millis() - bootTime)).c_str());
+    snprintf(fields_.heap, sizeof(fields_.heap), "Heap: %uKB",
+             (unsigned)(ESP.getFreeHeap() / 1024));
+    screenPreviewSet(fields_.storage, sizeof(fields_.storage), storage_info.c_str());
+    screenPreviewSet(fields_.card, sizeof(fields_.card), line3.c_str());
+
+    const time_t epoch = time(nullptr);
+    if (epoch > 1700000000L) {                  // NTP synced (2023+)
+        struct tm tmNow;
+        localtime_r(&epoch, &tmNow);
+        const int minute = tmNow.tm_min;
+        if (configManager.getDisplayClock24h()) {
+            snprintf(fields_.clock, sizeof(fields_.clock), "%02d:%02d", tmNow.tm_hour, minute);
+        } else {
+            int hour = tmNow.tm_hour % 12;
+            if (hour == 0) hour = 12;
+            snprintf(fields_.clock, sizeof(fields_.clock), "%d:%02d%c",
+                     hour, minute, (tmNow.tm_hour < 12) ? 'A' : 'P');
+        }
+        snprintf(fields_.date, sizeof(fields_.date), "%02d/%02d/%04d",
+                 tmNow.tm_mday, tmNow.tm_mon + 1, tmNow.tm_year + 1900);
+    } else {
+        screenPreviewSet(fields_.clock, sizeof(fields_.clock), "--:--");
+        screenPreviewSet(fields_.date, sizeof(fields_.date), "--/--/----");
+    }
+
+    // Per-line source: nullptr = auto (keep the template line).
+    const char* srcValue;
+    srcValue = screenLineSourceValue(configManager.getDisplayLineSource(1), fields_);
+    if (srcValue) line1 = srcValue;
+    srcValue = screenLineSourceValue(configManager.getDisplayLineSource(2), fields_);
+    if (srcValue) line2 = srcValue;
+    srcValue = screenLineSourceValue(configManager.getDisplayLineSource(3), fields_);
+    if (srcValue) line3 = srcValue;
+
     // Pack-specific status layouts live in src/screen/view_*.h (one file
     // per pack, selected by screen/view_selector.h). Only the shared line
     // builders stay here; rendering is delegated so new packs or displays

@@ -74,6 +74,7 @@ private:
     bool scrollActive;
     uint32_t displayCardMs_ = 5000;   // line-3 rotation cadence (5/10/20 s)
     unsigned long lastNightCheckMs_ = 0;
+    ScreenFieldValues fields_{};      // per-line source values (auto/clock/date/...)
 
     // Display tab (/printer) options, applied from config["system"]["display_*"].
     bool displayLine1_ = true;
@@ -98,6 +99,8 @@ public:
     void applyScheduledBrightness();
     // Last rendered status text (fixed buffers) for GET /api/display.
     const ScreenPreviewText& preview() const { return preview_; }
+    // Field set a line can be pointed at (clock/date/ip/...) for GET /api/display.
+    const ScreenFieldValues& fields() const { return fields_; }
 
     void update();
     void forceUpdate();

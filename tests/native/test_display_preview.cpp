@@ -31,6 +31,9 @@ ScreenPreviewInfo baseInfo() {
     screenPreviewSet(pv.line1, sizeof(pv.line1), "IP: 192.168.1.29");
     screenPreviewSet(pv.line2, sizeof(pv.line2), "Uptime: 3d 04:12 | Heap: 210KB");
     screenPreviewSet(pv.line3, sizeof(pv.line3), "TDK 600V 1.30A CV");
+    screenPreviewSet(pv.auto1, sizeof(pv.auto1), "IP: 192.168.1.29");
+    screenPreviewSet(pv.auto2, sizeof(pv.auto2), "Uptime: 3d 04:12 | Heap: 210KB");
+    screenPreviewSet(pv.auto3, sizeof(pv.auto3), "TDK 600V 1.30A CV");
 
     ScreenPreviewInfo in{};
     in.profile = "SSD1306 0.96in";
@@ -57,6 +60,22 @@ ScreenPreviewInfo baseInfo() {
     in.canNight = true;
     in.canScroll = true;
     in.canTheme = false;
+    in.src1 = SCREEN_SRC_CLOCK;
+    in.src2 = SCREEN_SRC_STORAGE;
+    in.src3 = SCREEN_SRC_AUTO;
+    in.clock24h = true;
+    static ScreenFieldValues fields{};
+    fields.valid = true;
+    screenPreviewSet(fields.clock, sizeof(fields.clock), "21:04");
+    screenPreviewSet(fields.date, sizeof(fields.date), "02/12/2026");
+    screenPreviewSet(fields.ip, sizeof(fields.ip), "IP: 192.168.1.29");
+    screenPreviewSet(fields.ssid, sizeof(fields.ssid), "SSID: nasp2000");
+    screenPreviewSet(fields.signal, sizeof(fields.signal), "Signal: |||");
+    screenPreviewSet(fields.uptime, sizeof(fields.uptime), "Uptime: 3d 04:12");
+    screenPreviewSet(fields.heap, sizeof(fields.heap), "Heap: 210KB");
+    screenPreviewSet(fields.storage, sizeof(fields.storage), "SD: 12GB free");
+    screenPreviewSet(fields.card, sizeof(fields.card), "TDK 600V 1.30A CV");
+    in.fields = &fields;
     in.preview = &pv;
     return in;
 }
@@ -64,7 +83,7 @@ ScreenPreviewInfo baseInfo() {
 } // namespace
 
 TEST_CASE("the payload carries options, caps and the last render") {
-    char buf[768];
+    char buf[1536];
     const size_t n = screenPreviewJson(buf, sizeof(buf), baseInfo());
     CHECK(n > 0);
     CHECK(std::strlen(buf) == n);
@@ -90,6 +109,14 @@ TEST_CASE("the payload carries options, caps and the last render") {
     CHECK(doc["night"]["brightness"].as<int>() == 30);
     CHECK(doc["theme"].as<int>() == 3);
     CHECK(doc["clock"].as<int>() == 4);
+    CHECK(std::string(doc["sources"]["l1"].as<const char*>()) == "clock");
+    CHECK(std::string(doc["sources"]["l2"].as<const char*>()) == "storage");
+    CHECK(std::string(doc["sources"]["l3"].as<const char*>()) == "auto");
+    CHECK(doc["clock24h"].as<bool>());
+    CHECK(std::string(doc["fields"]["clock"].as<const char*>()) == "21:04");
+    CHECK(std::string(doc["fields"]["date"].as<const char*>()) == "02/12/2026");
+    CHECK(std::string(doc["fields"]["storage"].as<const char*>()) == "SD: 12GB free");
+    CHECK(std::string(doc["fields"]["card"].as<const char*>()) == "TDK 600V 1.30A CV");
     CHECK(doc["caps"]["rotation"].as<bool>());
     CHECK(doc["caps"]["lines"].as<bool>());
     CHECK(doc["caps"]["content"].as<bool>());
@@ -100,6 +127,8 @@ TEST_CASE("the payload carries options, caps and the last render") {
     CHECK(doc["preview"]["cards"].as<int>() == 3);
     CHECK(std::string(doc["preview"]["l1"].as<const char*>()) == "IP: 192.168.1.29");
     CHECK(std::string(doc["preview"]["l3"].as<const char*>()) == "TDK 600V 1.30A CV");
+    CHECK(std::string(doc["preview"]["a1"].as<const char*>()) == "IP: 192.168.1.29");
+    CHECK(std::string(doc["preview"]["a2"].as<const char*>()) == "Uptime: 3d 04:12 | Heap: 210KB");
 }
 
 TEST_CASE("a no-screen build advertises no capabilities and no preview") {
@@ -109,7 +138,7 @@ TEST_CASE("a no-screen build advertises no capabilities and no preview") {
     in.canContent = false;
     in.preview = nullptr;
 
-    char buf[512];
+    char buf[1536];
     screenPreviewJson(buf, sizeof(buf), in);
     JsonDocument doc;
     REQUIRE(deserializeJson(doc, std::string(buf)) == DeserializationError::Ok);
@@ -127,7 +156,7 @@ TEST_CASE("quotes, backslashes and control bytes cannot break the JSON") {
     ScreenPreviewInfo in = baseInfo();
     in.preview = &pv;
 
-    char buf[768];
+    char buf[1536];
     screenPreviewJson(buf, sizeof(buf), in);
     JsonDocument doc;
     REQUIRE(deserializeJson(doc, std::string(buf)) == DeserializationError::Ok);
@@ -198,6 +227,23 @@ TEST_CASE("content=primary keeps the highest-priority card only") {
 }
 
 #if ENABLE_LCD_SCREEN==1
+TEST_CASE("line sources round-trip and resolve to their field") {
+    for (uint8_t i = 0; i < SCREEN_SRC_COUNT; i++) {
+        CHECK(screenLineSourceFromId(screenLineSourceId(i)) == i);
+    }
+    CHECK(screenLineSourceFromId("nonsense") == SCREEN_SRC_AUTO);
+    CHECK(screenLineSourceFromId(nullptr) == SCREEN_SRC_AUTO);
+    CHECK(std::string(screenLineSourceId(SCREEN_SRC_CLOCK)) == "clock");
+    CHECK(std::string(screenLineSourceId(SCREEN_SRC_CARDS)) == "cards");
+
+    ScreenFieldValues f{};
+    screenPreviewSet(f.clock, sizeof(f.clock), "21:04");
+    screenPreviewSet(f.card, sizeof(f.card), "TDK");
+    CHECK(std::string(screenLineSourceValue(SCREEN_SRC_CLOCK, f)) == "21:04");
+    CHECK(std::string(screenLineSourceValue(SCREEN_SRC_CARDS, f)) == "TDK");
+    CHECK(screenLineSourceValue(SCREEN_SRC_AUTO, f) == nullptr);   // keep the template line
+}
+
 TEST_CASE("night window wraps midnight and end is exclusive") {
     CHECK(screenNightActive(20, 20, 8));
     CHECK(screenNightActive(23, 20, 8));

@@ -82,6 +82,8 @@ Streamed from `fragments_display_asset.cpp` inside `#sec-display`. Two columns
 | Rotation 0° / 180° | `disp_rotation` | `SCREEN_TYPE != 3` (I2C OLED; the RGB panel is fixed) |
 | Lines: Network / Uptime / Cards | `disp_line1..3` | `SCREEN_TYPE 1` (generic 3-line) and `SCREEN_TYPE 3` (Touch7 `showStatus`) |
 | Content: all cards / primary card only | `disp_content` | when the view prints line 3 (`screenViewConsumesCards()`) |
+| Line content: Line 1 / 2 / 3 source | `disp_src1..3` | every pack; `cards` only where the view prints line 3 |
+| 24-hour clock | `disp_clock24` | every pack |
 | Card rotation 5 / 10 / 20 s | `disp_cards_seconds` | every pack (the line-3 cycle) |
 | Scroll long lines | `disp_scroll` | `SCREEN_TYPE != 3` (marquee exists on the line-based templates) |
 | Night brightness: on, from/to hour, level | `disp_night_on` / `disp_night_start` / `disp_night_end` / `disp_night_brightness` | `SCREEN_TYPE != 3` (the 7" backlight is owned by BH1750/auto) |
@@ -106,6 +108,17 @@ Brightness is the panel contrast, not a software dimmer: 10 % = contrast 25,
 100 % = 255 (`screenBrightnessToContrast()`). No `oled.dim()` is used — it
 rewrites the same register and would cancel the value (T60 bug).
 
+**Line content model.** Each line has a source: `auto` (the template's own
+line) or a field — `clock`, `date`, `ip`, `ssid`, `signal`, `uptime`, `heap`,
+`storage`, `cards`. The status render computes the field set once per cycle into
+fixed buffers (`screen/screen_fields.h`, `ScreenFieldValues`) and
+`screenLineSourceValue()` swaps a line in place; `auto` keeps the template line.
+`GET /api/display` ships the fields **and** the template lines (`preview.a1..a3`),
+so the page previews a source change locally from the same values the device
+uses (no extra request, no device rendering). To add a field: add an id to
+`ScreenLineSource`, fill its buffer in `showStatusScreen()`, add an `<option>`
+and the `dispSrc*` label — the page and the API pick it up from the same enum.
+
 Night brightness only lowers the panel between the two hours (wrap supported,
 end exclusive) and never brightens above the base value; it is re-evaluated at
 boot and once a minute (`applyScheduledBrightness()`, NTP-synced clock only).
@@ -125,6 +138,10 @@ status screen, and the scroll toggle drives `ScreenManager::setScrollEnabled()`.
 - `disp_line1/2/3` — booleans (default true).
 - `disp_content` — `all` (default) or `primary`.
 - `disp_cards_seconds` — `5` (default), `10` or `20`.
+- `display_line1_source` / `display_line2_source` / `display_line3_source` —
+  `auto` (default) or `clock`, `date`, `ip`, `ssid`, `signal`, `uptime`,
+  `heap`, `storage`, `cards`.
+- `display_clock_24h` — boolean (default true).
 - `disp_scroll` — boolean (default true).
 - `disp_night_enabled` — boolean (default false); `disp_night_start` 20,
   `disp_night_end` 8, `disp_night_brightness` 30 (10..100).
@@ -161,14 +178,18 @@ default `true` when unset) and an `ntp` object with `server`/`timezone`
 
 - `GET` → `{ok, profile, w, h, textSize, brightness, rotation, lines:{l1,l2,l3},
   content, cardsSeconds, scroll, night:{on,start,end,brightness}, theme, clock,
-  caps:{rotation,lines,content,night,theme,scroll}, preview:{valid,cards,l1,l2,l3}}`
+  sources:{l1,l2,l3}, clock24h, fields:{clock,date,ip,ssid,signal,uptime,heap,
+  storage,card}, caps:{rotation,lines,content,night,theme,scroll},
+  preview:{valid,cards,l1,l2,l3,a1,a2,a3}}` (l1..l3 = resolved lines, a1..a3 =
+  the template's own lines, so the page can preview `auto`).
   (`theme`/`clock` are the Touch7 values; `caps.night` is false on the RGB panel).
   Built in a stack buffer by `screenPreviewJson()` (`screen/screen_preview.h`);
   `"`/`\` escaped, control bytes flattened, always NUL-terminated.
 - `POST` → partial save: `brightness` (int), `rotation` (0/2), `l1/l2/l3`
   (bool), `content` (`all`/`primary`), `cardsSeconds` (5/10/20), `scroll`
-  (bool), `night:{on,start,end,brightness}`, `theme` (0..5) and `clock` (0..4,
-  Touch7 only, validated by `touch7ThemeValid`/`touch7ClockValid`).
+  (bool), `night:{on,start,end,brightness}`, `sources:{l1,l2,l3}` (ids),
+  `clock24h` (bool), `theme` (0..5) and `clock` (0..4, Touch7 only, validated
+  by `touch7ThemeValid`/`touch7ClockValid`).
   Invalid JSON → 400 `apiJsonInvalid`;
   a non-int brightness/rotation → 400 naming the field. Applies
   `screenManager.applyDisplaySettings()` and `saveSection("system")`.
@@ -259,6 +280,8 @@ and the `config["system"]` subtree.
 **Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** the `disp*` family and `settTabDisplay` (T58), plus `settTabSystem/Language/Ntp/Storage` (T54). HTML fallback text is English; PT is served from the packs.
 
 UI (`data-i18n`): `settTabSystem`, `settTabLanguage` ("Language / NTP"),
+`dispSources`, `dispSrcLine1..3`, `dispSrcAuto/Clock/Date/Ip/Ssid/Signal/Uptime/Heap/Storage/Cards`,
+`dispClock24`,
 `settTabStorage`, `settTabDisplay`, `dispTitle`, `dispBrightness`,
 `dispRotation`, `dispLines`, `dispLine1..3`, `dispContent`,
 `dispContentAll`, `dispContentPrimary`, `dispCadence`, `dispScroll`,
@@ -291,6 +314,7 @@ from `config_handler.cpp`.
 | 14 | **The panel had only a brightness slider.** **Added (T61):** card rotation cadence 5/10/20 s (the 6 s constant became `displayCardMs_`), scroll on/off (`setScrollEnabled`), night window (on + hours + level, applied once a minute from the NTP clock), Touch7 theme/clock exposed through the existing `touch7ConfigManager`, and the preview now refreshes every 5 s while the tab is visible only. Tests: `test_display_preview` (JSON fields + night window incl. midnight wrap), `test_display_tab` (controls, caps, save payload, 5 s poll only when visible). | Low | **fixed** |
 | 15 | **Save answered "Invalid JSON" and nothing was stored** (the brightness looked dead for the same reason). The T61 body has ~21 members; `StaticJsonDocument<256>` returned NoMemory and the handler reported it as bad JSON. **Fixed (T62):** 768 bytes; a native guard pins the capacity. | High | **fixed** |
 | 16 | **Capability rows stayed visible on the wrong panel.** `hidden=true` was set by the script, but the rows are `.disp-row{display:flex}` and a class rule beats the UA `[hidden]` rule — Theme/Clock appeared on the 0.96" OLED and the night block on the 7" panel. **Fixed (T62):** `#sec-display [hidden]{display:none!important}`; the web test asserts the computed `display` is `none`, not just the attribute. | Medium | **fixed** |
+| 17 | **Lines were fixed to network/system/cards** — no clock, date or single field, and nothing pack-specific could be chosen. **Added (T63):** per-line source (`auto` or clock/date/ip/ssid/signal/uptime/heap/storage/cards), 24/12-hour clock, fields computed once per render and shipped to the page for a local preview; `cards` only where line 3 exists. Tests: `test_display_preview` (ids round-trip, resolution, JSON fields/a1..a3) and `test_display_tab` (source preview, auto restore, cards option capability). | Medium | **fixed** |
 
 ## 12. Source map
 

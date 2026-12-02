@@ -12,6 +12,7 @@
 
 #if defined(TARGET_BOARD_S3_TOUCH7) && TARGET_BOARD_S3_TOUCH7==1
 #include "touch7_display.h" // touch7ConfigFlushAllowed(), Touch7PanelHold
+#include "screen/screen_fields.h" // Display tab: per-line source ids
 #endif
 #include <cstdint> // Required for uint64_t
 #include <sys/stat.h> // 🔍 POSIX stat() for file existence check without creating File objects
@@ -1293,6 +1294,28 @@ public:
         if (percent < 10) percent = 10;
         if (percent > 100) percent = 100;
         config["system"]["display_night_brightness"] = percent;
+        markDirtyAndScheduleSave();
+    }
+    // Per-line source (auto / clock / date / ip / ...); stored as the id string.
+    const char* displayLineSourceKey(uint8_t line) {
+        return (line == 1) ? "display_line1_source"
+             : (line == 2) ? "display_line2_source" : "display_line3_source";
+    }
+    uint8_t getDisplayLineSource(uint8_t line) {
+        const char* key = displayLineSourceKey(line);
+        if (!config.containsKey("system") || !config["system"].containsKey(key)) return SCREEN_SRC_AUTO;
+        return screenLineSourceFromId(config["system"][key].as<const char*>());
+    }
+    void setDisplayLineSource(uint8_t line, uint8_t src) {
+        config["system"][displayLineSourceKey(line)] = screenLineSourceId(src);
+        markDirtyAndScheduleSave();
+    }
+    bool getDisplayClock24h() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_clock_24h")) return true;
+        return config["system"]["display_clock_24h"].as<bool>();
+    }
+    void setDisplayClock24h(bool h24) {
+        config["system"]["display_clock_24h"] = h24;
         markDirtyAndScheduleSave();
     }
 #endif

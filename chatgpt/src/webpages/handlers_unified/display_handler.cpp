@@ -47,12 +47,17 @@ void handleDisplayConfigGet(HttpRequest& req, HttpResponse& res) {
     info.canNight     = screenHasNightBrightness();
     info.canScroll    = (SCREEN_TYPE != 3);
     info.canTheme     = (SCREEN_TYPE == 3);
+    info.src1         = configManager.getDisplayLineSource(1);
+    info.src2         = configManager.getDisplayLineSource(2);
+    info.src3         = configManager.getDisplayLineSource(3);
+    info.clock24h     = configManager.getDisplayClock24h();
     info.preview      = &screenManager.preview();
+    info.fields       = &screenManager.fields();
 
     // Built in a stack buffer by screenPreviewJson(); the only allocation is the
     // response String every JSON endpoint already makes. No framebuffer, no
     // bitmap, nothing kept on the device.
-    char buf[1024];
+    char buf[1536];   // preview + auto lines + the field set (T63)
     screenPreviewJson(buf, sizeof(buf), info);
     res.sendJson(String(buf));
 }
@@ -91,6 +96,13 @@ void handleDisplayConfigPost(HttpRequest& req, HttpResponse& res) {
         configManager.setDisplayCardSeconds((uint8_t)doc["cardsSeconds"].as<int>());
     }
     if (doc.containsKey("scroll")) configManager.setDisplayScrollEnabled(doc["scroll"].as<bool>());
+    if (doc["sources"].is<JsonObject>()) {
+        JsonObject sources = doc["sources"].as<JsonObject>();
+        if (sources.containsKey("l1")) configManager.setDisplayLineSource(1, screenLineSourceFromId(sources["l1"].as<const char*>()));
+        if (sources.containsKey("l2")) configManager.setDisplayLineSource(2, screenLineSourceFromId(sources["l2"].as<const char*>()));
+        if (sources.containsKey("l3")) configManager.setDisplayLineSource(3, screenLineSourceFromId(sources["l3"].as<const char*>()));
+    }
+    if (doc.containsKey("clock24h")) configManager.setDisplayClock24h(doc["clock24h"].as<bool>());
     if (doc["night"].is<JsonObject>()) {
         JsonObject night = doc["night"].as<JsonObject>();
         if (night.containsKey("on")) configManager.setDisplayNightEnabled(night["on"].as<bool>());
