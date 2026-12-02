@@ -12,6 +12,7 @@
 #include "routes/web_routes_config.h"
 #include "routes/web_routes_core.h"
 #include "routes/web_routes_storage.h"
+#include "routes/web_routes_display.h"
 #if ENABLE_PAGE_MONITOR==1
 #include "routes/web_routes_monitor.h"
 #endif
@@ -89,6 +90,7 @@ inline void setupWebServer(AsyncWebServer& server) {
     registerNetworkRoutes(server, routeContext);
     registerNetworksRoutes(server, routeContext);
     registerStorageRoutes(server, routeContext);
+    registerDisplayRoutes(server, routeContext);
     registerConfigRoutes(server, routeContext);
 #if ENABLE_PAGE_MONITOR==1
     registerMonitorRoutes(server, routeContext);

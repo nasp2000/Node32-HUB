@@ -8,6 +8,7 @@
 // src/screen/display_profiles.h - one profile per display type. To support
 // a new panel, extend that file; this header keeps the public API stable.
 #include "screen/display_profiles.h"
+#include "screen/screen_preview.h"
 
 #if SCREEN_TYPE == 3
 // TouchMeteo-7 RGB panel: Touch7Display is forward-declared; LVGL/panel
@@ -72,6 +73,13 @@ private:
     unsigned long lastScrollTime;
     bool scrollActive;
 
+    // Display tab (/printer) options, applied from config["system"]["display_*"].
+    bool displayLine1_ = true;
+    bool displayLine2_ = true;
+    bool displayLine3_ = true;
+    bool displayPrimaryCards_ = false;
+    ScreenPreviewText preview_{};
+
 public:
     ScreenManager();
 
@@ -79,6 +87,13 @@ public:
     void scanI2CBus();
     uint8_t getDetectedAddress() const { return detectedAddress; }
     void setBrightness(uint8_t brightness = 255);
+
+    // Reads the Display tab options and applies brightness/rotation. Called at
+    // the end of begin() and again after the tab saves, so the panel changes
+    // without a reboot.
+    void applyDisplaySettings();
+    // Last rendered status text (fixed buffers) for GET /api/display.
+    const ScreenPreviewText& preview() const { return preview_; }
 
     void update();
     void forceUpdate();

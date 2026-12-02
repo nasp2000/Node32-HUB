@@ -1,31 +1,35 @@
-# System Settings — `/printer` (tabs: System / Language / NTP / Storage)
+# System Settings — `/printer` (tabs: System / Language / NTP / Storage / Display*)
 
 > One-stop reference for **System Settings**: device name, mDNS, language,
-> timezone/NTP and **Storage** (the old `/sdcard` page, now the fourth tab). The
-> first three tabs post to `/api/config` with `section=system` and persist in
-> `/config/system.json`; the Storage tab posts to `/api/sdcard-config-save` and
-> persists in `/config/sdcard.json`.
+> timezone/NTP, **Storage** (the old `/sdcard` page) and **Display** (*only when
+> the pack has a screen, `ENABLE_LCD_SCREEN==1`). The first three tabs post to
+> `/api/config` with `section=system`; Storage posts to
+> `/api/sdcard-config-save` (`/config/sdcard.json`); Display posts to
+> `/api/display` and stores its keys in the same `system` section.
 
-> Screenshot: `desktop/printer.png` (1440 × 940, harness render — four-tab bar with
-> the System tab selected; the Storage tab is `/printer#storage` and is captured by
-> the same harness with that hash). Built from the shipped markup by
-> `tests/web/build_desktop_shots.py printer`.
+> Screenshot: `desktop/printer.png` (1440 × 940, harness render — five-tab bar
+> with the System tab selected; Storage is `/printer#storage` and Display
+> `/printer#display`, both captured by the same harness with that hash). Built
+> from the shipped markup by `tests/web/build_desktop_shots.py printer`.
 > Index and proof in `desktop/README.md`.
 
 ## 1. Objective
 
 Device-level settings central to the hub identity, scheduling and data path,
-edited from one page with four tabs: network name (`system_name`), mDNS/Bonjour
-advertisement (`mdns_enabled`), UI/email language (`system_language`), local
-timezone (`timezone`), NTP server (`ntp_server`) and the storage settings
-(active/format/email/buffer write, auto cleanup). All values must survive a
-reboot.
+edited from one page with up to five tabs: network name (`system_name`),
+mDNS/Bonjour advertisement (`mdns_enabled`), UI/email language
+(`system_language`), local timezone (`timezone`), NTP server (`ntp_server`),
+the storage settings (active/format/email/buffer write, auto cleanup) and — on
+packs with a panel — the display settings (brightness, rotation, lines,
+content). All values must survive a reboot.
 
 ## 2. Access & routing
 
 - Page: `GET /printer` (`web_routes_core.cpp` → `printer_page_renderer.h`).
 - Tabs: **System** (`sec-system`), **Language** (`sec-language`), **NTP**
-  (`sec-ntp`), **Storage** (`sec-storage`). The bar is real markup
+  (`sec-ntp`), **Storage** (`sec-storage`) and **Display** (`sec-display`, only
+  printed when `ENABLE_LCD_SCREEN==1`; the engine hides a button whose panel is
+  not in the DOM). The bar is real markup
   (`#sett-tabs`, `data-i18n='settTab*'`); the engine in
   `printer_page_renderer.cpp` only toggles `hidden` + `aria-selected` and mirrors
   the choice in the URL hash (`/printer#storage`). With `ENABLE_PAGE_SDCARD=0`
@@ -38,6 +42,8 @@ reboot.
 - `/sdcard` (old URL) answers **302 → `/printer#storage`** on both transports
   (`web_routes_storage.cpp`, `ethernet_bootstrap_routes.h`); the Home tile
   "Configure Storage" links straight to `/printer#storage`.
+- `/api/display` exists only in screen builds (`web_routes_display.cpp`); a
+  no-screen build answers 404, like the tab.
 - Read-back: `GET /api/config?section=system` (also present in the page's
   `loadCurrentConfig()` JS).
 - Handler: `chatgpt/src/webpages/handlers_unified/config_handler.cpp`
@@ -63,6 +69,31 @@ former `/sdcard` body: status card (`#sd_info`, Mount/Unmount/Refresh,
 `sd_write_pause_ms`), auto-cleanup table (`sd_cleanup_threshold`,
 `sd_keep_days`) and `#sd_save` — documented in `microsd_card.md`.
 
+### 3.1 Display tab (only with a screen)
+
+Streamed from `fragments_display_asset.cpp` inside `#sec-display`. Two columns
+(one on phones): controls on the left, the panel preview on the right.
+
+| Control | id | Applies when |
+|---|---|---|
+| Brightness 10–100 % | `disp_brightness` | always (OLED contrast, Touch7 backlight) |
+| Rotation 0° / 180° | `disp_rotation` | `SCREEN_TYPE != 3` (I2C OLED; the RGB panel is fixed) |
+| Lines: Network / Uptime / Cards | `disp_line1..3` | `SCREEN_TYPE 1` (generic 3-line) and `SCREEN_TYPE 3` (Touch7 `showStatus`) |
+| Content: all cards / primary card only | `disp_content` | when the view prints line 3 (`screenViewConsumesCards()`) |
+
+The capability flags come from the firmware (`screen_can_*()` in
+`screen/screen_capabilities.h`), so the page never offers a dead switch; the
+script hides a row whose cap is false. **A disabled line is blanked, not
+removed** — the template keeps its row positions, so the layout stays balanced
+(the same rule the 0.96" view already follows).
+
+The preview is **text**: `GET /api/display` returns the last rendered line
+1/2/3 (fixed buffers in `ScreenPreviewText`) and the page draws them in a
+monospace panel with the profile's aspect ratio. No framebuffer, no bitmap, no
+per-cycle allocation; brightness dims and rotation flips the panel in CSS, and
+the line toggles hide rows locally. Defaults (100 %, 0°, all lines, all cards)
+reproduce the previous fixed behaviour exactly.
+
 ## 4. Inputs
 
 - `system_name` — free text, server strips control chars.
@@ -70,11 +101,16 @@ former `/sdcard` body: status card (`#sd_info`, Mount/Unmount/Refresh,
 - `system_language` — `pt` or `en`; on change the page calls `setupLanguage()`.
 - `timezone` — POSIX timezone string (e.g. `WET0WEST,M3.5.0/1,M10.5.0`).
 - `ntp_server` — hostname (e.g. `pool.ntp.org`).
+- `disp_brightness` — 10..100 (default 100).
+- `disp_rotation` — `0` or `2` (0°/180°; other values are clamped to 0).
+- `disp_line1/2/3` — booleans (default true).
+- `disp_content` — `all` (default) or `primary`.
 
 ## 5. Buttons
 
-One **Save** action via the form submit. The form JS sets
-`fd.set('section','system')` before POSTing.
+One **Save** action via the form submit (System/Language/NTP). Storage has its
+own Save (`#sd_save`) and Display its own (`#disp_save`, `POST /api/display`);
+the system Save is hidden while either of those tabs is active.
 
 ## 6. Client-side logic (inline JS in `page_printer_asset.cpp`)
 
@@ -82,6 +118,11 @@ One **Save** action via the form submit. The form JS sets
   `timezone_select`, `ntp_server`, `system_name`, `mdns_enabled` checkbox and
   `system_language`. mDNS read default: `true`.
 - `updateMdnsAddr(name)`: live gadget mapping `system_name` → `.local` address.
+- `DISPLAY_TAB_SCRIPT` (`printer_page_renderer.cpp`): `GET /api/display` on load,
+  when the Display tab is opened and after a save; fills the controls, hides the
+  rows the caps deny, draws the preview text and applies brightness/rotation/
+  line visibility locally. `POST /api/display` sends `{brightness, rotation, l1,
+  l2, l3, content}`; the response message lands in `#disp_msg`.
 
 ## 7. Server API — `/api/config`
 
@@ -91,6 +132,17 @@ One **Save** action via the form submit. The form JS sets
 `system_name`, `system_language`, `mdns_enabled` (from `getMdnsEnabled()`,
 default `true` when unset) and an `ntp` object with `server`/`timezone`
 (read from the NtpManager in-memory values).
+
+### `GET`/`POST /api/display` (screen builds only)
+
+- `GET` → `{ok, profile, w, h, textSize, brightness, rotation, lines:{l1,l2,l3},
+  content, caps:{rotation,lines,content}, preview:{valid,cards,l1,l2,l3}}`.
+  Built in a stack buffer by `screenPreviewJson()` (`screen/screen_preview.h`);
+  `"`/`\` escaped, control bytes flattened, always NUL-terminated.
+- `POST` → partial save: `brightness` (int), `rotation` (0/2), `l1/l2/l3`
+  (bool), `content` (`all`/`primary`). Invalid JSON → 400 `apiJsonInvalid`;
+  a non-int brightness/rotation → 400 naming the field. Applies
+  `screenManager.applyDisplaySettings()` and `saveSection("system")`.
 
 ### `POST /api/config` (`section=system`)
 
@@ -147,6 +199,12 @@ File format (top level):
 this file follow the 2× worst-case rule: `sysDoc` and read-back
 `systemPageDoc` are now 8192.
 
+Display keys (screen builds only) live in the same file:
+`config["system"]["display_brightness"]` (100), `display_rotation` (0),
+`display_line1/2/3` (true) and `display_cards` (`all`). Defaults are written by
+`initDefaults()` and backfilled by `ensureAllFieldsExist()`, so an OTA from a
+build without the tab keeps the current behaviour.
+
 Registers/DBs: getters read top-level `config["system_name"]`,
 `config["mdns_enabled"]` (default `true`), `config["system_language"]`,
 and the `config["system"]` subtree.
@@ -159,13 +217,24 @@ and the `config["system"]` subtree.
   `/config/ntp.json` on first boot; `NtpManager::save()` writes the same file
   atomically (`.tmp` → validate bytes>0 → rename) so page edits persist now.
 - Language: `setupLanguage()` reloads the active language pack.
+- Display: `screenManager.applyDisplaySettings()` runs at the end of
+  `begin()` (after the panel is up) and again after the tab saves; it sets
+  contrast/brightness and `oled.setRotation()` and loads the line/cards flags
+  used by `showStatusScreen()`. Line toggles blank the strings before the
+  template draws; `content=primary` calls `ScreenCardList::keepFirst()` before
+  the rotation index, so the highest-priority card (OFFLINE/ALARM/main
+  instrument) always stays.
 
 ## 10. i18n keys used on this page
 
-**Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** 1 key(s) — `settSysNameTitle`. HTML fallback text is English; PT is served from the packs.
+**Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** the `disp*` family and `settTabDisplay` (T58), plus `settTabSystem/Language/Ntp/Storage` (T54). HTML fallback text is English; PT is served from the packs.
 
 UI (`data-i18n`): `settTabSystem`, `settTabLanguage`, `settTabNtp`,
-`settTabStorage`, `settSysNameTitle`, `settMdnsLbl`, `printerTipSysName`,
+`settTabStorage`, `settTabDisplay`, `dispTitle`, `dispBrightness`,
+`dispRotation`, `dispLines`, `dispLine1..3`, `dispContent`,
+`dispContentAll`, `dispContentPrimary`, `dispPreviewHint`, `dispSaving`,
+`dispSaved`, `dispError`, `dispNetworkError`, `dispUnavailable`,
+`settSysNameTitle`, `settMdnsLbl`, `printerTipSysName`,
 `printerTipLang`, `printerTipTimezone`, `printerTipNtp`, plus the shared
 `btnHome`/`loading`/save strings of the page. Runtime strings: `cfgSaved` family
 from `config_handler.cpp`.
@@ -182,6 +251,9 @@ from `config_handler.cpp`.
 | 6 | **The tab engine never ran.** `PRINTER_TABS_SCRIPT` was printed before the body and its IIFE looked for `#printer-form` at parse time (`null`), so `/printer` showed the three sections stacked; the labels were also hardcoded PT (`['Nome','Idioma','NTP']`) and the split relied on sniffing `border:2px solid #3b82f6` + an `h2`. **Fixed (T54):** explicit ids (`sec-system`/`sec-language`/`sec-ntp`/`sec-storage`), a markup tab bar with `data-i18n`, and an engine that waits for `DOMContentLoaded`, hides panels with `hidden`, hides the system Save on Storage and honours `#storage`. Tests: `tests/web/test_printer_tabs.js` (8 cases). | High | **fixed** |
 | 7 | **Storage was a second page with its own shell** (`/sdcard`: nav, H1, same body), duplicating navigation and docs. **Fixed (T54):** one body (`fragments_storage_asset.cpp`) rendered as the Storage tab; `/sdcard` redirects. | Medium | **fixed** |
 | 8 | **Storage descriptions were paragraphs** (7 lines, two of them repeating PSRAM volatility). **Fixed (T54):** one short line each (`sdInfoBuf`/`Active`/`Format`/`Email`/`Modes`/`Folder`), PSRAM folded into `sdInfoModes`; the native test pins "no `<br>`, under 120 visible chars". | Low | **fixed** |
+| 9 | **No way to adjust the panel.** Brightness was fixed at `OLED_DEFAULT_BRIGHTNESS`, rotation had no control, and the status lines/cards could not be narrowed. **Fixed (T58):** Display tab with brightness/rotation/lines/content, applied at boot and on save; defaults reproduce the old behaviour. | High | **fixed** |
+| 10 | **A pixel preview on the device would cost a framebuffer** (and LVGL already owns the Touch7 one). **Fixed (T58):** the preview is text — `ScreenManager` copies the last render into fixed buffers (`screen_preview.h`) and the page draws it; zero heap in the status loop, no bitmap. | Medium | **fixed** |
+| 11 | **Per-pack options could become dead switches** (a fixed layout has no lines; the RGB panel cannot rotate). **Fixed (T58):** `screen/screen_capabilities.h` is the single compile-time answer used by the tab, the handler and the status core (`screenViewConsumesCards()` moved there). | Medium | **fixed** |
 
 ## 12. Source map
 
@@ -189,10 +261,13 @@ from `config_handler.cpp`.
 |---|---|
 | Page form + JS | `chatgpt/src/webpages/assets/page_printer_asset.cpp` |
 | Storage panel | `chatgpt/src/webpages/assets/fragments_storage_asset.{h,cpp}` |
+| Display panel | `chatgpt/src/webpages/assets/fragments_display_asset.{h,cpp}` |
+| Display API | `chatgpt/src/webpages/handlers_unified/display_handler.{h,cpp}`, `web_routes_display.{h,cpp}` |
+| Display options/caps | `chatgpt/src/screen/screen_capabilities.h`, `chatgpt/src/screen/screen_preview.h` |
 | Page renderer + tab engine | `chatgpt/src/webpages/renderers/printer_page_renderer.{h,cpp}` |
 | Config handlers | `chatgpt/src/webpages/handlers_unified/config_handler.cpp` |
 | Routes | `web_routes_core.cpp` (`/printer`), shared `/api/config` registration |
 | Config storage | `chatgpt/src/ConfigManager.{h,cpp}` (`saveSection("system")`, system import in `loadFromLittleFS`) |
 | NTP persistence | `chatgpt/src/NtpManager.{h,cpp}` (`/config/ntp.json`) |
-| Native tests | `tests/native/test_system_persist_real.cpp`, `tests/native/test_ntp_persist_real.cpp`, `tests/native/test_storage_settings.cpp` |
-| Web tests | `tests/web/test_printer_tabs.js`, `tests/web/test_sdcard_feedback.js` |
+| Native tests | `tests/native/test_system_persist_real.cpp`, `tests/native/test_ntp_persist_real.cpp`, `tests/native/test_storage_settings.cpp`, `tests/native/test_display_preview.cpp` |
+| Web tests | `tests/web/test_printer_tabs.js`, `tests/web/test_sdcard_feedback.js`, `tests/web/test_display_tab.js` |

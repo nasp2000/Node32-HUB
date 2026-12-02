@@ -1195,6 +1195,54 @@ public:
         config["system"]["serial_monitor_enabled"] = enabled;
         markDirtyAndScheduleSave();
     }
+
+#if ENABLE_LCD_SCREEN==1
+    // Display tab (/printer): stored in config["system"] so it travels with
+    // /config/system.json — no extra section/file.
+    uint8_t getDisplayBrightness() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_brightness")) return 100;
+        int v = config["system"]["display_brightness"].as<int>();
+        if (v < 10) v = 10;
+        if (v > 100) v = 100;
+        return (uint8_t)v;
+    }
+    void setDisplayBrightness(uint8_t percent) {
+        if (percent < 10) percent = 10;
+        if (percent > 100) percent = 100;
+        config["system"]["display_brightness"] = percent;
+        markDirtyAndScheduleSave();
+    }
+    // 0 = upright, 2 = 180deg. Rotations 1/3 swap the panel geometry, which the
+    // status templates do not reflow for, so they are not offered.
+    uint8_t getDisplayRotation() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_rotation")) return 0;
+        return config["system"]["display_rotation"].as<int>() == 2 ? 2 : 0;
+    }
+    void setDisplayRotation(uint8_t rotation) {
+        config["system"]["display_rotation"] = (rotation == 2) ? 2 : 0;
+        markDirtyAndScheduleSave();
+    }
+    bool getDisplayLineEnabled(uint8_t line) {
+        const char* key = (line == 1) ? "display_line1" : (line == 2) ? "display_line2" : "display_line3";
+        if (!config.containsKey("system") || !config["system"].containsKey(key)) return true;
+        return config["system"][key].as<bool>();
+    }
+    void setDisplayLineEnabled(uint8_t line, bool enabled) {
+        const char* key = (line == 1) ? "display_line1" : (line == 2) ? "display_line2" : "display_line3";
+        config["system"][key] = enabled;
+        markDirtyAndScheduleSave();
+    }
+    // true = line 3 stays on the first (highest priority) card.
+    bool getDisplayPrimaryCardsOnly() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_cards")) return false;
+        const char* v = config["system"]["display_cards"].as<const char*>();
+        return v && strcmp(v, "primary") == 0;
+    }
+    void setDisplayPrimaryCardsOnly(bool primary) {
+        config["system"]["display_cards"] = primary ? "primary" : "all";
+        markDirtyAndScheduleSave();
+    }
+#endif
     uint32_t getHeartbeatInterval() {
         if (!config.containsKey("system") || !config["system"].containsKey("heartbeat_interval")) return 10000;
         return config["system"]["heartbeat_interval"].as<uint32_t>();

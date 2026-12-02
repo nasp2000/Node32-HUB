@@ -11,6 +11,7 @@
 #include "feature_flags.h"
 
 #if ENABLE_LCD_SCREEN==1
+#include "screen/screen_capabilities.h"
 #include "screen/view_context.h"
 #include "screen/view_generic_096.h"
 #include "screen/view_generic_242.h"
@@ -19,18 +20,9 @@
 #include "screen/view_rambox.h"
 #include "screen/view_touch7.h"
 
-// Does the selected status view print the rotating card line? The two fixed
-// layouts (Rambox HUD, Environment grid) do not, so the core skips building the
-// module cards for them — the urgent one (OFFLINE/ALARM) comes from the network
-// and GRBL state and is passed separately (ScreenStatusContext::priorityLine).
-constexpr bool screenViewConsumesCards() {
-#if SCREEN_TYPE == 2 && defined(SELECTED_PACK) && \
-    ((SELECTED_PACK == PACK_RAMBOX) || (SELECTED_PACK == PACK_ENVIRONMENT))
-    return false;
-#else
-    return true;
-#endif
-}
+// screenViewConsumesCards() lives in screen_capabilities.h: the Display tab and
+// the status core must answer the same question (fixed HUD/grid layouts never
+// print the rotating card line, so the core skips building it for them).
 
 #if SCREEN_TYPE == 3
 static inline void screenDrawStatusView(ScreenManager &mgr,

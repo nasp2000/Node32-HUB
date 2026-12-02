@@ -1,0 +1,135 @@
+#pragma once
+// screen_preview.h — text snapshot of the last status render, for the Display tab.
+//
+// The preview is TEXT on purpose: the device keeps no framebuffer for it and the
+// page draws the panel with CSS. Fixed buffers only, so the status loop copies
+// into preallocated memory and /api/display builds its JSON in a stack buffer —
+// no String, no bitmap, no per-cycle heap.
+//
+// Pure C++ (no Arduino, no display driver): host-testable, used by ScreenManager
+// (writer) and the display handler (reader).
+
+#include <stdint.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <string.h>
+
+#define SCREEN_PREVIEW_LINE1_MAX 64
+#define SCREEN_PREVIEW_LINE2_MAX 96
+#define SCREEN_PREVIEW_LINE3_MAX 64
+
+struct ScreenPreviewText {
+    bool    valid;       // a status render has happened
+    uint8_t cardCount;   // cards in the line-3 rotation
+    char    line1[SCREEN_PREVIEW_LINE1_MAX];
+    char    line2[SCREEN_PREVIEW_LINE2_MAX];
+    char    line3[SCREEN_PREVIEW_LINE3_MAX];
+};
+
+// Copy into a fixed buffer, always NUL-terminated (truncates silently).
+// A cut never leaves half a UTF-8 sequence behind (the page would show a
+// replacement glyph).
+inline void screenPreviewSet(char* dst, size_t size, const char* src) {
+    if (!dst || size == 0) return;
+    if (!src) { dst[0] = '\0'; return; }
+    size_t i = 0;
+    while (src[i] && (i + 1) < size) { dst[i] = src[i]; ++i; }
+    if (src[i]) {
+        // Truncated: is the last sequence complete? Walk back to its lead byte.
+        size_t j = i;
+        while (j > 0 && ((unsigned char)dst[j - 1] & 0xC0) == 0x80) --j;
+        if (j > 0) {
+            const unsigned char lead = (unsigned char)dst[j - 1];
+            const size_t need = (lead >= 0xF0) ? 4u : (lead >= 0xE0) ? 3u : (lead >= 0xC0) ? 2u : 1u;
+            if ((i - (j - 1)) < need) i = j - 1;   // incomplete: cut before the lead
+        }
+    }
+    dst[i] = '\0';
+}
+
+// Everything /api/display answers, assembled by the handler.
+struct ScreenPreviewInfo {
+    const char* profile;      // activeDisplayProfile().label
+    uint16_t    width;
+    uint16_t    height;
+    uint8_t     textSize;     // size the status rows really draw at
+    uint8_t     brightness;   // 10..100
+    uint8_t     rotation;     // 0 or 2 (0deg / 180deg)
+    bool        line1;
+    bool        line2;
+    bool        line3;
+    bool        primaryCards; // line 3: all cards rotate / first card only
+    bool        canRotate;
+    bool        canLines;
+    bool        canContent;
+    const ScreenPreviewText* preview;
+};
+
+// Bounded append (never overruns; keeps NUL). Returns the new length.
+inline size_t screenPreviewAppend(char* out, size_t outSize, size_t len, const char* fmt, ...) {
+    if (!out || outSize == 0 || len >= outSize) return len;
+    va_list ap;
+    va_start(ap, fmt);
+    const int wrote = vsnprintf(out + len, outSize - len, fmt, ap);
+    va_end(ap);
+    if (wrote < 0) return len;
+    const size_t added = (size_t)wrote;
+    len += added;
+    if (len >= outSize) len = outSize - 1;   // truncated; keep NUL
+    return len;
+}
+
+// JSON string literal (quotes included), escaping " and \ and flattening controls.
+inline size_t screenPreviewAppendJsonString(char* out, size_t outSize, size_t len, const char* s) {
+    len = screenPreviewAppend(out, outSize, len, "\"");
+    if (s) {
+        for (size_t i = 0; s[i] && len + 2 < outSize; ++i) {
+            const char c = s[i];
+            if (c == '"' || c == '\\') {
+                out[len++] = '\\';
+                out[len++] = c;
+            } else if ((unsigned char)c < 0x20) {
+                out[len++] = ' ';
+            } else {
+                out[len++] = c;
+            }
+        }
+        out[len] = '\0';
+    }
+    len = screenPreviewAppend(out, outSize, len, "\"");
+    return len;
+}
+
+// Builds the whole /api/display payload in `out`. Returns the JSON length.
+inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewInfo& in) {
+    if (!out || outSize == 0) return 0;
+    out[0] = '\0';
+    size_t len = 0;
+    len = screenPreviewAppend(out, outSize, len,
+        "{\"ok\":true,\"profile\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, in.profile);
+    len = screenPreviewAppend(out, outSize, len,
+        ",\"w\":%u,\"h\":%u,\"textSize\":%u,\"brightness\":%u,\"rotation\":%u"
+        ",\"lines\":{\"l1\":%s,\"l2\":%s,\"l3\":%s}"
+        ",\"content\":\"%s\""
+        ",\"caps\":{\"rotation\":%s,\"lines\":%s,\"content\":%s}",
+        (unsigned)in.width, (unsigned)in.height, (unsigned)in.textSize,
+        (unsigned)in.brightness, (unsigned)in.rotation,
+        in.line1 ? "true" : "false", in.line2 ? "true" : "false", in.line3 ? "true" : "false",
+        in.primaryCards ? "primary" : "all",
+        in.canRotate ? "true" : "false", in.canLines ? "true" : "false", in.canContent ? "true" : "false");
+
+    const ScreenPreviewText* p = in.preview;
+    const bool valid = (p && p->valid);
+    len = screenPreviewAppend(out, outSize, len,
+        ",\"preview\":{\"valid\":%s,\"cards\":%u,\"l1\":",
+        valid ? "true" : "false", (unsigned)(p ? p->cardCount : 0));
+    len = screenPreviewAppendJsonString(out, outSize, len, p ? p->line1 : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"l2\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, p ? p->line2 : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"l3\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, p ? p->line3 : "");
+    len = screenPreviewAppend(out, outSize, len, "}}");
+    return len;
+}

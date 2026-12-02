@@ -72,6 +72,10 @@ public:
     void setWeight(int idx, uint8_t w) { if (inRange(idx)) cards_[idx].weight = w ? w : 1; }
     void setStale(int idx, bool s) { if (inRange(idx)) cards_[idx].stale = s; }
 
+    // Display tab "primary card only": keep the first card (always the highest
+    // priority: OFFLINE/ALARM/the pack's main instrument) and drop the rotation.
+    void keepFirst() { if (count_ > 1) count_ = 1; }
+
     const ScreenCard* at(int idx) const { return inRange(idx) ? &cards_[idx] : nullptr; }
 
     // Weights for screenRotationIndex().

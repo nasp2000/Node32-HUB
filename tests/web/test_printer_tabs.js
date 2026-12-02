@@ -31,14 +31,15 @@ const STORAGE_BODY = block(STORAGE, 'STORAGE');
 const TABS = block(RENDERER, 'JSTABS');
 
 // What the renderer prints for a build with the storage page enabled.
-function pageHtml(withStorage) {
+function pageHtml(withStorage, withDisplay) {
   return '<!doctype html><html><body>' + BODY +
     (withStorage ? "<section id='sec-storage' role='tabpanel' aria-label='Storage' hidden>" + STORAGE_BODY + '</section>' : '') +
+    (withDisplay ? "<section id='sec-display' role='tabpanel' aria-label='Display' hidden><div id='disp_panel'></div></section>" : '') +
     TABS + '</body></html>';
 }
 
-function boot(withStorage, url) {
-  const dom = new JSDOM(pageHtml(withStorage), { url: url || 'http://localhost/printer', runScripts: 'dangerously' });
+function boot(withStorage, url, withDisplay) {
+  const dom = new JSDOM(pageHtml(withStorage, withDisplay), { url: url || 'http://localhost/printer', runScripts: 'dangerously' });
   // The engine waits for DOMContentLoaded, as it does in a browser.
   return new Promise(function (resolve) {
     if (dom.window.document.readyState === 'complete') resolve(dom.window);
@@ -47,16 +48,16 @@ function boot(withStorage, url) {
 }
 
 function shown(w) {
-  return ['sec-system', 'sec-language', 'sec-ntp', 'sec-storage']
+  return ['sec-system', 'sec-language', 'sec-ntp', 'sec-storage', 'sec-display']
     .filter(function (id) { const el = w.document.getElementById(id); return el && !el.hidden; });
 }
 
 test('the tab bar is markup with translated labels, not JS-built', function () {
   const bar = BODY.match(/<div id='sett-tabs'[^>]*>([\s\S]*?)<\/div>/);
   ok(bar, '#sett-tabs missing');
-  const keys = ['settTabSystem', 'settTabLanguage', 'settTabNtp', 'settTabStorage'];
+  const keys = ['settTabSystem', 'settTabLanguage', 'settTabNtp', 'settTabStorage', 'settTabDisplay'];
   keys.forEach(function (k) { ok(bar[1].indexOf("data-i18n='" + k + "'") >= 0, k + ' missing'); });
-  is((bar[1].match(/class='prn-tab-btn/g) || []).length, 4, 'four buttons');
+  is((bar[1].match(/class='prn-tab-btn/g) || []).length, 5, 'five buttons');
   // No Portuguese label baked into the engine (the old script had ['Nome','Idioma','NTP']).
   ok(TABS.indexOf("'Nome'") < 0, 'engine must not carry labels');
   ok(TABS.indexOf('printer-form') < 0, 'engine must not depend on the form');
@@ -100,6 +101,15 @@ test('Storage tab shows the settings and hides the system Save', async function 
   ok(w.document.getElementById('sd_save'), 'storage Save present');
 });
 
+test('the Display tab hides the system Save like Storage does', async function () {
+  const w = await boot(true, 'http://localhost/printer', true);
+  const btns = w.document.getElementById('sett-tabs').getElementsByTagName('button');
+  btns[4].click();
+  is(shown(w).join(','), 'sec-display', 'Display visible alone');
+  is(w.document.getElementById('sett-save-row').hidden, true, 'system Save hidden on Display');
+  is(w.location.hash, '#display', 'deep link kept');
+});
+
 test('#storage opens the Storage tab directly (old /sdcard links)', async function () {
   const w = await boot(true, 'http://localhost/printer#storage');
   is(shown(w).join(','), 'sec-storage', 'deep link selects Storage');
@@ -110,8 +120,11 @@ test('a build without the storage page hides its tab and keeps the rest usable',
   const w = await boot(false);
   const btns = w.document.getElementById('sett-tabs').getElementsByTagName('button');
   is(btns[3].style.display, 'none', 'storage button hidden');
+  is(btns[4].style.display, 'none', 'display button hidden too (no panel in this build)');
   btns[3].click();                       // a dead button must not blank the page
   is(shown(w).join(','), 'sec-system', 'clicking the dead tab keeps System');
+  btns[4].click();
+  is(shown(w).join(','), 'sec-system', 'the dead display tab keeps System');
   btns[1].click();
   is(shown(w).join(','), 'sec-language', 'other tabs still work');
 });

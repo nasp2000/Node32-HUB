@@ -1,0 +1,33 @@
+#pragma once
+// screen_capabilities.h — what the Display tab may offer for this build.
+//
+// Compile-time only (feature flags + SCREEN_TYPE + SELECTED_PACK): no display
+// driver, no Arduino, so the web renderer/handler and the status core can both
+// ask the same question and the answer cannot drift.
+//
+//   rotation  — the I2C OLED panels can be flipped 180deg; the RGB panel cannot.
+//   lines     — only the generic 3-line template draws line 1/2/3 separately.
+//   content   — line-3 cards; the fixed HUD/grid layouts (2.42" Rambox/HomeE32)
+//               never print line 3, so there is nothing to choose.
+
+#include "feature_flags.h"
+
+#if ENABLE_LCD_SCREEN==1
+
+constexpr bool screenCanRotate() { return SCREEN_TYPE != 3; }
+
+// The 0.96" generic template draws line 1/2/3 separately, and the Touch7
+// showStatus() takes the same three lines. The 2.42" views print their own
+// fields (IP/storage/card), so a line toggle there would be a dead switch.
+constexpr bool screenHasLineToggles() { return SCREEN_TYPE == 1 || SCREEN_TYPE == 3; }
+
+constexpr bool screenViewConsumesCards() {
+#if SCREEN_TYPE == 2 && defined(SELECTED_PACK) && \
+    ((SELECTED_PACK == PACK_RAMBOX) || (SELECTED_PACK == PACK_ENVIRONMENT))
+    return false;
+#else
+    return true;
+#endif
+}
+
+#endif // ENABLE_LCD_SCREEN

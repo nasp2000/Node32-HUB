@@ -176,6 +176,7 @@ bool ScreenManager::begin() {
     lcdInitialized = true;
     bootTime = millis();
     lastUpdate = 0;
+    applyDisplaySettings();   // Display tab: brightness (panel layout is fixed)
     Serial.println(F("[TOUCH7] display pronto (800x480 LVGL)"));
     return true;
 #endif
@@ -210,7 +211,7 @@ bool ScreenManager::begin() {
 
     // Mark initialized right after successful begin so we can apply brightness/contrast.
     lcdInitialized = true;
-    setBrightness(OLED_DEFAULT_BRIGHTNESS);
+    applyDisplaySettings();   // Display tab: brightness + 0/180deg rotation
 
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RAMBOX) && (SCREEN_TYPE == 2)
     runRamboxBootAnimation(oled);
@@ -252,6 +253,21 @@ void ScreenManager::setBrightness(uint8_t brightness) {
     oled.ssd1306_command(brightness);
     // Enable dim mode only at very low brightness levels.
     oled.dim(brightness < 32);
+}
+
+void ScreenManager::applyDisplaySettings() {
+    displayLine1_ = configManager.getDisplayLineEnabled(1);
+    displayLine2_ = configManager.getDisplayLineEnabled(2);
+    displayLine3_ = configManager.getDisplayLineEnabled(3);
+    displayPrimaryCards_ = configManager.getDisplayPrimaryCardsOnly();
+
+    const uint8_t percent = configManager.getDisplayBrightness();   // 10..100
+    setBrightness((uint8_t)(((uint16_t)percent * 255u) / 100u));
+#if SCREEN_TYPE != 3
+    // The RGB panel is fixed; rotations 1/3 would swap the geometry the
+    // templates draw into, so only 0/180deg are offered and applied.
+    if (lcdInitialized) oled.setRotation(configManager.getDisplayRotation());
+#endif
 }
 
 void ScreenManager::update() {
@@ -807,6 +823,13 @@ void ScreenManager::showStatusScreen() {
         screenBuildPackCards(cards);
     }
 
+    // Display tab "content": keep the highest-priority card (OFFLINE/ALARM/the
+    // pack's main instrument) and stop the rotation. Applied before the index
+    // logic so a truncated list cannot point past its end.
+    if (displayPrimaryCards_ && cards.count() > 1) {
+        cards.keepFirst();
+    }
+
     if (!cards.empty()) {
         static unsigned long lastRotateMs = 0;
         static uint32_t rotationTick = 0;
@@ -846,6 +869,20 @@ void ScreenManager::showStatusScreen() {
     // per pack, selected by screen/view_selector.h). Only the shared line
     // builders stay here; rendering is delegated so new packs or displays
     // never touch this core file.
+    // Display tab: a disabled line is blanked, never removed — the templates
+    // keep their row positions, so the layout stays balanced.
+    if (!displayLine1_) line1 = "";
+    if (!displayLine2_) line2 = "";
+    if (!displayLine3_) line3 = "";
+
+    // Preview for GET /api/display: the exact strings the template receives.
+    // Fixed buffers, no heap, no framebuffer — the page draws the panel.
+    preview_.valid = true;
+    preview_.cardCount = (uint8_t)cards.count();
+    screenPreviewSet(preview_.line1, sizeof(preview_.line1), line1.c_str());
+    screenPreviewSet(preview_.line2, sizeof(preview_.line2), line2.c_str());
+    screenPreviewSet(preview_.line3, sizeof(preview_.line3), line3.c_str());
+
     // Urgent card (OFFLINE/ALARM): views with a fixed layout never print line 3,
     // so they get it separately instead of losing the alarm.
     String priorityLine;

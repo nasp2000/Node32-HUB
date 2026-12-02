@@ -238,6 +238,15 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["system"]["charts_page_enabled"] = true;
     config["system"]["charts_exempt_sessions"] = true;
     config["system"]["serial_monitor_enabled"] = false;
+#if ENABLE_LCD_SCREEN==1
+    // Display tab (defaults reproduce the previous fixed behaviour).
+    config["system"]["display_brightness"] = 100;
+    config["system"]["display_rotation"] = 0;
+    config["system"]["display_line1"] = true;
+    config["system"]["display_line2"] = true;
+    config["system"]["display_line3"] = true;
+    config["system"]["display_cards"] = "all";
+#endif
 #if defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
     config["system_name"] = "Node32-8DI8DO";
 #else
@@ -644,6 +653,14 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["system"].containsKey("charts_page_enabled")) config["system"]["charts_page_enabled"] = true;
     if (!config["system"].containsKey("charts_exempt_sessions")) config["system"]["charts_exempt_sessions"] = true;
     if (!config["system"].containsKey("serial_monitor_enabled")) config["system"]["serial_monitor_enabled"] = false;
+#if ENABLE_LCD_SCREEN==1
+    if (!config["system"].containsKey("display_brightness")) config["system"]["display_brightness"] = 100;
+    if (!config["system"].containsKey("display_rotation")) config["system"]["display_rotation"] = 0;
+    if (!config["system"].containsKey("display_line1")) config["system"]["display_line1"] = true;
+    if (!config["system"].containsKey("display_line2")) config["system"]["display_line2"] = true;
+    if (!config["system"].containsKey("display_line3")) config["system"]["display_line3"] = true;
+    if (!config["system"].containsKey("display_cards")) config["system"]["display_cards"] = "all";
+#endif
 #if defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
     if (!config.containsKey("system_name")) config["system_name"] = "Node32-8DI8DO";
 #else

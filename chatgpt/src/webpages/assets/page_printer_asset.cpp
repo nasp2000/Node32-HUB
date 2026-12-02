@@ -11,6 +11,7 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
 <button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-language' data-panel='sec-language' data-i18n='settTabLanguage'>Language</button>
 <button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-ntp' data-panel='sec-ntp' data-i18n='settTabNtp'>NTP</button>
 <button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-storage' data-panel='sec-storage' data-i18n='settTabStorage'>Storage</button>
+<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-display' data-panel='sec-display' data-i18n='settTabDisplay'>Display</button>
 </div>
 
 <form id='printer-form' action='/api/config' method='POST'><input type='hidden' name='_html' value='1'>

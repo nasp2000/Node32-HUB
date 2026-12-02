@@ -2,6 +2,9 @@
 
 #include "../assets/page_printer_asset.h"
 #include "../assets/fragments_storage_asset.h"
+#if ENABLE_LCD_SCREEN==1
+#include "../assets/fragments_display_asset.h"
+#endif
 #include "page_render_common.h"
 #include "../../feature_flags.h"
 
@@ -18,12 +21,87 @@ function ready(fn){if(document.readyState==='loading')document.addEventListener(
 ready(function(){var bar=byId('sett-tabs');if(!bar)return;var btns=bar.getElementsByTagName('button');var panels=[];var save=byId('sett-save-row');var i,start=0,want=location.hash.replace('#','');
 for(i=0;i<btns.length;i++){panels.push(byId(btns[i].getAttribute('data-panel')));if(btns[i].getAttribute('data-panel')==='sec-'+want)start=i;}
 function show(ix,updateHash){if(!panels[ix])return;for(var j=0;j<btns.length;j++){if(!panels[j])continue;var on=(j===ix);panels[j].hidden=!on;btns[j].className=on?'prn-tab-btn active':'prn-tab-btn';btns[j].setAttribute('aria-selected',on?'true':'false');}
-if(save)save.hidden=(btns[ix].getAttribute('data-panel')==='sec-storage');
+if(save){var dp=btns[ix].getAttribute('data-panel');save.hidden=(dp==='sec-storage'||dp==='sec-display');}
 if(updateHash&&history.replaceState)history.replaceState(null,'',ix>0?'#'+btns[ix].getAttribute('data-panel').slice(4):location.pathname+location.search);}
 for(i=0;i<btns.length;i++){(function(ix){btns[i].onclick=function(){show(ix,true);};})(i);}
 for(i=0;i<btns.length;i++){if(!panels[i])btns[i].style.display='none';}
 if(panels[start])show(start,false);});
 })();</script>)JSTABS";
+
+#if ENABLE_LCD_SCREEN==1
+// Display tab: reads /api/display, draws the panel with DOM text (the device
+// sends no bitmap) and saves the options. No polling loop: the snapshot is
+// fetched on load, when the tab is opened and after a save.
+static const char DISPLAY_TAB_SCRIPT[] PROGMEM = R"JSDISP(<script>(function(){
+function byId(id){return document.getElementById(id);}
+function ready(fn){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fn);else fn();}
+function t(key,fb){return (typeof window._t==='function')?window._t(key,fb):fb;}
+ready(function(){
+  var root=byId('sec-display');if(!root)return;
+  var st=null;
+  function msg(text,ok){var m=byId('disp_msg');if(!m)return;m.textContent=text||'';m.style.color=ok?'#34d399':'#f87171';}
+  function applyLocal(){
+    var b=parseInt(byId('disp_brightness').value,10)||100;
+    byId('disp_brightness_val').textContent=b+'%';
+    var rot=parseInt(byId('disp_rotation').value,10)||0;
+    var panel=byId('disp_panel');
+    panel.style.transform=(rot===2)?'rotate(180deg)':'none';
+    panel.style.opacity=(0.45+0.55*(b/100)).toFixed(2);
+    var ids=['disp_line1','disp_line2','disp_line3'];
+    for(var i=0;i<ids.length;i++){byId('disp_l'+(i+1)).style.visibility=byId(ids[i]).checked?'visible':'hidden';}
+    var meta=byId('disp_meta');
+    if(st&&st.ok){
+      var sel=byId('disp_content');
+      var contentLabel=(sel.options[sel.selectedIndex]||{}).text||'';
+      meta.textContent=(st.profile||'')+' · '+contentLabel+' · '+b+'%';
+    }
+  }
+  function render(){
+    if(!st||!st.ok)return;
+    var caps=st.caps||{};
+    byId('disp_rot_row').hidden=!caps.rotation;
+    byId('disp_lines_row').hidden=!caps.lines;
+    byId('disp_content_row').hidden=!caps.content;
+    byId('disp_brightness').value=st.brightness;
+    byId('disp_rotation').value=String(st.rotation);
+    var lines=st.lines||{};
+    byId('disp_line1').checked=!!lines.l1;
+    byId('disp_line2').checked=!!lines.l2;
+    byId('disp_line3').checked=!!lines.l3;
+    byId('disp_content').value=st.content;
+    var pv=st.preview||{};
+    byId('disp_l1').textContent=pv.l1||'';
+    byId('disp_l2').textContent=pv.l2||'';
+    byId('disp_l3').textContent=pv.l3||'';
+    byId('disp_panel').style.aspectRatio=(st.w||128)+' / '+(st.h||64);
+    applyLocal();
+  }
+  function load(){
+    fetch('/api/display',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){st=d;render();})
+      .catch(function(){msg(t('dispUnavailable','Preview unavailable'),false);});
+  }
+  byId('disp_brightness').addEventListener('input',applyLocal);
+  byId('disp_rotation').addEventListener('change',applyLocal);
+  byId('disp_content').addEventListener('change',applyLocal);
+  var boxes=['disp_line1','disp_line2','disp_line3'];
+  for(var i=0;i<boxes.length;i++){byId(boxes[i]).addEventListener('change',applyLocal);}
+  byId('disp_save').addEventListener('click',function(){
+    var body={brightness:parseInt(byId('disp_brightness').value,10)||100,
+              rotation:parseInt(byId('disp_rotation').value,10)||0,
+              l1:byId('disp_line1').checked,l2:byId('disp_line2').checked,l3:byId('disp_line3').checked,
+              content:byId('disp_content').value};
+    msg(t('dispSaving','Saving...'),true);
+    fetch('/api/display',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json();})
+      .then(function(d){if(d&&d.success){msg(d.message||t('dispSaved','Saved'),true);load();}else{msg((d&&d.msg)||t('dispError','Error'),false);}})
+      .catch(function(){msg(t('dispNetworkError','Network error'),false);});
+  });
+  var tab=document.querySelector("[data-panel='sec-display']");
+  if(tab)tab.addEventListener('click',load);
+  load();
+});
+})();</script>)JSDISP";
+#endif
 
 size_t streamPrinterPageToPrint(Print& out) {
     size_t n = 0;
@@ -47,8 +125,22 @@ size_t streamPrinterPageToPrint(Print& out) {
     out.print(F("</section>"));
 #endif
 
+#if ENABLE_LCD_SCREEN==1
+    // Display tab: only on builds with a screen (the tab engine hides the button
+    // when this panel is absent).
+    out.print(F("<section id='sec-display' role='tabpanel' aria-label='Display' hidden>"));
+    out.print(FPSTR(PAGE_DISPLAY_SETTINGS));
+    n += strlen_P(PAGE_DISPLAY_SETTINGS);
+    out.print(F("</section>"));
+#endif
+
     out.print(FPSTR(PRINTER_TABS_SCRIPT));
     n += strlen_P(PRINTER_TABS_SCRIPT);
+
+#if ENABLE_LCD_SCREEN==1
+    out.print(FPSTR(DISPLAY_TAB_SCRIPT));
+    n += strlen_P(DISPLAY_TAB_SCRIPT);
+#endif
 
     out.print(FPSTR(PAGE_PRINTER_SCRIPT));
     n += strlen_P(PAGE_PRINTER_SCRIPT);

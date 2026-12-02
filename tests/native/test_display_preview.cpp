@@ -1,0 +1,184 @@
+// Native tests for the Display tab data path (screen/screen_preview.h) and the
+// line-3 content switch (ScreenCardList::keepFirst).
+//
+// The preview is TEXT: ScreenManager copies the last status render into fixed
+// buffers and /api/display assembles its JSON in a stack buffer. Nothing here
+// allocates, so the status loop and the endpoint stay heap-neutral.
+
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+
+#include "../../chatgpt/src/screen/screen_preview.h"
+#include "../../chatgpt/src/screen/screen_cards.h"
+#include "../../chatgpt/src/screen/screen_capabilities.h"
+
+#include <ArduinoJson.h>
+
+#include <cstring>
+#include <string>
+
+namespace {
+
+ScreenPreviewInfo baseInfo() {
+    static ScreenPreviewText pv{};
+    pv.valid = true;
+    pv.cardCount = 3;
+    screenPreviewSet(pv.line1, sizeof(pv.line1), "IP: 192.168.1.29");
+    screenPreviewSet(pv.line2, sizeof(pv.line2), "Uptime: 3d 04:12 | Heap: 210KB");
+    screenPreviewSet(pv.line3, sizeof(pv.line3), "TDK 600V 1.30A CV");
+
+    ScreenPreviewInfo in{};
+    in.profile = "SSD1306 0.96in";
+    in.width = 128;
+    in.height = 64;
+    in.textSize = 2;
+    in.brightness = 80;
+    in.rotation = 2;
+    in.line1 = true;
+    in.line2 = false;
+    in.line3 = true;
+    in.primaryCards = true;
+    in.canRotate = true;
+    in.canLines = true;
+    in.canContent = true;
+    in.preview = &pv;
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("the payload carries options, caps and the last render") {
+    char buf[768];
+    const size_t n = screenPreviewJson(buf, sizeof(buf), baseInfo());
+    CHECK(n > 0);
+    CHECK(std::strlen(buf) == n);
+
+    JsonDocument doc;
+    REQUIRE(deserializeJson(doc, std::string(buf)) == DeserializationError::Ok);
+    CHECK(doc["ok"].as<bool>());
+    CHECK(std::string(doc["profile"].as<const char*>()) == "SSD1306 0.96in");
+    CHECK(doc["w"].as<int>() == 128);
+    CHECK(doc["h"].as<int>() == 64);
+    CHECK(doc["textSize"].as<int>() == 2);
+    CHECK(doc["brightness"].as<int>() == 80);
+    CHECK(doc["rotation"].as<int>() == 2);
+    CHECK(doc["lines"]["l1"].as<bool>());
+    CHECK_FALSE(doc["lines"]["l2"].as<bool>());
+    CHECK(doc["lines"]["l3"].as<bool>());
+    CHECK(std::string(doc["content"].as<const char*>()) == "primary");
+    CHECK(doc["caps"]["rotation"].as<bool>());
+    CHECK(doc["caps"]["lines"].as<bool>());
+    CHECK(doc["caps"]["content"].as<bool>());
+    CHECK(doc["preview"]["valid"].as<bool>());
+    CHECK(doc["preview"]["cards"].as<int>() == 3);
+    CHECK(std::string(doc["preview"]["l1"].as<const char*>()) == "IP: 192.168.1.29");
+    CHECK(std::string(doc["preview"]["l3"].as<const char*>()) == "TDK 600V 1.30A CV");
+}
+
+TEST_CASE("a no-screen build advertises no capabilities and no preview") {
+    ScreenPreviewInfo in = baseInfo();
+    in.canRotate = false;
+    in.canLines = false;
+    in.canContent = false;
+    in.preview = nullptr;
+
+    char buf[512];
+    screenPreviewJson(buf, sizeof(buf), in);
+    JsonDocument doc;
+    REQUIRE(deserializeJson(doc, std::string(buf)) == DeserializationError::Ok);
+    CHECK_FALSE(doc["caps"]["rotation"].as<bool>());
+    CHECK_FALSE(doc["caps"]["lines"].as<bool>());
+    CHECK_FALSE(doc["caps"]["content"].as<bool>());
+    CHECK_FALSE(doc["preview"]["valid"].as<bool>());
+    CHECK(doc["preview"]["cards"].as<int>() == 0);
+}
+
+TEST_CASE("quotes, backslashes and control bytes cannot break the JSON") {
+    ScreenPreviewText pv{};
+    pv.valid = true;
+    screenPreviewSet(pv.line1, sizeof(pv.line1), "SSID \"x\\y\"\tz");
+    ScreenPreviewInfo in = baseInfo();
+    in.preview = &pv;
+
+    char buf[768];
+    screenPreviewJson(buf, sizeof(buf), in);
+    JsonDocument doc;
+    REQUIRE(deserializeJson(doc, std::string(buf)) == DeserializationError::Ok);
+    CHECK(std::string(doc["preview"]["l1"].as<const char*>()) == "SSID \"x\\y\" z");
+}
+
+TEST_CASE("buffers truncate without losing the terminator or overrunning") {
+    char small[8];
+    screenPreviewSet(small, sizeof(small), "0123456789");
+    CHECK(std::strlen(small) == 7);
+    CHECK(std::strcmp(small, "0123456") == 0);
+
+    char empty[4] = {'X', 'X', 'X', 'X'};
+    screenPreviewSet(empty, sizeof(empty), nullptr);
+    CHECK(empty[0] == '\0');
+
+    // A payload that does not fit: bounded, NUL-terminated, canary intact.
+    char buf[96];
+    std::memset(buf, 'Z', sizeof(buf));
+    buf[sizeof(buf) - 1] = 'Q';
+    ScreenPreviewInfo in = baseInfo();
+    const size_t n = screenPreviewJson(buf, sizeof(buf) - 1, in);
+    CHECK(n <= sizeof(buf) - 2);
+    CHECK(buf[n] == '\0');
+    CHECK(buf[sizeof(buf) - 1] == 'Q');
+}
+
+TEST_CASE("truncation never splits a UTF-8 sequence") {
+    // 2-byte char (é = C3 A9) cut after its lead byte.
+    char b1[3];
+    screenPreviewSet(b1, sizeof(b1), "a\xC3\xA9x");
+    CHECK(std::strcmp(b1, "a") == 0);
+
+    // Complete 2-byte char at the end is kept.
+    char b2[4];
+    screenPreviewSet(b2, sizeof(b2), "a\xC3\xA9");
+    CHECK(std::strcmp(b2, "a\xC3\xA9") == 0);
+
+    // 3-byte char (€ = E2 82 AC) cut after two bytes.
+    char b3[3];
+    screenPreviewSet(b3, sizeof(b3), "a\xE2\x82\xACx");
+    CHECK(std::strcmp(b3, "a") == 0);
+
+    // 4-byte char (emoji) cut after two bytes.
+    char b4[3];
+    screenPreviewSet(b4, sizeof(b4), "a\xF0\x9F\x98\x80x");
+    CHECK(std::strcmp(b4, "a") == 0);
+}
+
+TEST_CASE("content=primary keeps the highest-priority card only") {
+    ScreenCardList cards;
+    cards.add("! OFFLINE");
+    cards.add("TDK 600V 1.30A CV");
+    cards.add("AHT20 24.1C 55%");
+    CHECK(cards.count() == 3);
+    cards.keepFirst();
+    CHECK(cards.count() == 1);
+    REQUIRE(cards.at(0) != nullptr);
+    CHECK(std::strcmp(cards.at(0)->text, "! OFFLINE") == 0);
+    CHECK(cards.at(1) == nullptr);
+
+    cards.keepFirst();                 // already one: no-op, no crash
+    CHECK(cards.count() == 1);
+
+    ScreenCardList emptyList;
+    emptyList.keepFirst();
+    CHECK(emptyList.count() == 0);
+}
+
+#if ENABLE_LCD_SCREEN==1
+TEST_CASE("capabilities follow the compiled screen") {
+    CHECK(screenCanRotate() == (SCREEN_TYPE != 3));
+    CHECK(screenHasLineToggles() == (SCREEN_TYPE == 1 || SCREEN_TYPE == 3));
+#if SCREEN_TYPE == 2 && defined(SELECTED_PACK) && \
+    ((SELECTED_PACK == PACK_RAMBOX) || (SELECTED_PACK == PACK_ENVIRONMENT))
+    CHECK_FALSE(screenViewConsumesCards());
+#else
+    CHECK(screenViewConsumesCards());
+#endif
+}
+#endif

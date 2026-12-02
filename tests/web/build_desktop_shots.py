@@ -1036,6 +1036,14 @@ PRINTER_SEED = r"""
       auto_cleanup: true, cleanup_threshold: 80, keep_days: 0
     },
     '/api/sd-action': { status: 'ok' },
+    '/api/display': {
+      ok: true, profile: 'SSD1306 0.96in', w: 128, h: 64, textSize: 2,
+      brightness: 100, rotation: 0,
+      lines: { l1: true, l2: true, l3: true }, content: 'all',
+      caps: { rotation: true, lines: true, content: true },
+      preview: { valid: true, cards: 4, l1: 'IP: 192.168.1.29',
+                 l2: 'Uptime: 3d 04:12 | Heap: 210KB', l3: 'TDK 600V 1.30A CV' }
+    },
     '/api/config': { success: true }
   };
 })();
@@ -1245,11 +1253,15 @@ def printer_page_html(src, seed):
     renderer = (WEB / '../../chatgpt/src/webpages/renderers/printer_page_renderer.cpp').resolve().read_text(encoding='utf-8')
     auto_js = (WEB / '../../chatgpt/src/webpages/auto_js.h').resolve().read_text(encoding='utf-8')
     storage = (assets / 'fragments_storage_asset.cpp').read_text(encoding='utf-8')
+    display = (assets / 'fragments_display_asset.cpp').read_text(encoding='utf-8')
 
     html = rstr(src, 'PAGE_PRINTER_HEAD') + rstr(src, 'PAGE_PRINTER_BODY')
     html += "<section id='sec-storage' role='tabpanel' aria-label='Storage' hidden>"
     html += rstr(storage, 'PAGE_STORAGE_SETTINGS') + '</section>'
+    html += "<section id='sec-display' role='tabpanel' aria-label='Display' hidden>"
+    html += rstr(display, 'PAGE_DISPLAY_SETTINGS') + '</section>'
     html += rstr(renderer, 'PRINTER_TABS_SCRIPT')
+    html += rstr(renderer, 'DISPLAY_TAB_SCRIPT')
     html += rstr(src, 'PAGE_PRINTER_SCRIPT')
     html += rstr(src, 'PAGE_PRINTER_FOOTER')
 
