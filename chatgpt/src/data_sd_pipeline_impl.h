@@ -9,6 +9,7 @@
 #include "flash_fallback_store.h" // no-SD LittleFS writers + email collect (stub when disabled)
 #include "chart_ring_serve.h" // PSRAM-first serve math shared by all .chart endpoints
 #include "chart_mirror_guard.h" // RS232 .chart mirror cadence (SD-8)
+#include "rs232_capture_policy.h" // ONE .csv per port when a module owns it
 // QUEUE PROCESSOR TASK - Runs independently every 5s
 // GARANTEE: Emails in queue are ALWAYS processed, even without RS232/LPT data
 // ============================================================================
@@ -179,7 +180,22 @@ static String storageReadFile(const String &folderPath, const String &filename) 
 // Supports formatting by structures (ISQ20) in tabular format
 // NEW: Triggers immediate email if recipient match (streaming)
 // timestampRecepcao_ms: millis() of the moment of the last real reception (for accurate timestamp)
-static void logDataToSdcard(const String &source, const String &data, unsigned long timestampRecepcao_ms, bool forceRaw) {
+static 
+// ONE .csv per port (rs232_capture_policy.h): when a module owns this UART and
+// writes its own standard day CSV (TDK today), the passive capture writes no
+// day file — the module file is the only one. Modules without a CSV (Amada/
+// IPG/plain) keep the capture, which is their only file. LPT is never affected.
+static inline bool rs232CaptureDayFileAllowed(const String& source) {
+    if (!source.equalsIgnoreCase("RS232")) return true;
+#if ENABLE_TDK_LAMBDA==1
+    return rs232CaptureKeepsDayFile(configManager.getTdkLambdaEnabled(),
+                                    configManager.getTdkLambdaCsv());
+#else
+    return true;
+#endif
+}
+
+void logDataToSdcard(const String &source, const String &data, unsigned long timestampRecepcao_ms, bool forceRaw) {
 #if ENABLE_SDCARD==1
     // Check if SD card logging is enabled
     if (!configManager.getSdcardEnabled()) return;
@@ -334,7 +350,7 @@ static void logDataToSdcard(const String &source, const String &data, unsigned l
     
     if (currentStorageMode == STORAGE_MODE_SD) {
         // PRIMARY: Write to SD card
-        ok = sdcardWriteData(source, dataToLog);
+        ok = rs232CaptureDayFileAllowed(source) ? sdcardWriteData(source, dataToLog) : true;
         if (!ok) {
             // SD write failed - log and try PSRAM fallback
             char errBuf[120];
@@ -553,7 +569,7 @@ static size_t logDataToSdcardTimestamped(const String &source, std::vector<Times
         }
         
         // Write this chunk to SD. On failure, stop so caller can retry without reordering.
-        bool ok = sdcardWriteData(source, dataToLog);
+        bool ok = rs232CaptureDayFileAllowed(source) ? sdcardWriteData(source, dataToLog) : true;
         if (!ok) {
             return chunkIndex;
         }

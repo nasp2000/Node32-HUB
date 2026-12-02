@@ -1031,7 +1031,15 @@ static void taskInitEthernet(void *param){
 // SD==0 stubs (PSRAM VFS fallback)
 #if ENABLE_SDCARD==0
 #include "flash_fallback_store.h" // no-SD LittleFS mirror (stub when disabled)
+#include "rs232_capture_policy.h" // ONE .csv per port when a module owns it
 static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, size_t dataLen, unsigned long) {
+    // ONE .csv per port (rs232_capture_policy.h): TDK owns the RS232 UART and
+    // writes TDK_<date>.csv, so the passive capture (PSRAM + LittleFS mirror)
+    // would duplicate the same bytes and has no columns.
+#if ENABLE_TDK_LAMBDA==1
+    if (isRS232 && !rs232CaptureKeepsDayFile(configManager.getTdkLambdaEnabled(),
+                                             configManager.getTdkLambdaCsv())) return;
+#endif
     if (psramVFSIsEnabled() && data && dataLen > 0) {
         psramVFSWrite(String(isRS232 ? "RS232" : "LPT"), data, dataLen);
         // Best-effort LittleFS unload (small text only; .bin stays in PSRAM).

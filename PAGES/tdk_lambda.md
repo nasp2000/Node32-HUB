@@ -356,6 +356,12 @@ e ambos têm **cabeçalho na primeira linha** de um ficheiro novo:
 | `table` (**default**, standard) | `timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,v_min,v_max,i_min,i_max,wh` | `2026-11-28 10:00:00,599.99,600.00,0.500,1.300,300.00,660.0,0.0,CV,1,1,599.99,599.99,0.500,0.500,0.0833` |
 | `sensor` (opt-in, legado) | `# timestamp, vout, vmin, vmax, iout, imin, imax, power, wh, n, vset, iset, ovp, uvl, mode, out` (a linha é chave/valor, como os sensores de temperatura — `SensorConfigManager::formatCSV`) | `2026-11-28 10:00:00, vout, 599.99, vmin, 599.90, vmax, 600.10, …, mode, CV, out, ON` |
 
+**Um só CSV por porta** (2026-12-02): o TDK é dono da UART RS232 e escreve
+`/<sys>/TDK_<data>.csv`; a captura passiva do pipeline deixa de criar
+`RS232_<data>.csv` (e o ficheiro volátil `HomeE32_<data>.csv`) quando o módulo está
+ligado com CSV — `rs232_capture_policy.h`. Sem módulo (Amada/IPG/RS232 simples) a
+captura continua a ser o único ficheiro.
+
 Uma config antiga com `sensor` é migrada **uma vez** para `table` no arranque
 (`ensureAllFieldsExist`, marcador `csv_fmt_v2`), porque `sensor` era o default do firmware e não
 uma escolha do utilizador. O CSV diário do TDK é o que o EMAILDAY anexa (`/HomeE32/TDK_<data>.csv`).
