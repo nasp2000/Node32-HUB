@@ -1,4 +1,5 @@
 #include "printer_page_renderer.h"
+#include "../../feature_flags.h" // before any ENABLE_* guard (validate_feature_flags)
 
 #include "../assets/page_printer_asset.h"
 #include "../assets/fragments_storage_asset.h"
@@ -6,7 +7,6 @@
 #include "../assets/fragments_display_asset.h"
 #endif
 #include "page_render_common.h"
-#include "../../feature_flags.h"
 
 // Tabs for /printer. The bar and the panels are real markup (translatable with
 // data-i18n); this script only switches them. A panel that is not in the DOM
