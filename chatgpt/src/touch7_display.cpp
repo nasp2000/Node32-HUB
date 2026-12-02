@@ -918,9 +918,12 @@ bool Touch7Display::begin() {
     lv_indev_set_read_cb(s_indevRemote, touch7RemoteTapCb);
 
     // R3: the arrangement the owner picked (A tabs / B pages / C dashboard).
-    IM->layout = (uint8_t)touch7ClampInt(
-        touch7ConfigManager.isInitialized() ? touch7ConfigManager.getConfig().layout : 0, 0,
-        TOUCH7_LAYOUT_COUNT - 1);
+    uint8_t bootLayout = TOUCH7_LAYOUT_DEFAULT;
+    if (touch7ConfigManager.isInitialized()) {
+        const int cfgLayout = touch7ConfigManager.getConfig().layout;
+        if (touch7LayoutValid((uint8_t)cfgLayout)) bootLayout = (uint8_t)cfgLayout;
+    }
+    IM->layout = bootLayout;
     buildUi();
     // Apply the persisted theme (was hardcoded Medio, so the saved theme was
     // ignored at boot).
@@ -2538,7 +2541,7 @@ void Touch7Display::rebuildUi() {
         heap_caps_free(im->fsBuf);
         im->fsBuf = nullptr;
     }
-    im->layout = (uint8_t)(touch7LayoutValid(im->layout) ? im->layout : TOUCH7_LAYOUT_A);
+    im->layout = (uint8_t)(touch7LayoutValid(im->layout) ? im->layout : TOUCH7_LAYOUT_DEFAULT);
     const Touch7LayoutSpec spec = touch7LayoutSpec(im->layout);
     im->peerW = spec.peer_w;
     im->peerH = spec.peer_h;

@@ -81,13 +81,14 @@ div.wrap (column)
 
 Physical TouchMeteo-7 LCD (800×480) — **three arrangements**, R3. Every card is
 placed by `chatgpt/src/touch7_grid.h` (cells, spans, card anatomy, section
-header); the arrangement is the pack's `layout` setting (0/1/2, `/config/touch7.json`),
-applied at boot and switchable on the glass with a **long press** on the top bar
-(or on B's chevrons) — A → B → C → A, persisted. Layouts A/B/C keep the card
+header); the arrangement is the pack's `layout` setting (0/1/2, `/config/touch7.json`,
+**default 1 = B**, the R2 recommendation), applied at boot and switchable on the
+glass with a **long press** on the top bar (or on B's chevrons) — A → B → C → A,
+persisted. Layouts A/B/C keep the card
 size (186×113 vs 186×121) and each was rendered as a mockup in `~/lvgl-sim`.
 
 ```
-A — tabs (default, the pack's own navigation)
+A — tabs (the pack's own navigation; `layout:0`)
 y=0..31    Status bar: WiFi/IP left, clock + temperature right
 y=32..415  4×3 grid: hero 2×2 (weather icon + temperature + condition),
            clock 2×1 (big time + date), two metric cards (humidity,
@@ -97,7 +98,7 @@ y=32..415  4×3 grid: hero 2×2 (weather icon + temperature + condition),
            CFG: Aparência (6 themes) · Relógio (5 styles) · Brilho · Ecrã · Sistema
 y=416..479 Fixed four-button navigation; active tab has a white outline
 
-B — pages (the Home-Assistant-dashboard look)
+B — pages (the Home-Assistant-dashboard look; `layout:1`, default)
 y=0..45    Top bar: page name left, temperature + clock right, settings glyph
 y=58..439  4×3 grid: one "Agora" section (header + hero + clock) and four
            metric cards (humidity, pressure, light, RAM); PREVISÃO, PEERS, CFG

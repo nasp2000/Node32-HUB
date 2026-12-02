@@ -23,7 +23,7 @@ bool Touch7ConfigManager::begin(const String& filePath) {
     // Clamp loaded values (never trust flash).
     _config.theme = touch7ClampInt(_config.theme, 0, 5); // 0..5 (see TOUCH7_THEMES)
     _config.clock_style = touch7ClampInt(_config.clock_style, 0, 4);
-    if (!touch7LayoutValid((uint8_t)_config.layout)) _config.layout = TOUCH7_LAYOUT_A;
+    if (!touch7LayoutValid((uint8_t)_config.layout)) _config.layout = TOUCH7_LAYOUT_DEFAULT;
     _config.volume = touch7ClampInt(_config.volume, 0, 10);
     _config.backlight_pct = touch7ClampInt(_config.backlight_pct, 5, 100);
     _config.read_interval_sec = touch7ClampInt(_config.read_interval_sec, 5, 60);

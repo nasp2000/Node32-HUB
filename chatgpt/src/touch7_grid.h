@@ -310,6 +310,8 @@ static inline Touch7Section touch7Section(const Touch7Rect& r, const Touch7Look&
 #define TOUCH7_LAYOUT_B 1
 #define TOUCH7_LAYOUT_C 2
 #define TOUCH7_LAYOUT_COUNT 3
+// R2's recommendation, and what a fresh or invalid config falls back to.
+#define TOUCH7_LAYOUT_DEFAULT TOUCH7_LAYOUT_B
 
 struct Touch7LayoutSpec {
     uint8_t id;
@@ -323,7 +325,7 @@ struct Touch7LayoutSpec {
 static inline bool touch7LayoutValid(uint8_t id) { return id < TOUCH7_LAYOUT_COUNT; }
 
 static inline Touch7LayoutSpec touch7LayoutSpec(uint8_t id) {
-    if (!touch7LayoutValid(id)) id = TOUCH7_LAYOUT_A;
+    if (!touch7LayoutValid(id)) id = TOUCH7_LAYOUT_DEFAULT;
     Touch7LayoutSpec s;
     s.id = id;
     s.bar_y = 0;
@@ -355,9 +357,10 @@ static inline Touch7LayoutSpec touch7LayoutSpec(uint8_t id) {
     return s;
 }
 
-// The layout the switch gesture goes to (A -> B -> C -> A).
+// The layout the switch gesture goes to (A -> B -> C -> A); an unknown id
+// lands on the default rather than on an arbitrary neighbour.
 static inline uint8_t touch7NextLayout(uint8_t id) {
-    if (!touch7LayoutValid(id)) return TOUCH7_LAYOUT_A;
+    if (!touch7LayoutValid(id)) return TOUCH7_LAYOUT_DEFAULT;
     return (uint8_t)((id + 1) % TOUCH7_LAYOUT_COUNT);
 }
 

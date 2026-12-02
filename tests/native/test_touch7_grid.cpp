@@ -246,10 +246,21 @@ TEST_CASE("layout switch cycles A, B, C and survives a bad value") {
     CHECK(touch7NextLayout(TOUCH7_LAYOUT_A) == TOUCH7_LAYOUT_B);
     CHECK(touch7NextLayout(TOUCH7_LAYOUT_B) == TOUCH7_LAYOUT_C);
     CHECK(touch7NextLayout(TOUCH7_LAYOUT_C) == TOUCH7_LAYOUT_A);
-    CHECK(touch7NextLayout(200) == TOUCH7_LAYOUT_A);   // never out of range
-    CHECK(touch7LayoutSpec(200).id == TOUCH7_LAYOUT_A);
+    CHECK(touch7NextLayout(200) == TOUCH7_LAYOUT_DEFAULT);   // never out of range
+    CHECK(touch7LayoutSpec(200).id == TOUCH7_LAYOUT_DEFAULT);
     CHECK(touch7LayoutValid(TOUCH7_LAYOUT_C));
     CHECK(!touch7LayoutValid(TOUCH7_LAYOUT_COUNT));
+}
+
+TEST_CASE("the default arrangement is B, the one R2 recommended") {
+    CHECK(TOUCH7_LAYOUT_DEFAULT == TOUCH7_LAYOUT_B);
+    const Touch7LayoutSpec d = touch7LayoutSpec(TOUCH7_LAYOUT_DEFAULT);
+    CHECK(d.id == TOUCH7_LAYOUT_B);
+    CHECK(d.top_h == 46);
+    CHECK(d.bar_h == 40);
+    CHECK(d.grid.rows == 3);
+    // A fresh device boots into the pages, not into the tabs.
+    CHECK(touch7LayoutSpec(255).id == TOUCH7_LAYOUT_B);
 }
 
 TEST_CASE("swipe: a quick horizontal drag in a bar, nothing else") {

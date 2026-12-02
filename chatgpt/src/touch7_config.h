@@ -8,6 +8,7 @@
 #include <Arduino.h>
 #include "sensors/sensor_config_base.h"
 #include "touch7_display.h" // TOUCH7_PEERS_MAX, theme/clock ids
+#include "touch7_grid.h"    // TOUCH7_LAYOUT_* (arrangement on the glass)
 
 // ====================================================================================
 // TouchMeteo-7 persistent config: /config/touch7.json (atomic write via base).
@@ -51,7 +52,7 @@ struct Touch7Config {
         read_interval_sec(10),
         theme(1),
         clock_style(0),
-        layout(0),
+        layout(TOUCH7_LAYOUT_DEFAULT),
         volume(6),
         t_max(27.5f),
         t_min(18.0f),
