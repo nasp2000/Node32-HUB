@@ -109,7 +109,11 @@ struct LogSlot {
     char text[160];
 };
 
-LogSlot       s_log[TDK_LOG_MAX];
+// Big rings live in PSRAM (heap), not in .bss: the internal DRAM is the scarce
+// pool (40 KB for TLS) while the packs have 8 MB of PSRAM. Allocated in
+// tdkLambdaBegin() with an internal fallback; null-safe everywhere (the module
+// compiles into builds where it may never be enabled).
+LogSlot*      s_log = nullptr;
 uint8_t       s_logStart = 0;
 uint8_t       s_logCount = 0;
 
@@ -130,7 +134,7 @@ uint32_t      s_lastErrorMs = 0;
 // Always-on sample ring (RAM only, newest last): TDK_SAMPLES_MAX = 4 h at the
 // 1-minute poll floor. No heap and no file write for the chart.
 static const uint16_t TDK_RING_MAX = TDK_SAMPLES_MAX;
-TdkSample     s_ring[TDK_RING_MAX];
+TdkSample*    s_ring = nullptr;
 uint16_t      s_ringStart = 0;
 uint16_t      s_ringCount = 0;
 
@@ -146,9 +150,11 @@ void pushSample() {
     buildInjectLine();
     checkLimits();
     if (s_ringCount < TDK_RING_MAX) {
+        if (!s_ring) return;
         s_ring[(s_ringStart + s_ringCount) % TDK_RING_MAX] = smp;
         s_ringCount++;
     } else {
+        if (!s_ring) return;
         s_ring[s_ringStart] = smp;
         s_ringStart = (uint16_t)((s_ringStart + 1) % TDK_RING_MAX);
     }
@@ -305,6 +311,7 @@ void pushLog(const char* dir, const char* text) {
         slot = s_logStart;
         s_logStart = (uint8_t)((s_logStart + 1) % TDK_LOG_MAX);
     }
+    if (!s_log) return;
     s_log[slot].ts = millis();
     strncpy(s_log[slot].dir, dir, sizeof(s_log[slot].dir) - 1);
     s_log[slot].dir[sizeof(s_log[slot].dir) - 1] = '\0';
@@ -997,7 +1004,18 @@ void progTick(uint32_t now) {
 } // namespace
 
 // ── public API ─────────────────────────────────────────────────────────────
+// PSRAM-first allocation for the day logs/rings (internal fallback).
+static void* tdkAllocPsram(size_t bytes) {
+#if defined(CONFIG_SPIRAM) || defined(BOARD_HAS_PSRAM)
+    void* p = heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) return p;
+#endif
+    return heap_caps_calloc(1, bytes, MALLOC_CAP_8BIT);
+}
+
 void tdkLambdaBegin() {
+    if (!s_log) s_log = (LogSlot*)tdkAllocPsram(sizeof(LogSlot) * TDK_LOG_MAX);
+    if (!s_ring) s_ring = (TdkSample*)tdkAllocPsram(sizeof(TdkSample) * TDK_RING_MAX);
     s_lineLen = 0;
     s_line[0] = '\0';
     s_pending = P_NONE;
@@ -1259,6 +1277,7 @@ TdkStatus tdkLambdaGetStatus() {
 TdkValues tdkLambdaGetValues() { return s_values; }
 
 uint16_t tdkLambdaCopyLog(TdkLogEntry* out, uint16_t maxEntries) {
+    if (!s_log) return 0;
     if (!out || maxEntries == 0) return 0;
     uint16_t n = (s_logCount < maxEntries) ? s_logCount : maxEntries;
     uint32_t now = millis();
@@ -1281,6 +1300,7 @@ bool tdkLambdaTakeInjectLine(char* out, size_t maxLen) {
 }
 
 uint16_t tdkLambdaCopySamples(TdkSample* out, uint16_t maxEntries) {
+    if (!s_ring) return 0;
     if (!out || maxEntries == 0) return 0;
     const uint16_t n = (s_ringCount < maxEntries) ? s_ringCount : maxEntries;
     for (uint16_t k = 0; k < n; ++k) {

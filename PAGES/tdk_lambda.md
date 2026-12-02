@@ -552,3 +552,7 @@ silêncio).
 | Hooks | `loop_impl.h` (RX copy + TX echo), `setup_impl.h` (`tdkLambdaBegin`) |
 | Config | `ConfigManager.h` (`get/setTdkLambda*`, incl. `csv_every`), `ConfigManager.cpp` (defaults) |
 | Análise do CSV | `tests/packs/rs232/tdk_csv_report.py` (relatório + SVG, `--selftest`) |
+
+- **RAM**: os anéis (log do console 32 entradas + amostras 4 h) vivem em **PSRAM** (alocados no
+  `tdkLambdaBegin()`, fallback interno) — o `.bss` do módulo é < 1 KB. O CSV do dia reserva os
+  128 KB em PSRAM no primeiro write.

@@ -284,3 +284,6 @@ in `languages/lang_en_ui.h` (and PT twins in `lang_pt_ui.h`):
   `timestamp,command,response` e uma linha por resposta; a captura passiva da
   porta fica silenciosa com o módulo IPG ativo. Campos com vírgula/aspas são
   citados (`ipg_laser_csv.h`).
+
+- **RAM**: o anel de log (32 entradas) vive em **PSRAM** (alocado no `ipgLaserBegin()`, fallback
+  interno) — o `.bss` do módulo é ~56 B.

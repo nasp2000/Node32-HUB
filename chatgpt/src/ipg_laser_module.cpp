@@ -15,6 +15,7 @@
 #include "config_manager_runtime.h" // configManager (sys name)
 #include "littlefs_manager.h"
 #include <LittleFS.h>
+#include <esp_heap_caps.h> // PSRAM-first log ring
 #include "feature_flags.h"
 
 namespace {
@@ -93,7 +94,8 @@ static const IpgLaserCommandInfo kCommandCatalog[] = {
     {"SQSEL", "Waveform", "SQSEL <id>", "Select pulse sequence ID.", "SQSEL: [4:New Program 4]", "Also switches to sequence mode."},
 };
 
-static InternalLogEntry s_logEntries[IPG_LASER_MAX_LOG_ENTRIES];
+// Log ring in PSRAM (heap), not .bss: the internal DRAM is the scarce pool.
+static InternalLogEntry* s_logEntries = nullptr;
 static uint8_t s_logStart = 0;
 static uint8_t s_logCount = 0;
 static bool s_captureActive = false;
@@ -120,6 +122,7 @@ static void pushLogEntry(const char* direction, const char* text) {
         s_logStart = (uint8_t)((s_logStart + 1) % IPG_LASER_MAX_LOG_ENTRIES);
     }
 
+    if (!s_logEntries) return;
     InternalLogEntry& entry = s_logEntries[slot];
     entry.timestampMs = millis();
     strncpy(entry.direction, direction, sizeof(entry.direction) - 1);
@@ -194,6 +197,16 @@ static bool isPrintableLaserByte(char byteValue) {
 } // namespace
 
 void ipgLaserBegin() {
+    if (!s_logEntries) {
+#if defined(CONFIG_SPIRAM) || defined(BOARD_HAS_PSRAM)
+        s_logEntries = (InternalLogEntry*)heap_caps_calloc(
+            1, sizeof(InternalLogEntry) * IPG_LASER_MAX_LOG_ENTRIES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#endif
+        if (!s_logEntries) {
+            s_logEntries = (InternalLogEntry*)heap_caps_calloc(
+                1, sizeof(InternalLogEntry) * IPG_LASER_MAX_LOG_ENTRIES, MALLOC_CAP_8BIT);
+        }
+    }
     s_captureActive = false;
     s_captureDeadlineMs = 0;
     s_lastRxMs = 0;
@@ -274,6 +287,7 @@ uint16_t ipgLaserCopyLog(IpgLaserLogEntry* entries, uint16_t maxEntries) {
 
     uint8_t firstIndex = s_logCount > count ? (uint8_t)((s_logStart + (s_logCount - count)) % IPG_LASER_MAX_LOG_ENTRIES) : s_logStart;
     for (uint16_t index = 0; index < count; ++index) {
+        if (!s_logEntries) break;
         const InternalLogEntry& source = s_logEntries[(firstIndex + index) % IPG_LASER_MAX_LOG_ENTRIES];
         IpgLaserLogEntry& target = entries[index];
         target.ageMs = millis() - source.timestampMs;
