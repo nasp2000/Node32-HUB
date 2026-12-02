@@ -16,6 +16,13 @@
 
 constexpr bool screenCanRotate() { return SCREEN_TYPE != 3; }
 
+// Percent (10..100) -> SSD1306 contrast (0..255). The contrast register IS the
+// brightness: never pair it with Adafruit's dim(), which rewrites SETCONTRAST to
+// 0/143 and silently undoes every value >= 32.
+constexpr uint8_t screenBrightnessToContrast(uint8_t percent) {
+    return (uint8_t)(((uint16_t)(percent < 10 ? 10 : (percent > 100 ? 100 : percent)) * 255u) / 100u);
+}
+
 // The 0.96" generic template draws line 1/2/3 separately, and the Touch7
 // showStatus() takes the same three lines. The 2.42" views print their own
 // fields (IP/storage/card), so a line toggle there would be a dead switch.

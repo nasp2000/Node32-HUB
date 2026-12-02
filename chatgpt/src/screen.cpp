@@ -251,10 +251,10 @@ void ScreenManager::setBrightness(uint8_t brightness) {
     return;
 #endif
     // SSD1306/SSD1309 brightness is controlled by contrast (0..255).
+    // No oled.dim() here: it rewrites SETCONTRAST (0 or the lib's 143) and would
+    // undo every brightness value, which is why the slider had no effect.
     oled.ssd1306_command(SSD1306_SETCONTRAST);
     oled.ssd1306_command(brightness);
-    // Enable dim mode only at very low brightness levels.
-    oled.dim(brightness < 32);
 }
 
 void ScreenManager::applyDisplaySettings() {
@@ -264,7 +264,7 @@ void ScreenManager::applyDisplaySettings() {
     displayPrimaryCards_ = configManager.getDisplayPrimaryCardsOnly();
 
     const uint8_t percent = configManager.getDisplayBrightness();   // 10..100
-    setBrightness((uint8_t)(((uint16_t)percent * 255u) / 100u));
+    setBrightness(screenBrightnessToContrast(percent));
 #if SCREEN_TYPE != 3
     // The RGB panel is fixed; rotations 1/3 would swap the geometry the
     // templates draw into, so only 0/180deg are offered and applied.

@@ -14,8 +14,13 @@
 
 #include <ArduinoJson.h>
 
+#include <cstdio>
 #include <cstring>
 #include <string>
+
+#ifndef SRC_DIR_PATH
+#define SRC_DIR_PATH "../../chatgpt/src"
+#endif
 
 namespace {
 
@@ -171,6 +176,28 @@ TEST_CASE("content=primary keeps the highest-priority card only") {
 }
 
 #if ENABLE_LCD_SCREEN==1
+TEST_CASE("brightness percent maps onto the contrast register") {
+    CHECK(screenBrightnessToContrast(10) == 25);
+    CHECK(screenBrightnessToContrast(45) == 114);
+    CHECK(screenBrightnessToContrast(100) == 255);
+    CHECK(screenBrightnessToContrast(0) == 25);     // clamped low
+    CHECK(screenBrightnessToContrast(200) == 255);  // clamped high
+}
+
+TEST_CASE("OLED brightness never undoes itself through dim()") {
+    // Adafruit_SSD1306::dim() rewrites SETCONTRAST to 0 or its internal 143, so
+    // pairing it with our contrast value made every brightness >=32 a no-op
+    // (the reported bug). The register write must stay the only one.
+    FILE* f = fopen(std::string(std::string(SRC_DIR_PATH) + "/screen.cpp").c_str(), "rb");
+    REQUIRE(f != nullptr);
+    std::string src;
+    char buf[4096];
+    size_t got;
+    while ((got = fread(buf, 1, sizeof(buf), f)) > 0) src.append(buf, got);
+    fclose(f);
+    CHECK(src.find("oled.dim(brightness") == std::string::npos);
+}
+
 TEST_CASE("capabilities follow the compiled screen") {
     CHECK(screenCanRotate() == (SCREEN_TYPE != 3));
     CHECK(screenHasLineToggles() == (SCREEN_TYPE == 1 || SCREEN_TYPE == 3));

@@ -96,6 +96,10 @@ per-cycle allocation; brightness dims and rotation flips the panel in CSS, and
 the line toggles hide rows locally. Defaults (100 %, 0°, all lines, all cards)
 reproduce the previous fixed behaviour exactly.
 
+Brightness is the panel contrast, not a software dimmer: 10 % = contrast 25,
+100 % = 255 (`screenBrightnessToContrast()`). No `oled.dim()` is used — it
+rewrites the same register and would cancel the value (T60 bug).
+
 ## 4. Inputs
 
 - `system_name` — free text, server strips control chars.
@@ -257,6 +261,7 @@ from `config_handler.cpp`.
 | 10 | **A pixel preview on the device would cost a framebuffer** (and LVGL already owns the Touch7 one). **Fixed (T58):** the preview is text — `ScreenManager` copies the last render into fixed buffers (`screen_preview.h`) and the page draws it; zero heap in the status loop, no bitmap. | Medium | **fixed** |
 | 11 | **Per-pack options could become dead switches** (a fixed layout has no lines; the RGB panel cannot rotate). **Fixed (T58):** `screen/screen_capabilities.h` is the single compile-time answer used by the tab, the handler and the status core (`screenViewConsumesCards()` moved there). | Medium | **fixed** |
 | 12 | **Language and NTP were two tabs for one form.** The language select and the timezone/NTP selects all post with `section=system` and share the same Save. **Fixed (T59):** the NTP block moved inside `#sec-language` under a divider; the `sec-ntp` panel and its `settTabNtp` button/key are gone (4 tabs). The Home "Configure Storage" tile was removed as well — storage is reached through System Settings; `/sdcard` still redirects. Tests: `test_printer_tabs.js` (9 cases, NTP inside the Language panel). | Low | **fixed** |
+| 13 | **Brightness slider had no effect.** `setBrightness()` wrote `SSD1306_SETCONTRAST` and then called `oled.dim(brightness < 32)`, which rewrites the same register (0 or the library's 143) — every value >= 32 collapsed to 143 and low values went black. **Fixed (T60):** the contrast write is the only one; percent maps through `screenBrightnessToContrast()` (10 % = 25 … 100 % = 255). Tests: `test_display_preview` (mapping + the `dim()` call never returns). | High | **fixed** |
 
 ## 12. Source map
 
