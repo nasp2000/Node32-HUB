@@ -1468,23 +1468,28 @@ void sendRs232XonRaw();
 // esp_restart() even when a step hangs; the normal path reboots earlier.
 static void safeRebootGuardCb(void*) { esp_restart(); }
 
+// Arm the fail-safe restart. Called right after a successful OTA write (before
+// the response/flush that can block) and again by safeReboot() with a longer
+// deadline. Re-arming just moves the deadline.
+void safeRebootArmGuard(unsigned long ms) {
+    static esp_timer_handle_t guard = nullptr;
+    if (!guard) {
+        esp_timer_create_args_t args = {};
+        args.callback = &safeRebootGuardCb;
+        args.arg = nullptr;
+        args.dispatch_method = ESP_TIMER_TASK;
+        args.name = "reboot_guard";
+        if (esp_timer_create(&args, &guard) != ESP_OK) guard = nullptr;
+    }
+    if (guard && ms > 0) (void)esp_timer_start_once(guard, (uint64_t)ms * 1000ULL);
+}
+
 void safeReboot(const char* reason = "UNKNOWN") {
     extern ConfigManager configManager;
     Serial.printf("🔄 Rebooting... Reason: %s\n", reason);
     diagTraceMark("reboot:begin");
 
-    {
-        static esp_timer_handle_t guard = nullptr;
-        if (!guard) {
-            esp_timer_create_args_t args = {};
-            args.callback = &safeRebootGuardCb;
-            args.arg = nullptr;
-            args.dispatch_method = ESP_TIMER_TASK;
-            args.name = "reboot_guard";
-            if (esp_timer_create(&args, &guard) != ESP_OK) guard = nullptr;
-        }
-        if (guard) (void)esp_timer_start_once(guard, 12ULL * 1000ULL * 1000ULL); // 12 s
-    }
+    safeRebootArmGuard(12UL * 1000UL); // 12 s if a flush below blocks
 
     // Force pending config flush before any reboot path (manual/API/OTA/scheduler).
     // This protects all settings that use markDirtyAndScheduleSave() from being lost

@@ -23,6 +23,9 @@
 #include <WiFi.h>
 
 extern void safeReboot(const char* reason); // Forward declaration
+// Fail-safe: arm a one-shot timer that calls esp_restart() after ms even if the
+// caller blocks (OTA response/flush). Idempotent: re-arming moves the deadline.
+extern void safeRebootArmGuard(unsigned long ms);
 
 // sdcard.h is always included: it provides stubs when ENABLE_SDCARD=0.
 #include "sdcard.h"

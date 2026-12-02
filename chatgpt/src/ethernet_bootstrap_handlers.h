@@ -1190,6 +1190,9 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
         return;
     }
 
+    // The image is written: guarantee the restart even if the response or the
+    // flush path below blocks.
+    safeRebootArmGuard(5000);
     ethernetBootstrapSendResponse(client, "200 OK", "application/json", String(L(activeLang->apiOtaDoneRestarting)));
     delay(150);
     #if ENABLE_SDCARD==1

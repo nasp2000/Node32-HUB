@@ -174,6 +174,9 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     if (Update.end(true)) {
                         directLogPrintln(String(F("OTA: escrito ")) + String((unsigned int)written) + String(F(" bytes.")));
                         ok = true;
+                        // The image is written: guarantee the restart even if the
+                        // response or the flush path below blocks.
+                        safeRebootArmGuard(5000);
                     } else {
                         hasError = true;
                         errorMsg = "Update.end falhou";
