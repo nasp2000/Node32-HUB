@@ -3,6 +3,8 @@
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
 
 #include "runtime_email.h"
+#include "psram_alloc.h" // PSRAM queue (psramCalloc)
+#include <new>            // placement new for the String slots
 
 #include <stdarg.h>
 
@@ -245,7 +247,24 @@ struct PendingStreamEmail {
     bool occupied;
 };
 
-EXT_RAM_BSS_ATTR static PendingStreamEmail streamEmailQueue[STREAM_EMAIL_QUEUE_SIZE];
+// Queue of streaming emails in PSRAM, not .bss: the slots hold String/vector
+// objects, so the block is zero-allocated and each slot is constructed with
+// placement new (constructors must run). Lazily built on first use; null means
+// "no RAM" and every caller degrades instead of crashing.
+static PendingStreamEmail* streamEmailQueue = nullptr;
+
+static PendingStreamEmail* ensureStreamEmailQueue() {
+    if (streamEmailQueue) return streamEmailQueue;
+    void* mem = psramCalloc(sizeof(PendingStreamEmail) * STREAM_EMAIL_QUEUE_SIZE);
+    if (!mem) return nullptr;
+    PendingStreamEmail* arr = (PendingStreamEmail*)mem;
+    for (size_t i = 0; i < STREAM_EMAIL_QUEUE_SIZE; ++i) {
+        new (&arr[i]) PendingStreamEmail();
+    }
+    streamEmailQueue = arr;
+    return arr;
+}
+
 static size_t streamEmailQueueHead = 0;
 static size_t streamEmailQueueTail = 0;
 static size_t streamEmailQueueCount = 0;
@@ -348,8 +367,10 @@ static bool dequeueStreamingEmail(StreamEmailType &type,
                                   String &body,
                                   String &shiftEmails) {
     if (streamEmailQueueCount == 0) return false;
+    PendingStreamEmail* q = ensureStreamEmailQueue();
+    if (!q) return false; // bool: nothing to dequeue
 
-    PendingStreamEmail &email = streamEmailQueue[streamEmailQueueTail];
+    PendingStreamEmail &email = q[streamEmailQueueTail];
     if (!email.occupied) return false;
 
     type = email.emailType;
@@ -464,7 +485,9 @@ void enqueueStreamingEmail(const String &content, const String &matchedRules) {
     String resolvedRules = matchedRules.length() ? matchedRules : collectMatchedRulesFromContent(content);
 
     if (streamEmailQueueCount >= STREAM_EMAIL_QUEUE_SIZE) {
-        PendingStreamEmail &oldEmail = streamEmailQueue[streamEmailQueueTail];
+        PendingStreamEmail* q = ensureStreamEmailQueue();
+        if (!q) return;
+        PendingStreamEmail &oldEmail = q[streamEmailQueueTail];
         if (oldEmail.matchedRules.length() > 0) finalizeMatchedRulesResult(oldEmail.matchedRules, false);
         oldEmail.content.clear();
         oldEmail.content.shrink_to_fit();
@@ -478,7 +501,9 @@ void enqueueStreamingEmail(const String &content, const String &matchedRules) {
         sendVirtualMessage(F("⚠️ Queue FULL (16 emails). Dropping oldest to make space"), WARN);
     }
 
-    PendingStreamEmail &email = streamEmailQueue[streamEmailQueueHead];
+    PendingStreamEmail* q = ensureStreamEmailQueue();
+    if (!q) return;
+    PendingStreamEmail &email = q[streamEmailQueueHead];
     email.emailType = EMAIL_TYPE_STREAMING;
     email.content.clear();
     email.content.resize(content.length());
@@ -508,7 +533,9 @@ void enqueueEmaildayEmail(const String &folderPath, const String &subject, const
     }
 
     if (streamEmailQueueCount >= STREAM_EMAIL_QUEUE_SIZE) {
-        PendingStreamEmail &oldEmail = streamEmailQueue[streamEmailQueueTail];
+        PendingStreamEmail* q = ensureStreamEmailQueue();
+        if (!q) return;
+        PendingStreamEmail &oldEmail = q[streamEmailQueueTail];
         oldEmail.content.clear();
         oldEmail.content.shrink_to_fit();
         oldEmail.folderPath = "";
@@ -520,7 +547,9 @@ void enqueueEmaildayEmail(const String &folderPath, const String &subject, const
         sendVirtualMessage(F("⚠️ Queue FULL (16 emails). Dropping oldest for EMAILDAY"), WARN);
     }
 
-    PendingStreamEmail &email = streamEmailQueue[streamEmailQueueHead];
+    PendingStreamEmail* q = ensureStreamEmailQueue();
+    if (!q) return;
+    PendingStreamEmail &email = q[streamEmailQueueHead];
     email.emailType = EMAIL_TYPE_EMAILDAY;
     email.content.clear();
     email.folderPath = folderPath;
@@ -554,7 +583,12 @@ void processEmailQueue() {
         return;
     }
 
-    PendingStreamEmail &nextItem = streamEmailQueue[streamEmailQueueTail];
+    PendingStreamEmail* qq = ensureStreamEmailQueue();
+    if (!qq) {
+        xSemaphoreGive(emailQueueProcessorMutex);
+        return;
+    }
+    PendingStreamEmail &nextItem = qq[streamEmailQueueTail];
     if (!nextItem.occupied) {
         xSemaphoreGive(emailQueueProcessorMutex);
         return;
