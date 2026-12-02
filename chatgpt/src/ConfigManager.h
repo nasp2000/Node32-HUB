@@ -10,9 +10,9 @@
 #include <vector> // 🚶 Include the library for vectors (dynamic arrays)
 #include <cstring> // ✅ strcmp to map old/new NVS keys
 
+#include "screen/screen_fields.h" // Display tab: per-line source ids (all boards)
 #if defined(TARGET_BOARD_S3_TOUCH7) && TARGET_BOARD_S3_TOUCH7==1
 #include "touch7_display.h" // touch7ConfigFlushAllowed(), Touch7PanelHold
-#include "screen/screen_fields.h" // Display tab: per-line source ids
 #endif
 #include <cstdint> // Required for uint64_t
 #include <sys/stat.h> // 🔍 POSIX stat() for file existence check without creating File objects
