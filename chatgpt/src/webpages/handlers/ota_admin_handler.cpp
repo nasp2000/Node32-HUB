@@ -115,14 +115,13 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                             if (begun) {
                                 otaUploadActive = true;
                                 otaLastChunkMs = millis();
-                                sendVirtualMessage(buildMessage("📥 OTA: Update.begin OK (%u bytes)", (unsigned)fwSize), INFO, false, true);
+                                sendVirtualMessage(String(F("📥 OTA: Update.begin OK (")) + String((unsigned)fwSize) + String(F(" bytes)")), INFO, false, true);
+                                updating = true;
+                                written = 0;
                             } else {
                                 hasError = true;
                                 errorMsg = L(activeLang->apiOtaErrOta);
                                 directLogPrintln(String(F("❌ OTA: Update.begin failed: err ")) + String(Update.getError()));
-                            } else {
-                                updating = true;
-                                written = 0;
                             }
                         } else {
                             // Legacy unsigned firmware (no filesize): write everything
@@ -131,13 +130,12 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                                 otaUploadActive = true;
                                 otaLastChunkMs = millis();
                                 sendVirtualMessage(F("📥 OTA: Update.begin OK (sem filesize)"), INFO, false, true);
+                                updating = true;
+                                written = 0;
                             } else {
                                 hasError = true;
                                 errorMsg = L(activeLang->apiOtaErrOta);
                                 directLogPrintln(String(F("❌ OTA: Update.begin failed: err ")) + String(Update.getError()));
-                            } else {
-                                updating = true;
-                                written = 0;
                             }
                         }
                     }
@@ -185,7 +183,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     if (Update.end(true)) {
                         directLogPrintln(String(F("OTA: escrito ")) + String((unsigned int)written) + String(F(" bytes.")));
                         otaUploadActive = false;
-                        sendVirtualMessage(buildMessage("✅ OTA: imagem escrita (%u bytes), a reiniciar", (unsigned int)written), INFO, false, true);
+                        sendVirtualMessage(String(F("✅ OTA: imagem escrita (")) + String((unsigned int)written) + String(F(" bytes), a reiniciar")), INFO, false, true);
                         ok = true;
                         // The image is written: guarantee the restart even if the
                         // response or the flush path below blocks.
@@ -193,7 +191,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     } else {
                         hasError = true;
                         otaUploadActive = false;
-                        sendVirtualMessage(buildMessage("❌ OTA: Update.end falhou (err %d)", (int)Update.getError()), ERROR, false, true);
+                        sendVirtualMessage(String(F("❌ OTA: Update.end falhou (err ")) + String((int)Update.getError()) + String(F(")")), ERROR, false, true);
                         errorMsg = "Update.end falhou";
                         directLogPrintln(String(F("❌ OTA: Update.end failed: err ")) + String(Update.getError()));
                     }
