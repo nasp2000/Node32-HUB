@@ -180,7 +180,6 @@ static String storageReadFile(const String &folderPath, const String &filename) 
 // Supports formatting by structures (ISQ20) in tabular format
 // NEW: Triggers immediate email if recipient match (streaming)
 // timestampRecepcao_ms: millis() of the moment of the last real reception (for accurate timestamp)
-static 
 // ONE .csv per port (rs232_capture_policy.h): when a module owns this UART and
 // writes its own standard day CSV (TDK today), the passive capture writes no
 // day file — the module file is the only one. Modules without a CSV (Amada/
@@ -195,7 +194,7 @@ static inline bool rs232CaptureDayFileAllowed(const String& source) {
 #endif
 }
 
-void logDataToSdcard(const String &source, const String &data, unsigned long timestampRecepcao_ms, bool forceRaw) {
+static void logDataToSdcard(const String &source, const String &data, unsigned long timestampRecepcao_ms, bool forceRaw) {
 #if ENABLE_SDCARD==1
     // Check if SD card logging is enabled
     if (!configManager.getSdcardEnabled()) return;
