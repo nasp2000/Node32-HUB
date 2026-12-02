@@ -21,6 +21,7 @@
 #include <time.h>
 
 #include "screen/screen_cards.h"
+#include "screen/screen_fields.h"
 #include "languages/lang_active.h"
 #include "languages/lang_screen.h"
 #include "config_manager_runtime.h"
@@ -118,6 +119,48 @@ inline void screenAddTdkCard(ScreenCardList& cards) {
 #endif
 
 // ------------------------------------------------------------------ builders
+
+// ------------------------------------------------------------------ fields
+// Values the Display tab can pin to a line. Same getters the cards use, so a
+// pack only offers the fields it can actually measure (an uncompiled field
+// stays empty and the page hides its option). Stale sensor readings keep the
+// card convention: '~' prefix.
+inline void screenFillPackFields(ScreenFieldValues& f) {
+#if ENABLE_AHT20_BMP280==1
+    const ScreenCardLabels& lbl = screenCardLabels();
+    const SensorConfig& cfg = sensorConfigManager.getConfig();
+    if (cfg.last_reading_time > 0) {
+        bool stale = false;
+        const time_t nowT = time(nullptr);
+        if (nowT > 100000 && (nowT - (time_t)cfg.last_reading_time) > 300) stale = true;
+        const char* mark = stale ? "~" : "";
+        snprintf(f.temp, sizeof(f.temp), "%s%s %.1fC", mark, lbl.envTemp, cfg.last_temp_avg);
+        snprintf(f.hum, sizeof(f.hum), "%s%s %.0f%%", mark, lbl.envHum, cfg.last_humidity);
+        snprintf(f.press, sizeof(f.press), "%s%s %.0fhPa", mark, lbl.envPress, cfg.last_pressure_hpa);
+    } else {
+        snprintf(f.temp, sizeof(f.temp), "%s --", lbl.envTemp);
+        snprintf(f.hum, sizeof(f.hum), "%s --", lbl.envHum);
+        snprintf(f.press, sizeof(f.press), "%s --", lbl.envPress);
+    }
+#endif
+#if ENABLE_MQ135==1
+    if (mq135Sensor.isInitialized()) {
+        MQ135Reading gas = mq135Sensor.getLastReading();
+        if (gas.valid) snprintf(f.gas, sizeof(f.gas), "Gas: %.0fppm", gas.ppm_co2_corrected);
+        else snprintf(f.gas, sizeof(f.gas), "Gas: --");
+    } else {
+        snprintf(f.gas, sizeof(f.gas), "Gas: --");
+    }
+#endif
+#if ENABLE_TDK_LAMBDA==1
+    TdkStatus st = tdkLambdaGetStatus();
+    TdkValues v = tdkLambdaGetValues();
+    if (v.valid) snprintf(f.tdk, sizeof(f.tdk), "TDK %.0fV %.2fA", v.vMeas, v.iMeas);
+    else if (st.alertActive) snprintf(f.tdk, sizeof(f.tdk), "TDK ALERT");
+    else snprintf(f.tdk, sizeof(f.tdk), "TDK --");
+#endif
+}
+
 inline void screenBuildPackCards(ScreenCardList& cards) {
     const bool unikonOnly   = screenLine3UnikonOnly();
     const bool briconActive = screenLine3BriconActive();

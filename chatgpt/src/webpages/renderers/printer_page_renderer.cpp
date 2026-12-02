@@ -40,15 +40,21 @@ ready(function(){
   var root=byId('sec-display');if(!root)return;
   var st=null,busy=false;
   function msg(text,ok){var m=byId('disp_msg');if(!m)return;m.textContent=text||'';m.style.color=ok?'#34d399':'#f87171';}
+  var FIELD_KEY={clock:'clock',date:'date',ip:'ip',ssid:'ssid',signal:'signal',uptime:'uptime',
+                 heap:'heap',storage:'storage',cards:'card',temp:'temp',hum:'hum',
+                 press:'press',gas:'gas',tdk:'tdk'};
+  function fieldValue(src){
+    var f=(st&&st.fields)||{};
+    var k=FIELD_KEY[src];
+    return k?(f[k]||''):'';
+  }
   function composeLine(n){
     if(!st||!st.ok)return '';
     var sel=byId('disp_src'+n);
     var src=sel?sel.value:'auto';
     var pv=st.preview||{};
     if(src==='auto')return pv['a'+n]||pv['l'+n]||'';
-    var map={clock:'clock',date:'date',ip:'ip',ssid:'ssid',signal:'signal',uptime:'uptime',heap:'heap',storage:'storage',cards:'card'};
-    var f=st.fields||{};
-    return f[map[src]]||'';
+    return fieldValue(src);
   }
   function applyLocal(){
     var b=parseInt(byId('disp_brightness').value,10)||100;
@@ -89,8 +95,16 @@ ready(function(){
     byId('disp_src2').value=sources.l2||'auto';
     byId('disp_src3').value=sources.l3||'auto';
     byId('disp_clock24').checked=!!st.clock24h;
-    var cardsOpt=byId('disp_src1').querySelector("option[value='cards']");
-    if(cardsOpt)cardsOpt.hidden=!caps.content;
+    // Options follow the pack: a field the firmware does not send stays empty,
+    // so its option is hidden (cards additionally needs a card line).
+    ['disp_src1','disp_src2','disp_src3'].forEach(function(id){
+      var opts=byId(id).options;
+      for(var k=0;k<opts.length;k++){
+        var v=opts[k].value;
+        var off=(v!=='auto')&&(!fieldValue(v)||(v==='cards'&&!caps.content));
+        opts[k].hidden=off;
+      }
+    });
     byId('disp_content').value=st.content;
     byId('disp_cards_seconds').value=String(st.cardsSeconds||5);
     byId('disp_scroll').checked=!!st.scroll;

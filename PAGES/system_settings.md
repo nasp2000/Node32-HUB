@@ -110,14 +110,17 @@ rewrites the same register and would cancel the value (T60 bug).
 
 **Line content model.** Each line has a source: `auto` (the template's own
 line) or a field — `clock`, `date`, `ip`, `ssid`, `signal`, `uptime`, `heap`,
-`storage`, `cards`. The status render computes the field set once per cycle into
+`storage`, `cards`, plus the pack's own measurements: `temp`/`hum`/`press`
+(AHT20+BMP280), `gas` (MQ135) and `tdk` (TDK-Lambda voltage/current). The status render computes the field set once per cycle into
 fixed buffers (`screen/screen_fields.h`, `ScreenFieldValues`) and
 `screenLineSourceValue()` swaps a line in place; `auto` keeps the template line.
 `GET /api/display` ships the fields **and** the template lines (`preview.a1..a3`),
 so the page previews a source change locally from the same values the device
 uses (no extra request, no device rendering). To add a field: add an id to
-`ScreenLineSource`, fill its buffer in `showStatusScreen()`, add an `<option>`
-and the `dispSrc*` label — the page and the API pick it up from the same enum.
+`ScreenLineSource`, fill its buffer in `showStatusScreen()` (or
+`screenFillPackFields()` for a module value), add an `<option>` and the
+`dispSrc*` label. A build without the module leaves the buffer empty and the
+page hides that option — no per-pack list to maintain.
 
 Night brightness only lowers the panel between the two hours (wrap supported,
 end exclusive) and never brightens above the base value; it is re-evaluated at
@@ -179,7 +182,8 @@ default `true` when unset) and an `ntp` object with `server`/`timezone`
 - `GET` → `{ok, profile, w, h, textSize, brightness, rotation, lines:{l1,l2,l3},
   content, cardsSeconds, scroll, night:{on,start,end,brightness}, theme, clock,
   sources:{l1,l2,l3}, clock24h, fields:{clock,date,ip,ssid,signal,uptime,heap,
-  storage,card}, caps:{rotation,lines,content,night,theme,scroll},
+  storage,card,temp,hum,press,gas,tdk} (a field the build cannot measure is an
+  empty string), caps:{rotation,lines,content,night,theme,scroll},
   preview:{valid,cards,l1,l2,l3,a1,a2,a3}}` (l1..l3 = resolved lines, a1..a3 =
   the template's own lines, so the page can preview `auto`).
   (`theme`/`clock` are the Touch7 values; `caps.night` is false on the RGB panel).
@@ -281,7 +285,7 @@ and the `config["system"]` subtree.
 
 UI (`data-i18n`): `settTabSystem`, `settTabLanguage` ("Language / NTP"),
 `dispSources`, `dispSrcLine1..3`, `dispSrcAuto/Clock/Date/Ip/Ssid/Signal/Uptime/Heap/Storage/Cards`,
-`dispClock24`,
+`dispClock24`, `dispSrcTemp/Hum/Press/Gas/Tdk`,
 `settTabStorage`, `settTabDisplay`, `dispTitle`, `dispBrightness`,
 `dispRotation`, `dispLines`, `dispLine1..3`, `dispContent`,
 `dispContentAll`, `dispContentPrimary`, `dispCadence`, `dispScroll`,
@@ -315,6 +319,7 @@ from `config_handler.cpp`.
 | 15 | **Save answered "Invalid JSON" and nothing was stored** (the brightness looked dead for the same reason). The T61 body has ~21 members; `StaticJsonDocument<256>` returned NoMemory and the handler reported it as bad JSON. **Fixed (T62):** 768 bytes; a native guard pins the capacity. | High | **fixed** |
 | 16 | **Capability rows stayed visible on the wrong panel.** `hidden=true` was set by the script, but the rows are `.disp-row{display:flex}` and a class rule beats the UA `[hidden]` rule — Theme/Clock appeared on the 0.96" OLED and the night block on the 7" panel. **Fixed (T62):** `#sec-display [hidden]{display:none!important}`; the web test asserts the computed `display` is `none`, not just the attribute. | Medium | **fixed** |
 | 17 | **Lines were fixed to network/system/cards** — no clock, date or single field, and nothing pack-specific could be chosen. **Added (T63):** per-line source (`auto` or clock/date/ip/ssid/signal/uptime/heap/storage/cards), 24/12-hour clock, fields computed once per render and shipped to the page for a local preview; `cards` only where line 3 exists. Tests: `test_display_preview` (ids round-trip, resolution, JSON fields/a1..a3) and `test_display_tab` (source preview, auto restore, cards option capability). | Medium | **fixed** |
+| 18 | **No pack measurements on a line.** **Added (T64):** `temp`/`hum`/`press` (AHT20+BMP280), `gas` (MQ135, corrected CO₂) and `tdk` (V/A) join the catalog, filled by `screenFillPackFields()` in `screen_cards_pack.h` next to the cards that already read the same values; stale sensor readings keep the `~` prefix. A field the build does not compile stays empty and the page hides its `<option>`, so HomeE32 sees the sensors, Node32-RS232 the PSU, and the others neither. Tests: `test_display_preview` (field values + resolver) and `test_display_tab` (option visible/hidden, pack field preview). | Medium | **fixed** |
 
 ## 12. Source map
 

@@ -923,6 +923,7 @@ void ScreenManager::showStatusScreen() {
              (unsigned)(ESP.getFreeHeap() / 1024));
     screenPreviewSet(fields_.storage, sizeof(fields_.storage), storage_info.c_str());
     screenPreviewSet(fields_.card, sizeof(fields_.card), line3.c_str());
+    screenFillPackFields(fields_);   // pack fields (temp/hum/press/gas/tdk) where compiled
 
     const time_t epoch = time(nullptr);
     if (epoch > 1700000000L) {                  // NTP synced (2023+)

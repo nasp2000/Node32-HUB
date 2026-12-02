@@ -75,6 +75,11 @@ ScreenPreviewInfo baseInfo() {
     screenPreviewSet(fields.heap, sizeof(fields.heap), "Heap: 210KB");
     screenPreviewSet(fields.storage, sizeof(fields.storage), "SD: 12GB free");
     screenPreviewSet(fields.card, sizeof(fields.card), "TDK 600V 1.30A CV");
+    screenPreviewSet(fields.temp, sizeof(fields.temp), "Temp: 24.1C");
+    screenPreviewSet(fields.hum, sizeof(fields.hum), "Hum: 55%");
+    screenPreviewSet(fields.press, sizeof(fields.press), "P: 1013hPa");
+    screenPreviewSet(fields.gas, sizeof(fields.gas), "Gas: 412ppm");
+    // tdk left empty: this build has no TDK module, so the page hides the option.
     in.fields = &fields;
     in.preview = &pv;
     return in;
@@ -117,6 +122,9 @@ TEST_CASE("the payload carries options, caps and the last render") {
     CHECK(std::string(doc["fields"]["date"].as<const char*>()) == "02/12/2026");
     CHECK(std::string(doc["fields"]["storage"].as<const char*>()) == "SD: 12GB free");
     CHECK(std::string(doc["fields"]["card"].as<const char*>()) == "TDK 600V 1.30A CV");
+    CHECK(std::string(doc["fields"]["temp"].as<const char*>()) == "Temp: 24.1C");
+    CHECK(std::string(doc["fields"]["press"].as<const char*>()) == "P: 1013hPa");
+    CHECK(std::string(doc["fields"]["tdk"].as<const char*>()) == "");   // not compiled here
     CHECK(doc["caps"]["rotation"].as<bool>());
     CHECK(doc["caps"]["lines"].as<bool>());
     CHECK(doc["caps"]["content"].as<bool>());
@@ -241,6 +249,10 @@ TEST_CASE("line sources round-trip and resolve to their field") {
     screenPreviewSet(f.card, sizeof(f.card), "TDK");
     CHECK(std::string(screenLineSourceValue(SCREEN_SRC_CLOCK, f)) == "21:04");
     CHECK(std::string(screenLineSourceValue(SCREEN_SRC_CARDS, f)) == "TDK");
+    screenPreviewSet(f.temp, sizeof(f.temp), "Temp: 24.1C");
+    CHECK(std::string(screenLineSourceValue(SCREEN_SRC_TEMP, f)) == "Temp: 24.1C");
+    CHECK(std::string(screenLineSourceId(SCREEN_SRC_TEMP)) == "temp");
+    CHECK(std::string(screenLineSourceId(SCREEN_SRC_TDK)) == "tdk");
     CHECK(screenLineSourceValue(SCREEN_SRC_AUTO, f) == nullptr);   // keep the template line
 }
 

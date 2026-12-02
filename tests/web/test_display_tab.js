@@ -38,7 +38,9 @@ function payload(over) {
     sources: { l1: 'auto', l2: 'auto', l3: 'auto' }, clock24h: true,
     fields: { clock: '21:04', date: '02/12/2026', ip: 'IP: 192.168.1.29',
               ssid: 'SSID: nasp2000', signal: 'Signal: |||', uptime: 'Uptime: 3d 04:12',
-              heap: 'Heap: 210KB', storage: 'SD: 12GB free', card: 'TDK 600V 1.30A CV' },
+              heap: 'Heap: 210KB', storage: 'SD: 12GB free', card: 'TDK 600V 1.30A CV',
+              temp: 'Temp: 24.1C', hum: 'Hum: 55%', press: 'P: 1013hPa', gas: 'Gas: 412ppm',
+              tdk: '' },
     caps: { rotation: true, lines: true, content: true, night: true, theme: false, scroll: true },
     preview: { valid: true, cards: 3, l1: 'IP: 192.168.1.29', l2: 'Uptime: 3d 04:12',
                l3: 'TDK 600V 1.30A CV', a1: 'IP: 192.168.1.29', a2: 'Uptime: 3d 04:12',
@@ -193,6 +195,18 @@ test('picking a line source previews that field, auto returns to the template li
   d.getElementById('disp_src1').value = 'auto';
   d.getElementById('disp_src1').dispatchEvent(new w.Event('change'));
   is(d.getElementById('disp_l1').textContent, 'IP: 192.168.1.29', 'auto restores the template line');
+});
+
+test('pack fields appear only when the firmware sends them', async function () {
+  const { w } = await boot(payload());
+  const d = w.document;
+  const temp = d.querySelector("#disp_src1 option[value='temp']");
+  const tdk = d.querySelector("#disp_src1 option[value='tdk']");
+  ok(temp && !temp.hidden, 'temperature offered on a sensor pack');
+  ok(tdk && tdk.hidden, 'TDK hidden where the module is not compiled');
+  d.getElementById('disp_src1').value = 'temp';
+  d.getElementById('disp_src1').dispatchEvent(new w.Event('change'));
+  is(d.getElementById('disp_l1').textContent, 'Temp: 24.1C', 'pack field previews');
 });
 
 test('the cards source only exists when the view prints line 3', async function () {

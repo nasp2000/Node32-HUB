@@ -58,6 +58,11 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                     <option value='heap' data-i18n='dispSrcHeap'>Heap</option>
                     <option value='storage' data-i18n='dispSrcStorage'>Storage</option>
                     <option value='cards' data-i18n='dispSrcCards'>Status cards</option>
+                    <option value='temp' data-i18n='dispSrcTemp'>Temperature</option>
+                    <option value='hum' data-i18n='dispSrcHum'>Humidity</option>
+                    <option value='press' data-i18n='dispSrcPress'>Pressure</option>
+                    <option value='gas' data-i18n='dispSrcGas'>Gas</option>
+                    <option value='tdk' data-i18n='dispSrcTdk'>TDK power</option>
                   </select>
                 </div>
                 <div class='disp-row'>
@@ -73,6 +78,11 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                     <option value='heap' data-i18n='dispSrcHeap'>Heap</option>
                     <option value='storage' data-i18n='dispSrcStorage'>Storage</option>
                     <option value='cards' data-i18n='dispSrcCards'>Status cards</option>
+                    <option value='temp' data-i18n='dispSrcTemp'>Temperature</option>
+                    <option value='hum' data-i18n='dispSrcHum'>Humidity</option>
+                    <option value='press' data-i18n='dispSrcPress'>Pressure</option>
+                    <option value='gas' data-i18n='dispSrcGas'>Gas</option>
+                    <option value='tdk' data-i18n='dispSrcTdk'>TDK power</option>
                   </select>
                 </div>
                 <div class='disp-row'>
@@ -88,6 +98,11 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                     <option value='heap' data-i18n='dispSrcHeap'>Heap</option>
                     <option value='storage' data-i18n='dispSrcStorage'>Storage</option>
                     <option value='cards' data-i18n='dispSrcCards'>Status cards</option>
+                    <option value='temp' data-i18n='dispSrcTemp'>Temperature</option>
+                    <option value='hum' data-i18n='dispSrcHum'>Humidity</option>
+                    <option value='press' data-i18n='dispSrcPress'>Pressure</option>
+                    <option value='gas' data-i18n='dispSrcGas'>Gas</option>
+                    <option value='tdk' data-i18n='dispSrcTdk'>TDK power</option>
                   </select>
                 </div>
                 <label class='disp-check'><input type='checkbox' id='disp_clock24' checked><span data-i18n='dispClock24'>24-hour clock</span></label>

@@ -21,6 +21,13 @@ enum ScreenLineSource : uint8_t {
     SCREEN_SRC_HEAP,
     SCREEN_SRC_STORAGE,
     SCREEN_SRC_CARDS,
+    // Pack fields: compiled in only where the module exists; the page hides an
+    // option whose value is empty, so the list follows the pack automatically.
+    SCREEN_SRC_TEMP,
+    SCREEN_SRC_HUM,
+    SCREEN_SRC_PRESS,
+    SCREEN_SRC_GAS,
+    SCREEN_SRC_TDK,
     SCREEN_SRC_COUNT
 };
 
@@ -35,11 +42,17 @@ struct ScreenFieldValues {
     char heap[16];      // "Heap: 210KB"
     char storage[40];   // "SD: 12GB free"
     char card[64];      // current line-3 card
+    char temp[20];      // "Temp: 24.1C"   (AHT20/BMP280 packs)
+    char hum[16];       // "Hum: 55%"
+    char press[18];     // "P: 1013hPa"
+    char gas[20];       // "Gas: 412ppm"   (MQ135 packs)
+    char tdk[20];       // "TDK 24V 1.30A" (TDK-Lambda packs)
 };
 
 inline const char* screenLineSourceId(uint8_t src) {
     static const char* const ids[SCREEN_SRC_COUNT] = {
-        "auto", "clock", "date", "ip", "ssid", "signal", "uptime", "heap", "storage", "cards"
+        "auto", "clock", "date", "ip", "ssid", "signal", "uptime", "heap", "storage", "cards",
+        "temp", "hum", "press", "gas", "tdk"
     };
     return (src < SCREEN_SRC_COUNT) ? ids[src] : ids[SCREEN_SRC_AUTO];
 }
@@ -64,6 +77,11 @@ inline const char* screenLineSourceValue(uint8_t src, const ScreenFieldValues& f
         case SCREEN_SRC_HEAP:    return f.heap;
         case SCREEN_SRC_STORAGE: return f.storage;
         case SCREEN_SRC_CARDS:   return f.card;
+        case SCREEN_SRC_TEMP:    return f.temp;
+        case SCREEN_SRC_HUM:     return f.hum;
+        case SCREEN_SRC_PRESS:   return f.press;
+        case SCREEN_SRC_GAS:     return f.gas;
+        case SCREEN_SRC_TDK:     return f.tdk;
         default:                 return nullptr;
     }
 }

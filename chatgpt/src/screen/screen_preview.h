@@ -167,6 +167,16 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
     len = screenPreviewAppendJsonString(out, outSize, len, f ? f->storage : "");
     len = screenPreviewAppend(out, outSize, len, ",\"card\":");
     len = screenPreviewAppendJsonString(out, outSize, len, f ? f->card : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"temp\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->temp : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"hum\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->hum : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"press\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->press : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"gas\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->gas : "");
+    len = screenPreviewAppend(out, outSize, len, ",\"tdk\":");
+    len = screenPreviewAppendJsonString(out, outSize, len, f ? f->tdk : "");
     len = screenPreviewAppend(out, outSize, len,
         "},\"caps\":{\"rotation\":%s,\"lines\":%s,\"content\":%s,\"night\":%s,"
         "\"theme\":%s,\"scroll\":%s}",
