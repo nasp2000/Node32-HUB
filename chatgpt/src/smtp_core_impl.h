@@ -4,7 +4,9 @@
 // enviarEmailComAnexosSD, smtpSendEmailStreamingSDPartial, etc.
 // DO NOT add #pragma once - this is an impl-include file, not a shared header.
 #include "flash_fallback_store.h" // needed by SMTP funcs below (also included again at v1.118 block)
-#include "email_flash_rpc.h" // stack-safe LittleFS (email tasks run with PSRAM stacks)
+#include "email_flash_rpc.h"
+#include "diag_trace.h" // RTC breadcrumbs for the reboot path (survives a hang)
+#include <esp_timer.h>  // fail-safe reboot guard // stack-safe LittleFS (email tasks run with PSRAM stacks)
 #include "email_recipients.h" // one envelope, one address, once
 
 // ---- Last SMTP failure reason -------------------------------------------
@@ -1459,13 +1461,35 @@ void sendRs232XonRaw();
 
 // #include "webpage/webpage.h" // Temporarily commented
 // Helper to perform a safe reboot (saving stats first)
+// Fail-safe: every pre-reboot flush below can block (LittleFS mutex held by a
+// writer, a full USB-CDC TX buffer, a storage task gone quiet). An OTA that
+// never reboots leaves the board running the old image with the new one written
+// — exactly the "desligar e voltar a ligar" case. A one-shot timer guarantees
+// esp_restart() even when a step hangs; the normal path reboots earlier.
+static void safeRebootGuardCb(void*) { esp_restart(); }
+
 void safeReboot(const char* reason = "UNKNOWN") {
     extern ConfigManager configManager;
     Serial.printf("🔄 Rebooting... Reason: %s\n", reason);
+    diagTraceMark("reboot:begin");
+
+    {
+        static esp_timer_handle_t guard = nullptr;
+        if (!guard) {
+            esp_timer_create_args_t args = {};
+            args.callback = &safeRebootGuardCb;
+            args.arg = nullptr;
+            args.dispatch_method = ESP_TIMER_TASK;
+            args.name = "reboot_guard";
+            if (esp_timer_create(&args, &guard) != ESP_OK) guard = nullptr;
+        }
+        if (guard) (void)esp_timer_start_once(guard, 12ULL * 1000ULL * 1000ULL); // 12 s
+    }
 
     // Force pending config flush before any reboot path (manual/API/OTA/scheduler).
     // This protects all settings that use markDirtyAndScheduleSave() from being lost
     // if reboot happens before the debounce window.
+    diagTraceMark("reboot:cfg_save");
     bool cfgSaved = configManager.save(true);
     storNoteCfgSaveForced();
     if (!cfgSaved) {
@@ -1473,6 +1497,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     }
     
     // 1. Save NVS/Flash storage stats (critical for counters)
+    diagTraceMark("reboot:nvs_stats");
     saveStorageStatsToNVS();
 
     // 1b. Exact proximity counter snapshot: the RTC mirror is refreshed on the
@@ -1512,6 +1537,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     // as the SD path: no-SD data accumulated in PSRAM is persisted now).
     #if ENABLE_FILESYSTEM==1
     Serial.println("[REBOOT] Flushing LittleFS fallback buffers...");
+    diagTraceMark("reboot:flash_fb_flush");
     flashFbFlushAllSlots();
     #endif
 
@@ -1526,6 +1552,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     // ESP.restart() does not call filesystem destructors; calling littlefsEnd() here
     // ensures LittleFS writes (config saves, sensor data, etc.) are fully committed.
     #if ENABLE_FILESYSTEM==1
+    diagTraceMark("reboot:lfs_end");
     extern bool littlefsEnd();
     littlefsEnd();
     #endif
@@ -1533,8 +1560,9 @@ void safeReboot(const char* reason = "UNKNOWN") {
     // 6. Flush serial buffer
     Serial.flush();
     delay(100);
-    
-    // 5. Restart
+
+    // 5. Restart (the guard timer above covers a blocked flush)
+    diagTraceMark("reboot:esp_restart");
     ESP.restart();
 }
 
