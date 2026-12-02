@@ -72,6 +72,8 @@ private:
     int scrollPos1, scrollPos2, scrollPos3;
     unsigned long lastScrollTime;
     bool scrollActive;
+    uint32_t displayCardMs_ = 5000;   // line-3 rotation cadence (5/10/20 s)
+    unsigned long lastNightCheckMs_ = 0;
 
     // Display tab (/printer) options, applied from config["system"]["display_*"].
     bool displayLine1_ = true;
@@ -92,6 +94,8 @@ public:
     // the end of begin() and again after the tab saves, so the panel changes
     // without a reboot.
     void applyDisplaySettings();
+    // Night window brightness (called at boot and once a minute from update()).
+    void applyScheduledBrightness();
     // Last rendered status text (fixed buffers) for GET /api/display.
     const ScreenPreviewText& preview() const { return preview_; }
 

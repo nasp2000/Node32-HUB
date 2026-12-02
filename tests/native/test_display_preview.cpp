@@ -43,9 +43,20 @@ ScreenPreviewInfo baseInfo() {
     in.line2 = false;
     in.line3 = true;
     in.primaryCards = true;
+    in.cardSeconds = 10;
+    in.scroll = true;
+    in.nightEnabled = true;
+    in.nightStart = 20;
+    in.nightEnd = 8;
+    in.nightBrightness = 30;
+    in.theme = 3;
+    in.clock = 4;
     in.canRotate = true;
     in.canLines = true;
     in.canContent = true;
+    in.canNight = true;
+    in.canScroll = true;
+    in.canTheme = false;
     in.preview = &pv;
     return in;
 }
@@ -71,9 +82,20 @@ TEST_CASE("the payload carries options, caps and the last render") {
     CHECK_FALSE(doc["lines"]["l2"].as<bool>());
     CHECK(doc["lines"]["l3"].as<bool>());
     CHECK(std::string(doc["content"].as<const char*>()) == "primary");
+    CHECK(doc["cardsSeconds"].as<int>() == 10);
+    CHECK(doc["scroll"].as<bool>());
+    CHECK(doc["night"]["on"].as<bool>());
+    CHECK(doc["night"]["start"].as<int>() == 20);
+    CHECK(doc["night"]["end"].as<int>() == 8);
+    CHECK(doc["night"]["brightness"].as<int>() == 30);
+    CHECK(doc["theme"].as<int>() == 3);
+    CHECK(doc["clock"].as<int>() == 4);
     CHECK(doc["caps"]["rotation"].as<bool>());
     CHECK(doc["caps"]["lines"].as<bool>());
     CHECK(doc["caps"]["content"].as<bool>());
+    CHECK(doc["caps"]["night"].as<bool>());
+    CHECK(doc["caps"]["scroll"].as<bool>());
+    CHECK_FALSE(doc["caps"]["theme"].as<bool>());
     CHECK(doc["preview"]["valid"].as<bool>());
     CHECK(doc["preview"]["cards"].as<int>() == 3);
     CHECK(std::string(doc["preview"]["l1"].as<const char*>()) == "IP: 192.168.1.29");
@@ -176,6 +198,19 @@ TEST_CASE("content=primary keeps the highest-priority card only") {
 }
 
 #if ENABLE_LCD_SCREEN==1
+TEST_CASE("night window wraps midnight and end is exclusive") {
+    CHECK(screenNightActive(20, 20, 8));
+    CHECK(screenNightActive(23, 20, 8));
+    CHECK(screenNightActive(0, 20, 8));
+    CHECK(screenNightActive(7, 20, 8));
+    CHECK_FALSE(screenNightActive(8, 20, 8));
+    CHECK_FALSE(screenNightActive(12, 20, 8));
+    CHECK_FALSE(screenNightActive(19, 20, 8));
+    // Same-day window (e.g. siesta 13 -> 15) still works.
+    CHECK(screenNightActive(13, 13, 15));
+    CHECK_FALSE(screenNightActive(15, 13, 15));
+}
+
 TEST_CASE("brightness percent maps onto the contrast register") {
     CHECK(screenBrightnessToContrast(10) == 25);
     CHECK(screenBrightnessToContrast(45) == 114);

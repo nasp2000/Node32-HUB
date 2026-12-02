@@ -1040,7 +1040,10 @@ PRINTER_SEED = r"""
       ok: true, profile: 'SSD1306 0.96in', w: 128, h: 64, textSize: 2,
       brightness: 100, rotation: 0,
       lines: { l1: true, l2: true, l3: true }, content: 'all',
-      caps: { rotation: true, lines: true, content: true },
+      cardsSeconds: 5, scroll: true,
+      night: { on: false, start: 20, end: 8, brightness: 30 },
+      theme: 1, clock: 0,
+      caps: { rotation: true, lines: true, content: true, night: true, theme: false, scroll: true },
       preview: { valid: true, cards: 4, l1: 'IP: 192.168.1.29',
                  l2: 'Uptime: 3d 04:12 | Heap: 210KB', l3: 'TDK 600V 1.30A CV' }
     },

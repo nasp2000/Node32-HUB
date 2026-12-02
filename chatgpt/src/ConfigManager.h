@@ -1242,6 +1242,59 @@ public:
         config["system"]["display_cards"] = primary ? "primary" : "all";
         markDirtyAndScheduleSave();
     }
+    // 5 / 10 / 20 s; anything else reads as the 5 s default.
+    uint8_t getDisplayCardSeconds() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_card_seconds")) return 5;
+        const int v = config["system"]["display_card_seconds"].as<int>();
+        return (v == 10 || v == 20) ? (uint8_t)v : 5;
+    }
+    void setDisplayCardSeconds(uint8_t seconds) {
+        config["system"]["display_card_seconds"] = (seconds == 10 || seconds == 20) ? seconds : 5;
+        markDirtyAndScheduleSave();
+    }
+    bool getDisplayScrollEnabled() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_scroll")) return true;
+        return config["system"]["display_scroll"].as<bool>();
+    }
+    void setDisplayScrollEnabled(bool enabled) {
+        config["system"]["display_scroll"] = enabled;
+        markDirtyAndScheduleSave();
+    }
+    // Night window: brightness drops to display_night_brightness between the
+    // two hours (wraps midnight, e.g. 20 -> 8).
+    bool getDisplayNightEnabled() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_night_enabled")) return false;
+        return config["system"]["display_night_enabled"].as<bool>();
+    }
+    void setDisplayNightEnabled(bool enabled) {
+        config["system"]["display_night_enabled"] = enabled;
+        markDirtyAndScheduleSave();
+    }
+    uint8_t getDisplayNightStart() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_night_start")) return 20;
+        const int v = config["system"]["display_night_start"].as<int>();
+        return (uint8_t)((v < 0 || v > 23) ? 20 : v);
+    }
+    void setDisplayNightStart(uint8_t hour) { config["system"]["display_night_start"] = (hour > 23) ? 20 : hour; markDirtyAndScheduleSave(); }
+    uint8_t getDisplayNightEnd() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_night_end")) return 8;
+        const int v = config["system"]["display_night_end"].as<int>();
+        return (uint8_t)((v < 0 || v > 23) ? 8 : v);
+    }
+    void setDisplayNightEnd(uint8_t hour) { config["system"]["display_night_end"] = (hour > 23) ? 8 : hour; markDirtyAndScheduleSave(); }
+    uint8_t getDisplayNightBrightness() {
+        if (!config.containsKey("system") || !config["system"].containsKey("display_night_brightness")) return 30;
+        int v = config["system"]["display_night_brightness"].as<int>();
+        if (v < 10) v = 10;
+        if (v > 100) v = 100;
+        return (uint8_t)v;
+    }
+    void setDisplayNightBrightness(uint8_t percent) {
+        if (percent < 10) percent = 10;
+        if (percent > 100) percent = 100;
+        config["system"]["display_night_brightness"] = percent;
+        markDirtyAndScheduleSave();
+    }
 #endif
     uint32_t getHeartbeatInterval() {
         if (!config.containsKey("system") || !config["system"].containsKey("heartbeat_interval")) return 10000;

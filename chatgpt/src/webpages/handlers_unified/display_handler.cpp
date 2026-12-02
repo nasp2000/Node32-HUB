@@ -9,13 +9,18 @@
 #include "../../screen/display_profiles.h"
 #include "../../screen/screen_capabilities.h"
 #include "../../screen/screen_preview.h"
+#if SCREEN_TYPE == 3
+#include "../../touch7_config.h"
+#include "../../touch7_display.h"
+#include "../../touch7_peers_logic.h"
+#endif
 #include <ArduinoJson.h>
 
 void handleDisplayConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     const ScreenDisplayProfile prof = activeDisplayProfile();
 
-    ScreenPreviewInfo info;
+    ScreenPreviewInfo info{};   // zero-init: theme/clock only exist on Touch7
     info.profile      = prof.label;
     info.width        = prof.widthPx;
     info.height       = prof.heightPx;
@@ -26,15 +31,28 @@ void handleDisplayConfigGet(HttpRequest& req, HttpResponse& res) {
     info.line2        = configManager.getDisplayLineEnabled(2);
     info.line3        = configManager.getDisplayLineEnabled(3);
     info.primaryCards = configManager.getDisplayPrimaryCardsOnly();
+    info.cardSeconds  = configManager.getDisplayCardSeconds();
+    info.scroll       = configManager.getDisplayScrollEnabled();
+    info.nightEnabled = configManager.getDisplayNightEnabled();
+    info.nightStart   = configManager.getDisplayNightStart();
+    info.nightEnd     = configManager.getDisplayNightEnd();
+    info.nightBrightness = configManager.getDisplayNightBrightness();
+#if SCREEN_TYPE == 3
+    info.theme = touch7ConfigManager.isInitialized() ? touch7ConfigManager.getConfig().theme : 1;
+    info.clock = touch7ConfigManager.isInitialized() ? touch7ConfigManager.getConfig().clock_style : 0;
+#endif
     info.canRotate    = screenCanRotate();
     info.canLines     = screenHasLineToggles();
     info.canContent   = screenViewConsumesCards();
+    info.canNight     = screenHasNightBrightness();
+    info.canScroll    = (SCREEN_TYPE != 3);
+    info.canTheme     = (SCREEN_TYPE == 3);
     info.preview      = &screenManager.preview();
 
     // Built in a stack buffer by screenPreviewJson(); the only allocation is the
     // response String every JSON endpoint already makes. No framebuffer, no
     // bitmap, nothing kept on the device.
-    char buf[768];
+    char buf[1024];
     screenPreviewJson(buf, sizeof(buf), info);
     res.sendJson(String(buf));
 }
@@ -67,6 +85,39 @@ void handleDisplayConfigPost(HttpRequest& req, HttpResponse& res) {
         const char* v = doc["content"].as<const char*>();
         configManager.setDisplayPrimaryCardsOnly(v && strcmp(v, "primary") == 0);
     }
+    if (doc.containsKey("cardsSeconds")) {
+        configManager.setDisplayCardSeconds((uint8_t)doc["cardsSeconds"].as<int>());
+    }
+    if (doc.containsKey("scroll")) configManager.setDisplayScrollEnabled(doc["scroll"].as<bool>());
+    if (doc["night"].is<JsonObject>()) {
+        JsonObject night = doc["night"].as<JsonObject>();
+        if (night.containsKey("on")) configManager.setDisplayNightEnabled(night["on"].as<bool>());
+        if (night.containsKey("start")) configManager.setDisplayNightStart((uint8_t)night["start"].as<int>());
+        if (night.containsKey("end")) configManager.setDisplayNightEnd((uint8_t)night["end"].as<int>());
+        if (night.containsKey("brightness")) configManager.setDisplayNightBrightness((uint8_t)night["brightness"].as<int>());
+    }
+#if SCREEN_TYPE == 3
+    if (doc.containsKey("theme")) {
+        const int t = doc["theme"].as<int>();
+        if (touch7ThemeValid(t)) {
+            char js[32];
+            snprintf(js, sizeof(js), "{\"theme\":%d}", t);
+            if (touch7ConfigManager.updateFromJsonDeferred(String(js))) {
+                touch7Display.applyTheme((uint8_t)t);
+            }
+        }
+    }
+    if (doc.containsKey("clock")) {
+        const int c = doc["clock"].as<int>();
+        if (touch7ClockValid(c)) {
+            char js[40];
+            snprintf(js, sizeof(js), "{\"clock_style\":%d}", c);
+            if (touch7ConfigManager.updateFromJsonDeferred(String(js))) {
+                touch7Display.applyClockStyle((uint8_t)c);
+            }
+        }
+    }
+#endif
 
     configManager.saveSection("system");
     screenManager.applyDisplaySettings();   // panel follows without a reboot

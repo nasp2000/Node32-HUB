@@ -47,6 +47,53 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                   <option value='primary' data-i18n='dispContentPrimary'>Primary card only</option>
                 </select>
               </div>
+              <div class='disp-row' id='disp_cadence_row'>
+                <label for='disp_cards_seconds' data-i18n='dispCadence'>&#9203; Card rotation</label>
+                <select id='disp_cards_seconds'>
+                  <option value='5'>5 s</option>
+                  <option value='10'>10 s</option>
+                  <option value='20'>20 s</option>
+                </select>
+              </div>
+              <div id='disp_scroll_row'>
+                <label class='disp-check'><input type='checkbox' id='disp_scroll' checked><span data-i18n='dispScroll'>Scroll long lines</span></label>
+              </div>
+              <fieldset id='disp_night_row'>
+                <legend data-i18n='dispNight'>Night brightness</legend>
+                <label class='disp-check'><input type='checkbox' id='disp_night_on'><span data-i18n='dispNightOn'>Dim between these hours</span></label>
+                <div class='disp-row'>
+                  <label for='disp_night_start' data-i18n='dispNightFrom'>From</label>
+                  <input type='number' id='disp_night_start' min='0' max='23' step='1' value='20' style='width:80px'>
+                  <label for='disp_night_end' data-i18n='dispNightTo'>to</label>
+                  <input type='number' id='disp_night_end' min='0' max='23' step='1' value='8' style='width:80px'>
+                </div>
+                <div class='disp-row'>
+                  <label for='disp_night_brightness' data-i18n='dispNightLevel'>&#9728;&#65039; Night level</label>
+                  <input type='range' id='disp_night_brightness' min='10' max='100' step='5' value='30'>
+                  <span id='disp_night_brightness_val' style='font-size:13px;color:#93c5fd;min-width:42px;text-align:right'>30%</span>
+                </div>
+              </fieldset>
+              <div class='disp-row' id='disp_theme_row'>
+                <label for='disp_theme' data-i18n='dispTheme'>&#127912; Theme</label>
+                <select id='disp_theme'>
+                  <option value='0' data-i18n='dispTheme0'>Light</option>
+                  <option value='1' data-i18n='dispTheme1'>Medium</option>
+                  <option value='2' data-i18n='dispTheme2'>Dark</option>
+                  <option value='3' data-i18n='dispTheme3'>Sky</option>
+                  <option value='4' data-i18n='dispTheme4'>Navy</option>
+                  <option value='5' data-i18n='dispTheme5'>Bright</option>
+                </select>
+              </div>
+              <div class='disp-row' id='disp_clock_row'>
+                <label for='disp_clock' data-i18n='dispClock'>&#128336; Clock</label>
+                <select id='disp_clock'>
+                  <option value='0' data-i18n='dispClock0'>Digital 1</option>
+                  <option value='1' data-i18n='dispClock1'>Digital 2</option>
+                  <option value='2' data-i18n='dispClock2'>Digital 3</option>
+                  <option value='3' data-i18n='dispClock3'>Analog</option>
+                  <option value='4' data-i18n='dispClock4'>Arc</option>
+                </select>
+              </div>
               <div class='disp-save'>
                 <button type='button' class='btn' id='disp_save' style='padding:10px 24px' data-i18n='btnSave'>&#128190; Save</button>
               </div>

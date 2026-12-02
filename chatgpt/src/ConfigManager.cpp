@@ -246,6 +246,12 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["system"]["display_line2"] = true;
     config["system"]["display_line3"] = true;
     config["system"]["display_cards"] = "all";
+    config["system"]["display_card_seconds"] = 5;
+    config["system"]["display_scroll"] = true;
+    config["system"]["display_night_enabled"] = false;
+    config["system"]["display_night_start"] = 20;
+    config["system"]["display_night_end"] = 8;
+    config["system"]["display_night_brightness"] = 30;
 #endif
 #if defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
     config["system_name"] = "Node32-8DI8DO";
@@ -660,6 +666,12 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["system"].containsKey("display_line2")) config["system"]["display_line2"] = true;
     if (!config["system"].containsKey("display_line3")) config["system"]["display_line3"] = true;
     if (!config["system"].containsKey("display_cards")) config["system"]["display_cards"] = "all";
+    if (!config["system"].containsKey("display_card_seconds")) config["system"]["display_card_seconds"] = 5;
+    if (!config["system"].containsKey("display_scroll")) config["system"]["display_scroll"] = true;
+    if (!config["system"].containsKey("display_night_enabled")) config["system"]["display_night_enabled"] = false;
+    if (!config["system"].containsKey("display_night_start")) config["system"]["display_night_start"] = 20;
+    if (!config["system"].containsKey("display_night_end")) config["system"]["display_night_end"] = 8;
+    if (!config["system"].containsKey("display_night_brightness")) config["system"]["display_night_brightness"] = 30;
 #endif
 #if defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
     if (!config.containsKey("system_name")) config["system_name"] = "Node32-8DI8DO";

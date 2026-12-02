@@ -38,7 +38,7 @@ function ready(fn){if(document.readyState==='loading')document.addEventListener(
 function t(key,fb){return (typeof window._t==='function')?window._t(key,fb):fb;}
 ready(function(){
   var root=byId('sec-display');if(!root)return;
-  var st=null;
+  var st=null,busy=false;
   function msg(text,ok){var m=byId('disp_msg');if(!m)return;m.textContent=text||'';m.style.color=ok?'#34d399':'#f87171';}
   function applyLocal(){
     var b=parseInt(byId('disp_brightness').value,10)||100;
@@ -49,11 +49,13 @@ ready(function(){
     panel.style.opacity=(0.45+0.55*(b/100)).toFixed(2);
     var ids=['disp_line1','disp_line2','disp_line3'];
     for(var i=0;i<ids.length;i++){byId('disp_l'+(i+1)).style.visibility=byId(ids[i]).checked?'visible':'hidden';}
+    byId('disp_night_brightness_val').textContent=(parseInt(byId('disp_night_brightness').value,10)||30)+'%';
     var meta=byId('disp_meta');
     if(st&&st.ok){
       var sel=byId('disp_content');
       var contentLabel=(sel.options[sel.selectedIndex]||{}).text||'';
-      meta.textContent=(st.profile||'')+' · '+contentLabel+' · '+b+'%';
+      var secs=byId('disp_cards_seconds').value;
+      meta.textContent=(st.profile||'')+' · '+contentLabel+' · '+secs+' s · '+b+'%';
     }
   }
   function render(){
@@ -69,6 +71,19 @@ ready(function(){
     byId('disp_line2').checked=!!lines.l2;
     byId('disp_line3').checked=!!lines.l3;
     byId('disp_content').value=st.content;
+    byId('disp_cards_seconds').value=String(st.cardsSeconds||5);
+    byId('disp_scroll').checked=!!st.scroll;
+    var night=st.night||{};
+    byId('disp_night_on').checked=!!night.on;
+    byId('disp_night_start').value=String(night.start!==undefined?night.start:20);
+    byId('disp_night_end').value=String(night.end!==undefined?night.end:8);
+    byId('disp_night_brightness').value=String(night.brightness!==undefined?night.brightness:30);
+    byId('disp_scroll_row').hidden=!caps.scroll;
+    byId('disp_night_row').hidden=!caps.night;
+    byId('disp_theme_row').hidden=!caps.theme;
+    byId('disp_clock_row').hidden=!caps.theme;
+    byId('disp_theme').value=String(st.theme||0);
+    byId('disp_clock').value=String(st.clock||0);
     var pv=st.preview||{};
     byId('disp_l1').textContent=pv.l1||'';
     byId('disp_l2').textContent=pv.l2||'';
@@ -77,19 +92,31 @@ ready(function(){
     applyLocal();
   }
   function load(){
+    if(busy)return;busy=true;
     fetch('/api/display',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){st=d;render();})
-      .catch(function(){msg(t('dispUnavailable','Preview unavailable'),false);});
+      .catch(function(){msg(t('dispUnavailable','Preview unavailable'),false);})
+      .finally(function(){busy=false;});
   }
   byId('disp_brightness').addEventListener('input',applyLocal);
   byId('disp_rotation').addEventListener('change',applyLocal);
   byId('disp_content').addEventListener('change',applyLocal);
+  byId('disp_cards_seconds').addEventListener('change',applyLocal);
+  byId('disp_night_brightness').addEventListener('input',applyLocal);
   var boxes=['disp_line1','disp_line2','disp_line3'];
   for(var i=0;i<boxes.length;i++){byId(boxes[i]).addEventListener('change',applyLocal);}
   byId('disp_save').addEventListener('click',function(){
     var body={brightness:parseInt(byId('disp_brightness').value,10)||100,
               rotation:parseInt(byId('disp_rotation').value,10)||0,
               l1:byId('disp_line1').checked,l2:byId('disp_line2').checked,l3:byId('disp_line3').checked,
-              content:byId('disp_content').value};
+              content:byId('disp_content').value,
+              cardsSeconds:parseInt(byId('disp_cards_seconds').value,10)||5,
+              scroll:byId('disp_scroll').checked,
+              night:{on:byId('disp_night_on').checked,
+                     start:parseInt(byId('disp_night_start').value,10)||0,
+                     end:parseInt(byId('disp_night_end').value,10)||0,
+                     brightness:parseInt(byId('disp_night_brightness').value,10)||30},
+              theme:parseInt(byId('disp_theme').value,10)||0,
+              clock:parseInt(byId('disp_clock').value,10)||0};
     msg(t('dispSaving','Saving...'),true);
     fetch('/api/display',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(r){return r.json();})
@@ -98,6 +125,8 @@ ready(function(){
   });
   var tab=document.querySelector("[data-panel='sec-display']");
   if(tab)tab.addEventListener('click',load);
+  // Auto-refresh while this tab is the visible one (5 s, no request otherwise).
+  setInterval(function(){if(root.hidden||document.hidden||busy)return;load();},5000);
   load();
 });
 })();</script>)JSDISP";

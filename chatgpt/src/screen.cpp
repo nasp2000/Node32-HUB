@@ -263,12 +263,37 @@ void ScreenManager::applyDisplaySettings() {
     displayLine3_ = configManager.getDisplayLineEnabled(3);
     displayPrimaryCards_ = configManager.getDisplayPrimaryCardsOnly();
 
-    const uint8_t percent = configManager.getDisplayBrightness();   // 10..100
-    setBrightness(screenBrightnessToContrast(percent));
+    displayCardMs_ = (uint32_t)configManager.getDisplayCardSeconds() * 1000u;
+    scrollActive = configManager.getDisplayScrollEnabled();
+
 #if SCREEN_TYPE != 3
     // The RGB panel is fixed; rotations 1/3 would swap the geometry the
     // templates draw into, so only 0/180deg are offered and applied.
     if (lcdInitialized) oled.setRotation(configManager.getDisplayRotation());
+    applyScheduledBrightness();
+#else
+    setBrightness(screenBrightnessToContrast(configManager.getDisplayBrightness()));
+#endif
+}
+
+void ScreenManager::applyScheduledBrightness() {
+#if SCREEN_TYPE != 3
+    if (!lcdInitialized) return;
+    uint8_t percent = configManager.getDisplayBrightness();   // 10..100
+    if (configManager.getDisplayNightEnabled()) {
+        const time_t nowEpoch = time(nullptr);
+        if (nowEpoch > 1700000000L) {          // NTP synced (2023+); skip before
+            struct tm tmNow;
+            localtime_r(&nowEpoch, &tmNow);
+            if (screenNightActive((uint8_t)tmNow.tm_hour,
+                                  configManager.getDisplayNightStart(),
+                                  configManager.getDisplayNightEnd())) {
+                const uint8_t night = configManager.getDisplayNightBrightness();
+                if (night < percent) percent = night;   // night never brightens
+            }
+        }
+    }
+    setBrightness(screenBrightnessToContrast(percent));
 #endif
 }
 
@@ -295,6 +320,11 @@ void ScreenManager::update() {
     }
 
     unsigned long currentTime = millis();
+    // Display tab: the night window is re-evaluated once a minute (NTP hour).
+    if (currentTime - lastNightCheckMs_ >= 60000UL) {
+        lastNightCheckMs_ = currentTime;
+        applyScheduledBrightness();
+    }
     extern bool isReceivingData;
 #if ENABLE_RS232==1
     extern bool rs232_sending;
@@ -597,7 +627,8 @@ void ScreenManager::displayMessage(const String& line1, const String& line2, con
 
     auto prep = [&](const String &text, int &scrollPos) -> String {
         if ((int)text.length() <= maxChars) { scrollPos = 0; return text; }
-        if ((int)text.length() <= maxChars * 2) {
+        // Scroll off: a long line is truncated with '~', not parked mid-marquee.
+        if (!scrollActive || (int)text.length() <= maxChars * 2) {
             char buf[48];
             screenFitText(text.c_str(), buf, (size_t)maxChars + 1);   // truncate + '~'
             return String(buf);
@@ -843,7 +874,7 @@ void ScreenManager::showStatusScreen() {
         static unsigned long lastRotateMs = 0;
         static uint32_t rotationTick = 0;
         static int currentIndex = 0;
-        const unsigned long MODULE_ROTATE_MS = 6000UL;
+        const unsigned long rotateMs = displayCardMs_;
 
         // The primary card (pushed first: the PSU, the clock module, OFFLINE)
         // gets two turns per cycle so it reappears sooner; the rest get one.
@@ -855,7 +886,7 @@ void ScreenManager::showStatusScreen() {
         }
 
         const unsigned long nowMs = millis();
-        if (cards.count() > 1 && (nowMs - lastRotateMs) >= MODULE_ROTATE_MS) {
+        if (cards.count() > 1 && (nowMs - lastRotateMs) >= rotateMs) {
             uint8_t weights[SCREEN_CARD_MAX];
             cards.weights(weights);
             rotationTick++;

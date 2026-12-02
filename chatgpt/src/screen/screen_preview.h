@@ -60,9 +60,20 @@ struct ScreenPreviewInfo {
     bool        line2;
     bool        line3;
     bool        primaryCards; // line 3: all cards rotate / first card only
+    uint8_t     cardSeconds;  // 5 / 10 / 20
+    bool        scroll;       // marquee on long lines
+    bool        nightEnabled; // scheduled dim window (OLED)
+    uint8_t     nightStart;   // 0..23
+    uint8_t     nightEnd;     // 0..23
+    uint8_t     nightBrightness;
+    uint8_t     theme;        // Touch7 only (0..5)
+    uint8_t     clock;        // Touch7 only (0..4)
     bool        canRotate;
     bool        canLines;
     bool        canContent;
+    bool        canNight;     // OLED brightness is ours; Touch7 owns it (BH1750/auto)
+    bool        canScroll;    // marquee exists on the line-based templates only
+    bool        canTheme;     // SCREEN_TYPE 3
     const ScreenPreviewText* preview;
 };
 
@@ -113,12 +124,20 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
         ",\"w\":%u,\"h\":%u,\"textSize\":%u,\"brightness\":%u,\"rotation\":%u"
         ",\"lines\":{\"l1\":%s,\"l2\":%s,\"l3\":%s}"
         ",\"content\":\"%s\""
-        ",\"caps\":{\"rotation\":%s,\"lines\":%s,\"content\":%s}",
+        ",\"cardsSeconds\":%u,\"scroll\":%s"
+        ",\"night\":{\"on\":%s,\"start\":%u,\"end\":%u,\"brightness\":%u}"
+        ",\"theme\":%u,\"clock\":%u"
+        ",\"caps\":{\"rotation\":%s,\"lines\":%s,\"content\":%s,\"night\":%s,\"theme\":%s,\"scroll\":%s}",
         (unsigned)in.width, (unsigned)in.height, (unsigned)in.textSize,
         (unsigned)in.brightness, (unsigned)in.rotation,
         in.line1 ? "true" : "false", in.line2 ? "true" : "false", in.line3 ? "true" : "false",
         in.primaryCards ? "primary" : "all",
-        in.canRotate ? "true" : "false", in.canLines ? "true" : "false", in.canContent ? "true" : "false");
+        (unsigned)in.cardSeconds, in.scroll ? "true" : "false",
+        in.nightEnabled ? "true" : "false", (unsigned)in.nightStart, (unsigned)in.nightEnd,
+        (unsigned)in.nightBrightness, (unsigned)in.theme, (unsigned)in.clock,
+        in.canRotate ? "true" : "false", in.canLines ? "true" : "false",
+        in.canContent ? "true" : "false", in.canNight ? "true" : "false",
+        in.canTheme ? "true" : "false", in.canScroll ? "true" : "false");
 
     const ScreenPreviewText* p = in.preview;
     const bool valid = (p && p->valid);

@@ -32,7 +32,10 @@ function payload(over) {
     ok: true, profile: 'SSD1306 0.96in', w: 128, h: 64, textSize: 2,
     brightness: 80, rotation: 2,
     lines: { l1: true, l2: false, l3: true }, content: 'primary',
-    caps: { rotation: true, lines: true, content: true },
+    cardsSeconds: 10, scroll: true,
+    night: { on: true, start: 20, end: 8, brightness: 30 },
+    theme: 4, clock: 3,
+    caps: { rotation: true, lines: true, content: true, night: true, theme: false, scroll: true },
     preview: { valid: true, cards: 3, l1: 'IP: 192.168.1.29', l2: 'Uptime: 3d 04:12', l3: 'TDK 600V 1.30A CV' }
   }, over || {});
 }
@@ -45,11 +48,13 @@ function page(withPanel) {
 
 // Boot with a fetch stub: first GET answers `data`, POSTs are recorded.
 function boot(data, withPanel) {
-  const seen = { gets: 0, posts: [] };
+  const seen = { gets: 0, posts: [], interval: 0, tick: null };
   const dom = new JSDOM(page(withPanel !== false), {
     url: 'http://localhost/printer',
     runScripts: 'dangerously',
+    pretendToBeVisual: true,   // document.hidden=false, as in a visible tab
     beforeParse(w) {
+      w.setInterval = function (fn, ms) { seen.interval = ms; seen.tick = fn; return 1; };
       w.fetch = function (url, opts) {
         if (opts && opts.method === 'POST') {
           seen.posts.push(JSON.parse(opts.body));
@@ -70,7 +75,10 @@ test('the fragment is a tab body with the controls the script needs', function (
   ok(BODY.indexOf('<h1') < 0, 'no H1');
   ['disp_brightness', 'disp_rotation', 'disp_line1', 'disp_line2', 'disp_line3',
    'disp_content', 'disp_save', 'disp_msg', 'disp_panel', 'disp_l1', 'disp_l2', 'disp_l3',
-   'disp_meta', 'disp_rot_row', 'disp_lines_row', 'disp_content_row']
+   'disp_meta', 'disp_rot_row', 'disp_lines_row', 'disp_content_row',
+   'disp_cards_seconds', 'disp_scroll', 'disp_night_on', 'disp_night_start',
+   'disp_night_end', 'disp_night_brightness', 'disp_night_row',
+   'disp_theme', 'disp_clock', 'disp_theme_row', 'disp_clock_row', 'disp_scroll_row']
     .forEach(function (id) { ok(BODY.indexOf("id='" + id + "'") >= 0, id + ' missing'); });
   ok(BODY.indexOf("data-i18n='settTabDisplay'") < 0, 'tab button belongs to the page, not the panel');
 });
@@ -96,17 +104,34 @@ test('the OLED payload fills the controls and draws the preview', async function
   is(d.getElementById('disp_panel').style.transform, 'rotate(180deg)');
   ok(parseFloat(d.getElementById('disp_panel').style.opacity) > 0.8, 'dim follows brightness');
   is(d.getElementById('disp_l2').style.visibility, 'hidden', 'line 2 off hides its row');
+  is(d.getElementById('disp_cards_seconds').value, '10', 'cadence loaded');
+  is(d.getElementById('disp_scroll').checked, true, 'scroll loaded');
+  is(d.getElementById('disp_scroll_row').hidden, false, 'scroll offered on OLED');
+  is(d.getElementById('disp_night_row').hidden, false, 'night block offered on OLED');
+  is(d.getElementById('disp_night_on').checked, true, 'night on');
+  is(d.getElementById('disp_night_start').value, '20');
+  is(d.getElementById('disp_night_brightness').value, '30');
+  is(d.getElementById('disp_theme_row').hidden, true, 'theme hidden on OLED');
+  is(d.getElementById('disp_clock_row').hidden, true, 'clock hidden on OLED');
 });
 
 test('a 7" RGB panel offers brightness/content only (no rotation, no lines)', async function () {
   const { w } = await boot(payload({
     profile: 'ST7262 7in RGB', w: 800, h: 480, textSize: 2, rotation: 0,
-    caps: { rotation: false, lines: false, content: true }
+    theme: 2, clock: 1, night: { on: false, start: 20, end: 8, brightness: 30 },
+    caps: { rotation: false, lines: false, content: true, night: false, theme: true, scroll: false }
   }));
   const d = w.document;
   is(d.getElementById('disp_rot_row').hidden, true);
   is(d.getElementById('disp_lines_row').hidden, true);
   is(d.getElementById('disp_content_row').hidden, false);
+  is(d.getElementById('disp_night_row').hidden, true, 'night hidden on the RGB panel');
+  is(d.getElementById('disp_scroll_row').hidden, true, 'no marquee on the RGB panel');
+
+  is(d.getElementById('disp_theme_row').hidden, false, 'theme offered on Touch7');
+  is(d.getElementById('disp_clock_row').hidden, false, 'clock offered on Touch7');
+  is(d.getElementById('disp_theme').value, '2');
+  is(d.getElementById('disp_clock').value, '1');
   is(d.getElementById('disp_panel').style.aspectRatio, '800 / 480');
 });
 
@@ -130,9 +155,27 @@ test('Save posts every option and reloads the preview', async function () {
   await new Promise(function (r) { setTimeout(r, 0); });
   is(seen.posts.length, 1, 'one POST');
   is(JSON.stringify(seen.posts[0]),
-     JSON.stringify({ brightness: 80, rotation: 2, l1: true, l2: false, l3: true, content: 'primary' }));
+     JSON.stringify({ brightness: 80, rotation: 2, l1: true, l2: false, l3: true, content: 'primary',
+                      cardsSeconds: 10, scroll: true,
+                      night: { on: true, start: 20, end: 8, brightness: 30 },
+                      theme: 4, clock: 3 }));
   ok(seen.gets >= 2, 'preview reloaded after save');
   is(d.getElementById('disp_msg').textContent, 'Saved');
+});
+
+test('the preview polls every 5 s only while the tab is visible', async function () {
+  const { w, seen } = await boot(payload());
+  is(seen.interval, 5000, '5 s timer registered');
+  ok(typeof seen.tick === 'function', 'tick captured');
+  const root = w.document.getElementById('sec-display');
+  root.hidden = false;
+  seen.tick();
+  await new Promise(function (r) { setTimeout(r, 0); });
+  is(seen.gets, 2, 'visible tab refreshes');
+  root.hidden = true;
+  seen.tick();
+  await new Promise(function (r) { setTimeout(r, 0); });
+  is(seen.gets, 2, 'hidden tab makes no request');
 });
 
 test('without the panel the script stays inert', async function () {

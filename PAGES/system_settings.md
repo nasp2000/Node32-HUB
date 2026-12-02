@@ -82,6 +82,10 @@ Streamed from `fragments_display_asset.cpp` inside `#sec-display`. Two columns
 | Rotation 0° / 180° | `disp_rotation` | `SCREEN_TYPE != 3` (I2C OLED; the RGB panel is fixed) |
 | Lines: Network / Uptime / Cards | `disp_line1..3` | `SCREEN_TYPE 1` (generic 3-line) and `SCREEN_TYPE 3` (Touch7 `showStatus`) |
 | Content: all cards / primary card only | `disp_content` | when the view prints line 3 (`screenViewConsumesCards()`) |
+| Card rotation 5 / 10 / 20 s | `disp_cards_seconds` | every pack (the line-3 cycle) |
+| Scroll long lines | `disp_scroll` | `SCREEN_TYPE != 3` (marquee exists on the line-based templates) |
+| Night brightness: on, from/to hour, level | `disp_night_on` / `disp_night_start` / `disp_night_end` / `disp_night_brightness` | `SCREEN_TYPE != 3` (the 7" backlight is owned by BH1750/auto) |
+| Theme (6) and clock style (5) | `disp_theme` / `disp_clock` | `SCREEN_TYPE 3` (Touch7 `touch7ConfigManager`) |
 
 The capability flags come from the firmware (`screen_can_*()` in
 `screen/screen_capabilities.h`), so the page never offers a dead switch; the
@@ -100,6 +104,13 @@ Brightness is the panel contrast, not a software dimmer: 10 % = contrast 25,
 100 % = 255 (`screenBrightnessToContrast()`). No `oled.dim()` is used — it
 rewrites the same register and would cancel the value (T60 bug).
 
+Night brightness only lowers the panel between the two hours (wrap supported,
+end exclusive) and never brightens above the base value; it is re-evaluated at
+boot and once a minute (`applyScheduledBrightness()`, NTP-synced clock only).
+The preview refreshes every 5 s **while the Display tab is visible** (no request
+otherwise); cadence feeds the same `ScreenManager` rotation tick used by the
+status screen, and the scroll toggle drives `ScreenManager::setScrollEnabled()`.
+
 ## 4. Inputs
 
 - `system_name` — free text, server strips control chars.
@@ -111,6 +122,11 @@ rewrites the same register and would cancel the value (T60 bug).
 - `disp_rotation` — `0` or `2` (0°/180°; other values are clamped to 0).
 - `disp_line1/2/3` — booleans (default true).
 - `disp_content` — `all` (default) or `primary`.
+- `disp_cards_seconds` — `5` (default), `10` or `20`.
+- `disp_scroll` — boolean (default true).
+- `disp_night_enabled` — boolean (default false); `disp_night_start` 20,
+  `disp_night_end` 8, `disp_night_brightness` 30 (10..100).
+- Touch7 only: `theme` 0..5, `clock` 0..4 (written to `/config/touch7.json`).
 
 ## 5. Buttons
 
@@ -142,11 +158,16 @@ default `true` when unset) and an `ntp` object with `server`/`timezone`
 ### `GET`/`POST /api/display` (screen builds only)
 
 - `GET` → `{ok, profile, w, h, textSize, brightness, rotation, lines:{l1,l2,l3},
-  content, caps:{rotation,lines,content}, preview:{valid,cards,l1,l2,l3}}`.
+  content, cardsSeconds, scroll, night:{on,start,end,brightness}, theme, clock,
+  caps:{rotation,lines,content,night,theme,scroll}, preview:{valid,cards,l1,l2,l3}}`
+  (`theme`/`clock` are the Touch7 values; `caps.night` is false on the RGB panel).
   Built in a stack buffer by `screenPreviewJson()` (`screen/screen_preview.h`);
   `"`/`\` escaped, control bytes flattened, always NUL-terminated.
 - `POST` → partial save: `brightness` (int), `rotation` (0/2), `l1/l2/l3`
-  (bool), `content` (`all`/`primary`). Invalid JSON → 400 `apiJsonInvalid`;
+  (bool), `content` (`all`/`primary`), `cardsSeconds` (5/10/20), `scroll`
+  (bool), `night:{on,start,end,brightness}`, `theme` (0..5) and `clock` (0..4,
+  Touch7 only, validated by `touch7ThemeValid`/`touch7ClockValid`).
+  Invalid JSON → 400 `apiJsonInvalid`;
   a non-int brightness/rotation → 400 naming the field. Applies
   `screenManager.applyDisplaySettings()` and `saveSection("system")`.
 
@@ -238,7 +259,10 @@ and the `config["system"]` subtree.
 UI (`data-i18n`): `settTabSystem`, `settTabLanguage` ("Language / NTP"),
 `settTabStorage`, `settTabDisplay`, `dispTitle`, `dispBrightness`,
 `dispRotation`, `dispLines`, `dispLine1..3`, `dispContent`,
-`dispContentAll`, `dispContentPrimary`, `dispPreviewHint`, `dispSaving`,
+`dispContentAll`, `dispContentPrimary`, `dispCadence`, `dispScroll`,
+`dispNight`, `dispNightOn`, `dispNightFrom`, `dispNightTo`, `dispNightLevel`,
+`dispTheme`, `dispTheme0..5`, `dispClock`, `dispClock0..4`,
+`dispPreviewHint`, `dispSaving`,
 `dispSaved`, `dispError`, `dispNetworkError`, `dispUnavailable`,
 `settSysNameTitle`, `settMdnsLbl`, `printerTipSysName`,
 `printerTipLang`, `printerTipTimezone`, `printerTipNtp`, plus the shared
@@ -262,6 +286,7 @@ from `config_handler.cpp`.
 | 11 | **Per-pack options could become dead switches** (a fixed layout has no lines; the RGB panel cannot rotate). **Fixed (T58):** `screen/screen_capabilities.h` is the single compile-time answer used by the tab, the handler and the status core (`screenViewConsumesCards()` moved there). | Medium | **fixed** |
 | 12 | **Language and NTP were two tabs for one form.** The language select and the timezone/NTP selects all post with `section=system` and share the same Save. **Fixed (T59):** the NTP block moved inside `#sec-language` under a divider; the `sec-ntp` panel and its `settTabNtp` button/key are gone (4 tabs). The Home "Configure Storage" tile was removed as well — storage is reached through System Settings; `/sdcard` still redirects. Tests: `test_printer_tabs.js` (9 cases, NTP inside the Language panel). | Low | **fixed** |
 | 13 | **Brightness slider had no effect.** `setBrightness()` wrote `SSD1306_SETCONTRAST` and then called `oled.dim(brightness < 32)`, which rewrites the same register (0 or the library's 143) — every value >= 32 collapsed to 143 and low values went black. **Fixed (T60):** the contrast write is the only one; percent maps through `screenBrightnessToContrast()` (10 % = 25 … 100 % = 255). Tests: `test_display_preview` (mapping + the `dim()` call never returns). | High | **fixed** |
+| 14 | **The panel had only a brightness slider.** **Added (T61):** card rotation cadence 5/10/20 s (the 6 s constant became `displayCardMs_`), scroll on/off (`setScrollEnabled`), night window (on + hours + level, applied once a minute from the NTP clock), Touch7 theme/clock exposed through the existing `touch7ConfigManager`, and the preview now refreshes every 5 s while the tab is visible only. Tests: `test_display_preview` (JSON fields + night window incl. midnight wrap), `test_display_tab` (controls, caps, save payload, 5 s poll only when visible). | Low | **fixed** |
 
 ## 12. Source map
 
