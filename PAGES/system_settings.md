@@ -1,13 +1,13 @@
-# System Settings — `/printer` (tabs: System / Language / NTP / Storage / Display*)
+# System Settings — `/printer` (tabs: System / Language+NTP / Storage / Display*)
 
-> One-stop reference for **System Settings**: device name, mDNS, language,
-> timezone/NTP, **Storage** (the old `/sdcard` page) and **Display** (*only when
-> the pack has a screen, `ENABLE_LCD_SCREEN==1`). The first three tabs post to
+> One-stop reference for **System Settings**: device name, mDNS, language and
+> timezone/NTP (one tab), **Storage** (the old `/sdcard` page) and **Display**
+> (*only when the pack has a screen, `ENABLE_LCD_SCREEN==1`). The first three tabs post to
 > `/api/config` with `section=system`; Storage posts to
 > `/api/sdcard-config-save` (`/config/sdcard.json`); Display posts to
 > `/api/display` and stores its keys in the same `system` section.
 
-> Screenshot: `desktop/printer.png` (1440 × 940, harness render — five-tab bar
+> Screenshot: `desktop/printer.png` (1440 × 940, harness render — four-tab bar
 > with the System tab selected; Storage is `/printer#storage` and Display
 > `/printer#display`, both captured by the same harness with that hash). Built
 > from the shipped markup by `tests/web/build_desktop_shots.py printer`.
@@ -26,10 +26,11 @@ content). All values must survive a reboot.
 ## 2. Access & routing
 
 - Page: `GET /printer` (`web_routes_core.cpp` → `printer_page_renderer.h`).
-- Tabs: **System** (`sec-system`), **Language** (`sec-language`), **NTP**
-  (`sec-ntp`), **Storage** (`sec-storage`) and **Display** (`sec-display`, only
-  printed when `ENABLE_LCD_SCREEN==1`; the engine hides a button whose panel is
-  not in the DOM). The bar is real markup
+- Tabs: **System** (`sec-system`), **Language+NTP** (`sec-language`: language
+  selector, then the timezone/NTP block under a divider), **Storage**
+  (`sec-storage`) and **Display** (`sec-display`, only printed when
+  `ENABLE_LCD_SCREEN==1`; the engine hides a button whose panel is not in the
+  DOM). The bar is real markup
   (`#sett-tabs`, `data-i18n='settTab*'`); the engine in
   `printer_page_renderer.cpp` only toggles `hidden` + `aria-selected` and mirrors
   the choice in the URL hash (`/printer#storage`). With `ENABLE_PAGE_SDCARD=0`
@@ -40,8 +41,9 @@ content). All values must survive a reboot.
   never ride the system POST and Enter in a storage field cannot save system
   settings.
 - `/sdcard` (old URL) answers **302 → `/printer#storage`** on both transports
-  (`web_routes_storage.cpp`, `ethernet_bootstrap_routes.h`); the Home tile
-  "Configure Storage" links straight to `/printer#storage`.
+  (`web_routes_storage.cpp`, `ethernet_bootstrap_routes.h`). The Home section
+  has a single **System Settings** tile — the separate "Configure Storage"
+  shortcut was removed (T59).
 - `/api/display` exists only in screen builds (`web_routes_display.cpp`); a
   no-screen build answers 404, like the tab.
 - Read-back: `GET /api/config?section=system` (also present in the page's
@@ -51,19 +53,19 @@ content). All values must survive a reboot.
 
 ## 3. Layout
 
-Tab bar (`page_printer_asset.cpp`), then one panel per tab. System panel fields
-inside `#printer-form`:
+Tab bar (`page_printer_asset.cpp`), then one panel per tab. The System and
+Language panels both live inside `#printer-form`:
 
-| Field | Control |
-|---|---|
-| `system_name` | text input (`id=system_name`), placeholder `Node32-HUB`, 100% width |
-| `mdns_enabled` | checkbox `id=mdns_enabled` + hidden `mdns_enabled_present=1` |
-| `system_language` | select `id=system_language` (`pt`/`en`) |
-| `timezone` | select `id=timezone_select` |
-| `ntp_server` | select `id=ntp_server` |
+| Panel | Field | Control |
+|---|---|---|
+| System | `system_name` | text input (`id=system_name`), placeholder `Node32-HUB`, 100% width |
+| System | `mdns_enabled` | checkbox `id=mdns_enabled` + hidden `mdns_enabled_present=1` |
+| Language | `system_language` | select `id=system_language` (`pt`/`en`) |
+| Language | `timezone` | select `id=timezone_select` |
+| Language | `ntp_server` | select `id=ntp_server` — under the `settNtpTitle` divider, inside `#sec-language` (one tab, not two) |
 
-Followed by the system Save row (`#sett-save-row`), hidden while the Storage tab
-is active (the storage panel carries its own Save). The Storage panel is the
+Followed by the system Save row (`#sett-save-row`), hidden while the Storage or
+Display tab is active (those panels carry their own Save). The Storage panel is the
 former `/sdcard` body: status card (`#sd_info`, Mount/Unmount/Refresh,
 `#sd_msg`), save-data table (`sd_active`, `sd_format`, `sd_email`,
 `sd_write_pause_ms`), auto-cleanup table (`sd_cleanup_threshold`,
@@ -229,7 +231,7 @@ and the `config["system"]` subtree.
 
 **Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** the `disp*` family and `settTabDisplay` (T58), plus `settTabSystem/Language/Ntp/Storage` (T54). HTML fallback text is English; PT is served from the packs.
 
-UI (`data-i18n`): `settTabSystem`, `settTabLanguage`, `settTabNtp`,
+UI (`data-i18n`): `settTabSystem`, `settTabLanguage` ("Language / NTP"),
 `settTabStorage`, `settTabDisplay`, `dispTitle`, `dispBrightness`,
 `dispRotation`, `dispLines`, `dispLine1..3`, `dispContent`,
 `dispContentAll`, `dispContentPrimary`, `dispPreviewHint`, `dispSaving`,
@@ -248,12 +250,13 @@ from `config_handler.cpp`.
 | 3 | **Timezone/NTP never persisted (`.29`).** Setters only dirty the NtpManager; `ntpManager.save()` was never called outside `begin()`. **Fixed:** `handleConfigPost` calls `ntpManager.save()` when NTP touched; round-trip proven by `test_ntp_persist_real`. | High | **fixed** |
 | 4 | **Save buffers < 2× worst case.** `sysDoc`/`systemPageDoc` were 4096 (now 8192); `recipDoc` 4096→8192, `schedDoc` 2048→4096, `saveSection("recipients"/"schedule")` write cap 4096→8192. | Medium | **fixed** |
 | 5 | Checkbox loads mDNS read-only from the GET payload; a reboot with mDNS off and no POST leaves `mdns_enabled` unset → GET shows `true`. Expected as long as the toggle default is on. | Low | open |
-| 6 | **The tab engine never ran.** `PRINTER_TABS_SCRIPT` was printed before the body and its IIFE looked for `#printer-form` at parse time (`null`), so `/printer` showed the three sections stacked; the labels were also hardcoded PT (`['Nome','Idioma','NTP']`) and the split relied on sniffing `border:2px solid #3b82f6` + an `h2`. **Fixed (T54):** explicit ids (`sec-system`/`sec-language`/`sec-ntp`/`sec-storage`), a markup tab bar with `data-i18n`, and an engine that waits for `DOMContentLoaded`, hides panels with `hidden`, hides the system Save on Storage and honours `#storage`. Tests: `tests/web/test_printer_tabs.js` (8 cases). | High | **fixed** |
+| 6 | **The tab engine never ran.** `PRINTER_TABS_SCRIPT` was printed before the body and its IIFE looked for `#printer-form` at parse time (`null`), so `/printer` showed the three sections stacked; the labels were also hardcoded PT (`['Nome','Idioma','NTP']`) and the split relied on sniffing `border:2px solid #3b82f6` + an `h2`. **Fixed (T54):** explicit ids (`sec-system`/`sec-language`/`sec-ntp`/`sec-storage`), a markup tab bar with `data-i18n`, and an engine that waits for `DOMContentLoaded`, hides panels with `hidden`, hides the system Save on Storage and honours `#storage`. Tests: `tests/web/test_printer_tabs.js` (9 cases as of T59). | High | **fixed** |
 | 7 | **Storage was a second page with its own shell** (`/sdcard`: nav, H1, same body), duplicating navigation and docs. **Fixed (T54):** one body (`fragments_storage_asset.cpp`) rendered as the Storage tab; `/sdcard` redirects. | Medium | **fixed** |
 | 8 | **Storage descriptions were paragraphs** (7 lines, two of them repeating PSRAM volatility). **Fixed (T54):** one short line each (`sdInfoBuf`/`Active`/`Format`/`Email`/`Modes`/`Folder`), PSRAM folded into `sdInfoModes`; the native test pins "no `<br>`, under 120 visible chars". | Low | **fixed** |
 | 9 | **No way to adjust the panel.** Brightness was fixed at `OLED_DEFAULT_BRIGHTNESS`, rotation had no control, and the status lines/cards could not be narrowed. **Fixed (T58):** Display tab with brightness/rotation/lines/content, applied at boot and on save; defaults reproduce the old behaviour. | High | **fixed** |
 | 10 | **A pixel preview on the device would cost a framebuffer** (and LVGL already owns the Touch7 one). **Fixed (T58):** the preview is text — `ScreenManager` copies the last render into fixed buffers (`screen_preview.h`) and the page draws it; zero heap in the status loop, no bitmap. | Medium | **fixed** |
 | 11 | **Per-pack options could become dead switches** (a fixed layout has no lines; the RGB panel cannot rotate). **Fixed (T58):** `screen/screen_capabilities.h` is the single compile-time answer used by the tab, the handler and the status core (`screenViewConsumesCards()` moved there). | Medium | **fixed** |
+| 12 | **Language and NTP were two tabs for one form.** The language select and the timezone/NTP selects all post with `section=system` and share the same Save. **Fixed (T59):** the NTP block moved inside `#sec-language` under a divider; the `sec-ntp` panel and its `settTabNtp` button/key are gone (4 tabs). The Home "Configure Storage" tile was removed as well — storage is reached through System Settings; `/sdcard` still redirects. Tests: `test_printer_tabs.js` (9 cases, NTP inside the Language panel). | Low | **fixed** |
 
 ## 12. Source map
 

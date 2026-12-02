@@ -174,15 +174,33 @@ TEST_CASE("T54: /printer renders the fragment as the Storage tab panel") {
     CHECK(renderer.find("#endif", frag) != std::string::npos);
 
     const std::string asset = readSrc("webpages/assets/page_printer_asset.cpp");
-    const char* panels[] = {"sec-system", "sec-language", "sec-ntp"};
+    const char* panels[] = {"sec-system", "sec-language"};
     for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); i++) {
         CHECK(asset.find(std::string("id='") + panels[i] + "'") != std::string::npos);
         CHECK(asset.find(std::string("data-panel='") + panels[i] + "'") != std::string::npos);
     }
+    // T59: NTP is a block inside the Language panel, not a tab of its own.
+    CHECK(asset.find("id='sec-ntp'") == std::string::npos);
+    CHECK(asset.find("data-panel='sec-ntp'") == std::string::npos);
+    const size_t lang = asset.find("id='sec-language'");
+    const size_t tz = asset.find("id='timezone_select'");
+    const size_t ntp = asset.find("id='ntp_server'");
+    REQUIRE(lang != std::string::npos);
+    REQUIRE(tz != std::string::npos);
+    REQUIRE(ntp != std::string::npos);
+    CHECK(lang < tz);
+    CHECK(lang < ntp);
     CHECK(asset.find("data-panel='sec-storage'") != std::string::npos);
     CHECK(asset.find("data-i18n='settTabStorage'") != std::string::npos);
     // Tab labels are translated, never hardcoded Portuguese.
     CHECK(renderer.find("'Nome'") == std::string::npos);
+}
+
+TEST_CASE("T59: Home keeps one settings tile, no separate storage shortcut") {
+    const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
+    CHECK(home.find("navSdcard") == std::string::npos);
+    CHECK(home.find("/printer#storage") == std::string::npos);
+    CHECK(home.find("systemSectionSettingsButton") != std::string::npos);
 }
 
 TEST_CASE("SD-4: /api/sd-status reports disabled for no backend or saving off") {

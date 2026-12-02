@@ -8,8 +8,7 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
 <h1 data-i18n='settPageTitle'>⚙️ System Settings</h1>
 <div id='sett-tabs' class='prn-tab-bar' role='tablist'>
 <button type='button' class='prn-tab-btn active' role='tab' aria-selected='true' aria-controls='sec-system' data-panel='sec-system' data-i18n='settTabSystem'>System</button>
-<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-language' data-panel='sec-language' data-i18n='settTabLanguage'>Language</button>
-<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-ntp' data-panel='sec-ntp' data-i18n='settTabNtp'>NTP</button>
+<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-language' data-panel='sec-language' data-i18n='settTabLanguage'>Language / NTP</button>
 <button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-storage' data-panel='sec-storage' data-i18n='settTabStorage'>Storage</button>
 <button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-display' data-panel='sec-display' data-i18n='settTabDisplay'>Display</button>
 </div>
@@ -35,12 +34,7 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
   <option value='pt'>&#127477;&#127481; Portugu&#234;s</option>
   <option value='en'>&#127468;&#127463; English</option>
 </select>
-</div>
-
-
-
-<div id='sec-ntp' style='border:2px solid #3b82f6;border-radius:8px;padding:16px;background:#0f172a;margin-top:20px;text-align:center'>
-<h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='settNtpTitle'>🌍 NTP / Timezone</h2>
+<h2 style='margin-top:18px;padding-top:18px;border-top:1px solid #1e66c7;font-size:18px;color:#60a5fa' data-i18n='settNtpTitle'>🌍 NTP / Timezone</h2>
 <label><span data-i18n='settNtpTzLbl'>Timezone</span> <span class='desc' data-i18n='settNtpTzDesc'>🌍 Choose city/time (Lisbon default)</span></label>
 <select name='timezone' id='timezone_select' style='width:33%;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px;display:block;margin:0 auto' data-i18n-title='printerTipTimezone' title='Device timezone for scheduling'>
   <option value='WET0WEST,M3.5.0/1,M10.5.0' data-i18n='tzLisbon'>Lisboa (Portugal)</option>

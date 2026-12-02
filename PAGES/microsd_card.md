@@ -39,7 +39,7 @@ socket. The page never promises SD when the firmware was built without it
 | Storage backend | `ENABLE_SDCARD` — **build profile of the board**, not this page: `1` = SD compiled, `0` = stubs only (LittleFS + PSRAM). N16R8 devkit = 0; 8DI8DO/CAM/Touch7/P4 = 1. See §9 and `ARCHITECTURE.md` §6.2. |
 | Panel renderer | `printer_page_renderer.cpp` — `#sec-storage` + `PAGE_STORAGE_SETTINGS` inside `#if ENABLE_PAGE_SDCARD==1` |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h` (`/printer` streams the same page) |
-| Home entry | Home page "💾 Configure Storage" button → `/printer#storage` (`home_page_renderer.h`, shown when flag on) |
+| Entry point | Home → **System Settings** → Storage tab (the separate Home tile was removed; `/sdcard` still redirects) |
 | Auth | Basic auth (`ensureBasicAuth`) + HTML clients only (`allowHtmlClient`) on `/printer` |
 | Caching | `ETag` = `FIRMWARE_BUILD`, `Cache-Control: private, max-age=15, must-revalidate` (the page) |
 
@@ -366,7 +366,7 @@ and `sdGettingStatus` (initial "Getting status..." cell), `sdUnmountConfirm`
 | 6 | **`keep_days` "∞" semantics.** The option is back as default (0 = infinity): no age limit — files stay until usage crosses the threshold, then the oldest goes whatever its age to hold it. With 30/90/180/360, older files also go below threshold. | Medium | **fixed** |
 | 7 | Page shows status of buffer only via `/api/sd-buffers` (exists but unused here); no buffer-usage widget on the page. | Info | open |
 | 8 | **Storage page unified (Flash + always-on cleanup).** Title/button renamed to "Configurar Armazenamento"; descriptions left-aligned with SD·Flash·PSRAM modes box (`sdInfoModes`, PT+EN); autoclean toggle removed (always active, only threshold % default 70 + keep days); `/api/sd-status` + status line show LittleFS usage; Flash cleanup allowlist never touches `/config`; no-SD logs mirrored best-effort to LittleFS. Follow-up: full no-SD unload (`/data_fallback`, `/oee`, sensor `.chart`), read order SD → PSRAM → Flash in day-emails + charts/OEE pages, buffer-write minimum 10 m (default 30 m all packs), explicit EMAILDAY/SENSORDAY dates via the Flash mirror. | — | **fixed** |
-| 9 | **Storage page merged into System Settings (T54).** The body became the fourth tab; `/sdcard` redirects, the Home tile deep-links `#storage`, the system Save hides on this tab, and the seven paragraph descriptions became six one-line labels (`sdInfoPsram` folded into `sdInfoModes`). Tests: `test_printer_tabs.js` (8 cases) + `test_storage_settings.cpp` (8 cases / 140 asserts, including the EN/PT pack text). | High | **fixed** |
+| 9 | **Storage page merged into System Settings (T54).** The body became the fourth tab; `/sdcard` redirects, the system Save hides on this tab, and the seven paragraph descriptions became six one-line labels (`sdInfoPsram` folded into `sdInfoModes`). T59 removed the separate Home shortcut — storage is reached through System Settings. Tests: `test_printer_tabs.js` (9 cases) + `test_storage_settings.cpp` (9 cases / 149 asserts, including the EN/PT pack text and the one-tile Home). | High | **fixed** |
 
 ---
 

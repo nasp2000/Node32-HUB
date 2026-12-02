@@ -47,7 +47,7 @@ main.page.home > div.wrap
  ├ div.home-section (Networks)
  │   ├ H2 "🌐 Networks"
  │   └ %%WIFI_BUTTON%% %%ETHERNET_BUTTON%% %%NETWORKS_BUTTON%% %%EMAIL_BUTTON%% %%GOOGLE_SCRIPT_BUTTON%% %%FTP_BUTTON%%
- ├ %%SYSTEM_SECTION%%               ← "⚙️ Sistema" + /printer#storage, /printer, /api-reference, /access, /ota
+ ├ %%SYSTEM_SECTION%%               ← "⚙️ Sistema" + /printer, /api-reference, /access, /ota
  └ div.footer-container > footer.footer
      ├ link "Node32-HUB" (github.com/nasp2000/Node32-HUB) + "since July 2025"
      ├ "Node32-Hub %%VERSION%%" + "Developed with Artificial Intelligence"
@@ -115,7 +115,6 @@ being served from the 15 s browser cache.
 | "✉️ Configurar E-mail" | `/email` | `ENABLE_SMTP==1 \|\| ENABLE_GOOGLE_EMAIL==1` (`:334`) |
 | "🌐 Google App Script" | `/google-script` | `ENABLE_PAGE_GOOGLE_SCRIPT==1` (`:364`) |
 | "📤 FTP Upload" | `/ftp` | `ENABLE_PAGE_FTP==1` |
-| "💾 Configure Storage" | `/printer#storage` | `ENABLE_PAGE_SDCARD==1` (`home_page_renderer.h`) |
 | "⚙️ Definições do Sistema" | `/printer` | always (`fragments_system_asset.cpp:9`) |
 | "🔌 Referência de API" (no i18n key) | `/api-reference` | `ENABLE_API_REFERENCE_PAGE==1` (`home_page_renderer.h:380`) |
 | "🔑 Acessos" | `/access` | always — **not** gated by `ENABLE_PAGE_ACCESS` (`:383`) |
@@ -170,7 +169,7 @@ image is re-taken then.
 
 All keys below were confirmed present in `chatgpt/src/languages/lang_en_ui.h` (including `homeAlertsTitle`, fixed 2026-10-18 — it used an HTML entity `&#128680;`, shown literally because `auto.js` applies `data-i18n` via `textContent`; now literal `🚨` in both languages). Fallback text in the asset/renderer is PT; `auto.js` replaces via `data-i18n` at load.
 
-`loading`, `homeMonTitle`, `homeStatus`, `homeSince`, `footerDev`, `footerQuote` (asset, `page_home_asset.cpp`); `homeModulesTitle`, `homeGrblController`, `homeUsbServer`, `navSensorAmbient`, `navMq135`, `homeRS232`, `homeRecipientsTitle`, `homeRecipients`, `homeAlerts`, `homeCmdsTitle`, `homeCmdsDatetime`, `homeCmdsInterval`, `navFiles`, `homeDualFile`, `navCharts`, `homeSerialMon`, `homeDataRecv`, `homeWifi`, `homeEmailCfg`, `navEthernet`, `homeGoogleScript`, `navSdcard` (renderer); `navSistemaTitle`, `navSystemSettings`, `navOtaBtn`, `navAccessBtn` (fragments). Buttons with **no** `data-i18n` (never translated): `/radio-ui`, `/lpt-db25`, `/modbus-rtu`, `/modbus-tcp`, `/can`, `/proximity*`, `/buzzer`, `/unikon`, `/ipg-laser`, `/uda1334a`, `/camera`, `/hx711`, `/ina226`, `/sound`, `/max31865`, `/structures`, `/modbus-live`, `/networks`, `/api-reference`.
+`loading`, `homeMonTitle`, `homeStatus`, `homeSince`, `footerDev`, `footerQuote` (asset, `page_home_asset.cpp`); `homeModulesTitle`, `homeGrblController`, `homeUsbServer`, `navSensorAmbient`, `navMq135`, `homeRS232`, `homeRecipientsTitle`, `homeRecipients`, `homeAlerts`, `homeCmdsTitle`, `homeCmdsDatetime`, `homeCmdsInterval`, `navFiles`, `homeDualFile`, `navCharts`, `homeSerialMon`, `homeDataRecv`, `homeWifi`, `homeEmailCfg`, `navEthernet`, `homeGoogleScript` (renderer); `navSistemaTitle`, `navSystemSettings`, `navOtaBtn`, `navAccessBtn` (fragments). Buttons with **no** `data-i18n` (never translated): `/radio-ui`, `/lpt-db25`, `/modbus-rtu`, `/modbus-tcp`, `/can`, `/proximity*`, `/buzzer`, `/unikon`, `/ipg-laser`, `/uda1334a`, `/camera`, `/hx711`, `/ina226`, `/sound`, `/max31865`, `/structures`, `/modbus-live`, `/networks`, `/api-reference`.
 
 ---
 
