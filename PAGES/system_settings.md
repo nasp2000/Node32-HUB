@@ -274,3 +274,5 @@ from `config_handler.cpp`.
 | NTP persistence | `chatgpt/src/NtpManager.{h,cpp}` (`/config/ntp.json`) |
 | Native tests | `tests/native/test_system_persist_real.cpp`, `tests/native/test_ntp_persist_real.cpp`, `tests/native/test_storage_settings.cpp`, `tests/native/test_display_preview.cpp` |
 | Web tests | `tests/web/test_printer_tabs.js`, `tests/web/test_sdcard_feedback.js`, `tests/web/test_display_tab.js` |
+
+| 9 | **Storage folder line described the pre-UID368 layout** ("System Name + date"), but a day file is now `<sys>/<sys>_<MODULE>_<DD-MM-YYYY>.<ext>` (LittleFS under `/data`). **Fixed (2026-12-02):** `sdInfoFolder` (EN+PT) and the fragment say `SystemName_MODULE_DD-MM-YYYY.ext in the system folder (/data on LittleFS)`, still one short line (<140 visible chars) so the T54 length test holds. | Low | **fixed** |

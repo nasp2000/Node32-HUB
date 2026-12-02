@@ -22,7 +22,7 @@ const char PAGE_STORAGE_SETTINGS[] PROGMEM = R"STORAGE(
             <div data-i18n-html='sdInfoFormat'>&#128196; <strong style='color:#60a5fa'>Format:</strong> .txt (timestamped) · .csv · .bin.</div>
             <div data-i18n-html='sdInfoEmail'>&#128231; <strong style='color:#60a5fa'>Email:</strong> sends each line by e-mail too.</div>
             <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoModes'><strong style='color:#60a5fa'>&#128190; Where it is stored:</strong> <strong>microSD</strong> persistent · <strong>Flash</strong> auto-cleaned · <strong>PSRAM</strong> <strong style='color:#fbbf24'>volatile</strong> (lost on reboot).</div>
-            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoFolder'><strong style='color:#10b981'>&#2139;&#65039; Folder:</strong> <strong>System Name</strong> + date ("Name_DD-MM-YYYY").</div>
+            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoFolder'><strong style='color:#10b981'>&#2139;&#65039; Folder:</strong> <strong>SystemName_MODULE_DD-MM-YYYY.ext</strong> in the system folder (<code>/data</code> on LittleFS).</div>
           </div>
 
           <div class='table-wrapper'>

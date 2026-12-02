@@ -938,7 +938,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "sdInfoModes": "<strong style='color:#60a5fa'>💾 Onde guarda:</strong> <strong>microSD</strong> persistente · <strong>Flash</strong> limpeza automática · <strong>PSRAM</strong> <strong style='color:#fbbf24'>volátil</strong> (perde no reboot).",
   "sdInfoFormat": "📄 <strong style='color:#60a5fa'>Formato:</strong> .txt (com hora) · .csv · .bin.",
   "sdInfoEmail": "📧 <strong style='color:#60a5fa'>Email:</strong> envia cada linha também por e-mail.",
-  "sdInfoFolder": "<strong style='color:#10b981'>ℹ️ Pasta:</strong> <strong>Nome do Sistema</strong> + data (\"Nome_DD-MM-YYYY\").",
+  "sdInfoFolder": "<strong style='color:#10b981'>ℹ️ Pasta:</strong> <strong>NomeSistema_MODULO_DD-MM-YYYY.ext</strong> na pasta do sistema (<code>/data</code> no LittleFS).",
   "structAmadaMtf1Lbl": "Ativar Amada ISQ20 MTF1<br><span style='font-size:11px;color:#94a3b8'>(RS232 modo clássico)</span>",
   "structAmadaAwseLbl": "Ativar Amada ISQ20 AWSE<br><span style='font-size:11px;color:#94a3b8'>(RS232 Modo AWSE)</span>",
   "emailGasCodeTitle": "📜 Código Google Apps Script (Completo - 529 linhas)",
