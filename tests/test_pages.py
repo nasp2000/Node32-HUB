@@ -38,8 +38,9 @@ class TestPages:
         assert r.status_code in (200, 302, 404)
 
     def test_sdcard_page(self, http):
+        # Storage moved into the Storage tab of /printer; the old URL redirects.
         r = http("GET", "/sdcard")
-        assert r.status_code in (200, 404)
+        assert r.status_code in (200, 302, 404)
 
     def test_recipients_page(self, http):
         self._check_page(http, "/recipients")

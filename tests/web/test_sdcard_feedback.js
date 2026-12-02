@@ -1,18 +1,18 @@
-// /sdcard feedback (BACKLOG SD-4), client side.
+// Storage tab feedback (BACKLOG SD-4), client side.
 //
 // 1) The page must carry #sd_msg — auto.js writes mount/unmount/refresh results
 //    into it, and without the element the action alert was dropped.
 // 2) /api/sd-status must be able to say "SD disabled" (auto.js: if (j.disabled));
 //    here we prove the page renders that state when the payload carries it.
 //
-// Runs the shipped markup (three PROGMEM blocks of page_sdcard_asset.cpp) and
-// the shipped initSdcardPage() from auto_js.h — extracted, not copied.
+// Runs the shipped markup (PAGE_STORAGE_SETTINGS, the Storage tab body) and the
+// shipped initSdcardPage() from auto_js.h — extracted, not copied.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..', '..');
-const ASSET = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'assets', 'page_sdcard_asset.cpp');
+const ASSET = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'assets', 'fragments_storage_asset.cpp');
 const AUTOJS = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'auto_js.h');
 
 var passed = 0, failed = 0;
@@ -23,10 +23,10 @@ function test(name, fn) {
 function is(a, b, m) { if (a !== b) throw new Error(m || ('expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a))); }
 function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
 
-// All R"HTML(...)HTML" blocks of the asset, in file order = render order.
+// The PROGMEM block of the asset (one fragment, in render order).
 function pageBody() {
   const src = fs.readFileSync(ASSET, 'utf8');
-  const re = /R"HTML\(([\s\S]*?)\)HTML"/g;
+  const re = /R"STORAGE\(([\s\S]*?)\)STORAGE"/g;
   const parts = [];
   let m;
   while ((m = re.exec(src)) !== null) parts.push(m[1]);
@@ -75,10 +75,10 @@ function boot(api) {
 function tick() { return new Promise(function (r) { setTimeout(r, 60); }); }
 
 (async function run() {
-  console.log('\n=== /sdcard feedback (SD-4) ===\n');
+  console.log('\n=== Storage tab feedback (SD-4) ===\n');
 
   test('the page ships the #sd_msg feedback element, empty at load', function () {
-    const dom = new JSDOM('<!doctype html><html><body>' + BODY + '</body></html>', { url: 'http://localhost/sdcard' });
+    const dom = new JSDOM('<!doctype html><html><body>' + BODY + '</body></html>', { url: 'http://localhost/printer#storage' });
     const doc = dom.window.document;
     const msg = doc.getElementById('sd_msg');
     ok(msg, '#sd_msg missing from the page');

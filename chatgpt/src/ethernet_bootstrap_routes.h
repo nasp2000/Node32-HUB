@@ -175,8 +175,7 @@ static bool ethernetBootstrapHandleClient() {
 #endif
     } else if (method == F("GET") && path == F("/sdcard")) {
 #if ENABLE_PAGE_SDCARD==1
-        ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
-        streamSharedSdcardPage(chunked);
+        ethernetBootstrapSendRedirect(client, String(F("/printer#storage")));
 #else
         ethernetBootstrapSendResponse(client, "404 Not Found", "text/plain", String(F("not found")));
 #endif

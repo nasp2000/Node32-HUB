@@ -306,7 +306,7 @@ static String ethernetBuildHomePage() {
     body += F("<div class='card'><strong>AP IP</strong><div>");
     body += ethernetHtmlEscape(WiFi.softAPIP().toString());
     body += F("</div></div></div>");
-    body += F("<a class='btn' href='/status'>📊 Status</a><a class='btn' href='/ethernet'>⚙️ Ethernet</a><a class='btn' href='/sdcard'>💾 microSD</a><a class='btn' href='/monitor'>🖨️ Monitor</a><a class='btn' href='/api/status'>JSON status</a><a class='btn' href='/api/wifi-status'>JSON rede</a>");
+    body += F("<a class='btn' href='/status'>📊 Status</a><a class='btn' href='/ethernet'>⚙️ Ethernet</a><a class='btn' href='/printer#storage'>💾 microSD</a><a class='btn' href='/monitor'>🖨️ Monitor</a><a class='btn' href='/api/status'>JSON status</a><a class='btn' href='/api/wifi-status'>JSON rede</a>");
     if (fullUiUrl.length() > 0) {
         body += F("<a class='btn' href='/ui'>") + L(activeLang->ethOpenFullUi) + F("</a><p class='muted'>") + L(activeLang->ethFullUiAvailable) + F("");
         body += ethernetHtmlEscape(fullUiUrl);

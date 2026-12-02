@@ -1,13 +1,15 @@
-# Configurar Armazenamento — `/sdcard`
+# Storage — tab of `/printer` (`/printer#storage`)
 
-> One-stop reference for the **storage configuration page** (microSD / Flash LittleFS /
-> PSRAM): purpose, layout, every button/input, client logic, API endpoints, persistence
-> and the firmware storage engine. Written for both humans and AI agents.
+> One-stop reference for the **Storage tab** of System Settings (microSD / Flash
+> LittleFS / PSRAM): purpose, layout, every button/input, client logic, API
+> endpoints, persistence and the firmware storage engine. Written for both humans
+> and AI agents. The old standalone page (`/sdcard`) now redirects here; its body
+> is unchanged apart from shorter descriptions.
 
-> Screenshot: `desktop/sdcard.png` (1440 × 1690, live Waveshare 8DI8DO board — SD mounted
-> with 11.8 MB used and the buffer/cleanup selects (the EMAILDAY/LOGDAY recipient
-> lists live on `/recipients`, not here);
-> index and proof in `desktop/README.md`).
+> Screenshot: `desktop/printer.png` (1440 × 940, harness render — the page with the
+> Storage tab selected: status card, save-data and auto-cleanup tables; the
+> EMAILDAY/LOGDAY recipient lists live on `/recipients`, not here). Index and proof
+> in `desktop/README.md`.
 
 ---
 
@@ -31,47 +33,54 @@ socket. The page never promises SD when the firmware was built without it
 
 | Item | Value |
 |---|---|
-| Page URL | `GET /sdcard` |
-| Feature flag | `ENABLE_PAGE_SDCARD` (`config_defaults.h:308`, default `1`) |
+| Page URL | `GET /printer` → Storage tab (`#storage`, deep link `/printer#storage`) |
+| Old URL | `GET /sdcard` → **302 `/printer#storage`** on both transports (`web_routes_storage.cpp`, `ethernet_bootstrap_routes.h`) |
+| Feature flag | `ENABLE_PAGE_SDCARD` (`config_defaults.h:308`, default `1`) — gates the tab **and** the `/sdcard` redirect |
 | Storage backend | `ENABLE_SDCARD` — **build profile of the board**, not this page: `1` = SD compiled, `0` = stubs only (LittleFS + PSRAM). N16R8 devkit = 0; 8DI8DO/CAM/Touch7/P4 = 1. See §9 and `ARCHITECTURE.md` §6.2. |
-| WiFi server | `web_routes_storage.cpp:84` — streams via `streamSdcardPageToPrint()` |
-| Ethernet (W5500) | `ethernet_bootstrap_routes.h:176` → `streamSharedSdcardPage` (`web_shared_pages.cpp:95`) |
-| Home entry | Home page "💾 microSD/PSRAM" button (`home_page_renderer.h:375`, shown when flag on) |
-| Auth | Basic auth (`ensureBasicAuth`) + HTML clients only (`allowHtmlClient`) |
-| Caching | `ETag` = `FIRMWARE_BUILD`, `Cache-Control: private, max-age=15, must-revalidate` |
+| Panel renderer | `printer_page_renderer.cpp` — `#sec-storage` + `PAGE_STORAGE_SETTINGS` inside `#if ENABLE_PAGE_SDCARD==1` |
+| Ethernet (W5500) | `ethernet_bootstrap_routes.h` (`/printer` streams the same page) |
+| Home entry | Home page "💾 Configure Storage" button → `/printer#storage` (`home_page_renderer.h`, shown when flag on) |
+| Auth | Basic auth (`ensureBasicAuth`) + HTML clients only (`allowHtmlClient`) on `/printer` |
+| Caching | `ETag` = `FIRMWARE_BUILD`, `Cache-Control: private, max-age=15, must-revalidate` (the page) |
 
-Renderer order (`sdcard_page_renderer.cpp`): shell → `PAGE_SDCARD` (content) →
-`PAGE_SDCARD_PART2` (save button + inline `<script>`) → `/auto.js` → init call.
+Renderer order (`printer_page_renderer.cpp`): head → body (tab bar + system form)
+→ storage panel (`PAGE_STORAGE_SETTINGS`) → tab engine → page script → footer.
+`/auto.js` initialises the storage widgets (`initSdcardPage()`) on load.
 
 ---
 
 ## 3. Layout
 
 ```
-main.page.sdcard > div.wrap
-  ├ [🏠 Home]                       ← always first child of .wrap (project rule)
-  ├ H1 "💾 Configurar Armazenamento"
-  ├ Status card (blue, #3b82f6)
-  │  ├ #sd_info   (mono status line left-aligned: "storage_mode | Mounted=Yes | Total=X MB | Used=X MB | Flash=used/total",
-  │  │             or "SD disabled" when the payload says disabled)
-  │  ├ buttons: #sd_mount | #sd_unmount | #sd_refresh   (3-col grid, max-width 400px)
-  │  └ #sd_msg    (action feedback: "Action mount OK" / "Failed: mount"; role=status, aria-live=polite)
-  ├ "⚙️ Save received data" card (all descriptions left-aligned)
-  │  ├ info box: buffer write / active / format / email / 💾 where-it-saves (SD·Flash·PSRAM) / ⚠️ PSRAM volatile / folder name
-  │  └ table: #sd_write_pause_ms | #sd_active | #sd_format | #sd_email
-  ├ "🗑️ Auto Cleanup" card (always active — no on/off toggle)
-  │  ├ table: #sd_cleanup_threshold | #sd_keep_days
-  │  └ note: "cleanup always on: above the limit the oldest goes whatever its age; below the limit only older than keep_days; /config is never deleted"
- ├ [💾 Save]  (#sd_save)
- ├ #sd_config_msg   (result line under the button)
- └ footer JS: <script src='/auto.js'> + init call
+#printer > main.page > div.wrap
+  ├ [🏠 Home]
+  ├ H1 "⚙️ System Settings"
+  ├ Tab bar #sett-tabs (System | Language | NTP | Storage)
+  └ section#sec-storage (panel, hidden until selected)
+     ├ Status card (blue, #3b82f6)
+     │  ├ #sd_info   (mono status line left-aligned: "storage_mode | Mounted=Yes | Total=X MB | Used=X MB | Flash=used/total",
+     │  │             or "SD disabled" when the payload says disabled)
+     │  ├ buttons: #sd_mount | #sd_unmount | #sd_refresh   (3-col grid, max-width 400px)
+     │  └ #sd_msg    (action feedback: "Action mount OK" / "Failed: mount"; role=status, aria-live=polite)
+     ├ "⚙️ Save received data" card (all descriptions left-aligned)
+     │  ├ info box: buffer write / active / format / email / 💾 where-it-saves (SD·Flash·PSRAM, PSRAM volatile) / folder name — one short line each
+     │  └ table: #sd_write_pause_ms | #sd_active | #sd_format | #sd_email
+     ├ "🗑️ Auto Cleanup" card (always active — no on/off toggle)
+     │  ├ table: #sd_cleanup_threshold | #sd_keep_days
+     │  └ note: "deletes the oldest folders above the limit; keep_days = never delete newer than N days"
+     ├ [💾 Save]  (#sd_save)
+     └ #sd_config_msg   (result line under the button)
 ```
 
-The body is composed by `streamSdcardPageBody()` (`renderers/sdcard_page_body.h`):
-settings sections → Save block. The day-command card that used to sit in between was
-removed on request (2026-11-28) — its examples are recipient commands and live on
-`/recipients`. A native test renders the body and pins
-the order and the ids auto.js needs (`test_sdcard_page_body.cpp`).
+The panel is `PAGE_STORAGE_SETTINGS` (`assets/fragments_storage_asset.cpp`): status
+card → save-data card → cleanup card → Save block. It carries no shell, H1, nav or
+script — `/printer` owns those, and `initSdcardPage()` in `auto.js` owns the
+behaviour. The system Save (`#sett-save-row`) is hidden while this tab is active;
+the storage fields sit outside `#printer-form`, so Enter cannot post them to
+`/api/config`. The day-command card that used to sit in between was removed on
+request (2026-11-28) — its examples are recipient commands and live on
+`/recipients`. `tests/native/test_storage_settings.cpp` renders the fragment and
+pins the order, the ids auto.js needs and the one-line descriptions.
 
 ---
 
@@ -326,9 +335,9 @@ but are no longer written).
 
 **Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** 1 key(s) — `storageVolatile`. HTML fallback text is English; PT is served from the packs.
 
-`sdPageTitle`, `sdTipHome`, `sdMountBtn`, `sdTipMount`, `sdUnmountBtn`, `sdTipUnmount`,
+`settTabStorage`, `sdMountBtn`, `sdTipMount`, `sdUnmountBtn`, `sdTipUnmount`,
 `sdRefreshBtn`, `sdTipRefresh`, `sdSavingTitle`, `sdInfoBuf`, `sdInfoActive`, `sdInfoModes`,
-`sdInfoFormat`, `sdInfoEmail`, `sdInfoPsram`, `sdInfoFolder`, `sdThBuffer/Active/Format/Email`,
+`sdInfoFormat`, `sdInfoEmail`, `sdInfoFolder`, `sdThBuffer/Active/Format/Email`,
 `sdTipWritePause`, `sdTipActive`, `sdTipFormat`, `sdTipEmailReport`, `sdAutoCleanupTitle`,
 `sdThCleanupThreshold`, `sdThKeepDays`,
 `sdTipCleanupThreshold`, `sdTipKeepDays`, `sdAutoCleanupNote`, `btnSave`, `sdTipSave`,
@@ -350,13 +359,14 @@ and `sdGettingStatus` (initial "Getting status..." cell), `sdUnmountConfirm`
 | # | Finding | Severity | Status |
 |---|---|---|---|
 | 1 | **Save no longer wipes fields not exposed on this page.** `saveConfig()` now preserves and re-sends `structured`, `email_from_sd`, `max_size_mb`, `emailday_extra_emails` (cached from `GET /api/sdcard-config`), so a save here no longer erases EMAILDAY extra emails or resets those settings. | High | **fixed** (auto.js + client) |
-| 2 | **Dead duplicate `initSdcardPage()`** — shadowed by the auto.js version, undefined helpers, wrong endpoint. **Fixed:** removed with the inline script (5.8 KB); the renderer's footer call still uses the auto.js version, and `test_sdcard_page_body.cpp` asserts no `<script>`/`bindClick`/`apiGet`/`apiPost` remains in the body. | Medium | fixed |
+| 2 | **Dead duplicate `initSdcardPage()`** — shadowed by the auto.js version, undefined helpers, wrong endpoint. **Fixed:** removed with the inline script (5.8 KB); the renderer's footer call still uses the auto.js version, and `test_storage_settings.cpp (was test_sdcard_page_body.cpp, T54)` asserts no `<script>`/`bindClick`/`apiGet`/`apiPost` remains in the body. | Medium | fixed |
 | 3 | **Commands card never rendered.** `SDCARD_COMMANDS_SECTION` (EMAILDAY/LOGDAY/SENSORDAY help) was defined but not printed. It was later rendered, then **removed for good on 2026-11-28**: those are e-mail recipient commands and the examples stay on `/recipients` only. The asset constant and its 8 i18n keys are gone; a native test asserts `/sdcard` no longer carries it. | Medium | **closed (by design)** |
 | 4 | **`#sd_msg` element missing + dead `j.disabled` branch.** **Fixed:** the feedback element is back under the mount/unmount/refresh buttons and `/api/sd-status` carries `disabled` (no SD backend, or data saving off). Proven by `test_sdcard_feedback.js` (mount/unmount feedback lands in `#sd_msg`; `disabled:true` renders "SD disabled") and the native flag/markup cases. | Low | fixed |
 | 5 | **PT runtime fallbacks in auto.js + server fixed.** Runtime fallbacks and server codes/messages are now English (`No SD data`, `Mounted`, `Configuration saved!`, `invalid_flush_interval`, `Config saved`, `Mount started in background`, `Counter reset`). | Low | **fixed** |
 | 6 | **`keep_days` "∞" semantics.** The option is back as default (0 = infinity): no age limit — files stay until usage crosses the threshold, then the oldest goes whatever its age to hold it. With 30/90/180/360, older files also go below threshold. | Medium | **fixed** |
 | 7 | Page shows status of buffer only via `/api/sd-buffers` (exists but unused here); no buffer-usage widget on the page. | Info | open |
 | 8 | **Storage page unified (Flash + always-on cleanup).** Title/button renamed to "Configurar Armazenamento"; descriptions left-aligned with SD·Flash·PSRAM modes box (`sdInfoModes`, PT+EN); autoclean toggle removed (always active, only threshold % default 70 + keep days); `/api/sd-status` + status line show LittleFS usage; Flash cleanup allowlist never touches `/config`; no-SD logs mirrored best-effort to LittleFS. Follow-up: full no-SD unload (`/data_fallback`, `/oee`, sensor `.chart`), read order SD → PSRAM → Flash in day-emails + charts/OEE pages, buffer-write minimum 10 m (default 30 m all packs), explicit EMAILDAY/SENSORDAY dates via the Flash mirror. | — | **fixed** |
+| 9 | **Storage page merged into System Settings (T54).** The body became the fourth tab; `/sdcard` redirects, the Home tile deep-links `#storage`, the system Save hides on this tab, and the seven paragraph descriptions became six one-line labels (`sdInfoPsram` folded into `sdInfoModes`). Tests: `test_printer_tabs.js` (8 cases) + `test_storage_settings.cpp` (8 cases / 140 asserts, including the EN/PT pack text). | High | **fixed** |
 
 ---
 
@@ -364,12 +374,13 @@ and `sdGettingStatus` (initial "Getting status..." cell), `sdUnmountConfirm`
 
 | Concern | File |
 |---|---|
-| Renderer | `chatgpt/src/webpages/renderers/sdcard_page_renderer.{h,cpp}` |
-| HTML assets (PROGMEM) | `chatgpt/src/webpages/assets/page_sdcard_asset.{h,cpp}` |
-| Routes (WiFi + Ethernet) | `chatgpt/src/webpages/routes/web_routes_storage.cpp`, `ethernet_bootstrap_routes.h:176` |
+| Renderer | `chatgpt/src/webpages/renderers/printer_page_renderer.{h,cpp}` (tab + panel) |
+| HTML assets (PROGMEM) | `chatgpt/src/webpages/assets/fragments_storage_asset.{h,cpp}` |
+| Routes (WiFi + Ethernet) | `chatgpt/src/webpages/routes/web_routes_storage.cpp` (`/sdcard` 302), `ethernet_bootstrap_routes.h` |
 | HTTP handlers | `chatgpt/src/webpages/handlers_unified/storage_handler.cpp` |
 | Shared JSON builders / actions | `chatgpt/src/web_shared_logic.{h,cpp}` |
-| Live client JS | `chatgpt/src/webpages/auto_js.h:716` |
+| Live client JS | `chatgpt/src/webpages/auto_js.h` (`initSdcardPage`) |
+| Tests | `tests/native/test_storage_settings.cpp`, `tests/web/test_printer_tabs.js`, `tests/web/test_sdcard_feedback.js` |
 | Config storage | `chatgpt/src/ConfigManager.{h,cpp}` (`sdcard` section) |
 | Storage engine / PSRAM / cleanup | `chatgpt/src/runtime_storage.cpp`, `psram_vfs.cpp`, `flash_fallback_cleanup.h`, `log.cpp` (LittleFS mirror), `sdcard.{h,cpp}` |
 | Email / day commands | `manage_email_impl.h`, `runtime_email.cpp`, `command_executor.cpp:550` |

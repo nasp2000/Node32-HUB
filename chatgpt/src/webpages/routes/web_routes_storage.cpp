@@ -10,9 +10,6 @@
 #include "../handlers/files_page_handler.h"
 #include "../handlers_unified/files_handler.h"
 #endif
-#if ENABLE_PAGE_SDCARD==1
-#include "../renderers/sdcard_page_renderer.h"
-#endif
 
 static String reconstructPostBody(AsyncWebServerRequest* request) {
     String body = "";
@@ -80,26 +77,12 @@ void registerStorageRoutes(AsyncWebServer& server, const WebRouteContext& contex
     registerFilesApiRoutes(server, context);
 #endif
 #if ENABLE_PAGE_SDCARD==1
-    // SD card & storage configuration page (/sdcard).
-    // Always available: also shows PSRAM-only status when SD is disabled.
+    // Storage now lives in the Storage tab of /printer. Keep the old URL working.
     registerPageGet("/sdcard", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
-        if (sendNotModifiedIfCached(request)) return;
-        if (!context.allowHtmlClient(request)) return;
-
-        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
-        if (!response) {
-            context.decrementActiveHtmlSessions();
-            request->send(500, "text/plain", "Internal Server Error");
-            return;
-        }
-
-        response->addHeader("ETag", FIRMWARE_BUILD);
-        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
-        const size_t bytes = streamSdcardPageToPrint(*response);
-        request->send(response);
+        request->redirect("/printer#storage");
 #ifndef QUIET_HTTP_LOGS
-        context.logServed(request, "/sdcard", bytes, false);
+        context.logServed(request, "/sdcard", 0, false);
 #endif
     });
 #endif // ENABLE_PAGE_SDCARD

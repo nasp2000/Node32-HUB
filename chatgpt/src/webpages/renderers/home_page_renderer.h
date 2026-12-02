@@ -430,8 +430,8 @@ inline void streamHomePageToPrint(Print& out,
                 streamHomeProgmemSpan(out, segmentStart, cursor);
                 out.print(FPSTR(systemSection));
 #if ENABLE_PAGE_SDCARD==1
-                // Show SD/PSRAM config only if ENABLE_PAGE_SDCARD==1
-                out.print(F("<a href='/sdcard' class='btn' data-i18n='navSdcard'>&#128190; Configurar Armazenamento</a>"));
+                // Storage lives in the Storage tab of /printer; this is a shortcut.
+                out.print(F("<a href='/printer#storage' class='btn' data-i18n='navSdcard'>&#128190; Configure Storage</a>"));
 #endif
                 out.print(FPSTR(systemSectionSettingsButton));
 #if ENABLE_API_REFERENCE_PAGE==1

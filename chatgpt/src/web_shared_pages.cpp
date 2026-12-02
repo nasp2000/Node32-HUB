@@ -45,7 +45,6 @@
 #include "webpages/renderers/commands_datetime_page_renderer.h"
 #include "webpages/renderers/commands_page_renderer.h"
 #include "webpages/renderers/grbl_controller_page_renderer.h"
-#include "webpages/renderers/sdcard_page_renderer.h"
 #include "webpages/renderers/status_page_renderer.h"
 #include "webpages/renderers/ethernet_page_renderer.h"
 #include "webpages/renderers/email_page_renderer.h"
@@ -94,10 +93,6 @@ size_t streamSharedEthernetPage(Print& out) {
 
 size_t streamSharedUsbServerPage(Print& out) {
     return streamUsbServerPageToPrint(out);
-}
-
-size_t streamSharedSdcardPage(Print& out) {
-    return streamSdcardPageToPrint(out);
 }
 
 size_t streamSharedStatusPage(Print& out) {

@@ -1,11 +1,6 @@
-#include "page_sdcard_asset.h"
+#include "fragments_storage_asset.h"
 
-const char PAGE_SDCARD[] PROGMEM = R"HTML(
-<div class='page sdcard'>
- <div class='wrap'>
-        <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='sdTipHome'>&#127968; Home</a></div>
-        <h1 data-i18n='sdPageTitle'>&#128190; Configurar Armazenamento</h1>
-        
+const char PAGE_STORAGE_SETTINGS[] PROGMEM = R"STORAGE(
         <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
           <div id='sd_info' class='info-item mono'>Getting status...</div>
           <div style='margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;max-width:400px;margin-left:auto;margin-right:auto'>
@@ -14,24 +9,22 @@ const char PAGE_SDCARD[] PROGMEM = R"HTML(
                 <button type='button' class='btn' id='sd_refresh' style='background:#3b82f6;color:white;padding:10px 16px;font-size:13px;border:1px solid #3b82f6;white-space:nowrap' data-i18n='sdRefreshBtn' title='Refresh SD status' data-i18n-title='sdTipRefresh'>&#128260; Refresh</button>
           </div>
           <!-- Action feedback (mount/unmount/refresh). auto.js writes it via
-               document.getElementById('sd_msg'); it must exist or the result
-               of those buttons is never shown (BACKLOG SD-4). -->
+               window._sdFeedback; it stays empty until an action happens. -->
           <div id='sd_msg' class='desc' style='margin-top:10px;text-align:center;font-size:12px' role='status' aria-live='polite'></div>
-          </div>
-        
+        </div>
+
         <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
           <h2 style='margin-top:0;font-size:18px;color:#60a5fa;text-align:left' data-i18n='sdSavingTitle'>&#9881;&#65039; Save received data (microSD / Flash / PSRAM):</h2>
-          
-          <div style='background:#1e3a8a;border-left:4px solid #3b82f6;padding:12px;margin:12px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:4px;text-align:left'>
-            <div data-i18n-html='sdInfoBuf'>&#9203; <strong style='color:#60a5fa'>Buffer write:</strong> Waits for an idle period and writes in bulk (saves SD card writes). Writes earlier if the buffer reaches the limit.</div>
-            <div data-i18n-html='sdInfoActive'>&#10004;&#65039; <strong style='color:#60a5fa'>Active:</strong> <strong style='color:#10b981'>Yes</strong> = Saves data to storage (SD or PSRAM, as available). <strong style='color:#ef4444'>No</strong> = Discards data after use (emails/alerts/recipients).</div>
-            <div data-i18n-html='sdInfoFormat'>&#128196; <strong style='color:#60a5fa'>Format:</strong> File type (.txt with timestamps, .csv comma-separated, .bin pure binary).</div>
-            <div data-i18n-html='sdInfoEmail'>&#128231; <strong style='color:#60a5fa'>Email:</strong> If active, sends data line by email according to recipients/alerts (in addition to saving if Active=Yes).</div>
-            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoModes'><strong style='color:#60a5fa'>&#128190; Where it is stored:</strong> <strong>microSD</strong> = persistent (when the card is mounted) · <strong>Flash (LittleFS)</strong> = persistent without the card, with quota and automatic cleanup, never deletes the configuration in <strong>/config</strong> · <strong>PSRAM</strong> = <strong style='color:#fbbf24' data-i18n='storageVolatile'>volatile</strong>, only temporary (G-code, buffers).</div>
-            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoPsram'><strong style='color:#fbbf24'>&#9888;&#65039; PSRAM Mode:</strong> Data stored in PSRAM is <strong>volatile</strong> (lost on reboot/power-off). Use only as temporary fallback when SD is not available.</div>
-            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoFolder'><strong style='color:#10b981'>&#2139;&#65039; Folder name:</strong> The folder name where data is saved is based on the <strong>System Name</strong> configured in the System Settings page (format: "SystemName_DD-MM-YYYY").</div>
+
+          <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:12px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:6px;text-align:left'>
+            <div data-i18n-html='sdInfoBuf'>&#9203; <strong style='color:#60a5fa'>Buffer write:</strong> writes in bulk after an idle period.</div>
+            <div data-i18n-html='sdInfoActive'>&#10004;&#65039; <strong style='color:#60a5fa'>Active:</strong> <strong style='color:#10b981'>Yes</strong> saves data · <strong style='color:#ef4444'>No</strong> discards after use.</div>
+            <div data-i18n-html='sdInfoFormat'>&#128196; <strong style='color:#60a5fa'>Format:</strong> .txt (timestamped) · .csv · .bin.</div>
+            <div data-i18n-html='sdInfoEmail'>&#128231; <strong style='color:#60a5fa'>Email:</strong> sends each line by e-mail too.</div>
+            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoModes'><strong style='color:#60a5fa'>&#128190; Where it is stored:</strong> <strong>microSD</strong> persistent · <strong>Flash</strong> auto-cleaned · <strong>PSRAM</strong> <strong style='color:#fbbf24'>volatile</strong> (lost on reboot).</div>
+            <div style='margin-top:8px;padding-top:8px;border-top:1px solid #3b82f6;text-align:left' data-i18n-html='sdInfoFolder'><strong style='color:#10b981'>&#2139;&#65039; Folder:</strong> <strong>System Name</strong> + date ("Name_DD-MM-YYYY").</div>
           </div>
-          
+
           <div class='table-wrapper'>
           <table class='table' style='width:100%;margin-top:12px;border-collapse:collapse'>
            <thead>
@@ -74,19 +67,14 @@ const char PAGE_SDCARD[] PROGMEM = R"HTML(
             </tbody>
            </table>
            </div>
-           <div style='margin-top:10px;padding:8px 12px;background:#1e3a8a;border-left:4px solid #60a5fa;border-radius:4px;font-size:12px;color:#cbd5e1;text-align:left' data-i18n-html='sdAutoCleanupNote'>
-             &#128161; Automatically deletes the oldest data folders when storage exceeds the limit. <strong>Keep (days)</strong>: does not delete data newer than N days (&#8734; = no limit).
+           <div style='margin-top:10px;padding:8px 12px;background:#1e3a8a;border:1px solid #60a5fa;border-radius:6px;font-size:12px;color:#cbd5e1;text-align:left' data-i18n-html='sdAutoCleanupNote'>
+             &#128161; Deletes the oldest data folders above the limit. <strong>Keep (days)</strong>: keeps data newer than N days (&#8734; = no limit).
            </div>
         </div>
 
-     )HTML";
-
-const char PAGE_SDCARD_PART2[] PROGMEM = R"HTML(
         <!--&#128190; Save Button -->
         <div class='actions' style='margin-top:16px;display:flex;gap:8px;justify-content:center'>
          <button type='button' class='btn' id='sd_save' style='background:#20a3b9;padding:10px 24px;font-size:14px;border:1px solid #20a3b9' data-i18n='btnSave' title='Save SD configuration' data-i18n-title='sdTipSave'>&#128190; Save</button>
         </div>
         <div id='sd_config_msg' class='desc' style='margin-top:12px;text-align:center'></div>
- </div>
-</div>
-)HTML";
+)STORAGE";

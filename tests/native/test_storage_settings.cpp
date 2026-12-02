@@ -1,0 +1,193 @@
+// Native tests for the Storage tab body (chatgpt/src/webpages/assets/fragments_storage_asset.cpp)
+// and its place inside /printer.
+//
+// SD-2: a second, dead initSdcardPage() used to ship in the page body; the body
+// must stay script-free (auto.js owns the behaviour).
+// SD-3: the EMAILDAY/LOGDAY/SENSORDAY card belongs to /recipients, not here.
+// T54: storage moved from its own /sdcard page into the Storage tab of /printer;
+// the fragment carries no page shell, and the descriptions are one line each.
+
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+
+#include <Arduino.h>
+
+#include "webpages/assets/fragments_storage_asset.h"
+#include "sd_status_flags.h"
+
+#include <cstdio>
+#include <string>
+
+#ifndef SRC_DIR_PATH
+#define SRC_DIR_PATH "../../chatgpt/src"
+#endif
+
+namespace {
+
+std::string body() { return std::string(PAGE_STORAGE_SETTINGS); }
+
+size_t countOf(const std::string& hay, const std::string& needle) {
+    size_t n = 0, pos = 0;
+    while ((pos = hay.find(needle, pos)) != std::string::npos) { n++; pos += needle.size(); }
+    return n;
+}
+
+// Characters a reader sees: tags and numeric entities removed.
+size_t visibleLen(const std::string& html) {
+    size_t n = 0;
+    for (size_t i = 0; i < html.size();) {
+        if (html[i] == '<') {
+            const size_t gt = html.find('>', i);
+            i = (gt == std::string::npos) ? html.size() : gt + 1;
+        } else if (html.compare(i, 2, "&#") == 0) {
+            const size_t semi = html.find(';', i);
+            i = (semi == std::string::npos) ? html.size() : semi + 1;
+        } else {
+            n++; i++;
+        }
+    }
+    return n;
+}
+
+std::string readSrc(const char* rel) {
+    const std::string path = std::string(SRC_DIR_PATH) + "/" + rel;
+    FILE* f = fopen(path.c_str(), "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << rel);
+    std::string out;
+    char buf[4096];
+    size_t got;
+    while ((got = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, got);
+    fclose(f);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("the fragment is a tab body, not a page") {
+    const std::string html = body();
+    // No shell, no title, no navigation: /printer provides all of them.
+    CHECK(html.find("<div class='page") == std::string::npos);
+    CHECK(html.find("<h1") == std::string::npos);
+    CHECK(html.find("nav-inicio") == std::string::npos);
+    CHECK(html.find("<script") == std::string::npos);
+    CHECK(html.find("</script>") == std::string::npos);
+    // The first element is the status card auto.js fills.
+    const size_t info = html.find("id='sd_info'");
+    CHECK(info != std::string::npos);
+    CHECK(html.find("<div", 0) < info);
+}
+
+TEST_CASE("SD-3: the day-command card stays on /recipients") {
+    const std::string html = body();
+    CHECK(html.find("data-i18n='sdCommandsTitle'") == std::string::npos);
+    CHECK(html.find("EMAILDAY") == std::string::npos);
+    CHECK(html.find("LOGDAY") == std::string::npos);
+    CHECK(html.find("SENSORDAY") == std::string::npos);
+    const size_t settings = html.find("data-i18n='sdSavingTitle'");
+    const size_t save = html.find("id='sd_save'");
+    CHECK(settings != std::string::npos);
+    CHECK(save != std::string::npos);
+    CHECK(settings < save);
+}
+
+TEST_CASE("the markup auto.js's initSdcardPage() needs is intact") {
+    const std::string html = body();
+    const char* ids[] = {
+        "sd_info", "sd_mount", "sd_unmount", "sd_refresh", "sd_save", "sd_config_msg", "sd_msg",
+        "sd_write_pause_ms", "sd_active", "sd_format", "sd_email",
+        "sd_cleanup_threshold", "sd_keep_days",
+    };
+    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+        CHECK(html.find(std::string("id='") + ids[i] + "'") != std::string::npos);
+    }
+    CHECK(html.find("<option value='1800000' selected>30m</option>") != std::string::npos);
+    CHECK(html.find("<option value='0' selected>&#8734;</option>") != std::string::npos);
+}
+
+TEST_CASE("SD-4: action feedback target exists, stays empty and sits by the buttons") {
+    const std::string html = body();
+    CHECK(countOf(html, "id='sd_msg'") == 1);
+    const size_t refresh = html.find("id='sd_refresh'");
+    const size_t msg = html.find("id='sd_msg'");
+    const size_t saving = html.find("data-i18n='sdSavingTitle'");
+    REQUIRE(refresh != std::string::npos);
+    REQUIRE(msg != std::string::npos);
+    REQUIRE(saving != std::string::npos);
+    CHECK(refresh < msg);
+    CHECK(msg < saving);
+    CHECK(html.find("id='sd_msg' class='desc' style='margin-top:10px;text-align:center;font-size:12px' role='status' aria-live='polite'></div>") != std::string::npos);
+}
+
+TEST_CASE("T54: every explanation is one short line") {
+    const std::string html = body();
+    const char* keys[] = {
+        "sdInfoBuf", "sdInfoActive", "sdInfoFormat", "sdInfoEmail",
+        "sdInfoModes", "sdInfoFolder",
+    };
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        const std::string tag = std::string("data-i18n-html='") + keys[i] + "'";
+        const size_t at = html.find(tag);
+        REQUIRE(at != std::string::npos);
+        const size_t end = html.find("</div>", at);
+        REQUIRE(end != std::string::npos);
+        const size_t textStart = html.find('>', at) + 1;   // skip the opening tag
+        const std::string line = html.substr(textStart, end - textStart);
+        CHECK(line.find("<br>") == std::string::npos);   // no wrapped paragraph
+        CHECK(visibleLen(line) < 120);                   // one short line
+    }
+    // PSRAM volatility folded into the "where" line, no separate warning block.
+    CHECK(html.find("sdInfoPsram") == std::string::npos);
+}
+
+TEST_CASE("T54: the shipped EN and PT descriptions are short too") {
+    const char* packs[] = {"languages/lang_en_ui.h", "languages/lang_pt_ui.h"};
+    const char* keys[] = {
+        "sdInfoBuf", "sdInfoActive", "sdInfoFormat", "sdInfoEmail",
+        "sdInfoModes", "sdInfoFolder", "sdAutoCleanupNote",
+    };
+    for (size_t p = 0; p < sizeof(packs) / sizeof(packs[0]); p++) {
+        const std::string src = readSrc(packs[p]);
+        for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+            const std::string tag = std::string("\"") + keys[i] + "\": \"";
+            const size_t at = src.find(tag);
+            REQUIRE_MESSAGE(at != std::string::npos, packs[p] << " missing " << keys[i]);
+            const size_t start = at + tag.size();
+            const size_t end = src.find("\",", start);
+            REQUIRE_MESSAGE(end != std::string::npos, packs[p] << " unterminated " << keys[i]);
+            const std::string value = src.substr(start, end - start);
+            CHECK_MESSAGE(value.find("<br>") == std::string::npos, packs[p] << " " << keys[i]);
+            CHECK_MESSAGE(visibleLen(value) < 140, packs[p] << " " << keys[i] << " is " << visibleLen(value));
+        }
+    }
+}
+
+TEST_CASE("T54: /printer renders the fragment as the Storage tab panel") {
+    const std::string renderer = readSrc("webpages/renderers/printer_page_renderer.cpp");
+    const size_t guard = renderer.find("#if ENABLE_PAGE_SDCARD==1");
+    const size_t panel = renderer.find("id='sec-storage'");
+    const size_t frag = renderer.find("PAGE_STORAGE_SETTINGS");
+    REQUIRE(guard != std::string::npos);
+    REQUIRE(panel != std::string::npos);
+    REQUIRE(frag != std::string::npos);
+    CHECK(guard < panel);              // panel is inside the storage flag
+    CHECK(panel < frag);               // wrapper opens before the fragment
+    CHECK(renderer.find("#endif", frag) != std::string::npos);
+
+    const std::string asset = readSrc("webpages/assets/page_printer_asset.cpp");
+    const char* panels[] = {"sec-system", "sec-language", "sec-ntp"};
+    for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); i++) {
+        CHECK(asset.find(std::string("id='") + panels[i] + "'") != std::string::npos);
+        CHECK(asset.find(std::string("data-panel='") + panels[i] + "'") != std::string::npos);
+    }
+    CHECK(asset.find("data-panel='sec-storage'") != std::string::npos);
+    CHECK(asset.find("data-i18n='settTabStorage'") != std::string::npos);
+    // Tab labels are translated, never hardcoded Portuguese.
+    CHECK(renderer.find("'Nome'") == std::string::npos);
+}
+
+TEST_CASE("SD-4: /api/sd-status reports disabled for no backend or saving off") {
+    CHECK(sdStatusDisabled(true, false));    // user switched saving off
+    CHECK(sdStatusDisabled(false, true));    // build without SD
+    CHECK(sdStatusDisabled(false, false));
+    CHECK_FALSE(sdStatusDisabled(true, true));   // normal: mounted/missing card handled by "mounted"
+}

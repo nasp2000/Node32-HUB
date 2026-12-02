@@ -1014,6 +1014,34 @@ SHELL_HEAD = (
     "</div></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}</style>"
 )
 
+
+PRINTER_SEED = r"""
+<script>
+(function () {
+  // System Settings + Storage tab. Shapes match the firmware handlers:
+  // GET /api/config?section=system, /api/sd-status and /api/sdcard-config.
+  window.__MOCK_API__ = {
+    '/api/config?section=system': {
+      system_name: 'Node32-OEE', mdns_enabled: true,
+      ntp_timezone: 'WET0WEST,M3.5.0/1,M10.5.0', ntp_server: 'pool.ntp.org'
+    },
+    '/api/sd-status': {
+      status: 'ok', mounted: true, storage_mode: 'SD Card', is_psram: false,
+      total_bytes: 31914983424, used_bytes: 7340032000,
+      flash_total_bytes: 1310720, flash_used_bytes: 655360
+    },
+    '/api/sdcard-config': {
+      status: 'ok', enabled: true, flush_interval: '30m', format: 'csv',
+      structured: true, email_send: true, email_from_sd: false, max_size_mb: 20,
+      auto_cleanup: true, cleanup_threshold: 80, keep_days: 0
+    },
+    '/api/sd-action': { status: 'ok' },
+    '/api/config': { success: true }
+  };
+})();
+</script>
+"""
+
 PAGES = {
     # name: (asset file, seed script, page kind)
     'dualfile': ('page_dualfile_asset.h', DUALFILE_SEED, 'raw'),
@@ -1042,6 +1070,8 @@ PAGES = {
     # /recipients is 7 fragments assembled by recipients_page_renderer.cpp (the day-command
     # emails are injected between them, empty on a fresh board = the same output here).
     'recipients': ('page_recipients_asset.cpp', RECIPIENTS_SEED, 'recipients'),
+    # System Settings with its four tabs (Storage is the old /sdcard body).
+    'printer': ('page_printer_asset.cpp', PRINTER_SEED, 'printer'),
 }
 
 # Extra footer scripts emulated after the body.
@@ -1183,9 +1213,66 @@ def core_css():
     return m.group(1) if m else ''
 
 
+def extract_js_function(src, name):
+    """The shipped body of `function name(...) {...}` from a header, braces balanced."""
+    key = 'function ' + name + '('
+    start = src.find(key)
+    if start < 0:
+        raise SystemExit('function ' + name + ' not found')
+    open_brace = src.find('{', start)
+    depth = 0
+    for i in range(open_brace, len(src)):
+        if src[i] == '{':
+            depth += 1
+        elif src[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return src[start:i + 1]
+    raise SystemExit('unbalanced function ' + name)
+
+
+def printer_page_html(src, seed):
+    """What streamPrinterPageToPrint() emits, with auto.js's storage initialiser
+    inlined so the Storage tab renders real values offline (the rest of auto.js is
+    board runtime and stays out, like every other harness page)."""
+    def rstr(text, name):
+        m = re.search(r'const char ' + name + r'\[\] PROGMEM = R"(\w+)\((.*?)\)\1";', text, re.S)
+        if not m:
+            raise SystemExit('missing ' + name)
+        return m.group(2)
+
+    assets = (WEB / '../../chatgpt/src/webpages/assets').resolve()
+    renderer = (WEB / '../../chatgpt/src/webpages/renderers/printer_page_renderer.cpp').resolve().read_text(encoding='utf-8')
+    auto_js = (WEB / '../../chatgpt/src/webpages/auto_js.h').resolve().read_text(encoding='utf-8')
+    storage = (assets / 'fragments_storage_asset.cpp').read_text(encoding='utf-8')
+
+    html = rstr(src, 'PAGE_PRINTER_HEAD') + rstr(src, 'PAGE_PRINTER_BODY')
+    html += "<section id='sec-storage' role='tabpanel' aria-label='Storage' hidden>"
+    html += rstr(storage, 'PAGE_STORAGE_SETTINGS') + '</section>'
+    html += rstr(renderer, 'PRINTER_TABS_SCRIPT')
+    html += rstr(src, 'PAGE_PRINTER_SCRIPT')
+    html += rstr(src, 'PAGE_PRINTER_FOOTER')
+
+    css = core_css()
+    if css:
+        html = html.replace("<link rel='stylesheet' href='/core.css'>",
+                            '<style>\n/* core.css inlined for the harness */\n' + css + '\n</style>', 1)
+    init = extract_js_function(auto_js, 'initSdcardPage')
+    html = html.replace('</body>', '<script>' + init +
+                        ";if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',function(){initSdcardPage();});}else{initSdcardPage();}</script></body>", 1)
+    return re.sub(r'(<head[^>]*>)', lambda mm: mm.group(1) + MOCK_JS + seed, html, count=1)
+
+
 def build(name):
     asset_name, seed, kind = PAGES[name]
     src = (ASSETS / asset_name).read_text(encoding='utf-8', errors='replace')
+    if kind == 'printer':
+        html = printer_page_html(src, seed)
+        SHOTS.mkdir(exist_ok=True)
+        out = SHOTS / ('desktop_' + name + '.html')
+        out.write_text(html, encoding='utf-8')
+        print('built', out.relative_to(WEB), '|', len(html), 'bytes')
+        return
     if kind == 'recipients':
         html = assemble_recipients(src)
         css = core_css()

@@ -1,0 +1,134 @@
+// /printer tabs (T54): System / Language / NTP / Storage.
+//
+// The Storage settings used to be their own /sdcard page; they are now the fourth
+// tab of System Settings. These cases run the shipped markup (page_printer_asset.cpp
+// + fragments_storage_asset.cpp) with the shipped tab engine extracted from
+// printer_page_renderer.cpp — extracted, never copied.
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PRINTER = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'assets', 'page_printer_asset.cpp');
+const STORAGE = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'assets', 'fragments_storage_asset.cpp');
+const RENDERER = path.join(ROOT, 'chatgpt', 'src', 'webpages', 'renderers', 'printer_page_renderer.cpp');
+
+var passed = 0, failed = 0;
+const cases = [];
+function test(name, fn) { cases.push([name, fn]); }
+function is(a, b, m) { if (a !== b) throw new Error(m || ('expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a))); }
+function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
+
+function block(file, tag) {
+  const src = fs.readFileSync(file, 'utf8');
+  const m = src.match(new RegExp('R"' + tag + '\\(([\\s\\S]*?)\\)' + tag + '"'));
+  if (!m) throw new Error('no R"' + tag + '(...)" block in ' + path.basename(file));
+  return m[1];
+}
+
+const BODY = block(PRINTER, 'BODY');
+const STORAGE_BODY = block(STORAGE, 'STORAGE');
+const TABS = block(RENDERER, 'JSTABS');
+
+// What the renderer prints for a build with the storage page enabled.
+function pageHtml(withStorage) {
+  return '<!doctype html><html><body>' + BODY +
+    (withStorage ? "<section id='sec-storage' role='tabpanel' aria-label='Storage' hidden>" + STORAGE_BODY + '</section>' : '') +
+    TABS + '</body></html>';
+}
+
+function boot(withStorage, url) {
+  const dom = new JSDOM(pageHtml(withStorage), { url: url || 'http://localhost/printer', runScripts: 'dangerously' });
+  // The engine waits for DOMContentLoaded, as it does in a browser.
+  return new Promise(function (resolve) {
+    if (dom.window.document.readyState === 'complete') resolve(dom.window);
+    else dom.window.addEventListener('load', function () { resolve(dom.window); });
+  });
+}
+
+function shown(w) {
+  return ['sec-system', 'sec-language', 'sec-ntp', 'sec-storage']
+    .filter(function (id) { const el = w.document.getElementById(id); return el && !el.hidden; });
+}
+
+test('the tab bar is markup with translated labels, not JS-built', function () {
+  const bar = BODY.match(/<div id='sett-tabs'[^>]*>([\s\S]*?)<\/div>/);
+  ok(bar, '#sett-tabs missing');
+  const keys = ['settTabSystem', 'settTabLanguage', 'settTabNtp', 'settTabStorage'];
+  keys.forEach(function (k) { ok(bar[1].indexOf("data-i18n='" + k + "'") >= 0, k + ' missing'); });
+  is((bar[1].match(/class='prn-tab-btn/g) || []).length, 4, 'four buttons');
+  // No Portuguese label baked into the engine (the old script had ['Nome','Idioma','NTP']).
+  ok(TABS.indexOf("'Nome'") < 0, 'engine must not carry labels');
+  ok(TABS.indexOf('printer-form') < 0, 'engine must not depend on the form');
+});
+
+test('every button points at a panel that exists', function () {
+  ['sec-system', 'sec-language', 'sec-ntp'].forEach(function (id) {
+    ok(BODY.indexOf("id='" + id + "'") >= 0, id + ' section missing');
+    ok(BODY.indexOf("data-panel='" + id + "'") >= 0, id + ' button missing');
+  });
+  ok(BODY.indexOf("data-panel='sec-storage'") >= 0, 'storage button missing');
+  ok(STORAGE_BODY.indexOf("id='sd_info'") >= 0, 'storage body not the settings fragment');
+});
+
+test('System is the landing tab; other panels are hidden', async function () {
+  const w = await boot(true);
+  is(shown(w).join(','), 'sec-system', 'only System visible');
+  const save = w.document.getElementById('sett-save-row');
+  ok(save && !save.hidden, 'system Save visible on the System tab');
+});
+
+test('clicking Language and NTP switches panels and keeps the system Save', async function () {
+  const w = await boot(true);
+  const btns = w.document.getElementById('sett-tabs').getElementsByTagName('button');
+  btns[1].click();
+  is(shown(w).join(','), 'sec-language', 'Language visible alone');
+  is(btns[1].getAttribute('aria-selected'), 'true', 'aria-selected follows');
+  is(btns[0].getAttribute('aria-selected'), 'false', 'previous tab cleared');
+  is(w.document.getElementById('sett-save-row').hidden, false, 'Save still shown');
+  btns[2].click();
+  is(shown(w).join(','), 'sec-ntp', 'NTP visible alone');
+});
+
+test('Storage tab shows the settings and hides the system Save', async function () {
+  const w = await boot(true);
+  const btns = w.document.getElementById('sett-tabs').getElementsByTagName('button');
+  btns[3].click();
+  is(shown(w).join(','), 'sec-storage', 'Storage visible alone');
+  is(w.document.getElementById('sett-save-row').hidden, true, 'system Save hidden on Storage');
+  is(w.location.hash, '#storage', 'deep link kept in the URL');
+  ok(w.document.getElementById('sd_save'), 'storage Save present');
+});
+
+test('#storage opens the Storage tab directly (old /sdcard links)', async function () {
+  const w = await boot(true, 'http://localhost/printer#storage');
+  is(shown(w).join(','), 'sec-storage', 'deep link selects Storage');
+  is(w.document.getElementById('sett-save-row').hidden, true, 'system Save hidden');
+});
+
+test('a build without the storage page hides its tab and keeps the rest usable', async function () {
+  const w = await boot(false);
+  const btns = w.document.getElementById('sett-tabs').getElementsByTagName('button');
+  is(btns[3].style.display, 'none', 'storage button hidden');
+  btns[3].click();                       // a dead button must not blank the page
+  is(shown(w).join(','), 'sec-system', 'clicking the dead tab keeps System');
+  btns[1].click();
+  is(shown(w).join(','), 'sec-language', 'other tabs still work');
+});
+
+test('a #storage deep link without the panel leaves the system tabs visible', async function () {
+  const w = await boot(false, 'http://localhost/printer#storage');
+  is(shown(w).join(','), 'sec-system,sec-language,sec-ntp', 'all system panels visible');
+  is(w.document.getElementById('sett-tabs').getElementsByTagName('button')[3].style.display, 'none', 'storage button hidden');
+});
+
+(async function run() {
+  console.log('\n=== /printer tabs (T54) ===\n');
+  for (const [name, fn] of cases) {
+    try { await fn(); passed++; console.log('  \u2713 ' + name); }
+    catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + e.message); }
+  }
+  const total = passed + failed;
+  console.log('\nResults: ' + passed + '/' + total + ' passed, ' + failed + ' failed\n');
+  process.exit(failed > 0 ? 1 : 0);
+})();

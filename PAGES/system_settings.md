@@ -1,27 +1,43 @@
-# System Settings — form on `/printer`
+# System Settings — `/printer` (tabs: System / Language / NTP / Storage)
 
-> One-stop reference for the **System Settings** part of the printer page: device
-> name, mDNS, language, timezone/NTP. It posts to `/api/config` with
-> `section=system` and is persisted in `/config/system.json`.
+> One-stop reference for **System Settings**: device name, mDNS, language,
+> timezone/NTP and **Storage** (the old `/sdcard` page, now the fourth tab). The
+> first three tabs post to `/api/config` with `section=system` and persist in
+> `/config/system.json`; the Storage tab posts to `/api/sdcard-config-save` and
+> persists in `/config/sdcard.json`.
 
-> Screenshot: `desktop/printer.png` (1440 × 940, live Waveshare 8DI8DO board — System Name
-> `Equip15` with the mDNS link, Language, NTP / Time Zone and Save; `/printer` serves this
-> settings form, so the route-based image name is `printer.png`). Index and proof in
-> `desktop/README.md`).
+> Screenshot: `desktop/printer.png` (1440 × 940, harness render — four-tab bar with
+> the System tab selected; the Storage tab is `/printer#storage` and is captured by
+> the same harness with that hash). Built from the shipped markup by
+> `tests/web/build_desktop_shots.py printer`.
+> Index and proof in `desktop/README.md`.
 
 ## 1. Objective
 
-Device-level settings central to the hub identity and scheduling, editable from
-one form: network name (`system_name`), mDNS/Bonjour advertisement
-(`mdns_enabled`), UI/email language (`system_language`), local timezone
-(`timezone`) and NTP server (`ntp_server`). All values must survive a reboot.
+Device-level settings central to the hub identity, scheduling and data path,
+edited from one page with four tabs: network name (`system_name`), mDNS/Bonjour
+advertisement (`mdns_enabled`), UI/email language (`system_language`), local
+timezone (`timezone`), NTP server (`ntp_server`) and the storage settings
+(active/format/email/buffer write, auto cleanup). All values must survive a
+reboot.
 
 ## 2. Access & routing
 
-- Rendered as part of the **Printer** page: route `GET /printer`
-  (`web_routes_core.cpp:229` → `printer_page_renderer.h`).
-- The form HTML lives in `page_printer_asset.cpp` (`#printer-form`). It POSTs to
-  `/api/config` with a hidden `section=system`.
+- Page: `GET /printer` (`web_routes_core.cpp` → `printer_page_renderer.h`).
+- Tabs: **System** (`sec-system`), **Language** (`sec-language`), **NTP**
+  (`sec-ntp`), **Storage** (`sec-storage`). The bar is real markup
+  (`#sett-tabs`, `data-i18n='settTab*'`); the engine in
+  `printer_page_renderer.cpp` only toggles `hidden` + `aria-selected` and mirrors
+  the choice in the URL hash (`/printer#storage`). With `ENABLE_PAGE_SDCARD=0`
+  the storage panel is not printed and the engine hides its button.
+- The system form HTML lives in `page_printer_asset.cpp` (`#printer-form`). It
+  POSTs to `/api/config` with a hidden `section=system`. The Storage panel is
+  streamed from `fragments_storage_asset.cpp` **after** `</form>`, so its fields
+  never ride the system POST and Enter in a storage field cannot save system
+  settings.
+- `/sdcard` (old URL) answers **302 → `/printer#storage`** on both transports
+  (`web_routes_storage.cpp`, `ethernet_bootstrap_routes.h`); the Home tile
+  "Configure Storage" links straight to `/printer#storage`.
 - Read-back: `GET /api/config?section=system` (also present in the page's
   `loadCurrentConfig()` JS).
 - Handler: `chatgpt/src/webpages/handlers_unified/config_handler.cpp`
@@ -29,7 +45,8 @@ one form: network name (`system_name`), mDNS/Bonjour advertisement
 
 ## 3. Layout
 
-Single form (`page_printer_asset.cpp:10`):
+Tab bar (`page_printer_asset.cpp`), then one panel per tab. System panel fields
+inside `#printer-form`:
 
 | Field | Control |
 |---|---|
@@ -39,7 +56,12 @@ Single form (`page_printer_asset.cpp:10`):
 | `timezone` | select `id=timezone_select` |
 | `ntp_server` | select `id=ntp_server` |
 
-Followed by the printer-emulation section (out of scope here).
+Followed by the system Save row (`#sett-save-row`), hidden while the Storage tab
+is active (the storage panel carries its own Save). The Storage panel is the
+former `/sdcard` body: status card (`#sd_info`, Mount/Unmount/Refresh,
+`#sd_msg`), save-data table (`sd_active`, `sd_format`, `sd_email`,
+`sd_write_pause_ms`), auto-cleanup table (`sd_cleanup_threshold`,
+`sd_keep_days`) and `#sd_save` — documented in `microsd_card.md`.
 
 ## 4. Inputs
 
@@ -142,9 +164,11 @@ and the `config["system"]` subtree.
 
 **Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** 1 key(s) — `settSysNameTitle`. HTML fallback text is English; PT is served from the packs.
 
-UI (`data-i18n`): `printerTipSysName`, `printerTipLang`, `printerTipTimezone`,
-`printerTipNtp`, plus the shared `btnHome`/`loading`/save strings of the printer
-page. Runtime strings: `cfgSaved` family from `config_handler.cpp`.
+UI (`data-i18n`): `settTabSystem`, `settTabLanguage`, `settTabNtp`,
+`settTabStorage`, `settSysNameTitle`, `settMdnsLbl`, `printerTipSysName`,
+`printerTipLang`, `printerTipTimezone`, `printerTipNtp`, plus the shared
+`btnHome`/`loading`/save strings of the page. Runtime strings: `cfgSaved` family
+from `config_handler.cpp`.
 
 ## 11. Review findings & improvement ideas
 
@@ -155,15 +179,20 @@ page. Runtime strings: `cfgSaved` family from `config_handler.cpp`.
 | 3 | **Timezone/NTP never persisted (`.29`).** Setters only dirty the NtpManager; `ntpManager.save()` was never called outside `begin()`. **Fixed:** `handleConfigPost` calls `ntpManager.save()` when NTP touched; round-trip proven by `test_ntp_persist_real`. | High | **fixed** |
 | 4 | **Save buffers < 2× worst case.** `sysDoc`/`systemPageDoc` were 4096 (now 8192); `recipDoc` 4096→8192, `schedDoc` 2048→4096, `saveSection("recipients"/"schedule")` write cap 4096→8192. | Medium | **fixed** |
 | 5 | Checkbox loads mDNS read-only from the GET payload; a reboot with mDNS off and no POST leaves `mdns_enabled` unset → GET shows `true`. Expected as long as the toggle default is on. | Low | open |
+| 6 | **The tab engine never ran.** `PRINTER_TABS_SCRIPT` was printed before the body and its IIFE looked for `#printer-form` at parse time (`null`), so `/printer` showed the three sections stacked; the labels were also hardcoded PT (`['Nome','Idioma','NTP']`) and the split relied on sniffing `border:2px solid #3b82f6` + an `h2`. **Fixed (T54):** explicit ids (`sec-system`/`sec-language`/`sec-ntp`/`sec-storage`), a markup tab bar with `data-i18n`, and an engine that waits for `DOMContentLoaded`, hides panels with `hidden`, hides the system Save on Storage and honours `#storage`. Tests: `tests/web/test_printer_tabs.js` (8 cases). | High | **fixed** |
+| 7 | **Storage was a second page with its own shell** (`/sdcard`: nav, H1, same body), duplicating navigation and docs. **Fixed (T54):** one body (`fragments_storage_asset.cpp`) rendered as the Storage tab; `/sdcard` redirects. | Medium | **fixed** |
+| 8 | **Storage descriptions were paragraphs** (7 lines, two of them repeating PSRAM volatility). **Fixed (T54):** one short line each (`sdInfoBuf`/`Active`/`Format`/`Email`/`Modes`/`Folder`), PSRAM folded into `sdInfoModes`; the native test pins "no `<br>`, under 120 visible chars". | Low | **fixed** |
 
 ## 12. Source map
 
 | Concern | File |
 |---|---|
 | Page form + JS | `chatgpt/src/webpages/assets/page_printer_asset.cpp` |
-| Page renderer | `chatgpt/src/webpages/renderers/printer_page_renderer.{h,cpp}` |
+| Storage panel | `chatgpt/src/webpages/assets/fragments_storage_asset.{h,cpp}` |
+| Page renderer + tab engine | `chatgpt/src/webpages/renderers/printer_page_renderer.{h,cpp}` |
 | Config handlers | `chatgpt/src/webpages/handlers_unified/config_handler.cpp` |
 | Routes | `web_routes_core.cpp` (`/printer`), shared `/api/config` registration |
 | Config storage | `chatgpt/src/ConfigManager.{h,cpp}` (`saveSection("system")`, system import in `loadFromLittleFS`) |
 | NTP persistence | `chatgpt/src/NtpManager.{h,cpp}` (`/config/ntp.json`) |
-| Native tests | `tests/native/test_system_persist_real.cpp`, `tests/native/test_ntp_persist_real.cpp` |
+| Native tests | `tests/native/test_system_persist_real.cpp`, `tests/native/test_ntp_persist_real.cpp`, `tests/native/test_storage_settings.cpp` |
+| Web tests | `tests/web/test_printer_tabs.js`, `tests/web/test_sdcard_feedback.js` |

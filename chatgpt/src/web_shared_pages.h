@@ -9,7 +9,6 @@ size_t streamSharedHomePage(Print& out);
 size_t streamSharedWifiPage(Print& out);
 size_t streamSharedEthernetPage(Print& out);
 size_t streamSharedUsbServerPage(Print& out);
-size_t streamSharedSdcardPage(Print& out);
 size_t streamSharedStatusPage(Print& out);
 size_t streamSharedGrblControllerPage(Print& out);
 size_t streamSharedPrinterPage(Print& out);
