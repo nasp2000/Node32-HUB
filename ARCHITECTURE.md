@@ -179,6 +179,16 @@ yet — review checklist):
    `/<sys>/<sys>_<MODULE>_<date>.chart` (RS232/MODBUS/PROXIMITY/SENSORS). The
    only non-CSV artefacts are the binaries themselves.
 
+6b. **Big static buffers live in PSRAM, never in `.bss`** — a buffer whose size
+   is a policy (rings, journals, queues, text caches, trace buffers) is a pointer
+   allocated with `psramCalloc()` (`psram_alloc.h`: PSRAM first, internal
+   fallback) on first use / `begin()`, and every access is null-safe. `.bss` is
+   reserved before the heap exists, so every KB there is a KB of internal heap
+   the firmware never gets back; PSRAM has 8 MB. Exceptions: DMA/ISR buffers and
+   anything touched with the cache disabled stay in internal RAM. Measured:
+   UID368 moved ~24.8 KB out of `.dram0.bss` (78 512 → 53 088 B) with no compile
+   flags; our own code now uses ~4.3 KB of `.bss` in total, the rest is libraries.
+
 6. **Email reads both** — day-email senders resolve SD files and LittleFS
    mirrors transparently; the mapping from a day folder to the LittleFS root
    (`/data/<sys>`, `/data/logs`, `/data/sensor_history`) lives in ONE resolver

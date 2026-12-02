@@ -81,6 +81,9 @@ test('the fragment is a tab body with the controls the script needs', function (
    'disp_theme', 'disp_clock', 'disp_theme_row', 'disp_clock_row', 'disp_scroll_row']
     .forEach(function (id) { ok(BODY.indexOf("id='" + id + "'") >= 0, id + ' missing'); });
   ok(BODY.indexOf("data-i18n='settTabDisplay'") < 0, 'tab button belongs to the page, not the panel');
+  // The rows are flex boxes: [hidden] alone loses to `display:flex`, so the
+  // fragment must force it (this is why Theme/Clock showed on a 0.96" OLED).
+  ok(BODY.indexOf('#sec-display [hidden]{display:none!important}') >= 0, 'hidden rows really hidden');
 });
 
 test('the OLED payload fills the controls and draws the preview', async function () {
@@ -113,6 +116,8 @@ test('the OLED payload fills the controls and draws the preview', async function
   is(d.getElementById('disp_night_brightness').value, '30');
   is(d.getElementById('disp_theme_row').hidden, true, 'theme hidden on OLED');
   is(d.getElementById('disp_clock_row').hidden, true, 'clock hidden on OLED');
+  is(w.getComputedStyle(d.getElementById('disp_theme_row')).display, 'none',
+     'a hidden flex row really disappears (CSS guard)');
 });
 
 test('a 7" RGB panel offers brightness/content only (no rotation, no lines)', async function () {
@@ -127,6 +132,8 @@ test('a 7" RGB panel offers brightness/content only (no rotation, no lines)', as
   is(d.getElementById('disp_content_row').hidden, false);
   is(d.getElementById('disp_night_row').hidden, true, 'night hidden on the RGB panel');
   is(d.getElementById('disp_scroll_row').hidden, true, 'no marquee on the RGB panel');
+  is(w.getComputedStyle(d.getElementById('disp_scroll_row')).display, 'none',
+     'hidden flex row computes to none on the RGB panel');
 
   is(d.getElementById('disp_theme_row').hidden, false, 'theme offered on Touch7');
   is(d.getElementById('disp_clock_row').hidden, false, 'clock offered on Touch7');

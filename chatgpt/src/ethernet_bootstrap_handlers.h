@@ -1094,6 +1094,11 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
 
     size_t fwSize = (totalSize > 0) ? totalSize - 260 : 0;
     bool begun = (fwSize > 0) ? Update.begin(fwSize) : Update.begin();
+    if (begun) {
+        otaUploadActive = true;
+        otaLastChunkMs = millis();
+        sendVirtualMessage(buildMessage("📥 OTA(Eth): Update.begin OK (%u bytes)", (unsigned)fwSize), INFO, false, true);
+    }
     if (!begun) {
         String json = (String(F("{\"success\":false,\"message\":\"")) + L(activeLang->apiErrOtaBegin)) + String(Update.getError()) + String(F("\"}"));
         ethernetBootstrapSendResponse(client, "500 Internal Server Error", "application/json", json);
@@ -1153,6 +1158,7 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
             toWrite = ((size_t)readNow < fwRemaining) ? (size_t)readNow : fwRemaining;
         }
         size_t justWritten = Update.write(buffer, toWrite);
+        otaLastChunkMs = millis();
         written += justWritten;
         remaining -= readNow;
         esp_task_wdt_reset();
@@ -1184,7 +1190,9 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
         }
     }
 
+    otaUploadActive = false;
     if (!Update.end(true)) {
+        sendVirtualMessage(buildMessage("❌ OTA(Eth): Update.end falhou (err %d)", (int)Update.getError()), ERROR, false, true);
         String json = String(F("{\"success\":false,\"message\":\"Update.end falhou | Update.error=")) + String(Update.getError()) + String(F("\"}"));
         ethernetBootstrapSendResponse(client, "400 Bad Request", "application/json", json);
         return;

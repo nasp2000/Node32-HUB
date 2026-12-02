@@ -58,7 +58,9 @@ void handleDisplayConfigGet(HttpRequest& req, HttpResponse& res) {
 }
 
 void handleDisplayConfigPost(HttpRequest& req, HttpResponse& res) {
-    StaticJsonDocument<256> doc;
+    // 21 members + the nested night object (~370 bytes of slots): 256 returned
+    // NoMemory for the T61 body, which the page showed as "Invalid JSON".
+    StaticJsonDocument<768> doc;
     if (deserializeJson(doc, req.body) != DeserializationError::Ok) {
         res.send(400, F("application/json"), String(F("{\"ok\":false,\"msg\":\"")) + L(activeLang->apiJsonInvalid) + F("\"}"));
         return;

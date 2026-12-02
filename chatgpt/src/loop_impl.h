@@ -7,6 +7,7 @@
 static void bootLogDrainQueue();
 
 #include "loop_blocks.h"
+#include "ota_progress.h" // OTA upload stall report
 #include "email_flash_rpc.h" // emailFlashServe(): runs PSRAM-task flash ops here
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
 #include "webpages/handlers_unified/ws_camera.h"  // P9: /ws/cam status push (no-op off flag)
@@ -17,6 +18,7 @@ static void bootLogDrainQueue();
 
 // loop() function - executed repeatedly
 void loop() {
+    otaProgressTick(); // OTA upload stall visibility (no-op unless updating)
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_CNC)
     // S3-CNC WDT trial (2026-10-11): unconditional first-instruction marker.
     // Distinguishes setup-tail wedge (never prints) from loop-entry wedge.

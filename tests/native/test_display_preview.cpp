@@ -233,6 +233,21 @@ TEST_CASE("OLED brightness never undoes itself through dim()") {
     CHECK(src.find("oled.dim(brightness") == std::string::npos);
 }
 
+TEST_CASE("the save document is sized for the whole payload") {
+    // T61 grew the POST body to ~21 members (night/theme/clock); the old 256
+    // returned NoMemory, the handler answered "Invalid JSON" and nothing saved
+    // (which is also why the brightness slider looked dead on the device).
+    FILE* f = fopen(std::string(std::string(SRC_DIR_PATH) + "/webpages/handlers_unified/display_handler.cpp").c_str(), "rb");
+    REQUIRE(f != nullptr);
+    std::string src;
+    char buf[4096];
+    size_t got;
+    while ((got = fread(buf, 1, sizeof(buf), f)) > 0) src.append(buf, got);
+    fclose(f);
+    CHECK(src.find("StaticJsonDocument<768>") != std::string::npos);
+    CHECK(src.find("StaticJsonDocument<256>") == std::string::npos);
+}
+
 TEST_CASE("capabilities follow the compiled screen") {
     CHECK(screenCanRotate() == (SCREEN_TYPE != 3));
     CHECK(screenHasLineToggles() == (SCREEN_TYPE == 1 || SCREEN_TYPE == 3));

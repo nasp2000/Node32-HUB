@@ -7,6 +7,9 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
             #sec-display .disp-grid{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
             @media(min-width:768px){#sec-display .disp-grid{grid-template-columns:1fr 1fr}}
             #sec-display .disp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;text-align:left}
+            /* A row is a flex box, so the [hidden] UA rule alone would lose:
+               options the pack cannot offer must really disappear. */
+            #sec-display [hidden]{display:none!important}
             #sec-display .disp-row label{font-size:14px;color:#dbeafe;margin:0}
             #sec-display .disp-row select{width:auto;min-width:120px}
             #sec-display .disp-row input[type=range]{width:60%;min-width:120px}

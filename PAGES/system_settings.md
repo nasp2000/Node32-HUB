@@ -89,7 +89,9 @@ Streamed from `fragments_display_asset.cpp` inside `#sec-display`. Two columns
 
 The capability flags come from the firmware (`screen_can_*()` in
 `screen/screen_capabilities.h`), so the page never offers a dead switch; the
-script hides a row whose cap is false. **A disabled line is blanked, not
+script hides a row whose cap is false. Rows are flex boxes, so the fragment
+adds `#sec-display [hidden]{display:none!important}` — the UA `[hidden]` rule
+alone loses to `display:flex` (T62: Theme/Clock showed on a 0.96" OLED). **A disabled line is blanked, not
 removed** — the template keeps its row positions, so the layout stays balanced
 (the same rule the 0.96" view already follows).
 
@@ -287,6 +289,8 @@ from `config_handler.cpp`.
 | 12 | **Language and NTP were two tabs for one form.** The language select and the timezone/NTP selects all post with `section=system` and share the same Save. **Fixed (T59):** the NTP block moved inside `#sec-language` under a divider; the `sec-ntp` panel and its `settTabNtp` button/key are gone (4 tabs). The Home "Configure Storage" tile was removed as well — storage is reached through System Settings; `/sdcard` still redirects. Tests: `test_printer_tabs.js` (9 cases, NTP inside the Language panel). | Low | **fixed** |
 | 13 | **Brightness slider had no effect.** `setBrightness()` wrote `SSD1306_SETCONTRAST` and then called `oled.dim(brightness < 32)`, which rewrites the same register (0 or the library's 143) — every value >= 32 collapsed to 143 and low values went black. **Fixed (T60):** the contrast write is the only one; percent maps through `screenBrightnessToContrast()` (10 % = 25 … 100 % = 255). Tests: `test_display_preview` (mapping + the `dim()` call never returns). | High | **fixed** |
 | 14 | **The panel had only a brightness slider.** **Added (T61):** card rotation cadence 5/10/20 s (the 6 s constant became `displayCardMs_`), scroll on/off (`setScrollEnabled`), night window (on + hours + level, applied once a minute from the NTP clock), Touch7 theme/clock exposed through the existing `touch7ConfigManager`, and the preview now refreshes every 5 s while the tab is visible only. Tests: `test_display_preview` (JSON fields + night window incl. midnight wrap), `test_display_tab` (controls, caps, save payload, 5 s poll only when visible). | Low | **fixed** |
+| 15 | **Save answered "Invalid JSON" and nothing was stored** (the brightness looked dead for the same reason). The T61 body has ~21 members; `StaticJsonDocument<256>` returned NoMemory and the handler reported it as bad JSON. **Fixed (T62):** 768 bytes; a native guard pins the capacity. | High | **fixed** |
+| 16 | **Capability rows stayed visible on the wrong panel.** `hidden=true` was set by the script, but the rows are `.disp-row{display:flex}` and a class rule beats the UA `[hidden]` rule — Theme/Clock appeared on the 0.96" OLED and the night block on the 7" panel. **Fixed (T62):** `#sec-display [hidden]{display:none!important}`; the web test asserts the computed `display` is `none`, not just the attribute. | Medium | **fixed** |
 
 ## 12. Source map
 

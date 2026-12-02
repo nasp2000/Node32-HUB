@@ -1,6 +1,7 @@
 // Handlers for OTA enable and firmware upload APIs.
 
 #include "ota_admin_handler.h"
+#include "../../ota_progress.h" // upload stall visibility (loop tick)
 
 #include <Arduino.h>
 #include "../../languages/lang_active.h"
@@ -67,6 +68,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     directLogPrintln(F("❌ OTA: invalid file (not .bin)"));
                 } else {
                     directLogPrintln(String(F("Starting OTA update via web: ")) + filename);
+                    sendVirtualMessage(String(F("📥 OTA: a receber ")) + filename, INFO, false, true);
                     if (request->hasParam("filesize", true)) {
                         String sizeValue;
                         const AsyncWebParameter* parameter = request->getParam("filesize", true);
@@ -110,7 +112,11 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                             fwSize = totalSize - 260;
                             otaVerifyInit(totalSize);
                             bool begun = Update.begin(fwSize);
-                            if (!begun) {
+                            if (begun) {
+                                otaUploadActive = true;
+                                otaLastChunkMs = millis();
+                                sendVirtualMessage(buildMessage("📥 OTA: Update.begin OK (%u bytes)", (unsigned)fwSize), INFO, false, true);
+                            } else {
                                 hasError = true;
                                 errorMsg = L(activeLang->apiOtaErrOta);
                                 directLogPrintln(String(F("❌ OTA: Update.begin failed: err ")) + String(Update.getError()));
@@ -121,7 +127,11 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                         } else {
                             // Legacy unsigned firmware (no filesize): write everything
                             bool begun = Update.begin();
-                            if (!begun) {
+                            if (begun) {
+                                otaUploadActive = true;
+                                otaLastChunkMs = millis();
+                                sendVirtualMessage(F("📥 OTA: Update.begin OK (sem filesize)"), INFO, false, true);
+                            } else {
                                 hasError = true;
                                 errorMsg = L(activeLang->apiOtaErrOta);
                                 directLogPrintln(String(F("❌ OTA: Update.begin failed: err ")) + String(Update.getError()));
@@ -147,6 +157,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                 if (toWrite > 0) {
                     size_t writeCount = Update.write(data, toWrite);
                     written += writeCount;
+                    otaLastChunkMs = millis();
                     if (writeCount != toWrite) {
                         hasError = true;
                         errorMsg = L(activeLang->apiOtaWriteFail);
@@ -173,12 +184,16 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                 if (!hasError && updating) {
                     if (Update.end(true)) {
                         directLogPrintln(String(F("OTA: escrito ")) + String((unsigned int)written) + String(F(" bytes.")));
+                        otaUploadActive = false;
+                        sendVirtualMessage(buildMessage("✅ OTA: imagem escrita (%u bytes), a reiniciar", (unsigned int)written), INFO, false, true);
                         ok = true;
                         // The image is written: guarantee the restart even if the
                         // response or the flush path below blocks.
                         safeRebootArmGuard(5000);
                     } else {
                         hasError = true;
+                        otaUploadActive = false;
+                        sendVirtualMessage(buildMessage("❌ OTA: Update.end falhou (err %d)", (int)Update.getError()), ERROR, false, true);
                         errorMsg = "Update.end falhou";
                         directLogPrintln(String(F("❌ OTA: Update.end failed: err ")) + String(Update.getError()));
                     }
