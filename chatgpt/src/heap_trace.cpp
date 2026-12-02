@@ -8,16 +8,21 @@
 
 #include <cstring>
 #include <esp_heap_caps.h>
+#include "psram_alloc.h" // PSRAM-first trace ring
 
-static HeapTracePoint s_trace[HEAP_TRACE_MAX];
+// PSRAM ring (psram_alloc.h): a trace buffer must not shrink the internal heap.
+static HeapTracePoint* s_trace = nullptr;
 static int s_count = 0;
 
 void heapTraceReset() {
     s_count = 0;
-    memset(s_trace, 0, sizeof(s_trace));
+    if (!s_trace) s_trace = (HeapTracePoint*)psramCalloc(sizeof(HeapTracePoint) * HEAP_TRACE_MAX);
+    if (s_trace) memset(s_trace, 0, sizeof(HeapTracePoint) * HEAP_TRACE_MAX);
 }
 
 void heapTraceMark(const char* label) {
+    if (!s_trace) s_trace = (HeapTracePoint*)psramCalloc(sizeof(HeapTracePoint) * HEAP_TRACE_MAX);
+    if (!s_trace) return;
     if (s_count >= HEAP_TRACE_MAX) return;
     HeapTracePoint& p = s_trace[s_count++];
     p.label      = label ? label : "";
@@ -32,19 +37,19 @@ int heapTraceCount() {
 }
 
 const HeapTracePoint* heapTraceAt(int i) {
-    if (i < 0 || i >= s_count) return nullptr;
+    if (!s_trace || i < 0 || i >= s_count) return nullptr;
     return &s_trace[i];
 }
 
 int32_t heapTraceDeltaAt(int i) {
-    if (i <= 0 || i >= s_count) return 0;
+    if (!s_trace || i <= 0 || i >= s_count) return 0;
     const uint32_t prev = s_trace[i - 1].heapFree;
     const uint32_t cur  = s_trace[i].heapFree;
     return (cur <= prev) ? (int32_t)(prev - cur) : 0;
 }
 
 const HeapTracePoint* heapTraceFind(const char* label) {
-    if (!label) return nullptr;
+    if (!label || !s_trace) return nullptr;
     for (int i = 0; i < s_count; i++) {
         if (s_trace[i].label && strcmp(s_trace[i].label, label) == 0) return &s_trace[i];
     }
@@ -52,7 +57,7 @@ const HeapTracePoint* heapTraceFind(const char* label) {
 }
 
 int32_t heapTraceDeltaFor(const char* label) {
-    if (!label) return 0;
+    if (!label || !s_trace) return 0;
     for (int i = 0; i < s_count; i++) {
         if (s_trace[i].label && strcmp(s_trace[i].label, label) == 0) return heapTraceDeltaAt(i);
     }

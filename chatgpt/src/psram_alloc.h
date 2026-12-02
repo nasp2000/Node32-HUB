@@ -1,25 +1,23 @@
+// psram_alloc.h — one placement rule for big, long-lived static buffers.
+//
+// The internal DRAM is the scarce pool (TLS needs ~40 KB); the boards have 8 MB
+// of PSRAM. Arrays whose size is a policy (rings, journals, text caches) are
+// allocated here instead of living in .bss, so the RAM is only taken when the
+// module actually runs and never shrinks the heap before it exists.
+// Callers keep a pointer, allocate lazily (first use / begin) and treat null as
+// "not available yet". Internal fallback keeps boards without PSRAM working.
+//
+// Not for DMA/ISR buffers that must stay in internal RAM.
 #pragma once
-// psram_alloc.h — aligned PSRAM allocation for buffers a DMA or cache
-// operation touches (P4 of docs/esp32-p4-repos-analise.md).
-//
-// heap_caps_malloc()/ps_malloc() return 4/8-byte aligned blocks, which is fine
-// for scalar code but not for cache-line syncs or DMA descriptors: those want
-// the address (and, when a range is synced, the size) on the L2 line. Round the
-// size with psramAlignUp() and allocate here.
-//
-// Falls back to internal RAM like ps_malloc() so existing null checks keep
-// working; free with free()/heap_caps_free() as before.
+
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 
-#include "psram_rules.h"
-
-static inline void* psramAllocAligned(size_t bytes, size_t align = PSRAM_L2_LINE) {
-#if defined(BOARD_HAS_PSRAM) || defined(CONFIG_SPIRAM_SUPPORT)
-    if (psramFound()) {
-        void* p = heap_caps_aligned_alloc(align, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        if (p) return p;
-    }
+static inline void* psramCalloc(size_t bytes) {
+    if (bytes == 0) return nullptr;
+#if defined(CONFIG_SPIRAM) || defined(BOARD_HAS_PSRAM)
+    void* p = heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) return p;
 #endif
-    return heap_caps_aligned_alloc(align, bytes, MALLOC_CAP_8BIT);
+    return heap_caps_calloc(1, bytes, MALLOC_CAP_8BIT);
 }

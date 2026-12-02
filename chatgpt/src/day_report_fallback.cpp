@@ -5,6 +5,7 @@
 #include "day_report_fallback.h"
 
 #include <Arduino.h>
+#include "psram_alloc.h" // PSRAM-first journal
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <time.h>
@@ -21,7 +22,10 @@ const char* kJournalPath = "/config/dayrep.json";
 // document memory, so the parse/serialize buffers below use this size.
 const size_t kJournalMaxBytes = 6144;
 
-dayrep::Entry s_entries[dayrep::kMaxEntries];
+// Journal slots in PSRAM (psram_alloc.h): 1.8 KB of long-lived text, not .bss.
+// Allocated in entriesInit() (boot); every user returns early while null.
+static dayrep::Entry* s_entries = nullptr;
+static const int kEntryCount = dayrep::kMaxEntries;
 bool s_loaded = false;
 // Active attempt context: set by Begin, consumed by End (email task completion).
 int s_activeSlot = -1;
@@ -39,12 +43,15 @@ int dayKeyOf(time_t t) {
 }
 
 void entriesInit() {
-    for (int i = 0; i < dayrep::kMaxEntries; ++i) dayrep::entryInit(s_entries[i]);
+    if (!s_entries) s_entries = (dayrep::Entry*)psramCalloc(sizeof(dayrep::Entry) * kEntryCount);
+    if (!s_entries) return;
+    for (int i = 0; i < kEntryCount; ++i) dayrep::entryInit(s_entries[i]);
 }
 
 void journalPrune(int todayKey, long nowEpoch);  // defined below journalLoad
 
 bool journalSaveNow() {
+    if (!s_entries) return false;
     // Atomic write through the stack-safe flash API (emailFlash*): each op
     // locks inside and is served by the loop when the caller's stack is in
     // PSRAM (dayReportEndAttempt runs on emailQueueProc — a direct LittleFS
@@ -53,7 +60,7 @@ bool journalSaveNow() {
     // performs it on a safe stack.
     SpiRamJsonDocument doc(kJournalMaxBytes);
     JsonArray arr = doc.to<JsonArray>();
-    for (int i = 0; i < dayrep::kMaxEntries; ++i) {
+    for (int i = 0; i < kEntryCount; ++i) {
         if (s_entries[i].slot < 0) continue;
         JsonObject o = arr.createNestedObject();
         o["slot"] = s_entries[i].slot;
@@ -83,6 +90,7 @@ bool journalSaveNow() {
 }
 
 void journalLoad() {
+    if (!s_entries) return;
     entriesInit();
     s_loaded = true;
     // Reads through the stack-safe flash API (see journalSaveNow).
@@ -134,10 +142,12 @@ void journalLoad() {
 }
 
 inline void ensureLoaded() {
+    if (!s_entries) return;
     if (!s_loaded) journalLoad();
 }
 
 void journalSaveThrottled() {
+    if (!s_entries) return;
     unsigned long now = millis();
     if (now - s_saveThrottleMs < 2000UL) return;
     s_saveThrottleMs = now;
@@ -148,7 +158,8 @@ void journalSaveThrottled() {
 // window. The journal is a fixed-size ring (kMaxEntries, ~2KB max on flash)
 // and must rotate, never grow: stale entries can never fire again.
 void journalPrune(int todayKey, long nowEpoch) {
-    for (int i = 0; i < dayrep::kMaxEntries; ++i) {
+    if (!s_entries) return;
+    for (int i = 0; i < kEntryCount; ++i) {
         if (s_entries[i].slot < 0) continue;
         if (s_entries[i].status == (int)dayrep::ST_SENT && s_entries[i].dayKey != todayKey) {
             dayrep::entryInit(s_entries[i]);
@@ -166,6 +177,7 @@ bool dayReportIsAutoDispatch() { return s_autoDispatch; }
 
 // Record the intent BEFORE dispatch. Safe to call for non-day commands (no-op).
 void dayReportBeginAttempt(int slot, const String& cmdLine, int dayKey, long schedEpoch) {
+    if (!s_entries) return;
     char lineBuf[64];
     cmdLine.toCharArray(lineBuf, sizeof(lineBuf));
     char verb[12];
@@ -199,7 +211,7 @@ void dayReportBeginAttempt(int slot, const String& cmdLine, int dayKey, long sch
     journalPrune(todayKey, nowEpoch);
     int idx = dayrep::findEntry(s_entries, dayrep::kMaxEntries, slot, dayKey);
     if (idx < 0) {
-        for (int i = 0; i < dayrep::kMaxEntries; ++i) {
+        for (int i = 0; i < kEntryCount; ++i) {
             if (s_entries[i].slot < 0) {
                 idx = i;
                 break;
@@ -212,7 +224,7 @@ void dayReportBeginAttempt(int slot, const String& cmdLine, int dayKey, long sch
         // report is always tracked. SENT-today entries are never evicted
         // (idempotency). Original send still proceeds regardless.
         int oldest = -1;
-        for (int i = 0; i < dayrep::kMaxEntries; ++i) {
+        for (int i = 0; i < kEntryCount; ++i) {
             if (s_entries[i].status == (int)dayrep::ST_SENT) continue;
             if (oldest < 0 || s_entries[i].schedEpoch < s_entries[oldest].schedEpoch) oldest = i;
         }
@@ -259,6 +271,7 @@ void dayReportBeginAttempt(int slot, const String& cmdLine, int dayKey, long sch
 
 // Record the outcome. Called once per emailDayTask completion.
 void dayReportEndAttempt(bool success) {
+    if (!s_entries) return;
     if (s_activeSlot < 0 || s_activeDayKey < 0) return;
     ensureLoaded();
     int idx = dayrep::findEntry(s_entries, dayrep::kMaxEntries, s_activeSlot, s_activeDayKey);
@@ -278,11 +291,12 @@ void dayReportEndAttempt(bool success) {
 // a panic between dispatch and SENT still leaves FAILED -> retried, never lost;
 // idempotency key prevents double-send on success path).
 bool dayReportNextRetry(String& outCmdLine, int& outSlot) {
+    if (!s_entries) return false;
     ensureLoaded();
     time_t nowT = time(nullptr);
     if (nowT <= 1000) return false;
     if (emailDayInProgress) return false;
-    for (int i = 0; i < dayrep::kMaxEntries; ++i) {
+    for (int i = 0; i < kEntryCount; ++i) {
         if (!dayrep::needsRetry(s_entries[i], (long)nowT)) continue;
         s_entries[i].attempts++;
         s_entries[i].lastTryEpoch = (long)nowT;

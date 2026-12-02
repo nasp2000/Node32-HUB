@@ -26,6 +26,7 @@
 #include <freertos/task.h>
 #include <freertos/semphr.h>
 #include <esp_heap_caps.h>
+#include "psram_alloc.h" // PSRAM-first status store
 #include <time.h>
 #include "rtc_state_util.h"
 
@@ -264,7 +265,8 @@ static FtpStatus s_status;
 // Durable "last sends" (FTP page must still explain the last cycle after a
 // reboot). Written ONLY on an upload event — never on the hot path; the file
 // is ~1 KB and lives beside the only_new journal (which keeps its own format).
-static FtpStatusStore s_statusStore;
+// PSRAM (psram_alloc.h): status/journal store, not .bss.
+static FtpStatusStore* s_statusStore = nullptr;
 static bool s_statusStoreLoaded = false;
 static SemaphoreHandle_t s_mutex = nullptr;
 static TaskHandle_t s_monitorTask = nullptr;
@@ -446,7 +448,9 @@ void ftpGetStatus(FtpStatus& out) {
 void ftpGetStatusStore(FtpStatusStore& out) {
     ftpStatusStoreLoad();   // idempotent; LittleFS read outside the lock
     ftpLock();
-    out = s_statusStore;
+    if (!s_statusStore) s_statusStore = (FtpStatusStore*)psramCalloc(sizeof(FtpStatusStore));
+    if (!s_statusStore) return;
+    out = *s_statusStore;
     ftpUnlock();
 }
 
@@ -946,9 +950,11 @@ static void ftpMarkSent(const String& base, size_t size) {
 
 static void ftpStatusStoreLoad() {
     if (s_statusStoreLoaded) return;
+    if (!s_statusStore) s_statusStore = (FtpStatusStore*)psramCalloc(sizeof(FtpStatusStore));
+    if (!s_statusStore) return;
     diagTraceMark("ftp:status_load");
     s_statusStoreLoaded = true;
-    ftpStatusStoreInit(s_statusStore);
+    ftpStatusStoreInit(*s_statusStore);
     if (!littlefsBegin()) return;
     File f = LittleFS.open(FTP_STATUS_PATH, "r");
     if (!f) return;
@@ -956,26 +962,27 @@ static void ftpStatusStoreLoad() {
     if ((size_t)f.size() < 8192) js.reserve((size_t)f.size() + 1);
     while (f.available()) js += (char)f.read();
     f.close();
-    if (!ftpStatusStoreFromJson(js, s_statusStore)) {
+    if (!ftpStatusStoreFromJson(js, *s_statusStore)) {
         // Unreadable/foreign file: start clean (next upload rewrites it).
-        ftpStatusStoreInit(s_statusStore);
+        ftpStatusStoreInit(*s_statusStore);
         return;
     }
     // Seed the RAM status so the page/whoever asks shows the persisted totals
     // from before the reboot (they are the source of truth for uploads).
-    s_status.okCount = s_statusStore.okCount;
-    s_status.failCount = s_statusStore.failCount;
-    if (s_statusStore.count > 0) {
-        strncpy(s_status.lastFile, s_statusStore.recent[0].name, sizeof(s_status.lastFile) - 1);
-        s_status.lastCode = s_statusStore.recent[0].ok ? 226 : 500;
+    s_status.okCount = s_statusStore->okCount;
+    s_status.failCount = s_statusStore->failCount;
+    if (s_statusStore->count > 0) {
+        strncpy(s_status.lastFile, s_statusStore->recent[0].name, sizeof(s_status.lastFile) - 1);
+        s_status.lastCode = s_statusStore->recent[0].ok ? 226 : 500;
     }
-    strncpy(s_status.lastResult, s_statusStore.lastResult, sizeof(s_status.lastResult) - 1);
+    strncpy(s_status.lastResult, s_statusStore->lastResult, sizeof(s_status.lastResult) - 1);
 }
 
 static void ftpStatusStoreSave() {
+    if (!s_statusStore) return;
     diagTraceMark("ftp:status_save");
     if (!littlefsBegin()) return;
-    const String js = ftpStatusStoreToJson(s_statusStore);
+    const String js = ftpStatusStoreToJson(*s_statusStore);
     if (js.length() == 0) return;
     File f = LittleFS.open(FTP_STATUS_PATH ".tmp", "w");
     if (!f) return;
@@ -994,7 +1001,8 @@ static void ftpStatusStoreRecord(const char* file, uint32_t size, bool ok, const
     if (!s_statusStoreLoaded) ftpStatusStoreLoad();
     const time_t now = time(nullptr);
     const uint32_t ts = (now > 1000000000L) ? (uint32_t)now : 0;  // 0 = clock not set
-    ftpStatusStoreAddSend(s_statusStore, file, size, ok, ts, result);
+    if (!s_statusStore) return;
+    ftpStatusStoreAddSend(*s_statusStore, file, size, ok, ts, result);
     ftpStatusStoreSave();
 }
 

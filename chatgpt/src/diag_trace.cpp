@@ -6,6 +6,7 @@
 // exists in the app image.
 
 #include "diag_trace.h"
+#include "psram_alloc.h" // PSRAM-first caches (RAM pass)
 #include "log.h"
 #include "feature_flags.h"
 #include "rtc_boot_report.h"
@@ -24,9 +25,12 @@ constexpr uint32_t kDiagTraceMagic = 0x44545231;   // "DTR1"
 // wipe the ring. .rtc.noinit is left untouched by any reset (garbage only on a
 // power-on, which the magic check rejects).
 RTC_NOINIT_ATTR DiagTraceRing gDiagTrace;
-char s_prevText[900];                               // previous run, for /api/status
+// PSRAM (psram_alloc.h): diagnostic caches, not .bss. Null until first use.
+static char* s_prevText = nullptr;                  // previous run, for /api/status
+static const size_t kPrevTextBytes = 900;
 bool s_prevValid = false;
-char s_bootLine[1200];                              // captured once, logged after the mounts
+static char* s_bootLine = nullptr;                  // captured once, logged after the mounts
+static const size_t kBootLineBytes = 1200;
 bool s_bootCaptured = false;
 
 // Stage/progress snapshot (see diag_trace.h). Own magic so a power-on cannot be
@@ -61,7 +65,7 @@ static const char* resetReasonName(esp_reset_reason_t reason) {
 }  // namespace
 
 const char* diagTracePreviousText() {
-    return s_prevValid ? s_prevText : "";
+    return (s_prevValid && s_prevText) ? s_prevText : "";
 }
 
 const char* diagStagePreviousText() {
@@ -109,7 +113,11 @@ const char* diagHogPreviousText() {
 // One sample: per-task runtime deltas since the previous sample. Runtime stats
 // are cumulative and 32-bit, so the unsigned delta is wrap-safe.
 static void diagHogSample() {
-    static TaskStatus_t snap[kDiagHogMaxTasks];
+    static TaskStatus_t* snap = nullptr;
+    if (!snap) {
+        snap = (TaskStatus_t*)psramCalloc(sizeof(TaskStatus_t) * kDiagHogMaxTasks);
+        if (!snap) return;
+    }
     static TaskHandle_t prevH[kDiagHogMaxTasks];
     static uint32_t     prevR[kDiagHogMaxTasks];
     static uint32_t     prevN = 0;
@@ -225,15 +233,20 @@ static void clearDiagRtc() {
 }
 
 static void appendBootPart(int& used, const char* part) {
-    if (!part || !part[0] || used < 0 || used >= (int)sizeof(s_bootLine)) return;
-    int n = snprintf(s_bootLine + used, sizeof(s_bootLine) - (size_t)used, " | %s", part);
+    if (!s_bootLine) {
+        s_bootLine = (char*)psramCalloc(kBootLineBytes);
+        if (!s_bootLine) return;
+        if (s_bootLine) s_bootLine[0] = '\0';
+    }
+    if (!part || !part[0] || used < 0 || used >= (int)kBootLineBytes) return;
+    int n = snprintf(s_bootLine + used, kBootLineBytes - (size_t)used, " | %s", part);
     if (n > 0) used += n;
 }
 
 void diagBootSnapshot() {
     if (s_bootCaptured) return;
     s_bootCaptured = true;
-    s_bootLine[0] = '\0';
+    if (s_bootLine) s_bootLine[0] = '\0';
 
     DiagTraceRing& r = gDiagTrace;
 
@@ -267,19 +280,21 @@ void diagBootSnapshot() {
 
     if (r.magic != kDiagTraceMagic || r.count == 0) {
         s_prevValid = false;
-        s_prevText[0] = '\0';
+        if (!s_prevText) s_prevText = (char*)psramCalloc(kPrevTextBytes);
+        if (!s_prevText) return;
+        if (s_prevText) s_prevText[0] = '\0';
     } else {
         // Oldest → newest, all in ONE line: logSystemEvent() throttles per
         // event type (60 s), so one line per step would lose everything but the first.
         const uint32_t n = (r.count < DIAG_TRACE_SLOTS) ? r.count : DIAG_TRACE_SLOTS;
-        int used = snprintf(s_prevText, sizeof(s_prevText), "PREV-RUN-TRACE %u steps:", (unsigned)n);
-        for (uint32_t i = 0; i < n && used > 0 && used < (int)sizeof(s_prevText) - 40; i++) {
+        int used = snprintf(s_prevText, kPrevTextBytes, "PREV-RUN-TRACE %u steps:", (unsigned)n);
+        for (uint32_t i = 0; i < n && used > 0 && used < (int)kPrevTextBytes - 40; i++) {
             const uint32_t idx = (r.head + DIAG_TRACE_SLOTS - n + i) % DIAG_TRACE_SLOTS;
-            used += snprintf(s_prevText + used, sizeof(s_prevText) - (size_t)used, " %lums:%s",
+            used += snprintf(s_prevText + used, kPrevTextBytes - (size_t)used, " %lums:%s",
                              (unsigned long)r.e[idx].ms, r.e[idx].tag);
         }
         if (used < 0) used = 0;
-        s_prevText[sizeof(s_prevText) - 1] = '\0';
+        s_prevText[kPrevTextBytes - 1] = '\0';
         s_prevValid = true;
     }
     // A cold power-on has no previous run to report: clear the stale areas and
@@ -287,7 +302,7 @@ void diagBootSnapshot() {
     const esp_reset_reason_t reason = esp_reset_reason();
     if (reason == ESP_RST_POWERON) {
         s_prevValid = false;
-        s_prevText[0] = '\0';
+        if (s_prevText) s_prevText[0] = '\0';
         s_prevStageValid = false;
         s_prevStage[0] = '\0';
         s_prevHogValid = false;
@@ -296,7 +311,11 @@ void diagBootSnapshot() {
         return;
     }
 
-    int used = snprintf(s_bootLine, sizeof(s_bootLine), "RTC_BOOT reason=%s", resetReasonName(reason));
+    if (!s_bootLine) {
+        s_bootLine = (char*)psramCalloc(kBootLineBytes);
+        if (!s_bootLine) return;
+    }
+    int used = snprintf(s_bootLine, kBootLineBytes, "RTC_BOOT reason=%s", resetReasonName(reason));
     if (s_prevStageValid) appendBootPart(used, s_prevStage);
     if (s_prevHogValid) appendBootPart(used, s_prevHog);
     if (s_prevValid) appendBootPart(used, s_prevText);
@@ -327,12 +346,12 @@ void diagBootSnapshot() {
     usbHostRtcBootSummary(part, sizeof(part));
     appendBootPart(used, part);
 #endif
-    s_bootLine[sizeof(s_bootLine) - 1] = '\0';
+    s_bootLine[kBootLineBytes - 1] = '\0';
 }
 
 void diagBootDumpToLog() {
     if (!s_bootCaptured) diagBootSnapshot();
-    if (!s_bootLine[0]) return;
+    if (!s_bootLine || !s_bootLine[0]) return;
     Serial.println(s_bootLine);
     // One consolidated RTC_BOOT line per warm boot. Bypass the per-event 60 s
     // throttle: the boot happens once and this is the forensic record.

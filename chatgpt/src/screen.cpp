@@ -1,5 +1,7 @@
 // ✅ Main header of the screen module
 #include "screen.h"
+#include "psram_alloc.h" // rotating card list lives in PSRAM
+#include <new>
 
 #include "feature_flags.h"
 #include "screen/screen_card_logic.h"
@@ -807,7 +809,14 @@ void ScreenManager::showStatusScreen() {
     // rotates them, so the status path stays pack-agnostic.
     const bool line3UnikonOnly = screenLine3UnikonOnly();
     // Fixed buffers (~1.4 KB): keep the card store off the 8 KB loop stack.
-    static ScreenCardList cards;
+    // Rotating card list in PSRAM (psram_alloc.h): text buffers, not .bss.
+    static ScreenCardList* cardsPtr = nullptr;
+    if (!cardsPtr) {
+        void* mem = psramCalloc(sizeof(ScreenCardList));
+        if (!mem) return;                       // no RAM: skip the card row
+        cardsPtr = new (mem) ScreenCardList();
+    }
+    ScreenCardList& cards = *cardsPtr;
     cards.clear();
 
     // Highest-priority card: no network at all. Without it the pack cannot do
