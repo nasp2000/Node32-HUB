@@ -7,6 +7,14 @@
 #include <string.h>
 
 #include "runtime_rs232_queue.h"
+#include "ipg_laser_csv.h"    // standard day CSV row (UID368)
+#include "sd_layout.h"        // <sys>/<sys>_IPG_<DD-MM-YYYY>.csv
+#include "storage_paths.h"    // LittleFS mirror under /data
+#include "sdcard.h"           // sdcardShouldUseSD()
+#include "sd_lib.h"           // SD_MMC (SD backend shim)
+#include "config_manager_runtime.h" // configManager (sys name)
+#include "littlefs_manager.h"
+#include <LittleFS.h>
 #include "feature_flags.h"
 
 namespace {
@@ -120,10 +128,61 @@ static void pushLogEntry(const char* direction, const char* text) {
     entry.text[sizeof(entry.text) - 1] = '\0';
 }
 
+// ---- Standard day CSV: one timestamped row per reply (UID368) -------------
+static String ipgSysName() {
+    // configManager is declared by config_manager_runtime.h at global scope; an
+    // inner extern would give it internal linkage inside this anon namespace.
+    String s = configManager.getSdcardName();
+    if (s.isEmpty()) s = configManager.getSystemName();
+    if (s.isEmpty()) s = "SD_LOG";
+    return s;
+}
+
+// Appends "timestamp,command,response" to <sys>/<sys>_IPG_<date>.csv on the
+// active tier (SD or LittleFS under /data), header on a new file. Best effort:
+// a console reply must never fail because storage is busy.
+static void ipgAppendCsvRow(const String& response) {
+    time_t now = time(nullptr);
+    struct tm ti;
+    localtime_r(&now, &ti);
+    if (ti.tm_year + 1900 < 2021) return;            // no clock: no fake dates
+    char ts[20];
+    snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
+             ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
+             ti.tm_hour, ti.tm_min, ti.tm_sec);
+    char day[11];
+    snprintf(day, sizeof(day), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+    const String rel = sd_layout::dayDataFile(ipgSysName(), "IPG", String(day), "csv");
+    const String row = ipgCsvRow(String(ts), String(s_lastCommand), response) + "\n";
+
+    if (sdcardShouldUseSD()) {
+        File f = SD_MMC.open(rel.c_str(), FILE_APPEND);
+        if (!f) return;
+        if (f.size() == 0) { f.println(IPG_CSV_HEADER); }
+        f.print(row);
+        f.close();
+        return;
+    }
+    if (!littlefsBegin() || !littlefsMounted()) return;
+    const String path = storageOnLittleFs(rel);
+    const int slash = path.lastIndexOf('/');
+    if (slash > 0) {
+        const String dir = path.substring(0, slash);
+        if (!LittleFS.exists(STORAGE_DATA_ROOT)) LittleFS.mkdir(STORAGE_DATA_ROOT);
+        if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
+    }
+    File f = LittleFS.open(path.c_str(), FILE_APPEND);
+    if (!f) return;
+    if (f.size() == 0) { f.println(IPG_CSV_HEADER); }
+    f.print(row);
+    f.close();
+}
+
 static void flushRxLineBuffer() {
     if (s_rxLineLength == 0) return;
     s_rxLineBuffer[s_rxLineLength] = '\0';
     pushLogEntry("RX", s_rxLineBuffer);
+    ipgAppendCsvRow(String(s_rxLineBuffer));
     s_lastRxMs = millis();
     clearRxLineBuffer();
 }

@@ -169,9 +169,11 @@ yet — review checklist):
    keeps `/<sys>/<sys>_RS232_<DD-MM-YYYY>.csv`. The name travels with the file
    (email, FTP), so its origin is never lost when the folder is.
    `sd_layout::dayDataFile()` builds it; the capture (`sd_file_ops_impl.h`) and
-   every module writer use it, and `rs232_capture_policy.h` keeps the passive
-   capture silent while the module owns the port (`rs232ModuleFileTag()` names
-   the module in the capture). LittleFS keeps the same tree under `/data`
+   every module writer use it — TDK (`timestamp,` PSU columns) and IPG
+   (`timestamp,command,response`, `ipg_laser_csv.h`) write their own rows, Amada
+   keeps the ISQ20 tabular formatting of the pipeline — and
+   `rs232_capture_policy.h` keeps the passive capture silent while a module owns
+   the port (`rs232ModuleFileTag()` names the module otherwise). LittleFS keeps the same tree under `/data`
    (`storage_paths.h`). I2C sensors follow the same rule —
    `/<sys>/<sys>_SENSORS_<YYYY-MM-DD>.csv` (+ `.chart`) — and every chart is
    `/<sys>/<sys>_<MODULE>_<date>.chart` (RS232/MODBUS/PROXIMITY/SENSORS). The

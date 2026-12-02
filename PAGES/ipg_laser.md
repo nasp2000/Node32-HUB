@@ -278,3 +278,9 @@ in `languages/lang_en_ui.h` (and PT twins in `lang_pt_ui.h`):
 | i18n keys | `chatgpt/src/languages/lang_en_ui.h:1958-1967` (+ `:7`), `chatgpt/src/languages/lang_pt_ui.h:1958-1967` (+ `:7`) |
 | Tests | `tests/web/test_ipg_asset.js` (parses the **shipped asset** and asserts the script compiles + key functions + no single-quoted `data-i18n`/malformed heading + Console carries the log), `tests/web/test_ipg.js` on `tests/web/pages/ipg.html` (behaviour on a **copy**, still blind to asset drift → IPG-8), `tests/native/test_config_defaults.cpp:63,124` (flag is 0/1, default 0) |
 | Manifest / self-test / status | `chatgpt/src/webpages/handlers_unified/test_manifest_handler.cpp:278`, `.../selftest_handler.cpp:77,147`, `chatgpt/src/system_status_payload.h:552` |
+
+- **CSV do dia (UID368)**: cada resposta do console é gravada em
+  `/<sys>/<sys>_IPG_<DD-MM-YYYY>.csv` (LittleFS: `/data/...`) com o cabeçalho
+  `timestamp,command,response` e uma linha por resposta; a captura passiva da
+  porta fica silenciosa com o módulo IPG ativo. Campos com vírgula/aspas são
+  citados (`ipg_laser_csv.h`).

@@ -208,6 +208,10 @@ static inline String rs232CaptureSourceName(const String& source) {
 
 static inline bool rs232CaptureDayFileAllowed(const String& source) {
     if (!source.equalsIgnoreCase("RS232")) return true;
+#if ENABLE_RS232==1
+    // A module with its own day writer keeps its file to itself (UID368).
+    if (rs232ModulesActive() == RS232_MOD_IPG) return false;
+#endif
 #if ENABLE_TDK_LAMBDA==1
     return rs232CaptureKeepsDayFile(configManager.getTdkLambdaEnabled(),
                                     configManager.getTdkLambdaCsv());
