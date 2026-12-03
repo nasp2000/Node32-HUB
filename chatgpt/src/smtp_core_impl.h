@@ -1479,7 +1479,10 @@ static void safeRebootNow() {
     esp_restart_noos();  // noreturn
 }
 
-static void safeRebootGuardCb(void*) { otaStateSet("guard_fired"); safeRebootNow(); }
+// The guard must NOT touch NVS/flash: a stuck flush holds that lock and the
+// callback would block before the reset (observed: /api/restart hung past the
+// 12 s guard). Reset first, nothing else.
+static void safeRebootGuardCb(void*) { esp_restart_noos(); }
 
 // Arm the fail-safe restart. Called right after a successful OTA write (before
 // the response/flush that can block) and again by safeReboot() with a longer
@@ -1503,7 +1506,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     diagTraceMark("reboot:begin");
     otaStateSet("reboot_begin");
 
-    safeRebootArmGuard(12UL * 1000UL); // 12 s if a flush below blocks
+    safeRebootArmGuard(3UL * 1000UL); // 3 s: a blocked flush must not delay the reset
 
     // Force pending config flush before any reboot path (manual/API/OTA/scheduler).
     // This protects all settings that use markDirtyAndScheduleSave() from being lost
