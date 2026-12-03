@@ -6,6 +6,7 @@
 #include "flash_fallback_store.h" // needed by SMTP funcs below (also included again at v1.118 block)
 #include "email_flash_rpc.h"
 #include "diag_trace.h" // RTC breadcrumbs for the reboot path (survives a hang)
+#include "ota_state.h"  // NVS phase (survives a POWER CYCLE)
 #include <esp_timer.h>  // fail-safe reboot guard // stack-safe LittleFS (email tasks run with PSRAM stacks)
 #include "email_recipients.h" // one envelope, one address, once
 
@@ -1466,7 +1467,7 @@ void sendRs232XonRaw();
 // never reboots leaves the board running the old image with the new one written
 // — exactly the "desligar e voltar a ligar" case. A one-shot timer guarantees
 // esp_restart() even when a step hangs; the normal path reboots earlier.
-static void safeRebootGuardCb(void*) { esp_restart(); }
+static void safeRebootGuardCb(void*) { otaStateSet("guard_fired"); esp_restart(); }
 
 // Arm the fail-safe restart. Called right after a successful OTA write (before
 // the response/flush that can block) and again by safeReboot() with a longer
@@ -1488,6 +1489,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     extern ConfigManager configManager;
     Serial.printf("🔄 Rebooting... Reason: %s\n", reason);
     diagTraceMark("reboot:begin");
+    otaStateSet("reboot_begin");
 
     safeRebootArmGuard(12UL * 1000UL); // 12 s if a flush below blocks
 
@@ -1568,6 +1570,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
 
     // 5. Restart (the guard timer above covers a blocked flush)
     diagTraceMark("reboot:esp_restart");
+    otaStateSet("esp_restart");
     ESP.restart();
 }
 

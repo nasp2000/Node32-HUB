@@ -2,7 +2,8 @@
 
 #include "ota_admin_handler.h"
 #include "../../ota_progress.h" // upload stall visibility (loop tick)
-#include "../../diag_trace.h"   // RTC breadcrumbs: the trace survives a hang
+#include "../../diag_trace.h"
+#include "../../ota_state.h"     // NVS phase (survives a POWER CYCLE)   // RTC breadcrumbs: the trace survives a hang
 
 #include <Arduino.h>
 #include "../../languages/lang_active.h"
@@ -70,6 +71,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                 } else {
                     directLogPrintln(String(F("Starting OTA update via web: ")) + filename);
                     diagTraceMark("ota:start");
+                    otaStateSet("start", (uint32_t)totalSize);
                     if (request->hasParam("filesize", true)) {
                         String sizeValue;
                         const AsyncWebParameter* parameter = request->getParam("filesize", true);
@@ -117,8 +119,9 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                                 otaUploadActive = true;
                                 otaLastChunkMs = millis();
                     static uint32_t otaChunkNo = 0;
-                    if ((++otaChunkNo & 31u) == 0) diagTraceMark("ota:chunk");
+                    if ((++otaChunkNo & 31u) == 0) { diagTraceMark("ota:chunk"); otaStateSet("chunk", (uint32_t)written); }
                                 diagTraceMark("ota:begin");
+                                otaStateSet("begin", (uint32_t)fwSize);
                                 updating = true;
                                 written = 0;
                             } else {
@@ -133,8 +136,9 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                                 otaUploadActive = true;
                                 otaLastChunkMs = millis();
                     static uint32_t otaChunkNo = 0;
-                    if ((++otaChunkNo & 31u) == 0) diagTraceMark("ota:chunk");
+                    if ((++otaChunkNo & 31u) == 0) { diagTraceMark("ota:chunk"); otaStateSet("chunk", (uint32_t)written); }
                                 diagTraceMark("ota:begin_nosize");
+                                otaStateSet("begin_nosize");
                                 updating = true;
                                 written = 0;
                             } else {
@@ -162,7 +166,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     written += writeCount;
                     otaLastChunkMs = millis();
                     static uint32_t otaChunkNo = 0;
-                    if ((++otaChunkNo & 31u) == 0) diagTraceMark("ota:chunk");
+                    if ((++otaChunkNo & 31u) == 0) { diagTraceMark("ota:chunk"); otaStateSet("chunk", (uint32_t)written); }
                     if (writeCount != toWrite) {
                         hasError = true;
                         errorMsg = L(activeLang->apiOtaWriteFail);
@@ -199,14 +203,21 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                         hasError = true;
                         otaUploadActive = false;
                         diagTraceMark("ota:end_fail");
+                        otaStateSet("end_fail", (uint32_t)Update.getError());
                         errorMsg = "Update.end falhou";
                         directLogPrintln(String(F("❌ OTA: Update.end failed: err ")) + String(Update.getError()));
                     }
                 }
 
                 if (ok) {
-                    request->send(200, "application/json", String("{\"success\":true,\"message\":\"") + L(activeLang->apiOtaDoneRestarting) + "\"}");
-                    delay(150);
+                    // Do NOT answer: the browser is still in the upload state and
+                    // may stop reading, which blocks the AsyncTCP task inside
+                    // send() forever — the "OTA never restarts" symptom (the image
+                    // is already written; only the reply hung). The page sees the
+                    // dropped connection and polls /api/version instead.
+                    diagTraceMark("ota:no_response_reboot");
+                    otaStateSet("no_reply_armed");
+                    safeRebootArmGuard(3000);
 #if ENABLE_SDCARD==1
                     debugWriterFlush();
                     delay(100);

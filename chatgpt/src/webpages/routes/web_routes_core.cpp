@@ -1,5 +1,6 @@
 #include "web_routes_core.h"
 #include "../../diag_trace.h" // previous-run breadcrumbs (/api/diag-trace)
+#include "../../ota_state.h"  // OTA phase persisted across a power cycle
 
 #include <WiFi.h>
 #include "../../feature_flags.h"
@@ -215,7 +216,10 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
         const char* tr = diagTracePreviousText();
         const char* st = diagStagePreviousText();
         String body = String(F("{\"valid\":")) + (diagTracePreviousValid() ? F("true") : F("false")) +
-                      String(F(",\"trace\":\"")) + tr + String(F("\",\"stage\":\"")) + st + String(F("\"}"));
+                      String(F(",\"trace\":\"")) + tr + String(F("\",\"stage\":\"")) + st +
+                      String(F("\",\"ota_phase\":\"")) + otaStatePhase() +
+                      String(F("\",\"ota_ms\":")) + String((unsigned long)otaStateMs()) +
+                      String(F(",\"ota_a\":")) + String((unsigned long)otaStateA()) + String(F("}"));
         req->send(200, "application/json", body);
     });
 

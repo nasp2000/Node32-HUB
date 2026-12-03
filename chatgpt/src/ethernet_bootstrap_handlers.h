@@ -4,6 +4,7 @@
 #include "languages/lang_active.h"
 #include "ota_progress.h" // OTA upload stall visibility
 #include "diag_trace.h"    // RTC breadcrumbs (survive a hang)
+#include "ota_state.h"     // NVS phase (survives a power cycle)
 #include <ctype.h>
 
 #include "psram_helpers.h"
@@ -1102,6 +1103,7 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
         static uint32_t otaEthChunkNo = 0;
         if ((++otaEthChunkNo & 31u) == 0) diagTraceMark("ota:chunk_eth");
         diagTraceMark("ota:begin_eth");
+        otaStateSet("begin_eth", (uint32_t)fwSize);
     }
     if (!begun) {
         String json = (String(F("{\"success\":false,\"message\":\"")) + L(activeLang->apiErrOtaBegin)) + String(Update.getError()) + String(F("\"}"));
@@ -1207,8 +1209,11 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
     // The image is written: guarantee the restart even if the response or the
     // flush path below blocks.
     safeRebootArmGuard(5000);
-    ethernetBootstrapSendResponse(client, "200 OK", "application/json", String(L(activeLang->apiOtaDoneRestarting)));
-    delay(150);
+    // Same rule as the WiFi path: skip the reply, it can block the task after
+    // the image was written. The page detects the drop and polls /api/version.
+    diagTraceMark("ota:no_response_reboot_eth");
+    otaStateSet("no_reply_armed_eth");
+    safeRebootArmGuard(3000);
     #if ENABLE_SDCARD==1
     debugWriterFlush();
     delay(100);
