@@ -7,7 +7,8 @@
 #include "email_flash_rpc.h"
 #include "diag_trace.h" // RTC breadcrumbs for the reboot path (survives a hang)
 #include "ota_state.h"  // NVS phase (survives a POWER CYCLE)
-#include <esp_timer.h>  // fail-safe reboot guard // stack-safe LittleFS (email tasks run with PSRAM stacks)
+#include <esp_timer.h>  // fail-safe reboot guard
+#include "esp_private/system_internal.h" // esp_restart_noos(): reset without module deinit // stack-safe LittleFS (email tasks run with PSRAM stacks)
 #include "email_recipients.h" // one envelope, one address, once
 
 // ---- Last SMTP failure reason -------------------------------------------
@@ -1467,7 +1468,18 @@ void sendRs232XonRaw();
 // never reboots leaves the board running the old image with the new one written
 // — exactly the "desligar e voltar a ligar" case. A one-shot timer guarantees
 // esp_restart() even when a step hangs; the normal path reboots earlier.
-static void safeRebootGuardCb(void*) { otaStateSet("guard_fired"); esp_restart(); }
+// esp_restart() runs esp_system_reset_modules_on_exit(), which waits on module
+// deinit hooks (lwIP/WiFi/esp_timer). Called from the OTA handler (AsyncTCP
+// task) it DEADLOCKS: the board stays up with the new image written and only a
+// power cycle brings it back (proven: ota_phase=esp_restart, ota_ms=98343 on
+// .25). esp_restart_noos() resets immediately, no hooks.
+static void safeRebootNow() {
+    otaStateSet("reset_now");
+    diagTraceMark("reboot:noos");
+    esp_restart_noos();  // noreturn
+}
+
+static void safeRebootGuardCb(void*) { otaStateSet("guard_fired"); safeRebootNow(); }
 
 // Arm the fail-safe restart. Called right after a successful OTA write (before
 // the response/flush that can block) and again by safeReboot() with a longer
@@ -1570,8 +1582,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
 
     // 5. Restart (the guard timer above covers a blocked flush)
     diagTraceMark("reboot:esp_restart");
-    otaStateSet("esp_restart");
-    ESP.restart();
+    safeRebootNow();
 }
 
 // ====================================================================================
