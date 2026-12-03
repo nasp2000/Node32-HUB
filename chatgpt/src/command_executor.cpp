@@ -205,7 +205,7 @@ static bool handleWifiAdd(const String& cmdLine, const String& upperCmd) {
     msg += String(F(") - connecting..."));
     sendVirtualMessage(msg, INFO);
     delay(200);
-    esp_restart();
+    safeRebootNow(); // RWDT-armed hardware reset (esp_restart() stopped resetting)
     return true;
 }
 

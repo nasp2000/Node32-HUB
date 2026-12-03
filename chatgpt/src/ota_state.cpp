@@ -39,3 +39,19 @@ uint32_t otaStateA() {
     if (!ensureOpen()) return 0;
     return s_prefs.getUInt("a", 0);
 }
+
+void otaStateBoot() {
+    if (!ensureOpen()) return;
+    s_prefs.putString("prev", s_prefs.getString("phase", ""));
+    s_prefs.putUInt("boots", s_prefs.getUInt("boots", 0) + 1);
+}
+
+uint32_t otaStateBoots() {
+    if (!ensureOpen()) return 0;
+    return s_prefs.getUInt("boots", 0);
+}
+
+String otaStatePrev() {
+    if (!ensureOpen()) return String();
+    return s_prefs.getString("prev", "");
+}

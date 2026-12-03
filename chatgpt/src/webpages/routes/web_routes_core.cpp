@@ -218,6 +218,8 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
         String body = String(F("{\"valid\":")) + (diagTracePreviousValid() ? F("true") : F("false")) +
                       String(F(",\"trace\":\"")) + tr + String(F("\",\"stage\":\"")) + st +
                       String(F("\",\"ota_phase\":\"")) + otaStatePhase() +
+                      String(F("\",\"ota_prev\":\"")) + otaStatePrev() +
+                      String(F("\",\"ota_boots\":")) + String((unsigned long)otaStateBoots()) +
                       String(F("\",\"ota_ms\":")) + String((unsigned long)otaStateMs()) +
                       String(F(",\"ota_a\":")) + String((unsigned long)otaStateA()) + String(F("}"));
         req->send(200, "application/json", body);

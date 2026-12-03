@@ -51,6 +51,7 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     // mirrors over its area. The single RTC_BOOT line is emitted after the
     // SD/LittleFS mounts (rs232_config_impl.h).
     diagBootSnapshot();
+    otaStateBoot(); // boot counter: proves whether a reset really happened
     heapTraceReset();
     heapTraceMark("boot");
 #if SCREEN_TYPE == 3

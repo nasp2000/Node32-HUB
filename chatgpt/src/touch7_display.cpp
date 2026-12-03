@@ -12,6 +12,7 @@
 #include <esp_lcd_panel_ops.h> // reset/init for the quiesce window
 #include <lvgl.h>
 #include <Preferences.h> // boot-time NVS stats cache (see touch7SystemBegin)
+#include "commands.h"        // safeRebootNow() (RWDT reset)
 #include "littlefs_manager.h" // boot-time LittleFS stats cache
 #include <nvs_flash.h>        // nvs_get_stats
 #include <esp_partition.h>    // esp_partition_find_first
@@ -2724,7 +2725,7 @@ void touch7SystemTick() {
             Touch7PanelHold hold;
             touch7ConfigManager.flushDeferredSave();
         }
-        ESP.restart();
+        safeRebootNow(); // RWDT-armed hardware reset (ESP.restart() stopped resetting)
     }
     if (touch7ConfigManager.deferredSaveDue(touch7ConfigFlushAllowed())) {
         Touch7PanelHold hold;

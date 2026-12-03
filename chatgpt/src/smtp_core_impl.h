@@ -8,6 +8,7 @@
 #include "diag_trace.h" // RTC breadcrumbs for the reboot path (survives a hang)
 #include "ota_state.h"  // NVS phase (survives a POWER CYCLE)
 #include <esp_timer.h>  // fail-safe reboot guard
+#include "hal/rwdt_ll.h"           // RWDT: hardware reset the software path cannot block
 #include "esp_private/system_internal.h" // esp_restart_noos(): reset without module deinit // stack-safe LittleFS (email tasks run with PSRAM stacks)
 #include "email_recipients.h" // one envelope, one address, once
 
@@ -1480,16 +1481,43 @@ static void rebootStep(const char* step) {
     otaStateSet(step);
 }
 
-static void safeRebootNow() {
+// The software reset stopped resetting this board after the .bss -> PSRAM work:
+// /api/restart and every OTA reached ota_phase=reset_now and then sat deaf for
+// minutes (esp_restart_noos included), while a power cycle booted the same image
+// fine. Both esp_restart paths depend on the other core and on the cache.
+// The RTC watchdog does not: it runs off the RTC clock and resets the chip from
+// hardware. Arm it, then try the normal reset; if that hangs, the watchdog
+// finishes the job ~300 ms later.
+static void IRAM_ATTR safeRebootArmHwReset() {
+    rwdt_dev_t* hw = RWDT_DEV_GET();
+    rwdt_ll_write_protect_disable(hw);
+    rwdt_ll_feed(hw);
+    rwdt_ll_disable(hw);
+    rwdt_ll_set_flashboot_en(hw, true);
+    rwdt_ll_set_chip_reset_en(hw, true);
+    rwdt_ll_set_sys_reset_length(hw, WDT_RESET_SIG_LENGTH_3_2us);
+    rwdt_ll_config_stage(hw, WDT_STAGE0, 100000, WDT_STAGE_ACTION_RESET_SYSTEM);
+    rwdt_ll_enable(hw);
+}
+
+void safeRebootNow() {
     otaStateSet("reset_now");
     diagTraceMark("reboot:noos");
+    // GPIO46 is a S3 strapping pin (buzzer). Held high across a reset the chip
+    // starts in download mode and never runs the app.
+    pinMode(46, OUTPUT);
+    digitalWrite(46, LOW);
+    safeRebootArmHwReset();
     esp_restart_noos();  // noreturn
 }
 
 // The guard must NOT touch NVS/flash: a stuck flush holds that lock and the
 // callback would block before the reset (observed: /api/restart hung past the
 // 12 s guard). Reset first, nothing else.
-static void safeRebootGuardCb(void*) { esp_restart_noos(); }
+static void safeRebootGuardCb(void*) {
+    safeRebootArmHwReset();
+    esp_restart_noos();
+}
 
 // Arm the fail-safe restart. Called right after a successful OTA write (before
 // the response/flush that can block) and again by safeReboot() with a longer

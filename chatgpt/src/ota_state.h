@@ -16,3 +16,9 @@ void otaStateSet(const char* phase, uint32_t a = 0, uint32_t b = 0);
 String otaStatePhase();
 uint32_t otaStateMs();
 uint32_t otaStateA();
+
+// Called once per boot: increments the boot counter and keeps the phase the
+// previous run recorded, so a reset that never comes back is still provable.
+void otaStateBoot();
+uint32_t otaStateBoots();
+String otaStatePrev();
