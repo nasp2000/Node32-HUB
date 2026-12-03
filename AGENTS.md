@@ -26,6 +26,8 @@ for the board's Wi-Fi antenna — all of them, no exception. Treat it as a
 mechanical requirement of the product (like PINOUT.html is for the pins): when a
 pack ships in a box, the assembly/BOM notes and the enclosure drawing must show
 it. No code depends on it; the rule exists so a box is never designed without it.
+The hole never interrupts the ventilation openings: move the openings to leave
+room for the antenna cut-out — a box is re-laid-out, not weakened.
 
 ## Repo quirks (read before touching build/source layout)
 - `src_dir = .` — project root IS the source tree. Unwanted dirs (`.pio/`, `.pio-linux/`, `.pio-p4cam/`, `build/`, some `managed_components/`) excluded via `build_src_filter` + pre-scripts. **`build/` must stay excluded**: it holds the `rename_firmware.py` output tree AND the generated LGPL bundle `build/third-party/lgpl-sources/**` (real `.cpp` — ESPAsyncWebServer examples, AsyncTCP, arduino-esp32); without `-<build/**>` PlatformIO compiles them and the build dies with `redefinition of 'class fs::File'`.
