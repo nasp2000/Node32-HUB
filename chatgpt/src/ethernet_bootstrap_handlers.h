@@ -3,6 +3,7 @@
 // Do NOT add include guards - this file must be included exactly once.
 #include "languages/lang_active.h"
 #include "ota_progress.h" // OTA upload stall visibility
+#include "diag_trace.h"    // RTC breadcrumbs (survive a hang)
 #include <ctype.h>
 
 #include "psram_helpers.h"
@@ -1098,7 +1099,9 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
     if (begun) {
         otaUploadActive = true;
         otaLastChunkMs = millis();
-        sendVirtualMessage(String(F("📥 OTA(Eth): Update.begin OK (")) + String((unsigned)fwSize) + String(F(" bytes)")), INFO, false, true);
+        static uint32_t otaEthChunkNo = 0;
+        if ((++otaEthChunkNo & 31u) == 0) diagTraceMark("ota:chunk_eth");
+        diagTraceMark("ota:begin_eth");
     }
     if (!begun) {
         String json = (String(F("{\"success\":false,\"message\":\"")) + L(activeLang->apiErrOtaBegin)) + String(Update.getError()) + String(F("\"}"));
@@ -1160,6 +1163,8 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
         }
         size_t justWritten = Update.write(buffer, toWrite);
         otaLastChunkMs = millis();
+        static uint32_t otaEthChunkNo = 0;
+        if ((++otaEthChunkNo & 31u) == 0) diagTraceMark("ota:chunk_eth");
         written += justWritten;
         remaining -= readNow;
         esp_task_wdt_reset();
@@ -1193,7 +1198,7 @@ static void ethernetHandleFirmwareUpload(EthernetClient& client, int contentLeng
 
     otaUploadActive = false;
     if (!Update.end(true)) {
-        sendVirtualMessage(String(F("❌ OTA(Eth): Update.end falhou (err ")) + String((int)Update.getError()) + String(F(")")), ERROR, false, true);
+        diagTraceMark("ota:end_fail_eth");
         String json = String(F("{\"success\":false,\"message\":\"Update.end falhou | Update.error=")) + String(Update.getError()) + String(F("\"}"));
         ethernetBootstrapSendResponse(client, "400 Bad Request", "application/json", json);
         return;

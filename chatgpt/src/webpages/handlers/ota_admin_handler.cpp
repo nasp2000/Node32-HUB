@@ -2,6 +2,7 @@
 
 #include "ota_admin_handler.h"
 #include "../../ota_progress.h" // upload stall visibility (loop tick)
+#include "../../diag_trace.h"   // RTC breadcrumbs: the trace survives a hang
 
 #include <Arduino.h>
 #include "../../languages/lang_active.h"
@@ -68,7 +69,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     directLogPrintln(F("❌ OTA: invalid file (not .bin)"));
                 } else {
                     directLogPrintln(String(F("Starting OTA update via web: ")) + filename);
-                    sendVirtualMessage(String(F("📥 OTA: a receber ")) + filename, INFO, false, true);
+                    diagTraceMark("ota:start");
                     if (request->hasParam("filesize", true)) {
                         String sizeValue;
                         const AsyncWebParameter* parameter = request->getParam("filesize", true);
@@ -115,7 +116,9 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                             if (begun) {
                                 otaUploadActive = true;
                                 otaLastChunkMs = millis();
-                                sendVirtualMessage(String(F("📥 OTA: Update.begin OK (")) + String((unsigned)fwSize) + String(F(" bytes)")), INFO, false, true);
+                    static uint32_t otaChunkNo = 0;
+                    if ((++otaChunkNo & 31u) == 0) diagTraceMark("ota:chunk");
+                                diagTraceMark("ota:begin");
                                 updating = true;
                                 written = 0;
                             } else {
@@ -129,7 +132,9 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                             if (begun) {
                                 otaUploadActive = true;
                                 otaLastChunkMs = millis();
-                                sendVirtualMessage(F("📥 OTA: Update.begin OK (sem filesize)"), INFO, false, true);
+                    static uint32_t otaChunkNo = 0;
+                    if ((++otaChunkNo & 31u) == 0) diagTraceMark("ota:chunk");
+                                diagTraceMark("ota:begin_nosize");
                                 updating = true;
                                 written = 0;
                             } else {
@@ -156,6 +161,8 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     size_t writeCount = Update.write(data, toWrite);
                     written += writeCount;
                     otaLastChunkMs = millis();
+                    static uint32_t otaChunkNo = 0;
+                    if ((++otaChunkNo & 31u) == 0) diagTraceMark("ota:chunk");
                     if (writeCount != toWrite) {
                         hasError = true;
                         errorMsg = L(activeLang->apiOtaWriteFail);
@@ -191,7 +198,7 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                     } else {
                         hasError = true;
                         otaUploadActive = false;
-                        sendVirtualMessage(String(F("❌ OTA: Update.end falhou (err ")) + String((int)Update.getError()) + String(F(")")), ERROR, false, true);
+                        diagTraceMark("ota:end_fail");
                         errorMsg = "Update.end falhou";
                         directLogPrintln(String(F("❌ OTA: Update.end failed: err ")) + String(Update.getError()));
                     }
