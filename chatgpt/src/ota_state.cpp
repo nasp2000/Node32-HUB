@@ -1,4 +1,4 @@
-// ota_state.cpp — OTA phase persisted in NVS (survives a power cycle).
+// ota_state.cpp — reboot/OTA phase persisted in NVS (survives a POWER CYCLE).
 #include "ota_state.h"
 #include <Preferences.h>
 #include <string.h>
@@ -6,12 +6,18 @@
 static Preferences s_prefs;
 static bool s_open = false;
 
+// One handle, always read-write. A read-only handle cached here silently turned
+// every later otaStateSet() into a no-op (Preferences::putString on a read-only
+// namespace fails), which is why /api/diag-trace kept returning an old phase.
+static bool ensureOpen() {
+    if (s_open) return true;
+    s_open = s_prefs.begin("ota_state", false);
+    return s_open;
+}
+
 void otaStateSet(const char* phase, uint32_t a, uint32_t b) {
     if (!phase || !phase[0]) return;
-    if (!s_open) {
-        if (!s_prefs.begin("ota_state", false)) return;
-        s_open = true;
-    }
+    if (!ensureOpen()) return;
     char buf[32];
     strncpy(buf, phase, sizeof(buf) - 1);
     buf[sizeof(buf) - 1] = '\0';
@@ -22,23 +28,14 @@ void otaStateSet(const char* phase, uint32_t a, uint32_t b) {
 }
 
 String otaStatePhase() {
-    if (!s_open) {
-        if (!s_prefs.begin("ota_state", true)) return String();
-        s_open = true;
-    }
+    if (!ensureOpen()) return String();
     return s_prefs.getString("phase", "");
 }
 uint32_t otaStateMs() {
-    if (!s_open) {
-        if (!s_prefs.begin("ota_state", true)) return 0;
-        s_open = true;
-    }
+    if (!ensureOpen()) return 0;
     return s_prefs.getUInt("ms", 0);
 }
 uint32_t otaStateA() {
-    if (!s_open) {
-        if (!s_prefs.begin("ota_state", true)) return 0;
-        s_open = true;
-    }
+    if (!ensureOpen()) return 0;
     return s_prefs.getUInt("a", 0);
 }

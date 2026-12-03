@@ -1473,6 +1473,13 @@ void sendRs232XonRaw();
 // task) it DEADLOCKS: the board stays up with the new image written and only a
 // power cycle brings it back (proven: ota_phase=esp_restart, ota_ms=98343 on
 // .25). esp_restart_noos() resets immediately, no hooks.
+// Every pre-reboot step also lands in NVS (not only RTC RAM): after the power
+// cycle the phase names the step that blocked, which RTC RAM does not survive.
+static void rebootStep(const char* step) {
+    diagTraceMark(step);
+    otaStateSet(step);
+}
+
 static void safeRebootNow() {
     otaStateSet("reset_now");
     diagTraceMark("reboot:noos");
@@ -1503,15 +1510,14 @@ void safeRebootArmGuard(unsigned long ms) {
 void safeReboot(const char* reason = "UNKNOWN") {
     extern ConfigManager configManager;
     Serial.printf("🔄 Rebooting... Reason: %s\n", reason);
-    diagTraceMark("reboot:begin");
-    otaStateSet("reboot_begin");
+    rebootStep("reboot:begin");
 
     safeRebootArmGuard(3UL * 1000UL); // 3 s: a blocked flush must not delay the reset
 
     // Force pending config flush before any reboot path (manual/API/OTA/scheduler).
     // This protects all settings that use markDirtyAndScheduleSave() from being lost
     // if reboot happens before the debounce window.
-    diagTraceMark("reboot:cfg_save");
+    rebootStep("reboot:cfg_save");
     bool cfgSaved = configManager.save(true);
     storNoteCfgSaveForced();
     if (!cfgSaved) {
@@ -1519,7 +1525,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     }
     
     // 1. Save NVS/Flash storage stats (critical for counters)
-    diagTraceMark("reboot:nvs_stats");
+    rebootStep("reboot:nvs_stats");
     saveStorageStatsToNVS();
 
     // 1b. Exact proximity counter snapshot: the RTC mirror is refreshed on the
@@ -1559,7 +1565,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     // as the SD path: no-SD data accumulated in PSRAM is persisted now).
     #if ENABLE_FILESYSTEM==1
     Serial.println("[REBOOT] Flushing LittleFS fallback buffers...");
-    diagTraceMark("reboot:flash_fb_flush");
+    rebootStep("reboot:flash_fb_flush");
     flashFbFlushAllSlots();
     #endif
 
@@ -1574,7 +1580,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     // ESP.restart() does not call filesystem destructors; calling littlefsEnd() here
     // ensures LittleFS writes (config saves, sensor data, etc.) are fully committed.
     #if ENABLE_FILESYSTEM==1
-    diagTraceMark("reboot:lfs_end");
+    rebootStep("reboot:lfs_end");
     extern bool littlefsEnd();
     littlefsEnd();
     #endif
@@ -1584,7 +1590,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
     delay(100);
 
     // 5. Restart (the guard timer above covers a blocked flush)
-    diagTraceMark("reboot:esp_restart");
+    rebootStep("reboot:esp_restart");
     safeRebootNow();
 }
 
