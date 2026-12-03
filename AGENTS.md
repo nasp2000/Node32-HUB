@@ -19,6 +19,14 @@ is the only way to get the CAM board's pins/SD without editing `user_config.h` S
 `build_firmware.sh -b s3cam -p S3_CNC` does it. A board-agnostic pack (S3_CNC) then compiles
 SD on a board that has it and PSRAM/LittleFS on one that does not.
 
+### Enclosures: the antenna cut-out is mandatory (2026-12-03)
+
+Every box/enclosure delivered from now on carries the **antenna hole/cut-out**
+for the board's Wi-Fi antenna — all of them, no exception. Treat it as a
+mechanical requirement of the product (like PINOUT.html is for the pins): when a
+pack ships in a box, the assembly/BOM notes and the enclosure drawing must show
+it. No code depends on it; the rule exists so a box is never designed without it.
+
 ## Repo quirks (read before touching build/source layout)
 - `src_dir = .` — project root IS the source tree. Unwanted dirs (`.pio/`, `.pio-linux/`, `.pio-p4cam/`, `build/`, some `managed_components/`) excluded via `build_src_filter` + pre-scripts. **`build/` must stay excluded**: it holds the `rename_firmware.py` output tree AND the generated LGPL bundle `build/third-party/lgpl-sources/**` (real `.cpp` — ESPAsyncWebServer examples, AsyncTCP, arduino-esp32); without `-<build/**>` PlatformIO compiles them and the build dies with `redefinition of 'class fs::File'`.
 - `managed_components/` is auto-generated (IDF Component Manager), NOT in git.
