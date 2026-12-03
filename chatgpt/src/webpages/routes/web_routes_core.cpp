@@ -1,4 +1,5 @@
 #include "web_routes_core.h"
+#include "../../diag_trace.h" // previous-run breadcrumbs (/api/diag-trace)
 
 #include <WiFi.h>
 #include "../../feature_flags.h"
@@ -207,6 +208,17 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
     });
 
     registerApiRoute("GET", "/api/health", handleHealthGet);
+    // Previous-run RTC breadcrumbs: the only witness when a board hangs during
+    // OTA and has no serial/USB (survives the power cycle). Read-only.
+    server.on("/api/diag-trace", HTTP_GET, [&context](AsyncWebServerRequest* req) {
+        if (!context.ensureBasicAuth(req)) return;
+        const char* tr = diagTracePreviousText();
+        const char* st = diagStagePreviousText();
+        String body = String(F("{\"valid\":")) + (diagTracePreviousValid() ? F("true") : F("false")) +
+                      String(F(",\"trace\":\"")) + tr + String(F("\",\"stage\":\"")) + st + String(F("\"}"));
+        req->send(200, "application/json", body);
+    });
+
     registerApiRoute("GET", "/api/i2c-scan", handleI2cScanGet);
     registerApiRoute("GET", "/api/self-test", handleSelfTestGet);
     registerApiRoute("GET", "/api/selftest", handleSelfTestRunGet);
