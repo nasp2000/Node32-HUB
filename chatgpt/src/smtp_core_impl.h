@@ -8,6 +8,7 @@
 #include "diag_trace.h" // RTC breadcrumbs for the reboot path (survives a hang)
 #include "ota_state.h"  // NVS phase (survives a POWER CYCLE)
 #include <esp_timer.h>  // fail-safe reboot guard
+#include <esp_task_wdt.h>       // task WDT feeds the same RWDT peripheral
 #include "hal/rwdt_ll.h"           // RWDT: hardware reset the software path cannot block
 #include "esp_private/system_internal.h" // esp_restart_noos(): reset without module deinit // stack-safe LittleFS (email tasks run with PSRAM stacks)
 #include "email_recipients.h" // one envelope, one address, once
@@ -1482,14 +1483,34 @@ static void rebootStep(const char* step) {
 }
 
 // The software reset stopped resetting this board after the .bss -> PSRAM work:
-// /api/restart and every OTA reached ota_phase=reset_now and then sat deaf for
-// minutes (esp_restart_noos included), while a power cycle booted the same image
-// fine. Both esp_restart paths depend on the other core and on the cache.
-// The RTC watchdog does not: it runs off the RTC clock and resets the chip from
-// hardware. Arm it, then try the normal reset; if that hangs, the watchdog
-// finishes the job ~300 ms later.
-static void IRAM_ATTR safeRebootArmHwReset() {
+// /api/restart and every OTA reached the phase mark and then sat deaf for minutes
+// (esp_restart included), while a power cycle booted the same image fine. Both
+// esp_restart paths depend on the other core and on the cache; the RTC watchdog
+// does not.
+//
+// The reset config lives in the RTC domain, so an armed stage survives the reset:
+// left armed and locked it rebooted the board forever (seen: ota_boots=1386 with
+// ota_phase=armed). Hence: never lock it, and disarm it as the first boot step.
+void safeRebootWdtDisarm() {
     rwdt_dev_t* hw = RWDT_DEV_GET();
+    rwdt_ll_write_protect_disable(hw);
+    rwdt_ll_disable(hw);
+    rwdt_ll_write_protect_enable(hw);
+}
+
+static void safeRebootArmHwReset() {
+    rwdt_dev_t* hw = RWDT_DEV_GET();
+    // The IDF task WDT (CONFIG_ESP_TASK_WDT_INIT, idle task on CPU0) feeds this
+    // same peripheral every loop, which is why an armed stage-0 reset never
+    // expired. Drop the idle subscription; don't lock the registers (that made
+    // the reset outlive the reset).
+#if defined(CONFIG_ESP_TASK_WDT_EN) && CONFIG_ESP_TASK_WDT_EN
+    esp_task_wdt_config_t cfg = {};
+    cfg.timeout_ms = 1000;
+    cfg.idle_core_mask = 0;
+    cfg.trigger_panic = false;
+    (void)esp_task_wdt_reconfigure(&cfg);
+#endif
     rwdt_ll_write_protect_disable(hw);
     rwdt_ll_feed(hw);
     rwdt_ll_disable(hw);
@@ -1498,10 +1519,6 @@ static void IRAM_ATTR safeRebootArmHwReset() {
     rwdt_ll_set_sys_reset_length(hw, WDT_RESET_SIG_LENGTH_3_2us);
     rwdt_ll_config_stage(hw, WDT_STAGE0, 200000, WDT_STAGE_ACTION_RESET_SYSTEM);
     rwdt_ll_enable(hw);
-    // Lock the WDT registers afterwards: the IDF task WDT (CONFIG_ESP_TASK_WDT_INIT,
-    // idle task on CPU0) feeds this same RWDT peripheral every loop, so an unlocked
-    // stage-0 reset never expires. With the key gone, every feed write is ignored.
-    rwdt_ll_write_protect_enable(hw);
 }
 
 void safeRebootNow() {

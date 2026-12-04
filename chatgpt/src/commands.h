@@ -23,7 +23,8 @@
 #include <WiFi.h>
 
 extern void safeReboot(const char* reason); // Forward declaration
-extern void safeRebootNow(); // hardware (RWDT) reset — cannot be blocked by a wedged task
+extern void safeRebootNow();
+extern void safeRebootWdtDisarm(); // disarm the RWDT left armed by a reset // hardware (RWDT) reset — cannot be blocked by a wedged task
 // Fail-safe: arm a one-shot timer that calls esp_restart() after ms even if the
 // caller blocks (OTA response/flush). Idempotent: re-arming moves the deadline.
 extern void safeRebootArmGuard(unsigned long ms);
