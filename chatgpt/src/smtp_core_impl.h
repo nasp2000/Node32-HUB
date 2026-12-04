@@ -1501,15 +1501,15 @@ void safeRebootWdtDisarm() {
 static void safeRebootArmHwReset() {
     rwdt_dev_t* hw = RWDT_DEV_GET();
     // The IDF task WDT (CONFIG_ESP_TASK_WDT_INIT, idle task on CPU0) feeds this
-    // same peripheral every loop, which is why an armed stage-0 reset never
-    // expired. Drop the idle subscription; don't lock the registers (that made
-    // the reset outlive the reset).
+    // same peripheral every loop, which is why an armed reset never expired.
+    // Drop the idle subscription; don't lock the registers (a locked config
+    // survives the reset and can boot-loop the board).
 #if defined(CONFIG_ESP_TASK_WDT_EN) && CONFIG_ESP_TASK_WDT_EN
     esp_task_wdt_config_t cfg = {};
     cfg.timeout_ms = 1000;
     cfg.idle_core_mask = 0;
     cfg.trigger_panic = false;
-    esp_err_t twdt = esp_task_wdt_reconfigure(&cfg);
+    (void)esp_task_wdt_reconfigure(&cfg);
 #endif
     rwdt_ll_write_protect_disable(hw);
     rwdt_ll_feed(hw);
@@ -1517,35 +1517,40 @@ static void safeRebootArmHwReset() {
     rwdt_ll_set_flashboot_en(hw, true);
     rwdt_ll_set_chip_reset_en(hw, true);
     rwdt_ll_set_sys_reset_length(hw, WDT_RESET_SIG_LENGTH_3_2us);
-    // Stage 0 divides the value by 2 and then by 2^(1+efuse WDT_DELAY_SEL), so a
-    // "short" arm can fire in tens of milliseconds. It has to be long enough for
-    // the next boot to disarm it (setup step 1), otherwise the board boot-loops
-    // forever: the config lives in the RTC domain and survives the reset.
-    // 16e6 ticks = 3.3 s (sel=3) .. 53 s (sel=0).
-    rwdt_ll_config_stage(hw, WDT_STAGE0, 16000000, WDT_STAGE_ACTION_RESET_SYSTEM);
+    // Stage 1 uses a raw tick count (stage 0 is divided by 2^(2+efuse) and is
+    // unpredictable across boards). 300000 ticks is ~2 s @150 kHz RC_SLOW and
+    // ~9 s @32 kHz — long enough for the next boot to disarm it (first setup()
+    // step), short enough that the user is not left waiting. The config lives
+    // in the RTC domain and survives the reset, so it MUST be disarmed on boot.
+    rwdt_ll_disable_stage(hw, WDT_STAGE0);
+    rwdt_ll_disable_stage(hw, WDT_STAGE2);
+    rwdt_ll_disable_stage(hw, WDT_STAGE3);
+    rwdt_ll_config_stage(hw, WDT_STAGE1, 300000, WDT_STAGE_ACTION_RESET_SYSTEM);
     rwdt_ll_enable(hw);
-    // Recorded so the next boot knows the arm really took (err, enabled, unlocked)
-    otaStateSet("armed", (uint32_t)twdt, rwdt_ll_check_if_enabled(hw) ? 1u : 0u);
+    // Recorded so the next boot knows the arm really took (enabled, unlocked).
+    otaStateSet("armed", rwdt_ll_check_if_enabled(hw) ? 1u : 0u, 0);
 }
 
 void safeRebootNow() {
     otaStateSet("now_pins");   // step marks: the last one recorded names the blocker
-    diagTraceMark("reboot:noos");
+    diagTraceMark("reboot:rwdt");
     // GPIO46 is a S3 strapping pin (buzzer). Held high across a reset the chip
     // starts in download mode and never runs the app.
     pinMode(46, OUTPUT);
     digitalWrite(46, LOW);
     otaStateSet("now_wdt");
     safeRebootArmHwReset();
-    esp_restart_noos();  // noreturn
+    // Do NOT call esp_restart()/esp_restart_noos(): on this board (after the
+    // .bss->PSRAM moves) they left the chip deaf until a power cycle. The armed
+    // RTC watchdog resets the chip from hardware; spin until it fires.
+    while (true) { delay(100); }
 }
 
 // The guard must NOT touch NVS/flash: a stuck flush holds that lock and the
 // callback would block before the reset (observed: /api/restart hung past the
-// 12 s guard). Reset first, nothing else.
+// 12 s guard). Arm the hardware reset and return; the watchdog fires.
 static void safeRebootGuardCb(void*) {
     safeRebootArmHwReset();
-    esp_restart_noos();
 }
 
 // Arm the fail-safe restart. Called right after a successful OTA write (before
