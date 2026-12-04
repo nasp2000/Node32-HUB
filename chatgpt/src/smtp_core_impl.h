@@ -1509,7 +1509,7 @@ static void safeRebootArmHwReset() {
     cfg.timeout_ms = 1000;
     cfg.idle_core_mask = 0;
     cfg.trigger_panic = false;
-    (void)esp_task_wdt_reconfigure(&cfg);
+    esp_err_t twdt = esp_task_wdt_reconfigure(&cfg);
 #endif
     rwdt_ll_write_protect_disable(hw);
     rwdt_ll_feed(hw);
@@ -1519,6 +1519,8 @@ static void safeRebootArmHwReset() {
     rwdt_ll_set_sys_reset_length(hw, WDT_RESET_SIG_LENGTH_3_2us);
     rwdt_ll_config_stage(hw, WDT_STAGE0, 200000, WDT_STAGE_ACTION_RESET_SYSTEM);
     rwdt_ll_enable(hw);
+    // Recorded so the next boot knows the arm really took (err, enabled, unlocked)
+    otaStateSet("armed", (uint32_t)twdt, rwdt_ll_check_if_enabled(hw) ? 1u : 0u);
 }
 
 void safeRebootNow() {
@@ -1530,7 +1532,6 @@ void safeRebootNow() {
     digitalWrite(46, LOW);
     otaStateSet("now_wdt");
     safeRebootArmHwReset();
-    otaStateSet("armed");
     esp_restart_noos();  // noreturn
 }
 

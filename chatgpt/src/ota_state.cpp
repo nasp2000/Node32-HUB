@@ -1,6 +1,7 @@
 // ota_state.cpp — reboot/OTA phase persisted in NVS (survives a POWER CYCLE).
 #include "ota_state.h"
 #include <Preferences.h>
+#include <esp_system.h>   // esp_reset_reason(): why the last run ended
 #include <string.h>
 
 static Preferences s_prefs;
@@ -40,10 +41,42 @@ uint32_t otaStateA() {
     return s_prefs.getUInt("a", 0);
 }
 
+static const char* resetReasonName(esp_reset_reason_t r) {
+    switch (r) {
+        case ESP_RST_POWERON:   return "PWR";
+        case ESP_RST_EXT:       return "EXT";
+        case ESP_RST_SW:        return "SW";
+        case ESP_RST_PANIC:     return "PANIC";
+        case ESP_RST_INT_WDT:   return "INTWDT";
+        case ESP_RST_TASK_WDT:  return "TWDT";
+        case ESP_RST_WDT:       return "RWDT";
+        case ESP_RST_DEEPSLEEP: return "DEEP";
+        case ESP_RST_BROWNOUT:  return "BOR";
+        case ESP_RST_SDIO:      return "SDIO";
+        default:                return "?";
+    }
+}
+
 void otaStateBoot() {
     if (!ensureOpen()) return;
     s_prefs.putString("prev", s_prefs.getString("phase", ""));
     s_prefs.putUInt("boots", s_prefs.getUInt("boots", 0) + 1);
+    // Last boots' reset reasons, newest last: one read after a power cycle says
+    // whether the chip was rebooting in a loop and what ended each run.
+    String hist = s_prefs.getString("hist", "");
+    hist += resetReasonName(esp_reset_reason());
+    hist += ",";
+    while (hist.length() > 40) {
+        int comma = hist.indexOf(',');
+        if (comma < 0) break;
+        hist.remove(0, comma + 1);
+    }
+    s_prefs.putString("hist", hist);
+}
+
+String otaStateHist() {
+    if (!ensureOpen()) return String();
+    return s_prefs.getString("hist", "");
 }
 
 uint32_t otaStateBoots() {
