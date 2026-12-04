@@ -22,4 +22,5 @@ uint32_t otaStateA();
 void otaStateBoot();
 uint32_t otaStateBoots();
 String otaStatePrev();
-String otaStateHist();   // last reset reasons, newest last ("SW,PANIC,PWR,")
+String otaStateHist();
+String otaStatePanic();  // last panic: "reason|description|addr=......"   // last reset reasons, newest last ("SW,PANIC,PWR,")

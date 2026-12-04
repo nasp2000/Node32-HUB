@@ -1,7 +1,9 @@
 // ota_state.cpp — reboot/OTA phase persisted in NVS (survives a POWER CYCLE).
 #include "ota_state.h"
 #include <Preferences.h>
-#include <esp_system.h>   // esp_reset_reason(): why the last run ended
+#include <esp_system.h>
+#include "esp_private/panic_internal.h"  // panic_info_t / panic handler wrap
+#include "esp_rom_sys.h"                  // esp_rom_software_reset_system()   // esp_reset_reason(): why the last run ended
 #include <string.h>
 
 static Preferences s_prefs;
@@ -14,6 +16,27 @@ static bool ensureOpen() {
     if (s_open) return true;
     s_open = s_prefs.begin("ota_state", false);
     return s_open;
+}
+
+// Panic capture. The board has no serial: a panic that reboots must leave its
+// cause somewhere readable. RTC RAM is lock-free (safe inside a panic) and
+// survives the reset; otaStateBoot() copies it to NVS on the next boot, which
+// survives the power cycle the owner has to do.
+struct OtaPanicRec {
+    uint32_t magic;
+    char text[112];
+};
+RTC_NOINIT_ATTR OtaPanicRec gOtaPanic;
+static constexpr uint32_t kOtaPanicMagic = 0x50414E31;  // "PAN1"
+
+extern "C" void __wrap_esp_panic_handler(panic_info_t* info) {
+    gOtaPanic.magic = kOtaPanicMagic;
+    snprintf(gOtaPanic.text, sizeof(gOtaPanic.text), "%s|%s|addr=%08x",
+             (info && info->reason) ? info->reason : "?",
+             (info && info->description) ? info->description : "?",
+             (unsigned)(info ? (uintptr_t)info->addr : 0u));
+    esp_rom_software_reset_system();  // ROM: no IPC, no cache, never blocks
+    for (;;) { }
 }
 
 void otaStateSet(const char* phase, uint32_t a, uint32_t b) {
@@ -59,6 +82,13 @@ static const char* resetReasonName(esp_reset_reason_t r) {
 
 void otaStateBoot() {
     if (!ensureOpen()) return;
+    // A panic recorded in RTC RAM by __wrap_esp_panic_handler: persist it (NVS
+    // survives the power cycle, RTC does not) and clear the slot.
+    if (gOtaPanic.magic == kOtaPanicMagic) {
+        s_prefs.putString("panic", String(gOtaPanic.text));
+        s_prefs.putString("phase", "panic");
+        gOtaPanic.magic = 0;
+    }
     s_prefs.putString("prev", s_prefs.getString("phase", ""));
     s_prefs.putUInt("boots", s_prefs.getUInt("boots", 0) + 1);
     // Last boots' reset reasons, newest last: one read after a power cycle says
@@ -87,4 +117,9 @@ uint32_t otaStateBoots() {
 String otaStatePrev() {
     if (!ensureOpen()) return String();
     return s_prefs.getString("prev", "");
+}
+
+String otaStatePanic() {
+    if (!ensureOpen()) return String();
+    return s_prefs.getString("panic", "");
 }
