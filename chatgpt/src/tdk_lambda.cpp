@@ -392,12 +392,7 @@ static void tdkEnergyAppendDayTotal() {
     s_csvPending += line;
 }
 
-void tdkLambdaPersistEnergyNow() {
-    if (!s_energyDirty) return;
-    configManager.setTdkLambdaEnergy(s_dayWh, s_dayKey, s_totalWh);
-    configManager.saveSection("tdklambda");
-    s_energyDirty = false;
-}
+
 
 unsigned long csvWindowMs() {
     String v = configManager.getSdcardFlushInterval();
@@ -1064,6 +1059,13 @@ void progTick(uint32_t now) {
 }
 
 } // namespace
+
+void tdkLambdaPersistEnergyNow() {
+    if (!s_energyDirty) return;
+    configManager.setTdkLambdaEnergy(s_dayWh, s_dayKey, s_totalWh);
+    configManager.saveSection("tdklambda");
+    s_energyDirty = false;
+}
 
 // ── public API ─────────────────────────────────────────────────────────────
 // PSRAM-first allocation for the day logs/rings (internal fallback).
