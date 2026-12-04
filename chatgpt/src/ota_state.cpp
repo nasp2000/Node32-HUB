@@ -2,8 +2,7 @@
 #include "ota_state.h"
 #include <Preferences.h>
 #include <esp_system.h>
-#include "esp_private/panic_internal.h"  // panic_info_t / panic handler wrap
-#include "esp_rom_sys.h"                  // esp_rom_software_reset_system()   // esp_reset_reason(): why the last run ended
+#include <Arduino.h>                     // arduino_panic_info_t / set_arduino_panic_handler   // esp_reset_reason(): why the last run ended
 #include <string.h>
 
 static Preferences s_prefs;
@@ -29,14 +28,21 @@ struct OtaPanicRec {
 RTC_NOINIT_ATTR OtaPanicRec gOtaPanic;
 static constexpr uint32_t kOtaPanicMagic = 0x50414E31;  // "PAN1"
 
-extern "C" void __wrap_esp_panic_handler(panic_info_t* info) {
+// Runs before Arduino's default handler (which prints and reboots).
+static void otaPanicCapture(arduino_panic_info_t* info, void*) {
+    if (!info) return;
+    auto bt = [&](unsigned i) -> unsigned {
+        return (i < info->backtrace_len) ? (unsigned)info->backtrace[i] : 0u;
+    };
     gOtaPanic.magic = kOtaPanicMagic;
-    snprintf(gOtaPanic.text, sizeof(gOtaPanic.text), "%s|%s|addr=%08x",
-             (info && info->reason) ? info->reason : "?",
-             (info && info->description) ? info->description : "?",
-             (unsigned)(info ? (uintptr_t)info->addr : 0u));
-    esp_rom_software_reset_system();  // ROM: no IPC, no cache, never blocks
-    for (;;) { }
+    snprintf(gOtaPanic.text, sizeof(gOtaPanic.text),
+             "%s|pc=%08x|bt=%08x,%08x,%08x,%08x",
+             info->reason ? info->reason : "?",
+             (unsigned)(uintptr_t)info->pc, bt(0), bt(1), bt(2), bt(3));
+}
+
+void otaPanicHookInstall() {
+    set_arduino_panic_handler(otaPanicCapture, nullptr);
 }
 
 void otaStateSet(const char* phase, uint32_t a, uint32_t b) {

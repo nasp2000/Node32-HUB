@@ -20,6 +20,7 @@ uint32_t otaStateA();
 // Called once per boot: increments the boot counter and keeps the phase the
 // previous run recorded, so a reset that never comes back is still provable.
 void otaStateBoot();
+void otaPanicHookInstall();  // capture a panic in RTC RAM + NVS (no serial needed)
 uint32_t otaStateBoots();
 String otaStatePrev();
 String otaStateHist();

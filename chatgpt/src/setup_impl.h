@@ -54,6 +54,7 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     // Boot counter first: if the boot dies inside diagBootSnapshot() (RTC data),
     // the increment still proves the chip reset instead of staying deaf.
     otaStateBoot();
+    otaPanicHookInstall();
     diagBootSnapshot();
     heapTraceReset();
     heapTraceMark("boot");
