@@ -115,6 +115,12 @@ void handleTdkLambdaStatusGet(HttpRequest& req, HttpResponse& res) {
     j += F(",\"lastErrorAgeMs\":");   j += String(st.lastErrorAgeMs);
     j += F(",\"scaleVUsed\":");       j += String(st.scaleVUsed, 4);
     j += F(",\"scaleIUsed\":");       j += String(st.scaleIUsed, 4);
+    j += F(",\"kwhPrice\":");          j += String(st.kwhPrice, 4);
+    j += F(",\"sessionCostEur\":");    j += String((float)st.sessionCostEur, 6);
+    j += F(",\"dayWh\":");             j += String((float)st.dayWh, 6);
+    j += F(",\"dayCostEur\":");        j += String((float)st.dayCostEur, 6);
+    j += F(",\"totalWh\":");           j += String((float)st.totalWh, 6);
+    j += F(",\"totalCostEur\":");      j += String((float)st.totalCostEur, 6);
 
     j += F(",\"csvPath\":\"");        j += tdkJsonEscape(st.csvPath);     j += '"';
     j += F(",\"csvEvery\":");        j += String(st.csvEvery);
@@ -290,6 +296,7 @@ void handleTdkLambdaConfigGet(HttpRequest& req, HttpResponse& res) {
     j += F(",\"ro\":false");
 #endif
     j += F(",\"addr\":");        j += String(configManager.getTdkLambdaAddr());
+    j += F(",\"kwh_price\":");   j += String(configManager.getTdkLambdaKwhPrice(), 4);
     j += F(",\"inject\":");      j += configManager.getTdkLambdaInject() ? F("true") : F("false");
     j += F(",\"mode\":\"");      j += configManager.getTdkLambdaMode();                    j += '"';
     j += F(",\"cmd_v\":\"");     j += tdkJsonEscape(configManager.getTdkLambdaCmdV().c_str());     j += '"';
@@ -336,6 +343,9 @@ void handleTdkLambdaConfigPost(HttpRequest& req, HttpResponse& res) {
         tdkLambdaSetInject(inj);
         tdkLambdaSetLimits(fvmin, fvmax, fimax, lim);
     }
+
+    const String priceS = tdkFormValue(req.body, "kwh_price");
+    if (priceS.length()) tdkLambdaSetKwhPrice(priceS.toFloat());
 
     // --- safety: listen / allow-write --------------------------------------
     const String listenS = tdkFormValue(req.body, "listen");

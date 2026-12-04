@@ -549,9 +549,17 @@ void ConfigManager::ensureAllFieldsExist() {
         config["tdklambda"]["limit_v_min"] = 0.0;
         config["tdklambda"]["limit_v_max"] = 0.0;
         config["tdklambda"]["limit_i_max"] = 0.0;
+        config["tdklambda"]["kwh_price"] = 0.0;      // EUR per kWh; 0 = cost off
+        config["tdklambda"]["energy_day_wh"] = 0.0;
+        config["tdklambda"]["energy_day_key"] = 0;
+        config["tdklambda"]["energy_total_wh"] = 0.0;
         config["tdklambda"]["program_json"] = "";  // Program tab: no program yet
         Serial.println(F("CFG: ensureAllFieldsExist() created tdklambda section"));
     }
+    if (!config["tdklambda"].containsKey("kwh_price")) config["tdklambda"]["kwh_price"] = 0.0;
+    if (!config["tdklambda"].containsKey("energy_day_wh")) config["tdklambda"]["energy_day_wh"] = 0.0;
+    if (!config["tdklambda"].containsKey("energy_day_key")) config["tdklambda"]["energy_day_key"] = 0;
+    if (!config["tdklambda"].containsKey("energy_total_wh")) config["tdklambda"]["energy_total_wh"] = 0.0;
 
     if (!config.containsKey("sdcard")) {
         config["sdcard"] = JsonObject();

@@ -128,6 +128,12 @@ struct TdkStatus {
     float    progEnergyWh;
     uint32_t progTotalMs;         // estimated duration of the saved program
     char     progReason[40];      // abort reason / completion note
+    float    kwhPrice;            // EUR per kWh (0 = cost off)
+    double   sessionCostEur;      // sessionWh/1000 * price
+    double   dayWh;               // energy accumulated today (persisted daily)
+    double   dayCostEur;
+    double   totalWh;             // energy since install (persisted)
+    double   totalCostEur;
 };
 
 void tdkLambdaBegin();
@@ -150,6 +156,8 @@ bool tdkLambdaAllowWrite();
 void tdkLambdaSetPoll(bool enabled, uint32_t intervalMs);
 void tdkLambdaSetCsvEvery(uint16_t polls);   // one CSV row per N polls
 void tdkLambdaSetCsv(bool enabled);
+void tdkLambdaSetKwhPrice(float price);       // EUR per kWh (0 = cost off)
+void tdkLambdaPersistEnergyNow();             // day rollover / before OTA/reboot
 void tdkLambdaSetCsvFormat(bool sensorFormat);
 void tdkLambdaSetAutoMap(bool enabled);
 // Module switch: false stops the poll, the CSV rows and every transmission (the

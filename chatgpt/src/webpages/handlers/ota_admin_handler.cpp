@@ -191,6 +191,11 @@ void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& conte
                 }
 
                 if (!hasError && updating) {
+#if ENABLE_TDK_LAMBDA == 1
+                    // Persist the day/total energy before the reboot (one write).
+                    extern void tdkLambdaPersistEnergyNow();
+                    tdkLambdaPersistEnergyNow();
+#endif
                     if (Update.end(true)) {
                         directLogPrintln(String(F("OTA: escrito ")) + String((unsigned int)written) + String(F(" bytes.")));
                         otaUploadActive = false;

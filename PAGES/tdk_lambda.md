@@ -177,6 +177,7 @@ primeiro parágrafo de cada secção tem `title=…` com o texto em inglês e `d
 | Intervalo | `tdkPollSec` | **60…3600 s** entre leituras (piso de 1 minuto: servidor, ConfigManager e input `min='60'`) |
 | Linhas por leitura | `tdkCsvEvery` | 1…60: uma linha de CSV a cada N leituras. Com N>1 a linha leva **min/média/máx** e a energia da janela (`samples,v_min,v_max,i_min,i_max,wh`) |
 | Gravar CSV | `tdkCsvOn` | checkbox |
+| Preço kWh | `tdkPrice` | €/kWh (0 = custo desligado); `POST /api/tdk-lambda-config&kwh_price=…`; o custo é `wh/1000 × preço` |
 | Formato CSV | `tdkFmt` | `table` (default, standard: colunas, igual ao CSV do OEE/sensores) ou `sensor` (chave, valor — legado) |
 | Modo do perfil | `tdkMode2` | `dvc` (uma pergunta devolve N campos) ou `split` (V e I separadas) |
 | Perguntas | `tdkCmdV` `tdkCmdI` `tdkCmdSt` | comandos a enviar no ciclo de poll |
@@ -344,6 +345,7 @@ O programa do separador Program fica em `tdklambda.program_json` (JSON canónico
 | `enabled` | mesmo doc: **interruptor do módulo** (default `true`) — desligado não faz poll/CSV/SCPI após reboot |
 | `poll`, `poll_s`, `csv`, `csv_format` | doc de config, secção `tdklambda` (defaults em `ensureAllFieldsExist`, leitura com fallback seguro) |
 | **perfil da fonte** | mesma secção: `mode`, `cmd_v`, `cmd_i`, `cmd_state`, `map`, `scale_v`, `scale_i`, `off_v`, `off_i` — gravado por unidade e aplicado no boot (`tdkLambdaApplyProfile`) |
+| Custo de energia | `kwh_price` (€/kWh, default `0` = off), `energy_day_wh` + `energy_day_key` + `energy_total_wh` na mesma secção; gravados **1x/dia** e **antes de OTA/reboot** (nunca a cada poll) |
 | CSV | `/<sistema>/TDK_DD-MM-AAAA.csv` — **SD** quando `sdcardShouldUseSD()`, senão **LittleFS no mesmo caminho** (root dinâmico `/<sys>/` já coberto por `flash_fallback_cleanup.h`) |
 | Log TX/RX | RAM (32 linhas); o histórico completo vive no pipeline RS232 (`/monitor`, `.chart`, CSV de texto) |
 
@@ -371,6 +373,24 @@ uma escolha do utilizador. O CSV diário do TDK é o que o EMAILDAY anexa (`/Hom
 Trocar de formato a meio do dia **não mistura** os dois no mesmo ficheiro: o ficheiro do dia é
 renomeado com o sufixo do formato que tinha (`TDK_28-11-2026_sensor.csv` / `…_table.csv`) e o novo
 começa de zero com o seu cabeçalho. O `tdk_csv_report.py` ignora as linhas `#`.
+
+### 8.1 Custo de energia
+
+`kwh_price` (€/kWh) é editável no Setup do `/tdk-lambda`. O custo é sempre
+`wh / 1000 × kwh_price`; `0` desliga o cálculo e a UI mostra `--`.
+
+- **Sessão**: `sessionWh` (desde o boot) × preço.
+- **Hoje**: `energy_day_wh`, acumulado no dia local; no cambio de data é escrito
+  **uma linha** `# DAILY_TOTAL AAAA-MM-DD wh=… kwh=… cost_eur=…` no CSV do novo
+  dia (o cabeçalho é escrito antes, se o ficheiro for novo).
+- **Total**: `energy_total_wh` desde a instalação; também atualizado no fim do dia
+  e antes de OTA/reboot.
+- **Escritas**: zero por poll. O contador (`energy_day_wh`, `energy_day_key`,
+  `energy_total_wh`) vai para `tdklambda.json` **1x/dia** e **1x antes de
+  OTA/reboot**, com `saveSection("tdklambda")` (tmp → validar → rename). A linha
+  `# DAILY_TOTAL` segue o backend do CSV (SD ou espelho LittleFS).
+- O `tdk_csv_report.py` ignora `#`; ferramentas que leiam o CSV podem somar os
+  `wh` das linhas e/ou usar a linha `# DAILY_TOTAL`.
 
 ## 8b. Gráfico (decisão de desenho)
 

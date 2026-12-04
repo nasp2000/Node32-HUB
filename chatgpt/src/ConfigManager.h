@@ -1485,6 +1485,36 @@ public:
     float getTdkLambdaLimitVMin() { return _tdkFloat("limit_v_min", 0.0f); }
     float getTdkLambdaLimitVMax() { return _tdkFloat("limit_v_max", 0.0f); }
     float getTdkLambdaLimitIMax() { return _tdkFloat("limit_i_max", 0.0f); }
+    // Energy price (EUR per kWh) and the persisted day/total energy counters.
+    // Written only once a day and before OTA/reboot, never per poll.
+    float getTdkLambdaKwhPrice() { return _tdkFloat("kwh_price", 0.0f); }
+    bool setTdkLambdaKwhPrice(float price) {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) config["tdklambda"].to<JsonObject>();
+        if (price < 0.0f) price = 0.0f;
+        config["tdklambda"]["kwh_price"] = price;
+        markDirtyAndScheduleSave();
+        return true;
+    }
+    double getTdkLambdaEnergyDayWh() {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("energy_day_wh")) return 0.0;
+        return config["tdklambda"]["energy_day_wh"].as<double>();
+    }
+    int getTdkLambdaEnergyDayKey() {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("energy_day_key")) return 0;
+        return config["tdklambda"]["energy_day_key"].as<int>();
+    }
+    double getTdkLambdaEnergyTotalWh() {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("energy_total_wh")) return 0.0;
+        return config["tdklambda"]["energy_total_wh"].as<double>();
+    }
+    bool setTdkLambdaEnergy(double dayWh, int dayKey, double totalWh) {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) config["tdklambda"].to<JsonObject>();
+        config["tdklambda"]["energy_day_wh"] = dayWh;
+        config["tdklambda"]["energy_day_key"] = dayKey;
+        config["tdklambda"]["energy_total_wh"] = totalWh;
+        markDirtyAndScheduleSave();
+        return true;
+    }
     bool setTdkLambdaExtras(int addr, bool inject, bool limitsEnabled,
                             float vMin, float vMax, float iMax) {
         if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) config["tdklambda"].to<JsonObject>();

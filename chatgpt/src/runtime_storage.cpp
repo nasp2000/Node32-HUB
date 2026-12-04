@@ -388,6 +388,7 @@ bool safeFlushBeforeCriticalCommand(const String& commandName) {
     // the SD checks below: on a board without SD the rows go to LittleFS, which
     // is exactly the backend the mailer lists.
     { extern bool tdkLambdaCsvFlushNow(); (void)tdkLambdaCsvFlushNow(); }
+    { extern void tdkLambdaPersistEnergyNow(); tdkLambdaPersistEnergyNow(); }
 #endif
 
     if (!configManager.getSdcardEnabled()) return true;

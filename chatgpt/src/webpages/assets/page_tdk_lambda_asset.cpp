@@ -369,6 +369,9 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
     <h3 class='tdk-subtitle' data-i18n='tdkSessionTitle'>Since boot</h3>
     <div class='tdk-grid'>
       <div class='tdk-val' title='Energy delivered since boot (V x I integrated over time)' data-i18n-title='tdkTipSessWh'><div class='k'>Energy</div><div class='v' id='sessWh' style='font-size:18px'>--</div></div>
+      <div class='tdk-val' title='Cost of the energy delivered since boot' data-i18n-title='tdkTipSessCost'><div class='k' data-i18n='tdkCost'>Cost</div><div class='v' id='sessCost' style='font-size:18px'>--</div></div>
+      <div class='tdk-val' title='Energy and cost accumulated today (persisted at day end)' data-i18n-title='tdkTipDayCost'><div class='k' data-i18n='tdkToday'>Today</div><div class='v' id='dayCost' style='font-size:18px'>--</div></div>
+      <div class='tdk-val' title='Energy and cost accumulated since install (persisted daily)' data-i18n-title='tdkTipTotalCost'><div class='k' data-i18n='tdkTotal'>Total</div><div class='v' id='totalCost' style='font-size:18px'>--</div></div>
       <div class='tdk-val' title='Time the supply spent in current limit (CC)' data-i18n-title='tdkTipSessCc'><div class='k'>In CC</div><div class='v' id='sessCc' style='font-size:18px'>--</div></div>
       <div class='tdk-val' title='Time with the output current at its setpoint' data-i18n-title='tdkTipSessLim'><div class='k'>At limit</div><div class='v' id='sessLim' style='font-size:18px'>--</div></div>
       <div class='tdk-val' title='Time with the output switched off' data-i18n-title='tdkTipSessOff'><div class='k'>Output off</div><div class='v' id='sessOff' style='font-size:18px'>--</div></div>
@@ -417,6 +420,7 @@ Every command and reply also appears in the <a href='/monitor' title='Open the S
       <label class='tdk-field' title='Unit rated voltage (e.g. 600 on a GENH600); used to validate the profile detection' data-i18n-title='tdkTipRateV'>Rated V<input id='tdkRateV' type='number' min='0.1' step='any' value='600'></label>
       <label class='tdk-field' title='Unit rated current (e.g. 1.3 on a GENH600); used to validate the profile detection' data-i18n-title='tdkTipRateI'>Rated I<input id='tdkRateI' type='number' min='0.001' step='any' value='1.3'></label>
       <label class='tdk-field' title='Multi-drop address prefix for supplies on an addressed bus; 0 means none' data-i18n-title='tdkTipAddr'>Addr (0 = off)<input id='tdkAddr' value='0'></label>
+      <label class='tdk-field' title='Price per kWh used to show the cost in euros; 0 disables it' data-i18n-title='tdkTipKwhPrice'><span data-i18n='tdkKwhPrice'>kWh price (€)</span><input id='tdkPrice' value='0' title='Price per kWh used to show the cost in euros; 0 disables it'></label>
     </div>
     <div class='tdk-row' style='margin-top:10px'>
       <label class='tdk-note' title='Also emit a TDK sensor line, so the values reach the charts and alarms' data-i18n-title='tdkTipInject'><input type='checkbox' id='tdkInject' onchange='tdkSaveExtras()'> Also inject a sensor-style line (<code>TDK &hellip;, vout, &hellip;</code>) into the monitor/chart</label>
@@ -544,6 +548,11 @@ function tdkStatus(){
     _tdkQ('csvFormat').textContent=(st.csvSensorFormat?'sensor':'table');
     var wh = st.sessionWh||0;
     _tdkQ('sessWh').textContent = (wh>=1000? (wh/1000).toFixed(2)+' kWh' : wh.toFixed(2)+' Wh');
+    var p = Number(st.kwhPrice)||0;
+    function _eur(c){ return (p>0? '€'+Number(c||0).toFixed(2) : '--'); }
+    _tdkQ('sessCost').textContent = _eur(st.sessionCostEur);
+    _tdkQ('dayCost').textContent  = (Number(st.dayWh||0)>=1000 ? (Number(st.dayWh)/1000).toFixed(2)+' kWh' : Number(st.dayWh||0).toFixed(2)+' Wh') + (p>0? ' · €'+Number(st.dayCostEur||0).toFixed(2) : '');
+    _tdkQ('totalCost').textContent = (Number(st.totalWh||0)>=1000 ? (Number(st.totalWh)/1000).toFixed(2)+' kWh' : Number(st.totalWh||0).toFixed(2)+' Wh') + (p>0? ' · €'+Number(st.totalCostEur||0).toFixed(2) : '');
     _tdkQ('sessCc').textContent  = _tdkDur(st.sessionCcMs);
     _tdkQ('sessLim').textContent = _tdkDur(st.sessionLimitMs);
     _tdkQ('sessOff').textContent = _tdkDur(st.sessionOffMs);
@@ -800,6 +809,7 @@ function tdkLoadCfg(){
     _tdkQ('tdkRateI').value=(d.rate_i!==undefined?d.rate_i:1.3);
     _tdkQ('tdkAuto').checked=(d.auto_map!==false);
     _tdkQ('tdkAddr').value=(d.addr!==undefined?d.addr:0);
+    _tdkQ('tdkPrice').value=(d.kwh_price!==undefined?d.kwh_price:0);
     _tdkQ('tdkInject').checked=!!d.inject;
     if(d.limits){
       _tdkQ('tdkLimOn').checked=!!d.limits.enabled;
@@ -867,6 +877,7 @@ function tdkSaveSafety(){
 
 function tdkSaveExtras(){
   var b='addr='+encodeURIComponent(_tdkQ('tdkAddr').value)+
+        '&kwh_price='+encodeURIComponent(_tdkQ('tdkPrice').value)+
         '&inject='+(_tdkQ('tdkInject').checked?'1':'0')+
         '&limits_enabled='+(_tdkQ('tdkLimOn').checked?'1':'0')+
         '&limit_v_min='+encodeURIComponent(_tdkQ('tdkLimVMin').value)+
@@ -899,6 +910,7 @@ function tdkAllBody(){
         '&format='+encodeURIComponent(_tdkQ('tdkFmt').value)+
         tdkProfileBody()+
         '&addr='+encodeURIComponent(_tdkQ('tdkAddr').value)+
+        '&kwh_price='+encodeURIComponent(_tdkQ('tdkPrice').value)+
         '&inject='+(_tdkQ('tdkInject').checked?'1':'0')+
         '&limits_enabled='+(_tdkQ('tdkLimOn').checked?'1':'0')+
         '&limit_v_min='+encodeURIComponent(_tdkQ('tdkLimVMin').value)+

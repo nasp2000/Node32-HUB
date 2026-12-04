@@ -177,6 +177,14 @@ uint16_t      s_csvEvery = 1;        // one CSV row per N polls (1 = every poll)
 TdkAgg        s_agg;                 // window being accumulated for the next row
 TdkSession    s_session;             // since boot: Wh, CC, limit, off, transitions
 uint32_t      s_sessionLastMs = 0;   // millis() of the previous session sample
+// Energy cost counters. Day/total are persisted only at day rollover and before
+// OTA/reboot; the session Wh already comes from s_session.
+double        s_dayWh = 0.0;
+double        s_totalWh = 0.0;
+double        s_energyLastWh = 0.0;  // s_session.wh at the previous sample
+int           s_dayKey = 0;           // YYYYMMDD
+float         s_kwhPrice = 0.0f;      // EUR per kWh (0 = cost off)
+bool          s_energyDirty = false;
 // ── device profile (which queries, how to read the reply) ──────────────────
 bool          s_profileDvc = true;          // "dvc" (one query, N fields) vs "split"
 char          s_cmdV[16]   = "DVC?";        // dvc mode: the only query; split: voltage
@@ -355,6 +363,42 @@ String csvPathNow() {
     return sd_layout::dayDataFile(sys, "TDK", String(csvDateSuffix()), "csv");
 }
 
+static int tdkDayKey() {
+    time_t now = time(nullptr);
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    return (ti.tm_year + 1900) * 10000 + (ti.tm_mon + 1) * 100 + ti.tm_mday;
+}
+
+static void tdkEnergyAdd(double wh) {
+    if (!(wh > 0.0)) return;
+    s_dayWh += wh;
+    s_totalWh += wh;
+    s_energyDirty = true;
+}
+
+// One line per day in the CSV series. It is appended to the new day's file,
+// labelled with the day it totals, so a single file does not need reopening.
+static void tdkEnergyAppendDayTotal() {
+    if (!s_csvEnabled || s_dayKey == 0 || s_dayWh <= 0.0) return;
+    const int y = s_dayKey / 10000;
+    const int m = (s_dayKey / 100) % 100;
+    const int d = s_dayKey % 100;
+    const double cost = (s_dayWh / 1000.0) * (double)s_kwhPrice;
+    char line[160];
+    snprintf(line, sizeof(line),
+             "# DAILY_TOTAL %04d-%02d-%02d wh=%.6f kwh=%.6f cost_eur=%.6f\n",
+             y, m, d, s_dayWh, s_dayWh / 1000.0, cost);
+    s_csvPending += line;
+}
+
+void tdkLambdaPersistEnergyNow() {
+    if (!s_energyDirty) return;
+    configManager.setTdkLambdaEnergy(s_dayWh, s_dayKey, s_totalWh);
+    configManager.saveSection("tdklambda");
+    s_energyDirty = false;
+}
+
 unsigned long csvWindowMs() {
     String v = configManager.getSdcardFlushInterval();
     if (v == "10m") return 600000UL;
@@ -486,6 +530,24 @@ void csvAppendSample() {
     const bool atLimit = (s_values.iSet > 0.0f && s_values.iMeas >= 0.98f * s_values.iSet);
     s_session.add(s_values.vMeas, s_values.iMeas, s_values.mode, s_values.outOn, atLimit, dt);
     s_sessionLastMs = nowMs;
+
+    // Day/total counters follow the session integral; this is cheap RAM work.
+    const double deltaWh = s_session.wh - s_energyLastWh;
+    if (deltaWh > 0.0) {
+        s_energyLastWh = s_session.wh;
+        tdkEnergyAdd(deltaWh);
+    }
+    {
+        const int today = tdkDayKey();
+        if (s_dayKey == 0) s_dayKey = today;
+        else if (today != s_dayKey) {
+            tdkEnergyAppendDayTotal();   // one total line per day, at rollover
+            s_dayWh = 0.0;
+            s_dayKey = today;
+            s_energyDirty = true;
+            tdkLambdaPersistEnergyNow(); // 1 config write/day
+        }
+    }
 
     if (!s_csvEnabled) { s_agg.clear(nowMs); return; }
     if (s_csvEvery < 1) s_csvEvery = 1;
@@ -1043,6 +1105,21 @@ void tdkLambdaBegin() {
     s_agg.clear(millis());
     s_session.clear();
     s_sessionLastMs = millis();
+    s_kwhPrice = configManager.getTdkLambdaKwhPrice();
+    s_dayWh = configManager.getTdkLambdaEnergyDayWh();
+    s_totalWh = configManager.getTdkLambdaEnergyTotalWh();
+    s_dayKey = configManager.getTdkLambdaEnergyDayKey();
+    s_energyLastWh = 0.0;
+    {
+        const int today = tdkDayKey();
+        if (s_dayKey == 0) s_dayKey = today;
+        else if (s_dayKey != today) {
+            tdkEnergyAppendDayTotal();   // close the previous day in the CSV series
+            s_dayWh = 0.0;
+            s_dayKey = today;
+            s_energyDirty = true;
+        }
+    }
     tdkLambdaApplyProfile(configManager.getTdkLambdaMode().c_str(),
                           configManager.getTdkLambdaCmdV().c_str(),
                           configManager.getTdkLambdaCmdI().c_str(),
@@ -1230,6 +1307,12 @@ TdkStatus tdkLambdaGetStatus() {
     st.csvRowMs = s_pollMs * (uint32_t)(s_csvEvery ? s_csvEvery : 1);
     st.aggCount = s_agg.n;
     st.sessionWh = s_session.wh;
+    st.kwhPrice = s_kwhPrice;
+    st.sessionCostEur = (s_session.wh / 1000.0) * (double)s_kwhPrice;
+    st.dayWh = s_dayWh;
+    st.dayCostEur = (s_dayWh / 1000.0) * (double)s_kwhPrice;
+    st.totalWh = s_totalWh;
+    st.totalCostEur = (s_totalWh / 1000.0) * (double)s_kwhPrice;
     st.sessionCcMs = s_session.ccMs;
     st.sessionLimitMs = s_session.limMs;
     st.sessionOffMs = s_session.offMs;
@@ -1464,6 +1547,11 @@ void tdkLambdaSetCsvFormat(bool sensorFormat) {
 void tdkLambdaSetCsv(bool enabled) {
     s_csvEnabled = enabled;
     if (!enabled) s_csvPending = "";
+}
+
+void tdkLambdaSetKwhPrice(float price) {
+    s_kwhPrice = (price > 0.0f) ? price : 0.0f;
+    configManager.setTdkLambdaKwhPrice(s_kwhPrice);
 }
 
 
