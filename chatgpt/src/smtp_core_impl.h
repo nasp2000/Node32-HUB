@@ -1517,7 +1517,12 @@ static void safeRebootArmHwReset() {
     rwdt_ll_set_flashboot_en(hw, true);
     rwdt_ll_set_chip_reset_en(hw, true);
     rwdt_ll_set_sys_reset_length(hw, WDT_RESET_SIG_LENGTH_3_2us);
-    rwdt_ll_config_stage(hw, WDT_STAGE0, 200000, WDT_STAGE_ACTION_RESET_SYSTEM);
+    // Stage 0 divides the value by 2 and then by 2^(1+efuse WDT_DELAY_SEL), so a
+    // "short" arm can fire in tens of milliseconds. It has to be long enough for
+    // the next boot to disarm it (setup step 1), otherwise the board boot-loops
+    // forever: the config lives in the RTC domain and survives the reset.
+    // 16e6 ticks = 3.3 s (sel=3) .. 53 s (sel=0).
+    rwdt_ll_config_stage(hw, WDT_STAGE0, 16000000, WDT_STAGE_ACTION_RESET_SYSTEM);
     rwdt_ll_enable(hw);
     // Recorded so the next boot knows the arm really took (err, enabled, unlocked)
     otaStateSet("armed", (uint32_t)twdt, rwdt_ll_check_if_enabled(hw) ? 1u : 0u);
