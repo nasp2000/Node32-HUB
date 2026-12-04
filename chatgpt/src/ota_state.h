@@ -23,4 +23,4 @@ void otaStateBoot();
 void otaPanicHookInstall();  // capture a panic in RTC RAM + NVS (no serial needed)
 uint32_t otaStateBoots();
 String otaStatePrev();
-String otaStatePanic();  // last panic: "reason|description|addr=......"   // last reset reasons, newest last ("SW,PANIC,PWR,")
+String otaStatePanic();  // last panic as "pc=........ bt=........,........,........,........"
