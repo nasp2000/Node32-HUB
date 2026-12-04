@@ -281,21 +281,25 @@ void diagBootSnapshot() {
     if (r.magic != kDiagTraceMagic || r.count == 0) {
         s_prevValid = false;
         if (!s_prevText) s_prevText = (char*)psramCalloc(kPrevTextBytes);
-        if (!s_prevText) return;
         if (s_prevText) s_prevText[0] = '\0';
     } else {
-        // Oldest → newest, all in ONE line: logSystemEvent() throttles per
-        // event type (60 s), so one line per step would lose everything but the first.
-        const uint32_t n = (r.count < DIAG_TRACE_SLOTS) ? r.count : DIAG_TRACE_SLOTS;
-        int used = snprintf(s_prevText, kPrevTextBytes, "PREV-RUN-TRACE %u steps:", (unsigned)n);
-        for (uint32_t i = 0; i < n && used > 0 && used < (int)kPrevTextBytes - 40; i++) {
-            const uint32_t idx = (r.head + DIAG_TRACE_SLOTS - n + i) % DIAG_TRACE_SLOTS;
-            used += snprintf(s_prevText + used, kPrevTextBytes - (size_t)used, " %lums:%s",
-                             (unsigned long)r.e[idx].ms, r.e[idx].tag);
+        if (!s_prevText) s_prevText = (char*)psramCalloc(kPrevTextBytes);
+        if (s_prevText) {
+            // Oldest → newest, all in ONE line: logSystemEvent() throttles per
+            // event type (60 s), so one line per step would lose everything but the first.
+            const uint32_t n = (r.count < DIAG_TRACE_SLOTS) ? r.count : DIAG_TRACE_SLOTS;
+            int used = snprintf(s_prevText, kPrevTextBytes, "PREV-RUN-TRACE %u steps:", (unsigned)n);
+            for (uint32_t i = 0; i < n && used > 0 && used < (int)kPrevTextBytes - 40; i++) {
+                const uint32_t idx = (r.head + DIAG_TRACE_SLOTS - n + i) % DIAG_TRACE_SLOTS;
+                used += snprintf(s_prevText + used, kPrevTextBytes - (size_t)used, " %lums:%s",
+                                 (unsigned long)r.e[idx].ms, r.e[idx].tag);
+            }
+            if (used < 0) used = 0;
+            s_prevText[kPrevTextBytes - 1] = '\0';
+            s_prevValid = true;
+        } else {
+            s_prevValid = false;
         }
-        if (used < 0) used = 0;
-        s_prevText[kPrevTextBytes - 1] = '\0';
-        s_prevValid = true;
     }
     // A cold power-on has no previous run to report: clear the stale areas and
     // skip the log line.

@@ -131,8 +131,3 @@ String otaStatePrev() {
     if (!ensureOpen()) return String();
     return s_prefs.getString("prev", "");
 }
-
-String otaStatePanic() {
-    if (!ensureOpen()) return String();
-    return s_prefs.getString("panic", "");
-}
