@@ -23,7 +23,8 @@ static bool ensureOpen() {
 // survives the power cycle the owner has to do.
 struct OtaPanicRec {
     uint32_t magic;
-    char text[112];
+    uint32_t pc;
+    uint32_t bt[4];
 };
 RTC_NOINIT_ATTR OtaPanicRec gOtaPanic;
 static constexpr uint32_t kOtaPanicMagic = 0x50414E31;  // "PAN1"
@@ -31,14 +32,10 @@ static constexpr uint32_t kOtaPanicMagic = 0x50414E31;  // "PAN1"
 // Runs before Arduino's default handler (which prints and reboots).
 static void otaPanicCapture(arduino_panic_info_t* info, void*) {
     if (!info) return;
-    auto bt = [&](unsigned i) -> unsigned {
-        return (i < info->backtrace_len) ? (unsigned)info->backtrace[i] : 0u;
-    };
+    gOtaPanic.pc = (uint32_t)(uintptr_t)info->pc;
+    for (int i = 0; i < 4; i++)
+        gOtaPanic.bt[i] = (i < (int)info->backtrace_len) ? (uint32_t)info->backtrace[i] : 0u;
     gOtaPanic.magic = kOtaPanicMagic;
-    snprintf(gOtaPanic.text, sizeof(gOtaPanic.text),
-             "%s|pc=%08x|bt=%08x,%08x,%08x,%08x",
-             info->reason ? info->reason : "?",
-             (unsigned)(uintptr_t)info->pc, bt(0), bt(1), bt(2), bt(3));
 }
 
 void otaPanicHookInstall() {
@@ -70,49 +67,59 @@ uint32_t otaStateA() {
     return s_prefs.getUInt("a", 0);
 }
 
-static const char* resetReasonName(esp_reset_reason_t r) {
+
+static uint8_t resetReasonCode(esp_reset_reason_t r) {
     switch (r) {
-        case ESP_RST_POWERON:   return "PWR";
-        case ESP_RST_EXT:       return "EXT";
-        case ESP_RST_SW:        return "SW";
-        case ESP_RST_PANIC:     return "PANIC";
-        case ESP_RST_INT_WDT:   return "INTWDT";
-        case ESP_RST_TASK_WDT:  return "TWDT";
-        case ESP_RST_WDT:       return "RWDT";
-        case ESP_RST_DEEPSLEEP: return "DEEP";
-        case ESP_RST_BROWNOUT:  return "BOR";
-        case ESP_RST_SDIO:      return "SDIO";
-        default:                return "?";
+        case ESP_RST_POWERON:   return 1;
+        case ESP_RST_EXT:       return 2;
+        case ESP_RST_SW:        return 3;
+        case ESP_RST_PANIC:     return 4;
+        case ESP_RST_INT_WDT:   return 5;
+        case ESP_RST_TASK_WDT:  return 6;
+        case ESP_RST_WDT:       return 7;
+        case ESP_RST_DEEPSLEEP: return 8;
+        case ESP_RST_BROWNOUT:  return 9;
+        case ESP_RST_SDIO:      return 10;
+        default:                return 15;
     }
 }
 
 void otaStateBoot() {
     if (!ensureOpen()) return;
-    // A panic recorded in RTC RAM by __wrap_esp_panic_handler: persist it (NVS
-    // survives the power cycle, RTC does not) and clear the slot.
-    if (gOtaPanic.magic == kOtaPanicMagic) {
-        s_prefs.putString("panic", String(gOtaPanic.text));
-        s_prefs.putString("phase", "panic");
-        gOtaPanic.magic = 0;
-    }
     s_prefs.putString("prev", s_prefs.getString("phase", ""));
     s_prefs.putUInt("boots", s_prefs.getUInt("boots", 0) + 1);
-    // Last boots' reset reasons, newest last: one read after a power cycle says
-    // whether the chip was rebooting in a loop and what ended each run.
-    String hist = s_prefs.getString("hist", "");
-    hist += resetReasonName(esp_reset_reason());
-    hist += ",";
-    while (hist.length() > 40) {
-        int comma = hist.indexOf(',');
-        if (comma < 0) break;
-        hist.remove(0, comma + 1);
+    // Packed ring of the last 8 reset reasons (4 bits each) in ONE u32 key: a
+    // fixed-size in-place write, so it never fails when the NVS is full for
+    // strings (which is what stopped the old text history).
+    uint32_t ring = s_prefs.getUInt("ring", 0);
+    ring = ((ring << 4) | (uint32_t)resetReasonCode(esp_reset_reason())) & 0xFFFFFFFFu;
+    s_prefs.putUInt("ring", ring);
+    // A panic captured by the Arduino hook in RTC RAM: copy to fixed keys.
+    if (gOtaPanic.magic == kOtaPanicMagic) {
+        s_prefs.putUInt("pk", 1);
+        s_prefs.putUInt("pc", gOtaPanic.pc);
+        for (int i = 0; i < 4; i++) {
+            char k[4] = {'b', (char)('0' + i), 0, 0};
+            s_prefs.putUInt(k, gOtaPanic.bt[i]);
+        }
+        gOtaPanic.magic = 0;
     }
-    s_prefs.putString("hist", hist);
 }
 
-String otaStateHist() {
+uint32_t otaStateRing() {
+    if (!ensureOpen()) return 0;
+    return s_prefs.getUInt("ring", 0);
+}
+
+String otaStatePanic() {
     if (!ensureOpen()) return String();
-    return s_prefs.getString("hist", "");
+    if (!s_prefs.getUInt("pk", 0)) return String();
+    char buf[80];
+    snprintf(buf, sizeof(buf), "pc=%08x bt=%08x,%08x,%08x,%08x",
+             (unsigned)s_prefs.getUInt("pc", 0),
+             (unsigned)s_prefs.getUInt("b0", 0), (unsigned)s_prefs.getUInt("b1", 0),
+             (unsigned)s_prefs.getUInt("b2", 0), (unsigned)s_prefs.getUInt("b3", 0));
+    return String(buf);
 }
 
 uint32_t otaStateBoots() {

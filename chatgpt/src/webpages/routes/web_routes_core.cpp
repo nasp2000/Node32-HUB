@@ -219,7 +219,7 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
                       String(F(",\"trace\":\"")) + tr + String(F("\",\"stage\":\"")) + st +
                       String(F("\",\"ota_phase\":\"")) + otaStatePhase() +
                       String(F("\",\"ota_prev\":\"")) + otaStatePrev() +
-                      String(F("\",\"ota_hist\":\"")) + otaStateHist() +
+                      String(F("\",\"ota_ring\":")) + String((unsigned long)otaStateRing(), HEX) +
                       String(F("\",\"ota_panic\":\"")) + otaStatePanic() +
                       String(F("\",\"ota_boots\":")) + String((unsigned long)otaStateBoots()) +
                       String(F("\",\"ota_ms\":")) + String((unsigned long)otaStateMs()) +
