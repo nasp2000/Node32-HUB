@@ -1496,18 +1496,24 @@ static void IRAM_ATTR safeRebootArmHwReset() {
     rwdt_ll_set_flashboot_en(hw, true);
     rwdt_ll_set_chip_reset_en(hw, true);
     rwdt_ll_set_sys_reset_length(hw, WDT_RESET_SIG_LENGTH_3_2us);
-    rwdt_ll_config_stage(hw, WDT_STAGE0, 100000, WDT_STAGE_ACTION_RESET_SYSTEM);
+    rwdt_ll_config_stage(hw, WDT_STAGE0, 200000, WDT_STAGE_ACTION_RESET_SYSTEM);
     rwdt_ll_enable(hw);
+    // Lock the WDT registers afterwards: the IDF task WDT (CONFIG_ESP_TASK_WDT_INIT,
+    // idle task on CPU0) feeds this same RWDT peripheral every loop, so an unlocked
+    // stage-0 reset never expires. With the key gone, every feed write is ignored.
+    rwdt_ll_write_protect_enable(hw);
 }
 
 void safeRebootNow() {
-    otaStateSet("reset_now");
+    otaStateSet("now_pins");   // step marks: the last one recorded names the blocker
     diagTraceMark("reboot:noos");
     // GPIO46 is a S3 strapping pin (buzzer). Held high across a reset the chip
     // starts in download mode and never runs the app.
     pinMode(46, OUTPUT);
     digitalWrite(46, LOW);
+    otaStateSet("now_wdt");
     safeRebootArmHwReset();
+    otaStateSet("armed");
     esp_restart_noos();  // noreturn
 }
 
