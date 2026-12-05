@@ -34,7 +34,14 @@ function extractFn(text, name, where) {
 
 // The minified sendCmd of the /serial-monitor page.
 function extractSendCmd() {
-  return extractFn(fs.readFileSync(SRC, 'utf8'), 'sendCmd', SRC);
+  // Scope to the serial-monitor page function: the merged /data-reception page
+  // also defines a sendCmd() (different deps: els + dest), and the naive
+  // first-match extraction used to pick that one (CI failure 2026-12-05).
+  var text = fs.readFileSync(SRC, 'utf8');
+  var a = text.indexOf('void streamSharedSerialMonitorPage');
+  ok(a > 0, 'streamSharedSerialMonitorPage not found in ' + SRC);
+  var region = text.slice(a);
+  return extractFn(region, 'sendCmd', 'streamSharedSerialMonitorPage');
 }
 
 // The real reply helpers from auto.js (window._readApiReply / _apiReplyText).
