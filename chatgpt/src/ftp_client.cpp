@@ -26,6 +26,7 @@
 #include <freertos/task.h>
 #include <freertos/semphr.h>
 #include <esp_heap_caps.h>
+#include <algorithm>
 #include "psram_alloc.h" // PSRAM-first status store
 #include <time.h>
 #include "rtc_state_util.h"
@@ -883,6 +884,41 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
     else if (fs == FTP_FS_LFS) ftpLfsScan(path, "", filter, out);
 #endif
     else ftpPsramScan("/", filter, out);  // AUTO + SD inactive → PSRAM fallback
+
+    // Newest first by date extracted from name (supports ISO YYYY-MM-DD and
+    // dd-mm-YYYY used by PROXIMITY/stopbins). Prevents fresh files from starving
+    // behind an old backlog when max_files or a lost only_new journal limits a cycle.
+    auto dateKey = [](const String& p) -> uint32_t {
+        // returns YYYYMMDD as number, 0 if not found
+        const char* s = p.c_str();
+        // ISO: YYYY-MM-DD
+        for (const char* q = s; *q; ++q) {
+            if (q[0]>='2'&&q[0]<='2'&&q[1]>='0'&&q[2]>='0'&&q[2]<='9'&&q[3]>='0'&&q[3]<='9'
+                &&q[4]=='-'&&q[5]>='0'&&q[5]<='1'&&q[7]=='-'&&q[8]>='0'&&q[8]<='3') {
+                int y=(q[0]-'0')*1000+(q[1]-'0')*100+(q[2]-'0')*10+(q[3]-'0');
+                int m=(q[5]-'0')*10+(q[6]-'0');
+                int d=(q[8]-'0')*10+(q[9]-'0');
+                return (uint32_t)y*10000u + (uint32_t)m*100u + (uint32_t)d;
+            }
+        }
+        // dd-mm-YYYY
+        for (const char* q = s; *q; ++q) {
+            if (q[0]>='0'&&q[0]<='3'&&q[1]>='0'&&q[1]<='9'&&q[2]=='-'
+                &&q[3]>='0'&&q[3]<='1'&&q[4]>='0'&&q[4]<='9'&&q[5]=='-'
+                &&q[6]=='2'&&q[7]=='0'&&q[8]>='0'&&q[8]<='9'&&q[9]>='0'&&q[9]<='9') {
+                int d=(q[0]-'0')*10+(q[1]-'0');
+                int m=(q[3]-'0')*10+(q[4]-'0');
+                int y=(q[6]-'0')*1000+(q[7]-'0')*100+(q[8]-'0')*10+(q[9]-'0');
+                return (uint32_t)y*10000u + (uint32_t)m*100u + (uint32_t)d;
+            }
+        }
+        return 0;
+    };
+    std::sort(out.begin(), out.end(), [&](const FtpCandidate& a, const FtpCandidate& b) {
+        uint32_t ka = dateKey(a.relPath), kb = dateKey(b.relPath);
+        if (ka != kb) return ka > kb;
+        return a.relPath > b.relPath;
+    });
 }
 
 static String ftpLoadSentList() {

@@ -239,8 +239,11 @@ void dailyRebootEffectiveHM(int* hourOut, int* minuteOut) {
     int sh = 0, sm = 0;
     if (dailyRebootFollowsShifts()) {
 #if ENABLE_PROXIMITY==1
+        // Fire after the real last-shift boundary (hour:minute) + grace, so the
+        // reboot lands after shift close + email (never before the shift end).
         int tot = rebootEffectiveTotalMin(true, (int)proximityShiftDayBoundaryHour(),
-                                          kRebootShiftGraceMin, 0);
+                                          kRebootShiftGraceMin, 0,
+                                          (int)proximityShiftDayBoundaryMinute());
         sh = tot / 60;
         sm = tot % 60;
 #endif

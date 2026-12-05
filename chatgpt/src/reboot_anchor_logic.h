@@ -37,16 +37,19 @@ inline bool rebootS1FollowsShifts(bool shiftsEnabled, int nSlots) {
 }
 
 // Effective fire time of a slot, in minutes since midnight (0..1439).
-// follows: from rebootS1FollowsShifts (slot 1 only); boundaryHour 0..23 and
-// graceMin >= 0 shift the fire past the last shift end; otherwise the stored
-// time passes through unchanged.
+// follows: from rebootS1FollowsShifts (slot 1 only); boundaryHour 0..23,
+// boundaryMinute 0..59 and graceMin >= 0 shift the fire past the last shift
+// end (so 23:07 + 1 min grace fires at 23:08, never at 23:01); otherwise the
+// stored time passes through unchanged.
 inline int rebootEffectiveTotalMin(bool follows, int boundaryHour, int graceMin,
-                                   int storedTotalMin) {
+                                   int storedTotalMin, int boundaryMinute = 0) {
     if (!follows) return storedTotalMin;
     if (boundaryHour < 0) boundaryHour = 0;
     if (boundaryHour > 23) boundaryHour = 23;
+    if (boundaryMinute < 0) boundaryMinute = 0;
+    if (boundaryMinute > 59) boundaryMinute = 59;
     if (graceMin < 0) graceMin = 0;
-    int total = boundaryHour * 60 + graceMin;
+    int total = boundaryHour * 60 + boundaryMinute + graceMin;
     if (total > 1439) total = 1439;
     return total;
 }

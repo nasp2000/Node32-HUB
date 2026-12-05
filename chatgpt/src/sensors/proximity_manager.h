@@ -598,11 +598,15 @@ uint32_t proximityPlannedStopSec(time_t resetWall, time_t nowWall);
 // proximityCountElapsedSec(ch). Single call site helper for the 5 OEE callers.
 uint32_t proximityChannelPlannedStopSec(uint8_t ch);
 
-// Day-boundary hour (0-23) that the daily SD file/folder should roll over at,
+// Day-boundary hour (0-23) that the daily SD file/folder rolls over at,
 // derived from the shift config so shift reports are not cut near midnight.
-// Returns 0 when a shift starts at 00:00, or when shifts are disabled/empty.
-// Otherwise returns the latest (last) shift start hour of the day.
+// Returns 0 when a 00:00 shift exists or shifts are disabled. The daily rollover
+// stays hour-aligned on purpose: it must coincide with the shift close.
 uint8_t proximityShiftDayBoundaryHour();
+// Minute of that same last shift start (e.g. 7 for 23:07). Only the scheduled
+// reboot uses it so the reboot lands after the real shift end + email, never
+// before it. Do NOT feed this into the day rollover (would desync close/file).
+uint8_t proximityShiftDayBoundaryMinute();
 
 // The calendar date (day/month/year) a given time belongs to once the
 // day-boundary offset is applied. Fills the passed tm with the aligned date.

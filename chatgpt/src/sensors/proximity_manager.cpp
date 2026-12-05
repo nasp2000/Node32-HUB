@@ -3031,7 +3031,28 @@ static void _proxShiftTick(uint32_t nowMs) {    ProximityShiftConfig sc = proxim
         // only capture fresh when there is nothing usable saved (first boot,
         // config change, another day/shift, or stale counters).
         if (_proxRestoreShiftBaselines(newShift)) return;
+        // Restore failed. If live counters are non-zero this is a mid-shift
+        // reboot with missing/stale baselines: capturing bases = current counters
+        // would make the shift-end delta 0 (silent data loss). Keep bases at 0
+        // so the delta reflects the full counter (may over-count, never drops
+        // production). Only capture fresh when counters are zero (real fresh start).
+        bool hasLive = false;
+        for (uint8_t i = 0; i < PROXIMITY_CHANNELS; i++) {
+            noInterrupts();
+            uint32_t cin = _ch[i].count_in;
+            uint32_t run = _ch[i].running_seconds;
+            interrupts();
+            if (cin != 0 || run != 0) { hasLive = true; break; }
+        }
         _currentShiftIdx = newShift;
+        if (hasLive) {
+            sendVirtualMessage(F("Prox: shift baselines missing on reboot, keeping zero bases (totals may over-count, never dropped)"), WARN, false, true);
+            // Do not overwrite bases; leave defaults (0). Persist so next tick
+            // does not re-trigger this path, and co-save counters.
+            saveProximityShiftBaselines();
+            saveProximityCounters();
+            return;
+        }
         for (uint8_t i = 0; i < PROXIMITY_CHANNELS; i++) {
             noInterrupts();
             _shiftCountInBase[i]    = _ch[i].count_in;

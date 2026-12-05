@@ -258,20 +258,26 @@ void proximityStopsToJson(JsonObject& out) {
     }
 }
 
-// Day-boundary hour derived from the shift config.
-// A shift starting at 00:00 means the calendar midnight is already a valid
-// shift boundary, so we keep the file rolling over at 00:00. Otherwise the
-// boundary is the last (latest) shift start hour of the day (e.g. 15h for
-// 03-15/15-03 shifts, 22h for 22-06/06-14/14-22 shifts).
-uint8_t proximityShiftDayBoundaryHour() {
+static bool proxDayBoundarySlot(uint8_t &hour, uint8_t &minute) {
     const ProximityShiftConfig &sc = _shiftCfg;
-    if (!sc.enabled || sc.nSlots == 0) return 0;
-    uint8_t last = 0;
+    if (!sc.enabled || sc.nSlots == 0) return false;
+    int best = -1; hour = 0; minute = 0;
     for (uint8_t i = 0; i < sc.nSlots; i++) {
-        if (sc.slots[i].hour == 0) return 0;   // 00:00 shift → keep midnight rollover
-        if (sc.slots[i].hour > last) last = sc.slots[i].hour;
+        if (sc.slots[i].hour == 0 && sc.slots[i].minute == 0) return false; // midnight shift -> midnight rollover
+        int tot = (int)sc.slots[i].hour * 60 + (int)sc.slots[i].minute;
+        if (tot > best) { best = tot; hour = sc.slots[i].hour; minute = sc.slots[i].minute; }
     }
-    return last;
+    return best >= 0;
+}
+
+// Day-boundary (last shift start of the day). A 00:00 shift keeps midnight
+// rollover. Minute is kept (23:07 stays 23:07, not 23:00) so the scheduler /
+// reboot fires after the real shift end, never before it.
+uint8_t proximityShiftDayBoundaryHour() {
+    uint8_t h=0,m=0; return proxDayBoundarySlot(h,m) ? h : 0;
+}
+uint8_t proximityShiftDayBoundaryMinute() {
+    uint8_t h=0,m=0; return proxDayBoundarySlot(h,m) ? m : 0;
 }
 
 // Compute the day that `now` belongs to once the boundary hour is applied.
