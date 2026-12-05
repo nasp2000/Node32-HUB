@@ -72,6 +72,21 @@ TEST_CASE("effective-time: shift-follow grace is 1 min (T19)") {
     CHECK(rebootEffectiveTotalMin(true, 6, 1, 0) == 361);
 }
 
+TEST_CASE("effective-time: boundary minute is kept (never fires before shift end)") {
+    // Equip15 slots 07:15/15:23/23:07 -> boundary 23:07; reboot must be 23:08
+    // (1388 min), not 23:01 (the old hour-only bug that rebooted at ~23:02,
+    // before the shift closed at 23:07 and killed the T3 totals).
+    CHECK(rebootEffectiveTotalMin(true, 23, 1, 0, 7) == 23 * 60 + 8);
+    // 07:15 boundary with 5 min grace -> 07:20.
+    CHECK(rebootEffectiveTotalMin(true, 7, 5, 0, 15) == 7 * 60 + 20);
+    // Minute-only day start (00:45) still clamps inside the day.
+    CHECK(rebootEffectiveTotalMin(true, 0, 1, 0, 45) == 46);
+    // Out-of-range minute is clamped, never wraps into the next hour.
+    CHECK(rebootEffectiveTotalMin(true, 22, 1, 0, 99) == 22 * 60 + 60);
+    // Default param keeps the old 4-arg behaviour byte-for-byte.
+    CHECK(rebootEffectiveTotalMin(true, 22, 1, 0) == 1321);
+}
+
 TEST_CASE("quiet-window: reboot only ~1 min after last email activity") {
     CHECK(rebootQuietElapsed(0, 60000));                     // never busy -> ok
     CHECK(rebootQuietElapsed(0, 0));                         // boot, idle -> ok
