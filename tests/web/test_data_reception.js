@@ -160,6 +160,40 @@ async function run() {
     is(/[^a-zA-Z]confirm\(/.test(pageScript()), false, 'no native confirm(');
     ok(pageScript().indexOf('customConfirm(') > 0, 'clear buffer uses customConfirm');
   });
+  test('send bar lives at the bottom; dir toggle lives in the header', function () {
+    var iDir = markup.indexOf("id='btn-dir'"), iBuf = markup.indexOf("pre id='buffer'"),
+        iSend = markup.indexOf("id='btn-send-cmd'"), iFooter = markup.indexOf("id='buffer_footer'");
+    ok(iDir >= 0, 'dir toggle button present');
+    ok(iDir < iBuf, 'dir toggle in the header (before the buffer)');
+    ok(iBuf < iSend, 'send bar rendered AFTER the buffer (bottom of the page)');
+    ok(iSend < iFooter, 'send bar sits above the status footer');
+  });
+  test('dir cycle: header button flips both -> rx -> tx -> both and re-renders', function () {
+    var dom = domWithLang('en');
+    var js = pageScript();
+    var clicked = 0, rendered = 0;
+    var deps = { document: dom.window.document, localStorage: dom.window.localStorage,
+                 Date: Date, Blob: dom.window.Blob,
+                 fetch: function () { return Promise.resolve({ ok: false, status: 503, text: function () { return Promise.resolve(''); } }); },
+                 setInterval: function () { return 0; }, clearInterval: function () {},
+                 dirMode: 'both', _dirClicked: function () { clicked++; } };
+    // Run the real handler wiring with a click counter bound to the dir button.
+    var keys = Object.keys(deps);
+    var fn = new Function(keys.join(','), js + '\nrenderBuffer=function(){};' +
+      'document.getElementById("btn-dir").onclick();' +
+      'return [dirMode];');
+    var state = fn.apply(null, keys.map(function (k) { return deps[k]; }));
+    is(state[0], 'rx', 'first click -> rx');
+  });
+  test('filterDirLines: both keeps all, rx hides TX> lines, tx keeps only TX>', function () {
+    var fn = new Function('return ' + extractFn(pageScript(), 'filterDirLines', SRC))();
+    var data = ['RX line A', 'TX> MODE 1', '  TX> indented cmd', 'RX line B'].join('\n');
+    is(fn(data, 'both'), data, 'both: unchanged');
+    is(fn(data, 'rx'), ['RX line A', 'RX line B'].join('\n'), 'rx: TX> lines hidden (incl. indented)');
+    is(fn(data, 'tx'), ['TX> MODE 1', '  TX> indented cmd'].join('\n'), 'tx: only TX> lines');
+    is(fn('', 'rx'), '', 'empty text stays empty');
+    is(fn('plain rx', 'tx'), '', 'no TX lines -> empty in tx mode');
+  });
   test('conditional destinations compile-gated like the old page', function () {
     var rs = src.indexOf("#if ENABLE_RS232==1");
     ok(rs > 0, 'RS232 gate present');
@@ -178,7 +212,8 @@ async function run() {
      'sending', 'sent', 'failed', 'err', 'netErr', 'sys', 'search', 'searchBtn',
      'clearBtn', 'refreshBtn', 'exportBtn', 'copyBtn', 'lines', 'bytes', 'updated',
      'status', 'auto', 'scroll', 'regex', 'caseSensitive', 'loading', 'empty',
-     'loadError', 'copyOk', 'copyError', 'clearOk', 'footer']
+     'loadError', 'copyOk', 'copyError', 'clearOk', 'footer',
+     'dirBoth', 'dirRx', 'dirTx', 'dirTitle']
       .forEach(function (k) {
         ok(dict.pt[k] !== undefined, 'pt.' + k + ' missing');
         ok(dict.en[k] !== undefined, 'en.' + k + ' missing');

@@ -6,7 +6,7 @@ blocks = re.findall(r'R"HTML\(([\s\S]*?)\)HTML"', src[a:b])
 html = '\n'.join(blocks)
 html = html.replace("</select><input type='text' id='cmd'",
     "<option value='rs232'>RS232</option><option value='modbus'>Modbus</option></select><input type='text' id='cmd'")
-SAMPLE = "\n".join("[RX] 12:0%d:0%d >DVC? / MODE 1< %s" % (i, i % 10, s) for i, s in enumerate(
+SAMPLE = "\n".join(("[TX> DVC? / MODE 1]" if i % 5 == 4 else "[RX] 12:0%d:0%d >DVC? / MODE 1< %s" % (i, i % 10, s)) for i, s in enumerate(
     ["OK 24.0V 4.2A", "OK 24.0V 4.3A", "OK 23.9V 4.1A", "OK 24.1V 4.4A",
      "OK 24.0V 4.2A", "OK 24.0V 4.3A", "OK 23.8V 4.0A", "OK 24.0V 4.2A", "OK 24.1V 4.5A", "OK 24.0V 4.2A"]))
 STUB = """

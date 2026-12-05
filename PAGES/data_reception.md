@@ -51,17 +51,20 @@ based on the former Buffer Viewer world:
 
 ```
 body > .container
- ├ .header — [🏠 Home] · H1 "📥 Data Reception" + LIVE badge · (spacer)
- ├ .bar.send — select #dest (System [RS232|Modbus if flags on]) · input #cmd ·
- │             [📤 Send] · (spacer) · [🧹 Clear buffer] (red, right-aligned)
+ ├ .header — [🏠 Home] · H1 "📥 Data Reception" + LIVE badge · [RX + TX toggle]
  ├ .bar — search #search (regex supported) · [🔎 Search] · [✕ Clear] ·
  │        select #limit (50/100/200/500/1000 lines) · [🔄 Refresh] ·
  │        [💾 .TXT] · [📋 Copy]
  ├ .stats — Lines · Bytes · Last update · Status (● green / ⟳ amber / ✕ red)
  ├ .options — Auto-refresh ☑ · Auto-scroll ☑ · Regex Search ☐ · Case-sensitive ☐
  ├ #buffer — monospace <pre>, highlighted matches, empty-state
+ ├ .bar.send (BOTTOM) — select #dest (System [RS232|Modbus if flags on]) · input #cmd ·
+ │             [📤 Send] · (spacer) · [🧹 Clear buffer] (red, right-aligned)
  └ .status — "Local processing • Live reception • Data via WiFi"
 ```
+
+Owner request (2026-12-05): the **send-command box sits at the bottom** of the page (like
+the Serial Monitor's command bar), and the **header carries an RX/TX toggle**.
 
 ---
 
@@ -69,7 +72,8 @@ body > .container
 
 | Element | ID | Behaviour |
 |---|---|---|
-| Destination | `#dest` | `sys` (default) / `rs232` / `modbus` (options gated by `ENABLE_RS232` / `ENABLE_MODBUS`) |
+| RX/TX toggle | `#btn-dir` (header) | cycles **RX + TX → RX only → TX only → RX + TX**; filters the rendered lines locally — a TX line is one starting with `TX> ` (the echo `snifferInjectLine` writes when a command is sent, `loop_impl.h`); stats reflect the shown lines; label per state from the page dict (`dirBoth`/`dirRx`/`dirTx`) |
+| Destination | `#dest` | `sys` (default) / `rs232` / `modbus` (options gated by `ENABLE_RS232` / `ENABLE_MODBUS`); the whole send bar renders at the BOTTOM of the page |
 | Command | `#cmd` | text; Enter or `#btn-send-cmd` triggers `sendCmd()` |
 | Send | `#btn-send-cmd` | `sendCmd()` → route per destination (see §6) |
 | Clear buffer | `#btn-clear-buffer` | `customConfirm` → `POST /api/clear-buffer` → reload + toast |
@@ -97,6 +101,9 @@ body > .container
   render with highlight → update stats.
 - **Highlighter**: escaped HTML + regex (plain term escaped automatically); matches get
   `.highlight` (amber). A bad regex falls back to plain text.
+- **RX/TX filter (local)**: `filterDirLines(text, mode)` drops/keeps lines by the `TX> `
+  prefix before highlight; runs on every render, so search + stats + export view stay
+  consistent. Copy/Export keep the FULL buffer regardless of the filter.
 - **`sendCmd()`**: trims `#cmd`, picks the URL from `#dest`, `POST` JSON `{command}`;
   reply read with `window._readApiReply` (auto.js) — success shows `✅ <response>` in the
   placeholder (3 s), a non-JSON reply (503 text/HTML) shows `❌ Error: HTTP <status> — <body
@@ -152,7 +159,8 @@ The page no longer uses the shared dictionary: all texts come from its inline PT
 `sent`, `failed`, `err`, `netErr`, `sys`, `search`, `searchBtn`, `clearBtn`, `refreshBtn`,
 `exportBtn`, `copyBtn`, `lines`, `bytes`, `updated`, `status`, `auto`, `scroll`, `regex`,
 `caseSensitive`, `loading`, `empty`, `loadError`, `httpError`, `copyOk`, `copyError`,
-`clearOk`, `footer`). The Home button label uses the shared `homeDataRecv` key **on the
+`clearOk`, `footer`, `dirBoth`, `dirRx`, `dirTx`, `dirTitle`). The Home button label uses
+the shared `homeDataRecv` key **on the
 home page only**. The 17 orphaned `mon*` keys were removed from both language packs
 (`homeDataRecv` kept).
 
@@ -166,6 +174,7 @@ home page only**. The 17 orphaned `mon*` keys were removed from both language pa
 | 2 | Detector still reports 2 low-contrast pairs (`#000000` text on `#1e3a8a` / `#1e293b`). **Deliberate exception:** those pairs only exist inside `@media print` (black-on-white) — the detector pairs the print text colour with screen backgrounds globally; the print layout itself is black on white and the hidden chrome is `display:none`. | Low | **deliberate** (print-media false pairing) |
 | 3 | Clearing the buffer is destructive. **Fixed:** goes through `customConfirm` (repo rule: never native dialogs). | Medium | **fixed** |
 | 4 | The old page reloaded blindly every 5 s; the merged page only reloads when `buffer_seq` advances (900 ms status poll, 3 s throttle), with the 5 s timer kept as fallback. | Low | **improved in the merge** |
+| 6 | Owner requests (2026-12-05): send-command box moved to the **bottom** of the page and a header **RX/TX toggle** (3-state cycle) added. Both client-side only; `filterDirLines` is pure and pinned by tests. Detector re-run: same 2 deliberate print-media pairings, nothing new. | Low | **done** |
 | 5 | Improvement idea (not done): stream incremental lines instead of full-text reloads (would need a `since_seq` delta endpoint on `/api/received-text`); worth it only if very-high-rate buffers make the 100-line reload feel heavy. | Low | **open idea** |
 
 ---
@@ -184,5 +193,5 @@ home page only**. The 17 orphaned `mon*` keys were removed from both language pa
 | Command send handlers | `chatgpt/src/webpages/handlers/command_api_handler.cpp` |
 | Buffer + status JSON builders | `chatgpt/src/web_shared_logic.cpp` |
 | Self-test manifest | `test_manifest_handler.cpp` / `selftest_handler.cpp` (`PAGE("/data-reception")`) |
-| Tests | `tests/web/test_data_reception.js` (13 cases: rename reach, integration, dict parity, EN/PT rendering, send reply 503/JSON, dest routing) |
+| Tests | `tests/web/test_data_reception.js` (16 cases: rename reach, integration, dict parity, EN/PT rendering, send reply 503/JSON, dest routing) |
 | Offline fixture + screenshot | `tests/web/shots/data_reception.html` (built from the real R"HTML()" blocks), `PAGES/desktop/data_reception.png` |
