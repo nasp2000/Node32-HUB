@@ -240,7 +240,7 @@ bool allowHtmlClient(AsyncWebServerRequest* request) {
 	// Viewer user: restrict to read-only pages only.
 	if (isViewerRequest(request)) {
 		String url = request->url();
-		if (url != "/" && url != "/status" && url != "/sensor-charts" && url != "/monitor" && url != "/files") {
+		if (url != "/" && url != "/status" && url != "/sensor-charts" && url != "/data-reception" && url != "/files") {
 			request->send(403, "text/plain", "Acesso negado: utilizador de visualizacao");
 			return false;
 		}

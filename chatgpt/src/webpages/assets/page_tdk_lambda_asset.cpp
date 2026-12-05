@@ -141,7 +141,7 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page' data-i18n-title='tdkTipHome'>&#127968; Home</a></div>
 <h1>&#9889; TDK-Lambda / Genesys</h1>
 <p class='tdk-note'>SCPI console and CSV logger for TDK-Lambda Genesys (GEN/GENH) supplies.
-Every command and reply also appears in the <a href='/monitor' title='Open the Serial Monitor: every TX and RX line appears there' data-i18n-title='tdkTipMonitorLink'>Serial Monitor</a> like any other RS232 line.</p>
+Every command and reply also appears in the <a href='/serial-monitor' title='Open the Serial Monitor: every TX and RX line appears there' data-i18n-title='tdkTipMonitorLink'>Serial Monitor</a> like any other RS232 line.</p>
 <p class='tdk-note' data-i18n='tdkHoverHint'>Hover any control for a short explanation.</p>
 
 <div class='tdk-tab-bar' id='tdkTabBar'></div>

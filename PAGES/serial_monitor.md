@@ -1,36 +1,27 @@
-# Monitor / Serial Monitor — `/monitor` + `/serial-monitor`
+# Serial Monitor — `/serial-monitor`
 
-> One-stop reference for the **Data Reception (RX Monitor)** and **Serial Monitor (log
-> terminal)** pages: purpose, layout, every button/input, client logic, API endpoints and
-> the firmware-side buffers/log pipeline they surface. Written for both humans and AI agents.
+> One-stop reference for the **Serial Monitor** page (log terminal): purpose, layout, every
+> button/input, client logic, API endpoints and the log pipeline it surfaces. Written for
+> both humans and AI agents.
+>
+> NOTE (2026-12-05): the old `/monitor` "Data Reception" page was merged with the Buffer
+> Viewer into **`/data-reception`** (see `PAGES/data_reception.md`). This doc now covers
+> only `/serial-monitor`, which is unchanged.
 
-> Screenshot: `desktop/monitor.png` (1440 × 1038 — `/monitor`: Actions, Send Command and the
-> live RX buffer with proximity telemetry) and `desktop/serial_monitor.png` (1440 × 900 —
-> `/serial-monitor` with 500/500 messages; captured with `--anon` so the device MAC/IPs are
-> placeholders). **That image predates MON-8** (it was taken with `--wait 95000` because the
-> old first poll asked 500 messages and took ≈90 s — `BACKLOG.md` MON-7); the page now
-> paints 60 messages and backfills to **300/300**, so the screenshot has to be recaptured on
-> the first build that ships MON-8. `desktop/buffer_viewer.png` (1440 × 900) covers the
-> full-screen **Buffer Viewer** opened from `/monitor` → Open RX Viewer. Index and proof in
-> `desktop/README.md`.
+> Screenshot: `desktop/serial_monitor.png` (1440 × 900). **That image predates MON-8** (it
+> was taken with `--wait 95000` because the old first poll asked 500 messages and took
+> ≈90 s — `BACKLOG.md` MON-7); the page now paints 60 messages and backfills to **300/300**,
+> so the screenshot has to be recaptured on the first build that ships MON-8. Index and
+> proof in `desktop/README.md`.
 
 ---
 
 ## 1. Objective
 
-Two companion pages under `ENABLE_PAGE_MONITOR`:
-
-- **`/monitor`** — "📥 Data Reception": live view of the **received data buffer** (last 100
-  lines), plus a quick command sender (System / RS232 / Modbus). It opens the same buffer in
-  a full-screen **Buffer Viewer** (`/buffer-viewer`) for local processing on the PC.
-- **`/serial-monitor`** — "Serial Monitor": a full-screen debug terminal that tails the
-  **virtual log** (all `sendVirtualMessage` output, module-tagged), with search, filters,
-  pause, copy/export and an inline command box. This is the web counterpart of
-  `logger_impl.h` / `pushLogToPsram`.
-
-All three count as **concurrent web sessions** (`allowHtmlClient`) but are
-**ALWAYS exempt** — local-processing pages never kick by time, Access option not needed
-(flag in `<head>` before `auto.js`, `web_monitor_pages.cpp`).
+`/serial-monitor` — "Serial Monitor": a full-screen debug terminal that tails the **virtual
+log** (all `sendVirtualMessage` output, module-tagged), with search, filters, pause,
+copy/export and an inline command box. This is the web counterpart of `logger_impl.h` /
+`pushLogToPsram`. Local-processing page (never kicked by time).
 
 ---
 
@@ -38,45 +29,18 @@ All three count as **concurrent web sessions** (`allowHtmlClient`) but are
 
 | Item | Value |
 |---|---|
-| Page URLs | `GET /monitor`, `GET /serial-monitor`, `GET /buffer-viewer` |
-| Feature flag | `ENABLE_PAGE_MONITOR` (page + routes compiled out when `0`; both share the flag) |
-| WiFi server | `web_routes_monitor.cpp:467` (`/monitor`), `:526` (`/serial-monitor`), `:508` (`/buffer-viewer`) |
-| Ethernet (W5500) | `ethernet_bootstrap_routes.h:183` (`/monitor`), `:196` (`/serial-monitor`) |
-| Shared streamer | `web_monitor_pages.cpp` — `streamSharedMonitorPage` (`:7`), `streamSharedSerialMonitorPage` (`:345`), `streamSharedBufferViewerPage` (`:337`) |
-| Home entry | Home page "📊 Data Reception" + "📺 Serial Monitor" buttons (`home_page_renderer.h`) |
+| Page URL | `GET /serial-monitor` |
+| Feature flag | `ENABLE_PAGE_MONITOR` |
+| WiFi server | `web_routes_monitor.cpp` (`registerPageGet("/serial-monitor")`) |
+| Ethernet (W5500) | `ethernet_bootstrap_routes.h` (`/serial-monitor` branch) |
+| Shared streamer | `web_monitor_pages.cpp` — `streamSharedSerialMonitorPage` |
+| Home entry | Home "📺 Serial Monitor" button (`home_page_renderer.h`) |
 | Auth / session | `ensureBasicAuth` + `allowHtmlClient`; `ETag` + `private, max-age=15, must-revalidate` |
-| Session exemption | ALWAYS exempt (local processing) — never kicked by time, no option needed |
+| Session exemption | ALWAYS exempt (local processing) |
 
 ---
 
-## 3. Layout — `/monitor`
-
-```
-main.page > div.wrap
- ├ [🏠 Home]                     (#rx_btn_home)
- ├ H1 "📥 Data Reception"        (#rx_page_heading)
- ├ ⚙️ Actions card
- │  ├ info box (Refresh / Clear / Open RX Viewer explanations)
- │  └ buttons: #btn_refresh | #btn_clear | #btn_open_viewer
- ├ 📤 Send Command card
- │  ├ info box (select destination, type, Enter or Send)
- │  ├ select #cmd_dest (options: System=sys [RS232|Modbus if flags on])
- │  ├ input #cmd            (text, "Enter command")
- │  └ button #btn_send
- └ 📊 RX Buffer Content card
-    ├ #rx_buffer_desc  ("Real-time view of received data (last 100 lines)")
-    └ pre #rx_text      (monospace, left-aligned, max-height auto-sized to line count)
-```
-
-Every visible text is a **`data-i18n` / `data-i18n-html` / `data-i18n-placeholder`**
-target resolved from `/api/lang` by `auto.js` (same mechanism as every other page); the
-runtime status strings (sending/sent/failed) go through `window._t`. Page opens with a
-fire-and-forget `POST /api/monitor-open` and closes with `POST /api/monitor-close`
-(`sendBeacon`) on unload.
-
----
-
-## 4. Layout — `/serial-monitor`
+## 3. Layout — `/serial-monitor`
 
 ```
 body (monospace, full-height, no scroll on body)
@@ -100,7 +64,7 @@ by that module (`filterTag`).
 
 ---
 
-## 5. Inputs / buttons
+## 4. Inputs / buttons
 
 ### `/monitor`
 
@@ -134,7 +98,7 @@ by that module (`filterTag`).
 
 ---
 
-## 6. Client-side logic
+## 5. Client-side logic
 
 ### `/monitor` (`web_monitor_pages.cpp:37-435`)
 
@@ -195,7 +159,7 @@ by that module (`filterTag`).
 
 ---
 
-## 7. Server API
+## 6. Server API
 
 | Endpoint | Method | Purpose |
 |---|---|---|
@@ -215,7 +179,7 @@ Routes: `/api/monitor-open|close|clear-buffer` via `registerApiRoute` in
 
 ---
 
-## 8. Persistence
+## 7. Persistence
 
 None of these pages write persistent config. They are read-only views of runtime state:
 
@@ -226,7 +190,7 @@ None of these pages write persistent config. They are read-only views of runtime
 
 ---
 
-## 9. Runtime engine
+## 8. Runtime engine
 
 - **Buffer capture** — every received line is timestamped and appended to `bufferDados`
   (with `buffer_seq` monotonic counter); the monitor page only reads a window of the tail.
@@ -240,7 +204,7 @@ None of these pages write persistent config. They are read-only views of runtime
 
 ---
 
-## 10. i18n keys
+## 9. i18n keys
 
 `/monitor` keys (EN+PT, `data-i18n*`): `homeDataRecv`, `btnHome`, `loading`,
 `monActionsTitle`, `monActionsInfo` (html), `monRefresh`, `monClear`, `monOpenViewer`,
@@ -251,7 +215,7 @@ None of these pages write persistent config. They are read-only views of runtime
 
 ---
 
-## 11. Review findings & improvement ideas
+## 10. Review findings & improvement ideas
 
 | # | Finding | Severity | Suggested fix |
 |---|---|---|---|
@@ -264,7 +228,7 @@ None of these pages write persistent config. They are read-only views of runtime
 
 ---
 
-## 12. Source map
+## 11. Source map
 
 | Concern | File |
 |---|---|

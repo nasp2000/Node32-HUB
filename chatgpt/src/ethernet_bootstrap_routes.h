@@ -179,9 +179,6 @@ static bool ethernetBootstrapHandleClient() {
 #else
         ethernetBootstrapSendResponse(client, "404 Not Found", "text/plain", String(F("not found")));
 #endif
-    } else if (method == F("GET") && path == F("/monitor")) {
-        ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
-        streamSharedMonitorPage(chunked);
     } else if (method == F("GET") && path == F("/grbl-controller")) {
 #if ENABLE_GRBL
         ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
@@ -189,9 +186,9 @@ static bool ethernetBootstrapHandleClient() {
 #else
         ethernetBootstrapSendResponse(client, "404 Not Found", "text/plain", String(F("not found")));
 #endif
-    } else if (method == F("GET") && path == F("/buffer-viewer")) {
+    } else if (method == F("GET") && path == F("/data-reception")) {
         ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
-        streamSharedBufferViewerPage(chunked);
+        streamDataReceptionPage(chunked);
     } else if (method == F("GET") && path == F("/serial-monitor")) {
         ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
         streamSharedSerialMonitorPage(chunked);

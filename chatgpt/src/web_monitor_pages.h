@@ -3,6 +3,5 @@
 #include <Arduino.h>
 #include "feature_flags.h"
 
-void streamSharedMonitorPage(Print& out);
-void streamSharedBufferViewerPage(Print& out);
+void streamDataReceptionPage(Print& out);
 void streamSharedSerialMonitorPage(Print& out);

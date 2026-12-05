@@ -123,7 +123,7 @@ void handleSelfTestGet(HttpRequest& req, HttpResponse& res) {
     PAGE("/",                    1);
     PAGE("/proximity",           ENABLE_PROXIMITY);
     PAGE("/proximity-dashboard", ENABLE_PROXIMITY);
-    PAGE("/monitor",             ENABLE_PAGE_MONITOR);
+    PAGE("/data-reception",       ENABLE_PAGE_MONITOR);
     PAGE("/serial-monitor",      ENABLE_PAGE_MONITOR);
     PAGE("/commands",            ENABLE_PAGE_COMMANDS_INTERVAL);
     PAGE("/commands-by-datetime",ENABLE_PAGE_COMMANDS);

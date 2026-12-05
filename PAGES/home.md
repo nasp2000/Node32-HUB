@@ -38,7 +38,7 @@ main.page.home > div.wrap
  ├ %%MODULES_SECTION%%              ← "🔬 Modules" + module links (§5)
  ├ div.home-section (Monitoring)
  │   ├ H2 "📊 Monitoring"
- │   ├ %%MONITOR_BUTTON%%           ← /monitor (gated)
+ │   ├ %%MONITOR_BUTTON%%           ← /data-reception (gated)
  │   ├ %%EXPLORADOR_FICHEIROS%%     ← /modbus-live, /files, /dualfile, /sensor-charts
  │   ├ %%SERIAL_MONITOR_BTN%%       ← /serial-monitor (runtime-gated)
  │   └ [📊 Status]                  ← always present, /status
@@ -100,7 +100,7 @@ releasing and hiding live in that Modules tab, not on the Home. Because the hide
 part of the Home ETag, toggling **Show on Home** is visible on the next request instead of
 being served from the 15 s browser cache.
 | "🔌 Porta RS232" (kept last deliberately) | `/rs232` | `ENABLE_RS232==1 \|\| ENABLE_SNIFFER==1` (`:207`) |
-| "📥 Receção de Dados" | `/monitor` | `ENABLE_PAGE_MONITOR==1` + `(SNIFER\|\|RS232)` + not RAMBOX pack + not 8DI8DO_POE board (`:307-314`) |
+| "📥 Receção de Dados" | `/data-reception` | `ENABLE_PAGE_MONITOR==1` + `(SNIFER\|\|RS232)` + not RAMBOX pack + not 8DI8DO_POE board (`:307-314`) |
 | "📈 Modbus — Dados Live" | `/modbus-live` | runtime: modbus section enabled + (rtu or tcp) (`:262-271`) |
 | "🗂️ Explorador de Ficheiros" | `/files` | `ENABLE_PAGE_FILES==1` (`:273`) |
 | "🗃️ Dual File Manager" (new tab) | `/dualfile` | `ENABLE_DUALFILE==1` (`:276`) |

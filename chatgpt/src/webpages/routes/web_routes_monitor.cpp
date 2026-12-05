@@ -476,24 +476,6 @@ void registerMonitorRoutes(AsyncWebServer& server, const WebRouteContext& contex
 #endif
     });
 
-    registerPageGet("/monitor", [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        if (sendNotModifiedIfCached(request)) return;
-        if (!context.allowHtmlClient(request)) return;
-
-        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
-        if (!response) {
-            context.decrementActiveHtmlSessions();
-            request->send(500, "text/plain", "Internal Server Error");
-            return;
-        }
-
-        response->addHeader("ETag", FIRMWARE_BUILD);
-        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
-        streamSharedMonitorPage(*response);
-        request->send(response);
-    });
-
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_CNC || SELECTED_PACK == PACK_S3_CNC)
     registerPageGet("/grbl-controller", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
@@ -549,7 +531,7 @@ void registerMonitorRoutes(AsyncWebServer& server, const WebRouteContext& contex
     });
 #endif
 
-    registerPageGet("/buffer-viewer", [&context](AsyncWebServerRequest* request) {
+    registerPageGet("/data-reception", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (sendNotModifiedIfCached(request)) return;
         if (!context.allowHtmlClient(request)) return;
@@ -563,7 +545,7 @@ void registerMonitorRoutes(AsyncWebServer& server, const WebRouteContext& contex
 
         response->addHeader("ETag", FIRMWARE_BUILD);
         response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
-        streamSharedBufferViewerPage(*response);
+        streamDataReceptionPage(*response);
         request->send(response);
     });
 

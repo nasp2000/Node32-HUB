@@ -110,7 +110,7 @@ history and is still the place to look before changing shared wiring.
 
 ---
 
-## Monitor / Serial Monitor (`monitor.md` → `/monitor` + `/serial-monitor`)
+## Monitor / Serial Monitor (history; docs now split: `data_reception.md` → `/data-reception`, `serial_monitor.md` → `/serial-monitor`)
 
 | ID | Pri | Issue | Files | Status |
 |---|---|---|---|---|

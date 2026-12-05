@@ -5,7 +5,7 @@
 
 Legend: `local` = polls continuously in the browser; `static` = config page (one GET + buttons);
 `stream` = data stream; `hybrid` = real-time-ish. Auth: `B` = Basic, `V` = viewer account may open
-(`/`, `/status`, `/sensor-charts`, `/monitor`, `/files` — rest → 403).
+(`/`, `/status`, `/sensor-charts`, `/data-reception`, `/files` — rest → 403).
 Never kick: `A` = **never closes by time**; `no` = static page (see rules below).
 Session engine (multi-client): every request from a tracked IP is activity — a page that only
 polls APIs keeps its slot (the 30 s stale reset needs real silence, `web_session_tracker.h`).
@@ -42,7 +42,7 @@ in `release_check.sh` fails a release).
 unconditionally via `streamNeverExpireFlag()`, `<head>` inject, or route prefix;
 `*` = no `auto.js` at all; `~` = stream, no HTML session):
 
-`/monitor`, `/serial-monitor`, `/buffer-viewer`, `/grbl-controller`, `/camera`, `/hub`,
+`/data-reception`, `/serial-monitor`, `/grbl-controller`, `/camera`, `/hub`,
 `/cam/snapshot`, `/cam/stream`, `/cam/raw`, `/cam/playback`, `/cam/motion/diff` (~),
 `/proximity`, `/proximity-dashboard`, `/modbus-rtu`, `/modbus-tcp`, `/modbus-live`,
 `/can`, `/radio-ui`, `/ipg-laser`, `/tdk-lambda`, `/unikon`, `/ecra`, `/usb-server`,
@@ -62,10 +62,9 @@ never time-kicks); single-client kicks idle/abs unless the option is ON.
 |---|---|---|---|---|---|---|
 | `/` | Home dashboard, links + status cards | static | one GET | B | no | — |
 | `/status` | Firmware/network **/ modules / storage / heap** in **3 tabs** (System — includes storage — · Modules & I/O · Heap/DRAM, sections routed by their localized header; the heap panel is static) | static | 1 fetch + manual | B + V | no | `ENABLE_PAGE_MONITOR` |
-| `/monitor` | Serial/event live tail (~900 ms) | local | 900 ms + 3 s | B + V | **A** | `ENABLE_PAGE_MONITOR` |
+| `/data-reception` | **Data Reception** (merged 2026-12-05, replaces `/monitor` + `/buffer-viewer`): live RX buffer view (local search/stats/export/copy) + send command (sys/RS232/Modbus) + clear buffer + live seq refresh (~900 ms status poll, 5 s fallback) | local | ~900 ms seq poll + 5 s fallback | B | **A** | `ENABLE_PAGE_MONITOR` |
 | `/serial-monitor` | Serial monitor variant — first paint is one 60-message page, then a backwards `until` backfill to a 300-message cap | local | 3 s (backoff to 15 s) + 1-shot backfill | B | **A** | `ENABLE_PAGE_MONITOR` |
 | `/sensor-charts` | Real-time sensor charts + buffers; after reboot/late `from`, merges SD day `.chart` head with live ring (`streamMergedWindow`); pre-reboot gaps bridged from the RTC RAM tail (`sensor_rtc_tail.h`); **no-sources banner** when the pack has nothing to plot (no sensors/Modbus/proximity and RS232 `cols:0`); a compiled **TDK-Lambda** module auto-configures the three charts in **dual line** (V + A, then W and A) from the module ring, 30 s refresh | local | hb 45 s + 1 s | B + V | **A** (*) | charts enable + sensor flags (**2 viewer slots, and with `charts_exempt_sessions` ON they never expire — abandoned tabs wedge the page until reboot, `BACKLOG.md` SC-9; cleared by a reboot on 2026-11-17, capture in `PAGES/desktop/sensor_charts.png`)** |
-| `/buffer-viewer` | GRBL serial buffer viewer | local | 5 s | B | **A** | `ENABLE_PAGE_MONITOR` |
 | `/grbl-controller` | CNC/GRBL: jog, MDI, files, height map; **S3 CNC starts the USB OTG host on the visit** (boot leaves it off, session-only). **Phones are redirected to `/m`** (UA-based, `?desk=1` forces this page) | hybrid | WS 100 ms / REST 800 ms | B | **A** | `ENABLE_GRBL` (S3 CNC: `pack_s3_cnc_usb.h`; P4 CNC: `pack_p4_cnc.h`; the desktop image is a harness render, `PAGES/desktop/README.md` §3.12) |
 | `/m` (phone default) | Mobile wizard **Send · Preview(+FRAME) · Play · Jog · System**, own screens (SD list, preview canvas, jog cross, OTA/log/self-test/restart); vertical, no page scroll, content centred, arrows+swipe always navigate, tap guard cancels only on a drag (>14 px, no duration gate). **S3 CNC: the load also starts the USB OTG host** (⚡ starts it while off) | hybrid | on load: token/psram-file/status/SD list (+ OTG start on S3 CNC); status 1 s on Play/Jog; summary+log 2 s only while the System tab is open; self-test manual | B | no | `ENABLE_GRBL` + CNC packs |
 | `/camera` | Live camera + motion/playback (MJPG). **Two viewers** (`/cam/stream` admits 2; the 3rd gets an immediate 503 `Stream busy` — P6/CAM-102, rollback `CAM_MAX_MJPEG_CLIENTS 1`), MIPI `resList` = the measured modes (1920x1080/1280x960/800x800/800x640), `fpsMax` = **25** at 800x800/800x640 in source (P7/CAM-111, needs OTA — .18 still reports 12), 12 at 1280x960, 8 at 1920x1080 (1-viewer mode); `usbDiag`/`usbDump` = USB failure token + compact descriptor summary (endpoint kind, alt payload, probe/commit wLengths — CAM-112, API only) | local | **WS push `/ws/cam`** (fallback poll 30 s; 5 s while the socket is down) | B | **A** | `ENABLE_CAMERA` + `ENABLE_SDCARD` |
