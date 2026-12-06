@@ -215,6 +215,10 @@ in `handlers_unified/grbl_handler.cpp`; engine in `grbl_web_api.cpp` / `grbl_sen
   device stayed gone for the session (`new_dev_events=1`, `dev_gone_events=1`,
   `root_pwr_on_err=259`, `hprt0_ppwr=0`). The cycle now runs only on an **empty** port
   (no NEW_DEV event, no connected slot, PCSTS=0); a device already on the bus is left alone.
+  Verified on the S3 CAM at `192.168.1.38` with the CH340 controller already plugged in:
+  after opening the page, `dev_gone_events=0`, `hprt0_ppwr=1`, slot 0 connected
+  (`1A86:7523`) and the console shows the controller answering
+  `<Idle|MPos:0.000,0.000|Bf:63,128|FS:0,0|…>` (`machine_state=IDLE`).
 - **S3 CAM board has two USB-C sockets**: only the native/OTG one (GPIO19/20) is a host.
   The CH343 USB-UART port is device-only, so a controller wired there gives
   `no_devices_on_bus` forever. The board is a build-time choice (`s3cam` env for SD +
