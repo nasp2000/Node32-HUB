@@ -201,5 +201,5 @@ home page only**. The 17 orphaned `mon*` keys were removed from both language pa
 | Command send handlers | `chatgpt/src/webpages/handlers/command_api_handler.cpp` |
 | Buffer + status JSON builders | `chatgpt/src/web_shared_logic.cpp` |
 | Self-test manifest | `test_manifest_handler.cpp` / `selftest_handler.cpp` (`PAGE("/data-reception")`) |
-| Tests | `tests/web/test_data_reception.js` (17 cases: rename reach, integration, dict parity, EN/PT rendering, send reply 503/JSON, dest routing) |
+| Tests | `tests/web/test_data_reception.js` (16 cases: rename reach, integration, dict parity, EN/PT rendering, send reply 503/JSON, dest routing) |
 | Offline fixture + screenshot | `tests/web/shots/data_reception.html` (built from the real R"HTML()" blocks), `PAGES/desktop/data_reception.png` |
