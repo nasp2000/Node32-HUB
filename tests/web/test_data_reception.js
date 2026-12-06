@@ -160,13 +160,15 @@ async function run() {
     is(/[^a-zA-Z]confirm\(/.test(pageScript()), false, 'no native confirm(');
     ok(pageScript().indexOf('customConfirm(') > 0, 'clear buffer uses customConfirm');
   });
-  test('send bar lives at the bottom; dir toggle lives in the header', function () {
-    var iDir = markup.indexOf("id='btn-dir'"), iBuf = markup.indexOf("pre id='buffer'"),
-        iSend = markup.indexOf("id='btn-send-cmd'"), iFooter = markup.indexOf("id='buffer_footer'");
-    ok(iDir >= 0, 'dir toggle button present');
-    ok(iDir < iBuf, 'dir toggle in the header (before the buffer)');
+  test('bottom bar: dir toggle + prefix toggle sit next to Clear buffer', function () {
+    var iDir = markup.indexOf("id='btn-dir'"), iPfx = markup.indexOf("id='btn-prefix'"),
+        iBuf = markup.indexOf("pre id='buffer'"), iSend = markup.indexOf("id='btn-send-cmd'"),
+        iClr = markup.indexOf("id='btn-clear-buffer'"), iFooter = markup.indexOf("id='buffer_footer'");
+    ok(iDir >= 0 && iPfx >= 0, 'both toggle buttons present');
+    ok(markup.slice(0, iBuf).indexOf("id='btn-dir'") === -1, 'dir toggle NOT in the header anymore');
     ok(iBuf < iSend, 'send bar rendered AFTER the buffer (bottom of the page)');
-    ok(iSend < iFooter, 'send bar sits above the status footer');
+    ok(iDir < iPfx && iPfx < iClr, 'dir -> prefix -> Clear grouping in the bottom bar');
+    ok(iClr < iFooter, 'bar sits above the status footer');
   });
   test('dir cycle: header button flips both -> rx -> tx -> both and re-renders', function () {
     var dom = domWithLang('en');
@@ -185,14 +187,18 @@ async function run() {
     var state = fn.apply(null, keys.map(function (k) { return deps[k]; }));
     is(state[0], 'rx', 'first click -> rx');
   });
-  test('filterDirLines: both keeps all, rx hides TX> lines, tx keeps only TX>', function () {
-    var fn = new Function('return ' + extractFn(pageScript(), 'filterDirLines', SRC))();
+  test('applyDirView: filter + always-tagged RX>/TX> prefixes, prefix toggle strips them', function () {
+    var fn = new Function('return ' + extractFn(pageScript(), 'applyDirView', SRC))();
     var data = ['RX line A', 'TX> MODE 1', '  TX> indented cmd', 'RX line B'].join('\n');
-    is(fn(data, 'both'), data, 'both: unchanged');
-    is(fn(data, 'rx'), ['RX line A', 'RX line B'].join('\n'), 'rx: TX> lines hidden (incl. indented)');
-    is(fn(data, 'tx'), ['TX> MODE 1', '  TX> indented cmd'].join('\n'), 'tx: only TX> lines');
-    is(fn('', 'rx'), '', 'empty text stays empty');
-    is(fn('plain rx', 'tx'), '', 'no TX lines -> empty in tx mode');
+    is(fn(data, 'both', true),
+       ['RX> RX line A', 'TX> MODE 1', 'TX> indented cmd', 'RX> RX line B'].join('\n'),
+       'both + prefix: every line tagged RX>/TX> (TX normalized)');
+    is(fn(data, 'rx', true), ['RX> RX line A', 'RX> RX line B'].join('\n'), 'rx + prefix: only RX lines, tagged');
+    is(fn(data, 'tx', true), ['TX> MODE 1', 'TX> indented cmd'].join('\n'), 'tx + prefix: only TX lines, normalized');
+    is(fn(data, 'both', false), ['RX line A', 'MODE 1', 'indented cmd', 'RX line B'].join('\n'),
+       'both, prefix OFF: raw lines, TX> stripped');
+    is(fn(data, 'rx', false), ['RX line A', 'RX line B'].join('\n'), 'rx + prefix OFF: raw RX lines');
+    is(fn('', 'rx', true), '', 'empty text stays empty');
   });
   test('conditional destinations compile-gated like the old page', function () {
     var rs = src.indexOf("#if ENABLE_RS232==1");
@@ -213,7 +219,7 @@ async function run() {
      'clearBtn', 'refreshBtn', 'exportBtn', 'copyBtn', 'lines', 'bytes', 'updated',
      'status', 'auto', 'scroll', 'regex', 'caseSensitive', 'loading', 'empty',
      'loadError', 'copyOk', 'copyError', 'clearOk', 'footer',
-     'dirBoth', 'dirRx', 'dirTx', 'dirTitle']
+     'dirBoth', 'dirRx', 'dirTx', 'dirTitle', 'pfxOn', 'pfxOff', 'pfxTitle']
       .forEach(function (k) {
         ok(dict.pt[k] !== undefined, 'pt.' + k + ' missing');
         ok(dict.en[k] !== undefined, 'en.' + k + ' missing');
