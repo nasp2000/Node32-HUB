@@ -141,6 +141,13 @@ uint16_t      s_ringCount = 0;
 void buildInjectLine();   // defined below (after the globals they use)
 void checkLimits();
 
+// Endurance run (owner 2026-12-06): configurable target in hours; the start is a
+// wall-clock epoch so progress survives reboots. Target 0 = feature off.
+uint16_t      s_endTargetH = 0;
+long          s_endStartTs = 0;
+uint32_t      s_daySamples = 0;       // CSV samples written today
+uint32_t      s_dayPollFails = 0;     // poll timeouts today
+
 void pushSample() {
     if (!s_values.valid) return;
     s_daySamples++;
@@ -185,12 +192,6 @@ double        s_totalWh = 0.0;
 double        s_energyLastWh = 0.0;  // s_session.wh at the previous sample
 int           s_dayKey = 0;           // YYYYMMDD
 float         s_kwhPrice = 0.0f;      // EUR per kWh (0 = cost off)
-// Endurance run (owner 2026-12-06): configurable target in hours; the start is a
-// wall-clock epoch so progress survives reboots. Target 0 = feature off.
-uint16_t      s_endTargetH = 0;
-long          s_endStartTs = 0;
-uint32_t      s_daySamples = 0;       // CSV samples written today
-uint32_t      s_dayPollFails = 0;     // poll timeouts today
 bool          s_energyDirty = false;
 // ── device profile (which queries, how to read the reply) ──────────────────
 bool          s_profileDvc = true;          // "dvc" (one query, N fields) vs "split"
