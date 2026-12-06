@@ -76,7 +76,7 @@ next to Clear buffer.
 
 | Element | ID | Behaviour |
 |---|---|---|
-| RX/TX toggle | `#btn-dir` (bottom bar) | cycles **RX + TX → RX only → TX only → RX + TX**; a TX line is one starting with `TX> ` (the echo `snifferInjectLine` writes when a command is sent, `loop_impl.h`); label per state from the page dict (`dirBoth`/`dirRx`/`dirTx`) |
+| RX/TX toggle | `#btn-dir` (bottom bar) | cycles **RX + TX → RX only → TX only → RX + TX**; a TX line is one starting with `TX> ` (the echo `snifferInjectLine` writes when an RS232 command is sent, `loop_impl.h` — **all packs since 2026-12-06**, previously TDK-Lambda only); label per state from the page dict (`dirBoth`/`dirRx`/`dirTx`) |
 | Prefix toggle | `#btn-prefix` (bottom bar, next to the RX/TX toggle) | **🏷️ Prefix ON/OFF** — ON tags every shown line (`RX> ` added to raw RX lines, `TX> ` normalized on TX lines); OFF strips the `TX> ` prefix so lines show raw; label from `pfxOn`/`pfxOff`, title `pfxTitle` |
 | Destination | `#dest` | `sys` (default) / `rs232` / `modbus` (options gated by `ENABLE_RS232` / `ENABLE_MODBUS`); the whole send bar renders at the BOTTOM of the page |
 | Command | `#cmd` | text; Enter or `#btn-send-cmd` triggers `sendCmd()` |
@@ -183,6 +183,7 @@ home page only**. The 17 orphaned `mon*` keys were removed from both language pa
 | 4 | The old page reloaded blindly every 5 s; the merged page only reloads when `buffer_seq` advances (900 ms status poll, 3 s throttle), with the 5 s timer kept as fallback. | Low | **improved in the merge** |
 | 6 | Owner requests (2026-12-05): send-command box moved to the **bottom** of the page and a header **RX/TX toggle** (3-state cycle) added. Both client-side only; `filterDirLines` is pure and pinned by tests. Detector re-run: same 2 deliberate print-media pairings, nothing new. | Low | **done** |
 | 7 | Owner follow-up (2026-12-06): RX/TX toggle moved from the header into the **bottom bar** (next to Clear buffer); lines always carry an **`RX> `/`TX> ` prefix** (client-side tagging) so RX vs TX is readable; second toggle (**Prefix ON/OFF**) hides/shows the prefix per the chosen mode. `applyDirView` (filter+tag, pure) replaced `filterDirLines`; detector: same 2 deliberate print pairings, nothing new. | Low | **done** |
+| 8 | Owner: TX> echo existed only under `ENABLE_TDK_LAMBDA` — the RX/TX toggles were useless on other packs. **Fixed:** the echo in the RS232 command path (`loop_impl.h`) is unconditional, so every pack that sends RS232 commands gets `TX> <command>` in Data Reception next to the reply, with the same timestamp/line-count/inactivity semantics as RX lines. | Low | **done** |
 | 5 | Improvement idea (not done): stream incremental lines instead of full-text reloads (would need a `since_seq` delta endpoint on `/api/received-text`); worth it only if very-high-rate buffers make the 100-line reload feel heavy. | Low | **open idea** |
 
 ---

@@ -589,13 +589,13 @@ void loop() {
                     // RS232 command (serial port) - send via enviarComandoRS232
                 bool ok = enviarComandoRS232(cmdToSend);
                 rs232_sending = false;
-#if ENABLE_TDK_LAMBDA == 1
-                // TX echo: the command sent is shown in /monitor next to its reply.
+                // TX echo: the command sent is shown in Data Reception next to its
+                // reply. ALL packs (owner 2026-12-06) — same visibility everywhere;
+                // snifferInjectLine applies the optional timestamp + line count.
                 if (ok) {
                     String txEcho = String(F("TX> ")) + cmdToSend;
                     snifferInjectLine(txEcho.c_str(), txEcho.length());
                 }
-#endif
 
                     // Minimum wait after RS232 port initialization to ensure physical stability
                     // CRITICAL: After reboot, applyRS232Config() initializes Serial2 but it needs settle time
