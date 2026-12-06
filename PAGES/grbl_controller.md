@@ -208,6 +208,17 @@ in `handlers_unified/grbl_handler.cpp`; engine in `grbl_web_api.cpp` / `grbl_sen
   (`#if 0`). The 4-port hub UI is **P4-only** and hidden on S3; S3 shows a
   single USB OTG metric (ON/WAIT/OFF). P4 packs are unaffected (host at boot,
   no toggle).
+- **S3 root-port power-cycle vs. pre-plugged cable (fixed 2026-12-06)**: the deferred
+  S3 cycle ran unconditionally 500 ms after the daemon started. When the OTG cable was
+  already plugged in, the controller enumerated inside that window and the cycle then cut
+  PPWR (`DEV_GONE`), while the follow-up `POWER_ON` returned `ESP_ERR_INVALID_STATE` — the
+  device stayed gone for the session (`new_dev_events=1`, `dev_gone_events=1`,
+  `root_pwr_on_err=259`, `hprt0_ppwr=0`). The cycle now runs only on an **empty** port
+  (no NEW_DEV event, no connected slot, PCSTS=0); a device already on the bus is left alone.
+- **S3 CAM board has two USB-C sockets**: only the native/OTG one (GPIO19/20) is a host.
+  The CH343 USB-UART port is device-only, so a controller wired there gives
+  `no_devices_on_bus` forever. The board is a build-time choice (`s3cam` env for SD +
+  camera pins); there is no runtime devkit/CAM detection.
 - **S3 begin deadlock (fixed 2026-09-13)**: `usb_host_lib_set_root_port_power()` blocks
   until the hub driver processes the request inside `usb_host_lib_handle_events()`. It ran
   BEFORE the daemon task existed → caller (an HTTP worker) wedged forever, browser showed

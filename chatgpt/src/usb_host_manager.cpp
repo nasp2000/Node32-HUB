@@ -1919,23 +1919,43 @@ void usbHostBegin() {
     // deadlocking the caller. The delay lets the daemon start its first pump.
     vTaskDelay(pdMS_TO_TICKS(500));
     {
-        esp_err_t pwr_off = usb_host_lib_set_root_port_power(false);
-        vTaskDelay(pdMS_TO_TICKS(80));
-        esp_err_t pwr_on = usb_host_lib_set_root_port_power(true);
-        s_diag.root_pwr_on_err = (int32_t)pwr_on;
-        if (pwr_off != ESP_OK) {
-            directLogPrintf("[USB-HOST] root_port_power(false) = %s (may already be off)\n", esp_err_to_name(pwr_off));
-        }
-        if (pwr_on != ESP_OK && pwr_on != ESP_ERR_INVALID_STATE) {
-            s_lastError = String("root_port_pwr_on_failed:") + esp_err_to_name(pwr_on);
-            directLogPrintf("[USB-HOST] root_port_power(true) failed: %s\n", esp_err_to_name(pwr_on));
-            sendVirtualMessage(String("[USB] root_port_power FAILED: ") + esp_err_to_name(pwr_on), ERROR, false, false);
-        }
-        if (pwr_on == ESP_ERR_INVALID_STATE) {
-            directLogPrintf("[USB-HOST] root_port_power(true) INVALID_STATE (port already in connect state)\n");
-        }
-        if (pwr_on == ESP_OK) {
-            directLogPrintf("[USB-HOST] root_port_power cycled OK\n");
+        // Never cut PPWR with a device already on the bus. The 500 ms settle is
+        // enough for the HCD to enumerate a cable that was plugged in before the
+        // host started; powering the port off then reports DEV_GONE and the
+        // follow-up POWER_ON returns INVALID_STATE, so the device is lost for the
+        // session (observed: new_dev=1, dev_gone=1, root_pwr_on_err=259, PPWR=0).
+        // An empty port still gets the clean edge this cycle exists for.
+        bool portBusy = (s_diag.new_dev_events != 0) || (s_stats.devices_connected != 0);
+#if defined(USB_HOST_HPRT0_AVAILABLE)
+#if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 1)
+        if (USB_HOST_P4_DUAL_TEST_MAP & 1U) portBusy = portBusy || ((USB_DWC_HS.hprt_reg.val & 1U) != 0);
+        if (USB_HOST_P4_DUAL_TEST_MAP & 2U) portBusy = portBusy || ((USB_DWC_FS.hprt_reg.val & 1U) != 0);
+#else
+        portBusy = portBusy || ((USB_DWC.hprt_reg.val & 1U) != 0);
+#endif
+#endif
+        if (portBusy) {
+            s_diag.root_pwr_on_err = (int32_t)ESP_OK;
+            directLogPrintf("[USB-HOST] root_port_power cycle skipped (device present)\n");
+        } else {
+            esp_err_t pwr_off = usb_host_lib_set_root_port_power(false);
+            vTaskDelay(pdMS_TO_TICKS(80));
+            esp_err_t pwr_on = usb_host_lib_set_root_port_power(true);
+            s_diag.root_pwr_on_err = (int32_t)pwr_on;
+            if (pwr_off != ESP_OK) {
+                directLogPrintf("[USB-HOST] root_port_power(false) = %s (may already be off)\n", esp_err_to_name(pwr_off));
+            }
+            if (pwr_on != ESP_OK && pwr_on != ESP_ERR_INVALID_STATE) {
+                s_lastError = String("root_port_pwr_on_failed:") + esp_err_to_name(pwr_on);
+                directLogPrintf("[USB-HOST] root_port_power(true) failed: %s\n", esp_err_to_name(pwr_on));
+                sendVirtualMessage(String("[USB] root_port_power FAILED: ") + esp_err_to_name(pwr_on), ERROR, false, false);
+            }
+            if (pwr_on == ESP_ERR_INVALID_STATE) {
+                directLogPrintf("[USB-HOST] root_port_power(true) INVALID_STATE (port already in connect state)\n");
+            }
+            if (pwr_on == ESP_OK) {
+                directLogPrintf("[USB-HOST] root_port_power cycled OK\n");
+            }
         }
     }
     vTaskDelay(pdMS_TO_TICKS(100));  // settle time after power-on
