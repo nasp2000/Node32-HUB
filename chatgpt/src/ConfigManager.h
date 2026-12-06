@@ -1507,6 +1507,24 @@ public:
         if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("energy_total_wh")) return 0.0;
         return config["tdklambda"]["energy_total_wh"].as<double>();
     }
+    int getTdkLambdaEnduranceTargetH() {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("endurance_target_h")) return 0;
+        return config["tdklambda"]["endurance_target_h"].as<int>();
+    }
+    long getTdkLambdaEnduranceStartTs() {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("endurance_start_ts")) return 0;
+        return config["tdklambda"]["endurance_start_ts"].as<long>();
+    }
+    // Endurance run: target hours (0 = off) + start epoch (0 = not started).
+    bool setTdkLambdaEndurance(int targetH, long startTs) {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) config["tdklambda"].to<JsonObject>();
+        if (targetH < 0) targetH = 0;
+        if (targetH > 87600) targetH = 87600;   // sanity cap: 10 years
+        config["tdklambda"]["endurance_target_h"] = targetH;
+        config["tdklambda"]["endurance_start_ts"] = (long long)startTs;
+        markDirtyAndScheduleSave();
+        return true;
+    }
     bool setTdkLambdaEnergy(double dayWh, int dayKey, double totalWh) {
         if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) config["tdklambda"].to<JsonObject>();
         config["tdklambda"]["energy_day_wh"] = dayWh;

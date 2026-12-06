@@ -121,6 +121,12 @@ void handleTdkLambdaStatusGet(HttpRequest& req, HttpResponse& res) {
     j += F(",\"dayCostEur\":");        j += String((float)st.dayCostEur, 6);
     j += F(",\"totalWh\":");           j += String((float)st.totalWh, 6);
     j += F(",\"totalCostEur\":");      j += String((float)st.totalCostEur, 6);
+    j += F(",\"enduranceTargetH\":"); j += String((unsigned)st.enduranceTargetH);
+    j += F(",\"enduranceStartTs\":"); j += String((long)st.enduranceStartTs);
+    j += F(",\"enduranceElapsedH\":"); j += String(st.enduranceElapsedH, 2);
+    j += F(",\"endurancePct\":");     j += String(st.endurancePct, 1);
+    j += F(",\"daySamples\":");      j += String(st.daySamples);
+    j += F(",\"dayPollFails\":");    j += String(st.dayPollFails);
 
     j += F(",\"csvPath\":\"");        j += tdkJsonEscape(st.csvPath);     j += '"';
     j += F(",\"csvEvery\":");        j += String(st.csvEvery);
@@ -298,6 +304,8 @@ void handleTdkLambdaConfigGet(HttpRequest& req, HttpResponse& res) {
     j += F(",\"addr\":");        j += String(configManager.getTdkLambdaAddr());
     j += F(",\"kwh_price\":");   j += String(configManager.getTdkLambdaKwhPrice(), 4);
     j += F(",\"inject\":");      j += configManager.getTdkLambdaInject() ? F("true") : F("false");
+    j += F(",\"endurance_target_h\":"); j += String((unsigned)configManager.getTdkLambdaEnduranceTargetH());
+    j += F(",\"endurance_start_ts\":"); j += String((long)configManager.getTdkLambdaEnduranceStartTs());
     j += F(",\"mode\":\"");      j += configManager.getTdkLambdaMode();                    j += '"';
     j += F(",\"cmd_v\":\"");     j += tdkJsonEscape(configManager.getTdkLambdaCmdV().c_str());     j += '"';
     j += F(",\"cmd_i\":\"");     j += tdkJsonEscape(configManager.getTdkLambdaCmdI().c_str());     j += '"';
@@ -346,6 +354,26 @@ void handleTdkLambdaConfigPost(HttpRequest& req, HttpResponse& res) {
 
     const String priceS = tdkFormValue(req.body, "kwh_price");
     if (priceS.length()) tdkLambdaSetKwhPrice(priceS.toFloat());
+
+    // --- endurance run: target hours + start/stop/reset --------------------
+    // start: stamps the wall clock (needs NTP); stop: clears the start ts;
+    // reset: restarts the clock at now (new run, same target).
+    const String endHS  = tdkFormValue(req.body, "endurance_target_h");
+    const String endAct = tdkFormValue(req.body, "endurance_action");
+    if (endHS.length() || endAct.length()) {
+        int  target = endHS.length() ? endHS.toInt() : configManager.getTdkLambdaEnduranceTargetH();
+        long start  = configManager.getTdkLambdaEnduranceStartTs();
+        if (endAct == F("start")) {
+            time_t nowTs = time(nullptr);
+            if (start == 0 && nowTs > 1000000000L) start = (long)nowTs;
+        } else if (endAct == F("stop")) {
+            start = 0;
+        } else if (endAct == F("reset")) {
+            time_t nowTs = time(nullptr);
+            if (nowTs > 1000000000L) start = (long)nowTs;
+        }
+        tdkLambdaSetEndurance(target, start);
+    }
 
     // --- safety: listen / allow-write --------------------------------------
     const String listenS = tdkFormValue(req.body, "listen");

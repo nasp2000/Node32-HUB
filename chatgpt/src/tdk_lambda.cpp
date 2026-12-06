@@ -143,6 +143,7 @@ void checkLimits();
 
 void pushSample() {
     if (!s_values.valid) return;
+    s_daySamples++;
     TdkSample smp;
     smp.ts = millis();
     smp.v = s_values.vMeas;
@@ -184,6 +185,12 @@ double        s_totalWh = 0.0;
 double        s_energyLastWh = 0.0;  // s_session.wh at the previous sample
 int           s_dayKey = 0;           // YYYYMMDD
 float         s_kwhPrice = 0.0f;      // EUR per kWh (0 = cost off)
+// Endurance run (owner 2026-12-06): configurable target in hours; the start is a
+// wall-clock epoch so progress survives reboots. Target 0 = feature off.
+uint16_t      s_endTargetH = 0;
+long          s_endStartTs = 0;
+uint32_t      s_daySamples = 0;       // CSV samples written today
+uint32_t      s_dayPollFails = 0;     // poll timeouts today
 bool          s_energyDirty = false;
 // ── device profile (which queries, how to read the reply) ──────────────────
 bool          s_profileDvc = true;          // "dvc" (one query, N fields) vs "split"
@@ -385,11 +392,15 @@ static void tdkEnergyAppendDayTotal() {
     const int m = (s_dayKey / 100) % 100;
     const int d = s_dayKey % 100;
     const double cost = (s_dayWh / 1000.0) * (double)s_kwhPrice;
-    char line[160];
+    // samples/poll_fail: how complete the day was (endurance gap analysis).
+    char line[192];
     snprintf(line, sizeof(line),
-             "# DAILY_TOTAL %04d-%02d-%02d wh=%.6f kwh=%.6f cost_eur=%.6f\n",
-             y, m, d, s_dayWh, s_dayWh / 1000.0, cost);
+             "# DAILY_TOTAL %04d-%02d-%02d wh=%.6f kwh=%.6f cost_eur=%.6f samples=%lu poll_fail=%lu\n",
+             y, m, d, s_dayWh, s_dayWh / 1000.0, cost,
+             (unsigned long)s_daySamples, (unsigned long)s_dayPollFails);
     s_csvPending += line;
+    s_daySamples = 0;
+    s_dayPollFails = 0;
 }
 
 
@@ -1067,6 +1078,15 @@ void tdkLambdaPersistEnergyNow() {
     s_energyDirty = false;
 }
 
+void tdkLambdaSetEndurance(int targetH, long startTs) {
+    if (targetH < 0) targetH = 0;
+    if (targetH > 87600) targetH = 87600;
+    s_endTargetH = (uint16_t)targetH;
+    s_endStartTs = startTs;
+    configManager.setTdkLambdaEndurance(s_endTargetH, s_endStartTs);
+    configManager.saveSection("tdklambda");
+}
+
 // ── public API ─────────────────────────────────────────────────────────────
 // PSRAM-first allocation for the day logs/rings (internal fallback).
 static void* tdkAllocPsram(size_t bytes) {
@@ -1121,6 +1141,23 @@ void tdkLambdaBegin() {
             s_dayKey = today;
             s_energyDirty = true;
         }
+    }
+    s_endTargetH = (uint16_t)configManager.getTdkLambdaEnduranceTargetH();
+    s_endStartTs = configManager.getTdkLambdaEnduranceStartTs();
+    // Boot marker: one line per boot, so gap analysis over a long run (250..2000 h)
+    // knows exactly when the recorder itself restarted. Lands in today's file.
+    {
+        time_t nowB = time(nullptr);
+        struct tm tb = {};
+        if (nowB > 1000000000L) localtime_r(&nowB, &tb);
+        char bootLine[128];
+        snprintf(bootLine, sizeof(bootLine),
+                 "# BOOT %04d-%02d-%02d %02d:%02d:%02d uptime_s=%lu target_h=%u\n",
+                 tb.tm_year + 1900, tb.tm_mon + 1, tb.tm_mday,
+                 tb.tm_hour, tb.tm_min, tb.tm_sec,
+                 (unsigned long)(millis() / 1000UL), (unsigned)s_endTargetH);
+        s_csvPending += bootLine;
+        s_energyDirty = true;
     }
     tdkLambdaApplyProfile(configManager.getTdkLambdaMode().c_str(),
                           configManager.getTdkLambdaCmdV().c_str(),
@@ -1225,6 +1262,7 @@ void tdkLambdaUpdate() {
         s_pending = P_NONE;
         s_pollStep = 0;
         s_lastPollMs = now;
+        s_dayPollFails++;
         tdkLogSys("no reply (timeout) - retrying next interval");
     }
 
@@ -1315,6 +1353,20 @@ TdkStatus tdkLambdaGetStatus() {
     st.dayCostEur = (s_dayWh / 1000.0) * (double)s_kwhPrice;
     st.totalWh = s_totalWh;
     st.totalCostEur = (s_totalWh / 1000.0) * (double)s_kwhPrice;
+    // Endurance progress from the wall clock (survives reboots via startTs).
+    st.enduranceTargetH = s_endTargetH;
+    st.enduranceStartTs = s_endStartTs;
+    st.enduranceElapsedH = 0.0f;
+    st.endurancePct = 0.0f;
+    if (s_endStartTs > 1000000000L) {
+        time_t nowE = time(nullptr);
+        if (nowE > (time_t)s_endStartTs) {
+            st.enduranceElapsedH = (float)(nowE - (time_t)s_endStartTs) / 3600.0f;
+            if (s_endTargetH > 0) st.endurancePct = st.enduranceElapsedH * 100.0f / (float)s_endTargetH;
+        }
+    }
+    st.daySamples = s_daySamples;
+    st.dayPollFails = s_dayPollFails;
     st.sessionCcMs = s_session.ccMs;
     st.sessionLimitMs = s_session.limMs;
     st.sessionOffMs = s_session.offMs;

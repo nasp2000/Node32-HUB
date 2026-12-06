@@ -378,6 +378,21 @@ Every command and reply also appears in the <a href='/serial-monitor' title='Ope
       <div class='tdk-val' title='How many times the regulation changed between CV and CC (inrush, load steps)' data-i18n-title='tdkTipSessTrans'><div class='k'>CV/CC changes</div><div class='v' id='sessTrans' style='font-size:18px'>--</div></div>
     </div>
 
+    <h3 class='tdk-subtitle' data-i18n='tdkEndTitle'>Endurance run</h3>
+    <div class='tdk-grid'>
+      <div class='tdk-val' title='Hours since the run started (wall clock, survives reboots)'><div class='k'>Elapsed</div><div class='v' id='endElapsed' style='font-size:18px'>--</div></div>
+      <div class='tdk-val' title='Elapsed / target; 0 target = off'><div class='k'>Progress</div><div class='v' id='endPct' style='font-size:18px'>--</div></div>
+      <div class='tdk-val' title='Energy since install (persisted daily; the run adds on top of it)'><div class='k'>Total energy</div><div class='v' id='endWh' style='font-size:18px'>--</div></div>
+      <div class='tdk-val' title='Poll timeouts today: how many reads went unanswered (link health)'><div class='k'>Poll fails today</div><div class='v' id='endFails' style='font-size:18px'>--</div></div>
+    </div>
+    <div class='tdk-row' style='margin-top:8px;align-items:center'>
+      <label class='tdk-field' title='Target duration of the run in hours (250, 500, 2000...); 0 disables the progress'>Target h <input id='tdkEndH' value='0' style='width:80px'></label>
+      <button class='btn' onclick='tdkEndurance("start")' title='Start: stamps the run start at the current time (needs NTP)' data-i18n-title='tdkTipEndStart'>&#9654; Start</button>
+      <button class='btn' onclick='tdkEndurance("reset")' title='Restart the clock at now (new run, same target)' data-i18n-title='tdkTipEndReset'>&#8635; Reset</button>
+      <button class='btn' onclick='tdkEndurance("stop")' title='Stop: clears the start stamp (keeps the target)' data-i18n-title='tdkTipEndStop'>&#9632; Stop</button>
+      <span class='tdk-note' id='tdkEndMsg'></span>
+    </div>
+
     <h3 class='tdk-subtitle' data-i18n='tdkCsvPrevTitle'>Last polls (ring buffer)</h3>
     <div class='tdk-scroll' style='max-height:340px'>
       <table class='tdk-tbl'>
@@ -557,6 +572,12 @@ function tdkStatus(){
     _tdkQ('sessLim').textContent = _tdkDur(st.sessionLimitMs);
     _tdkQ('sessOff').textContent = _tdkDur(st.sessionOffMs);
     _tdkQ('sessTrans').textContent = (st.cvccTransitions||0);
+    // Endurance run: elapsed + progress + total energy + today's poll fails.
+    var tgt=Number(st.enduranceTargetH)||0, el=Number(st.enduranceElapsedH)||0;
+    _tdkQ('endElapsed').textContent = (st.enduranceStartTs? (el>=100? el.toFixed(0): el.toFixed(1))+' h' : 'not started');
+    _tdkQ('endPct').textContent = (tgt>0? (el/tgt*100).toFixed(1)+'%' : '--');
+    _tdkQ('endWh').textContent = (Number(st.totalWh||0)>=1000 ? (Number(st.totalWh)/1000).toFixed(2)+' kWh' : Number(st.totalWh||0).toFixed(2)+' Wh');
+    _tdkQ('endFails').textContent = (st.dayPollFails||0);
     _tdkQ('tdkCsvAuto').textContent=
       (st.autoMap?(st.autoNote?('auto ['+st.autoNote+']'):'auto (no detection - saved profile in use)'):'manual (fixed)')+
       ' \u00B7 map '+(st.mapUsed||'--');
@@ -810,6 +831,7 @@ function tdkLoadCfg(){
     _tdkQ('tdkAuto').checked=(d.auto_map!==false);
     _tdkQ('tdkAddr').value=(d.addr!==undefined?d.addr:0);
     _tdkQ('tdkPrice').value=(d.kwh_price!==undefined?d.kwh_price:0);
+    _tdkQ('tdkEndH').value=(d.endurance_target_h!==undefined?d.endurance_target_h:0);
     _tdkQ('tdkInject').checked=!!d.inject;
     if(d.limits){
       _tdkQ('tdkLimOn').checked=!!d.limits.enabled;
@@ -889,6 +911,16 @@ function tdkSaveExtras(){
   });
 }
 
+function tdkEndurance(action){
+  var b='endurance_target_h='+encodeURIComponent(_tdkQ('tdkEndH').value)+
+        '&endurance_action='+encodeURIComponent(action);
+  _tdkPost('/api/tdk-lambda-config',b).then(function(d){
+    var m=_tdkQ('tdkEndMsg');
+    if(!d.success){ m.textContent='❌ '+(d.error||'failed'); }
+    else { m.textContent=(action==='start'?'▶ run started':(action==='reset'?'↻ clock reset':'■ stopped')); }
+    tdkStatus();
+  });
+}
 function tdkSaveAuto(){
   _tdkPost('/api/tdk-lambda-config','auto_map='+(_tdkQ('tdkAuto').checked?'1':'0')).then(function(d){
     _tdkQ('tdkProfMsg').textContent=d.success?'auto mode saved.':'failed.';

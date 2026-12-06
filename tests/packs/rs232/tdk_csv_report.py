@@ -225,6 +225,10 @@ def analyse(rows):
         drift_i = worked[-1]["i"] - worked[0]["i"]
 
     peaks.sort(reverse=True)
+    # Record gaps (endurance): any pause > 5x the nominal step means the
+    # recorder (or the source) was down — the coverage story of a long run.
+    gap_list = [(rows[k]["ts"], rows[k + 1]["ts"], gaps[k])
+                for k in range(len(gaps)) if gaps[k] > max(300.0, 5 * step)]
     return {
         "rows": len(rows), "start": rows[0]["ts"], "end": rows[-1]["ts"],
         "span_s": span_s, "step_s": step,
@@ -240,6 +244,8 @@ def analyse(rows):
         "r_max": max(r_values) if r_values else None,
         "hourly": hourly, "drift_v": drift_v, "drift_i": drift_i,
         "peaks": peaks[:5],
+        "gaps": gap_list,
+        "gap_s": sum(g for _, _, g in gap_list),
         "has_windows": any(r.get("vmin") is not None for r in rows),
         "efficiency_note": "energy from the wh column" if any(r.get("wh") is not None for r in rows)
                            else "energy by the rectangle rule on p=u*i",
@@ -291,7 +297,24 @@ def report_md(stats, path, schema):
     if stats["drift_v"] is not None:
         add("| Drift, first → last hour with load | V %+.2f V · I %+.3f A |" % (
             stats["drift_v"], stats["drift_i"]))
+    add("| Record gaps > 5 min | %d (%s of the period, worst %s) |" % (
+        len(stats["gaps"]), _dur(stats["gap_s"]),
+        _dur(max((g for _, _, g in stats["gaps"]), default=0.0))))
     add("")
+    if stats["gaps"]:
+        add("## Record gaps")
+        add("")
+        add("Coverage holes in the CSV (reboot / link down / source off). Each one also")
+        add("carries a `# BOOT` line in the day file when the recorder restarted:")
+        add("")
+        add("| From | To | Missing |")
+        add("|---|---|---|")
+        for a, b2, g in stats["gaps"][:20]:
+            add("| %s | %s | %s |" % (a.strftime("%Y-%m-%d %H:%M:%S"),
+                                       b2.strftime("%Y-%m-%d %H:%M:%S"), _dur(g)))
+        if len(stats["gaps"]) > 20:
+            add("| … | %d more | |" % (len(stats["gaps"]) - 20))
+        add("")
     if stats["hourly"]:
         add("## Hour by hour")
         add("")

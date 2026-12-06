@@ -436,12 +436,35 @@ Contadores de sessão (RAM, desde o arranque) no `/api/tdk-lambda-status` e nos 
 "Since boot" da página: `sessionWh`, `sessionCcMs`, `sessionLimitMs`, `sessionOffMs`,
 `cvccTransitions` (mudanças CV↔CC). `csvRowMs` = cadência nominal da linha (`poll × N`).
 
+### 8.4 Endurance (ensaio de longa duração: 250/500/2000 h…)
+
+Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é fixo em 2000):
+
+- **Página** (tab CSV, bloco "Endurance run"): *Target h* + **Start / Reset / Stop**. O início é um
+  **timestamp de relógio** (`endurance_start_ts` persistido) — o progresso sobrevive a reboots; o
+  firmware calcula horas decorridas e % do alvo. Target 0 = off.
+- **Marcador de arranque**: cada boot escreve `# BOOT <ts> uptime_s=<n> target_h=<n>` no CSV do dia
+  (uma linha por arranque: a análise de lacunas sabe quando o gravador reiniciou).
+- **DAILY_TOTAL** enriquecido: `# DAILY_TOTAL <data> wh=… kwh=… cost_eur=… samples=<n> poll_fail=<n>`
+  — quantas leituras entraram no dia e quantos timeouts houve (saúde do link durante o ensaio).
+- **Leituras do ensaio** (fonte a alimentar um **banco de condensadores**, nunca um individual):
+  *fuga* = `i_meas` em CV com carga estabilizada (soma das fugas do banco; um degrau indica anomalia,
+  mas não é atribuível a um condensador sem instrumentação por ramo); *deriva de C do banco* = passo
+  de carga a corrente constante no Programa existente → `C = I·Δt/ΔV` por semana; *regulação* =
+  `v_set` vs `v_meas` + min/max por janela; *energia* = Wh/DAILY_TOTAL; *cobertura* = lacunas +
+  samples/poll_fail por dia.
+- **API**: `/api/tdk-lambda-status` traz `enduranceTargetH`, `enduranceStartTs`, `enduranceElapsedH`,
+  `endurancePct`, `daySamples`, `dayPollFails`; `/api/tdk-lambda-config` GET/POST
+  `endurance_target_h` + `endurance_action` (`start`/`reset`/`stop`; start/reset exigem NTP sincronizado).
+
 ### 8.2 Relatório do CSV
 
 `tests/packs/rs232/tdk_csv_report.py` (só stdlib) lê o ficheiro do dia — v1, v2 ou sensor — e
 devolve: energia (kWh), potência média/pico, R aparente (mín/média/máx), tempo em CC, tempo no
 limite, tempo com saída desligada, standby, transições CV↔CC, deriva entre a primeira e a última
-hora **com carga**, tabela hora a hora, as 5 maiores excursões dentro de uma linha e um gráfico SVG.
+hora **com carga**, tabela hora a hora, as 5 maiores excursões dentro de uma linha, um gráfico SVG
+e — para endurance — **lacunas de registo > 5 min** (tabela de/período/faltante; qualquer pausa
+maior que 5× o passo nominal).
 
 ```bash
 python3 tests/packs/rs232/tdk_csv_report.py TDK_27-11-2026.csv --out report.md --svg report.svg

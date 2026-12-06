@@ -133,6 +133,13 @@ struct TdkStatus {
     double   dayWh;               // energy accumulated today (persisted daily)
     double   dayCostEur;
     double   totalWh;             // energy since install (persisted)
+    // Endurance run (owner 2026-12-06): configurable target, wall-clock start.
+    uint16_t enduranceTargetH;    // target hours (0 = off; 250/500/2000/...)
+    long     enduranceStartTs;    // epoch of the run start (0 = not started)
+    float    enduranceElapsedH;   // hours since the start (wall clock)
+    float    endurancePct;        // elapsed / target * 100 (0 when off)
+    uint32_t daySamples;          // CSV samples today
+    uint32_t dayPollFails;        // poll timeouts today
     double   totalCostEur;
 };
 
@@ -158,6 +165,7 @@ void tdkLambdaSetCsvEvery(uint16_t polls);   // one CSV row per N polls
 void tdkLambdaSetCsv(bool enabled);
 void tdkLambdaSetKwhPrice(float price);       // EUR per kWh (0 = cost off)
 void tdkLambdaPersistEnergyNow();             // day rollover / before OTA/reboot
+void tdkLambdaSetEndurance(int targetH, long startTs); // target h (0 = off) + start epoch (0 = not started)
 void tdkLambdaSetCsvFormat(bool sensorFormat);
 void tdkLambdaSetAutoMap(bool enabled);
 // Module switch: false stops the poll, the CSV rows and every transmission (the
