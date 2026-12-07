@@ -360,49 +360,6 @@ const char* csvDateSuffix() {
     return buf;
 }
 
-// Last-5-days download window (owner 2026-12-07): the page offers today..-4;
-// older days go through the file explorer, so the endpoint never streams an
-// arbitrarily old file.
-String csvDateSuffixAgo(int daysAgo) {
-    static char buf[12];
-    time_t now = time(nullptr) - (time_t)daysAgo * 86400L;
-    struct tm ti = {};
-    localtime_r(&now, &ti);
-    snprintf(buf, sizeof(buf), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
-    return String(buf);
-}
-
-String csvPathForSuffix(const String& suffix) {
-    String sys = configManager.getSdcardName();
-    if (sys.isEmpty()) sys = configManager.getSystemName();
-    if (sys.isEmpty()) sys = "SD_LOG";
-    return sd_layout::dayDataFile(sys, "TDK", suffix, "csv");
-}
-
-bool tdkLambdaCsvExistsForSuffix(const String& suffix) {
-    if (suffix.length() != 10) return false;
-    String path = csvPathForSuffix(suffix);
-    if (sdcardShouldUseSD()) return SD_MMC.exists(path.c_str());
-#if ENABLE_FILESYSTEM==1
-    return LittleFS.exists(storageOnLittleFs(path).c_str());
-#else
-    return false;
-#endif
-}
-
-// The N most recent day files that actually exist, newest first. One file per
-// day (TDK is the only writer), so "5 most recent files" = walk back from today
-// until 5 hits, capped at 30 days (cheap exists() checks, no directory listing:
-// the page stays light; everything older lives on the SD via the file explorer).
-uint8_t tdkLambdaCsvRecentSuffixes(String out[5], uint8_t maxOut) {
-    uint8_t n = 0;
-    for (int i = 0; i < 30 && n < maxOut; i++) {
-        String d = csvDateSuffixAgo(i);
-        if (tdkLambdaCsvExistsForSuffix(d)) out[n++] = d;
-    }
-    return n;
-}
-
 
 String csvPathNow() {
     // ONE .csv per module per day (UID368): the file carries the module name
@@ -1115,6 +1072,49 @@ void progTick(uint32_t now) {
 }
 
 } // namespace
+
+// --- CSV download window (public: the /api handler uses these) -------------
+// 5 most recent EXISTING day files (one per day), newest first: walk back from
+// today until 5 hits, capped at 30 days. Cheap exists() checks, no directory
+// listing — the page stays light; everything older lives on the SD (/files).
+String csvDateSuffixAgo(int daysAgo) {
+    static char buf[12];
+    time_t now = time(nullptr) - (time_t)daysAgo * 86400L;
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    snprintf(buf, sizeof(buf), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+    return String(buf);
+}
+
+String csvPathForSuffix(const String& suffix) {
+    String sys = configManager.getSdcardName();
+    if (sys.isEmpty()) sys = configManager.getSystemName();
+    if (sys.isEmpty()) sys = "SD_LOG";
+    return sd_layout::dayDataFile(sys, "TDK", suffix, "csv");
+}
+
+bool tdkLambdaCsvExistsForSuffix(const String& suffix) {
+    if (suffix.length() != 10) return false;
+    const String path = csvPathForSuffix(suffix);
+#if ENABLE_SDCARD==1
+    if (sdcardShouldUseSD()) return SD_MMC.exists(path.c_str());
+#endif
+#if ENABLE_FILESYSTEM==1
+    return LittleFS.exists(storageOnLittleFs(path).c_str());
+#else
+    return false;
+#endif
+}
+
+uint8_t tdkLambdaCsvRecentSuffixes(String out[5], uint8_t maxOut) {
+    uint8_t n = 0;
+    for (int i = 0; i < 30 && n < maxOut; i++) {
+        String d = csvDateSuffixAgo(i);
+        if (tdkLambdaCsvExistsForSuffix(d)) out[n++] = d;
+    }
+    return n;
+}
+
 
 void tdkLambdaPersistEnergyNow() {
     if (!s_energyDirty) return;

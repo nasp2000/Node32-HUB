@@ -1662,7 +1662,7 @@ void safeReboot(const char* reason = "UNKNOWN") {
 
 // Single source of truth for the version number.
 // Changing only this line keeps FW, Build, and Build-datetime all in sync.
-#define FIRMWARE_VERSION_STR "v1.122"
+#define FIRMWARE_VERSION_STR "v1.121"
 const char* FIRMWARE_VERSION          = FIRMWARE_VERSION_STR;
 // Build identifier (aligned with "LAST GLOBAL CHANGE")
 // Date/time generated AUTOMATICALLY on each compilation (uses __DATE__ and __TIME__ macros)
