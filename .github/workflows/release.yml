@@ -268,7 +268,8 @@ jobs:
           python chatgpt/scripts/package_third_party.py --env "$ENV_NAME"
           python chatgpt/scripts/package_release.py --dir chatgpt/build
           base=$(basename "$ZIP" .zip)
-          out="chatgpt/build/${base}_third-party.zip"
+          # the bundle sits next to the firmware zip: SHA256SUMS lists both by name
+          out="$(dirname "$ZIP")/${base}_third-party.zip"
           mv chatgpt/build/third-party.zip "$out"
           size=$(stat -c%s "$out")
           if [ "$size" -lt 5000000 ]; then
