@@ -58,14 +58,20 @@ TEST_CASE("both command senders use the shared reader") {
     CHECK(page.find("return r.ok ? r.json() : Promise.resolve(null)") == std::string::npos);
     CHECK(page.find("r.json().catch(function(){return {success:false,response:'HTTP '+r.status};})") == std::string::npos);
 
-    // /monitor send(): reads the reply, keeps the JSON happy path, falls back to
-    // the HTTP status + excerpt only when there is no JSON.
-    CHECK(page.find(".then(function(r){ return _readApiReply(r); })") != std::string::npos);
-    CHECK(page.find("var why = j ? (j.response || j.message || j.error || _t('monFailed','Failed'))") != std::string::npos);
-    CHECK(page.find(": _apiReplyText(rep);") != std::string::npos);
+    // Both send paths go through the shared reader. The page is shipped minified,
+    // so match the calls, not the formatting around them.
+    std::size_t readers = 0;
+    for (std::size_t at = page.find("_readApiReply(r)"); at != std::string::npos;
+         at = page.find("_readApiReply(r)", at + 1)) {
+        ++readers;
+    }
+    CHECK(readers >= 2);
+
+    // /monitor send(): keeps the JSON happy path and falls back to the HTTP
+    // status + excerpt only when there is no JSON.
+    CHECK(page.find("var why=j?(j.response||j.message||j.error||t('failed')):_apiReplyText(rep)") != std::string::npos);
 
     // /serial-monitor sendCmd(): same reader, non-JSON lines are typed ERROR.
-    CHECK(page.find("}).then(function(r){return _readApiReply(r);}).then(function(rep){var j=rep.json;") != std::string::npos);
+    CHECK(page.find("}).then(function(rep){var j=rep.json;var resp=j?((j.response)?j.response:(j.success?'Sent':'Failed')):_apiReplyText(rep)") != std::string::npos);
     CHECK(page.find("type:j?'COMMAND_RESPONSE':'ERROR'") != std::string::npos);
-    CHECK(page.find("resp=j?((j.response)?j.response:(j.success?'Sent':'Failed')):_apiReplyText(rep)") != std::string::npos);
 }

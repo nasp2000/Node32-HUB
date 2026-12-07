@@ -312,7 +312,8 @@ def run_tests() -> int:
             continue
 
         log(f"\n--- {bin_name} ---")
-        result = subprocess.run([bin_path], capture_output=True, text=True, env=env)
+        # tests read their fixtures relative to tests/native; run them there
+        result = subprocess.run([bin_path], capture_output=True, text=True, env=env, cwd=TESTS_DIR)
         if result.stdout:
             log(result.stdout.rstrip())
         if result.stderr:
