@@ -438,11 +438,13 @@ Contadores de sessão (RAM, desde o arranque) no `/api/tdk-lambda-status` e nos 
 
 ### 8.4 Download do CSV (janela de 5 dias)
 
-O botão **Download CSV** (tab CSV) só oferece **hoje + os 4 dias anteriores** (select *Day*;
-o `/api/tdk-lambda-status` expõe `csvDays` com os dias que existem, no máximo 5 `exists()` por
-poll — a página não lista nem lê conteúdo). O endpoint `/api/tdk-lambda-csv?date=DD-MM-YYYY`
-**valida a janela no servidor** (fora dela responde 400 “only the last 5 days… use /files”),
-para a página ficar levezinha; dias mais antigos vão pelo **explorador de ficheiros** (`/files`).
+O botão **Download CSV** (tab CSV) só oferece os **5 ficheiros mais recentes** (select *Day*;
+um ficheiro por dia → caminha para trás a partir de hoje até 5 existentes, tecto de 30 dias,
+com `exists()` baratos — a página não lista pastas nem lê conteúdo). O
+`/api/tdk-lambda-status` expõe `csvDays` (esses ≤5, mais recente primeiro) e o endpoint
+`/api/tdk-lambda-csv?date=DD-MM-YYYY` **valida a mesma lista no servidor** (fora dela →
+400 “only the 5 most recent CSV files… use /files”). Todos os outros ficheiros ficam no
+**SD** e vão-se pelo explorador de ficheiros (`/files`).
 
 ### 8.5 Endurance (ensaio de longa duração: 250/500/2000 h…)
 

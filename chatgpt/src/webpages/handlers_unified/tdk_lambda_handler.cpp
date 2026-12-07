@@ -135,13 +135,11 @@ void handleTdkLambdaStatusGet(HttpRequest& req, HttpResponse& res) {
     // checks per poll — no listing, no content read; page stays light).
     j += F(",\"csvDays\":[");
     {
-        bool firstDay = true;
-        for (int i = 0; i < 5; i++) {
-            String d = csvDateSuffixAgo(i);
-            if (!tdkLambdaCsvExistsForSuffix(d)) continue;
-            if (!firstDay) j += ',';
-            j += '"'; j += d; j += '"';
-            firstDay = false;
+        String recent[5];
+        uint8_t nRecent = tdkLambdaCsvRecentSuffixes(recent, 5);
+        for (uint8_t i = 0; i < nRecent; i++) {
+            if (i) j += ',';
+            j += '"'; j += recent[i]; j += '"';
         }
     }
     j += F("]");
@@ -566,13 +564,17 @@ void handleTdkLambdaCsvGet(HttpRequest& req, HttpResponse& res) {
     String day = tdkFormValue(req.body, "date");
     String suffix = String(csvDateSuffixAgo(0));
     if (day.length()) {
+        // Whitelist = the 5 most recent EXISTING day files (same walk the page
+        // offers). Anything else belongs to the SD file explorer.
+        String recent[5];
+        uint8_t nRecent = tdkLambdaCsvRecentSuffixes(recent, 5);
         bool okDay = false;
-        for (int i = 0; i < 5; i++) {
-            if (day == csvDateSuffixAgo(i)) { okDay = true; suffix = day; break; }
+        for (uint8_t i = 0; i < nRecent; i++) {
+            if (day == recent[i]) { okDay = true; suffix = day; break; }
         }
         if (!okDay) {
             res.send(400, "application/json",
-                     F("{\"success\":false,\"message\":\"only the last 5 days can be downloaded — use /files for older days\"}"));
+                     F("{\"success\":false,\"message\":\"only the 5 most recent CSV files can be downloaded — use /files for older days\"}"));
             return;
         }
     }

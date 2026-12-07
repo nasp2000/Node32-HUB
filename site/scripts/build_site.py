@@ -105,8 +105,12 @@ def rewrite_versions(tree, data):
                 continue
             s = open(path, encoding="utf-8").read()
             before = s
-            s = re.sub(r"Download v\d+\.\d+", f"Download {info['version']}", s)
-            s = re.sub(r"firmware v\d+\.\d+", f"firmware {info['version']}", s)
+            # a page shared by two variants carries one marker per variant
+            s = re.sub(rf'(<span data-slug="{re.escape(slug)}">)[^<]*(</span>)',
+                       lambda m: m.group(1) + info["version"] + m.group(2), s)
+            if "data-slug=" not in s:
+                s = re.sub(r"Download v\d+\.\d+", f"Download {info['version']}", s)
+                s = re.sub(r"firmware v\d+\.\d+", f"firmware {info['version']}", s)
             s = re.sub(rf"releases/tag/v\d+\.\d+-{re.escape(slug)}", f"releases/tag/{info['tag']}", s)
             if s != before:
                 open(path, "w", encoding="utf-8").write(s)
@@ -144,7 +148,7 @@ RELEASES_PAGE = """<!doctype html>
 
   <section class="product-head">
     <h1>Releases</h1>
-    <p>One release per pack. Each one carries the flashable build folder and a separate compliance bundle with the LGPL sources, relinkable objects and licence texts.</p>
+    <p>One release per build: the five packs, plus the ESP32-S3 build of the GcodeSender. Each one carries the flashable build folder and a separate compliance bundle with the LGPL sources, relinkable objects and licence texts.</p>
   </section>
 
   <div class="product-body" id="main">

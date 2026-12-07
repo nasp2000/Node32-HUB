@@ -390,6 +390,20 @@ bool tdkLambdaCsvExistsForSuffix(const String& suffix) {
 #endif
 }
 
+// The N most recent day files that actually exist, newest first. One file per
+// day (TDK is the only writer), so "5 most recent files" = walk back from today
+// until 5 hits, capped at 30 days (cheap exists() checks, no directory listing:
+// the page stays light; everything older lives on the SD via the file explorer).
+uint8_t tdkLambdaCsvRecentSuffixes(String out[5], uint8_t maxOut) {
+    uint8_t n = 0;
+    for (int i = 0; i < 30 && n < maxOut; i++) {
+        String d = csvDateSuffixAgo(i);
+        if (tdkLambdaCsvExistsForSuffix(d)) out[n++] = d;
+    }
+    return n;
+}
+
+
 String csvPathNow() {
     // ONE .csv per module per day (UID368): the file carries the module name
     // (TDK_<date>.csv, AMADA_<date>.csv, IPG_<date>.csv). The module writes its

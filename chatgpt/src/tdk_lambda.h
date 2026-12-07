@@ -160,7 +160,8 @@ bool tdkLambdaCsvFlushNow();
 String tdkLambdaCsvPath();
 String csvDateSuffixAgo(int daysAgo);          // DD-MM-YYYY, daysAgo days back
 String csvPathForSuffix(const String& suffix); // storage path for that day
-bool   tdkLambdaCsvExistsForSuffix(const String& suffix); // last-5-days window
+bool   tdkLambdaCsvExistsForSuffix(const String& suffix);
+uint8_t tdkLambdaCsvRecentSuffixes(String out[5], uint8_t maxOut); // 5 most recent existing day files (newest first)
 // Effective permission: false in read-only builds, otherwise the saved toggle.
 bool tdkLambdaAllowWrite();
 void tdkLambdaSetPoll(bool enabled, uint32_t intervalMs);

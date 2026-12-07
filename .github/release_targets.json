@@ -149,8 +149,8 @@
     "S3_CNC": {
       "repo": "nasp2000/Node32-HUB",
       "product": "GcodeSender S3",
-      "variant": "ESP32-S3 N16R8",
-      "env": "n16r8",
+      "variant": "ESP32-S3 CAM (microSD)",
+      "env": "s3cam",
       "pack": "S3_CNC",
       "flags": "-DSELECTED_PACK=PACK_S3_CNC",
       "tag_suffix": "-s3cnc",
