@@ -332,12 +332,12 @@ if [[ $# -gt 0 ]]; then
       --all)       ITEMS+=("n16r8:default" "waveshare_8di8do:default" "esp32p4:default"); shift ;;
       --allpacks)  shift; AP="${1:-}"
                    case "$AP" in
-                      n16r8)          ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC") ;;
+                      n16r8)          ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO") ;;
                       waveshare_8di8do) ITEMS+=("waveshare_8di8do:WAVESHARE") ;;
                       s3_touch7)      ITEMS+=("s3_touch7:S3_TOUCH7") ;;
                       s3cam)          ITEMS+=("s3cam:S3_CNC" "s3cam:CAM") ;;  # board-agnostic pack + its own camera pack
                       esp32p4)        ITEMS+=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:CAM_P4") ;;  # CAM_P4 enabled
-                      all)            ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC"
+                      all)            ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO"
                                               "s3cam:S3_CNC" "s3cam:CAM"
                                               "waveshare_8di8do:WAVESHARE"
                                               "s3_touch7:S3_TOUCH7"
@@ -419,7 +419,7 @@ done
 if [[ "${BOARD_PICK:-}" == "5" ]]; then
   echo "" ; read -r -p "Board for all-packs build [n16r8/s3cam/waveshare_8di8do/s3_touch7/esp32p4]: " APB
   case "$APB" in
-    n16r8)            ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC") ;;
+    n16r8)            ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO") ;;
     s3cam)            ITEMS=("s3cam:S3_CNC" "s3cam:CAM") ;;
     waveshare_8di8do) ITEMS=("waveshare_8di8do:WAVESHARE") ;;
     s3_touch7)        ITEMS=("s3_touch7:S3_TOUCH7") ;;
@@ -427,7 +427,7 @@ if [[ "${BOARD_PICK:-}" == "5" ]]; then
     *) echo "Invalid board."; exit 1 ;;
   esac
 elif [[ "${BOARD_PICK:-}" == "6" ]]; then
-  ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:S3_CNC"
+  ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO"
          "s3cam:S3_CNC" "s3cam:CAM"
          "waveshare_8di8do:WAVESHARE"
          "s3_touch7:S3_TOUCH7"

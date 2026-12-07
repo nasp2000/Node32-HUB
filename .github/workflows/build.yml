@@ -111,9 +111,6 @@ jobs:
           - env: n16r8
             pack: RADIO
             flags: "-DSELECTED_PACK=PACK_RADIO"
-          - env: n16r8
-            pack: S3_CNC
-            flags: "-DSELECTED_PACK=PACK_S3_CNC"
           - env: waveshare_8di8do
             pack: WAVESHARE
             flags: "-DSELECTED_PACK=PACK_WAVESHARE"
