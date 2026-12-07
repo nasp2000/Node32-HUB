@@ -1302,6 +1302,8 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
       var fx = function (v) { return v.toFixed(3); };
       var cx = fx((b.minX + b.maxX) / 2);
       var cy = fx((b.minY + b.maxY) / 2);
+      // Trace the box only; return-to-centre is a separate move after IDLE
+      // (desktop parity) so the return is never dropped while the trace drains.
       var lines = [
         'M5', 'G90', 'G21',
         // laser/spindle OFF for the move to the first corner (no scorch line)
@@ -1311,10 +1313,7 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
         'G1 X' + fx(b.maxX) + ' Y' + fx(b.maxY) + ' F' + FRAME_FEED,
         'G1 X' + fx(b.minX) + ' Y' + fx(b.maxY) + ' F' + FRAME_FEED,
         'G1 X' + fx(b.minX) + ' Y' + fx(b.minY) + ' F' + FRAME_FEED,
-        'M5',
-        // ...and bring the tool back to the CENTRE of the box, tool off,
-        // exactly like the desktop page (never park lit on a corner).
-        'G90 G21 G1 X' + cx + ' Y' + cy + ' F' + FRAME_FEED
+        'M5'
       ];
       var chain = Promise.resolve();
       lines.forEach(function (cmd) {
@@ -1324,8 +1323,37 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
         });
       });
       return chain.then(function () {
-        st.busy = false; render();
-        setMsg(t('gmFrameCentered', 'Outline done - tool back at the centre.'), 'ok');
+        // Mirror desktop: wait for the trace to finish (IDLE) before the
+        // separate return-to-centre move, so the return command is not dropped
+        // while the controller is still draining the trace buffer.
+        var t0 = Date.now();
+        function waitIdle() {
+          return machineFresh().then(function (st2) {
+            var m = String((st2 && (st2.machine_state || st2.state || '')) || '').toUpperCase();
+            if (m === 'IDLE') return true;
+            if ((Date.now() - t0) > 600000) return false;
+            return new Promise(function (r) { setTimeout(r, 500); }).then(waitIdle);
+          }).catch(function () {
+            if ((Date.now() - t0) > 600000) return false;
+            return new Promise(function (r) { setTimeout(r, 500); }).then(waitIdle);
+          });
+        }
+        return waitIdle().then(function (okIdle) {
+          if (!okIdle) {
+            sendCmd('M5');
+            st.busy = false; render();
+            setMsg(errorText('not_idle'), 'err');
+            return;
+          }
+          // Tool OFF before the return move, then go to centre (desktop parity).
+          return sendCmd('M5').then(function () {
+            return sendCmd('G90 G21 G1 X' + cx + ' Y' + cy + ' F' + FRAME_FEED);
+          }).then(function (okC) {
+            st.busy = false; render();
+            if (okC) setMsg(t('gmFrameCentered', 'Outline done - tool back at the centre.'), 'ok');
+            else setMsg(errorText('send_failed'), 'err');
+          });
+        });
       });
     }).catch(function (e) {
       // Any failure mid-trace must not leave the beam/flywheel running.

@@ -133,26 +133,54 @@ String pathLeafName(const String& path) {
     return path.substring((unsigned)(slash + 1));
 }
 
+#if ENABLE_SDCARD==1
+static bool grblSdIsDir(const String& path) {
+    File f = SD_MMC.open(path.c_str());
+    const bool ok = f && f.isDirectory();
+    if (f) f.close();
+    return ok;
+}
+
+// mkdir() is not recursive and, on some mounts, returns false for a directory
+// that already exists — so the is-dir check after the call is the real verdict.
+static bool grblSdMkdirIfMissing(const String& path) {
+    if (path.length() == 0 || path == "/") return true;
+    if (grblSdIsDir(path)) return true;
+    SD_MMC.mkdir(path.c_str());
+    return grblSdIsDir(path);
+}
+#else
+static bool grblSdIsDir(const String&) { return false; }
+static bool grblSdMkdirIfMissing(const String&) { return false; }
+#endif
+
 bool ensureGrblRootExists(const String& rootDir) {
 #if ENABLE_SDCARD==0
     (void)rootDir;
     return false;
 #else
     if (rootDir.length() == 0 || rootDir[0] != '/') return false;
-    int slash = rootDir.lastIndexOf('/');
-    String parent = (slash > 0) ? rootDir.substring(0, (unsigned)slash) : String("/");
-    if (parent.length() == 0) parent = "/";
+    if (grblSdIsDir(rootDir)) return true;
 
-    if (parent != "/" && !SD_MMC.exists(parent.c_str())) {
-        if (!SD_MMC.mkdir(parent.c_str())) return false;
+    // SD_MMC.mkdir is not recursive: create each parent before the next level.
+    String walk = "";
+    int start = 1; // skip leading '/'
+    while (start <= (int)rootDir.length()) {
+        int slash = rootDir.indexOf('/', (unsigned)start);
+        String part = (slash < 0) ? rootDir.substring((unsigned)start)
+                                  : rootDir.substring((unsigned)start, (unsigned)slash);
+        if (part.length() > 0) {
+            walk += "/";
+            walk += part;
+            if (!grblSdMkdirIfMissing(walk)) {
+                directLogPrintf("[GRBL-SD] ensure root: cannot create %s\n", walk.c_str());
+                return false;
+            }
+        }
+        if (slash < 0) break;
+        start = slash + 1;
     }
-    if (!SD_MMC.exists(rootDir.c_str())) {
-        if (!SD_MMC.mkdir(rootDir.c_str())) return false;
-    }
-    File root = SD_MMC.open(rootDir.c_str());
-    const bool ok = root && root.isDirectory();
-    if (root) root.close();
-    return ok;
+    return grblSdIsDir(rootDir);
 #endif
 }
 

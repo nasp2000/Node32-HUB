@@ -100,7 +100,7 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
 | **USE** (SD) | confirms the SD file and asks the controller for its bounds (`frame-bbox`) |
 | **SEND** (Phone) | `POST /api/grbl/upload-gcode-stream` (SD) or `/api/grbl/psram-upload` (PSRAM) |
 | Preview `↻` | streams `/api/grbl/read-gcode-text` and rebuilds the toolpath |
-| **FRAME** (on Preview) | outline at **5 % of the controller's `spindle_max_rpm`** (1000 → `S50`), F1200, tool off on the way to the corner, and a tool-off move back to the **centre** at the end |
+| **FRAME** (on Preview) | outline at **5 % of the controller's `spindle_max_rpm`** (1000 → `S50`), F1200, tool off on the way to the corner, a tool-off `M5` at the end of the trace and then a separate tool-off move back to the **centre** once the trace reaches IDLE |
 | **START** | `/api/grbl/stream?path=` (SD job) or `/api/grbl/psram-stream`; refused while alarmed |
 | **PAUSE / RESUME / STOP** | `/api/grbl/pause` `/resume` `/cancel` |
 | **UNLOCK / RESUME JOB** (alarm) | `$X` · `/api/grbl/resume-alarm` (`confirm=1`) |
@@ -134,10 +134,15 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
   leaving FRAME disabled for the rest of the session (T48).
 - **Frame** — same contract as the desktop page: `M5, G90, G21`, move to the
   first corner **before** `M3 S<power>` (never travel with the beam on), trace,
-  `M5`, then park at the **centre** of the box with the tool off. Power is
+  `M5`, then — after the trace reaches **IDLE**, as a **separate** move — `M5`
+  again and park at the **centre** of the box. Power is
   `framePowerS()`: 5 % of `spindle_max_rpm` (default 1000 → `S50`); the old
   formula clamped to `S1000` (full power). Any failure mid-trace still sends a
-  best-effort `M5` so the head is never left lit.
+  best-effort `M5` so the head is never left lit, and a trace that never reaches
+  IDLE gives up after 10 min with `gmFrameNotIdle`.
+- **Repeat start** — a PSRAM job keeps its buffered file after the run
+  (`grbl_sender_api.cpp` streams from a **copy**, not from the stored blob), so
+  START can be pressed again with the same job, no re-upload and no reload.
 - **Start** — `sendCmd('M5')` runs first: a beam/spindle left on by an aborted
   frame must not travel across the part to the first point. If that `M5` is
   refused, the start is cancelled (`gmErrToolOff`) instead of streaming.

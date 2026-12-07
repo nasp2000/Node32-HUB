@@ -534,9 +534,14 @@ R"GRBL(
           var sdSection = byId('grbl_sd_section');
           var psramSection = byId('grbl_psram_section');
           if (sdSection && psramSection) {
+            // true = listed; false = mounted but the list failed (keep both);
+            // 'sd_unavailable'/'sd_disabled' = no card, so PSRAM is the source.
             if (sdOk === true) {
               sdSection.style.display = '';
               psramSection.style.display = 'none';
+            } else if (sdOk === false) {
+              sdSection.style.display = '';
+              psramSection.style.display = '';
             } else {
               sdSection.style.display = 'none';
               psramSection.style.display = '';

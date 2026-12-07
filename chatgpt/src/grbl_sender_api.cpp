@@ -555,8 +555,27 @@ bool grblStreamPsramData(uint8_t usb_slot, const char* label) {
     }
 
     const size_t allocSize = (psramSize < GRBL_STREAM_PSRAM_MAX_BYTES) ? psramSize : GRBL_STREAM_PSRAM_MAX_BYTES;
-    if (s_streamPsramBuf) heap_caps_free(s_streamPsramBuf);
-    s_streamPsramBuf = grblPsramGcodeRelease();
+
+    // Stream from a COPY of the buffered file. Taking ownership of the blob
+    // (grblPsramGcodeRelease) cleared the stored name and size, so starting the
+    // same loaded file again after a job answered "no_file" until the page
+    // re-uploaded it.
+    if (s_streamPsramBuf && s_streamPsramCap < allocSize) {
+        heap_caps_free(s_streamPsramBuf);
+        s_streamPsramBuf = nullptr;
+        s_streamPsramCap = 0;
+    }
+    if (!s_streamPsramBuf) {
+        s_streamPsramBuf = (char*)heap_caps_malloc(allocSize, MALLOC_CAP_SPIRAM);
+        s_streamPsramCap = s_streamPsramBuf ? allocSize : 0;
+    }
+    if (s_streamPsramBuf) {
+        memcpy(s_streamPsramBuf, grblPsramGcodeGetData(), allocSize);
+    } else {
+        // No PSRAM left for a second buffer: fall back to the zero-copy takeover
+        // so the job still runs (the buffered file is consumed, as before).
+        s_streamPsramBuf = grblPsramGcodeRelease();
+    }
     s_streamPsramCap = allocSize;
     s_streamPsramLen = allocSize;
     s_streamPsramPos = 0;

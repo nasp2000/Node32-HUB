@@ -53,6 +53,27 @@ async function run() {
     }
   });
 
+  // ------ SD list errors (repeat START) ------
+  {
+    var M = dom.window.__MOCK_API__;
+    var savedList = M['/api/grbl/list-gcode'];
+    T.state.selectedSdPath = '/gcodes/part.nc';
+    T.state.sdFiles = [{ path: '/gcodes/part.nc', name: 'part.nc', isDir: false, bytes: 12 }];
+    M['/api/grbl/list-gcode'] = { success: false, message: 'root_unavailable' };
+    var listErr = await T.refreshSdFileList(true);
+    test('a failed SD list keeps the loaded file selected (repeat START)', function () {
+      is(listErr, false);
+      is(T.state.selectedSdPath, '/gcodes/part.nc');
+      is(T.state.sdFiles.length, 1);
+    });
+    M['/api/grbl/list-gcode'] = { success: false, message: 'sd_unavailable' };
+    var noCard = await T.refreshSdFileList(true);
+    test('a missing card answers the reason so PSRAM replaces SD', function () {
+      is(noCard, 'sd_unavailable');
+    });
+    M['/api/grbl/list-gcode'] = savedList;
+  }
+
   test('formatSdSize formats sizes', function () {
     is(T.formatSdSize(0), '0 B');
     is(T.formatSdSize(512), '512 B');

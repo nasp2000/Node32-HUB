@@ -398,16 +398,19 @@ async function run() {
     win.__test__.gmSetStep(2);
     win.__postBodies = [];
 
-    await test('frame needs bounds and sends the outline batch', async function () {
+    await test('frame needs bounds and sends the outline batch (desktop parity)', async function () {
       ok(!doc.getElementById('gmPrimary').disabled, 'frame enabled with bounds');
       ok(win.__test__.gmRunFrame() === true, 'frame started');
       await wait(dom, 3000);
       var cmds = cmdsSent(win);
-      is(cmds.length, 11, 'outline is M5 G90 G21 + corner + 4 moves + M5 + centre');
+      // Desktop parity: 10 trace cmds + M5 + centre return (sent after IDLE).
+      is(cmds.length, 12, 'outline is M5 G90 G21 + corner + 4 moves + M5, then M5 + centre');
       is(cmds[0], 'M5', 'starts with the tool OFF');
       ok(/^G1 X0\.000 Y0\.000/.test(cmds[3]), 'moves to the min corner with the tool off: ' + cmds[3]);
       ok(/^M3 S/.test(cmds[4]), 'tool on only after the corner');
-      is(cmds[9], 'M5', 'tool off again before leaving the box');
+      is(cmds[9], 'M5', 'tool off at end of trace');
+      is(cmds[10], 'M5', 'tool off again before the return move');
+      ok(/^G90 G21 G1 X5\.000 Y10\.000 F1200$/.test(cmds[11]), 'centre return after trace: ' + cmds[11]);
       ok(doc.getElementById('gmMsg').textContent.indexOf('Outline done') >= 0, 'done message');
     });
 

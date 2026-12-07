@@ -248,17 +248,17 @@ R"GRBL(
         return apiGet('/api/grbl/list-gcode?dir=' + encodeURIComponent(String(state.sdDir || state.sdRoot || '')))
           .then(function(data) {
             var prev = String(state.selectedSdPath || '').trim();
-            state.sdFiles = [];
 
             if (!data || data.success !== true || !Array.isArray(data.files)) {
               if (!silent) showAlert('❌ ' + wtSafe('grblSdListError', 'Error listing files on SD.'));
-              state.selectedSdPath = '';
-              state.selectedSdType = 'file';
-              var selectedNone = byId('grbl_sd_selected');
-              if (selectedNone) selectedNone.textContent = wtSafe('grblSdSelectedNone', 'No SD file selected.');
-              return false;
+              // A failed listing does not delete the card or the file: keep the
+              // last list and the chosen path, so a second START still has one.
+              // Only these two answers mean "there is no card to show".
+              var reason = String(data && data.message ? data.message : '');
+              return (reason === 'sd_unavailable' || reason === 'sd_disabled') ? reason : false;
             }
 
+            state.sdFiles = [];
             if (data.root) state.sdRoot = String(data.root);
             if (!state.sdRoot && data.dir) state.sdRoot = String(data.dir);
             if (data.dir) state.sdDir = String(data.dir);
@@ -286,17 +286,9 @@ R"GRBL(
           })
           .catch(function() {
             if (!silent) showAlert('❌ ' + wtSafe('grblSdListError', 'Error listing files on SD.'));
-            state.sdFiles = [];
-            state.selectedSdPath = '';
-            state.selectedSdType = 'file';
-            var selectedFail = byId('grbl_sd_selected');
-            if (selectedFail) selectedFail.textContent = wtSafe('grblSdSelectedNone', 'No SD file selected.');
-            renderSdBrowserList();
-            updateSdPreviewLoadButton();
-            var psramSection = byId('grbl_psram_section');
-            if (psramSection) psramSection.style.display = '';
-            var sdSection = byId('grbl_sd_section');
-            if (sdSection) sdSection.style.display = 'none';
+            // Same as a rejected list: keep the last list and the selection.
+            // SD stays visible (this is a list error, not "no SD card"), so the
+            // PSRAM section is not offered in its place.
             return false;
           });
       }

@@ -94,7 +94,7 @@ Rules are additive (later blocks win), so ≤480px inherits the 768px/640px fixe
 | Resume-from-alarm panel | shown when an ALARM interrupted a job (`resume_available`): file, 1-based line/total, alarm text, safety checkbox, `Resume from line` button → `/api/grbl/resume-alarm` (`confirm=1`); progress/error via `resume_busy`/`resume_error` polls |
 | Probe auto-zero | sets Z zero on contact probe (`/api/grbl/send`) |
 | Probe grid + height map | generate/clear probe grid + height map (`/api/grbl/probe-grid`, `/api/grbl/height-map-*`) |
-| SD panel | list SD/PSRAM g-code, upload (SD ≤50 MB / PSRAM ≤ `GRBL_STREAM_PSRAM_MAX_BYTES`), load, stream |
+| SD panel | list SD/PSRAM g-code, upload (SD ≤50 MB / PSRAM ≤ `GRBL_STREAM_PSRAM_MAX_BYTES`), load, stream. The panel shown is decided by `/api/grbl/list-gcode`: a successful list shows **SD** and hides PSRAM; a **list error on a mounted card** (`root_unavailable`, `sd_busy`, 404 dir) keeps SD visible and offers PSRAM too; only `sd_unavailable`/`sd_disabled` hides SD and shows PSRAM alone |
 | Command box | raw G-code / macro send (`/api/grbl/send`) |
 | Macro templates | reusable command snippets (`grblMacro*` placeholders) |
 | Poll interval | `grbl_poll_ms` (REST polling) — **no input exists** (dead ref, see findings) |
@@ -122,6 +122,14 @@ Keyboard jog + "focus to interact" behaviour wired in `grbl_init.h`.
   renews once and retries the same POST (`postActionOnce`). A rejected write comes
   back as **HTTP 400 + JSON**, so `apiPost` reads the body of a 400 - throwing on
   `!r.ok` would hide the code and the retry would never run.
+- **Repeat START (same loaded file)**: a PSRAM job keeps its buffered file after
+  the run - `grblStreamPsramData()` streams from a **copy** of the blob instead of
+  taking ownership of it (`grblPsramGcodeRelease()` cleared the stored name/size,
+  so a second START answered `no_file` until the page re-uploaded). A start after
+  `DONE` is allowed: `workflowBlocksStart()` blocks only running/paused/hold/
+  cancelling and the job lease is released when `job_active` is false. If PSRAM
+  cannot hold the second buffer the old zero-copy takeover is used, so a file
+  near `GRBL_STREAM_PSRAM_MAX_BYTES` still runs (once).
 - **Parsing**: inline async parser (`grbl_parser_3d.h`) + Web Worker parser
   (`grbl_parser_worker.h`) split G-code into segments; `grbl_2d_controls.h` orchestrates
   build → light preview → scrub/sim; `grbl_2d_render.h` draws top/iso/side (job-aware);

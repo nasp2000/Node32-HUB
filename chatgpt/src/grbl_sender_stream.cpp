@@ -8,6 +8,7 @@
 
 #include <string.h>
 #include "feature_flags.h"
+#include "log.h"
 
 // ---------------------------------------------------------------------------
 // Stream stage helpers
@@ -372,7 +373,19 @@ void psramFeedNotify() {
 }
 
 void grblStartPsramFeedTask() {
-    if (s_psramFeedTask != nullptr) return;
+    if (s_psramFeedTask != nullptr) {
+        if (!s_psramFeedTaskStop) return;   // healthy feeder already running
+        // A stopped feeder clears its handle only when the task really exits
+        // (after its 50 ms notify wait or a pending USB send). Starting a new
+        // one before that used to return silently, leaving the job with no
+        // feeder at all.
+        for (int i = 0; i < 50 && s_psramFeedTask != nullptr; i++)
+            vTaskDelay(pdMS_TO_TICKS(10));
+        if (s_psramFeedTask != nullptr) {
+            sendVirtualMessage(F("⚠️ GRBL: previous PSRAM feeder still exiting"), WARN, false, true);
+            return;
+        }
+    }
     s_psramFeedTaskStop = false;
     xTaskCreatePinnedToCore(psramFeedTask, "psram_feed", 4096, nullptr, 18, &s_psramFeedTask, 0);
 }
