@@ -99,7 +99,6 @@ void grblSenderUpdate() {
             if (pollSent) {
                 s_pollEffectiveMs = effectivePollMs;   // used by the RX watchdog
                 s_lastPollOkMs = upNowMs;
-                s_unansweredPolls++;
                 if (xSemaphoreTake(s_mutex, MUTEX_TIMEOUT) == pdTRUE) {
                     if (s_pollOutstanding < (uint8_t)GRBL_STATUS_POLL_MAX_OUTSTANDING) {
                         s_pollOutstanding++;
@@ -215,12 +214,13 @@ void grblSenderUpdate() {
         }
     }
 
-    // Link test: unanswered '?' polls (grbl_rx_watchdog.h), not raw silence —
-    // 1-3 s hiccups are real on the S3 and must not pause a healthy job.
-    const bool rxStallDue = grblRxStallDue(
-        s_unansweredPolls, nowRateMs - s_lastRxMs,
-        grblRxPollRecent(nowRateMs, s_lastPollOkMs));
-    if (s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_lastRxMs > 0 && rxStallDue) {
+    // Link test: a controller answers every '?' within milliseconds even with a
+    // full planner, so a missed poll is the real signal (grbl_rx_watchdog.h).
+    // 30 s of silence alone paused healthy jobs on the bench.
+    const uint32_t rxStallDeadlineMs = grblRxStallDeadlineMs(
+        s_pollEffectiveMs, grblRxPollRecent(nowRateMs, s_lastPollOkMs));
+    if (s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_lastRxMs > 0 &&
+        (nowRateMs - s_lastRxMs) >= rxStallDeadlineMs) {
         if (strcmp(s_pauseReason, "rx_stall") != 0) {
             notifyRxStall = true;
         }
@@ -310,10 +310,12 @@ void grblSenderUpdate() {
     }
 
     if (notifyRxStall) {
-        directLogPrintf("[GRBL] stream paused by RX stall watchdog (unanswered polls=%lu, inflight=%u)\n",
-                        (unsigned long)s_unansweredPolls, (unsigned)s_inflight);
-        sendVirtualMessage(String(F("⚠️ GRBL: stream paused (no controller response, polls unanswered=")) +
-                           String((unsigned long)s_unansweredPolls) + F(", inflight=") +
+        const uint32_t deadlineMs = grblRxStallDeadlineMs(
+            s_pollEffectiveMs, grblRxPollRecent(millis(), s_lastPollOkMs));
+        directLogPrintf("[GRBL] stream paused by RX stall watchdog (>%lums without response, inflight=%u)\n",
+                        (unsigned long)deadlineMs, (unsigned)s_inflight);
+        sendVirtualMessage(String(F("⚠️ GRBL: stream paused (no controller response for ")) +
+                           String((unsigned long)deadlineMs) + F(" ms, inflight=") +
                            String((unsigned)s_inflight) + F(", rx_overruns=") +
                            String((unsigned long)grblUsbRxOverruns()) + F(")"),
                            WARN, false, true);

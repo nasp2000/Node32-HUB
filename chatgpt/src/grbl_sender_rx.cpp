@@ -40,7 +40,6 @@ void processGrblResponseLine(const char* line) {
                 grblDebugLog("[DBG-RX] fast path ok (streaming) acked=%lu", (unsigned long)s_linesAcked);
             }
             s_lastRxMs = nowMs;
-            s_unansweredPolls = 0;
             char ackedLine[GRBL_MAX_LINE_LEN + 1];
             uint8_t freed = fifoPop(ackedLine, sizeof(ackedLine));
             if (freed > 0) {
@@ -81,11 +80,9 @@ void processGrblResponseLine(const char* line) {
     if (s_mutex) {
         xSemaphoreTake(s_mutex, portMAX_DELAY);
         s_lastRxMs = nowMs;
-        s_unansweredPolls = 0;
         xSemaphoreGive(s_mutex);
     } else {
         s_lastRxMs = nowMs;
-        s_unansweredPolls = 0;
     }
 
     // Publish to console first (lightweight, no mutex needed).
@@ -122,7 +119,6 @@ void processGrblResponseLine(const char* line) {
             else                     s_inflight  = 0;
         }
         s_lastRxMs = nowMs;
-        s_unansweredPolls = 0;
         xSemaphoreGive(s_mutex);
     } else if (strncmp(line, "ALARM:", 6) == 0) {
         xSemaphoreTake(s_mutex, portMAX_DELAY);
