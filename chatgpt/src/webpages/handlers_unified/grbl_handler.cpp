@@ -17,6 +17,7 @@
 #include "../../feature_flags.h"
 #include "../../ConfigManager.h"
 #include "../../runtime_storage.h"
+#include "../../direct_log.h"
 #include "../../psram_vfs.h"
 #include "../../sd_security.h"
 #include "../../sdcard.h"
@@ -173,7 +174,7 @@ bool ensureGrblRootExists(const String& rootDir) {
             walk += "/";
             walk += part;
             if (!grblSdMkdirIfMissing(walk)) {
-                directLogPrintf("[GRBL-SD] ensure root: cannot create %s\n", walk.c_str());
+                directLogPrintln(String(F("[GRBL-SD] ensure root failed: ")) + walk);
                 return false;
             }
         }
