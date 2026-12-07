@@ -94,6 +94,11 @@ Section headers render only when at least one button in the section exists (comp
 | "🌧 Sensor RTD MAX31865" | `/max31865` | `ENABLE_MAX31865==1` (`:200`) |
 | "🧱 Amada Welding" | `/structures` | `ENABLE_STRUCTURES_PAGE==1` (`:203`) |
 
+**Pack override — `PACK_P4_MODBUS`:** `Modbus TCP` and `Modbus — Dados Live` render in **Modules**
+(not Networks/Monitoring), `Outras Redes` (`/networks`) and the `API Reference` button are omitted,
+and `FTP Upload` is present (`ENABLE_FTP_CLIENT`/`ENABLE_PAGE_FTP` on in the pack). All four are
+`SELECTED_PACK == PACK_P4_MODBUS` gates in `home_page_renderer.h`.
+
 Each RS232 device row (TDK-Lambda / Amada / IPG / RAMBOX, when `ENABLE_RS232==1`) is just
 the page link; a module hidden in `/rs232` → Modules is not rendered at all. Activating,
 releasing and hiding live in that Modules tab, not on the Home. Because the hide flags are
@@ -147,7 +152,7 @@ Stateless. The route performs **no writes** — no `ConfigManager` setters, no L
 ## 9. Runtime engine
 
 - **Token streamer** (`home_page_renderer.h:82-416`): single pass over `PAGE_HOME` in PROGMEM, 512 B chunked copy (`streamHomeProgmemSpan`, `:39-52`); unknown `%%..%%` logs to Serial and is skipped (`:411-413`).
-- **Hero subtitle** (`:101-128`): pack switch — RAMBOX → `"Pigeon Race Management System"`; CAM/CAM_P4 → `"IP Camera &mdash; Live Stream & Record"`; RADIO → `"Network Radio & MP3 Player"`; ENVIRONMENT → `"Environmental Sensors Dashboard"`; P4_CNC/S3_CNC → `"CNC Motion & G-code Control"`; P4_USB_SERVER → `"USB/IP Device Sharing Hub"`; PSRAM → `"Development & Testing Platform"`; 8DI8DO_POE board → `"Industrial I/O &mdash; 8DI 8DO Controller"`; default → `"Serial Parallel Automation Node"`.
+- **Hero subtitle** (`:101-128`): pack switch — RAMBOX → `"Pigeon Race Management System"`; CAM/CAM_P4 → `"IP Camera &mdash; Live Stream & Record"`; RADIO → `"Network Radio & MP3 Player"`; ENVIRONMENT → `"Environmental Sensors Dashboard"`; P4_CNC/S3_CNC → `"CNC Motion & G-code Control"`; P4_USB_SERVER → `"USB/IP Device Sharing Hub"`; P4_MODBUS → `"Modbus TCP + RS232 Gateway"`; PSRAM → `"Development & Testing Platform"`; 8DI8DO_POE board → `"Industrial I/O &mdash; 8DI 8DO Controller"`; default → `"Serial Parallel Automation Node"`.
 - **ETag inputs** (`buildHomePageEtag`): `FIRMWARE_BUILD` + charts flag + serial-monitor flag + WiFi-button visibility + the four RS232 module hide flags, so any runtime toggle (including Show on Home) invalidates the browser cache.
 - **Version**: both `%%VERSION%%` occurrences (footer text + `auto.js?v=`) print `FIRMWARE_VERSION` (`:403-409`).
 

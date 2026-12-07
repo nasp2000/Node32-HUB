@@ -144,6 +144,8 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(F("CNC Motion & G-code Control"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_USB_SERVER)
                 out.print(F("USB/IP Device Sharing Hub"));
+#elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
+                out.print(F("Modbus TCP + RS232 Gateway"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RS232)
                 out.print(F("Development & Testing Platform"));
 #elif defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
@@ -246,6 +248,20 @@ inline void streamHomePageToPrint(Print& out,
                 // RS232 port (was last; now charts closes the section)
                 out.print(F("<a href='/rs232' class='btn' data-i18n='homeRS232' style='background:#0f5298;border-color:#ffffff'>&#128300; Porta RS232</a>"));
 #endif
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
+                // Modbus is a module in this pack: config page + live data, not in Networks/Monitoring.
+                out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
+#if ENABLE_MODBUS==1
+                {
+                    JsonVariant _mbSec = configManager.getSection("modbus");
+                    bool _mbActive = _mbSec["enabled"].as<bool>() &&
+                                     (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>());
+                    if (_mbActive) {
+                        out.print(F("<a href='/modbus-live' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128200; Modbus \u2014 Dados Live</a>"));
+                    }
+                }
+#endif
+#endif
                 // Charts LAST in the modules section (Task 2 2026-10-08)
                 constexpr bool kHasChartsRoute =
                     (ENABLE_PAGE_MONITOR==1) &&
@@ -311,7 +327,7 @@ inline void streamHomePageToPrint(Print& out,
 
             if (strncmp(tokenBuffer, "%%EXPLORADOR_FICHEIROS%%", explorerTokenLen) == 0) {
                 streamHomeProgmemSpan(out, segmentStart, cursor);
-#if ENABLE_MODBUS==1
+#if ENABLE_MODBUS==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
                 {
                     JsonVariant _mbSec = configManager.getSection("modbus");
                     bool _mbActive = _mbSec["enabled"].as<bool>() &&
@@ -393,7 +409,7 @@ inline void streamHomePageToPrint(Print& out,
 
             if (strncmp(tokenBuffer, "%%NETWORKS_BUTTON%%", networksButtonTokenLen) == 0) {
                 streamHomeProgmemSpan(out, segmentStart, cursor);
-#if ENABLE_TELNET==1
+#if ENABLE_TELNET==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
                 out.print(F("<a href='/networks' class='btn'>&#127760; Outras Redes</a>"));
 #endif
                 cursor += networksButtonTokenLen;
@@ -418,7 +434,7 @@ inline void streamHomePageToPrint(Print& out,
 #endif
                 // Modbus TCP entry: Networks section, below FTP Upload.
                 // The config page itself stays at /modbus-tcp (Modbus pages).
-#if ENABLE_MODBUS_TCP==1
+#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
                 out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
 #endif
                 cursor += ftpButtonTokenLen;
@@ -430,7 +446,7 @@ inline void streamHomePageToPrint(Print& out,
                 streamHomeProgmemSpan(out, segmentStart, cursor);
                 out.print(FPSTR(systemSection));
                 out.print(FPSTR(systemSectionSettingsButton));
-#if ENABLE_API_REFERENCE_PAGE==1
+#if ENABLE_API_REFERENCE_PAGE==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
                 out.print(FPSTR(SYSTEM_SECTION_API_REF_BUTTON));
 #endif
 #if ENABLE_PAGE_ACCESS==1

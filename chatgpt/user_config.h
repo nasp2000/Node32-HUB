@@ -33,6 +33,7 @@
 // #define SELECTED_PACK PACK_P4_USB_SERVER
 // #define SELECTED_PACK PACK_CAM_P4         // P4 camera pack (same pages as Cam-M)
 // #define SELECTED_PACK PACK_S3_TOUCH7      // TouchMeteo-7 (Waveshare ESP32-S3-Touch-LCD-7)
+// #define SELECTED_PACK PACK_P4_MODBUS      // P4 Modbus TCP + RS232 gateway (WiFi + Ethernet)
 #ifndef SELECTED_PACK
 #define SELECTED_PACK PACK_S3_CNC // S3 CNC / GcodeSender (USB Host OTG, host starts on the first page visit, until reboot)
 // Override for P4 builds: pio run -e esp32p4 uses -DSELECTED_PACK=6 (PACK_P4_CNC)
@@ -76,6 +77,9 @@
 #endif
 #ifndef PACK_S3_TOUCH7
 #define PACK_S3_TOUCH7 12
+#endif
+#ifndef PACK_P4_MODBUS
+#define PACK_P4_MODBUS 13
 #endif
 
 #ifndef SELECTED_PACK
@@ -170,6 +174,17 @@
   #if (defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1) || \
       (defined(TARGET_BOARD_S3_CAM) && TARGET_BOARD_S3_CAM==1)
     #error "PACK_P4_USB_SERVER is fixed to TARGET_BOARD_P4. Disable TARGET_BOARD_8DI8DO_POE/TARGET_BOARD_S3_CAM."
+  #endif
+  #ifndef TARGET_BOARD_P4
+    #define TARGET_BOARD_P4 1
+  #endif
+#endif
+
+// PACK_P4_MODBUS (Modbus TCP + RS232 gateway) is locked to the ESP32-P4 board profile.
+#if SELECTED_PACK == PACK_P4_MODBUS
+  #if (defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1) || \
+      (defined(TARGET_BOARD_S3_CAM) && TARGET_BOARD_S3_CAM==1)
+    #error "PACK_P4_MODBUS is fixed to TARGET_BOARD_P4. Disable TARGET_BOARD_8DI8DO_POE/TARGET_BOARD_S3_CAM."
   #endif
   #ifndef TARGET_BOARD_P4
     #define TARGET_BOARD_P4 1

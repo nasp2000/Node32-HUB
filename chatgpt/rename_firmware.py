@@ -62,6 +62,7 @@ PACK_ID_MAP = {
     "10": "WAVESHARE",  # PACK_WAVESHARE
     "11": "CAM_P4",     # PACK_CAM_P4
     "12": "S3_TOUCH7",  # PACK_S3_TOUCH7 (TouchMeteo-7)
+    "13": "P4_MODBUS",  # PACK_P4_MODBUS (Modbus-P4)
 }
 
 

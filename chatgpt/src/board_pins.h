@@ -232,7 +232,8 @@
 // Feature flags for P4 are set by user_config.h (ENABLE_RS232=0 and ENABLE_LCD_SCREEN=0
 // by default). Do NOT set them here — board_pins.h is included before the user_config.h
 // defaults block, so any #undef/#define here would override user choices silently.
-// To enable RS232 on P4: add '#define ENABLE_RS232 1' in the STEP 2 section of user_config.h.
+// To enable RS232 on P4: add '#define ENABLE_RS232 1' in the STEP 2 section of user_config.h,
+// or select the pack that does it: PACK_P4_MODBUS (Modbus TCP + RS232, WiFi + Ethernet).
 // RS232 pins (GPIO20=RX, GPIO21=TX) are defined above and are safe (no C6 SDIO conflict).
 //
 // To enable Unikon RAMBOX: add '#define ENABLE_UNIKON 1' in user_config.h.
