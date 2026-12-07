@@ -135,7 +135,7 @@ static void _setCoil(uint8_t n, bool v) {
 static void _refreshRegisters() {
     // Static system info
     _hreg[HR_DEVICE_ID]  = 0x4E33;  // "N3"
-    _hreg[HR_FW_VERSION] = 1122;      // v1.122 (auto-increment with FIRMWARE_VERSION_STR)
+    _hreg[HR_FW_VERSION] = 1123;      // v1.123 (auto-increment with FIRMWARE_VERSION_STR)
 
     // Uptime in seconds (continuous across warm reboots via the RTC RAM
     // accumulator; honest time-since-last-power-on after a power cut)

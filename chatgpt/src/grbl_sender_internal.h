@@ -286,6 +286,7 @@ extern uint32_t s_pollIntervalMs;
 extern uint32_t s_lastPollMs;
 extern uint32_t s_pollEffectiveMs;   // interval used by the last poll (adaptive)
 extern uint32_t s_lastPollOkMs;      // last '?' that actually went out
+extern uint32_t s_unansweredPolls;   // consecutive '?' with no response (RX watchdog)
 extern uint8_t  s_pollOutstanding;
 extern SemaphoreHandle_t s_mutex;
 extern uint8_t s_rxLen;

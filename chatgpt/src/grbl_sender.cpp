@@ -166,6 +166,7 @@ uint32_t s_pollIntervalMs = GRBL_STATUS_POLL_DEFAULT_MS;
 uint32_t s_lastPollMs     = 0;
 uint32_t s_pollEffectiveMs = GRBL_STATUS_POLL_DEFAULT_MS;
 uint32_t s_lastPollOkMs    = 0;
+uint32_t s_unansweredPolls = 0;
 uint8_t  s_pollOutstanding = 0;
 
 SemaphoreHandle_t s_mutex = nullptr;

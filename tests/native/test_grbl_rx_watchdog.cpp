@@ -1,22 +1,26 @@
-// RX watchdog rule: a missed status poll is the link test, not 30 s of silence.
+// RX watchdog rule: unanswered polls, not a blanket silence window.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 #include "../../chatgpt/src/grbl_rx_watchdog.h"
 
-TEST_CASE("poll-based RX deadline replaces the blanket 30 s silence rule") {
-    // Streaming on this firmware: '?' every 500 ms -> 3 missed polls + slack.
-    CHECK(grblRxStallDeadlineMs(500, true) == 2000UL);
-    // Startup/adaptive intervals stay proportional but never below the floor.
-    CHECK(grblRxStallDeadlineMs(2000, true) == 6500UL);
-    CHECK(grblRxStallDeadlineMs(100, true) == GRBL_RX_STALL_MIN_MS);
+TEST_CASE("a short link hiccup does not pause the job") {
+    // 1-3 s of silence is real on the S3 (USB client task shares core 0 with
+    // Wi-Fi) and shows up as a few unanswered polls.
+    CHECK(grblRxStallDue(0, 0, true) == false);
+    CHECK(grblRxStallDue(3, 1500, true) == false);
+    CHECK(grblRxStallDue(9, 4500, true) == false);
 }
 
-TEST_CASE("no recent poll falls back to the 30 s backstop") {
-    // Polling disabled or its writes failing: keep the old, tolerant rule.
-    CHECK(grblRxStallDeadlineMs(500, false) == GRBL_RX_STALL_BACKSTOP_MS);
-    CHECK(grblRxStallDeadlineMs(0, true) == GRBL_RX_STALL_BACKSTOP_MS);
-    // Never *longer* than the backstop, whatever the interval says.
-    CHECK(grblRxStallDeadlineMs(60000, true) == GRBL_RX_STALL_BACKSTOP_MS);
+TEST_CASE("ten consecutive unanswered polls pause the job") {
+    CHECK(grblRxStallDue(10, 5000, true) == true);
+    CHECK(grblRxStallDue(25, 12000, true) == true);
+}
+
+TEST_CASE("without a poll going out, the 30 s backstop decides") {
+    CHECK(grblRxStallDue(0, 29000, false) == false);
+    CHECK(grblRxStallDue(0, 30000, false) == true);
+    // Even with a huge unanswered count, no poll = no poll-based verdict.
+    CHECK(grblRxStallDue(99, 100, false) == false);
 }
 
 TEST_CASE("a poll counts as recent for a bounded window only") {

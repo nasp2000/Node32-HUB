@@ -150,13 +150,16 @@ Keyboard jog + "focus to interact" behaviour wired in `grbl_init.h`.
   there took the sender mutex with `portMAX_DELAY`, so any task holding it (a TX
   wait of up to 1 s per chunk, the status JSON, SD work) stopped every IN transfer
   and the link went silent. The watchdog is poll-based (`grbl_rx_watchdog.h`): a
-  controller answers every `?` within milliseconds even with a full planner, so a
-  **missed poll (3 intervals + slack ≈ 2 s)** means the link is really dead; the old
-  30 s-of-silence rule stays only as a backstop when polling is disabled or its
-  writes fail. A link pause now sends a **feed hold (`!`)** so the machine stops
-  instead of cutting its buffered blocks, and **RESUME sends cycle start (`~`)**
-  before the stream continues. Buffer overruns are counted and reported on the
-  monitor, never dropped silently.
+  controller answers every `?` within milliseconds even with a full planner, so
+  **ten consecutive unanswered polls** (≈5 s at the 500 ms streaming interval) mean
+  the link is really dead. Counting polls instead of seconds matters: the S3 has
+  real 1-3 s hiccups (the USB client task shares core 0 with Wi-Fi) and a short
+  silence window paused healthy jobs on every one of them. The old 30 s-of-silence
+  rule stays only as a backstop when polling is disabled or its writes fail. A link
+  pause sends a **feed hold (`!`)** so the machine stops instead of cutting its
+  buffered blocks, and **RESUME sends cycle start (`~`)** before the stream
+  continues. Buffer overruns are counted and reported on the monitor, never
+  dropped silently.
 - **Probe grid / height map**: action handlers in `grbl_actions.h` (`grblProbeAutoBtn`,
   `grblHmStartBtn`, `grblHmCancelBtn`, `grblHmClearBtn`, `grblHmEnableLbl`).
 - i18n via `wtSafe(key, fb)` (auto.js `window._t` + localStorage cache); placeholders set
