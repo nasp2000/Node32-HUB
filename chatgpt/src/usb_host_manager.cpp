@@ -1900,7 +1900,10 @@ void usbHostBegin() {
     s_lastError = "";
 
     s_running = true;
-    if (xTaskCreatePinnedToCore(daemonTask, "usb_daemon", 6144, nullptr, 19, &s_daemonTask, 0) != pdPASS) {
+    // Both host tasks on core 1 with the Arduino loop: on the S3 core 0 belongs to
+    // Wi-Fi, and a starved daemon means no USB events at all (tens of seconds of
+    // silence on the GRBL link). The P4 has no radio there and runs the same code.
+    if (xTaskCreatePinnedToCore(daemonTask, "usb_daemon", 6144, nullptr, 19, &s_daemonTask, 1) != pdPASS) {
         s_lastError = "daemon_task_create_failed";
         directLogPrintf("[USB-HOST] daemon task create failed\n");
         usbHostStop();

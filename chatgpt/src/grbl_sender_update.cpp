@@ -17,6 +17,7 @@ extern void wsGrblLoop() __attribute__((weak));
 // hiccup only warns, it never pauses the job.
 static bool     s_rxHiccupActive  = false;
 static uint32_t s_rxHiccupStartMs = 0;
+static uint32_t s_rxHiccupWarnMs  = 0;
 
 static void directLogPrintf(const char* fmt, ...) {
     char buffer[192];
@@ -140,7 +141,6 @@ void grblSenderUpdate() {
     // Baud rate can be changed manually via web UI "Aplicar" button.
 
     bool notifyUsbDisconnect = false;
-    bool notifyRxStall = false;
     bool notifyAckStall = false;
     bool notifySdReadStall = false;
     bool notifyFeedStall = false;
@@ -236,22 +236,27 @@ void grblSenderUpdate() {
                            String((unsigned long)(nowRateMs - s_rxHiccupStartMs)) +
                            F(" ms, job continues"), INFO, false, true);
     }
-    if (rxLink == GrblRxLink::DEAD &&
-        s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_lastRxMs > 0) {
-        if (strcmp(s_pauseReason, "rx_stall") != 0) {
-            notifyRxStall = true;
-        }
-        s_state = GrblStreamState::PAUSED;
-        strlcpy(s_pauseReason, "rx_stall", sizeof(s_pauseReason));
-        if (s_holdStartMs == 0) s_holdStartMs = nowRateMs;
-        setWorkflowStateLocked(GrblWorkflowState::HOLD, "rx_stall");
+    // A silent link NEVER pauses the job (owner: the machine drains its buffer and
+    // the stream resumes by itself). It is only reported, and repeated every 30 s
+    // so a dead adapter stays visible instead of looking like a hung job.
+    if (rxLink == GrblRxLink::DEAD && s_state == GrblStreamState::STREAMING &&
+        s_inflight > 0 && (nowRateMs - s_rxHiccupWarnMs) >= 30000UL) {
+        s_rxHiccupWarnMs = nowRateMs;
+        sendVirtualMessage(String(F("⏳ GRBL: no reply for ")) +
+                           String((unsigned long)(rxSilentMs / 1000UL)) +
+                           F(" s — job waiting, not stopped (machine keeps its buffer)"),
+                           WARN, false, true);
     }
 
     const bool ackBlockedByFlowControl =
         (strcmp(s_lastBlockReason, "inflight_limit") == 0) ||
         (strcmp(s_lastBlockReason, "inflight_soft_limit") == 0) ||
         (strcmp(s_lastBlockReason, "reported_rx_limit") == 0);
-    if (s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_linesSent > s_linesAcked &&
+    // Only while the link is answering: "silent" is the case above (never a stop),
+    // while "alive but no acks for a minute" is a real stream/parse failure.
+    const bool linkAlive = (rxSilentMs < GRBL_RX_HICCUP_MS);
+    if (s_state == GrblStreamState::STREAMING && linkAlive && s_inflight > 0 &&
+        s_linesSent > s_linesAcked &&
         s_lastAckProgressMs > 0 && (nowRateMs - s_lastAckProgressMs) >= GRBL_ACK_STALL_TIMEOUT_MS &&
         ackBlockedByFlowControl && s_lastBlockMs > 0 &&
         (nowRateMs - s_lastBlockMs) <= GRBL_ACK_STALL_BLOCK_WINDOW_MS) {
@@ -324,20 +329,6 @@ void grblSenderUpdate() {
         directLogPrintf("[GRBL] stream paused: active USB slot %u disconnected\n", (unsigned)s_slot);
         sendVirtualMessage(F("⚠️ GRBL: stream paused (USB disconnected)"), WARN);
         publishProductionEvent("hold", "usb_disconnected");
-    }
-
-    if (notifyRxStall) {
-        directLogPrintf("[GRBL] stream paused: link dead (>%lums silent, inflight=%u)\n",
-                        (unsigned long)GRBL_RX_DEAD_MS, (unsigned)s_inflight);
-        sendVirtualMessage(String(F("⛔ GRBL: link dead for ")) +
-                           String((unsigned long)GRBL_RX_DEAD_MS) + F(" ms — job paused (inflight=") +
-                           String((unsigned)s_inflight) + F(", overruns=") +
-                           String((unsigned long)grblUsbRxOverruns()) + F(")"),
-                           ERROR, false, true);
-        // Stop the machine: without this it keeps cutting what it already has
-        // buffered while the page reports the job paused. Resume sends '~'.
-        grblTransportWrite(s_slot, (const uint8_t*)"!\n", 2);
-        publishProductionEvent("hold", "rx_stall");
     }
 
     if (notifyAckStall) {

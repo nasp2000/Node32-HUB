@@ -816,6 +816,10 @@ String grblWebBuildStatusJson(const String& sessionIdRaw, uint32_t lastConsoleEv
     json += F(",\"hold_reason\":\"");
     json += jsonEscape(String(holdReason));
     json += F("\"");
+    // How stale the GRBL reply stream is: silence never pauses a job, so the page
+    // (and the operator) need to see it going stale.
+    json += F(",\"rx_age_ms\":");
+    json += String((unsigned long)(s_lastRxMs ? (millis() - s_lastRxMs) : 0));
     json += F(",\"alarm_active\":");
     json += statusToJsonBool(alarmActive);
     json += F(",\"alarm_message\":\"");

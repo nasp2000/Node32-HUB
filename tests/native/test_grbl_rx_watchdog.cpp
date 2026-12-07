@@ -16,7 +16,7 @@ TEST_CASE("a few seconds of silence only warns - the job keeps running") {
     CHECK(grblRxLinkState(GRBL_RX_DEAD_MS - 1) == GrblRxLink::HICCUP);
 }
 
-TEST_CASE("only a dead link pauses") {
+TEST_CASE("silence long enough to mean a dead adapter is its own state") {
     CHECK(grblRxLinkState(GRBL_RX_DEAD_MS) == GrblRxLink::DEAD);
     CHECK(grblRxLinkState(GRBL_RX_DEAD_MS + 5000) == GrblRxLink::DEAD);
 }
