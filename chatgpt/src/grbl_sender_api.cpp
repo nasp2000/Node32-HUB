@@ -1723,12 +1723,16 @@ bool grblResume() {
     if (!ensureRuntimeBuffers()) return false;
     if (!s_mutex) return false;
     bool resumed = false;
+    bool cycleStartNeeded = false;
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     if (s_state == GrblStreamState::PAUSED) {
         if (strcmp(s_pauseReason, "ack_stall_safe_stop") == 0) {
             jobLogEventLocked("RESUME_ACK_STALL", "operator_override");
             sendVirtualMessage(F("⚠️ GRBL: resume after ACK stall — GRBL may have lost sync. Check the job."), WARN);
         }
+        // A link-failure pause sends a feed hold so the machine actually stops;
+        // resuming means releasing it, not just sending the next line.
+        cycleStartNeeded = (strcmp(s_pauseReason, "rx_stall") == 0);
         s_state = GrblStreamState::STREAMING;
         if (s_holdStartMs > 0) {
             uint32_t nowMs = millis();
@@ -1741,6 +1745,9 @@ bool grblResume() {
         resumed = true;
     }
     xSemaphoreGive(s_mutex);
+    if (cycleStartNeeded) {
+        grblTransportWrite(s_slot, (const uint8_t*)"~\n", 2);
+    }
     return resumed;
 }
 

@@ -144,6 +144,19 @@ Keyboard jog + "focus to interact" behaviour wired in `grbl_init.h`.
   `/api/grbl/psram-upload`), load (into queue/play), workspace load, stream
   (`/api/grbl/stream`); `setCommandMode` updates the mode badge
   (`manual|queue-local|sd-stream|runtime`).
+- **RX path and the "no controller response" pause**: USB CDC bytes are **copied**
+  by the USB client task into a 4 KB handoff buffer (`grblUsbRxPush`) and parsed by
+  the sender loop (`grblTransportPollRx`), never inside the USB callback — parsing
+  there took the sender mutex with `portMAX_DELAY`, so any task holding it (a TX
+  wait of up to 1 s per chunk, the status JSON, SD work) stopped every IN transfer
+  and the link went silent. The watchdog is poll-based (`grbl_rx_watchdog.h`): a
+  controller answers every `?` within milliseconds even with a full planner, so a
+  **missed poll (3 intervals + slack ≈ 2 s)** means the link is really dead; the old
+  30 s-of-silence rule stays only as a backstop when polling is disabled or its
+  writes fail. A link pause now sends a **feed hold (`!`)** so the machine stops
+  instead of cutting its buffered blocks, and **RESUME sends cycle start (`~`)**
+  before the stream continues. Buffer overruns are counted and reported on the
+  monitor, never dropped silently.
 - **Probe grid / height map**: action handlers in `grbl_actions.h` (`grblProbeAutoBtn`,
   `grblHmStartBtn`, `grblHmCancelBtn`, `grblHmClearBtn`, `grblHmEnableLbl`).
 - i18n via `wtSafe(key, fb)` (auto.js `window._t` + localStorage cache); placeholders set

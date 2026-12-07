@@ -97,6 +97,8 @@ void grblSenderUpdate() {
                 vTaskDelay(pdMS_TO_TICKS(1));
             }
             if (pollSent) {
+                s_pollEffectiveMs = effectivePollMs;   // used by the RX watchdog
+                s_lastPollOkMs = upNowMs;
                 if (xSemaphoreTake(s_mutex, MUTEX_TIMEOUT) == pdTRUE) {
                     if (s_pollOutstanding < (uint8_t)GRBL_STATUS_POLL_MAX_OUTSTANDING) {
                         s_pollOutstanding++;
@@ -212,8 +214,13 @@ void grblSenderUpdate() {
         }
     }
 
+    // Link test: a controller answers every '?' within milliseconds even with a
+    // full planner, so a missed poll is the real signal (grbl_rx_watchdog.h).
+    // 30 s of silence alone paused healthy jobs on the bench.
+    const uint32_t rxStallDeadlineMs = grblRxStallDeadlineMs(
+        s_pollEffectiveMs, grblRxPollRecent(nowRateMs, s_lastPollOkMs));
     if (s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_lastRxMs > 0 &&
-        (nowRateMs - s_lastRxMs) >= GRBL_RX_STALL_TIMEOUT_MS) {
+        (nowRateMs - s_lastRxMs) >= rxStallDeadlineMs) {
         if (strcmp(s_pauseReason, "rx_stall") != 0) {
             notifyRxStall = true;
         }
@@ -303,9 +310,18 @@ void grblSenderUpdate() {
     }
 
     if (notifyRxStall) {
-        directLogPrintf("[GRBL] stream paused by RX stall watchdog (>%lu ms without response, inflight=%u)\n",
-                        (unsigned long)GRBL_RX_STALL_TIMEOUT_MS, (unsigned)s_inflight);
-        sendVirtualMessage(F("⚠️ GRBL: stream paused (no controller response)"), WARN);
+        const uint32_t deadlineMs = grblRxStallDeadlineMs(
+            s_pollEffectiveMs, grblRxPollRecent(millis(), s_lastPollOkMs));
+        directLogPrintf("[GRBL] stream paused by RX stall watchdog (>%lums without response, inflight=%u)\n",
+                        (unsigned long)deadlineMs, (unsigned)s_inflight);
+        sendVirtualMessage(String(F("⚠️ GRBL: stream paused (no controller response for ")) +
+                           String((unsigned long)deadlineMs) + F(" ms, inflight=") +
+                           String((unsigned)s_inflight) + F(", rx_overruns=") +
+                           String((unsigned long)grblUsbRxOverruns()) + F(")"),
+                           WARN, false, true);
+        // Stop the machine: without this it keeps cutting what it already has
+        // buffered while the page reports the job paused. Resume sends '~'.
+        grblTransportWrite(s_slot, (const uint8_t*)"!\n", 2);
         publishProductionEvent("hold", "rx_stall");
     }
 

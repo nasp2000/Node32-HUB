@@ -8,6 +8,9 @@
 #include <Arduino.h>
 #include <stdarg.h>
 #include <string.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/stream_buffer.h>
+#include "log.h"
 // #include <HardwareSerial.h>  // UART disabled — USB OTG only
 
 // ── S3 CNC: USB-only, lazy host ─────────────────────────────────────────────
@@ -137,9 +140,48 @@ bool grblTransportIsRunning() {
     return usbHostIsRunning();
 }
 
-// USB Host RX is handled by TinyUSB/native callbacks — nothing to poll here.
+// ── USB CDC RX handoff ───────────────────────────────────────────────────────
+// The USB client task runs nativeInXferCb(). Parsing there (grblOnRxData takes
+// the sender mutex with portMAX_DELAY) meant that any task holding that mutex —
+// a TX wait of up to 1 s per chunk, the status JSON, SD work — stopped the IN
+// transfers, so the whole link went silent until the RX watchdog paused a
+// healthy job. The callback now only copies bytes into this buffer; the sender
+// loop drains it (grblTransportPollRx), like the UART path always did.
+#define GRBL_USB_RX_RING_BYTES 4096
+
+static StreamBufferHandle_t s_usbRxRing = nullptr;
+static volatile uint32_t s_usbRxOverruns = 0;
+
+bool grblUsbRxPush(const uint8_t* data, size_t len) {
+    if (!data || len == 0) return false;
+    if (!s_usbRxRing) {
+        s_usbRxRing = xStreamBufferCreate(GRBL_USB_RX_RING_BYTES, 1);
+        if (!s_usbRxRing) return false;
+    }
+    const size_t queued = xStreamBufferSend(s_usbRxRing, data, len, 0);
+    if (queued == len) return true;
+
+    // Never lose GRBL responses silently: count it and tell the operator.
+    s_usbRxOverruns++;
+    if ((s_usbRxOverruns % 10U) == 1U) {
+        sendVirtualMessage(F("⚠️ GRBL: USB RX buffer overrun (loop too slow)"), WARN, false, true);
+    }
+    return false;
+}
+
+uint32_t grblUsbRxOverruns() {
+    return s_usbRxOverruns;
+}
+
+// Drain the handoff buffer into the response parser, from the sender loop only.
 void grblTransportPollRx() {
-    // no-op: USB Host RX callbacks handle incoming data
+    if (!s_usbRxRing) return;
+    uint8_t chunk[128];
+    for (int i = 0; i < 8; i++) {   // bounded: never monopolise the loop
+        const size_t got = xStreamBufferReceive(s_usbRxRing, chunk, sizeof(chunk), 0);
+        if (got == 0) break;
+        grblOnRxData(chunk, got, 0);
+    }
 }
 
 // ── Transport mode switch (S3 CNC: lazy USB Host start/stop) ─────────────────

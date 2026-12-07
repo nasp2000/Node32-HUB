@@ -102,7 +102,7 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
 | Preview `↻` | streams `/api/grbl/read-gcode-text` and rebuilds the toolpath |
 | **FRAME** (on Preview) | outline at **5 % of the controller's `spindle_max_rpm`** (1000 → `S50`), F1200, tool off on the way to the corner, a tool-off `M5` at the end of the trace and then a separate tool-off move back to the **centre** once the trace reaches IDLE |
 | **START** | `/api/grbl/stream?path=` (SD job) or `/api/grbl/psram-stream`; refused while alarmed |
-| **PAUSE / RESUME / STOP** | `/api/grbl/pause` `/resume` `/cancel` |
+| **PAUSE / RESUME / STOP** | `/api/grbl/pause` `/resume` `/cancel`. RESUME after a board-side link pause (`rx_stall`) also sends cycle start (`~`), because that pause feeds the machine hold |
 | **UNLOCK / RESUME JOB** (alarm) | `$X` · `/api/grbl/resume-alarm` (`confirm=1`) |
 | **F− F+ S− S+** | `/api/grbl/override` (10…200 %), shown only while a job is active; the % between them is a **readout** (feed override, spindle in its tooltip), not a button |
 | **HOME / UNLOCK / ZERO X/Y/Z / RESET** | `$H` · `$X` · `G92 X0|Y0|Z0` · `Ctrl-X` |

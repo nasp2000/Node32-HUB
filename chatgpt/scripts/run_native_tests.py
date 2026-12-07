@@ -29,6 +29,7 @@ TESTS_DIR = os.path.normpath(os.path.join(_PARENT, "..", "tests", "native"))
 TEST_BINS = ["test_modbus_crc", "test_charset", "test_string_utils",
              "test_recipient_matching", "test_unikon_checksum", "test_unikon_training", "test_grbl_parser",
              "test_grbl_resume",
+             "test_grbl_rx_watchdog",
              "test_email_builder", "test_config_utils", "test_config_validator",
               "test_pack_validator", "test_ftp_client", "test_probe_grid",
              "test_grbl_sender", "test_proximity_debounce", "test_proximity_oee",

@@ -587,7 +587,9 @@ static void nativeInXferCb(usb_transfer_t* transfer) {
         // deliver a duplicate copy of every GRBL response (the controller's
         // USB-UART chip mirrors its TX), corrupting the line parser.
         if (grblGetTransportMode() == GrblTransportMode::USB) {
-            grblOnRxData(transfer->data_buffer, got, (uint8_t)dev->slot);
+            // Copy only: parsing here (mutex, console, JSON) stalled every IN
+            // transfer whenever another task held the sender mutex.
+            grblUsbRxPush(transfer->data_buffer, got);
         }
 #else
         injectDataToRXBuffer(String(reinterpret_cast<const char*>(transfer->data_buffer), got),
@@ -2846,7 +2848,8 @@ extern "C" void tuh_cdc_rx_cb(uint8_t idx) {
 
 #if ENABLE_GRBL == 1
         if (grblGetTransportMode() == GrblTransportMode::USB) {
-            grblOnRxData(buf, got, (uint8_t)slot);
+            // Copy only — the sender loop parses (see grblUsbRxPush).
+            grblUsbRxPush(buf, got);
         }
 #else
         injectDataToRXBuffer(String(reinterpret_cast<const char*>(buf), got),

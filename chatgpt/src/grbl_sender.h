@@ -150,6 +150,12 @@ void grblSenderUpdate();
 // when ENABLE_GRBL=1 — grblOnRxData internally decides what to forward.
 void grblOnRxData(const uint8_t* data, size_t len, uint8_t usb_slot);
 
+// USB CDC RX handoff: the USB client task only copies bytes here (never blocks),
+// the sender loop drains it into grblOnRxData(). Parsing inside the USB task used
+// to stop every IN transfer whenever another task held the sender mutex.
+bool grblUsbRxPush(const uint8_t* data, size_t len);
+uint32_t grblUsbRxOverruns();
+
 // Send a single G-code command to the GRBL machine (manual jog, home, etc.).
 // The command is queued if the in-flight buffer is full; returns false if the
 // internal command queue is also full (use the return value for feedback).
@@ -373,6 +379,8 @@ enum class ProbeGridPhase : uint8_t { IDLE, MOVING_XY, PROBING, RETRACTING, COMP
 static inline void        grblSenderInit()                               {}
 static inline void        grblSenderUpdate()                             {}
 static inline void        grblOnRxData(const uint8_t*, size_t, uint8_t) {}
+static inline bool        grblUsbRxPush(const uint8_t*, size_t)          { return false; }
+static inline uint32_t    grblUsbRxOverruns()                            { return 0; }
 static inline bool        grblSend(uint8_t, const char*)                 { return false; }
 static inline bool        grblSetOverride(uint8_t, int, int)             { return false; }
 static inline bool        grblStreamFile(uint8_t, const char*)           { return false; }
