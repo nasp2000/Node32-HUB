@@ -1906,7 +1906,10 @@ void usbHostBegin() {
         usbHostStop();
         return;
     }
-    if (xTaskCreatePinnedToCore(clientTask, "usb_client", 6144, nullptr, 18, &s_clientTask, 0) != pdPASS) {
+    // Core 1, next to the Arduino loop: on the S3 core 0 is busy with Wi-Fi/BT,
+    // and a starved client task is a starved RX (whole seconds of silence). Same
+    // code on the P4, where core 0 has no radio.
+    if (xTaskCreatePinnedToCore(clientTask, "usb_client", 6144, nullptr, 18, &s_clientTask, 1) != pdPASS) {
         s_lastError = "client_task_create_failed";
         directLogPrintf("[USB-HOST] client task create failed\n");
         usbHostStop();

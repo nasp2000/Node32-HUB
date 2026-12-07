@@ -1,29 +1,22 @@
-// RX watchdog rule: a missed status poll is the link test, not 30 s of silence.
+// RX watchdog: a hiccup warns, only a dead link pauses the job.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 #include "../../chatgpt/src/grbl_rx_watchdog.h"
 
-TEST_CASE("poll-based RX deadline replaces the blanket 30 s silence rule") {
-    // Streaming on this firmware: '?' every 500 ms -> 3 missed polls + slack.
-    CHECK(grblRxStallDeadlineMs(500, true) == 2000UL);
-    // Startup/adaptive intervals stay proportional but never below the floor.
-    CHECK(grblRxStallDeadlineMs(2000, true) == 6500UL);
-    CHECK(grblRxStallDeadlineMs(100, true) == GRBL_RX_STALL_MIN_MS);
+TEST_CASE("silence up to a hiccup is normal") {
+    CHECK(grblRxLinkState(0) == GrblRxLink::OK);
+    CHECK(grblRxLinkState(GRBL_RX_HICCUP_MS - 1) == GrblRxLink::OK);
 }
 
-TEST_CASE("no recent poll falls back to the 30 s backstop") {
-    // Polling disabled or its writes failing: keep the old, tolerant rule.
-    CHECK(grblRxStallDeadlineMs(500, false) == GRBL_RX_STALL_BACKSTOP_MS);
-    CHECK(grblRxStallDeadlineMs(0, true) == GRBL_RX_STALL_BACKSTOP_MS);
-    // Never *longer* than the backstop, whatever the interval says.
-    CHECK(grblRxStallDeadlineMs(60000, true) == GRBL_RX_STALL_BACKSTOP_MS);
+TEST_CASE("a few seconds of silence only warns - the job keeps running") {
+    // Real on the S3: the USB client task shares core 0 with Wi-Fi.
+    CHECK(grblRxLinkState(GRBL_RX_HICCUP_MS) == GrblRxLink::HICCUP);
+    CHECK(grblRxLinkState(3000) == GrblRxLink::HICCUP);
+    CHECK(grblRxLinkState(30000) == GrblRxLink::HICCUP);
+    CHECK(grblRxLinkState(GRBL_RX_DEAD_MS - 1) == GrblRxLink::HICCUP);
 }
 
-TEST_CASE("a poll counts as recent for a bounded window only") {
-    CHECK(grblRxPollRecent(10000, 0) == false);          // never polled
-    CHECK(grblRxPollRecent(10000, 10000) == true);       // just sent
-    CHECK(grblRxPollRecent(10000 + GRBL_RX_POLL_RECENT_MS, 10000) == true);
-    CHECK(grblRxPollRecent(10000 + GRBL_RX_POLL_RECENT_MS + 1, 10000) == false);
-    // millis() wrap: recent stays recent across the rollover.
-    CHECK(grblRxPollRecent(0x000001F4u, 0xFFFFFF00u) == true);   // 500 vs -256 = 756 ms
+TEST_CASE("only a dead link pauses") {
+    CHECK(grblRxLinkState(GRBL_RX_DEAD_MS) == GrblRxLink::DEAD);
+    CHECK(grblRxLinkState(GRBL_RX_DEAD_MS + 5000) == GrblRxLink::DEAD);
 }

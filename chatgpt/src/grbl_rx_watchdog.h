@@ -1,28 +1,21 @@
-// grbl_rx_watchdog.h — when is "no response" a real problem?
+// grbl_rx_watchdog.h — what to do about silence on the GRBL link?
 //
-// A controller answers every '?' within milliseconds, even while its planner is
-// full, so the link test that matters is "a poll we sent was never answered".
-// The old rule (30 s without any byte) is also produced by a busy controller and
-// paused healthy jobs on the bench, so it survives only as a backstop for when
-// polling is disabled or its writes are failing.
+// A job must not stop for a link hiccup. The S3 USB client task shares core 0
+// with Wi-Fi and real 1-3 s gaps happen; the machine simply runs out of blocks,
+// waits, and continues when the acks come back. So silence is only *reported*
+// until it is long enough to mean a dead link (nothing will ever come back).
 //
 // Pure arithmetic, no ESP32 dependencies: unit-tested by tests/native.
 #pragma once
 #include <stdint.h>
 
-#define GRBL_RX_STALL_BACKSTOP_MS 30000UL  // no polling, or polls not going out
-#define GRBL_RX_STALL_MIN_MS       1500UL  // floor for the poll-based window
-#define GRBL_RX_POLL_RECENT_MS     5000UL  // "a '?' went out a moment ago"
+#define GRBL_RX_HICCUP_MS 1500UL    // start warning (no state change)
+#define GRBL_RX_DEAD_MS   60000UL   // give up: pause and stop the machine
 
-static inline bool grblRxPollRecent(uint32_t nowMs, uint32_t lastPollOkMs) {
-    return lastPollOkMs != 0 && (uint32_t)(nowMs - lastPollOkMs) <= GRBL_RX_POLL_RECENT_MS;
-}
+enum class GrblRxLink : uint8_t { OK, HICCUP, DEAD };
 
-// Three missed poll intervals (+ slack) while polls are going out, else the
-// backstop. Never longer than the backstop, never shorter than the floor.
-static inline uint32_t grblRxStallDeadlineMs(uint32_t pollIntervalMs, bool pollRecent) {
-    if (!pollRecent || pollIntervalMs == 0) return GRBL_RX_STALL_BACKSTOP_MS;
-    const uint32_t window = pollIntervalMs * 3UL + 500UL;
-    if (window >= GRBL_RX_STALL_BACKSTOP_MS) return GRBL_RX_STALL_BACKSTOP_MS;
-    return (window < GRBL_RX_STALL_MIN_MS) ? GRBL_RX_STALL_MIN_MS : window;
+static inline GrblRxLink grblRxLinkState(uint32_t silentMs) {
+    if (silentMs >= GRBL_RX_DEAD_MS) return GrblRxLink::DEAD;
+    if (silentMs >= GRBL_RX_HICCUP_MS) return GrblRxLink::HICCUP;
+    return GrblRxLink::OK;
 }

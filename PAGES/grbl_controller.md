@@ -149,14 +149,16 @@ Keyboard jog + "focus to interact" behaviour wired in `grbl_init.h`.
   the sender loop (`grblTransportPollRx`), never inside the USB callback — parsing
   there took the sender mutex with `portMAX_DELAY`, so any task holding it (a TX
   wait of up to 1 s per chunk, the status JSON, SD work) stopped every IN transfer
-  and the link went silent. The watchdog is poll-based (`grbl_rx_watchdog.h`): a
-  controller answers every `?` within milliseconds even with a full planner, so a
-  **missed poll (3 intervals + slack ≈ 2 s)** means the link is really dead; the old
-  30 s-of-silence rule stays only as a backstop when polling is disabled or its
-  writes fail. A link pause now sends a **feed hold (`!`)** so the machine stops
-  instead of cutting its buffered blocks, and **RESUME sends cycle start (`~`)**
-  before the stream continues. Buffer overruns are counted and reported on the
-  monitor, never dropped silently.
+  and the link went silent. **A link hiccup never stops a job** (`grbl_rx_watchdog.h`,
+  same code on P4 and S3): silence past 1.5 s is reported on the monitor and the
+  stream just waits — the machine drains its buffer and continues by itself when
+  the acks return. The S3 has real 1-3 s gaps, but the USB client task now runs on
+  core 1 (the P4, with no radio on core 0, does not need that). Only a **dead link
+  (60 s without a byte)** pauses the job: it sends a **feed hold (`!`)** so the
+  machine stops instead of cutting its buffered blocks, and **RESUME sends cycle
+  start (`~`)** before the stream continues. The ACK-progress watchdog uses the same
+  60 s, so it cannot trip on a hiccup either. Buffer overruns are counted and
+  reported on the monitor, never dropped silently.
 - **Probe grid / height map**: action handlers in `grbl_actions.h` (`grblProbeAutoBtn`,
   `grblHmStartBtn`, `grblHmCancelBtn`, `grblHmClearBtn`, `grblHmEnableLbl`).
 - i18n via `wtSafe(key, fb)` (auto.js `window._t` + localStorage cache); placeholders set

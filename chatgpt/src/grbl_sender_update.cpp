@@ -13,6 +13,11 @@
 
 extern void wsGrblLoop() __attribute__((weak));
 
+// Link-hiccup reporting state (grbl_rx_watchdog.h). Shared by every board: a
+// hiccup only warns, it never pauses the job.
+static bool     s_rxHiccupActive  = false;
+static uint32_t s_rxHiccupStartMs = 0;
+
 static void directLogPrintf(const char* fmt, ...) {
     char buffer[192];
     va_list args;
@@ -97,8 +102,6 @@ void grblSenderUpdate() {
                 vTaskDelay(pdMS_TO_TICKS(1));
             }
             if (pollSent) {
-                s_pollEffectiveMs = effectivePollMs;   // used by the RX watchdog
-                s_lastPollOkMs = upNowMs;
                 if (xSemaphoreTake(s_mutex, MUTEX_TIMEOUT) == pdTRUE) {
                     if (s_pollOutstanding < (uint8_t)GRBL_STATUS_POLL_MAX_OUTSTANDING) {
                         s_pollOutstanding++;
@@ -214,13 +217,27 @@ void grblSenderUpdate() {
         }
     }
 
-    // Link test: a controller answers every '?' within milliseconds even with a
-    // full planner, so a missed poll is the real signal (grbl_rx_watchdog.h).
-    // 30 s of silence alone paused healthy jobs on the bench.
-    const uint32_t rxStallDeadlineMs = grblRxStallDeadlineMs(
-        s_pollEffectiveMs, grblRxPollRecent(nowRateMs, s_lastPollOkMs));
-    if (s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_lastRxMs > 0 &&
-        (nowRateMs - s_lastRxMs) >= rxStallDeadlineMs) {
+    // Link silence: report, never stop. A 1-3 s gap is normal on the S3 (the USB
+    // client task shares core 0 with Wi-Fi); the machine drains its buffer and the
+    // stream continues by itself when the acks come back. Only a silence long
+    // enough to mean a dead link pauses the job (grbl_rx_watchdog.h).
+    const uint32_t rxSilentMs = (s_lastRxMs > 0) ? (nowRateMs - s_lastRxMs) : 0;
+    const GrblRxLink rxLink = grblRxLinkState(rxSilentMs);
+    if (rxLink == GrblRxLink::HICCUP && !s_rxHiccupActive) {
+        s_rxHiccupActive = true;
+        s_rxHiccupStartMs = nowRateMs;
+        sendVirtualMessage(String(F("⚠️ GRBL: link hiccup, job continues (inflight=")) +
+                           String((unsigned)s_inflight) + F(", overruns=") +
+                           String((unsigned long)grblUsbRxOverruns()) + F(")"),
+                           WARN, false, true);
+    } else if (rxLink == GrblRxLink::OK && s_rxHiccupActive) {
+        s_rxHiccupActive = false;
+        sendVirtualMessage(String(F("✅ GRBL: link back after ")) +
+                           String((unsigned long)(nowRateMs - s_rxHiccupStartMs)) +
+                           F(" ms, job continues"), INFO, false, true);
+    }
+    if (rxLink == GrblRxLink::DEAD &&
+        s_state == GrblStreamState::STREAMING && s_inflight > 0 && s_lastRxMs > 0) {
         if (strcmp(s_pauseReason, "rx_stall") != 0) {
             notifyRxStall = true;
         }
@@ -310,15 +327,13 @@ void grblSenderUpdate() {
     }
 
     if (notifyRxStall) {
-        const uint32_t deadlineMs = grblRxStallDeadlineMs(
-            s_pollEffectiveMs, grblRxPollRecent(millis(), s_lastPollOkMs));
-        directLogPrintf("[GRBL] stream paused by RX stall watchdog (>%lums without response, inflight=%u)\n",
-                        (unsigned long)deadlineMs, (unsigned)s_inflight);
-        sendVirtualMessage(String(F("⚠️ GRBL: stream paused (no controller response for ")) +
-                           String((unsigned long)deadlineMs) + F(" ms, inflight=") +
-                           String((unsigned)s_inflight) + F(", rx_overruns=") +
+        directLogPrintf("[GRBL] stream paused: link dead (>%lums silent, inflight=%u)\n",
+                        (unsigned long)GRBL_RX_DEAD_MS, (unsigned)s_inflight);
+        sendVirtualMessage(String(F("⛔ GRBL: link dead for ")) +
+                           String((unsigned long)GRBL_RX_DEAD_MS) + F(" ms — job paused (inflight=") +
+                           String((unsigned)s_inflight) + F(", overruns=") +
                            String((unsigned long)grblUsbRxOverruns()) + F(")"),
-                           WARN, false, true);
+                           ERROR, false, true);
         // Stop the machine: without this it keeps cutting what it already has
         // buffered while the page reports the job paused. Resume sends '~'.
         grblTransportWrite(s_slot, (const uint8_t*)"!\n", 2);

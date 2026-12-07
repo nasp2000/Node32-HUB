@@ -60,7 +60,7 @@ extern GrblTransportMode s_grblTransport;
 #define GRBL_STATUS_FRESH_WINDOW_MS 1200UL
 #define GRBL_POSITION_VALID_WINDOW_MS 180000UL
 
-#define GRBL_ACK_STALL_TIMEOUT_MS 5000UL
+#define GRBL_ACK_STALL_TIMEOUT_MS 60000UL  // hiccups must not pause a job (see grbl_rx_watchdog.h)
 #define GRBL_ACK_STALL_BLOCK_WINDOW_MS 3000UL
 #define GRBL_DONE_STABLE_WINDOW_MS 250UL
 
@@ -284,8 +284,6 @@ extern uint8_t s_fifoTail;
 extern uint8_t s_fifoCount;
 extern uint32_t s_pollIntervalMs;
 extern uint32_t s_lastPollMs;
-extern uint32_t s_pollEffectiveMs;   // interval used by the last poll (adaptive)
-extern uint32_t s_lastPollOkMs;      // last '?' that actually went out
 extern uint8_t  s_pollOutstanding;
 extern SemaphoreHandle_t s_mutex;
 extern uint8_t s_rxLen;
