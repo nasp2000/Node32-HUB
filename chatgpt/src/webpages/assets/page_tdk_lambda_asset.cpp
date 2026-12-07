@@ -386,7 +386,7 @@ Every command and reply also appears in the <a href='/serial-monitor' title='Ope
       <div class='tdk-val' title='Poll timeouts today: how many reads went unanswered (link health)'><div class='k'>Poll fails today</div><div class='v' id='endFails' style='font-size:18px'>--</div></div>
     </div>
     <div class='tdk-row' style='margin-top:8px;align-items:center'>
-      <label class='tdk-field' title='Target duration of the run in hours (250, 500, 2000...); 0 disables the progress'>Target h <input id='tdkEndH' value='0' style='width:80px'></label>
+      <span class='tdk-note' title='Target duration of the run in hours (250, 500, 2000...); 0 disables the progress'>Target h</span><input id='tdkEndH' value='0' style='width:80px' title='Target duration of the run in hours (250, 500, 2000...); 0 disables the progress'>
       <button class='btn' onclick='tdkEndurance("start")' title='Start: stamps the run start at the current time (needs NTP)' data-i18n-title='tdkTipEndStart'>&#9654; Start</button>
       <button class='btn' onclick='tdkEndurance("reset")' title='Restart the clock at now (new run, same target)' data-i18n-title='tdkTipEndReset'>&#8635; Reset</button>
       <button class='btn' onclick='tdkEndurance("stop")' title='Stop: clears the start stamp (keeps the target)' data-i18n-title='tdkTipEndStop'>&#9632; Stop</button>

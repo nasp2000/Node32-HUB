@@ -110,6 +110,12 @@ history and is still the place to look before changing shared wiring.
 
 ---
 
+## TDK-Lambda (`tdk_lambda.md` → `/tdk-lambda`)
+
+| # | Sev | Finding → resolution | Files | Status |
+|---|---|---|---|---|
+| TDK-9 | Medium | **Download CSV → 404 on SD-less boards.** `handleTdkLambdaCsvGet` opened `LittleFS.open("/<sys>/TDK_….csv")` with the raw SD path, but the LittleFS mirror stores the tree under `/data` (`storageOnLittleFs`, T52) — the writer mapped it, the downloader didn't, so every download on a LittleFS-only board (e.g. HomeE32 `.24`) answered `no CSV for today yet` with the file present. **Fixed:** the read path goes through `storageOnLittleFs()`. | `tdk_lambda_handler.cpp` | fixed 2026-12-07 |
+
 ## Monitor / Serial Monitor (history; docs now split: `data_reception.md` → `/data-reception`, `serial_monitor.md` → `/serial-monitor`)
 
 | ID | Pri | Issue | Files | Status |

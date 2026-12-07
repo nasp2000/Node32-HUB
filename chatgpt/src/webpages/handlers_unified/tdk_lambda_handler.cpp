@@ -16,6 +16,7 @@ extern ConfigManager configManager;
 
 #if ENABLE_TDK_LAMBDA == 1
 #include "../../tdk_lambda.h"
+#include "../../storage_paths.h"   // LittleFS keeps the SD tree under /data
 #include "../../sdcard.h"
 #include "../../littlefs_manager.h"
 #if ENABLE_RS232 == 1
@@ -561,7 +562,10 @@ void handleTdkLambdaCsvGet(HttpRequest& req, HttpResponse& res) {
     } else {
 #if ENABLE_FILESYSTEM==1
         if (lfsMutexLock(pdMS_TO_TICKS(2000))) {
-            f = LittleFS.open(path.c_str(), FILE_READ);
+            // The LittleFS mirror stores the SD tree under /data (storage_paths.h):
+            // the raw /<sys>/... path 404s without the mapping (download bug on
+            // SD-less boards, 2026-12-07).
+            f = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
             lockedFs = true;
         }
 #endif
