@@ -561,7 +561,10 @@ void handleTdkLambdaCsvGet(HttpRequest& req, HttpResponse& res) {
     // Last-5-days window (owner 2026-12-07): ?date=DD-MM-YYYY must be today or
     // one of the 4 previous days; older files go through the file explorer.
     // Server-side whitelist — the page offering the slots is not the guard.
-    String day = tdkFormValue(req.body, "date");
+    // GET params arrive in req.query (the dispatcher only puts form params in
+    // req.body for POST/PUT/PATCH/DELETE); fall back to body for robustness.
+    String day = tdkFormValue(req.query, "date");
+    if (!day.length()) day = tdkFormValue(req.body, "date");
     String suffix = String(csvDateSuffixAgo(0));
     if (day.length()) {
         // Whitelist = the 5 most recent EXISTING day files (same walk the page
