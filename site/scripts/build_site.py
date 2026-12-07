@@ -181,6 +181,21 @@ RELEASES_PAGE = """<!doctype html>
 """
 
 
+def write_site_version(tree, data):
+    """The index rail shows the newest published release, not a hand-typed number."""
+    versions = [info.get("version") for info in data.values() if info.get("version")]
+    if not versions:
+        return 0
+    newest = max(versions, key=version_key)
+    path = os.path.join(tree, "index.html")
+    s = open(path, encoding="utf-8").read()
+    s2 = re.sub(r'(<a [^>]*data-site-version>)[^<]*(</a>)', rf"\g<1>{newest}\g<2>", s)
+    if s2 == s:
+        return 0
+    open(path, "w", encoding="utf-8").write(s2)
+    return 1
+
+
 def write_releases_page(tree, variants, data):
     rows = []
     picked = {}
@@ -535,6 +550,7 @@ def main():
     data = latest_by_slug(variants, releases) if releases else {}
 
     n_ver = rewrite_versions(out, data)
+    n_site_ver = write_site_version(out, data)
     n_rel = write_releases_page(out, variants, data)
     n_idx = build_search_index(out, variants)
     n_changes = write_changes_pages(out, variants, releases) if releases else 0
@@ -545,7 +561,7 @@ def main():
     n_webp = make_webp(out)
     n_wrap = wrap_pictures(out)
 
-    log(f">>> versions refreshed in {n_ver} pages")
+    log(f">>> versions refreshed in {n_ver} pages; index rail: {n_site_ver}")
     log(f">>> releases.html: {n_rel} packs ({len(data)} with a release)")
     log(f">>> pinout.html: {n_pin} page (from PINOUT.html)")
     log(f">>> search index: {n_idx} entries")
