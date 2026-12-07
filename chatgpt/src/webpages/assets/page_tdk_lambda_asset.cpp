@@ -364,7 +364,7 @@ Every command and reply also appears in the <a href='/serial-monitor' title='Ope
         </select>
       </label>
       <button class='btn' onclick='tdkCsvFlush()' title='Write the buffered lines to the file now, without waiting for the automatic flush' data-i18n-title='tdkTipFlush'>&#128190; Flush now</button>
-      <a class='btn' href='/api/tdk-lambda-csv' download='TDK.csv' style='text-decoration:none' title='Download the CSV of the current day from the device' data-i18n-title='tdkTipDownload'>&#11015; Download CSV</a>
+      <label class='tdk-field' title='CSV day to download: only the last 5 days are offered here; older files are in the file explorer' data-i18n-title='tdkTipCsvDay'>Day<select id='tdkCsvDay' onchange='tdkCsvDl()' title='CSV day to download: only the last 5 days are offered here; older files are in the file explorer' data-i18n-title='tdkTipCsvDay'></select></label><a class='btn' id='tdkDl' href='/api/tdk-lambda-csv' download='TDK.csv' style='text-decoration:none' title='Download the selected day (last 5 days). Older days: file explorer' data-i18n-title='tdkTipDownload'>&#11015; Download CSV</a>
     </div>
     <h3 class='tdk-subtitle' data-i18n='tdkSessionTitle'>Since boot</h3>
     <div class='tdk-grid'>
@@ -559,6 +559,20 @@ function tdkStatus(){
     _tdkQ('tdkSn').textContent=st.sn||'--';
     _tdkQ('csvBackend').textContent=(st.csvOnSd?'SD card':'LittleFS');
     _tdkQ('csvPath').textContent=st.csvPath||'--';
+    // Last-5-days download: options come from the status (existing files only).
+    var daySel=_tdkQ('tdkCsvDay'), dl=_tdkQ('tdkDl');
+    if(daySel&&dl){
+      var days=(st.csvDays||[]), cur=daySel.value;
+      daySel.innerHTML='';
+      for(var di=0;di<days.length;di++){
+        var o=document.createElement('option');
+        o.value=days[di]; o.textContent=(di===0?'Today ':'')+days[di];
+        daySel.appendChild(o);
+      }
+      if(cur&&days.indexOf(cur)>=0) daySel.value=cur;
+      if(days.length){ dl.style.pointerEvents=''; dl.style.opacity='1'; tdkCsvDl(); }
+      else { dl.style.pointerEvents='none'; dl.style.opacity='.5'; }
+    }
     _tdkQ('csvRows').textContent=(st.csvRows||0);
     _tdkQ('csvFormat').textContent=(st.csvSensorFormat?'sensor':'table');
     var wh = st.sessionWh||0;
@@ -911,6 +925,12 @@ function tdkSaveExtras(){
   });
 }
 
+function tdkCsvDl(){
+  var daySel=_tdkQ('tdkCsvDay'), dl=_tdkQ('tdkDl');
+  if(!daySel||!dl) return;
+  if(daySel.value){ dl.href='/api/tdk-lambda-csv?date='+encodeURIComponent(daySel.value); }
+  else { dl.href='/api/tdk-lambda-csv'; }
+}
 function tdkEndurance(action){
   var b='endurance_target_h='+encodeURIComponent(_tdkQ('tdkEndH').value)+
         '&endurance_action='+encodeURIComponent(action);

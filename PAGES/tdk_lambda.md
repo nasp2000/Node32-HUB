@@ -436,7 +436,15 @@ Contadores de sessão (RAM, desde o arranque) no `/api/tdk-lambda-status` e nos 
 "Since boot" da página: `sessionWh`, `sessionCcMs`, `sessionLimitMs`, `sessionOffMs`,
 `cvccTransitions` (mudanças CV↔CC). `csvRowMs` = cadência nominal da linha (`poll × N`).
 
-### 8.4 Endurance (ensaio de longa duração: 250/500/2000 h…)
+### 8.4 Download do CSV (janela de 5 dias)
+
+O botão **Download CSV** (tab CSV) só oferece **hoje + os 4 dias anteriores** (select *Day*;
+o `/api/tdk-lambda-status` expõe `csvDays` com os dias que existem, no máximo 5 `exists()` por
+poll — a página não lista nem lê conteúdo). O endpoint `/api/tdk-lambda-csv?date=DD-MM-YYYY`
+**valida a janela no servidor** (fora dela responde 400 “only the last 5 days… use /files”),
+para a página ficar levezinha; dias mais antigos vão pelo **explorador de ficheiros** (`/files`).
+
+### 8.5 Endurance (ensaio de longa duração: 250/500/2000 h…)
 
 Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é fixo em 2000):
 

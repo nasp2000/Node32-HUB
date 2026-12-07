@@ -360,6 +360,36 @@ const char* csvDateSuffix() {
     return buf;
 }
 
+// Last-5-days download window (owner 2026-12-07): the page offers today..-4;
+// older days go through the file explorer, so the endpoint never streams an
+// arbitrarily old file.
+String csvDateSuffixAgo(int daysAgo) {
+    static char buf[12];
+    time_t now = time(nullptr) - (time_t)daysAgo * 86400L;
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    snprintf(buf, sizeof(buf), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+    return String(buf);
+}
+
+String csvPathForSuffix(const String& suffix) {
+    String sys = configManager.getSdcardName();
+    if (sys.isEmpty()) sys = configManager.getSystemName();
+    if (sys.isEmpty()) sys = "SD_LOG";
+    return sd_layout::dayDataFile(sys, "TDK", suffix, "csv");
+}
+
+bool tdkLambdaCsvExistsForSuffix(const String& suffix) {
+    if (suffix.length() != 10) return false;
+    String path = csvPathForSuffix(suffix);
+    if (sdcardShouldUseSD()) return SD_MMC.exists(path.c_str());
+#if ENABLE_FILESYSTEM==1
+    return LittleFS.exists(storageOnLittleFs(path).c_str());
+#else
+    return false;
+#endif
+}
+
 String csvPathNow() {
     // ONE .csv per module per day (UID368): the file carries the module name
     // (TDK_<date>.csv, AMADA_<date>.csv, IPG_<date>.csv). The module writes its

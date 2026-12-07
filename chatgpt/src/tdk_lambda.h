@@ -158,6 +158,9 @@ bool tdkLambdaTakeInjectLine(char* out, size_t maxLen);
 const TdkCommandInfo* tdkLambdaCatalog(size_t* count);
 bool tdkLambdaCsvFlushNow();
 String tdkLambdaCsvPath();
+String csvDateSuffixAgo(int daysAgo);          // DD-MM-YYYY, daysAgo days back
+String csvPathForSuffix(const String& suffix); // storage path for that day
+bool   tdkLambdaCsvExistsForSuffix(const String& suffix); // last-5-days window
 // Effective permission: false in read-only builds, otherwise the saved toggle.
 bool tdkLambdaAllowWrite();
 void tdkLambdaSetPoll(bool enabled, uint32_t intervalMs);

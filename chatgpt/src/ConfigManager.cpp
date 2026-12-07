@@ -1401,7 +1401,15 @@ SpiRamJsonDocument smtpEmailDoc(4096);
         }
 
         if (rs232Doc.is<JsonObject>() && rs232Doc.as<JsonObject>().size() > 0) {
-            config["rs232"] = rs232Doc.as<JsonObject>();
+            // Copy WITH the safe-key guard like every other section: a stray key
+            // (non-identifier, control char) makes the section JSON invalid —
+            // ArduinoJson does NOT escape keys — and breaks every JSON client of
+            // /api/config?section=rs232 (found on the bench 2026-12-07). Dropping
+            // the key on load also purges it from storage on the next save.
+            for (JsonPair kv : rs232Doc.as<JsonObject>()) {
+                if (!isSafeConfigJsonKey(kv.key().c_str())) continue;
+                config["rs232"][kv.key()] = kv.value();
+            }
         }
         if (recipientsDoc.is<JsonObject>() && recipientsDoc.as<JsonObject>().size() > 0) {
             for (JsonPair kv : recipientsDoc.as<JsonObject>()) {

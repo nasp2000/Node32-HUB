@@ -131,6 +131,20 @@ void handleTdkLambdaStatusGet(HttpRequest& req, HttpResponse& res) {
 
     j += F(",\"csvPath\":\"");        j += tdkJsonEscape(st.csvPath);     j += '"';
     j += F(",\"csvEvery\":");        j += String(st.csvEvery);
+    // Days available for download: today..-4 that actually exist (≤5 exists()
+    // checks per poll — no listing, no content read; page stays light).
+    j += F(",\"csvDays\":[");
+    {
+        bool firstDay = true;
+        for (int i = 0; i < 5; i++) {
+            String d = csvDateSuffixAgo(i);
+            if (!tdkLambdaCsvExistsForSuffix(d)) continue;
+            if (!firstDay) j += ',';
+            j += '"'; j += d; j += '"';
+            firstDay = false;
+        }
+    }
+    j += F("]");
     j += F(",\"csvRowMs\":");        j += String(st.csvRowMs);
     j += F(",\"aggCount\":");        j += String(st.aggCount);
     j += F(",\"sessionWh\":");       j += String(st.sessionWh, 3);
@@ -541,13 +555,28 @@ void handleTdkLambdaSamplesGet(HttpRequest& req, HttpResponse& res) {
 }
 
 void handleTdkLambdaCsvGet(HttpRequest& req, HttpResponse& res) {
-    (void)req;
 #if ENABLE_TDK_LAMBDA == 1
     // The rows wait in the module's RAM buffer until the configured window:
     // flush first so a download carries everything up to now (no-op when empty).
     (void)tdkLambdaCsvFlushNow();
 
-    const String path = tdkLambdaCsvPath();
+    // Last-5-days window (owner 2026-12-07): ?date=DD-MM-YYYY must be today or
+    // one of the 4 previous days; older files go through the file explorer.
+    // Server-side whitelist — the page offering the slots is not the guard.
+    String day = tdkFormValue(req.body, "date");
+    String suffix = String(csvDateSuffixAgo(0));
+    if (day.length()) {
+        bool okDay = false;
+        for (int i = 0; i < 5; i++) {
+            if (day == csvDateSuffixAgo(i)) { okDay = true; suffix = day; break; }
+        }
+        if (!okDay) {
+            res.send(400, "application/json",
+                     F("{\"success\":false,\"message\":\"only the last 5 days can be downloaded — use /files for older days\"}"));
+            return;
+        }
+    }
+    const String path = day.length() ? csvPathForSuffix(suffix) : tdkLambdaCsvPath();
     const size_t kMaxCsvBytes = 1024UL * 1024UL;   // a full day at 1/min fits
 
     File f;

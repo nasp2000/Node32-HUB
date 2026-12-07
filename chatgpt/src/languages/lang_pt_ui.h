@@ -3618,6 +3618,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "tdkTipThVolt": "Tensão medida",
   "tdkTipThAmp": "Corrente medida",
   "tdkSessionTitle": "Desde o arranque",
+  "tdkTipCsvDay": "Dia do CSV a descarregar: só os últimos 5 dias aqui; ficheiros mais antigos no explorador de ficheiros",
   "tdkEndTitle": "Ensaio de endurance",
   "tdkTipEndStart": "Iniciar: marca o início do ensaio à hora actual (precisa de NTP)",
   "tdkTipEndReset": "Reinicia o relógio agora (novo ensaio, mesmo alvo)",

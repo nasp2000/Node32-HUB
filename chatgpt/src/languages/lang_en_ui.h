@@ -3618,6 +3618,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "tdkTipThVolt": "Measured voltage",
   "tdkTipThAmp": "Measured current",
   "tdkSessionTitle": "Since boot",
+  "tdkTipCsvDay": "CSV day to download: only the last 5 days are offered here; older files are in the file explorer",
   "tdkEndTitle": "Endurance run",
   "tdkTipEndStart": "Start: stamps the run start at the current time (needs NTP)",
   "tdkTipEndReset": "Restart the clock at now (new run, same target)",
