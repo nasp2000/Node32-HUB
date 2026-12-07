@@ -230,9 +230,10 @@ in `handlers_unified/grbl_handler.cpp`; engine in `grbl_web_api.cpp` / `grbl_sen
   ~30 s loop was host tasks + Serial2 together and Serial2 is compiled out
   (`#if 0`). The 4-port hub UI is **P4-only** and hidden on S3; S3 shows a
   single USB OTG metric (ON/WAIT/OFF). P4 packs are unaffected (host at boot,
-  no toggle). **P4 port:** the host is **root port 0** (USB-OTG20, HS DWC2), the
-  USB-A socket on the kit; the second root port (OTG11, the USB-C used for power
-  and flashing) is not a host, so a controller plugged there is never enumerated
+  no toggle). **P4 port:** the controller goes in **hub port 0** — the only hub port that
+  carries the GRBL link. The host itself is **root port 0** (USB-OTG20, HS DWC2);
+  the second root port (OTG11, the USB-C used for power and flashing) is not a
+  host, so a controller plugged there is never enumerated
   (`usb_host_manager.cpp`: `rhport=1 … NOT for host use`).
 - **S3 root-port power-cycle vs. pre-plugged cable (fixed 2026-12-06)**: the deferred
   S3 cycle ran unconditionally 500 ms after the daemon started. When the OTG cable was

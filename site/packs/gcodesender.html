@@ -81,18 +81,17 @@
 
       <h3>ESP32-P4 Module DEV-KIT</h3>
       <p>A Waveshare kit: ESP32-P4 (dual-core RISC-V) with an <b>ESP32-C6 module</b> for Wi-Fi 6 and Bluetooth, 32&nbsp;MB of PSRAM and a microSD slot on the board. The P4's USB 2.0 High-Speed port goes into a <b>CH334F hub</b> and comes out as a Type-A socket.</p>
-      <p><b>Where the machine plugs:</b> the <b>USB-A socket, root port 0</b> — the only port the firmware brings up as host. A normal USB-A to USB-B cable goes to the controller. The <b>USB-C socket is power and flashing</b> (the second root port is not a host), so a controller plugged there is never seen. The host starts at boot and stays on.</p>
+      <p><b>Where the machine plugs:</b> the kit's USB hub has four ports; the controller goes in <b>port 0</b>, the only one that carries the GRBL link. A normal USB-A to USB-B cable goes from there to the controller. The <b>USB-C socket is power and flashing</b>, so a controller plugged there is never seen. The host starts at boot and stays on.</p>
 
       <h3>ESP32-S3 CAM board</h3>
       <p>An ESP32-S3 N16R8 with the microSD slot already on the board. It has <b>two USB-C sockets and only one of them is a host</b>.</p>
       <p><b>Where the machine plugs:</b> the <b>native/OTG USB-C socket</b> (the one wired to GPIO19/20), through a USB-C to USB-A OTG adapter. The other socket is the CH343 USB-UART bridge: it is device-only, so a controller plugged there gives <code>no_devices_on_bus</code> forever.</p>
-      <p><b>Two things that catch people out:</b> that OTG socket does not feed 5&nbsp;V to the cable, so a bus-powered controller stays dead — use a controller with its own supply or power the adapter; and the host refuses FTDI FT232 bridges, so use a CH340 or CP2102. The OTG host starts <b>off</b> at boot: opening <code>/grbl-controller</code> starts it for that session, and after a reboot you open the page again.</p>
+      <p><b>Two things that catch people out:</b> that OTG socket does not feed 5&nbsp;V to the cable, so a bus-powered controller stays dead — use a controller with its own supply or power the adapter, and the controller must be a CH340 or CP2102. The OTG host starts <b>off</b> at boot: opening <code>/grbl-controller</code> starts it for that session, and after a reboot you open the page again.</p>
 
       <table class="opts">
         <tr><th>Machine side</th><th>Cable</th><th>ESP32-P4</th><th>ESP32-S3 CAM</th></tr>
-        <tr><td data-label="Machine side">CH340 / CP2102 controller, USB-B</td><td data-label="Cable">USB-A to USB-B</td><td data-label="ESP32-P4">Type-A host port</td><td data-label="ESP32-S3 CAM">OTG adapter on the native USB-C</td></tr>
-        <tr><td data-label="Machine side">Controller with its own supply</td><td data-label="Cable">as above</td><td data-label="ESP32-P4">Type-A host port</td><td data-label="ESP32-S3 CAM">OTG adapter, powered controller</td></tr>
-        <tr><td data-label="Machine side">FTDI FT232 controller</td><td data-label="Cable">—</td><td data-label="ESP32-P4">works, but slower</td><td data-label="ESP32-S3 CAM">refused by the host: use CH340/CP2102</td></tr>
+        <tr><td data-label="Machine side">CH340 / CP2102 controller, USB-B</td><td data-label="Cable">USB-A to USB-B</td><td data-label="ESP32-P4">USB-A, hub port 0 (only working port)</td><td data-label="ESP32-S3 CAM">OTG adapter on the native USB-C</td></tr>
+        <tr><td data-label="Machine side">Controller with its own supply</td><td data-label="Cable">as above</td><td data-label="ESP32-P4">USB-A, hub port 0 (only working port)</td><td data-label="ESP32-S3 CAM">OTG adapter, powered controller</td></tr>
       </table>
 
       <h2>Install</h2>
@@ -100,7 +99,7 @@
       <ol>
         <li>Flash <code>firmware.bin</code> over the kit's USB-C port with the <a href="https://github.com/nasp2000/webflasher_Node32-HUB">WebFlasher</a>, or update at <code>/ota</code>. Full guide: <a href="../install.html">how to flash</a>.</li>
         <li>Join <code>NODE32-HUB</code> (password <code>12345678</code>), open <code>192.168.4.1</code>, set Wi-Fi.</li>
-        <li>Connect the GRBL controller to the Type-A host port and pick it in the USB-CDC panel.</li>
+        <li>Connect the GRBL controller to <b>hub port 0</b> and pick it in the USB-CDC panel.</li>
         <li>Open <code>/grbl-controller</code>, upload a file, jog to the origin and run.</li>
       </ol>
       <h3>ESP32-S3</h3>

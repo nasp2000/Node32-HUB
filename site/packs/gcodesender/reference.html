@@ -56,7 +56,7 @@
       <table class="opts">
         <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
         <tr><td data-label="Item">ESP32-P4 Module DEV-KIT</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">its C6 provides Wi-Fi; the Type-A port is the USB host</td></tr>
-        <tr><td data-label="Item">USB cable from the kit's Type-A host port to the controller</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">USB-A to USB-B, or the controller's own cable</td></tr>
+        <tr><td data-label="Item">USB cable from hub port 0 to the controller</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">USB-A to USB-B, or the controller's own cable</td></tr>
         <tr><td data-label="Item">GRBL controller with a CH340 bridge</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">tested with CH340</td></tr>
         <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">file library; PSRAM is the fallback</td></tr>
         <tr><td data-label="Item">USB-C cable for the P4 itself</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">flashing and power</td></tr>
@@ -65,7 +65,7 @@
       <h3>ESP32-P4: pinout</h3>
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
-        <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">USB-CDC on the USB-A socket (root port 0), CH340/CH341</td></tr>
+        <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">USB-CDC on hub port 0 (the only working port), CH340/CH341</td></tr>
         <tr><td data-label="Signal">SD CLK</td><td data-label="GPIO"><code>43</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
         <tr><td data-label="Signal">SD CMD</td><td data-label="GPIO"><code>44</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
         <tr><td data-label="Signal">SD D0</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
@@ -102,7 +102,7 @@
       <p><b>ESP32-P4</b></p>
       <ol class="steps">
         <li>Insert the microSD card in the P4 kit.</li>
-        <li>Connect the controller to the Type-A host port, not the USB-C programming port.</li>
+        <li>Connect the controller to hub port 0, not the USB-C programming port.</li>
         <li>Flash the P4 over USB-C, then join <code>NODE32-HUB</code> and set Wi-Fi.</li>
         <li>Open <code>/grbl-controller</code> and check the USB-CDC panel shows the controller.</li>
         <li>Upload a file, jog to the origin and run a dry job with the spindle off.</li>
