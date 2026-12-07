@@ -4,17 +4,17 @@
 > re-run the script. Per-page findings and deliberate exceptions stay in
 > `PAGES/<page>.md` §11 (Review findings).
 
-- Date: 2026-12-01 23:25
+- Date: 2026-12-07 18:39
 - Detector: `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable`
-- Artifacts audited: **28**
+- Artifacts audited: **29**
 - Findings: **3** in **3** artifact(s)
 
 ## Harness build
 
 | Builder | Exit | Last line |
 |---|---|---|
-| `build_desktop_shots.py` | 0 | built shots/desktop_recipients.html / 52511 bytes |
-| `build_m_served.py` | 0 | Built: m_served_gcode.html (127521 B) core.css=out |
+| `build_desktop_shots.py` | 0 | built shots/desktop_printer.html / 67237 bytes |
+| `build_m_served.py` | 0 | Built: m_served_gcode.html (130021 B) core.css=out |
 | `build_m_cam.py` | 0 | Built: camera_mobile.html (98390 B) from 6 asset parts |
 | `build_m_rambox.py` | 0 | Built: rambox_mobile.html (70694 B) from 6 asset parts |
 
@@ -38,6 +38,7 @@
 | `desktop_modbus_live.html` | 0 | — | **pass** |
 | `desktop_modbus_rtu.html` | 0 | — | **pass** |
 | `desktop_networks.html` | 0 | — | **pass** |
+| `desktop_printer.html` | 0 | — | **pass** |
 | `desktop_radio_ui.html` | 0 | — | **pass** |
 | `desktop_rambox.html` | 0 | — | **pass** |
 | `desktop_recipients.html` | 0 | — | **pass** |
@@ -67,5 +68,5 @@ The detector reads rendered HTML/CSS. These are **not** in the table above:
 - Captured PNGs (`PAGES/desktop/*.png`, `PAGES/mobile/*.png`) — images are evidence, not input.
 - Mobile pages whose `build_m_*` harness failed to build (see the build table).
 
-Page docs in `PAGES/` with no offline artifact: **22** (of 50); a page is only *audited* when its name appears above.
+Page docs in `PAGES/` with no offline artifact: **22** (of 51); a page is only *audited* when its name appears above.
 

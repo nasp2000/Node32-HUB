@@ -65,7 +65,7 @@
       <h3>ESP32-P4: pinout</h3>
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
-        <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">USB-CDC over the Type-A host port, CH340/CH341</td></tr>
+        <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">USB-CDC on the USB-A socket (root port 0), CH340/CH341</td></tr>
         <tr><td data-label="Signal">SD CLK</td><td data-label="GPIO"><code>43</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
         <tr><td data-label="Signal">SD CMD</td><td data-label="GPIO"><code>44</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
         <tr><td data-label="Signal">SD D0</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
@@ -94,7 +94,6 @@
         <tr><td data-label="Signal">SD command / data</td><td data-label="GPIO"><code>38 / 40</code></td><td data-label="Connector or note">CMD / D0, CAM board</td></tr>
         <tr><td data-label="Signal">Debug console</td><td data-label="GPIO"><code>43 / 44</code></td><td data-label="Connector or note">UART0 TXD / RXD at 115200, USB-UART adapter</td></tr>
         <tr><td data-label="Signal">Status LED</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">on-board WS2812 (CAM board)</td></tr>
-        <tr><td data-label="Signal">RS232 / UART transport</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">not present: the S3 build is OTG only, Serial2 is compiled out</td></tr>
       </table>
 
       <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">The S3 pins are in <a href="../../pinout.html">PINOUT.html</a> under the S3 CNC tab; the P4 has no tab there yet and comes from <code>board_pins.h</code> (TARGET_BOARD_P4).</p>
@@ -121,7 +120,7 @@
       <h2 id="link">1. The USB link</h2>
       <table class="opts">
         <tr><th class="ico"></th><th>Control</th><th>What it does</th></tr>
-        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-action"/></svg></td><td data-label="Control">USB Host on / off</td><td data-label="What it does">S3 boards only: the host is off at boot and the first page visit (<code>/grbl-controller</code>, or <code>/m</code> on a phone) starts it for that session. The S3 devkit's native USB port does not source 5&nbsp;V unless its underside <b>USB-OTG jumper</b> is bridged, so a USB-powered controller stays dead (no D+ pull-up, <code>no_devices_on_bus</code>) even if the machine powers the CNC board — bridge the jumper, use a powered hub / OTG adapter, or power the controller's USB side separately. On an <b>S3 CAM</b> board the two USB-C sockets are side by side: only the one wired to GPIO19/20 (native/OTG) is a host, the CH343 USB-UART port never sees the controller. The board is a build-time choice: build the CAM with <code>-b s3cam -p S3_CNC</code> or the SD slot and camera pins are not compiled in. On the P4 the port is always available and the button is replaced by <b>Reconnect</b>.</td></tr>
+        <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-action"/></svg></td><td data-label="Control">USB Host on / off</td><td data-label="What it does">Where the controller plugs in. <b>P4:</b> the USB-A socket (port 0); the USB-C is power and flashing. <b>S3 CAM:</b> the native/OTG USB-C (GPIO19/20) through an OTG adapter; the other USB-C is the serial console, not the controller. On S3 the host starts when this page opens, not at boot.</td></td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Control">Baud</td><td data-label="What it does">Serial speed to the controller. Most GRBL boards answer at 115200.</td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-text"/></svg></td><td data-label="Control">Reconnect</td><td data-label="What it does">Re-opens the port after the controller was power-cycled.</td></tr>
         <tr><td class="ico" data-label=""><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-select"/></svg></td><td data-label="Control">USB-CDC state</td><td data-label="What it does">Shows whether the controller answered, and the last error.</td></tr>
@@ -158,7 +157,7 @@
         <a class="btn" href="../gcodesender.html">Back to the pack</a>
         <a class="btn btn--ghost" href="https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc" style="margin-top:8px">Download</a>
         <p class="note">Wiring, screenshots and install steps are on the pack page.</p>
-        <p class="note" style="margin-top:12px"><a href="../../common/reference.html"><b>Shared pages →</b></a><br>Status, files, monitor, network, access, email and OTA are the same on every pack.</p>
+        <p class="note" style="margin-top:12px"><a href="../../common/reference.html"><b>Shared pages →</b></a><br>Status, files, monitor, network, access, email and OTA, documented once.</p>
       </div>
 
       <ul class="toc">

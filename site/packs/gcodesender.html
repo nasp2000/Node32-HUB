@@ -48,6 +48,8 @@
     <span class="g">Open →</span>
   </a>
 
+  <p class="note" style="margin:24px 0 0;max-width:62ch"><b>Do not leave a job unattended.</b> GcodeSender streams the file; it cannot watch the machine. Stay within reach of the stop, and try a new file with the spindle off or the laser at zero power.</p>
+
   <div class="product-body" id="main">
     <div>
 
@@ -75,15 +77,22 @@
       </figure>
 
       <h2>Two boards, one page</h2>
-      <p>The same firmware runs on an <b>ESP32-P4</b> and on an <b>ESP32-S3</b>. The GRBL page, the
-      toolpath preview and the job flow are identical; what changes is the port the controller
-      hangs from and where the files live.</p>
+      <p>The same firmware runs on an <b>ESP32-P4</b> and on an <b>ESP32-S3 CAM</b>. The GRBL page, the toolpath preview and the job flow are identical; what changes is the port the machine hangs from and where the files live.</p>
+
+      <h3>ESP32-P4 Module DEV-KIT</h3>
+      <p>A Waveshare kit: ESP32-P4 (dual-core RISC-V) with an <b>ESP32-C6 module</b> for Wi-Fi 6 and Bluetooth, 32&nbsp;MB of PSRAM and a microSD slot on the board. The P4's USB 2.0 High-Speed port goes into a <b>CH334F hub</b> and comes out as a Type-A socket.</p>
+      <p><b>Where the machine plugs:</b> the <b>USB-A socket, root port 0</b> — the only port the firmware brings up as host. A normal USB-A to USB-B cable goes to the controller. The <b>USB-C socket is power and flashing</b> (the second root port is not a host), so a controller plugged there is never seen. The host starts at boot and stays on.</p>
+
+      <h3>ESP32-S3 CAM board</h3>
+      <p>An ESP32-S3 N16R8 with the microSD slot already on the board. It has <b>two USB-C sockets and only one of them is a host</b>.</p>
+      <p><b>Where the machine plugs:</b> the <b>native/OTG USB-C socket</b> (the one wired to GPIO19/20), through a USB-C to USB-A OTG adapter. The other socket is the CH343 USB-UART bridge: it is device-only, so a controller plugged there gives <code>no_devices_on_bus</code> forever.</p>
+      <p><b>Two things that catch people out:</b> that OTG socket does not feed 5&nbsp;V to the cable, so a bus-powered controller stays dead — use a controller with its own supply or power the adapter; and the host refuses FTDI FT232 bridges, so use a CH340 or CP2102. The OTG host starts <b>off</b> at boot: opening <code>/grbl-controller</code> starts it for that session, and after a reboot you open the page again.</p>
+
       <table class="opts">
-        <tr><th></th><th>ESP32-P4 Module DEV-KIT</th><th>ESP32-S3 (CAM board)</th></tr>
-        <tr><td data-label=""><b>Controller link</b></td><td data-label="ESP32-P4">USB Host on the Type-A port (CH334F hub), CH340/CH341</td><td data-label="ESP32-S3">native USB in OTG host mode, CH340/CP2102 on an OTG adapter</td></tr>
-        <tr><td data-label=""><b>Storage</b></td><td data-label="ESP32-P4">microSD on the board, PSRAM for streaming</td><td data-label="ESP32-S3">microSD on the CAM board; on a devkit the library lives in PSRAM and does not survive a reboot</td></tr>
-        <tr><td data-label=""><b>Debug</b></td><td data-label="ESP32-P4">the kit's own USB-C port</td><td data-label="ESP32-S3">UART0 on GPIO43/44, because USB belongs to the host</td></tr>
-        <tr><td data-label=""><b>Pick it when</b></td><td data-label="ESP32-P4">you want the SD slot and the C6 Wi-Fi on one board</td><td data-label="ESP32-S3">you already have an S3 board, or you want the smallest sender</td></tr>
+        <tr><th>Machine side</th><th>Cable</th><th>ESP32-P4</th><th>ESP32-S3 CAM</th></tr>
+        <tr><td data-label="Machine side">CH340 / CP2102 controller, USB-B</td><td data-label="Cable">USB-A to USB-B</td><td data-label="ESP32-P4">Type-A host port</td><td data-label="ESP32-S3 CAM">OTG adapter on the native USB-C</td></tr>
+        <tr><td data-label="Machine side">Controller with its own supply</td><td data-label="Cable">as above</td><td data-label="ESP32-P4">Type-A host port</td><td data-label="ESP32-S3 CAM">OTG adapter, powered controller</td></tr>
+        <tr><td data-label="Machine side">FTDI FT232 controller</td><td data-label="Cable">—</td><td data-label="ESP32-P4">works, but slower</td><td data-label="ESP32-S3 CAM">refused by the host: use CH340/CP2102</td></tr>
       </table>
 
       <h2>Install</h2>
@@ -115,7 +124,7 @@
         <li><b>Board</b>: any ESP32-S3. The CAM board is the one to buy, because the microSD slot is on it; a plain devkit runs the same build with the library in PSRAM.</li>
         <li><b>Controller</b>: GRBL board with a CH340 or CP2102 bridge, on an OTG adapter.</li>
         <li><b>Storage</b>: microSD on the CAM board (SDMMC 1-bit: CLK 39, CMD 38, D0 40); PSRAM VFS otherwise.</li>
-        <li><b>Not</b>: no UART/RS232 transport, it is compiled out; no parallel port.</li>
+        <li><b>Not</b>: no serial transport, it is compiled out.</li>
       </ul>
 
       <p class="note" style="margin-top:10px"><a href="gcodesender/reference.html#hardware"><b>Bill of materials, pinout and assembly →</b></a></p>
@@ -126,9 +135,9 @@
       <div class="dl">
 
 <h2>Download</h2>
-        <p class="ver"><b>ESP32-P4</b> · <span data-slug="p4cnc">v1.122</span></p>
+        <p class="ver"><b>ESP32-P4</b> · <span data-slug="p4cnc">v1.121</span></p>
         <a class="btn" href="https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc">P4 firmware + flash files</a>
-        <p class="ver" style="margin-top:16px"><b>ESP32-S3</b> · <span data-slug="s3cnc">v1.122</span></p>
+        <p class="ver" style="margin-top:16px"><b>ESP32-S3</b> · <span data-slug="s3cnc">v1.121</span></p>
         <a class="btn btn--ghost" href="https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc">S3 firmware + flash files</a>
         <p class="note">Both images are OTA-signed and board-locked: flashing the S3 image on a P4 (or the reverse) is refused at boot. The LGPL compliance bundle is a separate asset in each release.</p>
       </div>

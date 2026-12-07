@@ -5,6 +5,13 @@ ESP32-S3/P4 industrial communication hub: RS232, LPT/DB25, Modbus RTU/TCP, CAN, 
 Design: modules independent (disabled at compile time = zero RAM), heap frugal (PSRAM + PROGMEM), no bloat.
 
 ## Build (owner runs, NOT agent)
+- **Agents NEVER run local builds and NEVER set `TAREFAS_BUILD_OK` / `TAREFAS_OTA_OK`** (the
+  `pio` wrapper only honours them from an interactive terminal — a no-TTY agent shell cannot
+  self-authorize). Before a push only **acceptance tests** run (native + jsdom). The firmware is
+  compiled by **CI**; an **OTA uses the CI artifact of the pushed commit** (download the
+  `firmware-<env>-<PACK>` artifact and flash it with `tests/hw/test_ota_upgrade.sh full --ota`).
+  Build folders (`.pio*`, `build/`, native artifacts) are deleted after use — they are not
+  evidence and do not belong in the tree.
 ```bash
 cd chatgpt
 pio run -e n16r8              # S3 N16R8

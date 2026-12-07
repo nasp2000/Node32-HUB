@@ -194,6 +194,10 @@ def collect_commits(rev_range):
     return commits
 
 
+# every version bump edits exactly these two lines; that is bookkeeping, not a feature
+VERSION_HEADERS = {"chatgpt/src/smtp_core_impl.h", "chatgpt/src/modbus_slave.cpp"}
+
+
 def belongs(subject, files, variant):
     scopes = {s.lower() for s in variant.get("scopes", [])}
     paths = variant.get("paths", [])
@@ -204,7 +208,11 @@ def belongs(subject, files, variant):
         if commit_scopes & scopes:
             return True
 
-    return any(fnmatch.fnmatch(f, pat) for f in files for pat in paths)
+    hits = {f for f in files for pat in paths if fnmatch.fnmatch(f, pat)}
+    # a version bump edits both headers and nothing else relevant: bookkeeping
+    if hits <= VERSION_HEADERS and VERSION_HEADERS <= set(files):
+        return False
+    return bool(hits)
 
 
 def parse(subject):
@@ -271,7 +279,8 @@ def render(key, variant, version, since, extra_notes, include_non_conventional=F
     for ctype, section_title in SECTIONS + [(None, OTHER)]:
         for item in grouped.get(section_title, []):
             short = item.split(";")[0]
-            short = re.sub(r"\s*\(no fw bump\)\s*", "", short).strip(" .")
+            # commit-trail markers are bookkeeping, not release notes
+            short = re.sub(r"\s*\((?:no fw bump|no bump|v?\d+\.\d+[^)]*)\)\s*", "", short).strip(" .")
             if len(short) > 88:
                 short = short[:85].rstrip(" ,.") + "…"
             if short and short.lower() not in [i.lower() for i in items]:

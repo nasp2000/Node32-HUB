@@ -52,15 +52,19 @@ function run() {
     var home = src('webpages/renderers/home_page_renderer.h');
     ok(home.indexOf('#if ENABLE_TELNET==1 || ENABLE_MODBUS_TCP==1') < 0, 'widened guard reverted');
   });
-  test('modbus-tcp button on home Networks section, right after FTP', function() {
+  test('modbus-tcp button on home Networks section, right after FTP (non-P4_MODBUS)', function() {
     var home = src('webpages/renderers/home_page_renderer.h');
     ok(home.indexOf("out.print(F(\"<a href='/ftp' class='btn' data-i18n='homeFtp'>&#128229; FTP Upload</a>\"));") >= 0, 'FTP button present');
-    ok(home.indexOf("href='/modbus-tcp'") >= 0, 'modbus-tcp button present on home');
+    // Two entries by design (P4_MODBUS pack v1.121): the pack keeps its own
+    // module-section button; every other pack gets the one below FTP Upload.
     var ftpPos = home.indexOf("href='/ftp'");
-    var mbPos = home.indexOf("href='/modbus-tcp'");
-    ok(mbPos > ftpPos, 'modbus button comes after the FTP button');
-    ok(home.indexOf("#if ENABLE_MODBUS_TCP==1\n                out.print(F(\"<a href='/modbus-tcp'") >= 0,
-      'button gated on ENABLE_MODBUS_TCP');
+    var mbAfterFtp = home.indexOf("href='/modbus-tcp'", ftpPos);
+    ok(mbAfterFtp >= 0, 'modbus button present after the FTP button');
+    ok(home.indexOf("#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)") >= 0,
+      'after-FTP entry gated on ENABLE_MODBUS_TCP and not the P4_MODBUS pack');
+    // The P4_MODBUS pack instead shows it in its module section (config + live data).
+    ok(home.indexOf("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack") >= 0,
+      'P4_MODBUS pack has its own module-section button');
   });
   test('selftest/test manifests expect /networks under ENABLE_TELNET only', function() {
     var man = src('webpages/handlers_unified/test_manifest_handler.cpp');
