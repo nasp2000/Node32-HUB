@@ -385,6 +385,7 @@ void handleTdkLambdaConfigPost(HttpRequest& req, HttpResponse& res) {
         if (endAct == F("stop")) {
             if (start > 0) (void)tdkEnduranceFinalize(start, (long)time(nullptr));
             start = 0;
+            label = configManager.getTdkLambdaEnduranceLabel();   // keep the run's own name
         } else if (endAct == F("start") && start != 0) {
             // Already running: the name of a run cannot change halfway.
             label = configManager.getTdkLambdaEnduranceLabel();

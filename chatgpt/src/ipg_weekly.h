@@ -150,7 +150,7 @@ static inline void ipgWeekFold(void* p, const char* line, size_t len) {
     const int hour = ipgHourOf(f[0]);
     if (hour >= 0 && hour < 24) ++c->hourCommands[hour / 2];
 
-    const char* response = f[2];
+    const char* response = ipgTrim(f[2]);
     if (ipgIsError(response)) { ++c->err; return; }
     ++c->ok;
 
