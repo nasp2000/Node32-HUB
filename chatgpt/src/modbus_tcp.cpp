@@ -13,6 +13,7 @@
 #if ENABLE_MODBUS==1 && ENABLE_MODBUS_TCP==1
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <WiFiClient.h>
 #if ENABLE_ETHERNET==1
 #include <Ethernet.h>
@@ -99,6 +100,14 @@ bool modbusTcpReadRegs(const ModbusDevice& dev, uint8_t fc,
                         uint16_t startAddr, uint8_t count,
                         uint16_t timeoutMs, uint16_t* outBuf) {
     if (!dev.tcpHost[0] || count == 0) return false;
+    // Do not touch lwIP before the netif exists: a boot-time poll (short
+    // interval) asserted in tcpip_send_msg_wait_sem (Invalid mbox) on the P4.
+#if ENABLE_ETHERNET==1
+    const bool ethUp = (Ethernet.linkStatus() == LinkON);
+#else
+    const bool ethUp = false;
+#endif
+    if (!ethUp && WiFi.status() != WL_CONNECTED) return false;
     uint16_t port = dev.tcpPort ? dev.tcpPort : 502;
 
     uint8_t pdu[5] = {
