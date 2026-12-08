@@ -12,6 +12,7 @@
 // sdcardIsAutoMountEnabled(): Query auto-mount state.
 
 #include "heap_trace.h"
+#include "audio_maintenance_gate.h"
 /**
  * @brief Quick SD card presence check without mounting
  * @return true if card physically present, false otherwise
@@ -384,9 +385,13 @@ void sdcardLoop() {
 
     // Deferred folder/file count: resumable walk, 100 ms per second, restarted
     // every 10 min. Keeps the ~20 s SD walk out of the HTTP task entirely.
+    // Paused while audio plays: step() always enumerates one directory to
+    // completion (the root has ~117 entries ≈ 3.5 s) and that block lands in
+    // the decode loop. Counts are cached, so they refresh in the next idle
+    // window instead — nothing here is worth a hole in the sound.
     static unsigned long lastCountStart = 0;
     static unsigned long lastCountTick  = 0;
-    if (_sdMounted) {
+    if (_sdMounted && !audioBlocksMaintenance()) {
         const bool neverDone = !sdcardCountValid();
         const bool expired   = (lastCountStart != 0) && (now - lastCountStart >= 600000UL);
         if (!sdcardCountRunning() && (neverDone || expired)) {

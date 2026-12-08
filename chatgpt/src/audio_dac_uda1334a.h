@@ -39,11 +39,16 @@
 
 // Low-heap DMA defaults for I2S TX.
 // Override in board_pins.h or user_config.h for higher throughput if needed.
+// count × len frames is the DAC cushion: 8 × 512 frames ≈ 93 ms at 44.1 kHz
+// stereo. The decode pump shares the Arduino loop task with web/SD work, so a
+// short block (SD metrics, a config save, an HTTP burst) used to be an audible
+// hole with the old 4 × 256 (≈23 ms). Cost: 16 KB of internal DMA-capable RAM
+// reserved at i2s_driver_install().
 #ifndef UDA1334A_I2S_DMA_BUF_COUNT
-  #define UDA1334A_I2S_DMA_BUF_COUNT  4
+  #define UDA1334A_I2S_DMA_BUF_COUNT  8
 #endif
 #ifndef UDA1334A_I2S_DMA_BUF_LEN
-  #define UDA1334A_I2S_DMA_BUF_LEN    256
+  #define UDA1334A_I2S_DMA_BUF_LEN    512
 #endif
 
 // ==================================================================================

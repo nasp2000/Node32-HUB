@@ -7,7 +7,8 @@
 
 > Screenshot: `desktop/radio_ui.png` (1440 × 910, **smoke capture** — `ENABLE_UDA1334A` is 1 only in
 > `pack_radio.h` and the Harmonica Box is offline). Rendered from the shipped fragment + the page shell,
-> with `/api/radio/status` seeded exactly as `radioAudioStatusJson()` emits it (`radio_audio_runtime.cpp:2674-2740`):
+> with `/api/radio/status` seeded from `radioAudioStatusJson()` (the `stall_*` counters are not
+> rendered by the page, so the harness leaves them out):
 > STREAMING, volume 68, repeat 1, queue 6 / index 2, 4 favourites, EQ `[4,1,-1,2,3]`, Wi-Fi −57 dBm,
 > `active_ms` 1 192 000 (19:52), plus `/api/radio/queue` (the firmware's own seeded 80s80s entries),
 > `/favorites`, `/library`, `/resume` and `/schedule`. `artwork`/`station_favicon` are seeded empty on
@@ -159,6 +160,18 @@ all others → 400 `"PACK_RADIO only"`). Routes: `web_routes_audio.cpp:136-172` 
 Registered-but-unused by this page: `/api/radio/toggle`, `/random`, `/i2s-poc`, `/mp3-test`,
 `/stations/tags|countries|default`, GET `/api/radio/eq`.
 
+`/api/radio/status` payload (5 s poll): `success`, `message`, `active`, `stream`, `volume`,
+`current`, `cache_bytes`, `error`, `reconnect_pending`, `reconnect_attempt`, `stream_profile`,
+`stall_count` / `stall_max_ms` / `stall_total_ms` (loop gaps ≥100 ms while playing — the only
+signal for "the sound stopped": `error` and `reconnect_attempt` both stay 0 during a stall),
+`queue_count`, `queue_index`, `favorites_count`, `resume_pending`, `shuffle`, `repeat`,
+`sleep_active` / `sleep_min` / `sleep_remaining`, `eq_bands` / `eq_gains`, `wifi_rssi`,
+`title` / `artist` / `artwork`, `station_favicon`, `station`, `active_ms`, plus — for SD
+playback — `pos_byte` / `size_byte` / `duration_ms`, and `library_available`, `sd_mounted`,
+`sd_fallback`, `next_reconnect_ms`. Built into a 3 KB PSRAM document: at 768 B (v1.121 and
+earlier) ArduinoJson 6 silently dropped every key past `artwork`, so `station`,
+`station_favicon`, `active_ms` and the whole SD block never reached the page.
+
 ---
 
 ## 7. Persistence
@@ -181,6 +194,19 @@ writes (debounced in `radioAudioRuntimeLoop`, bitmask `s_persistDirty`):
 
 - `radio_audio_runtime.cpp` — decode (mp3/flac/aac/m4a/wav/m4b), queue auto-advance,
   artwork fetch/cache, EQ, volume, sleep timer (epoch-based, survives reboot), persist loop.
+  - **Silence accounting + maintenance gate.** The decode pump runs in the Arduino loop task,
+    so the gap between two `radioAudioRuntimeLoop()` passes is the audio continuity budget;
+    only the I2S DMA cushion covers it (`UDA1334A_I2S_DMA_BUF_COUNT 8 × 512` ≈ 93 ms at
+    44.1 kHz). `AudioStallCounter` (`audio_stall_counter.h`, native-tested by
+    `tests/native/test_audio_stall_counter.cpp`) counts every gap ≥100 ms while playing →
+    `stall_*` in the status JSON, WARN in the Serial/Web monitor for gaps ≥1 s (max one per
+    5 s). The two 10-minute walks that used to land in that gap now yield to playback: the
+    deferred SD count (`sd_status_impl.h`, one directory to completion — the root is ~117
+    entries ≈ 3.5 s) and the LittleFS usage walk (`littlefs_manager.cpp`, ~0.5 s) are skipped
+    while `radioAudioIsActive()` (`audio_maintenance_gate.h`); the counts refresh in the next
+    idle window. `AudioSourceHttpRing::read()` returns after 10 ms instead of 250 ms on an
+    empty ring, and the fill task drops a "connected but silent" socket after 20 s (a
+    half-open TCP link never reached the existing give-up branch).
   - **Streaming elapsed (`active_ms`)** is now **monotonic**: `s_streamPlayedMs` gathers the
     played time whenever a stream segment is torn down (`radioAudioCleanupSource`), and the
     status reports `s_streamPlayedMs + current segment` for streams — so a reconnect no
@@ -218,6 +244,8 @@ fallback.
 | 10 | **Streaming "minutes playing" stuck at 0:00** — `active_ms` was `millis()` since `s_streamStartMs`, which resets to ~0 on every stream reconnect; radios showed 0:00 while SD (single start) looked fine. **fixed:** accumulated `s_streamPlayedMs` + current segment, monotonic across reconnects. | Medium | **fixed** |
 | 11 | **The `≥768px` rule that hides the extra Play pill is dead.** `page_radio_ui_asset.cpp:212` has #nbPlay{display:none} in the desktop media query, but a later block ("Authoritative player sizes") declares #app button{display:inline-flex} (`:217`). Specificity 1,0,1 beats 1,0,0, so the bottom bar keeps **five** slots at every width: measured `flex` at 1440 / 1024 / 800 / 480 px with 5 `.bn` buttons, while the design expects 4 (arrow + 3 rotating) once the player has room for the whole tab list. Fix: `#app #nbPlay{display:none}` in the media query (or `!important`). | Low | Scope the reset to `#app #nbPlay` / re-order the sheet. |
 | 12 | **T48 residual (2026-12-01): the neon treatment was still the detector's residue** — 10 `dark-glow`, 1 `pulsing-dot`, 1 `repeating-stripes-gradient`, all previously accepted as the page's visual world. | Low | **fixed**: chromatic shadows became neutral elevation shadows (`0 8px 42px rgba(0,0,0,…)`); the header dot is static and pulses only while `#app.buffering`; the vinyl grooves use discrete non-repeating radial stops; the page wash is a flat three-stop gradient (top `#141936` keeps `#ff1680` at 4.65:1); the turntable halo is a neutral shadow. Cyan/magenta stay as accents and gradients, not halos. Impeccable: 12 → **0** (exception removed from `tests/web/impeccable_audit.py`). |
+| 13 | **`/api/radio/status` was truncated in the firmware, not in the page**: `radioAudioStatusJson()` built a 768-byte `SpiRamJsonDocument` and ArduinoJson 6 never grows it, so every key after `artwork` (`station_favicon`, `station`, `active_ms`, `pos_byte`, `library_available`, `sd_mounted`, `sd_fallback`, `next_reconnect_ms`) was silently dropped — the "minutes playing" clock only worked in the seeded smoke capture. Live measurement 2026-12-08: 700-byte body, 26 keys, first key `success`, last key `artwork`. | High | **fixed**: 3 KB document + a rate-limited monitor warning when `doc.overflowed()`. |
+| 14 | **A ~3.4 s hole in the sound every 10 minutes** (measured 2026-12-08 on the Harmonica Box: MP3 progress counter lost 2.4 s + 1.0 s per 10-min cycle, 74.6 s in 3.3 h, while `error`/`reconnect_attempt` stayed 0). Cause: the decode pump runs in the Arduino loop task and the 10-minute maintenance (SD root enumeration ≈3.5 s + LittleFS usage walk ≈0.5 s) blocked it. | High | **fixed**: maintenance gated on `radioAudioIsActive()`, `AudioStallCounter` + `stall_*` telemetry, 250 ms→10 ms blocking read, 8×512 I2S DMA, silent-socket watchdog. |
 
 ---
 
@@ -231,6 +259,8 @@ fallback.
 | HTTP handlers | `chatgpt/src/webpages/handlers_unified/audio_handler.{h,cpp}` |
 | Audio runtime | `chatgpt/src/radio_audio_runtime.{h,cpp}` |
 | Stream elapsed logic test | `tests/native/test_radio_elapsed.cpp` |
+| Loop-stall accounting | `chatgpt/src/audio_stall_counter.h`, `tests/native/test_audio_stall_counter.cpp` |
+| Maintenance gate (audio vs SD/LittleFS walks) | `chatgpt/src/audio_maintenance_gate.h` |
 | Agenda | `chatgpt/src/radio_schedule.{h,cpp}` |
 | UPnP | `chatgpt/src/upnp_client.{h,cpp}` |
 | Ethernet | `ethernet_bootstrap_routes.h:395,638,806`, `ethernet_bootstrap_handlers.h` (dead handlers) |

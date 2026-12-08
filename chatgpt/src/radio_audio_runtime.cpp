@@ -13,6 +13,7 @@
 #include <vector>
 #include "feature_flags.h"
 #include "upnp_client.h"
+#include "audio_stall_counter.h" // loop-gap accounting reported by /api/radio/status
 
 #if ENABLE_WIFI==1
 #include <WiFi.h>
@@ -285,6 +286,10 @@ static uint32_t s_profileStepMs = 0; // separate anchor: 5-min steps between str
 // so sound quality is unaffected.
 static uint32_t s_streamPlayedMs = 0;
 static bool     s_streamSession = false;
+
+// Decode-loop gaps (silence) since boot — see audio_stall_counter.h. Filled by
+// radioAudioRuntimeLoop(), published in /api/radio/status.
+static AudioStallCounter s_loopStall;
 
 static RadioQueueVector s_queue;
 static int s_queueIndex = -1;
@@ -2193,6 +2198,24 @@ static void radioAudioProcessDeferred() {
 void radioAudioRuntimeLoop() {
     // The library has no background scan: each listing walks the SD live.
 
+    // Silence accounting (audio_stall_counter.h): the decode pump is driven
+    // from this function, so the gap between two passes is the audio
+    // continuity budget. Anything past the I2S DMA cushion is a hole in the
+    // sound that error/reconnect_attempt never report — log and count it.
+    {
+        static uint32_t lastStallWarnMs = 0;
+        const uint32_t nowMs = millis();
+        const uint32_t gapMs = s_loopStall.update(nowMs, s_active);
+        if (gapMs >= 1000UL &&
+            (lastStallWarnMs == 0 || (nowMs - lastStallWarnMs) >= 5000UL)) {
+            lastStallWarnMs = nowMs;
+            char dbg[96];
+            snprintf(dbg, sizeof(dbg), "[radio] audio stall %lums, free heap %u",
+                     (unsigned long)gapMs, (unsigned)ESP.getFreeHeap());
+            sendVirtualMessage(String(dbg), WARN, false, true);
+        }
+    }
+
     radioAudioProcessDeferred();
     radioScheduleLoop();
     upnpClientLoop();              // UPnP: SSDP → describe → ready (cooperative)
@@ -2672,7 +2695,10 @@ static String radioAudioDeriveFavicon() {
 }
 
 String radioAudioStatusJson() {
-    SpiRamJsonDocument doc(768);
+    // 3 KB of PSRAM. The old 768-byte document silently dropped every key past
+    // `artwork` (ArduinoJson 6 never grows a BasicJsonDocument), so active_ms,
+    // station, station_favicon and the whole SD block never reached the page.
+    SpiRamJsonDocument doc(3072);
     doc["success"] = true;
     doc["message"] = s_active ? "Playback active" : "Playback idle";
     doc["active"] = s_active;
@@ -2684,6 +2710,9 @@ String radioAudioStatusJson() {
     doc["reconnect_pending"] = s_pendingReconnect;
     doc["reconnect_attempt"] = s_reconnectAttempt;
     doc["stream_profile"] = s_streamProfile;
+    doc["stall_count"] = s_loopStall.count;
+    doc["stall_max_ms"] = s_loopStall.maxMs;
+    doc["stall_total_ms"] = s_loopStall.totalMs;
     doc["queue_count"] = (uint32_t)s_queue.size();
     doc["queue_index"] = s_queueIndex;
     doc["favorites_count"] = (uint32_t)s_favorites.size();
@@ -2736,6 +2765,15 @@ String radioAudioStatusJson() {
     }
 
     String out;
+    // A full document drops keys silently (ArduinoJson 6); say so instead of
+    // letting the page report a field that never arrives.
+    if (doc.overflowed()) {
+        static uint32_t lastOverflowWarnMs = 0;
+        if (lastOverflowWarnMs == 0 || (millis() - lastOverflowWarnMs) >= 60000UL) {
+            lastOverflowWarnMs = millis();
+            sendVirtualMessage(F("[radio] status JSON overflow - raise the document capacity"), WARN, false, true);
+        }
+    }
     serializeJson(doc, out);
     return out;
 }

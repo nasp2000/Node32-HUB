@@ -23,6 +23,7 @@ const char* FS_NAME = "SPIFFS";
 #endif
 
 #include <esp_partition.h>
+#include "audio_maintenance_gate.h"
 #include <esp_task_wdt.h>
 
 #include "lfs_mutex_guard.h"
@@ -261,9 +262,12 @@ uint64_t littlefsFreeBytes() {
 
 void littlefsUsageTick() {
     if (!_fsMounted) return;
+    // ~500 ms free-list walk: keep it out of the web/async_tcp task, and out
+    // of playback — the decode pump shares the loop task with this call, so a
+    // walk here is a hole in the sound. Usage is a display number; it can wait.
+    if (audioBlocksMaintenance()) return;
     const unsigned long now = millis();
     if (_lfsUsedValid && (now - _lfsUsedMs) < LFS_USED_REFRESH_MS) return;
-    // ~500 ms free-list walk: keep it out of the web/async_tcp task.
     _lfsUsedCache = FS_INSTANCE.usedBytes();
     _lfsUsedValid = true;
     _lfsUsedMs = now;

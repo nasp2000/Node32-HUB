@@ -158,15 +158,19 @@ uint32_t AudioSourceHttpRing::readNonBlock(void* data, uint32_t len) {
     return read(data, len);
 }
 
-// read() only returns 0 when the stream is genuinely finished (finite file
-// consumed or the fill task gave up after a long outage) or aborted. During a
-// transient empty window (task reconnecting) it waits in small slices so the
-// decode loop never mistakes a hiccup for end-of-stream. readNonBlock never
-// blocks (the runtime's AudioSourceBuffer calls it to top up).
+// read() waits only briefly for a transient empty window (fill task
+// reconnecting) and then returns 0. The decoders treat 0 as "wait for more
+// data", never as end-of-stream — EOF comes from getSize()/isOpen(). The wait
+// must stay short: read() runs in the Arduino loop task, so every ms spent
+// here is a ms with no decode, and the I2S DMA only covers ~90 ms. The old
+// 250 ms wait turned any hiccup into a quarter-second hole in the sound.
+// The 10 s budget on the very first read stays: nothing is playing yet, and it
+// keeps a slow TLS-less handshake from being mistaken for a dead stream.
+// readNonBlock never blocks (the runtime's AudioSourceBuffer calls it to top up).
 uint32_t AudioSourceHttpRing::read(void* data, uint32_t len) {
     if (!_ring) return 0;
     if (_rd == _wr) {
-        uint32_t waitMs = (_bytesConsumed == 0) ? 10000UL : 250UL;
+        uint32_t waitMs = (_bytesConsumed == 0) ? 10000UL : 10UL;
         unsigned long t0 = millis();
         while (_rd == _wr && !_abort && !_eofStream &&
                (millis() - t0) < waitMs) {
@@ -364,7 +368,13 @@ void AudioSourceHttpRing::taskFn(void* arg) {
     // cushion has been feeding the decoder for a while.
     static const uint32_t kGiveUpMsStarted = 120000UL;
     static const uint32_t kGiveUpMsFresh = 10000UL;
+    // A socket that is still "connected" but sends nothing with the cushion
+    // empty never reaches the disconnected branch below, so the player would
+    // sit in silence forever. Live radio delivers bytes every second; 20 s of
+    // nothing is a dead link — drop it and let connectSocket() retry.
+    static const uint32_t kSilentSocketMs = 20000UL;
     uint32_t gaveUpConnectedAt = 0;   // when an empty, disconnected stretch began
+    uint32_t lastByteMs = millis();   // last byte produced by the socket
     while (true) {
         if (s->_abort) break;
         if (!s->_connected || !s->_client.connected()) {
@@ -387,13 +397,25 @@ void AudioSourceHttpRing::taskFn(void* arg) {
             } else {
                 gaveUpConnectedAt = 0;
             }
-            if (s->connectSocket()) { gaveUpConnectedAt = 0; continue; }
+            if (s->connectSocket()) { gaveUpConnectedAt = 0; lastByteMs = millis(); continue; }
             vTaskDelay(pdMS_TO_TICKS(1500));    // backoff before retrying
             continue;
         }
         if (s->_rd != s->_wr) gaveUpConnectedAt = 0;  // still draining cushion
         int got = s->fillFromSocket();
-        if (got > 0) { gaveUpConnectedAt = 0; continue; }  // keep draining the socket
+        if (got > 0) {
+            lastByteMs = millis();
+            gaveUpConnectedAt = 0;
+            continue;                                   // keep draining the socket
+        }
+        // Connected but silent with an empty cushion (see kSilentSocketMs).
+        if (s->_rd == s->_wr &&
+            (uint32_t)(millis() - lastByteMs) >= kSilentSocketMs) {
+            s->_client.stop();
+            s->_connected = false;
+            lastByteMs = millis();
+            continue;
+        }
         vTaskDelay(pdMS_TO_TICKS(2));
     }
     s->_connected = false;
