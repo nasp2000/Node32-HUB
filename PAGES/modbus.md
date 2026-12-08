@@ -335,11 +335,12 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   change).
 - **RTU tab** — with `ENABLE_MODBUS_RTU=0` the `/modbus-rtu` route does not exist; the
   renderer now hides its nav links so a TCP-only pack (P4_MODBUS) has no dead tab.
-- **Big config saves** — every body-accum POST route in `web_routes_modbus.cpp` dropped all
-  chunks except the last one before calling `MbBodyAccum`, so any config JSON larger than one
-  TCP segment (~1 KB, i.e. >4 registers) was parsed truncated and could wipe `devices`.
-  The outer guard is gone; `MbBodyAccum` accumulates 0..total and parses on completion.
-  Found on the bench with a 16-register POST (`success:true` but `devices:[]`).
+- **Big config saves** — the body-accum POST routes relied on `index/total` to know when a body
+  was complete, so a split body (any config with more than ~4 registers) could never finish
+  (curl timeout) or arrived truncated (`success:true` with `devices:[]` / 6 of 16 regs). All six
+  routes now use the ESPAsyncWebServer pattern: each chunk is appended to a request-scoped
+  `String` in `request->_tempObject` (capped at 32 KB), and the request handler parses it once
+  the last chunk has arrived. No shared static, no completion guesswork.
 - **Saved strings were dangling** — `POST /api/modbus/config` stored `const char*` values
   borrowed from the request JSON (`name`, `tcpHost`, `label`, `unit`, `rtu_parity`) into the
   persistent config document. The request document is freed before the deferred save, so the
