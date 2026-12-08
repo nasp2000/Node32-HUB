@@ -355,7 +355,9 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
             }
         }
     }
-    if (!configManager.replaceSection("modbus", mbCfg)) {
+    String modbusJson;
+    serializeJson(outDoc, modbusJson);
+    if (!configManager.replaceModbusSectionJson(modbusJson)) {
         res.send(500, "application/json", "{\"success\":false,\"error\":\"config section swap failed\"}");
         return;
     }

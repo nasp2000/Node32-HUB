@@ -730,19 +730,13 @@ public:
     bool save(bool force = false);
 
     // 💾 Save only one LittleFS section file (stem = "core", "system", "rs232", etc.)
-    // Replace a section with a freshly allocated document. ArduinoJson v6 does
-    // not return the pool after remove()/recreate, so repeatedly saving a big
-    // section (4x32 registers) used to overflow and truncate silently.
-    bool replaceSection(const char* name, JsonVariantConst value) {
-        if (!name) return false;
-        if (strcmp(name, "modbus") == 0) {
-            // Rebuild from a fresh document (move-assign releases the old pool):
-            // ArduinoJson v6 does not return the pool after remove()/recreate.
-            modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
-            modbusDoc["modbus"].set(value);
-            return modbusDoc["modbus"].is<JsonObject>();
-        }
-        return false;
+    // Replace the modbus section from its serialized JSON. A fresh document is
+    // allocated (ArduinoJson v6 does not return the pool after remove/recreate,
+    // and 6.21 has no swap()), so repeated saves cannot exhaust it.
+    bool replaceModbusSectionJson(const String& json) {
+        modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
+        return deserializeJson(modbusDoc, json) == DeserializationError::Ok &&
+               modbusDoc["modbus"].is<JsonObject>();
     }
 
     bool saveSection(const char* stem);
