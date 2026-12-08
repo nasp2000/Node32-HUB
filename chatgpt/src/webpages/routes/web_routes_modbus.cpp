@@ -13,38 +13,98 @@ extern ConfigManager configManager;
 
 #if ENABLE_MODBUS==1
 
-// ---- Request-scoped JSON body ----
-// ESPAsyncWebServer invokes the body callback once per TCP chunk and then the
-// request handler. The body is accumulated in request->_tempObject, which is
-// per request: a shared static String kept the previous request's tail and, when
-// completion was decided from index/total, a split body (any config with more
-// than ~4 registers) could never finish or arrive truncated.
+// ---- Body accumulators for POST handlers ----
 namespace {
-
-String* mbBodySlot(AsyncWebServerRequest* request) {
-    return reinterpret_cast<String*>(request->_tempObject);
-}
-
-void mbBodyAppend(AsyncWebServerRequest* request, const uint8_t* data, size_t len) {
-    if (!request || !len) return;
-    if (request->_tempObject == nullptr) request->_tempObject = new String();
-    String* body = mbBodySlot(request);
-    if (!body) return;
-    if (body->length() + len > 32768) return;   // trust boundary: the section is < 10 KB
-    body->concat(reinterpret_cast<const char*>(data), len);
-}
-
-String mbBodyTake(AsyncWebServerRequest* request) {
-    String out;
-    String* body = mbBodySlot(request);
-    if (body) {
-        out = *body;
-        delete body;
-        request->_tempObject = nullptr;
+struct MbBodyAccum {
+    static void config(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        hreq.body = body;
+        hreq.contentType = F("application/json");
+        HttpResponse hresp;
+        handleModbusConfigPost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
     }
-    return out;
-}
-
+    static void pollInterval(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        hreq.body = body;
+        hreq.contentType = F("application/json");
+        HttpResponse hresp;
+        handleModbusPollIntervalPost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
+    }
+    static void pollNow(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        if (body.length()) { hreq.body = body; hreq.contentType = F("application/json"); }
+        HttpResponse hresp;
+        handleModbusPollNowPost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
+    }
+    static void rtuWrite(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        hreq.body = body;
+        hreq.contentType = F("application/json");
+        HttpResponse hresp;
+        handleModbusRtuWritePost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
+    }
+    static void scanRtu(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        if (body.length()) { hreq.body = body; hreq.contentType = F("application/json"); }
+        HttpResponse hresp;
+        handleModbusScanRtuPost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
+    }
+    static void scanTcp(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        if (body.length()) { hreq.body = body; hreq.contentType = F("application/json"); }
+        HttpResponse hresp;
+        handleModbusScanTcpPost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
+    }
+    static void write(AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+        static String body;
+        if (index == 0) body.clear();
+        body.reserve(body.length() + len);
+        for (size_t i = 0; i < len; i++) body += (char)data[i];
+        if (index + len != total) return;
+        HttpRequest hreq;
+        hreq.body = body;
+        hreq.contentType = F("application/json");
+        HttpResponse hresp;
+        handleModbusWritePost(hreq, hresp);
+        request->send(hresp.code, hresp.contentType, hresp.body);
+    }
+};
 } // namespace
 
 #endif // ENABLE_MODBUS==1
@@ -56,99 +116,64 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
     registerApiRoute("GET",  "/api/modbus/live",        handleModbusLiveGet);
     registerApiRoute("GET",  "/api/modbus/scan-status", handleModbusScanStatusGet);
     registerApiRoute("POST", "/api/modbus/scan-stop",   handleModbusScanStopPost);
-    registerApiRoute("POST", "/api/modbus/poll-interval", handleModbusPollIntervalPost);
     registerApiRoute("GET",  "/api/modbus/stats",       handleModbusStatsGet);
     registerApiRoute("POST", "/api/modbus/reset-stats", handleModbusResetStatsPost);
 
-    // POST routes with a JSON body (request handler runs after the last chunk)
+    // Body-accum POST routes
     server.on("/api/modbus/config", HTTP_POST,
-        [&context](AsyncWebServerRequest* request) {
-            if (!context.ensureBasicAuth(request)) return;
-            HttpRequest hreq;
-            hreq.body = mbBodyTake(request);
-            hreq.contentType = F("application/json");
-            HttpResponse hresp;
-            handleModbusConfigPost(hreq, hresp);
-            request->send(hresp.code, hresp.contentType, hresp.body);
-        },
+        [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
-        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t, size_t) {
-            mbBodyAppend(request, data, len);
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::config(request, data, len, index, total);
         });
 
     server.on("/api/modbus/poll-now", HTTP_POST,
-        [&context](AsyncWebServerRequest* request) {
-            if (!context.ensureBasicAuth(request)) return;
-            HttpRequest hreq;
-            const String body = mbBodyTake(request);
-            if (body.length()) { hreq.body = body; hreq.contentType = F("application/json"); }
-            HttpResponse hresp;
-            handleModbusPollNowPost(hreq, hresp);
-            request->send(hresp.code, hresp.contentType, hresp.body);
-        },
+        [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
-        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t, size_t) {
-            mbBodyAppend(request, data, len);
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::pollNow(request, data, len, index, total);
+        });
+
+    server.on("/api/modbus/poll-interval", HTTP_POST,
+        [](AsyncWebServerRequest* request) { (void)request; },
+        nullptr,
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::pollInterval(request, data, len, index, total);
         });
 
     server.on("/api/modbus/rtu-write", HTTP_POST,
-        [&context](AsyncWebServerRequest* request) {
-            if (!context.ensureBasicAuth(request)) return;
-            HttpRequest hreq;
-            hreq.body = mbBodyTake(request);
-            hreq.contentType = F("application/json");
-            HttpResponse hresp;
-            handleModbusRtuWritePost(hreq, hresp);
-            request->send(hresp.code, hresp.contentType, hresp.body);
-        },
+        [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
-        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t, size_t) {
-            mbBodyAppend(request, data, len);
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::rtuWrite(request, data, len, index, total);
         });
 
     server.on("/api/modbus/scan-rtu", HTTP_POST,
-        [&context](AsyncWebServerRequest* request) {
-            if (!context.ensureBasicAuth(request)) return;
-            HttpRequest hreq;
-            const String body = mbBodyTake(request);
-            if (body.length()) { hreq.body = body; hreq.contentType = F("application/json"); }
-            HttpResponse hresp;
-            handleModbusScanRtuPost(hreq, hresp);
-            request->send(hresp.code, hresp.contentType, hresp.body);
-        },
+        [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
-        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t, size_t) {
-            mbBodyAppend(request, data, len);
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::scanRtu(request, data, len, index, total);
         });
 
     server.on("/api/modbus/scan-tcp", HTTP_POST,
-        [&context](AsyncWebServerRequest* request) {
-            if (!context.ensureBasicAuth(request)) return;
-            HttpRequest hreq;
-            const String body = mbBodyTake(request);
-            if (body.length()) { hreq.body = body; hreq.contentType = F("application/json"); }
-            HttpResponse hresp;
-            handleModbusScanTcpPost(hreq, hresp);
-            request->send(hresp.code, hresp.contentType, hresp.body);
-        },
+        [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
-        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t, size_t) {
-            mbBodyAppend(request, data, len);
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::scanTcp(request, data, len, index, total);
         });
 
     server.on("/api/modbus/write", HTTP_POST,
-        [&context](AsyncWebServerRequest* request) {
-            if (!context.ensureBasicAuth(request)) return;
-            HttpRequest hreq;
-            hreq.body = mbBodyTake(request);
-            hreq.contentType = F("application/json");
-            HttpResponse hresp;
-            handleModbusWritePost(hreq, hresp);
-            request->send(hresp.code, hresp.contentType, hresp.body);
-        },
+        [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
-        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t, size_t) {
-            mbBodyAppend(request, data, len);
+        [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (!context.ensureBasicAuth(request)) return;
+            MbBodyAccum::write(request, data, len, index, total);
         });
 
 #else
@@ -213,7 +238,11 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
         static String   _pre, _suf;
         static size_t   _aLen = 0;
         if (!_init) {
+#if ENABLE_MODBUS_RTU==0
+            buildPageFrame(_pre, _suf, "Modbus TCP", false, MODBUS_NO_RTU_CSS);
+#else
             buildPageFrame(_pre, _suf, "Modbus TCP", false, nullptr);
+#endif
             _aLen = strlen_P(PAGE_MODBUS_TCP);
             _init = true;
         }
@@ -257,10 +286,15 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
         static String   _pre, _suf;
         static size_t   _aLen = 0;
         if (!_init) {
-            buildPageFrame(_pre, _suf, "\xf0\x9f\x93\x88 Modbus Live", true,
-                "<script>if(document.readyState==='loading')"
-                "{document.addEventListener('DOMContentLoaded',initModbusLivePage);}"
-                "else{initModbusLivePage();}</script>");
+            static String _extra;
+            _extra = "";
+#if ENABLE_MODBUS_RTU==0
+            _extra += MODBUS_NO_RTU_CSS;
+#endif
+            _extra += "<script>if(document.readyState==='loading')"
+                      "{document.addEventListener('DOMContentLoaded',initModbusLivePage);}"
+                      "else{initModbusLivePage();}</script>";
+            buildPageFrame(_pre, _suf, "\xf0\x9f\x93\x88 Modbus Live", true, _extra.c_str());
             _aLen = strlen_P(PAGE_MODBUS_LIVE);
             _init = true;
         }

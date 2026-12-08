@@ -9,16 +9,40 @@
 
 #include "config_manager_runtime.h"
 #include "feature_flags.h"
+#include <esp_heap_caps.h>
 
-ModbusDevice     g_modbusDevices[MODBUS_MAX_DEVICES] = {};
+// 9.7 KB of plain data (no DMA, no ISR) → PSRAM keeps internal heap free.
+// Allocated once; falls back to internal RAM so a PSRAM-less board still boots.
+ModbusDevice*     g_modbusDevices = nullptr;
 uint8_t          g_modbusDeviceCount = 0;
 SemaphoreHandle_t g_modbusMutex       = xSemaphoreCreateMutex();
+static bool       s_modbusDevicesInPsram = false;
+
+bool modbusDevicesInit() {
+    if (g_modbusDevices) return true;
+    g_modbusDevices = (ModbusDevice*)heap_caps_calloc(
+        MODBUS_MAX_DEVICES, sizeof(ModbusDevice), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (g_modbusDevices) {
+        s_modbusDevicesInPsram = true;
+    } else {
+        g_modbusDevices = (ModbusDevice*)calloc(MODBUS_MAX_DEVICES, sizeof(ModbusDevice));
+    }
+    if (!g_modbusDevices) {
+        sendVirtualMessage(F("Modbus: device table allocation failed"), ERROR);
+        return false;
+    }
+    sendVirtualMessage(String(F("Modbus: device table in ")) +
+                       (s_modbusDevicesInPsram ? F("PSRAM") : F("internal RAM")) +
+                       F(" (") + String((unsigned)(MODBUS_MAX_DEVICES * sizeof(ModbusDevice))) + F(" B)"), INFO);
+    return true;
+}
 
 uint8_t modbusLoadDevicesFromConfig() {
+    if (!modbusDevicesInit()) return 0;
     // Hold the mutex for the entire reload so the poll/slave tasks
     // never see a partially-zeroed device table.
     xSemaphoreTake(g_modbusMutex, portMAX_DELAY);
-    memset(g_modbusDevices, 0, sizeof(g_modbusDevices));
+    memset(g_modbusDevices, 0, MODBUS_MAX_DEVICES * sizeof(ModbusDevice));
     g_modbusDeviceCount = 0;
 
     JsonVariant mbSection = configManager.getSection("modbus");

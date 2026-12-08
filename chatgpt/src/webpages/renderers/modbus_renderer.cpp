@@ -5,13 +5,6 @@
 #include "../assets/page_modbus_asset.h"
 #include "page_render_common.h"
 
-// RTU compiled out (TCP-only build): the /modbus-rtu route does not exist, so
-// its nav link, separator and the live page's "Configurar RTU" link must not be
-// shown. CSS hides them by class, so it also covers the link the live page
-// builds in JS on re-render.
-#if ENABLE_MODBUS_RTU==0
-static const char MODBUS_NO_RTU_CSS[] = "<style>.mb-rtu,.mb-rtu-sep{display:none!important}</style>";
-#endif
 
 static const char MODBUS_RTU_TABS_JS[] = R"JSTABS(<style>
 .mb-tab-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0 0 0}

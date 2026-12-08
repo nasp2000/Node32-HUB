@@ -359,6 +359,18 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   renderer injects `.mb-rtu,.mb-rtu-sep{display:none!important}` and both the TCP and Live
   pages mark the RTU nav link, its separator and the live empty-state link with those
   classes, so no dead RTU entry is shown (a TCP-only pack like P4_MODBUS).
+- **Device table in PSRAM** — `g_modbusDevices` is 4 × `sizeof(ModbusDevice)` =
+  **9728 B** with 32 registers/device, and it is plain data (no DMA, no ISR): it is
+  now allocated once with `heap_caps_calloc(..., MALLOC_CAP_SPIRAM)` in
+  `modbusDevicesInit()` (`modbus_runtime.cpp`), with a `calloc` fallback to internal
+  RAM on a board without PSRAM, and it logs which sink it got. Every caller indexes
+  the pointer, so no call site changed; the one `memset` uses
+  `MODBUS_MAX_DEVICES * sizeof(ModbusDevice)`.
+- **Bodies of POST routes** — the routes use the repo's established callback
+  accumulator (`static String body`, clear on `index==0`, handle+send on
+  `index+len==total`). A request-scoped `_tempObject` variant was tried and reverted:
+  on this AsyncWebServer the final handler can run before the last chunk, which
+  truncated large configs.
 - **Big config saves** — the body-accum POST routes relied on `index/total` to know when a body
   was complete, so a split body (any config with more than ~4 registers) could never finish
   (curl timeout) or arrived truncated (`success:true` with `devices:[]` / 6 of 16 regs). All six

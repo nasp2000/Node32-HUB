@@ -13,7 +13,10 @@
 
 // Global device array, sized for MODBUS_MAX_DEVICES slots.
 // Populated by modbusLoadDevicesFromConfig() at boot and after web saves.
-extern ModbusDevice  g_modbusDevices[MODBUS_MAX_DEVICES];
+// Device table lives in PSRAM when available (allocated once by
+// modbusDevicesInit()); falls back to internal RAM on a board without PSRAM.
+extern ModbusDevice* g_modbusDevices;
+bool modbusDevicesInit();
 extern uint8_t       g_modbusDeviceCount;
 
 // Mutex protecting g_modbusDevices and g_modbusDeviceCount.
