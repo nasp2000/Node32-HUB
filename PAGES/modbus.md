@@ -359,6 +359,16 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   renderer injects `.mb-rtu,.mb-rtu-sep{display:none!important}` and both the TCP and Live
   pages mark the RTU nav link, its separator and the live empty-state link with those
   classes, so no dead RTU entry is shown (a TCP-only pack like P4_MODBUS).
+- **Charts get data for every logged register** — `_logToSd` fed the chart with the
+  pretty "[MODBUS] ..." line when `pretty=true` (the handler default), and the chart
+  parser skips lines starting with `[`, so a device with pretty produced **no chart at
+  all**. It now always sends the minimal key line `mb_<id>_<label>, <value>`, truncated
+  to 15 chars because `ChartColumnDef::key` is 16 bytes.
+- **CSV dual sink** — `modbus_csv.cpp` writes the day file to SD **and** mirrors the same
+  relative path to LittleFS (`/data<path>`), instead of only one of them.
+- **Live page poll selector** — the current value is shown next to the label (`mb_poll_cur`)
+  and the `<select>` has fixed width/high-contrast `!important` values so the selected
+  option is readable regardless of `core.css`.
 - **Device table in PSRAM** — `g_modbusDevices` is 4 × `sizeof(ModbusDevice)` =
   **9728 B** with 32 registers/device, and it is plain data (no DMA, no ISR): it is
   now allocated once with `heap_caps_calloc(..., MALLOC_CAP_SPIRAM)` in

@@ -834,7 +834,8 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
     <div style='display:flex;gap:8px;align-items:center'>
      <label style='display:flex;align-items:center;gap:6px;font-size:13px;color:#94a3b8' title='Device poll interval (minimum 1 minute)' data-i18n-title='mbPollMinTip'>
       <span data-i18n='mbPollMin'>Poll</span>
-      <select id='mb_poll_min' onchange='mbSetPoll(this.value)' style='padding:5px 8px;background:#0f172a;color:#e0e7ff;border:1px solid #2563eb;border-radius:4px;font-size:13px'>
+      <span id='mb_poll_cur' style='font-weight:700;color:#e0e7ff;min-width:44px;text-align:right'>1 min</span>
+      <select id='mb_poll_min' onchange='mbSetPoll(this.value)' style='width:96px!important;min-width:96px;flex:0 0 auto;padding:5px 8px!important;background:#0f172a!important;color:#e0e7ff!important;border:1px solid #2563eb!important;border-radius:4px;font-size:13px!important;color-scheme:dark'>
        <option value='1' selected data-i18n='mbT02'>1 min</option>
        <option value='3' data-i18n='mbT06'>3 min</option>
        <option value='5' data-i18n='mbT08'>5 min</option>
@@ -1009,12 +1010,14 @@ function mbWrSubmit(){
  }
 }
 
+function _mbPollCur(m){var e=document.getElementById('mb_poll_cur');if(e)e.textContent=m+' min';}
+
 function mbSetPoll(min){
  var m=parseInt(min)||1;
  fetch('/api/modbus/poll-interval',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({minutes:m})})
   .then(function(r){return r.json();})
   .then(function(d){
-    if(d&&d.success){document.getElementById('mb_live_status').textContent='Poll: '+m+' min';mbPollNow();}
+    if(d&&d.success){_mbPollCur(m);document.getElementById('mb_live_status').textContent='Poll: '+m+' min';mbPollNow();}
     else{document.getElementById('mb_live_status').textContent='Erro a gravar o poll';}
   })
   .catch(function(){document.getElementById('mb_live_status').textContent='Erro a gravar o poll';});
@@ -1025,6 +1028,7 @@ function mbSyncPollSelect(){
   var sel=document.getElementById('mb_poll_min');if(!sel)return;
   var ms=(d&&d.devices&&d.devices.length)?(d.devices[0].pollMs||60000):60000;
   var mins=Math.round(ms/60000)||1;
+  _mbPollCur(mins);
   var found=false;
   for(var i=0;i<sel.options.length;i++){if(parseInt(sel.options[i].value)===mins){sel.selectedIndex=i;found=true;break;}}
   if(!found)sel.value='1';

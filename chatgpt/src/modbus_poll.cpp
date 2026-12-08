@@ -48,17 +48,14 @@ static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
         else if (!(*p >= 'a' && *p <= 'z') && !(*p >= '0' && *p <= '9') && *p != '_') { *p = '_'; }
     }
 
+    // Chart feed only: the parser expects "mb_<id>_<label>, <value>". The old
+    // pretty "[MODBUS] ..." variant was skipped by the parser (it starts with
+    // '['), so a device with pretty=true produced no chart at all.
+    // The chart column id is 16 bytes (chart_history.h ChartColumnDef::key),
+    // so keep the key inside 15 chars or the two sides would disagree.
+    if (strlen(key) > 15) key[15] = '\0';
     char line[192];
-    if (reg.logPretty) {
-        // Human-readable with [MODBUS] prefix for easy SD file filtering:
-        // "[MODBUS] DEV:<name> | FC<fc> | REG:<addr> | <label> | <value> <unit> | OK"
-        snprintf(line, sizeof(line), "[MODBUS] DEV:%s | FC%02X | REG:%04X | %s | %.4g %s | OK",
-                 dev.name, (unsigned)reg.fc, (unsigned)reg.address,
-                 reg.label, reg.lastValue, reg.unit[0] ? reg.unit : "-");
-    } else {
-        // Minimal CSV — compatible with recipient rule engine: "mb_<id>_<label>, <value>"
-        snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
-    }
+    snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
     // Feeds the Modbus chart only: the pipeline routes source "MODBUS" to the
     // chart parser; persistence is the standard day CSV in modbus_csv.cpp.
     _sdWriteFn("MODBUS", line, strlen(line), (unsigned long)millis());

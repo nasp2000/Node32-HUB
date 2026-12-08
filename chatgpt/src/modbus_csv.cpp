@@ -106,9 +106,11 @@ void modbusCsvAppendRows(const String& rows) {
     if (ti.tm_year + 1900 < 2021) return;
 
     const String rel = modbusCsvPathNow();
+    // Dual sink (ARCHITECTURE §6.1): the day file is written to SD when mounted
+    // AND mirrored to LittleFS at the same relative path, so the file survives
+    // a card pull/removal and stays reachable by the LittleFS side (emailday).
     if (sdcardShouldUseSD()) {
         modbusCsvAppendSd(rel, rows);
-        return;
     }
     modbusCsvAppendFlash(rel, rows);
 }
