@@ -318,26 +318,24 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 
 ---
 
-### i18n audit (2026-12-08) — Modbus pages are mostly PT-only
+### i18n audit (2026-12-08) — Modbus pages now translated
 
-Checked every field on `/modbus-rtu`, `/modbus-tcp` and `/modbus-live` against
-`lang_pt_ui.h` / `lang_en_ui.h` (3664 keys each, key sets identical):
+Every field/header/button/option on `/modbus-rtu`, `/modbus-tcp` and `/modbus-live`
+carries a `data-i18n` key (81 new `mbT*` keys) and every JS-rendered label uses the
+page-local `t(key, fallback)` helper (`window._t`), so an EN build shows English:
 
-| Page | `<th>` with i18n | `<label>` with i18n | `<button>` with i18n | `<option>` with i18n |
-|---|---|---|---|---|
-| RTU | 1 / 3 | 7 / 26 | 4 / 9 | 1 / 14 |
-| TCP | 3 / 17 | 1 / 14 | 4 / 9 | 0 / 5 |
-| Live | 0 / 4 | 1 / 4 | 3 / 3 | 0 / 13 |
-
-- All 43 `data-i18n*` keys used by the three pages exist in **both** language
-  files (no missing key, `validate_i18n` OK after regenerating the gzip assets).
-- The remaining fields are hardcoded PT strings, so an EN build still shows
-  "Guardar TCP", "Ativo / Active", "Legenda dos campos", etc. This is the
-  long-standing MODBUS-? finding, not a regression.
-- New controls added for the P4 pack are bilingual: `mbUnitId` (Unit ID / ID
-  Unitário), `mbUnitIdTip`, `mbPollMin` (Poll / Intervalo) and `mbPollMinTip`.
-- Translating the rest is a mechanical pass (~70 strings × 2 files) and would
-  need a fresh `gen_gzip_assets.py` + i18n validation.
+- `lang_en_ui.h` / `lang_pt_ui.h`: **3750 keys each, identical key sets**;
+  `validate_i18n` OK after `gen_gzip_assets.py`.
+- Bilingual controls: `mbUnitId` (Unit ID / ID Unitário), `mbUnitIdTip`,
+  `mbPollMin` (Poll / Intervalo), `mbPollMinTip`, plus dynamic `mbColType`
+  (Type/Tipo), `mbColUnit` (Unit/Unid.), `mbRegLabel` (Register/Registo),
+  `mbActive`/`mbInactive`.
+- `data-i18n` uses `textContent`, so the JSON values are plain unicode (no HTML
+  entities); `&deg;`-style escapes belong to `data-i18n-html`.
+- Still PT by design: alert/toast strings built inside `customAlert()` calls in the
+  page scripts (they are messages, not fields) — a follow-up if wanted.
+- Proof: `validate_pages` OK, `test_modbus_page_contract` 6/6, `test_modbus.js`
+  48/48, `validate_i18n` 3750/3750 synchronized.
 
 ### MODBUS-2 (2026-12-07) — Siemens polling: unit ID, block reads, 32 tags, standard CSV
 
