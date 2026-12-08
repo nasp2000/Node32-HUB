@@ -21,8 +21,8 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 .mb-compact.mb-x { padding: 3px 10px !important; }
 </style>
     <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-    <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none'>&#128200; Live</a> <span style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none'>&#127760; TCP</a></div>
-    <h1>&#9881;&#65039; Modbus RTU</h1>
+    <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='mbT76'>&#128200; Live</a> <span style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none' data-i18n='mbT74'>&#127760; TCP</a></div>
+    <h1 data-i18n='mbT69'>&#9881;&#65039; Modbus RTU</h1>
 
    <!-- Global RTU Settings -->
    <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
@@ -37,7 +37,7 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
    </div>
    <div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-items:end'>
     <label style='display:flex;flex-direction:column;gap:4px;font-size:13px' title='Serial baud rate. Must match the slave device. Common: 9600 or 19200.'>
-     <span>Baud Rate</span>
+     <span data-i18n='mbT17'>Baud Rate</span>
      <span style='font-size:11px;color:#94a3b8' data-i18n='mbBaudLabel'>Serial speed</span>
       <select id='mb_baud' style='padding:6px;border:1px solid #3b82f6;border-radius:4px;background:#0a1929;color:#e0e7ff;height:36px' title='Serial baud rate' data-i18n-title='modbusTipBaud'>
       <option value='1200'>1200</option><option value='2400'>2400</option><option value='4800'>4800</option>
@@ -46,21 +46,21 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
      </select>
     </label>
     <label style='display:flex;flex-direction:column;gap:4px;font-size:13px' title='Parity bit. Must match slave. N=None (most common), E=Even, O=Odd.'>
-     <span>Paridade / Parity</span>
+     <span data-i18n='mbT49'>Paridade / Parity</span>
      <span style='font-size:11px;color:#94a3b8' data-i18n='mbParityHint'>N=None, E=Even, O=Odd</span>
       <select id='mb_parity' style='padding:6px;border:1px solid #3b82f6;border-radius:4px;background:#0a1929;color:#e0e7ff;height:36px' title='Parity checking mode' data-i18n-title='modbusTipParity'>
-      <option value='N'>N — Nenhuma / None</option><option value='E'>E — Par / Even</option><option value='O' data-i18n='mbParityOdd'>O — Odd</option>
+      <option value='N' data-i18n='mbT43'>N — Nenhuma / None</option><option value='E' data-i18n='mbT25'>E — Par / Even</option><option value='O' data-i18n='mbParityOdd'>O — Odd</option>
      </select>
     </label>
     <label style='display:flex;flex-direction:column;gap:4px;font-size:13px' title='Stop bits. Usually 1. Use 2 only if explicitly required by the device.'>
-     <span>Stop Bits</span>
-     <span style='font-size:11px;color:#94a3b8'>Bits de paragem</span>
+     <span data-i18n='mbT57'>Stop Bits</span>
+     <span style='font-size:11px;color:#94a3b8' data-i18n='mbT19'>Bits de paragem</span>
       <select id='mb_stop' style='padding:6px;border:1px solid #3b82f6;border-radius:4px;background:#0a1929;color:#e0e7ff;height:36px' title='Stop bits per frame' data-i18n-title='modbusTipStopBits'>
       <option value='1'>1</option><option value='2'>2</option>
      </select>
     </label>
     <label style='display:flex;flex-direction:column;gap:4px;font-size:13px' title='GPIO pin connected to DE/RE of the RS-485 transceiver for direction control. Use -1 if your module has automatic direction control.'>
-     <span>Pino DE / DE Pin</span>
+     <span data-i18n='mbT50'>Pino DE / DE Pin</span>
      <span style='font-size:11px;color:#94a3b8' data-i18n='mbSlaveAutoHint'>-1 = auto-detect</span>
       <input type='number' id='mb_de' value='-1' min='-1' max='48' style='padding:6px;border:1px solid #3b82f6;border-radius:4px;background:#0a1929;color:#e0e7ff;height:36px;box-sizing:border-box' title='RS-485 DE/RE GPIO pin (-1=auto)' data-i18n-title='modbusTipRegAddr'>
     </label>
@@ -73,7 +73,7 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
     <h2 style='margin:0;color:#60a5fa' data-sec='rtuDevices'>📊 Devices <span id='mb_dev_count' style='font-size:13px;color:#94a3b8'>(0/4)</span></h2>
      <button type='button' id='mb_add_dev' class='mb-compact' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Add new RTU device' data-i18n-title='modbusTipSaveRtu'>➕ Add Device</button>
    </div>
-   <div id='mb_devices'><div style='color:#94a3b8;font-size:13px;padding:10px 0'>Nenhum dispositivo configurado.</div></div>
+   <div id='mb_devices'><div style='color:#94a3b8;font-size:13px;padding:10px 0' data-i18n='mbT44'>'+t('mbT44','Nenhum dispositivo configurado.')+'</div></div>
   </div>
 
   <!-- Buttons -->
@@ -84,28 +84,28 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 
   <!-- Scan RTU Section -->
   <div style='border:2px solid #7c3aed;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
-   <h2 style='margin:0 0 14px 0;color:#a78bfa' data-sec='rtuScan'>🔍 RTU Scan — Detect Slaves</h2>
+   <h2 style='margin:0 0 14px 0;color:#a78bfa' data-sec='rtuScan' data-i18n='mbT81'>🔍 RTU Scan — Detect Slaves</h2>
    <div style='display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'>
     <label style='flex:1;min-width:100px'>
      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbStartIdLabel'>Start ID</span>
       <input type='number' id='scan_start' value='1' min='1' max='247' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Scan start slave ID' data-i18n-title='modbusTipSlaveId'>
     </label>
     <label style='flex:1;min-width:100px'>
-     <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>ID fim</span>
+     <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT33'>ID fim</span>
       <input type='number' id='scan_end' value='32' min='1' max='247' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Scan end slave ID' data-i18n-title='modbusTipSlaveId'>
     </label>
     <label style='flex:1;min-width:100px'>
-     <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Timeout (ms)</span>
+     <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT60'>Timeout (ms)</span>
       <input type='number' id='scan_timeout' value='300' min='50' max='2000' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Scan timeout in ms' data-i18n-title='modbusTipPollMs'>
     </label>
    </div>
    <div style='display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px'>
      <button type='button' id='scan_start_btn' onclick='mbScanStart()' style='padding:10px 22px;background:#7c3aed;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold' title='Scan RTU bus for devices' data-i18n-title='modbusTipScanRtu'>▶ Start Scan</button>
-     <button type='button' id='scan_stop_btn' onclick='mbScanStop()' style='padding:10px 22px;background:#991b1b;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;display:none' title='Stop scanning'>⏹ Stop</button>
+     <button type='button' id='scan_stop_btn' onclick='mbScanStop()' style='padding:10px 22px;background:#991b1b;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;display:none' title='Stop scanning' data-i18n='mbT68'>⏹ Stop</button>
    </div>
    <div id='scan_progress_wrap' style='display:none;margin-bottom:14px'>
     <div style='display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-bottom:4px'>
-     <span>A varrer...</span>
+     <span data-i18n='mbT11'>A varrer...</span>
      <span id='scan_pct'>0%</span>
     </div>
     <div style='background:#1e293b;border-radius:4px;overflow:hidden;height:10px'>
@@ -114,11 +114,11 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
    </div>
    <div id='scan_status_msg' style='font-size:13px;color:#94a3b8;margin-bottom:10px'></div>
    <div id='scan_results' style='display:none'>
-    <h3 style='color:#a78bfa;font-size:15px;margin-bottom:8px'>Resultados</h3>
+    <h3 style='color:#a78bfa;font-size:15px;margin-bottom:8px' data-i18n='mbT54'>Resultados</h3>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:13px' id='scan_table'>
       <thead><tr>
-       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87'>ID Escravo</th>
-       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87'>Reg 0 (FC03)</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87' data-i18n='mbT32'>ID Escravo</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87' data-i18n='mbT52'>Reg 0 (FC03)</th>
        <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #581c87' data-i18n='mbColAction'>Action</th>
       </tr></thead>
       <tbody id='scan_tbody'></tbody>
@@ -129,6 +129,8 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 </main>
 
 <script>
+function t(k,fb){return (window._t?window._t(k,fb):fb);}
+
 var _mbFull = null;
 var _mbCfg = {devices:[]};
 var _fcOpts = [{v:1,l:'01 Read Coils'},{v:2,l:'02 Read Discrete'},{v:3,l:'03 Read Holding'},{v:4,l:'04 Read Input'},{v:5,l:'05 Write Coil'},{v:6,l:'06 Write Reg'}];
@@ -144,13 +146,13 @@ function _renderReg(di,ri,r){
   var bitIn=isBit?('<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Bit<input type="number" id="r_'+di+'_'+ri+'_bit" value="'+(r.bit||0)+'" min="0" max="15" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;width:60px;font-size:12px" title="Bit position (0-15)" data-i18n-title="modbusTipRegAddr"></label>'):'';
   return '<div id="reg_'+di+'_'+ri+'" style="border:1px solid #1e3a8a;border-radius:4px;padding:10px;margin-bottom:8px;background:#0a1929">'
    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
-   +'<strong style="color:#93c5fd;font-size:13px">Registo '+(ri+1)+'</strong>'
+   +'<strong style="color:#93c5fd;font-size:13px">'+t('mbRegLabel','Registo')+' '+(ri+1)+'</strong>'
    +'<button type="button" class="mb-compact mb-x" onclick="mbRemReg('+di+','+ri+')" style="background:#7f1d1d;color:white;border:none;border-radius:3px;padding:2px 8px;cursor:pointer;font-size:12px">✕</button>'
    +'</div>'
    +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">'
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Address<input type="number" id="r_'+di+'_'+ri+'_addr" value="'+(r.addr||0)+'" min="0" max="65535" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Register start address" data-i18n-title="modbusTipRegAddr"></label>'
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Function<select id="r_'+di+'_'+ri+'_fc" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Modbus function code" data-i18n-title="modbusTipWrite">'+_sel(_fcOpts,r.fc||3)+'</select></label>'
-   +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Tipo<select id="r_'+di+'_'+ri+'_type" onchange="mbRefreshReg('+di+','+ri+')" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Register data type" data-i18n-title="modbusTipWrite">'+_sel(_typeOpts,r.type||0)+'</select></label>'
+   +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">'+t('mbColType','Tipo')+'<select id="r_'+di+'_'+ri+'_type" onchange="mbRefreshReg('+di+','+ri+')" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Register data type" data-i18n-title="modbusTipWrite">'+_sel(_typeOpts,r.type||0)+'</select></label>'
    +orderSel+bitIn
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Label<input type="text" id="r_'+di+'_'+ri+'_label" value="'+_esc(r.label||'Reg')+'" maxlength="31" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Register display name" data-i18n-title="modbusTipRegAddr"></label>'
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Unidade<input type="text" id="r_'+di+'_'+ri+'_unit" value="'+_esc(r.unit||'')+'" maxlength="7" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Engineering unit" data-i18n-title="modbusTipRegAddr"></label>'
@@ -202,7 +204,7 @@ function _renderDev(di,d){
 function mbRefreshAll(){
  var c=document.getElementById('mb_devices');
  var devs=_mbCfg.devices||[];
- c.innerHTML=devs.length?devs.map(function(d,i){return _renderDev(i,d);}).join(''):'<div style="color:#94a3b8;font-size:13px;padding:10px 0">Nenhum dispositivo configurado.</div>';
+ c.innerHTML=devs.length?devs.map(function(d,i){return _renderDev(i,d);}).join(''):'<div style="color:#94a3b8;font-size:13px;padding:10px 0">'+t('mbT44','Nenhum dispositivo configurado.')+'</div>';
  document.getElementById('mb_dev_count').textContent='('+devs.length+'/4)';
 }
 
@@ -424,46 +426,46 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 .mb-compact.mb-x { padding: 3px 10px !important; }
 </style>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-   <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none'>&#128200; Live</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a></div>
-   <h1>&#127760; Modbus TCP</h1>
-   <p style='color:#67e8f9;font-size:13px;margin:8px 0 16px 0'>&#128225; Comunica via rede (WiFi ou Ethernet). Independente do barramento RS485.</p>
+   <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='mbT76'>&#128200; Live</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none' data-i18n='mbT70'>&#9881;&#65039; RTU</a></div>
+   <h1 data-i18n='mbT73'>&#127760; Modbus TCP</h1>
+   <p style='color:#67e8f9;font-size:13px;margin:8px 0 16px 0' data-i18n='mbT78'>&#128225; Comunica via rede (WiFi ou Ethernet). Independente do barramento RS485.</p>
    <div id='mb_msg' style='font-size:13px;color:#f87171;margin-bottom:8px'></div>
 
    <!-- Global TCP toggle -->
    <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:16px'>
-    <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpConfig'>&#128187; Global Configuration</h2>
+    <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpConfig' data-i18n='mbT75'>&#128187; Global Configuration</h2>
     <label style='display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px'>
      <input type='checkbox' id='mb_enabled' style='width:16px;height:16px;accent-color:#0891b2' title='Enable Modbus globally' data-i18n-title='modbusTipSlaveId'>
-     <span style='font-size:14px;color:#e2e8f0'>Modbus ativo (global)</span>
+     <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT42'>Modbus ativo (global)</span>
     </label>
     <label style='display:flex;align-items:center;gap:10px;cursor:pointer'>
      <input type='checkbox' id='mb_tcp_en' style='width:16px;height:16px;accent-color:#0891b2' title='Enable Modbus TCP mode' data-i18n-title='modbusTipTcpIp'>
-     <span style='font-size:14px;color:#e2e8f0'>Modbus TCP ativo</span>
+     <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT41'>Modbus TCP ativo</span>
     </label>
    </div>
 
   <!-- Register columns legend -->
   <details style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin-top:20px;padding:0'>
-   <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'>&#9432; Legenda dos campos de registo <span style='font-size:11px;color:#94a3b8;font-weight:normal'>(clique para expandir)</span></summary>
+   <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'>&#9432; Legenda dos campos de registo <span style='font-size:11px;color:#94a3b8;font-weight:normal' data-i18n='mbT01'>(clique para expandir)</span></summary>
    <div style='padding:0 18px 16px 18px'>
-    <p style='font-size:12px;color:#94a3b8;margin:8px 0 12px 0'>Cada registo configura um valor a ler (ou escrever) no dispositivo escravo Modbus.</p>
+    <p style='font-size:12px;color:#94a3b8;margin:8px 0 12px 0' data-i18n='mbT21'>Cada registo configura um valor a ler (ou escrever) no dispositivo escravo Modbus.</p>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:12px'>
       <thead><tr style='background:#0f172a'>
-       <th style='text-align:left;padding:6px 10px;color:#eaf2ff;border-bottom:1px solid #1e3a5f;white-space:nowrap'>Campo</th>
+       <th style='text-align:left;padding:6px 10px;color:#eaf2ff;border-bottom:1px solid #1e3a5f;white-space:nowrap' data-i18n='mbT22'>Campo</th>
        <th style='text-align:left;padding:6px 10px;color:#eaf2ff;border-bottom:1px solid #1e3a5f' data-i18n='mbHelpColDesc'>Description</th>
       </tr></thead>
       <tbody>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Addr</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpAddr'>Register address on the slave device (0–65535), per the equipment manual.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>FC</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpFc'>Modbus function: <b>FC3</b>=Holding Registers (R/W), <b>FC4</b>=Input Registers (read-only), <b>FC1</b>=Coils (R/W bits), <b>FC2</b>=Discrete Inputs (read-only bits).</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Tipo</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b'>Formato do valor: <b>INT16</b>/UINT16=1 registo (16 bits), <b>INT32</b>/UINT32/<b>FLOAT32</b>=2 registos consecutivos (32 bits), <b>BIT</b>=um bit dentro de um registo.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Order</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b'>Ordem dos bytes para tipos 32-bit. <b>ABCD</b>=Big-Endian (mais comum), <b>CDAB</b>=Word-swap, <b>BADC</b>=Byte-swap, <b>DCBA</b>=Little-Endian. Ignorado em tipos 16-bit.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Bit</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpBit'>Only used with Type=BIT. Selects which of the 16 register bits matters (0=least significant bit, 15=most significant).</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Label</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpLabel'>Free name to identify the register on the Live page and in the SD card logs (e.g.: “Temperature”).</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Unit</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbEngUnitHint'>Engineering unit shown in Live next to the value (e.g. &deg;C, %, hPa, V, A). Cosmetic only.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Scale</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpScale'>Multiplier applied to the raw value. E.g.: 0.1 turns 253 → 25.3. Use 1 if the value is already in the right unit.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Offset</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpOffset'>Value added to the result after scaling. Useful for zero corrections. Normally 0.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold'>Log</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpLog'>If enabled, the value is stored in the SD card CSV file on each poll.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;font-weight:bold'>Pretty</td><td style='padding:5px 10px;color:#cbd5e1' data-i18n='mbHelpPretty'>If enabled, the value is shown on Live with decimals (e.g.: 25.3 °C). Disabled shows the raw integer.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT13'>Addr</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpAddr'>Register address on the slave device (0–65535), per the equipment manual.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT26'>FC</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpFc'>Modbus function: <b data-i18n='mbT29'>FC3</b>=Holding Registers (R/W), <b data-i18n='mbT30'>FC4</b>=Input Registers (read-only), <b data-i18n='mbT27'>FC1</b>=Coils (R/W bits), <b data-i18n='mbT28'>FC2</b>=Discrete Inputs (read-only bits).</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT61'>Tipo</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b'>Formato do valor: <b data-i18n='mbT34'>INT16</b>/UINT16=1 registo (16 bits), <b data-i18n='mbT35'>INT32</b>/UINT32/<b data-i18n='mbT31'>FLOAT32</b>=2 registos consecutivos (32 bits), <b data-i18n='mbT16'>BIT</b>=um bit dentro de um registo.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT48'>Order</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b'>Ordem dos bytes para tipos 32-bit. <b data-i18n='mbT12'>ABCD</b>=Big-Endian (mais comum), <b data-i18n='mbT20'>CDAB</b>=Word-swap, <b data-i18n='mbT15'>BADC</b>=Byte-swap, <b data-i18n='mbT23'>DCBA</b>=Little-Endian. Ignorado em tipos 16-bit.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT18'>Bit</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpBit'>Only used with Type=BIT. Selects which of the 16 register bits matters (0=least significant bit, 15=most significant).</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT39'>Label</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpLabel'>Free name to identify the register on the Live page and in the SD card logs (e.g.: “Temperature”).</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT63'>Unit</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbEngUnitHint'>Engineering unit shown in Live next to the value (e.g. &deg;C, %, hPa, V, A). Cosmetic only.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT55'>Scale</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpScale'>Multiplier applied to the raw value. E.g.: 0.1 turns 253 → 25.3. Use 1 if the value is already in the right unit.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT47'>Offset</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpOffset'>Value added to the result after scaling. Useful for zero corrections. Normally 0.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT40'>Log</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpLog'>If enabled, the value is stored in the SD card CSV file on each poll.</td></tr>
+       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;font-weight:bold' data-i18n='mbT51'>Pretty</td><td style='padding:5px 10px;color:#cbd5e1' data-i18n='mbHelpPretty'>If enabled, the value is shown on Live with decimals (e.g.: 25.3 °C). Disabled shows the raw integer.</td></tr>
       </tbody>
      </table></div>
    </div>
@@ -471,7 +473,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 
   <!-- TCP Device List -->
   <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
-   <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpDevices'>&#128225; TCP Devices</h2>
+   <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpDevices' data-i18n='mbT79'>&#128225; TCP Devices</h2>
    <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0' data-i18n='mbMax4Note'>Maximum 4 devices in total (RTU + TCP).</p>
    <div id='mb_devs_wrap'></div>
      <button type='button' id='mb_add_dev' class='mb-compact' style='margin-top:12px;padding:8px 18px;background:#0891b2;color:white;border:none;border-radius:6px;cursor:pointer;font-size:13px' title='Add new TCP device' data-i18n-title='modbusTipSaveTcp'>&#43; Add TCP Device</button>
@@ -479,11 +481,11 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 
   <!-- Scan TCP Section -->
   <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
-   <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpScan'>&#128225; TCP Scan &mdash; Detect Slaves on the Network</h2>
+   <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpScan' data-i18n='mbT80'>&#128225; TCP Scan &mdash; Detect Slaves on the Network</h2>
    <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0' data-i18n='mbScanSubnet'>Tries port 502 on each subnet IP. If open, tries FC43 to get the device name.</p>
    <div style='display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'>
     <label style='flex:2;min-width:120px'>
-     <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Subnet (ex: 192.168.1)</span>
+     <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT58'>Subnet (ex: 192.168.1)</span>
       <input type='text' id='tcp_subnet' value='192.168.1' maxlength='15' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Network subnet prefix' data-i18n-title='modbusTipTcpIp'>
      </label>
      <label style='flex:1;min-width:80px'>
@@ -491,21 +493,21 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
        <input type='number' id='tcp_start' value='1' min='1' max='254' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Scan start IP' data-i18n-title='modbusTipTcpIp'>
      </label>
      <label style='flex:1;min-width:80px'>
-      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>IP fim</span>
+      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT37'>IP fim</span>
        <input type='number' id='tcp_end' value='254' min='1' max='254' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Scan end IP' data-i18n-title='modbusTipTcpIp'>
      </label>
      <label style='flex:1;min-width:100px'>
-      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Timeout (ms)</span>
+      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT60'>Timeout (ms)</span>
        <input type='number' id='tcp_timeout' value='200' min='50' max='5000' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Scan timeout in ms' data-i18n-title='modbusTipPollMs'>
     </label>
    </div>
    <div style='display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px'>
      <button type='button' id='tcp_scan_btn' onclick='mbTcpScanStart()' style='padding:10px 22px;background:#0891b2;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold' title='Scan TCP subnet for devices' data-i18n-title='modbusTipScanTcp'>&#9654; Start TCP Scan</button>
-     <button type='button' id='tcp_stop_btn' onclick='mbScanStop()' style='padding:10px 22px;background:#991b1b;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;display:none' title='Stop scanning'>&#9209; Stop</button>
+     <button type='button' id='tcp_stop_btn' onclick='mbScanStop()' style='padding:10px 22px;background:#991b1b;color:white;border:none;border-radius:6px;cursor:pointer;font-size:14px;display:none' title='Stop scanning' data-i18n='mbT68'>&#9209; Stop</button>
    </div>
    <div id='tcp_progress_wrap' style='display:none;margin-bottom:14px'>
     <div style='display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-bottom:4px'>
-     <span>A varrer...</span><span id='tcp_pct'>0%</span>
+     <span data-i18n='mbT11'>A varrer...</span><span id='tcp_pct'>0%</span>
     </div>
     <div style='background:#1e293b;border-radius:4px;overflow:hidden;height:10px'>
      <div id='tcp_bar' style='height:10px;background:#0891b2;width:0%;transition:width 0.3s'></div>
@@ -513,10 +515,10 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
    </div>
    <div id='tcp_status_msg' style='font-size:13px;color:#94a3b8;margin-bottom:10px'></div>
    <div id='tcp_results' style='display:none'>
-    <h3 style='color:#67e8f9;font-size:15px;margin-bottom:8px'>Resultados</h3>
+    <h3 style='color:#67e8f9;font-size:15px;margin-bottom:8px' data-i18n='mbT54'>Resultados</h3>
      <div class='table-wrapper'><table style='width:100%;border-collapse:collapse;font-size:13px'>
       <thead><tr>
-       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490'>IP</th>
+       <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490' data-i18n='mbT36'>IP</th>
        <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490' data-i18n='mbColIdent'>Identification (FC43)</th>
        <th style='text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #0e7490' data-i18n='mbColAction'>Action</th>
       </tr></thead>
@@ -534,6 +536,8 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 <script src='/auto.js'></script>
 <script src='/config-manager.js'></script>
 <script>
+function t(k,fb){return (window._t?window._t(k,fb):fb);}
+
 var _mbFull=null;
 var _mbCfg={devices:[]};
 var _scanTimer=null;
@@ -624,7 +628,7 @@ function _renderTcpDev(d,di){
   +(regsHtml?'<div class="table-wrapper"><table style="width:100%;border-collapse:collapse;margin-bottom:8px"><thead><tr>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Addr</th>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">FC</th>'
-   +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Tipo</th>'
+   +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">'+t('mbColType','Tipo')+'</th>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Order</th>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Bit</th>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Label</th>'
@@ -821,24 +825,24 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
 <main class='page'>
  <div class='wrap'>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-  <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none'>&#127760; TCP</a></div>
-  <h1>&#128200; Modbus — Dados Live</h1>
+  <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none' data-i18n='mbT70'>&#9881;&#65039; RTU</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none' data-i18n='mbT74'>&#127760; TCP</a></div>
+  <h1 data-i18n='mbT77'>&#128200; Modbus — Dados Live</h1>
 
   <div style='border:2px solid #3b82f6;border-radius:8px;padding:14px;background:#0f172a;margin-top:16px'>
    <div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px'>
-    <span id='mb_live_status' style='color:#94a3b8;font-size:13px'>A carregar...</span>
+    <span id='mb_live_status' style='color:#94a3b8;font-size:13px' data-i18n='mbT10'>A carregar...</span>
     <div style='display:flex;gap:8px;align-items:center'>
      <label style='display:flex;align-items:center;gap:6px;font-size:13px;color:#94a3b8' title='Device poll interval (minimum 1 minute)' data-i18n-title='mbPollMinTip'>
       <span data-i18n='mbPollMin'>Poll</span>
       <select id='mb_poll_min' onchange='mbSetPoll(this.value)' style='padding:5px 8px;background:#0f172a;color:#e0e7ff;border:1px solid #2563eb;border-radius:4px;font-size:13px'>
-       <option value='1' selected>1 min</option>
-       <option value='3'>3 min</option>
-       <option value='5'>5 min</option>
-       <option value='10'>10 min</option>
-       <option value='15'>15 min</option>
-       <option value='30'>30 min</option>
-       <option value='60'>60 min</option>
-       <option value='120'>120 min</option>
+       <option value='1' selected data-i18n='mbT02'>1 min</option>
+       <option value='3' data-i18n='mbT06'>3 min</option>
+       <option value='5' data-i18n='mbT08'>5 min</option>
+       <option value='10' data-i18n='mbT03'>10 min</option>
+       <option value='15' data-i18n='mbT05'>15 min</option>
+       <option value='30' data-i18n='mbT07'>30 min</option>
+       <option value='60' data-i18n='mbT09'>60 min</option>
+       <option value='120' data-i18n='mbT04'>120 min</option>
       </select>
      </label>
      <button type='button' onclick='mbPollNow()' style='padding:6px 14px;background:#1d4ed8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Force immediate poll' data-i18n-title='modbusTipPollNow'>🔄 Poll Agora</button>
@@ -851,23 +855,23 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
 
   <!-- Manual Write Section -->
   <div style='border:2px solid #d97706;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
-   <h2 style='margin:0 0 4px 0;color:#fbbf24'>✏️ Manual Write</h2>
-   <p style='font-size:12px;color:#f59e0b;margin:0 0 14px 0'>⚠️ Escreve diretamente no dispositivo. Confirme antes de actuar.</p>
+   <h2 style='margin:0 0 4px 0;color:#fbbf24' data-i18n='mbT72'>✏️ Manual Write</h2>
+   <p style='font-size:12px;color:#f59e0b;margin:0 0 14px 0' data-i18n='mbT71'>⚠️ Escreve diretamente no dispositivo. Confirme antes de actuar.</p>
    <div style='display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'>
      <label style='flex:2;min-width:140px'>
-      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Device</span>
+      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT24'>Device</span>
       <select id='wr_device' onchange='mbWrDevChanged()' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Select target device' data-i18n-title='modbusTipWrite'>
-       <option value=''>– selecionar –</option>
+       <option value='' data-i18n='mbT65'>– selecionar –</option>
       </select>
      </label>
      <label style='flex:2;min-width:140px'>
-      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Registo</span>
+      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT53'>Registo</span>
       <select id='wr_reg' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Select target register' data-i18n-title='modbusTipWrite'>
-       <option value=''>– selecionar –</option>
+       <option value='' data-i18n='mbT65'>– selecionar –</option>
       </select>
      </label>
      <label style='flex:1;min-width:100px'>
-      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px'>Valor</span>
+      <span style='font-size:13px;color:#94a3b8;display:block;margin-bottom:4px' data-i18n='mbT64'>Valor</span>
       <input type='number' id='wr_value' step='any' value='0' style='width:100%;padding:8px;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:4px;font-size:14px' title='Write value to register' data-i18n-title='modbusTipWrite'>
      </label>
    </div>
@@ -880,11 +884,13 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
 </main>
 
 <script>
+function t(k,fb){return (window._t?window._t(k,fb):fb);}
+
 var _mbAutoRefresh=true,_mbTimer=null;
 
 function mbRenderLive(devs){
  if(!devs||!devs.length){
-  return '<div style="color:#94a3b8;text-align:center;padding:20px">Nenhum dispositivo configurado.<br><a class="mb-rtu" href="/modbus-rtu" style="color:#60a5fa">→ Configurar RTU</a> &nbsp; <a href="/modbus-tcp" style="color:#67e8f9">→ Configurar TCP</a></div>';
+  return '<div style="color:#94a3b8;text-align:center;padding:20px">'+t('mbT44','Nenhum dispositivo configurado.')+'<br><a class="mb-rtu" href="/modbus-rtu" style="color:#60a5fa">'+t('mbT66','→ Configurar RTU')+'</a> &nbsp; <a href="/modbus-tcp" style="color:#67e8f9">'+t('mbT67','→ Configurar TCP')+'</a></div>';
  }
  return devs.map(function(d){
   var stColor=d.enabled?(d.pollCount>0?'#34d399':'#fbbf24'):'#94a3b8';
@@ -902,13 +908,13 @@ function mbRenderLive(devs){
     +'<thead><tr>'
     +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">Label</th>'
     +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">Valor</th>'
-    +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">Unid.</th>'
+    +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">'+t('mbColUnit','Unid.')+'</th>'
     +'<th style="text-align:left;padding:7px 10px;color:#eaf2ff;border-bottom:2px solid #1e40af">OK</th>'
     +'</tr></thead><tbody>'+rows+'</tbody></table></div>')
-   :'<div style="color:#94a3b8;font-size:13px">Sem registos configurados.</div>';
+   :'<div style="color:#94a3b8;font-size:13px">'+t('mbT56','Sem registos configurados.')+'</div>';
   return '<div style="border:2px solid #2563eb;border-radius:8px;padding:14px;background:#0f172a;margin-bottom:14px">'
    +'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">'
-   +'<h2 style="margin:0;color:#60a5fa;font-size:16px">'+d.name+' <span style="font-size:12px;color:'+stColor+'">('+(d.enabled?'activo':'inactivo')+')</span></h2>'
+   +'<h2 style="margin:0;color:#60a5fa;font-size:16px">'+d.name+' <span style="font-size:12px;color:'+stColor+'">('+(d.enabled?t('mbActive','activo'):t('mbInactive','inactivo'))+')</span></h2>'
    +'<div style="font-size:12px;color:#94a3b8">✅ '+d.pollCount+' leituras &nbsp;❌ '+d.errorCount+' erros</div>'
    +'</div>'+tbl+'</div>';
  }).join('');
