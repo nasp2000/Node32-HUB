@@ -926,31 +926,32 @@ static String ftpLoadSentList() {
     if (!littlefsBegin()) return s;
     File f = LittleFS.open("/config/ftp_sent.log", "r");
     if (!f) return s;
-    // Read the NEWEST 8 KB (tail), line-aligned: the trim keeps the tail, so
-    // reading the head would silently forget recent entries and re-upload
-    // them every cycle once the journal passes 8 KB.
+    // Read the NEWEST 48 KB (tail), line-aligned. Must match ftpTrimSentLog's
+    // keep window: a smaller read would "forget" old entries the trim kept and
+    // re-upload unchanged old files (owner 2026-12-08, Equip15 symptom).
     size_t seek = 0, len = 0;
-    ftpSentTailWindow((size_t)f.size(), 8192, 512, &seek, &len);
+    ftpSentTailWindow((size_t)f.size(), 49152, 512, &seek, &len);
     if (len == 0) { f.close(); return s; }
     if (seek > 0 && !f.seek(seek)) { f.close(); return s; }
     s.reserve(len + 1);
     while (f.available() && s.length() < len) s += (char)f.read();
     f.close();
-    size_t off = ftpSentKeepOffset(s.c_str(), s.length(), 8192);
+    size_t off = ftpSentKeepOffset(s.c_str(), s.length(), 49152);
     if (off > 0) s = s.substring(off);
     return s;
 }
 
 static void ftpTrimSentLog() {
-    // Cap the only-new journal: past ~16 KB the 8 KB read window silently
-    // forgets old entries and they re-upload every cycle. Keep the newest
-    // ~8 KB from a line start (atomic .tmp rewrite). Rare path (once per ~100
-    // files); a power cut mid-rewrite loses at most the journal (re-uploads).
+    // Cap the only-new journal. A too-small window forgets old entries and
+    // re-uploads unchanged old files (owner 2026-12-08). Keep 48 KB (≈1200
+    // "name:size" lines) so the journal covers the real SD set; trim only past
+    // 64 KB. Atomic .tmp rewrite; a power cut mid-rewrite loses at most the
+    // journal (one cycle may re-send, then settles).
     if (!littlefsBegin()) return;
     File f = LittleFS.open("/config/ftp_sent.log", "r");
     if (!f) return;
     size_t sz = (size_t)f.size();
-    const size_t cap = 16384, keep = 8192;
+    const size_t cap = 65536, keep = 49152;
     if (sz <= cap) { f.close(); return; }
     size_t tail = (sz > keep + 512) ? keep + 512 : sz;
     if (!f.seek(sz - tail)) { f.close(); return; }

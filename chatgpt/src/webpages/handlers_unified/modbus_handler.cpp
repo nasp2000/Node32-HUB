@@ -306,7 +306,8 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
             nd["isTcp"]     = d["isTcp"]      | false;
             nd["tcpHost"]   = String(d["tcpHost"] | "");
             nd["tcpPort"]   = d["tcpPort"]    | (uint16_t)502;
-            nd["pollMs"]    = d["pollMs"]     | (uint32_t)5000;
+            uint32_t pollMs = d["pollMs"] | MODBUS_POLL_MIN_MS;
+            nd["pollMs"]    = modbusClampPollMs(pollMs);
             nd["retries"]   = d["retries"]    | (uint8_t)3;
             nd["timeoutMs"] = d["timeoutMs"]  | (uint16_t)500;
             if (d.containsKey("regs") && d["regs"].is<JsonArray>()) {
@@ -355,6 +356,35 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     }
     sendVirtualMessage(F("Modbus config saved via web"), INFO);
     res.send(200, "application/json", "{\"success\":true}");
+}
+
+void handleModbusPollIntervalPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(512);
+    if (deserializeJson(doc, req.body) != DeserializationError::Ok) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"JSON parse error\"}");
+        return;
+    }
+    const uint32_t minutes = doc["minutes"] | (uint32_t)0;
+    if (minutes == 0) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"minutes required\"}");
+        return;
+    }
+    const uint32_t ms = modbusClampPollMs(minutes * 60000UL);
+    if (!configManager.getSection("modbus").is<JsonObject>()) {
+        configManager.getSection("modbus").to<JsonObject>();
+    }
+    JsonObject mbCfg = configManager.getSection("modbus").as<JsonObject>();
+    for (JsonObject dev : mbCfg["devices"].as<JsonArray>()) {
+        dev["pollMs"] = ms;
+    }
+    if (!configManager.saveSection("modbus")) {
+        res.send(500, "application/json", "{\"success\":false,\"message\":\"" + L(activeLang->apiErrSaveModbus) + "\"}");
+        return;
+    }
+    // The poll task re-reads pollIntervalMs every loop; no restart needed.
+    modbusLoadDevicesFromConfig();
+    sendVirtualMessage(String(F("Modbus poll interval set to ")) + String(ms / 1000UL) + F(" s"), INFO);
+    res.send(200, "application/json", "{\"success\":true,\"pollMs\":" + String(ms) + "}");
 }
 
 void handleModbusLiveGet(HttpRequest& req, HttpResponse& res) {

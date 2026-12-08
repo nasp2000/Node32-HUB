@@ -2879,8 +2879,10 @@ String proximityBuildShiftEmailBody(const String& csvPath, int startHour, int du
     body += F("\n\n");
     if (pieces > 0 || oee > 0.0f) {
         if (oee > 0.0f) {
-            body += String(F("OEE ")) + String((int)(oee + 0.5f)) + F("%  A=") + String((int)(avail + 0.5f))
-                  + F("%  P=") + String((int)(perf + 0.5f)) + F("%  Q=") + String((int)(qual + 0.5f)) + F("%\n\n");
+            // 1 decimal for all indicators (owner 2026-12-08): integer rounding hid
+            // real scrap (e.g. Q 99.9% showed as 100%). Keep consistent with prox_oee.
+            body += String(F("OEE ")) + String(oee, 1) + F("%  A=") + String(avail, 1)
+                  + F("%  P=") + String(perf, 1) + F("%  Q=") + String(qual, 1) + F("%\n\n");
         } else {
             body += L(activeLang->emailShiftNoTarget) + String(F("\n\n"));
         }

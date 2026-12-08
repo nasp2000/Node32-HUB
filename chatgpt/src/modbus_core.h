@@ -76,6 +76,15 @@ struct ModbusRegister {
 #define MODBUS_MAX_REGISTERS 32 // Max registers per device (block-read cap)
 #define MODBUS_MAX_DEVICES    4 // Max devices polled simultaneously
 
+// Poll cadence: one minute floor (the live page offers 1,3,5,10,15,30,60,120 min)
+#define MODBUS_POLL_MIN_MS    60000UL
+#define MODBUS_POLL_MAX_MS    (120UL * 60000UL)
+static inline uint32_t modbusClampPollMs(uint32_t ms) {
+    if (ms < MODBUS_POLL_MIN_MS) return MODBUS_POLL_MIN_MS;
+    if (ms > MODBUS_POLL_MAX_MS) return MODBUS_POLL_MAX_MS;
+    return ms;
+}
+
 // One Modbus device (slave) to poll
 struct ModbusDevice {
     uint8_t  slaveId;                             // Modbus slave ID 1-247

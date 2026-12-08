@@ -29,11 +29,20 @@ TEST_CASE("every value the page offered before is still offered") {
     CHECK(alertsMaxPerDayIsOffered(100));
 }
 
+TEST_CASE("1 and 2 alerts/day are offered (owner 2026-12-08)") {
+    CHECK(alertsMaxPerDayIsOffered(1));
+    CHECK(alertsMaxPerDayIsOffered(2));
+    // still no duplicate / no junk
+    CHECK_FALSE(alertsMaxPerDayIsOffered(0));
+    CHECK_FALSE(alertsMaxPerDayIsOffered(4));
+}
+
 TEST_CASE("a stored value outside the list still gets an option") {
     // The defect: API-set 80 had no option, so the UI showed 60 and saving
     // overwrote the value. The renderer now appends it.
     CHECK(alertsMaxPerDayExtraOption(80) == 80);
-    CHECK(alertsMaxPerDayExtraOption(1) == 1);
+    CHECK(alertsMaxPerDayExtraOption(1) == 0);   // 1 is now in the list (owner 2026-12-08)
+    CHECK(alertsMaxPerDayExtraOption(2) == 0);   // 2 is now in the list
     CHECK(alertsMaxPerDayExtraOption(99) == 99);
     // Values already in the list are not duplicated.
     CHECK(alertsMaxPerDayExtraOption(60) == 0);

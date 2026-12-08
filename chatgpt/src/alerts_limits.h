@@ -12,7 +12,7 @@
 #include <stddef.h>
 
 // Values offered in the select, ascending. It must end at the documented limit.
-static const int ALERTS_MAX_PER_DAY_VALUES[] = {3, 6, 9, 12, 15, 20, 25, 30, 45, 60, 75, 90, 100};
+static const int ALERTS_MAX_PER_DAY_VALUES[] = {1, 2, 3, 6, 9, 12, 15, 20, 25, 30, 45, 60, 75, 90, 100};
 static const int ALERTS_MAX_PER_DAY_LIMIT = 100;   // same bound as the config handlers
 static const int ALERTS_MAX_PER_DAY_MIN = 1;
 

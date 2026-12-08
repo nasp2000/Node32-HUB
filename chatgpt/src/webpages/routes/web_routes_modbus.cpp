@@ -56,6 +56,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
     registerApiRoute("GET",  "/api/modbus/live",        handleModbusLiveGet);
     registerApiRoute("GET",  "/api/modbus/scan-status", handleModbusScanStatusGet);
     registerApiRoute("POST", "/api/modbus/scan-stop",   handleModbusScanStopPost);
+    registerApiRoute("POST", "/api/modbus/poll-interval", handleModbusPollIntervalPost);
     registerApiRoute("GET",  "/api/modbus/stats",       handleModbusStatsGet);
     registerApiRoute("POST", "/api/modbus/reset-stats", handleModbusResetStatsPost);
 

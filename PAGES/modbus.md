@@ -104,7 +104,7 @@ renders per-device cards with last value, timestamp, error state; auto-refresh t
 |---|---|---|
 | Enable RTU | `mb_enabled` | checkbox |
 | Slave ID | `mb_slave_id` | 1–247 |
-| Poll interval | `mb_poll_ms` | default 1000 |
+| Poll interval | `mb_poll_ms` / per-device `pollMs` | **1 min floor** (`modbusClampPollMs`, 60 s–120 min), default 60000 ms; the Live page select sets it for all devices |
 | Timeout | `mb_timeout_ms` | default 1000 |
 | Retries | `mb_retries` | default 2 |
 | Device rows | dynamic | function code, start address, quantity/type, label |
@@ -126,6 +126,8 @@ register `order` (**strings**) — see HIGH finding in §11.
 | *(row)* Add from scan | per result | creates device named `Escravo N` from detected slave |
 | Tab buttons | injected | labels hardcoded PT (see findings) |
 | Auto-refresh | live page | toggles polling of `/api/modbus/live` |
+| 🔄 Poll Agora | `mbPollNow()` | `POST /api/modbus/poll-now` — immediate read of every device |
+| Poll *(live page select)* | `mbSetPoll(minutes)` | `POST /api/modbus/poll-interval` — sets `pollMs` on **all** devices; options 1, 3, 5, 10, 15, 30, 60, 120 min, default **1 min**, floor/clamp server-side (`modbusClampPollMs`, 60 s–120 min) |
 
 ---
 
@@ -151,6 +153,7 @@ register `order` (**strings**) — see HIGH finding in §11.
 | `/api/modbus/scan-rtu` | POST | wrapper `web_routes_modbus.cpp:14-91` | starts background scan task (core 0, stack 4096/6144) |
 | `/api/modbus/scan-status` | GET | registry | `{running,progress,found:[{slave,count,best_fn,…}]}` capped `MB_SCAN_MAX_FOUND=32` |
 | `/api/modbus/scan-stop` | POST | registry | aborts scan task |
+| `/api/modbus/poll-interval` | POST | registry (`handleModbusPollIntervalPost`) | `{minutes:N}` → `pollMs=modbusClampPollMs(N*60000)` on every device, saves the section, reloads the runtime; returns `{success,pollMs}` |
 | `/api/modbus/live` | GET | registry | snapshot of last polled values per device/register |
 | `/api/modbus/stats` | GET · `/reset-stats` POST | registry | poll counters/errors |
 

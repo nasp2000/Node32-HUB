@@ -7,6 +7,7 @@ void handleModbusConfigGet(HttpRequest& req, HttpResponse& res);
 void handleModbusConfigPost(HttpRequest& req, HttpResponse& res);
 void handleModbusLiveGet(HttpRequest& req, HttpResponse& res);
 void handleModbusPollNowPost(HttpRequest& req, HttpResponse& res);
+void handleModbusPollIntervalPost(HttpRequest& req, HttpResponse& res);
 void handleModbusRtuWritePost(HttpRequest& req, HttpResponse& res);
 void handleModbusScanRtuPost(HttpRequest& req, HttpResponse& res);
 void handleModbusScanStatusGet(HttpRequest& req, HttpResponse& res);

@@ -38,7 +38,7 @@ uint8_t modbusLoadDevicesFromConfig() {
         d.isTcp          = dev["isTcp"]     | false;
         strlcpy(d.tcpHost, dev["tcpHost"]   | "", sizeof(d.tcpHost));
         d.tcpPort        = dev["tcpPort"]   | (uint16_t)502;
-        d.pollIntervalMs = dev["pollMs"]    | (uint32_t)5000;
+        d.pollIntervalMs = modbusClampPollMs(dev["pollMs"] | MODBUS_POLL_MIN_MS);
         d.retries        = dev["retries"]   | (uint8_t)3;
         d.timeoutMs      = dev["timeoutMs"] | (uint16_t)500;
         d.registerCount  = 0;

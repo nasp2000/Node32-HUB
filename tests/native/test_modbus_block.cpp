@@ -123,6 +123,15 @@ TEST_CASE("different function codes never share a request") {
     CHECK(blocks[1].count == 1);
 }
 
+TEST_CASE("poll interval is clamped to the one-minute floor and 120-minute ceiling") {
+    CHECK(modbusClampPollMs(0) == MODBUS_POLL_MIN_MS);
+    CHECK(modbusClampPollMs(5000) == MODBUS_POLL_MIN_MS);
+    CHECK(modbusClampPollMs(MODBUS_POLL_MIN_MS) == MODBUS_POLL_MIN_MS);
+    CHECK(modbusClampPollMs(5 * 60000UL) == 5 * 60000UL);
+    CHECK(modbusClampPollMs(120UL * 60000UL) == MODBUS_POLL_MAX_MS);
+    CHECK(modbusClampPollMs(24UL * 3600UL * 1000UL) == MODBUS_POLL_MAX_MS);
+}
+
 TEST_CASE("a block never exceeds the request cap and covers every tag") {
     // 32 tags, each 2 addresses apart: the gaps force one block per tag.
     ModbusRegister regs[MODBUS_MAX_REGISTERS];

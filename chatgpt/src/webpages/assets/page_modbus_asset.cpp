@@ -183,7 +183,7 @@ function _renderDev(di,d){
    +'</label>'
    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:12px" title="Poll interval in ms" data-i18n-title="modbusTipPollMs">'
    +'<span style="color:#94a3b8">Intervalo / Poll (ms)</span>'
-   +'<input type="number" id="d_'+di+'_poll" value="'+(d.pollMs||5000)+'" min="500" style="width:90px;padding:5px;border:1px solid #2563eb;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:13px">'
+   +'<input type="number" id="d_'+di+'_poll" value="'+(d.pollMs||60000)+'" min="60000" style="width:90px;padding:5px;border:1px solid #2563eb;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:13px">'
    +'</label>'
    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:12px" title="Response timeout in ms" data-i18n-title="modbusTipPollMs">'
    +'<span style="color:#94a3b8">Timeout (ms)</span>'
@@ -233,7 +233,7 @@ function mbAddDev(){
  if(!_mbCfg.devices)_mbCfg.devices=[];
  var tcpCount=_mbFull?(_mbFull.devices||[]).filter(function(d){return !!d.isTcp;}).length:0;
  if(_mbCfg.devices.length+tcpCount>=4){customAlert('Max 4 devices in total (RTU + TCP)');return;}
- _mbCfg.devices.push({slaveId:1,name:'RTU '+(_mbCfg.devices.length+1),enabled:true,isTcp:false,tcpHost:'',tcpPort:502,pollMs:5000,retries:3,timeoutMs:500,regs:[]});
+ _mbCfg.devices.push({slaveId:1,name:'RTU '+(_mbCfg.devices.length+1),enabled:true,isTcp:false,tcpHost:'',tcpPort:502,pollMs:60000,retries:3,timeoutMs:500,regs:[]});
  mbRefreshAll();
 }
 function mbRemDev(di){
@@ -264,7 +264,7 @@ function mbCollectForm(){
    slaveId:parseInt(_gv('d_'+di+'_sid'))||1,
    name:_gv('d_'+di+'_name')||'Dev',
    enabled:_gc('d_'+di+'_en'),isTcp:false,tcpHost:'',tcpPort:502,
-   pollMs:parseInt(_gv('d_'+di+'_poll'))||5000,
+   pollMs:parseInt(_gv('d_'+di+'_poll'))||60000,
    retries:parseInt(_gv('d_'+di+'_ret'))||3,
    timeoutMs:parseInt(_gv('d_'+di+'_tout'))||500,
    regs:[]
@@ -383,7 +383,7 @@ function mbScanStatus(){
 function mbAddDevFromScan(slaveId){
  var tcpCount=_mbFull?(_mbFull.devices||[]).filter(function(d){return !!d.isTcp;}).length:0;
  if((_mbCfg.devices||[]).length+tcpCount>=4){customAlert('Max 4 devices');return;}
- _mbCfg.devices.push({slaveId:slaveId,name:'Escravo '+slaveId,enabled:true,isTcp:false,tcpHost:'',tcpPort:502,pollMs:5000,retries:3,timeoutMs:500,regs:[]});
+ _mbCfg.devices.push({slaveId:slaveId,name:'Escravo '+slaveId,enabled:true,isTcp:false,tcpHost:'',tcpPort:502,pollMs:60000,retries:3,timeoutMs:500,regs:[]});
  mbRefreshAll();
 }
 
@@ -608,7 +608,7 @@ function _renderTcpDev(d,di){
     +'</label>'
     +'<label style="display:flex;flex-direction:column;gap:3px">'
     +'<span style="font-size:11px;color:#94a3b8" title="Poll interval in ms" data-i18n-title="modbusTipPollMs">Intervalo / Poll (ms)</span>'
-    +'<input type="number" id="d_'+di+'_poll" value="'+(d.pollMs||5000)+'" min="500" max="60000" style="width:90px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
+    +'<input type="number" id="d_'+di+'_poll" value="'+(d.pollMs||60000)+'" min="60000" max="60000" style="width:90px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
     +'</label>'
     +'<label style="display:flex;flex-direction:column;gap:3px">'
     +'<span style="font-size:11px;color:#94a3b8" title="Retry attempts on failure" data-i18n-title="modbusTipPollNow">Tentativas / Retries</span>'
@@ -672,7 +672,7 @@ function mbAddDev(){
  if(!_mbCfg.devices)_mbCfg.devices=[];
  var rtuCount=_mbFull?(_mbFull.devices||[]).filter(function(d){return !d.isTcp;}).length:0;
  if(_mbCfg.devices.length+rtuCount>=4){customAlert('M\u00e1ximo 4 dispositivos no total (RTU + TCP)');return;}
- _mbCfg.devices.push({slaveId:1,name:'TCP'+(_mbCfg.devices.length+1),enabled:true,isTcp:true,tcpHost:'',tcpPort:502,pollMs:5000,retries:3,timeoutMs:500,regs:[]});
+ _mbCfg.devices.push({slaveId:1,name:'TCP'+(_mbCfg.devices.length+1),enabled:true,isTcp:true,tcpHost:'',tcpPort:502,pollMs:60000,retries:3,timeoutMs:500,regs:[]});
  mbRefreshAll();
 }
 
@@ -693,7 +693,7 @@ function mbCollectForm(){
    slaveId:parseInt(_gv('d_'+di+'_sid'))||1, name:_gv('d_'+di+'_name')||'TCP',
    enabled:_gc('d_'+di+'_en'), isTcp:true,
    tcpHost:_gv('d_'+di+'_host'), tcpPort:parseInt(_gv('d_'+di+'_port'))||502,
-   pollMs:parseInt(_gv('d_'+di+'_poll'))||5000,
+   pollMs:parseInt(_gv('d_'+di+'_poll'))||60000,
    retries:parseInt(_gv('d_'+di+'_ret'))||3,
    timeoutMs:parseInt(_gv('d_'+di+'_tout'))||500,
    regs:[]
@@ -800,7 +800,7 @@ function mbTcpScanStatus(){
 function mbAddTcpDev(ip,name){
  var rtuCount=_mbFull?(_mbFull.devices||[]).filter(function(d){return !d.isTcp;}).length:0;
  if((_mbCfg.devices||[]).length+rtuCount>=4){customAlert('M\u00e1ximo 4 dispositivos');return;}
- _mbCfg.devices.push({slaveId:1,name:name||('TCP '+ip),enabled:true,isTcp:true,tcpHost:ip,tcpPort:502,pollMs:5000,retries:3,timeoutMs:500,regs:[]});
+ _mbCfg.devices.push({slaveId:1,name:name||('TCP '+ip),enabled:true,isTcp:true,tcpHost:ip,tcpPort:502,pollMs:60000,retries:3,timeoutMs:500,regs:[]});
  mbRefreshAll();
 }
 
@@ -827,7 +827,20 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
   <div style='border:2px solid #3b82f6;border-radius:8px;padding:14px;background:#0f172a;margin-top:16px'>
    <div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px'>
     <span id='mb_live_status' style='color:#94a3b8;font-size:13px'>A carregar...</span>
-    <div style='display:flex;gap:8px'>
+    <div style='display:flex;gap:8px;align-items:center'>
+     <label style='display:flex;align-items:center;gap:6px;font-size:13px;color:#94a3b8' title='Intervalo de poll no dispositivo (minimo 1 minuto)'>
+      Poll
+      <select id='mb_poll_min' onchange='mbSetPoll(this.value)' style='padding:5px 8px;background:#0f172a;color:#e0e7ff;border:1px solid #2563eb;border-radius:4px;font-size:13px'>
+       <option value='1' selected>1 min</option>
+       <option value='3'>3 min</option>
+       <option value='5'>5 min</option>
+       <option value='10'>10 min</option>
+       <option value='15'>15 min</option>
+       <option value='30'>30 min</option>
+       <option value='60'>60 min</option>
+       <option value='120'>120 min</option>
+      </select>
+     </label>
      <button type='button' onclick='mbPollNow()' style='padding:6px 14px;background:#1d4ed8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Force immediate poll' data-i18n-title='modbusTipPollNow'>🔄 Poll Agora</button>
      <button type='button' id='mb_auto_btn' onclick='mbToggleAuto()' style='padding:6px 14px;background:#065f46;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Toggle auto-refresh' data-i18n-title='modbusTipPollNow'>⏸ Stop Auto</button>
     </div>
@@ -990,6 +1003,28 @@ function mbWrSubmit(){
  }
 }
 
-function initModbusLivePage(){mbFetchLive();}
+function mbSetPoll(min){
+ var m=parseInt(min)||1;
+ fetch('/api/modbus/poll-interval',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({minutes:m})})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if(d&&d.success){document.getElementById('mb_live_status').textContent='Poll: '+m+' min';mbPollNow();}
+    else{document.getElementById('mb_live_status').textContent='Erro a gravar o poll';}
+  })
+  .catch(function(){document.getElementById('mb_live_status').textContent='Erro a gravar o poll';});
+}
+
+function mbSyncPollSelect(){
+ fetch('/api/modbus/config',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+  var sel=document.getElementById('mb_poll_min');if(!sel)return;
+  var ms=(d&&d.devices&&d.devices.length)?(d.devices[0].pollMs||60000):60000;
+  var mins=Math.round(ms/60000)||1;
+  var found=false;
+  for(var i=0;i<sel.options.length;i++){if(parseInt(sel.options[i].value)===mins){sel.selectedIndex=i;found=true;break;}}
+  if(!found)sel.value='1';
+ }).catch(function(){});
+}
+
+function initModbusLivePage(){mbSyncPollSelect();mbFetchLive();}
 </script>
 )HTML";
