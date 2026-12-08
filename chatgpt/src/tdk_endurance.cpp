@@ -102,6 +102,7 @@ static void _endDayLine(void* p, const char* line, size_t len) {
 // 0 = day CSV absent/unavailable, 1 = aggregated, 2 = present but no samples.
 // Uses the shared block-buffered reader (a day CSV can be several MB).
 static int _readDay(const char* dateSuf, time_t from, time_t to) {
+    (void)tdkLambdaCsvFlushNow();   // the averages read the file, not the 30-min buffer
     tdkWeekReset(&s_agg);
     EndFilter f = {from, to};
     if (!weeklyRollupReadDay("TDK", dateSuf, _endDayLine, &f)) return 0;

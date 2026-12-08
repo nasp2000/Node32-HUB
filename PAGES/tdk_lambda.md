@@ -470,7 +470,8 @@ Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é f
   LittleFS). Só médias diárias, uma linha por dia:
   `date,hours,samples,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh,cv_pct,cc_pct,off_pct,out_pct`.
   `hours` é o tempo de ensaio dentro desse dia (arranque/Stop a meio contam só a parte do dia); as
-  médias são ponderadas pelas `samples` de cada janela do CSV diário TDK. Grava no fecho do dia
+  médias são ponderadas pelas `samples` de cada janela do CSV diário TDK; antes de ler, o
+  escritor do TDK faz **flush** do buffer (o CSV diário só é escrito no intervalo de 30 min), Grava no fecho do dia
   (a mesma janela calma do rollup semanal) e uma linha parcial no Stop/alvo atingido — **1 a 2
   escritas por dia**, sem heap (acumulador fixo em BSS; lê o CSV diário linha a linha). Idempotente
   por data (catch-up de 7 dias); no alvo o ensaio fecha sozinho e o ficheiro fica guardado. O
