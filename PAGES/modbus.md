@@ -364,8 +364,8 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   parser skips lines starting with `[`, so a device with pretty produced **no chart at
   all**. It now always sends the minimal key line `mb_<id>_<label>, <value>`, truncated
   to 15 chars because `ChartColumnDef::key` is 16 bytes.
-- **CSV dual sink** — `modbus_csv.cpp` writes the day file to SD **and** mirrors the same
-  relative path to LittleFS (`/data<path>`), instead of only one of them.
+- **CSV sink** — one at a time, same rule as TDK/IPG/proximity: SD while
+  `sdcardShouldUseSD()`, otherwise the LittleFS mirror (`/data<path>`). Never both.
 - **Live page poll selector** — the current value is shown next to the label (`mb_poll_cur`)
   and the `<select>` has fixed width/high-contrast `!important` values so the selected
   option is readable regardless of `core.css`.
