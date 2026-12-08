@@ -201,7 +201,7 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
     }
     const bool isNew = useSd ? !_sdExists(weekRel.c_str())
                              : !LittleFS.exists(path.c_str());
-    File f = useSd ? _sdOpen(path.c_str(), FILE_APPEND)
+    File f = useSd ? _sdOpen(path.c_str(), isNew ? FILE_WRITE : FILE_APPEND)
                    : LittleFS.open(path.c_str(), FILE_APPEND);
     if (!f) {
         if (useSd) _sdUnlock(); else lfsMutexUnlock();

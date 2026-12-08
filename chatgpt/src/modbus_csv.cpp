@@ -43,7 +43,9 @@ String modbusCsvPathNow() {
 bool modbusCsvAppendSd(const String& rel, const String& rows) {
 #if ENABLE_SDCARD==1
     if (!sdMutexLock(pdMS_TO_TICKS(1500))) return false;
-    File f = SD_MMC.open(rel.c_str(), FILE_APPEND);
+    // FILE_APPEND on a missing file fails on SD_MMC: create it first.
+    const bool isNew = !SD_MMC.exists(rel.c_str());
+    File f = SD_MMC.open(rel.c_str(), isNew ? FILE_WRITE : FILE_APPEND);
     if (!f) { sdMutexUnlock(); return false; }
     if (f.size() == 0) f.println(MODBUS_CSV_HEADER);
     f.print(rows);
