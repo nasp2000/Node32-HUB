@@ -56,6 +56,9 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     otaStateBoot();
     otaPanicHookInstall();
     diagBootSnapshot();
+    // A reboot storm lands ~8 s after boot (IDLE0 WDT, no breadcrumb):
+    // sample the CPU hog for the first 90 s so the next crash names the task.
+    diagHogArmFor(90000);
     heapTraceReset();
     heapTraceMark("boot");
 #if SCREEN_TYPE == 3

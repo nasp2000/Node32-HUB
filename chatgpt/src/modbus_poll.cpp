@@ -17,6 +17,7 @@
 #include "modbus_block.h" // contiguous reads (one request per block)
 #include "modbus_rx_line.h" // RX-buffer line the alert/recipient rules scan
 #include "modbus_csv.h" // standard day CSV (same layout as TDK/IPG)
+#include "diag_trace.h" // RTC breadcrumbs + CPU-hog sampler
 #include "log.h"        // logEvent()
 
 // Task configuration
@@ -106,6 +107,8 @@ static void _pollDevice(ModbusDevice& dev) {
                                          order, blocks, MODBUS_MAX_REGISTERS);
     String csvRows;
     csvRows.reserve(256);
+    diagTraceMark("modbus:poll_block");
+    struct _Hog { _Hog(){ diagHogArm(true); } ~_Hog(){ diagHogArm(false); } } _hog;
 
     for (uint8_t bi = 0; bi < nb; ++bi) {
         const ModbusBlock& b = blocks[bi];
@@ -138,6 +141,7 @@ static void _pollDevice(ModbusDevice& dev) {
         }
     }
     modbusCsvAppendRows(csvRows);
+    diagTraceMark("modbus:poll_done");
     dev.lastPollMs = (uint32_t)millis();
 
     // Aggregate all successfully read registers into a single monitor line:

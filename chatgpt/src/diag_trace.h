@@ -80,6 +80,10 @@ const char* diagStagePreviousText();
 // ---------------------------------------------------------------------------
 void diagHogArm(bool on);
 
+// Arm for a bounded window (boot): records the hog for crashes that happen
+// before any transfer arms it explicitly.
+void diagHogArmFor(uint32_t ms);
+
 // Previous run's hog line ("" when nothing was recorded), served by
 // /api/status as `diag_hog_prev`.
 const char* diagHogPreviousText();

@@ -103,6 +103,7 @@ RTC_NOINIT_ATTR DiagHogRec gDiagHog;
 char s_prevHog[180];
 bool s_prevHogValid = false;
 volatile bool s_hogArmed = false;
+volatile uint32_t s_hogUntilMs = 0;   // 0 = no expiry (explicit arm)
 TaskHandle_t s_hogTask = nullptr;
 }  // namespace
 
@@ -180,12 +181,18 @@ static void diagHogTask(void* p) {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kDiagHogPeriodMs));
         if (!s_hogArmed) continue;
+        if (s_hogUntilMs && (int32_t)(millis() - s_hogUntilMs) > 0) {
+            s_hogArmed = false;   // boot window elapsed
+            s_hogUntilMs = 0;
+            continue;
+        }
         diagHogSample();
     }
 }
 
 void diagHogArm(bool on) {
     s_hogArmed = on;
+    s_hogUntilMs = 0;
     if (on) {
         if (!s_hogTask) {
             xTaskCreate(diagHogTask, "diagHog", 3072, nullptr, 20, &s_hogTask);
@@ -195,6 +202,11 @@ void diagHogArm(bool on) {
         gDiagHog.magic = kDiagHogMagic;
         gDiagHog.streak = 0;
     }
+}
+
+void diagHogArmFor(uint32_t ms) {
+    diagHogArm(true);
+    s_hogUntilMs = millis() + ms;
 }
 
 void diagTraceMark(const char* tag) {

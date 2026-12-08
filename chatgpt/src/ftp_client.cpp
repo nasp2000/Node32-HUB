@@ -921,52 +921,52 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
     });
 }
 
-static String ftpLoadSentList() {
-    String s;
-    if (!littlefsBegin()) return s;
+// Only-new journal: one "relPath:size" line per uploaded file. We SCAN the
+// file on disk (512 B chunks) instead of loading it into a String — a whole-file
+// String caused a ~96 KB heap spike and a fixed window forgot old entries, which
+// re-uploaded unchanged old files (owner 2026-12-08, Equip15). The scan uses a
+// tiny fixed buffer, so heap cost is constant no matter how many files exist.
+static bool ftpWasSent(const char* name, size_t size) {
+    if (!name || !*name) return false;
+    if (!littlefsBegin()) return false;
     File f = LittleFS.open("/config/ftp_sent.log", "r");
-    if (!f) return s;
-    // Read the NEWEST 48 KB (tail), line-aligned. Must match ftpTrimSentLog's
-    // keep window: a smaller read would "forget" old entries the trim kept and
-    // re-upload unchanged old files (owner 2026-12-08, Equip15 symptom).
-    size_t seek = 0, len = 0;
-    ftpSentTailWindow((size_t)f.size(), 49152, 512, &seek, &len);
-    if (len == 0) { f.close(); return s; }
-    if (seek > 0 && !f.seek(seek)) { f.close(); return s; }
-    s.reserve(len + 1);
-    while (f.available() && s.length() < len) s += (char)f.read();
+    if (!f) return false;
+    char line[320];
+    size_t n = 0;
+    bool found = false;
+    while (f.available()) {
+        int c = f.read();
+        if (c < 0) break;
+        if (c == '\n' || c == '\r') {
+            if (n > 0) {
+                line[n] = 0;
+                // match exact "name:size"
+                size_t fnLen = strlen(name);
+                if (n > fnLen + 1 && strncmp(line, name, fnLen) == 0 && line[fnLen] == ':') {
+                    char* end = nullptr;
+                    unsigned long v = strtoul(line + fnLen + 1, &end, 10);
+                    if (end != line + fnLen + 1 && v == (unsigned long)size && *end == 0) { found = true; break; }
+                }
+                n = 0;
+            }
+        } else if (n + 1 < sizeof(line)) {
+            line[n++] = (char)c;
+        } else {
+            // line too long to match (our names are << 300): skip rest of line
+            n = sizeof(line) - 1;
+        }
+    }
+    if (!found && n > 0) {
+        line[n] = 0;
+        size_t fnLen = strlen(name);
+        if (n > fnLen + 1 && strncmp(line, name, fnLen) == 0 && line[fnLen] == ':') {
+            char* end = nullptr;
+            unsigned long v = strtoul(line + fnLen + 1, &end, 10);
+            if (end != line + fnLen + 1 && v == (unsigned long)size && *end == 0) found = true;
+        }
+    }
     f.close();
-    size_t off = ftpSentKeepOffset(s.c_str(), s.length(), 49152);
-    if (off > 0) s = s.substring(off);
-    return s;
-}
-
-static void ftpTrimSentLog() {
-    // Cap the only-new journal. A too-small window forgets old entries and
-    // re-uploads unchanged old files (owner 2026-12-08). Keep 48 KB (≈1200
-    // "name:size" lines) so the journal covers the real SD set; trim only past
-    // 64 KB. Atomic .tmp rewrite; a power cut mid-rewrite loses at most the
-    // journal (one cycle may re-send, then settles).
-    if (!littlefsBegin()) return;
-    File f = LittleFS.open("/config/ftp_sent.log", "r");
-    if (!f) return;
-    size_t sz = (size_t)f.size();
-    const size_t cap = 65536, keep = 49152;
-    if (sz <= cap) { f.close(); return; }
-    size_t tail = (sz > keep + 512) ? keep + 512 : sz;
-    if (!f.seek(sz - tail)) { f.close(); return; }
-    String chunk;
-    chunk.reserve(tail + 1);
-    while (f.available()) chunk += (char)f.read();
-    f.close();
-    size_t off = ftpSentKeepOffset(chunk.c_str(), chunk.length(), keep);
-    if (off == 0) return;   // untrimmable shape: keep all, retry on next mark
-    File w = LittleFS.open("/config/ftp_sent.log.tmp", "w");
-    if (!w) return;
-    w.print(chunk.substring(off));
-    w.close();
-    LittleFS.remove("/config/ftp_sent.log");
-    LittleFS.rename("/config/ftp_sent.log.tmp", "/config/ftp_sent.log");
+    return found;
 }
 
 static void ftpMarkSent(const String& base, size_t size) {
@@ -977,7 +977,70 @@ static void ftpMarkSent(const String& base, size_t size) {
     size_t w = f.print(base + ":" + String((unsigned)size) + "\n");
     f.close();
     storNoteLfsWrite(w);
-    ftpTrimSentLog();
+    // No trim: the journal is scanned on disk in 320 B chunks (constant RAM), so a
+    // large file never re-uploads old entries and never spikes heap. Growth is one
+    // small line per unique file (e.g. ~200 KB for 5000 files) on LittleFS /config.
+}
+
+// Remove journal entries for a local path that was deleted by auto-cleanup.
+// `path` may be a full SD/LFS path ("/Equip15/foo.csv") or a relPath ("foo.csv").
+// Matches exact name and also children of a deleted directory ("dir/..." prefix).
+// Streams line-by-line (constant RAM); atomic .tmp swap.
+void ftpForgetSentPath(const char* path) {
+    if (!path || !*path) return;
+    if (!littlefsBegin()) return;
+    File in = LittleFS.open("/config/ftp_sent.log", "r");
+    if (!in) return;
+    File out = LittleFS.open("/config/ftp_sent.log.tmp", "w");
+    if (!out) { in.close(); return; }
+    // Normalize to a basename/rel key: strip leading '/' and the known base dirs
+    // are already gone from relPath; keep the tail after the last '/' as a fallback
+    // but also compare the full suffix so "dir/file" matches.
+    String key = String(path);
+    while (key.startsWith("/")) key.remove(0, 1);
+    // If a full device path was passed (e.g. "/Equip15/turno1_..."), drop the first
+    // segment (sdcard base) to get the relPath used in the journal.
+    int slash = key.indexOf('/');
+    String rel = (slash >= 0) ? key.substring(slash + 1) : key;
+    String base = key;
+    int lastSlash = base.lastIndexOf('/');
+    if (lastSlash >= 0) base = base.substring(lastSlash + 1);
+
+    char line[320];
+    size_t n = 0;
+    bool changed = false;
+    auto flushLine = [&]() {
+        if (n == 0) return;
+        line[n] = 0;
+        // extract name before ':'
+        char* colon = strchr(line, ':');
+        size_t nameLen = colon ? (size_t)(colon - line) : n;
+        String name = String(line).substring(0, (int)nameLen);
+        bool drop = false;
+        if (rel.length() > 0 && (name == rel || name == base)) drop = true;
+        // directory prefix: dropping "dir" should drop "dir/anything"
+        if (!drop && rel.length() > 0 && name.startsWith(rel) && name.length() > rel.length() && name.charAt(rel.length()) == '/') drop = true;
+        if (!drop && base.length() > 0 && name.startsWith(base) && name.length() > base.length() && name.charAt(base.length()) == '/') drop = true;
+        if (drop) { changed = true; }
+        else { out.print(line); out.print("\n"); }
+        n = 0;
+    };
+    while (in.available()) {
+        int c = in.read();
+        if (c < 0) break;
+        if (c == '\n' || c == '\r') { flushLine(); }
+        else if (n + 1 < sizeof(line)) line[n++] = (char)c;
+        else n = sizeof(line) - 1; // overlong: keep tail, will not match
+    }
+    flushLine();
+    in.close();
+    out.close();
+    if (changed) {
+        LittleFS.remove("/config/ftp_sent.log");
+        LittleFS.rename("/config/ftp_sent.log.tmp", "/config/ftp_sent.log");
+    } else {
+        LittleFS.remove("/config/ftp_sent.log.tmp");
+    }
 }
 
 // ---- Durable status: /config/ftp_status.json --------------------------------
@@ -990,6 +1053,10 @@ static void ftpStatusStoreLoad() {
     if (!s_statusStore) s_statusStore = (FtpStatusStore*)psramCalloc(sizeof(FtpStatusStore));
     if (!s_statusStore) return;
     diagTraceMark("ftp:status_load");
+    // This call runs from setup() on the first boot after an OTA; a previous
+    // crash landed here with IDLE0 starving. Arm the CPU-hog sampler so the next
+    // WDT names the task instead of only IDLE0.
+    struct _Hog { _Hog(){ diagHogArm(true); } ~_Hog(){ diagHogArm(false); } } _hog;
     s_statusStoreLoaded = true;
     ftpStatusStoreInit(*s_statusStore);
     if (!littlefsBegin()) return;
@@ -1013,6 +1080,7 @@ static void ftpStatusStoreLoad() {
         s_status.lastCode = s_statusStore->recent[0].ok ? 226 : 500;
     }
     strncpy(s_status.lastResult, s_statusStore->lastResult, sizeof(s_status.lastResult) - 1);
+    diagTraceMark("ftp:status_done");
 }
 
 static void ftpStatusStoreSave() {
@@ -1282,10 +1350,6 @@ static int ftpRunCycle(String& detail) {
 #endif
     }
     diagTraceMark("ftp:scanned");
-    String sent = onlyNew ? ftpLoadSentList() : String("");
-    // Each successful file appends "relPath:size\n"; reserve the worst case up
-    // front so the loop does not realloc the growing String (fragmentation).
-    if (onlyNew) sent.reserve(sent.length() + (size_t)maxFiles * 96 + 1);
     int done = 0;
     for (size_t i = 0; i < cands.size() && done < maxFiles; i++) {
         // Oversized files can never upload (4 MB cap): skip loudly instead of
@@ -1296,7 +1360,10 @@ static int ftpRunCycle(String& detail) {
             continue;
         }
         vTaskDelay(pdMS_TO_TICKS(1));   // keep IDLE0 alive between files (TASK_WDT)
-        if (!ftpShouldUpload(cands[i].relPath.c_str(), cands[i].size, filter.c_str(), onlyNew, sent.c_str())) continue;
+        // only_new: scan the on-disk journal (constant RAM) instead of loading a
+        // whole tail String — avoids a heap spike and never "forgets" old entries.
+        if (onlyNew && ftpWasSent(cands[i].relPath.c_str(), cands[i].size)) continue;
+        if (!ftpShouldUpload(cands[i].relPath.c_str(), cands[i].size, filter.c_str(), /*onlyNew=*/false, "")) continue;
         diagTraceMark("ftp:upload");
 #if ENABLE_TDK_LAMBDA == 1
         // PSU CSV: rows wait in its own 128 KB RAM buffer until the configured
@@ -1312,10 +1379,7 @@ static int ftpRunCycle(String& detail) {
         if (ftpUploadFileImpl(cands[i].fs, cands[i].readPath, cands[i].relPath, d, deleteAfter, &sentBytes)) {
             diagTraceMark("ftp:uploaded");
             done++;
-            // Journal the size that was really streamed: the flush above (or a
-            // file that grew since the scan) makes the scanned size stale, and a
-            // stale entry would re-upload the same file next cycle.
-            sent += cands[i].relPath + ":" + String((unsigned)sentBytes) + "\n";
+            // Marked inside ftpUploadFileImpl with the real streamed size.
         }
         else if (ftpIsConnectFailure(d.c_str())) break;  // server/session down: retry next interval
         else {
