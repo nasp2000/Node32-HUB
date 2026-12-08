@@ -68,19 +68,6 @@ private:
     SpiRamJsonDocument recipDoc;         // recipients_slots + numeric_rules → /config/recipients.json — in PSRAM
     SpiRamJsonDocument schedDoc;         // sched_cmd + sched_dt + counters  → /config/sched.json — in PSRAM
     SpiRamJsonDocument modbusDoc;        // modbus section (devices array can be large) → /config/modbus.json — in PSRAM
-    // Replace a section with a freshly allocated document. ArduinoJson v6 does
-    // not return the pool after remove()/recreate, so repeatedly saving a big
-    // section (4x32 registers) used to overflow and truncate silently.
-    bool replaceSection(const char* name, JsonVariantConst value) {
-        if (!name) return false;
-        if (strcmp(name, "modbus") == 0) {
-            modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
-            modbusDoc["modbus"].set(value);
-            return modbusDoc["modbus"].is<JsonObject>();
-        }
-        return false;
-    }
-
 
     const unsigned long SAVE_DELAY = 1200; // Wait at least 1.2s after the last change before persisting
     const uint32_t SAVE_LOOP_PROTECTION_THRESHOLD = 100; // Max saves per minute (alarm threshold)
@@ -743,6 +730,19 @@ public:
     bool save(bool force = false);
 
     // 💾 Save only one LittleFS section file (stem = "core", "system", "rs232", etc.)
+    // Replace a section with a freshly allocated document. ArduinoJson v6 does
+    // not return the pool after remove()/recreate, so repeatedly saving a big
+    // section (4x32 registers) used to overflow and truncate silently.
+    bool replaceSection(const char* name, JsonVariantConst value) {
+        if (!name) return false;
+        if (strcmp(name, "modbus") == 0) {
+            modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
+            modbusDoc["modbus"].set(value);
+            return modbusDoc["modbus"].is<JsonObject>();
+        }
+        return false;
+    }
+
     bool saveSection(const char* stem);
 
     // Background persistence: request a section write that the loop task
