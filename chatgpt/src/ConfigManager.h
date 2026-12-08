@@ -736,9 +736,13 @@ public:
     bool replaceSection(const char* name, JsonVariantConst value) {
         if (!name) return false;
         if (strcmp(name, "modbus") == 0) {
-            modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
-            modbusDoc["modbus"].set(value);
-            return modbusDoc["modbus"].is<JsonObject>();
+            // Build a fresh document and swap: no move-assignment dependency and
+            // the old pool is released by the temporary's destructor.
+            SpiRamJsonDocument fresh(ENABLE_MODBUS == 1 ? 32768 : 256);
+            fresh["modbus"].set(value);
+            if (!fresh["modbus"].is<JsonObject>()) return false;
+            modbusDoc.swap(fresh);
+            return true;
         }
         return false;
     }
