@@ -216,7 +216,7 @@ function mbRefreshReg(di,ri){
 
 function mbAddReg(di){
  if(!_mbCfg.devices[di].regs)_mbCfg.devices[di].regs=[];
- if(_mbCfg.devices[di].regs.length>=16){customAlert('Max 16 registers per device');return;}
+ if(_mbCfg.devices[di].regs.length>=32){customAlert('Max 32 registers per device');return;}
  _mbCfg.devices[di].regs.push({addr:0,fc:3,type:0,order:0,bit:0,label:'Reg',unit:'',scale:1,offset:0,log:false,pretty:true});
  mbRefreshAll();
 }
@@ -590,6 +590,10 @@ function _renderTcpDev(d,di){
     +'<span style="font-size:11px;color:#94a3b8" title="Enable/disable this device" data-i18n-title="modbusTipSlaveId">Ativo / Active</span>'
     +'<input type="checkbox" id="d_'+di+'_en"'+(d.enabled?' checked':'')+' style="width:16px;height:16px;accent-color:#0891b2;margin:4px 0 2px 2px">'
     +'</label>'
+    +'<label style="display:flex;flex-direction:column;gap:3px" title="MBAP unit ID sent to the PLC (S7-1200 MB_SERVER: MB_UNIT_ID, default 255)" data-i18n-title="modbusTipSlaveId">'
+     +'<span style="font-size:11px;color:#94a3b8">Unit ID</span>'
+     +'<input type="number" id="d_'+di+'_sid" value="'+(d.slaveId||1)+'" min="1" max="255" style="width:80px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
+    +'</label>'
     +'<label style="display:flex;flex-direction:column;gap:3px">'
      +'<span style="font-size:11px;color:#94a3b8" title="Friendly name for Live page" data-i18n-title="modbusTipRegAddr">Nome / Name</span>'
      +'<input type="text" id="d_'+di+'_name" value="'+_esc(d.name||'')+'" placeholder="ex: Unikon" style="width:130px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
@@ -659,6 +663,7 @@ function mbRemReg(di,ri){
 }
 function mbAddReg(di){
  if(!_mbCfg.devices[di].regs)_mbCfg.devices[di].regs=[];
+ if(_mbCfg.devices[di].regs.length>=32){customAlert('Max 32 registers per device');return;}
  _mbCfg.devices[di].regs.push({addr:0,fc:3,type:'UINT16',order:'ABCD',bit:0,label:'',unit:'',scale:1,offset:0,log:false,pretty:false});
  mbRefreshAll();
 }
@@ -685,7 +690,7 @@ function mbCollectForm(){
  };
  (_mbCfg.devices||[]).forEach(function(d,di){
   var nd={
-   slaveId:1, name:_gv('d_'+di+'_name')||'TCP',
+   slaveId:parseInt(_gv('d_'+di+'_sid'))||1, name:_gv('d_'+di+'_name')||'TCP',
    enabled:_gc('d_'+di+'_en'), isTcp:true,
    tcpHost:_gv('d_'+di+'_host'), tcpPort:parseInt(_gv('d_'+di+'_port'))||502,
    pollMs:parseInt(_gv('d_'+di+'_poll'))||5000,

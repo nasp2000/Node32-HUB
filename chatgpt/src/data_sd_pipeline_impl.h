@@ -1651,17 +1651,20 @@ static void addDataToSdcardDirectRaw(const char* source, const char* data, size_
         addDataToSdcardBufferTimestampedRaw(true,  data, dataLen, timestamp);
     } else if (strcasecmp(source, "LPT") == 0) {
         addDataToSdcardBufferTimestampedRaw(false, data, dataLen, timestamp);
-    } else {
-        // Generic source (e.g. MODBUS): direct SD write, no double-buffer.
-        // sdcardWriteData builds "/{sdcardName}/{SOURCE}_{DD-MM-YYYY}/" automatically.
-        sdcardWriteData(String(source), String(data, dataLen));
-    // LittleFS unload hook (same TU as the pre-reboot flush; self-skips on SD).
-    flashFbWrite(source, data, dataLen);
+    } else if (strcasecmp(source, "MODBUS") == 0) {
+        // Modbus persistence is the standard day CSV (modbus_csv.cpp) written by
+        // the poll task; this line only feeds the chart, so no folder + no mirror.
 #if ENABLE_RS232_CHARTS==1
-        if (strcasecmp(source, "MODBUS") == 0 && configManager.getChartsPageEnabled()) {
+        if (configManager.getChartsPageEnabled()) {
             _mbChartAddLine(data, dataLen);
         }
 #endif
+    } else {
+        // Generic source: direct SD write, no double-buffer.
+        // sdcardWriteData builds "/{sdcardName}/{SOURCE}_{DD-MM-YYYY}/" automatically.
+        sdcardWriteData(String(source), String(data, dataLen));
+        // LittleFS unload hook (same TU as the pre-reboot flush; self-skips on SD).
+        flashFbWrite(source, data, dataLen);
     }
 #else
     // ENABLE_SDCARD=0: route all sources directly to PSRAM VFS.

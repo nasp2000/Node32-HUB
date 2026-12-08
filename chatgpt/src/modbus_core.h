@@ -73,7 +73,7 @@ struct ModbusRegister {
     bool     lastOk;      // True if last read succeeded
 };
 
-#define MODBUS_MAX_REGISTERS 16 // Max registers per device
+#define MODBUS_MAX_REGISTERS 32 // Max registers per device (block-read cap)
 #define MODBUS_MAX_DEVICES    4 // Max devices polled simultaneously
 
 // One Modbus device (slave) to poll
@@ -168,7 +168,7 @@ struct ModbusRtuConfig { uint32_t baud; uint8_t dataBits; char parity; uint8_t s
 enum ModbusFunctionCode : uint8_t { MB_FC_READ_COILS=0x01, MB_FC_READ_DISCRETE=0x02, MB_FC_READ_HOLDING=0x03, MB_FC_READ_INPUT=0x04, MB_FC_WRITE_COIL=0x05, MB_FC_WRITE_REGISTER=0x06, MB_FC_WRITE_MULTIPLE_COILS=0x0F, MB_FC_WRITE_MULTIPLE_REGS=0x10 };
 enum ModbusDataType     : uint8_t { MB_TYPE_UINT16=0, MB_TYPE_INT16=1, MB_TYPE_UINT32=2, MB_TYPE_INT32=3, MB_TYPE_FLOAT32=4, MB_TYPE_BIT=5 };
 enum ModbusByteOrder    : uint8_t { MB_BYTE_ORDER_ABCD=0, MB_BYTE_ORDER_CDAB=1, MB_BYTE_ORDER_BADC=2, MB_BYTE_ORDER_DCBA=3 };
-#define MODBUS_MAX_REGISTERS 16
+#define MODBUS_MAX_REGISTERS 32
 #define MODBUS_MAX_DEVICES    4
 
 static inline void     modbusRtuBegin(const ModbusRtuConfig&) {}

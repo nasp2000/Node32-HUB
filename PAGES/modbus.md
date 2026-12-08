@@ -155,8 +155,9 @@ register `order` (**strings**) — see HIGH finding in §11.
 | `/api/modbus/stats` | GET · `/reset-stats` POST | registry | poll counters/errors |
 
 Limits live in `modbus_core.h:76-77`: `MODBUS_MAX_DEVICES = 4`,
-`MODBUS_MAX_REGISTERS = 16` — enforced by UI only; runtime drops extras silently
-(`modbus_runtime.cpp:32,60`).
+`MODBUS_MAX_REGISTERS = 32` — the page refuses the 33rd register and the POST
+handler rejects `regs.size() > MODBUS_MAX_REGISTERS`; the runtime also stops at
+the cap (`modbus_runtime.cpp:32,52`).
 
 ---
 
@@ -166,6 +167,22 @@ Limits live in `modbus_core.h:76-77`: `MODBUS_MAX_DEVICES = 4`,
 |---|---|
 | Whole `modbus` section (global + devices/registers) | LittleFS `/config/modbus.json` (stem `MODBUS`) via `saveSection("modbus")` |
 | Runtime cache | rebuilt from section at boot / after save (`modbus_runtime.*`) |
+| Logged readings (`Log` tick per register) | `/{sys}/{sys}_MODBUS_DD-MM-YYYY.csv` on SD, LittleFS mirror `/data<path>` — written by `modbus_csv.cpp` |
+| Chart (`/sensor-charts`) | `/{sys}/{sys}_MODBUS_DD-MM-YYYY.chart` (`_mbChartAddLine`, unchanged) |
+
+CSV header and one row per logged register per poll:
+
+```
+timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok
+```
+
+- `ok=0` rows are kept (a dead PLC leaves evidence), `value` is the scaled value;
+  `bit` is used by `BIT` tags; commas in names/labels are replaced by `;`.
+- Before the clock is set no file is created (no fake 1970 dates), same guard as
+  `ipg_laser_module.cpp`.
+- The old `/{sys}/MODBUS_<date>/` folder writes were removed: this CSV is the only
+  Modbus file. Because it is a normal day file in `/{sys}`, `EMAILDAY`/`LOGDAY`
+  attach it automatically (the day folder is filtered by `DD-MM-YYYY`).
 
 ---
 
@@ -173,9 +190,20 @@ Limits live in `modbus_core.h:76-77`: `MODBUS_MAX_DEVICES = 4`,
 
 - RTU master task polls configured devices round-robin honoring poll interval, timeout and
   retries; results stored per device for `/api/modbus/live`.
+- **Contiguous block reads** (`modbus_block.h`, `modbus_poll.cpp`): registers sharing an
+  FC and adjacent addresses are read in one request (32-bit tags take 2 words, overlapping
+  tags merge, a gap starts a new request, a block never exceeds `MODBUS_MAX_REGISTERS`).
+  32 tags = 1 request instead of 32 TCP connections.
 - Scan runs as its own pinned task (core 0) probing slave ids/functions.
-- TCP client connects per poll cycle when `tcp_enabled`.
+- TCP client connects per poll cycle when `tcp_enabled`; the MBAP **unit ID** is the
+  device's `slaveId`, editable per TCP device in the page (1–255, default 1). For a
+  S7-1200 `MB_SERVER`, `MB_UNIT_ID` in TIA must match it (TIA default is 255).
 - Saving re-initializes the runtime cache; pages redirect to `/` while feature inactive.
+- With `ENABLE_MODBUS_RTU=0` the `/modbus-rtu` route is not registered and the renderer
+  hides the RTU nav links on the TCP/Live pages (no dead tab).
+- Slave map: master readings are mirrored at `0x20 + device*16 + register` for the first
+  16 registers per device (`modbus_slave.cpp`), so raising the tag cap does not move it.
+
 
 ---
 
@@ -261,7 +289,7 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 | # | Finding | Pri | Suggestion |
 |---|---|---|---|
 | 1 | **TCP register types were corrupted on save** — the editor posts `type`/`order` as names (`"FLOAT32"`, `"CDAB"`), the handler did `r["type"] | (uint8_t)0` (a string cannot be converted, so it became `0`), and the runtime parses uint8, so any save from `/modbus-tcp` silently collapsed every register to UINT16/ABCD. **Fixed:** `modbus_reg_types.h` is the single mapping (UINT16=0...BIT=5, COIL/DISCRETE->BIT, ABCD=0...DCBA=3, case-insensitive); the POST accepts names **and** codes; the editor translates the stored code back to a name (`_mbTypeName`/`_mbOrderName`) and builds each row's selects from its own register (the old code used register 0 for every row). Storage stays numeric — `modbus_runtime.cpp` is unchanged. Tests: native `test_modbus_reg_types.cpp` (5 cases/46 assertions) + `test_modbus.js` (+10 assertions). | High | **fixed** |
-| 2 | `POST /api/modbus/config` accepts unbounded devices/registers; runtime clamps at 4/16 by silently dropping extras. | Medium | Validate counts in handler, return explicit error. |
+| 2 | `POST /api/modbus/config` now rejects `regs.size() > MODBUS_MAX_REGISTERS` with an explicit error; device count is still clamped by the runtime at 4. | Low | Validate device count too and return the error shape the page shows. |
 | 3 | Hardcoded PT across HTML fallbacks, alerts/confirms and tab labels; tab engine matches h2 text (`'configuração global'`…) so translating headers breaks tab wiring. | Medium | English fallbacks + match sections by id/class, not translated text. |
 | 4 | Live endpoint formats values with fixed `dtostrf(…,1,4)`/`toFixed(4)` regardless of the `pretty` setting — decimal-heavy noise for INT registers. | Low | Honor pretty flag / format by register type. |
 | 5 | `mbWrSubmit` write-dialog falls through silently if `customConfirm` is undefined (dead branch — nothing executes). | Info | Call runWrite directly as fallback path. |
@@ -281,4 +309,32 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 | Config handlers | `chatgpt/src/webpages/handlers_unified/modbus_handler.cpp` (748 lines) |
 | Limits / enums | `chatgpt/src/modbus_core.h:76-77` |
 | Runtime polling/scanning | `chatgpt/src/modbus_runtime.cpp` (cache build `:32`, reg parse `:56`, drop-extra `:60`) |
+| Block grouping (pure) | `chatgpt/src/modbus_block.h` |
+| CSV writer | `chatgpt/src/modbus_csv.{h,cpp}` |
 | Persistence | `ConfigManager.cpp` stem `MODBUS` → `/config/modbus.json` |
+
+---
+
+### MODBUS-2 (2026-12-07) — Siemens polling: unit ID, block reads, 32 tags, standard CSV
+
+Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
+
+- **TCP Unit ID field** — the TCP device row had no unit-id input and posted a hardcoded
+  `slaveId:1`. New `Unit ID` input (1–255) feeding `slaveId`; `MB_SERVER`'s `MB_UNIT_ID`
+  in TIA must match. Default stays 1, so existing configs do not change.
+- **Block reads** — `modbus_poll.cpp` used one request per register (one TCP connection
+  per tag, every retry). Now `modbus_block.h` groups adjacent same-FC tags and the poll
+  loop issues one FC01–04 per block and slices the buffer. Result: 32 tags -> 1 request.
+- **32 registers per device** — `MODBUS_MAX_REGISTERS` 16 -> 32 (page, handler, runtime and
+  the TCP/RTU response buffers all derive from the constant). 4 devices stay.
+- **Standard day CSV** — new `modbus_csv.cpp` writes
+  `/{sys}/{sys}_MODBUS_DD-MM-YYYY.csv` (SD, LittleFS mirror) with every field the page
+  knows (timestamp, device, unit id, fc, address, type, bit, label, value, unit, scale,
+  offset, ok). The legacy `/{sys}/MODBUS_<date>/` folder writes were removed; the chart
+  feed is unchanged. `EMAILDAY` picks the CSV up like any other day file (no email code
+  change).
+- **RTU tab** — with `ENABLE_MODBUS_RTU=0` the `/modbus-rtu` route does not exist; the
+  renderer now hides its nav links so a TCP-only pack (P4_MODBUS) has no dead tab.
+
+Proof: `tests/native/test_modbus_block.cpp` (7 cases / 96 assertions, grouping, gaps,
+overlap, 32-bit widths, per-FC split, cap).

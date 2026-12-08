@@ -1,8 +1,15 @@
 #include "../../languages/lang_active.h"
+#include "../../feature_flags.h"
 #include "modbus_renderer.h"
 
 #include "../assets/page_modbus_asset.h"
 #include "page_render_common.h"
+
+// RTU compiled out (TCP-only build): the /modbus-rtu route does not exist, so
+// hide its nav links instead of leaving a dead tab on the TCP/Live pages.
+#if ENABLE_MODBUS_RTU==0
+static const char MODBUS_HIDE_RTU_LINKS_JS[] = R"JSHIDE(<script>(function(){var a=document.querySelectorAll("a[href='/modbus-rtu']");for(var i=0;i<a.length;i++){var p=a[i].previousElementSibling,n=a[i].nextElementSibling;if(p&&p.tagName==='SPAN')p.style.display='none';if(n&&n.tagName==='SPAN')n.style.display='none';a[i].style.display='none';}})();</script>)JSHIDE";
+#endif
 
 static const char MODBUS_RTU_TABS_JS[] = R"JSTABS(<style>
 .mb-tab-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0 0 0}
@@ -58,6 +65,10 @@ size_t streamModbusTcpPageToPrint(Print& out) {
     n += strlen_P(PAGE_MODBUS_TCP);
     out.print(MODBUS_TCP_TABS_JS);
     n += strlen(MODBUS_TCP_TABS_JS);
+#if ENABLE_MODBUS_RTU==0
+    out.print(MODBUS_HIDE_RTU_LINKS_JS);
+    n += strlen(MODBUS_HIDE_RTU_LINKS_JS);
+#endif
     n += streamPageShellEnd(out);
     return n;
 }
@@ -73,6 +84,11 @@ size_t streamModbusLivePageToPrint(Print& out) {
     const char* initScr = "<script>if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',initModbusLivePage);}else{initModbusLivePage();}</script>";
     out.print(initScr);
     n += strlen(initScr);
+#if ENABLE_MODBUS_RTU==0
+    // After the init: the live page builds its empty-state "configure RTU" link in JS.
+    out.print(MODBUS_HIDE_RTU_LINKS_JS);
+    n += strlen(MODBUS_HIDE_RTU_LINKS_JS);
+#endif
     n += streamPageShellEnd(out);
     return n;
 }

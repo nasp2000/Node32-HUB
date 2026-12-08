@@ -14,6 +14,8 @@
 #include "feature_flags.h"
 #include "modbus_tcp.h" // TCP client for isTcp devices
 #include "modbus_runtime.h" // g_modbusMutex
+#include "modbus_block.h" // contiguous reads (one request per block)
+#include "modbus_csv.h" // standard day CSV (same layout as TDK/IPG)
 #include "log.h"        // logEvent()
 
 // Task configuration
@@ -55,53 +57,86 @@ static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
         // Minimal CSV — compatible with recipient rule engine: "mb_<id>_<label>, <value>"
         snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
     }
-    // Use source "MODBUS" so data is written to /{sdcardName}/MODBUS_{date}/ folder.
+    // Feeds the Modbus chart only: the pipeline routes source "MODBUS" to the
+    // chart parser; persistence is the standard day CSV in modbus_csv.cpp.
     _sdWriteFn("MODBUS", line, strlen(line), (unsigned long)millis());
 }
 
 // ---- Internal: poll all registers of one device --------------------
 
+// CSV fields never contain the delimiter (device names and labels are free text).
+static String _csvField(const String& in) {
+    String out = in;
+    out.replace(',', ';');
+    out.replace('\r', ' ');
+    out.replace('\n', ' ');
+    return out;
+}
+
+// One CSV row per logged register, with every field the page knows about.
+static void _appendCsvRow(String& rows, const ModbusDevice& dev,
+                          const ModbusRegister& reg, bool ok) {
+    time_t now = time(nullptr);
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    char ts[20];
+    snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
+             ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
+             ti.tm_hour, ti.tm_min, ti.tm_sec);
+    char row[224];
+    snprintf(row, sizeof(row), "%s,%s,%u,%u,%u,%s,%u,%s,%.3f,%s,%.4g,%.4g,%u\n",
+             ts, _csvField(String(dev.name)).c_str(), (unsigned)dev.slaveId,
+             (unsigned)reg.fc, (unsigned)reg.address, modbusCsvTypeName((uint8_t)reg.dataType),
+             (unsigned)reg.bitIndex, _csvField(String(reg.label)).c_str(),
+             (double)reg.lastValue, _csvField(String(reg.unit)).c_str(),
+             (double)reg.scale, (double)reg.offset, ok ? 1u : 0u);
+    rows += row;
+}
+
 static void _pollDevice(ModbusDevice& dev) {
     if (!dev.enabled || dev.registerCount == 0) return;
 
-    for (uint8_t ri = 0; ri < dev.registerCount; ri++) {
-        ModbusRegister& reg = dev.registers[ri];
+    // Read contiguous registers in one request each: 32 tags = 1..n requests,
+    // not 32 TCP connections.
+    uint8_t     order[MODBUS_MAX_REGISTERS];
+    ModbusBlock blocks[MODBUS_MAX_REGISTERS];
+    uint16_t    blockBuf[MODBUS_MAX_REGISTERS] = { 0 };
+    const uint8_t nb = modbusBuildBlocks(dev.registers, dev.registerCount,
+                                         order, blocks, MODBUS_MAX_REGISTERS);
+    String csvRows;
+    csvRows.reserve(256);
 
-        // 32-bit types require reading two consecutive registers
-        uint8_t rawCount = 1;
-        if (reg.dataType == MB_TYPE_UINT32 ||
-            reg.dataType == MB_TYPE_INT32  ||
-            reg.dataType == MB_TYPE_FLOAT32) {
-            rawCount = 2;
-        }
-
-        uint16_t rawBuf[2] = { 0, 0 };
+    for (uint8_t bi = 0; bi < nb; ++bi) {
+        const ModbusBlock& b = blocks[bi];
         bool ok = false;
 
         for (uint8_t attempt = 0; attempt <= dev.retries; attempt++) {
             if (dev.isTcp) {
-                ok = modbusTcpReadRegs(dev, reg.fc,
-                                       reg.address, rawCount,
-                                       dev.timeoutMs, rawBuf);
+                ok = modbusTcpReadRegs(dev, b.fc, b.start, b.count,
+                                       dev.timeoutMs, blockBuf);
             } else {
-                ok = modbusRtuReadRegs(dev.slaveId, reg.fc,
-                                       reg.address, rawCount,
-                                       dev.timeoutMs, rawBuf);
+                ok = modbusRtuReadRegs(dev.slaveId, b.fc, b.start, b.count,
+                                       dev.timeoutMs, blockBuf);
             }
             if (ok) break;
         }
 
-        reg.lastOk   = ok;
-        reg.lastReadMs = (uint32_t)millis();
+        for (uint8_t k = b.first; k < b.last; ++k) {
+            ModbusRegister& reg = dev.registers[order[k]];
+            reg.lastOk     = ok;
+            reg.lastReadMs = (uint32_t)millis();
 
-        if (ok) {
-            dev.pollCount++;
-            reg.lastValue = modbusDecodeValue(reg, rawBuf);
-            if (reg.logToSd) _logToSd(dev, reg);
-        } else {
-            dev.errorCount++;
+            if (ok) {
+                dev.pollCount++;
+                reg.lastValue = modbusDecodeValue(reg, &blockBuf[reg.address - b.start]);
+                if (reg.logToSd) _logToSd(dev, reg);
+            } else {
+                dev.errorCount++;
+            }
+            if (reg.logToSd) _appendCsvRow(csvRows, dev, reg, ok);
         }
     }
+    modbusCsvAppendRows(csvRows);
     dev.lastPollMs = (uint32_t)millis();
 
     // Aggregate all successfully read registers into a single monitor line:

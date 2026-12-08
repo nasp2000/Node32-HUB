@@ -1,0 +1,24 @@
+// modbus_csv.h
+// Standard module CSV for Modbus readings (same convention as TDK/IPG):
+// /{sys}/{sys}_MODBUS_DD-MM-YYYY.csv on SD, LittleFS mirror under /data.
+#pragma once
+
+#include <Arduino.h>
+
+#include "feature_flags.h"
+
+#if ENABLE_MODBUS==1
+
+// One append per device poll (rows already newline-terminated). Called by the
+// polling task only when at least one register has "Log" enabled.
+void modbusCsvAppendRows(const String& rows);
+
+// "UINT16"/"INT16"/"UINT32"/"INT32"/"FLOAT32"/"BIT" for the CSV "type" column.
+const char* modbusCsvTypeName(uint8_t dataType);
+
+#else
+
+static inline void modbusCsvAppendRows(const String&) {}
+static inline const char* modbusCsvTypeName(uint8_t) { return ""; }
+
+#endif

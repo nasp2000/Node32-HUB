@@ -1,0 +1,116 @@
+// modbus_csv.cpp — standard module CSV for Modbus readings.
+//
+// Same storage convention as the other modules (TDK/IPG/proximity):
+//   /{sys}/{sys}_MODBUS_DD-MM-YYYY.csv  (flat day file, sd_layout)
+//   SD while mounted, otherwise the LittleFS mirror at /data<path>.
+// Header on a new file, one row per logged register per poll, no fake dates
+// before the clock is set.
+#include "modbus_csv.h"
+
+#include "feature_flags.h"
+#if ENABLE_MODBUS==1
+
+#include <time.h>
+
+#include "ConfigManager.h"
+#include "littlefs_manager.h"
+#include "modbus_core.h"
+#include "sd_layout.h"
+#include "sdcard.h"
+#include "storage_paths.h"
+
+extern ConfigManager configManager;
+
+namespace {
+
+// Timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok
+const char MODBUS_CSV_HEADER[] =
+    "timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok";
+
+String modbusCsvPathNow() {
+    String sys = configManager.getSdcardName();
+    if (sys.isEmpty()) sys = configManager.getSystemName();
+    if (sys.isEmpty()) sys = "SD_LOG";
+    time_t now = time(nullptr);
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    char day[11];
+    snprintf(day, sizeof(day), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+    return sd_layout::dayDataFile(sys, "MODBUS", String(day), "csv");
+}
+
+bool modbusCsvAppendSd(const String& rel, const String& rows) {
+#if ENABLE_SDCARD==1
+    if (!sdMutexLock(pdMS_TO_TICKS(1500))) return false;
+    File f = SD_MMC.open(rel.c_str(), FILE_APPEND);
+    if (!f) { sdMutexUnlock(); return false; }
+    if (f.size() == 0) f.println(MODBUS_CSV_HEADER);
+    f.print(rows);
+    f.close();
+    sdMutexUnlock();
+    return true;
+#else
+    (void)rel; (void)rows;
+    return false;
+#endif
+}
+
+bool modbusCsvAppendFlash(const String& rel, const String& rows) {
+#if ENABLE_FILESYSTEM==1
+    if (!littlefsBegin() || !littlefsMounted()) return false;
+    if (littlefsFreeBytes() < (1024ULL * 1024ULL)) return false;   // /config reserve
+    const String path = storageOnLittleFs(rel);
+    if (!lfsMutexLock(pdMS_TO_TICKS(2000))) return false;
+    const int slash = path.lastIndexOf('/');
+    if (slash > 0) {
+        const String dir = path.substring(0, slash);
+        const int parentSlash = dir.lastIndexOf('/');
+        if (parentSlash > 0) {
+            const String parent = dir.substring(0, parentSlash);
+            if (!LittleFS.exists(parent.c_str())) LittleFS.mkdir(parent.c_str());
+        }
+        if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
+    }
+    File f = LittleFS.open(path.c_str(), FILE_APPEND);
+    if (!f) { lfsMutexUnlock(); return false; }
+    if (f.size() == 0) f.println(MODBUS_CSV_HEADER);
+    f.print(rows);
+    f.close();
+    lfsMutexUnlock();
+    return true;
+#else
+    (void)rel; (void)rows;
+    return false;
+#endif
+}
+
+} // namespace
+
+const char* modbusCsvTypeName(uint8_t dataType) {
+    switch (dataType) {
+        case MB_TYPE_INT16:   return "INT16";
+        case MB_TYPE_UINT32:  return "UINT32";
+        case MB_TYPE_INT32:   return "INT32";
+        case MB_TYPE_FLOAT32: return "FLOAT32";
+        case MB_TYPE_BIT:     return "BIT";
+        default:              return "UINT16";
+    }
+}
+
+void modbusCsvAppendRows(const String& rows) {
+    if (rows.isEmpty()) return;
+    // No clock yet: a 1970 file name would never be emailed or found by date.
+    time_t now = time(nullptr);
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    if (ti.tm_year + 1900 < 2021) return;
+
+    const String rel = modbusCsvPathNow();
+    if (sdcardShouldUseSD()) {
+        modbusCsvAppendSd(rel, rows);
+        return;
+    }
+    modbusCsvAppendFlash(rel, rows);
+}
+
+#endif // ENABLE_MODBUS==1
