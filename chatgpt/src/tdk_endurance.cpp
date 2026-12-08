@@ -16,6 +16,7 @@
 #include <time.h>
 
 #include "ConfigManager.h"
+#include "config_manager_runtime.h"
 #include "littlefs_manager.h"
 #include "log.h"
 #include "sd_layout.h"
@@ -25,6 +26,20 @@
 #include "weekly_rollup.h"
 
 #define TDK_END_RETRY_MS 60000UL
+
+#if ENABLE_SDCARD==1
+static inline bool _useSd() { return sdcardShouldUseSD(); }
+static inline bool _sdLock() { return sdMutexLock(pdMS_TO_TICKS(5000)); }
+static inline void _sdUnlock() { sdMutexUnlock(); }
+static inline bool _sdExists(const char* p) { return SD_MMC.exists(p); }
+static inline File _sdOpen(const char* p, const char* mode) { return SD_MMC.open(p, mode); }
+#else
+static inline bool _useSd() { return false; }
+static inline bool _sdLock() { return false; }
+static inline void _sdUnlock() {}
+static inline bool _sdExists(const char*) { return false; }
+static inline File _sdOpen(const char*, const char*) { return File(); }
+#endif
 
 static TdkWeekCtx s_agg;   // BSS, reused per day (no heap)
 
@@ -101,7 +116,7 @@ static bool _runPath(const char* label, time_t runStart, bool& useSd,
     char runDate[11];
     weeklyRollupDateSuffix(runStart, runDate, sizeof(runDate));
     tdkEndFileName(sys, label, runDate, rel, relCap);
-    useSd = sdcardShouldUseSD();
+    useSd = _useSd();
     if (!useSd && (!littlefsBegin() || !littlefsMounted())) return false;
     if (useSd) snprintf(path, pathCap, "%s", rel);
     else snprintf(path, pathCap, "%s%s", STORAGE_DATA_ROOT, rel);
@@ -116,7 +131,7 @@ static bool _appendRow(const char* label, time_t runStart, const char* dateSuf,
     if (!_runPath(label, runStart, useSd, rel, sizeof(rel), path, sizeof(path))) return false;
 
     if (useSd) {
-        if (!sdMutexLock(pdMS_TO_TICKS(5000))) return false;
+        if (!_sdLock()) return false;
     } else {
         if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;
         char sys[40];
@@ -127,7 +142,7 @@ static bool _appendRow(const char* label, time_t runStart, const char* dateSuf,
     }
 
     const size_t dateLen = strlen(dateSuf);
-    File scan = useSd ? SD_MMC.open(path, FILE_READ) : LittleFS.open(path, "r");
+    File scan = useSd ? _sdOpen(path, FILE_READ) : LittleFS.open(path, "r");
     if (scan) {
         char line[WEEKLY_ROLLUP_LINE_MAX];
         size_t n = 0;
@@ -143,21 +158,21 @@ static bool _appendRow(const char* label, time_t runStart, const char* dateSuf,
         }
         scan.close();
         if (present) {
-            if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+            if (useSd) _sdUnlock(); else lfsMutexUnlock();
             return true;
         }
     }
 
-    File f = useSd ? SD_MMC.open(path, FILE_APPEND) : LittleFS.open(path, FILE_APPEND);
+    File f = useSd ? _sdOpen(path, FILE_APPEND) : LittleFS.open(path, FILE_APPEND);
     if (!f) {
-        if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+        if (useSd) _sdUnlock(); else lfsMutexUnlock();
         return false;
     }
     if (f.size() == 0) f.println(TDK_END_HEADER);
     f.print(row);
     f.flush();
     f.close();
-    if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+    if (useSd) _sdUnlock(); else lfsMutexUnlock();
     return true;
 }
 
@@ -194,9 +209,9 @@ bool tdkEnduranceFileExists(const char* label, long runStart) {
     if (runStart <= 0 || !_runPath(label, (time_t)runStart, useSd, rel, sizeof(rel),
                                    path, sizeof(path))) return false;
     if (useSd) {
-        if (!sdMutexLock(pdMS_TO_TICKS(5000))) return false;
-        const bool found = SD_MMC.exists(path);
-        sdMutexUnlock();
+        if (!_sdLock()) return false;
+        const bool found = _sdExists(path);
+        _sdUnlock();
         return found;
     }
     if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;

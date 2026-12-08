@@ -16,6 +16,7 @@
 #include <time.h>
 
 #include "ConfigManager.h"
+#include "config_manager_runtime.h"
 #include "littlefs_manager.h"
 #include "sd_layout.h"
 #include "sdcard.h"
@@ -24,6 +25,22 @@
 #define WEEKLY_ROLLUP_REBOOT_GUARD_MIN 10
 #define WEEKLY_ROLLUP_BOOT_SETTLE_S    120
 #define WEEKLY_ROLLUP_RETRY_MS         60000UL
+
+// No-SD builds only have the LittleFS mirror: keep the same code path without
+// referencing SD_MMC/sdMutex at all.
+#if ENABLE_SDCARD==1
+static inline bool _useSd() { return sdcardShouldUseSD(); }
+static inline bool _sdLock() { return sdMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS)); }
+static inline void _sdUnlock() { sdMutexUnlock(); }
+static inline bool _sdExists(const char* p) { return SD_MMC.exists(p); }
+static inline File _sdOpen(const char* p, const char* mode) { return SD_MMC.open(p, mode); }
+#else
+static inline bool _useSd() { return false; }
+static inline bool _sdLock() { return false; }
+static inline void _sdUnlock() {}
+static inline bool _sdExists(const char*) { return false; }
+static inline File _sdOpen(const char*, const char*) { return File(); }
+#endif
 
 static char s_doneDay[11] = {0};   // today's close already completed
 static uint32_t s_lastTryMs = 0;
@@ -81,22 +98,22 @@ bool weeklyRollupReadDay(const char* dayTag, const char* dateSuf,
     if (!dayTag || !dateSuf || !cb) return false;
     const String sys = _sysName();
     const String rel = sd_layout::dayDataFile(sys, dayTag, String(dateSuf), "csv");
-    const bool useSd = sdcardShouldUseSD();
+    const bool useSd = _useSd();
     if (!useSd && (!littlefsBegin() || !littlefsMounted())) return false;
     const String path = useSd ? rel : storageOnLittleFs(rel);
 
     if (useSd) {
-        if (!sdMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS))) return false;
-        if (!SD_MMC.exists(rel.c_str())) { sdMutexUnlock(); return false; }
+        if (!_sdLock()) return false;
+        if (!_sdExists(rel.c_str())) { _sdUnlock(); return false; }
     } else {
         if (!lfsMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS))) return false;
         if (!LittleFS.exists(path.c_str())) { lfsMutexUnlock(); return false; }
     }
-    File f = useSd ? SD_MMC.open(path.c_str(), FILE_READ) : LittleFS.open(path.c_str(), "r");
-    if (!f) { if (useSd) sdMutexUnlock(); else lfsMutexUnlock(); return false; }
+    File f = useSd ? _sdOpen(path.c_str(), FILE_READ) : LittleFS.open(path.c_str(), "r");
+    if (!f) { if (useSd) _sdUnlock(); else lfsMutexUnlock(); return false; }
     _forEachLine(f, cb, ctx);
     f.close();
-    if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+    if (useSd) _sdUnlock(); else lfsMutexUnlock();
     return true;
 }
 
@@ -109,23 +126,23 @@ static void _scanDateLine(void* p, const char* line, size_t) {
 
 // 1 = the weekly file already carries this date, 0 = it does not, -1 = I/O error.
 static int _weeklyHasDate(const String& weekRel, const char* dateSuf) {
-    const bool useSd = sdcardShouldUseSD();
+    const bool useSd = _useSd();
     const String path = useSd ? weekRel : storageOnLittleFs(weekRel);
     if (useSd) {
-        if (!sdMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS))) return -1;
+        if (!_sdLock()) return -1;
     } else {
         if (!lfsMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS))) return -1;
     }
-    File f = useSd ? SD_MMC.open(path.c_str(), FILE_READ) : LittleFS.open(path.c_str(), "r");
+    File f = useSd ? _sdOpen(path.c_str(), FILE_READ) : LittleFS.open(path.c_str(), "r");
     if (!f) {
-        if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+        if (useSd) _sdUnlock(); else lfsMutexUnlock();
         return 0;   // absent: start a new file
     }
     WeeklyScanCtx scan = {dateSuf, strlen(dateSuf), false};
     _forEachLine(f, _scanDateLine, &scan);
     const bool found = scan.found;
     f.close();
-    if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+    if (useSd) _sdUnlock(); else lfsMutexUnlock();
     return found ? 1 : 0;
 }
 
@@ -154,7 +171,7 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
     char name[WEEKLY_ROLLUP_NAME_LEN];
     weeklyRollupFileName(sys.c_str(), mod.tag, isoYear, isoWeek, name, sizeof(name));
     const String weekRel(name);
-    const bool useSd = sdcardShouldUseSD();
+    const bool useSd = _useSd();
     if (!useSd && (!littlefsBegin() || !littlefsMounted())) return -1;
 
     const int present = _weeklyHasDate(weekRel, dateSuf);
@@ -169,7 +186,7 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
     if (!mod.hasData(ctx)) { free(ctx); return 2; }
 
     if (useSd) {
-        if (!sdMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS))) { free(ctx); return -1; }
+        if (!_sdLock()) { free(ctx); return -1; }
     } else {
         if (!lfsMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO_TIMEOUT_MS))) { free(ctx); return -1; }
     }
@@ -182,12 +199,12 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
             if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
         }
     }
-    const bool isNew = useSd ? !SD_MMC.exists(weekRel.c_str())
+    const bool isNew = useSd ? !_sdExists(weekRel.c_str())
                              : !LittleFS.exists(path.c_str());
-    File f = useSd ? SD_MMC.open(path.c_str(), FILE_APPEND)
+    File f = useSd ? _sdOpen(path.c_str(), FILE_APPEND)
                    : LittleFS.open(path.c_str(), FILE_APPEND);
     if (!f) {
-        if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+        if (useSd) _sdUnlock(); else lfsMutexUnlock();
         free(ctx);
         return -1;
     }
@@ -198,7 +215,7 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
     f.flush();
     f.close();
 
-    if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+    if (useSd) _sdUnlock(); else lfsMutexUnlock();
     free(ctx);
     return 1;
 }
