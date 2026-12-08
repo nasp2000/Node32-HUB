@@ -195,6 +195,9 @@ static void flashAutoCleanupIfNeeded() {
         // HARD tier: oldest goes whatever its age. SOFT tier: only past keep_days.
         if (!overThreshold && !sd_layout::cleanupDeleteAllowed(ageDays, keepDays)) continue;
         flashDeleteRecursive(fc.path);
+#if ENABLE_FTP_CLIENT==1
+        { extern void ftpForgetSentPath(const char* path); ftpForgetSentPath(fc.path.c_str()); }
+#endif
         if (overThreshold) {
             sendVirtualMessage(buildMessage("Flash Auto-cleanup: deleted %s (usage >%d%%)",
                                               fc.path.c_str(), threshold), INFO);

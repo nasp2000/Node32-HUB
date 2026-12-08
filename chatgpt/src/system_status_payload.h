@@ -375,6 +375,15 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
             out["flash_today_bytes"] = (unsigned long)storLfsTodayB();
             out["flash_avg_writes_day"] = (unsigned long)(flashWriteCount / (uint64_t)storDaysTracked());
             out["cfg_saves_today"] = storCfgToday();
+            // Estimated flash life: conservative NOR endurance (100k cycles) * wear-levelled
+            // partition size. Logical bytes written (not erase cycles) -> rough upper bound.
+            if (flashBytesWritten > 0 && flashTotal > 0) {
+                const unsigned long flashCycles = 100000UL;
+                uint64_t lifeBytes = flashTotal * (uint64_t)flashCycles;
+                int lifePct = (int)((flashBytesWritten * 100ULL) / lifeBytes);
+                if (lifePct > 100) lifePct = 100;
+                out["flash_life_used_pct"] = lifePct;
+            }
         }
     }
 #else
@@ -400,6 +409,15 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
         out["flash_today_bytes"] = (unsigned long)storLfsTodayB();
         out["flash_avg_writes_day"] = (unsigned long)(flashWriteCount / (uint64_t)storDaysTracked());
         out["cfg_saves_today"] = storCfgToday();
+        // Estimated flash life: conservative NOR endurance (100k cycles) * wear-levelled
+        // partition size. Logical bytes written (not erase cycles) -> rough upper bound.
+        if (flashBytesWritten > 0 && flashTotal > 0) {
+            const unsigned long flashCycles = 100000UL;
+            uint64_t lifeBytes = flashTotal * (uint64_t)flashCycles;
+            int lifePct = (int)((flashBytesWritten * 100ULL) / lifeBytes);
+            if (lifePct > 100) lifePct = 100;
+            out["flash_life_used_pct"] = lifePct;
+        }
     }
 #endif
 #else
@@ -411,6 +429,17 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
     uint64_t nvsBytesWritten = nvsGetBytesWritten();
     out["nvs_write_count"] = (unsigned long)nvsWriteCount;
     out["nvs_bytes_written_kb"] = (int)(nvsBytesWritten / 1024ULL);
+    out["nvs_avg_writes_day"] = (unsigned long)(nvsWriteCount / (uint64_t)storDaysTracked());
+    if (nvsBytesWritten > 0 && nvsTotalKb > 0) {
+        // Conservative NOR endurance (100k cycles) over the NVS partition size.
+        // Logical bytes written (not erase cycles) -> rough upper bound.
+        const unsigned long nvsCycles = 100000UL;
+        uint64_t nvsTotalBytes = (uint64_t)nvsTotalKb * 1024ULL;
+        uint64_t lifeBytes = nvsTotalBytes * (uint64_t)nvsCycles;
+        int lifePct = (int)((nvsBytesWritten * 100ULL) / lifeBytes);
+        if (lifePct > 100) lifePct = 100;
+        out["nvs_life_used_pct"] = lifePct;
+    }
 
 #if ENABLE_SDCARD==1
     out["sd_enabled"] = true;

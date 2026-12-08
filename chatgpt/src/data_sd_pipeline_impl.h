@@ -2278,6 +2278,13 @@ static void sdAutoCleanupIfNeeded() {
 
     if (candidates.empty()) { lastCleanupMs = nowMs; return; }
 
+    // File-count guard (owner 2026-12-08): FAT32 dir entry slots are limited by LFN
+    // length (~3k names/dir is a safe ceiling) and big folders slow scans. If we
+    // have too many dated entries, delete the oldest regardless of usage/age (same
+    // as the 80% hard tier) so the folder never hits the FS limit.
+    const bool overCount = (candidates.size() > 3000);
+    const bool hardDelete = overThreshold || overCount;
+
     // Sort oldest first.
     std::sort(candidates.begin(), candidates.end(), [](const DateFolder& a, const DateFolder& b) {
         if (a.year != b.year) return a.year < b.year;
@@ -2300,11 +2307,21 @@ static void sdAutoCleanupIfNeeded() {
             }
         }
         // HARD tier: oldest goes whatever its age. SOFT tier: only past keep_days.
-        if (!overThreshold && !sd_layout::cleanupDeleteAllowed(ageDays, keepDays)) continue;
+        if (!hardDelete && !sd_layout::cleanupDeleteAllowed(ageDays, keepDays)) continue;
         if (df.isDir ? sdcardDeleteFolderRecursive(df.path) : SD_MMC.remove(df.path.c_str())) {
+#if ENABLE_FTP_CLIENT==1
+            // Drop only_new journal entries for the deleted file/dir so a recreated
+            // same-name+size file can be uploaded again (and the journal doesn't keep
+            // dead entries forever).
+            extern void ftpForgetSentPath(const char* path);
+            ftpForgetSentPath(df.path.c_str());
+#endif
             if (overThreshold) {
                 sendVirtualMessage(buildMessage("🗑️ SD Auto-cleanup: deleted %s (usage >%d%%)",
                                                   df.path.c_str(), threshold), INFO);
+            } else if (overCount) {
+                sendVirtualMessage(buildMessage("🗑️ SD Auto-cleanup: deleted %s (file-count limit)",
+                                                  df.path.c_str()), INFO);
             } else {
                 sendVirtualMessage(buildMessage("🗑️ SD Auto-cleanup: deleted %s (older than %dd)",
                                                   df.path.c_str(), keepDays), INFO);

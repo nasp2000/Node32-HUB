@@ -163,6 +163,13 @@ void ftpGetStatusStore(FtpStatusStore& out);
 // Non-blocking busy peek for 1s-tick gates (graceful reboot): try-take the
 // status mutex with zero wait instead of ftpGetStatus()'s 2s blocking take.
 bool ftpIsBusy();
+#if ENABLE_FTP_CLIENT==1
+// Drop journal entries for a file/dir removed by storage cleanup (so a recreated
+// same-name+size file can be uploaded again). No-op if journal missing.
+void ftpForgetSentPath(const char* path);
+#else
+static inline void ftpForgetSentPath(const char*) {}
+#endif
 // Stepwise connection test (greeting + login + PWD + PASV probe, no file
 // written; also reports whether the remote base folder exists). Fills detail.
 bool ftpTestConnection(String& detail);
