@@ -369,6 +369,14 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
 - **Live page poll selector** — the current value is shown next to the label (`mb_poll_cur`)
   and the `<select>` has fixed width/high-contrast `!important` values so the selected
   option is readable regardless of `core.css`.
+- **Heap / poll-task stack (decisão 2026-12-08)** — o stack da tarefa de poll está em
+  **16 KB internos** e fica assim: foi o valor que provou 5 ciclos sem reboot (o de 6 KB
+  rebentava no 2.º poll, durante o flush do `.chart`). A tabela de dispositivos (9,7 KB) já
+  saiu do `.bss` para PSRAM e o documento de 32 KB da secção é PSRAM, por isso o saldo face ao
+  estado anterior é ≈ +0,3 KB. **Só quando houver pressão de heap**: (1) tirar o CSV (SD+LittleFS)
+  e o flush do chart da tarefa de poll, passando-os à tarefa de SD; (2) e só depois pôr o stack
+  do poll em PSRAM (`xTaskCreateStaticPinnedToCore` + `heap_caps_malloc(MALLOC_CAP_SPIRAM)`),
+  libertando os 16 KB — nunca com I/O de flash a correr numa stack externa. Backlog: MODBUS-9.
 - **Device table in PSRAM** — `g_modbusDevices` is 4 × `sizeof(ModbusDevice)` =
   **9728 B** with 32 registers/device, and it is plain data (no DMA, no ISR): it is
   now allocated once with `heap_caps_calloc(..., MALLOC_CAP_SPIRAM)` in
