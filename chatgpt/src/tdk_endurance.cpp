@@ -123,16 +123,17 @@ static bool _runPath(const char* label, time_t runStart, bool& useSd,
     return true;
 }
 
-// True when the run file already carries this date (idempotency, checked before
-// reading a multi-MB day CSV).
-static bool _hasRow(const char* label, time_t runStart, const char* dateSuf) {
+// 1 = the run file already carries this date, 0 = it does not, -1 = I/O error.
+// Checked before reading a multi-MB day CSV; an error aborts the write so a
+// transient lock failure can never append a duplicate row.
+static int _hasRow(const char* label, time_t runStart, const char* dateSuf) {
     char rel[128], path[160];
     bool useSd = false;
-    if (!_runPath(label, runStart, useSd, rel, sizeof(rel), path, sizeof(path))) return false;
+    if (!_runPath(label, runStart, useSd, rel, sizeof(rel), path, sizeof(path))) return -1;
     if (useSd) {
-        if (!_sdLock()) return false;
+        if (!_sdLock()) return -1;
     } else {
-        if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;
+        if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return -1;
     }
     File f = useSd ? _sdOpen(path, FILE_READ) : LittleFS.open(path, "r");
     bool found = false;
@@ -152,7 +153,7 @@ static bool _hasRow(const char* label, time_t runStart, const char* dateSuf) {
         f.close();
     }
     if (useSd) _sdUnlock(); else lfsMutexUnlock();
-    return found;
+    return found ? 1 : 0;
 }
 
 // Appends one row, unless the file already carries that date (idempotent).
@@ -198,7 +199,9 @@ static int _writeDay(const char* label, time_t runStart, time_t runEnd, time_t d
 
     char dateSuf[11];
     weeklyRollupDateSuffix(dayStart, dateSuf, sizeof(dateSuf));
-    if (_hasRow(label, runStart, dateSuf)) { _endUnlock(); return 1; }
+    const int has = _hasRow(label, runStart, dateSuf);
+    if (has < 0) { _endUnlock(); return 0; }
+    if (has == 1) { _endUnlock(); return 1; }
     const int r = _readDay(dateSuf, from, to);
     if (r == 0) { _endUnlock(); return 0; }
     if (r == 2) { _endUnlock(); return 2; }
