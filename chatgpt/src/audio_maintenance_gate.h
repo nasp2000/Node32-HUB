@@ -4,7 +4,7 @@
 // "Is the audio player producing sound right now?"
 //
 // The decode pump runs inside the Arduino loop task (loop_blocks.h →
-// radioAudioRuntimeLoop) and the I2S DMA only cushions ~90 ms, so periodic
+// radioAudioRuntimeLoop) and the I2S DMA only cushions ~46 ms, so periodic
 // maintenance that blocks the loop is heard as a hole in the sound: the
 // deferred SD count enumerates one directory to completion (the root has ~117
 // entries ≈ 3.5 s) and the LittleFS usage refresh walks the filesystem

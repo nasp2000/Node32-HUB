@@ -162,7 +162,7 @@ uint32_t AudioSourceHttpRing::readNonBlock(void* data, uint32_t len) {
 // reconnecting) and then returns 0. The decoders treat 0 as "wait for more
 // data", never as end-of-stream — EOF comes from getSize()/isOpen(). The wait
 // must stay short: read() runs in the Arduino loop task, so every ms spent
-// here is a ms with no decode, and the I2S DMA only covers ~90 ms. The old
+// here is a ms with no decode, and the I2S DMA only covers ~46 ms. The old
 // 250 ms wait turned any hiccup into a quarter-second hole in the sound.
 // The 10 s budget on the very first read stays: nothing is playing yet, and it
 // keeps a slow TLS-less handshake from being mistaken for a dead stream.

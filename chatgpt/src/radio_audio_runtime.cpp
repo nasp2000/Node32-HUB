@@ -250,7 +250,7 @@ static uint8_t s_volume = 30;
 // Dirty flags are per-file and debounced: dragging the volume slider must
 // coalesce into ONE small state write instead of three LittleFS writes (state
 // + queue/favorites, each up to 8KB) per slider tick — the I2S DMA buffers
-// only ~23ms and a blocking write beyond that underruns the audio.
+// only ~46ms and a blocking write beyond that underruns the audio.
 static const uint32_t kPersistDebounceMs = 300;
 static volatile uint8_t s_persistDirty = 0;   // bit0=state, bit1=queue, bit2=favorites
 static volatile uint32_t s_persistAtMs = 0;   // flush no earlier than this uptime

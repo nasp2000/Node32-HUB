@@ -5,7 +5,7 @@
 //
 // The MP3/FLAC/AAC/WAV decode runs inside the Arduino loop task, so the gap
 // between two passes IS the audio continuity budget: only the I2S DMA cushion
-// covers it (~93 ms at 44.1 kHz with UDA1334A_I2S_DMA_BUF_COUNT 8 × 512). A
+// covers it (~46 ms at 44.1 kHz with UDA1334A_I2S_DMA_BUF_COUNT 8 × 256). A
 // longer gap is heard as a hole in the sound, and nothing else reports it —
 // s_lastError and reconnect_attempt stay 0 while the DAC simply runs dry.
 // Counting the gaps turns "the sound stopped again" into a number.
