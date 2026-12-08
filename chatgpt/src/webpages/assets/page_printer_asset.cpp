@@ -3,7 +3,7 @@
 const char PAGE_PRINTER_HEAD[] PROGMEM = R"HEAD(<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1,user-scalable=no'>
 <title>⚙️ System Settings</title><link rel='stylesheet' href='/core.css'>)HEAD";
 
-const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOverlay' style='display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,25,41,0.95);z-index:99999;align-items:center;justify-content:center'><div style='text-align:center'><div style='border:4px solid #1e40af;border-top:4px solid #3b82f6;border-radius:50%;width:50px;height:50px;animation:spin 1s linear infinite;margin:0 auto'></div><p style='color:#e6f1ff;margin-top:15px;font-size:14px' data-i18n='loading'>Processing...</p></div></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}</style><main class='page'><div class='wrap'>
+const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOverlay' style='display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,25,41,0.95);z-index:99999;align-items:center;justify-content:center'><div style='text-align:center'><div style='border:4px solid #1e40af;border-top:4px solid #3b82f6;border-radius:50%;width:50px;height:50px;animation:spin 1s linear infinite;margin:0 auto'></div><p style='color:#e6f1ff;margin-top:15px;font-size:14px' data-i18n='loading'>Processing...</p></div></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}#man_date::-webkit-calendar-picker-indicator,#man_time::-webkit-calendar-picker-indicator{opacity:.9;cursor:pointer}</style><main class='page'><div class='wrap'>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' data-i18n-title='printerTipHome' title='🏠 Go to home page'>🏠 Home</a></div>
 <h1 data-i18n='settPageTitle'>⚙️ System Settings</h1>
 <div id='sett-tabs' class='prn-tab-bar' role='tablist'>
@@ -58,8 +58,8 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
 <h2 style='margin-top:0;font-size:18px;color:#60a5fa'><span style='color:#ffffff'>&#128340;&#65038;</span> <span data-i18n='settClockTitle'>Data e hora</span></h2>
 <div style='font-size:13px;color:#94a3b8;margin-bottom:8px' data-i18n='settClockDesc'>Sem internet, defina aqui a hora local. Nas placas com relógio de hardware (RTC com pilha) fica gravada e sobrevive a cortes de energia.</div>
 <div style='display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap'>
-<input type='date' id='man_date' style='width:170px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
-<input type='time' id='man_time' style='width:130px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
+<input type='date' id='man_date' style='width:170px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px;color-scheme:dark'>
+<input type='time' id='man_time' style='width:130px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px;color-scheme:dark'>
 <button type='button' class='btn' style='padding:8px 18px' onclick='applyManualClock()' data-i18n='btnApplyClock'>Aplicar</button>
 <span id='man_clock_msg' style='font-size:12px;color:#94a3b8'></span>
 </div>
