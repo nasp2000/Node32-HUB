@@ -12,7 +12,6 @@
 #if ENABLE_MODBUS_RTU==0
 static const char MODBUS_NO_RTU_CSS[] = "<style>.mb-rtu,.mb-rtu-sep{display:none!important}</style>";
 #endif
-#endif
 
 static const char MODBUS_RTU_TABS_JS[] = R"JSTABS(<style>
 .mb-tab-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0 0 0}
