@@ -15,6 +15,7 @@
 #include "modbus_tcp.h" // TCP client for isTcp devices
 #include "modbus_runtime.h" // g_modbusMutex
 #include "modbus_block.h" // contiguous reads (one request per block)
+#include "modbus_rx_line.h" // RX-buffer line the alert/recipient rules scan
 #include "modbus_csv.h" // standard day CSV (same layout as TDK/IPG)
 #include "log.h"        // logEvent()
 
@@ -141,25 +142,14 @@ static void _pollDevice(ModbusDevice& dev) {
 
     // Aggregate all successfully read registers into a single monitor line:
     // "[DEV_NAME] Label: value unit | Label2: value2 unit2"
-    // This mirrors the sensor injection pattern instead of injecting one line per register.
+    // This is the RX-buffer line (bufferDados / "Receção de Dados") the alert and
+    // recipient rules scan, so EVERY register that read OK is included — the
+    // per-register "Log" tick only controls the day CSV.
     if (_rxInjectFn) {
         char agg[256];
-        int pos = snprintf(agg, sizeof(agg), "[%s]", dev.name);
-        bool first = true;
-        for (uint8_t ri = 0; ri < dev.registerCount && pos < (int)sizeof(agg) - 1; ri++) {
-            const ModbusRegister& reg = dev.registers[ri];
-            if (!reg.logToSd || !reg.lastOk) continue;
-            int w = snprintf(agg + pos, sizeof(agg) - pos,
-                             "%s %s: %.4g%s%s",
-                             first ? "" : " |",
-                             reg.label, reg.lastValue,
-                             reg.unit[0] ? " " : "", reg.unit);
-            if (w > 0) pos += w;
-            first = false;
-        }
-        if (!first) { // Only inject if at least one register was included
-            _rxInjectFn(agg, (size_t)pos);
-        }
+        const int pos = modbusBuildRxLine(agg, sizeof(agg), dev.name,
+                                          dev.registers, dev.registerCount);
+        if (pos > 0) _rxInjectFn(agg, (size_t)pos);
     }
 }
 
