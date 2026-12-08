@@ -14,6 +14,7 @@
 #endif
 #if ENABLE_FTP_CLIENT==1
 #include "ftp_client.h" // ftpClientInit() at boot (hourly monitor task)
+#include "usb_msc_storage.h" // optional USB pen sink
 #endif
 
 // ── IDF log → Web Serial Monitor bridge ─────────────────────────────────
@@ -441,6 +442,9 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     // on the first FTP page visit, so any reboot silently killed automatic
     // uploads until someone opened /ftp. Idempotent; the 30 s tick runs a
     // cycle only when enabled + auto_upload + interval elapsed + network up.
+#if ENABLE_USB_MSC_STORAGE==1
+    usbMscBegin();   // pen mounts on hot-plug (TinyUSB host task); flag off = no code
+#endif
     ftpClientInit();
 #endif
     heapTraceMark("modules");   // usb/grbl/ftp + the small per-module begins above

@@ -279,6 +279,11 @@
 #endif
 
 // --- FTP client (SD/PSRAM upload to Windows FTP server) ---
+// --- USB pen (Mass Storage) as an extra day-file sink ---
+// 0 = zero code/RAM. Requires ENABLE_USB_HOST=1 when enabled; reuses TinyUSB.
+#ifndef ENABLE_USB_MSC_STORAGE
+  #define ENABLE_USB_MSC_STORAGE      0
+#endif
 #ifndef ENABLE_FTP_CLIENT
   #define ENABLE_FTP_CLIENT           0
 #endif

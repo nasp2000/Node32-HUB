@@ -1,0 +1,49 @@
+#pragma once
+// usb_msc_storage.h — USB pen (Mass Storage) as an extra day-file sink.
+//
+// Compiled only when ENABLE_USB_MSC_STORAGE==1 (default 0), so when no pack
+// enables it the firmware carries zero code and zero RAM for it.
+//
+// Sink order for data files: USB pen (mounted) → SD card → LittleFS mirror.
+// One sink at a time, same rule as the rest of the firmware.
+//
+// Targets: ESP32-S3 and ESP32-P4 (both have the USB-OTG host controller).
+// On the S3 the pen uses the single OTG port, so CDC/GRBL on that port cannot
+// run at the same time.
+//
+// It reuses the TinyUSB host stack (requires ENABLE_USB_HOST=1) and the host
+// MSC class already compiled into arduino-esp32 (CFG_TUH_MSC=1). Enabling it on
+// a pack is the only change needed; the first flag-on build must be validated on
+// the bench (see PAGES/BACKLOG.md USB-1).
+
+#include <Arduino.h>
+#include "feature_flags.h"
+
+#if ENABLE_USB_MSC_STORAGE==1
+
+// Kept for symmetry with other storage backends: the TinyUSB host task is
+// started by usb_host_manager, so this only reports that the backend exists.
+bool usbMscBegin();
+
+// True while a pen is mounted at usbMscMountPoint().
+bool usbMscReady();
+
+// Mount point of a mounted pen ("/usb"), nullptr when not ready.
+const char* usbMscMountPoint();
+
+// Append text to <mount>/<relPath>, creating parent folders. Flushes and closes
+// the file on return so yanking the pen after the call is safe.
+bool usbMscAppendFile(const char* relPath, const String& data);
+
+// No-op: the TinyUSB host task pumps the driver.
+void usbMscPoll();
+
+#else
+
+static inline bool usbMscBegin() { return false; }
+static inline bool usbMscReady() { return false; }
+static inline const char* usbMscMountPoint() { return nullptr; }
+static inline bool usbMscAppendFile(const char*, const String&) { return false; }
+static inline void usbMscPoll() {}
+
+#endif

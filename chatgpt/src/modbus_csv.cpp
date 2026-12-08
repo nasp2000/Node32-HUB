@@ -18,6 +18,7 @@
 #include "sd_layout.h"
 #include "sdcard.h"
 #include "storage_paths.h"
+#include "usb_msc_storage.h"   // optional USB pen sink (flag off = no code)
 
 extern ConfigManager configManager;
 
@@ -105,9 +106,14 @@ void modbusCsvAppendRows(const String& rows) {
     if (!sd_layout::clockReady(now)) return;
 
     const String rel = modbusCsvPathNow();
-    // One sink at a time (same rule as TDK/IPG/proximity): the SD card owns
-    // persistence while `sdcardShouldUseSD()` is true; the LittleFS mirror is
-    // only written when there is no usable card (or the board has no reader).
+    // One sink at a time: USB pen (if the pack enables it and it is mounted) →
+    // SD card → LittleFS mirror. Same rule as TDK/IPG/proximity.
+#if ENABLE_USB_MSC_STORAGE==1
+    if (usbMscReady()) {
+        usbMscAppendFile(rel.c_str(), rows);
+        return;
+    }
+#endif
     if (sdcardShouldUseSD()) {
         modbusCsvAppendSd(rel, rows);
         return;
