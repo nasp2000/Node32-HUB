@@ -112,7 +112,6 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
         nullptr,
         [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
             if (!context.ensureBasicAuth(request)) return;
-            if (index + len != total) return;
             MbBodyAccum::config(request, data, len, index, total);
         });
 
@@ -121,7 +120,6 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
         nullptr,
         [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
             if (!context.ensureBasicAuth(request)) return;
-            if (index + len != total) return;
             MbBodyAccum::pollNow(request, data, len, index, total);
         });
 
@@ -130,7 +128,6 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
         nullptr,
         [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
             if (!context.ensureBasicAuth(request)) return;
-            if (index + len != total) return;
             MbBodyAccum::rtuWrite(request, data, len, index, total);
         });
 
@@ -139,7 +136,6 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
         nullptr,
         [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
             if (!context.ensureBasicAuth(request)) return;
-            if (index + len != total) return;
             MbBodyAccum::scanRtu(request, data, len, index, total);
         });
 
@@ -148,7 +144,6 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
         nullptr,
         [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
             if (!context.ensureBasicAuth(request)) return;
-            if (index + len != total) return;
             MbBodyAccum::scanTcp(request, data, len, index, total);
         });
 
@@ -157,7 +152,6 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
         nullptr,
         [&context](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
             if (!context.ensureBasicAuth(request)) return;
-            if (index + len != total) return;
             MbBodyAccum::write(request, data, len, index, total);
         });
 

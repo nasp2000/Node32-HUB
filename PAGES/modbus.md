@@ -335,6 +335,11 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   change).
 - **RTU tab** — with `ENABLE_MODBUS_RTU=0` the `/modbus-rtu` route does not exist; the
   renderer now hides its nav links so a TCP-only pack (P4_MODBUS) has no dead tab.
+- **Big config saves** — every body-accum POST route in `web_routes_modbus.cpp` dropped all
+  chunks except the last one before calling `MbBodyAccum`, so any config JSON larger than one
+  TCP segment (~1 KB, i.e. >4 registers) was parsed truncated and could wipe `devices`.
+  The outer guard is gone; `MbBodyAccum` accumulates 0..total and parses on completion.
+  Found on the bench with a 16-register POST (`success:true` but `devices:[]`).
 
 Proof: `tests/native/test_modbus_block.cpp` (7 cases / 96 assertions, grouping, gaps,
 overlap, 32-bit widths, per-FC split, cap).
