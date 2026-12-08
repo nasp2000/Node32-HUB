@@ -22,7 +22,8 @@ the page never writes firmware config; all preferences live in the browser
 | Item | Value |
 |---|---|
 | Page URL | `GET /sensor-charts` |
-| Feature flag | Route: `#if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) \|\| ENABLE_RS232_CHARTS==1 \|\| ENABLE_MQ135==1` (`web_routes_monitor.cpp:544`; defaults `config_defaults.h:65-66,165-169`: RS232_CHARTS `1`, AHT20 `0`, SENSOR_CONFIG_PAGE `1`, MQ135 `0`) — renderer guard is narrower, see SC-1 |
+| Feature flag | Route: `#if ((ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) \|\| ENABLE_RS232_CHARTS==1 \|\| ENABLE_MQ135==1) && SELECTED_PACK != PACK_WAVESHARE` (`web_routes_monitor.cpp:570`; defaults `config_defaults.h:65-66,165-169`: RS232_CHARTS `1`, AHT20 `0`, SENSOR_CONFIG_PAGE `1`, MQ135 `0`) — renderer guard is narrower, see SC-1 |
+| Packs | Not registered in **PACK_WAVESHARE (Node32-OEE)**: that pack has the **Charts and OEE** page (`/proximity-dashboard`) and no Data Chart Monitoring button (`home_page_renderer.h` `kHasChartsRoute` excludes it) |
 | WiFi server | `web_routes_monitor.cpp:545` — streams via `sendSensorChartsPageResponse()` |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:335` → `streamSharedSensorChartsPage` (`web_shared_pages.cpp:152`) |
 | Session APIs | `POST /api/sensor-charts-session`, `POST /api/sensor-charts-heartbeat`, `DELETE /api/sensor-charts-session`, `POST /api/sensor-charts-session-end` (`web_routes_config.cpp:468-471`; Ethernet mirrors `ethernet_bootstrap_handlers.h:2023-2050`) |

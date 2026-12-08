@@ -265,6 +265,7 @@ inline void streamHomePageToPrint(Print& out,
                 // Charts LAST in the modules section (Task 2 2026-10-08)
                 constexpr bool kHasChartsRoute =
                     (ENABLE_PAGE_MONITOR==1) &&
+                    (SELECTED_PACK != PACK_WAVESHARE) &&   // OEE pack: Charts and OEE page only
                     (
                         (ENABLE_RS232==1 && SELECTED_PACK != PACK_RAMBOX)
                         || (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1)

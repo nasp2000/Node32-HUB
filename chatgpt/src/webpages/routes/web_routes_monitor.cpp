@@ -567,7 +567,8 @@ void registerMonitorRoutes(AsyncWebServer& server, const WebRouteContext& contex
         request->send(response);
     });
 
-#if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) || ENABLE_RS232_CHARTS==1 || ENABLE_MQ135==1
+#if ((ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) || ENABLE_RS232_CHARTS==1 || ENABLE_MQ135==1) && \
+    (SELECTED_PACK != PACK_WAVESHARE)   // OEE pack uses /proximity-dashboard only
     registerPageGet("/sensor-charts", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (!configManager.getChartsPageEnabled()) {
