@@ -8,6 +8,7 @@
 #if ENABLE_MODBUS==1
 
 #include "config_manager_runtime.h"
+#include "log.h"            // LogLevel (INFO/ERROR) for the allocation message
 #include "feature_flags.h"
 #include <esp_heap_caps.h>
 
