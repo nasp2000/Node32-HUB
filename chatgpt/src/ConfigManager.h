@@ -1537,7 +1537,7 @@ public:
         if (targetH > 87600) targetH = 87600;   // sanity cap: 10 years
         config["tdklambda"]["endurance_target_h"] = targetH;
         config["tdklambda"]["endurance_start_ts"] = (long long)startTs;
-        if (label) config["tdklambda"]["endurance_label"] = label;
+        if (label) config["tdklambda"]["endurance_label"] = String(label);   // own the buffer
         markDirtyAndScheduleSave();
         return true;
     }
