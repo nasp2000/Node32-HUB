@@ -291,7 +291,7 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     mbCfg["slave_enabled"] = incoming["slave_enabled"] | false;
     mbCfg["rtu_baud"]      = incoming["rtu_baud"]      | (uint32_t)9600;
     mbCfg["rtu_data_bits"] = incoming["rtu_data_bits"] | (uint8_t)8;
-    mbCfg["rtu_parity"]    = incoming["rtu_parity"]    | "N";
+    mbCfg["rtu_parity"]    = String(incoming["rtu_parity"] | "N");
     mbCfg["rtu_stop_bits"] = incoming["rtu_stop_bits"] | (uint8_t)1;
     mbCfg["rtu_de_pin"]    = incoming["rtu_de_pin"]    | (int8_t)-1;
     mbCfg["slave_id"]      = incoming["slave_id"]      | (uint8_t)1;
@@ -301,10 +301,10 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
         for (JsonObject d : incoming["devices"].as<JsonArray>()) {
             JsonObject nd = newDevs.createNestedObject();
             nd["slaveId"]   = d["slaveId"]   | (uint8_t)1;
-            nd["name"]      = d["name"]       | "Device";
+            nd["name"]      = String(d["name"] | "Device");
             nd["enabled"]   = d["enabled"]    | false;
             nd["isTcp"]     = d["isTcp"]      | false;
-            nd["tcpHost"]   = d["tcpHost"]    | "";
+            nd["tcpHost"]   = String(d["tcpHost"] | "");
             nd["tcpPort"]   = d["tcpPort"]    | (uint16_t)502;
             nd["pollMs"]    = d["pollMs"]     | (uint32_t)5000;
             nd["retries"]   = d["retries"]    | (uint8_t)3;
@@ -318,8 +318,8 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
                     nreg["type"]   = modbusRegTypeFromJson(r["type"]);
                     nreg["order"]  = modbusRegOrderFromJson(r["order"]);
                     nreg["bit"]    = r["bit"]    | (uint8_t)0;
-                    nreg["label"]  = r["label"]  | "Reg";
-                    nreg["unit"]   = r["unit"]   | "";
+                    nreg["label"]  = String(r["label"] | "Reg");
+                    nreg["unit"]   = String(r["unit"] | "");
                     nreg["scale"]  = r["scale"]  | 1.0f;
                     nreg["offset"] = r["offset"] | 0.0f;
                     nreg["log"]    = r["log"]    | false;

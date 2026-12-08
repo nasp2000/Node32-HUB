@@ -340,6 +340,12 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   TCP segment (~1 KB, i.e. >4 registers) was parsed truncated and could wipe `devices`.
   The outer guard is gone; `MbBodyAccum` accumulates 0..total and parses on completion.
   Found on the bench with a 16-register POST (`success:true` but `devices:[]`).
+- **Saved strings were dangling** — `POST /api/modbus/config` stored `const char*` values
+  borrowed from the request JSON (`name`, `tcpHost`, `label`, `unit`, `rtu_parity`) into the
+  persistent config document. The request document is freed before the deferred save, so the
+  file came out with NUL/garbage (`tcpHost` empty after reboot, parity "\u0000"). All five are
+  now copied through `String()`. This is why a saved device looked fine in RAM (pointer still
+  alive) and broke after the next reboot.
 
 Proof: `tests/native/test_modbus_block.cpp` (7 cases / 96 assertions, grouping, gaps,
 overlap, 32-bit widths, per-FC split, cap).
