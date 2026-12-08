@@ -43,6 +43,12 @@ String modbusCsvPathNow() {
 bool modbusCsvAppendSd(const String& rel, const String& rows) {
 #if ENABLE_SDCARD==1
     if (!sdMutexLock(pdMS_TO_TICKS(1500))) return false;
+    // The direct writers bypass the SD pipeline that creates /<sys>.
+    const int slash = rel.lastIndexOf('/');
+    if (slash > 0) {
+        const String dir = rel.substring(0, slash);
+        if (!SD_MMC.exists(dir.c_str())) SD_MMC.mkdir(dir.c_str());
+    }
     // FILE_APPEND on a missing file fails on SD_MMC: create it first.
     const bool isNew = !SD_MMC.exists(rel.c_str());
     File f = SD_MMC.open(rel.c_str(), isNew ? FILE_WRITE : FILE_APPEND);

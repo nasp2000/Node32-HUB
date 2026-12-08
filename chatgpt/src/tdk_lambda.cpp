@@ -488,6 +488,11 @@ void rotateCsvIfFormatChanged(const String& path) {
 bool appendBlockSd(const String& path, const String& rows) {
 #if ENABLE_SDCARD==1
     if (!sdMutexLock(pdMS_TO_TICKS(1500))) return false;
+    const int slash = path.lastIndexOf('/');
+    if (slash > 0) {
+        const String dir = path.substring(0, slash);
+        if (!SD_MMC.exists(dir.c_str())) SD_MMC.mkdir(dir.c_str());
+    }
     const bool isNew = !SD_MMC.exists(path.c_str());
     File f = SD_MMC.open(path.c_str(), isNew ? FILE_WRITE : FILE_APPEND);
     if (!f) { sdMutexUnlock(); return false; }

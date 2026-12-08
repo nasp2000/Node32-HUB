@@ -199,6 +199,13 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
             if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
         }
     }
+    if (useSd) {
+        const int slash = weekRel.lastIndexOf('/');
+        if (slash > 0) {
+            const String dir = weekRel.substring(0, slash);
+            if (!_sdExists(dir.c_str())) { _sdLock(); SD_MMC.mkdir(dir.c_str()); _sdUnlock(); }
+        }
+    }
     const bool isNew = useSd ? !_sdExists(weekRel.c_str())
                              : !LittleFS.exists(path.c_str());
     File f = useSd ? _sdOpen(path.c_str(), isNew ? FILE_WRITE : FILE_APPEND)

@@ -174,6 +174,13 @@ static bool _appendRow(const char* label, time_t runStart, const char* row) {
         if (!LittleFS.exists(dir)) LittleFS.mkdir(dir);
     }
 
+    if (useSd) {
+        const int slash = rel.lastIndexOf('/');
+        if (slash > 0) {
+            const String dir = rel.substring(0, slash);
+            if (!_sdExists(dir.c_str())) { _sdLock(); SD_MMC.mkdir(dir.c_str()); _sdUnlock(); }
+        }
+    }
     const bool isNew = useSd ? !_sdExists(path) : !LittleFS.exists(path);
     File f = useSd ? _sdOpen(path, isNew ? FILE_WRITE : FILE_APPEND)
                    : LittleFS.open(path, FILE_APPEND);
