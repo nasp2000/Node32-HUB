@@ -21,7 +21,7 @@
 #include "log.h"        // logEvent()
 
 // Task configuration
-#define MB_POLL_TASK_STACK  6144
+#define MB_POLL_TASK_STACK  16384   // chart flush + CSV (SD+LittleFS) run inside this task; 6 KB overflowed on the 2nd poll
 #define MB_POLL_TASK_PRIO   2
 #define MB_POLL_TASK_CORE   0   // Core 0: same as SD and email background tasks
 
