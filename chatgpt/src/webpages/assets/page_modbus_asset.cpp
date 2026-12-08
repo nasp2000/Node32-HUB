@@ -590,8 +590,8 @@ function _renderTcpDev(d,di){
     +'<span style="font-size:11px;color:#94a3b8" title="Enable/disable this device" data-i18n-title="modbusTipSlaveId">Ativo / Active</span>'
     +'<input type="checkbox" id="d_'+di+'_en"'+(d.enabled?' checked':'')+' style="width:16px;height:16px;accent-color:#0891b2;margin:4px 0 2px 2px">'
     +'</label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px" title="MBAP unit ID sent to the PLC (S7-1200 MB_SERVER: MB_UNIT_ID, default 255)" data-i18n-title="modbusTipSlaveId">'
-     +'<span style="font-size:11px;color:#94a3b8">Unit ID</span>'
+    +'<label style="display:flex;flex-direction:column;gap:3px" title="MBAP unit ID sent to the PLC (S7-1200 MB_SERVER: MB_UNIT_ID, default 255)" data-i18n-title="mbUnitIdTip">'
+     +'<span style="font-size:11px;color:#94a3b8" data-i18n="mbUnitId">Unit ID</span>'
      +'<input type="number" id="d_'+di+'_sid" value="'+(d.slaveId||1)+'" min="1" max="255" style="width:80px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
     +'</label>'
     +'<label style="display:flex;flex-direction:column;gap:3px">'
@@ -828,8 +828,8 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
    <div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px'>
     <span id='mb_live_status' style='color:#94a3b8;font-size:13px'>A carregar...</span>
     <div style='display:flex;gap:8px;align-items:center'>
-     <label style='display:flex;align-items:center;gap:6px;font-size:13px;color:#94a3b8' title='Intervalo de poll no dispositivo (minimo 1 minuto)'>
-      Poll
+     <label style='display:flex;align-items:center;gap:6px;font-size:13px;color:#94a3b8' title='Device poll interval (minimum 1 minute)' data-i18n-title='mbPollMinTip'>
+      <span data-i18n='mbPollMin'>Poll</span>
       <select id='mb_poll_min' onchange='mbSetPoll(this.value)' style='padding:5px 8px;background:#0f172a;color:#e0e7ff;border:1px solid #2563eb;border-radius:4px;font-size:13px'>
        <option value='1' selected>1 min</option>
        <option value='3'>3 min</option>

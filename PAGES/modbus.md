@@ -318,6 +318,27 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 
 ---
 
+### i18n audit (2026-12-08) — Modbus pages are mostly PT-only
+
+Checked every field on `/modbus-rtu`, `/modbus-tcp` and `/modbus-live` against
+`lang_pt_ui.h` / `lang_en_ui.h` (3664 keys each, key sets identical):
+
+| Page | `<th>` with i18n | `<label>` with i18n | `<button>` with i18n | `<option>` with i18n |
+|---|---|---|---|---|
+| RTU | 1 / 3 | 7 / 26 | 4 / 9 | 1 / 14 |
+| TCP | 3 / 17 | 1 / 14 | 4 / 9 | 0 / 5 |
+| Live | 0 / 4 | 1 / 4 | 3 / 3 | 0 / 13 |
+
+- All 43 `data-i18n*` keys used by the three pages exist in **both** language
+  files (no missing key, `validate_i18n` OK after regenerating the gzip assets).
+- The remaining fields are hardcoded PT strings, so an EN build still shows
+  "Guardar TCP", "Ativo / Active", "Legenda dos campos", etc. This is the
+  long-standing MODBUS-? finding, not a regression.
+- New controls added for the P4 pack are bilingual: `mbUnitId` (Unit ID / ID
+  Unitário), `mbUnitIdTip`, `mbPollMin` (Poll / Intervalo) and `mbPollMinTip`.
+- Translating the rest is a mechanical pass (~70 strings × 2 files) and would
+  need a fresh `gen_gzip_assets.py` + i18n validation.
+
 ### MODBUS-2 (2026-12-07) — Siemens polling: unit ID, block reads, 32 tags, standard CSV
 
 Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
