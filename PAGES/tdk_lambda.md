@@ -473,7 +473,9 @@ Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é f
   médias são ponderadas pelas `samples` de cada janela do CSV diário TDK. Grava no fecho do dia
   (a mesma janela calma do rollup semanal) e uma linha parcial no Stop/alvo atingido — **1 a 2
   escritas por dia**, sem heap (acumulador fixo em BSS; lê o CSV diário linha a linha). Idempotente
-  por data (catch-up de 7 dias); no alvo o ensaio fecha sozinho e o ficheiro fica guardado.
+  por data (catch-up de 7 dias); no alvo o ensaio fecha sozinho e o ficheiro fica guardado. O
+  `endurance.*.csv` está **protegido da limpeza automática** (a data é o início; um ensaio longo
+  pareceria antigo) — apaga-se à mão no explorador quando já não interessar.
 - **Marcador de arranque**: cada boot escreve `# BOOT <ts> uptime_s=<n> target_h=<n>` no CSV do dia
   (uma linha por arranque: a análise de lacunas sabe quando o gravador reiniciou).
 - **DAILY_TOTAL** enriquecido: `# DAILY_TOTAL <data> wh=… kwh=… cost_eur=… samples=<n> poll_fail=<n>`

@@ -25,9 +25,9 @@
 
 #define AMADA_WEEK_HEADER \
     "date,prg,welds,count_last,count_delta,gplus,gminus,is1_avg,ps1_avg,tw1_avg,is2_avg,ps2_avg,tw2_avg"
-#define AMADA_MAX_PROGRAMS 16
+#define AMADA_MAX_PROGRAMS 64   // daily programs kept in the weekly CSV
 #define AMADA_REPORT_HOURS 12
-#define AMADA_REPORT_ROWS  AMADA_MAX_PROGRAMS
+#define AMADA_REPORT_ROWS  16   // summary lines in the email
 
 struct AmadaProgram {
     int      prg;
