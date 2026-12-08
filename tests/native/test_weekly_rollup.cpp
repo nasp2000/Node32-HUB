@@ -141,23 +141,24 @@ TEST_CASE("IPG: quoted fields, setpoint/temperature, status changes, errors") {
     feed(c, "2026-12-08 10:03:00,STA,STA: 4104");
     feed(c, "2026-12-08 10:04:00,STA,STA: 4104");
     feed(c, "2026-12-08 10:05:00,SDC,ERR: out of range");
+    feed(c, "2026-12-08 10:06:00,RCT,  RCT: 35.5");   // leading spaces from the console
     REQUIRE(ipgWeekHasData(&c));
-    CHECK(c.commands == 6);
-    CHECK(c.ok == 5);
+    CHECK(c.commands == 7);
+    CHECK(c.ok == 6);
     CHECK(c.err == 1);
     CHECK(c.rcsN == 1);
     CHECK(c.rcsMax == doctest::Approx(56.7));
-    CHECK(c.rctMax == doctest::Approx(34.5));
+    CHECK(c.rctMax == doctest::Approx(35.5));
     CHECK(c.staLast == 4104);
     CHECK(c.staChanges == 1);
 
     WeeklyRollupSink sink = makeSink();
     ipgWeekRows(&c, "08-12-2026", sink);
-    CHECK(g_rows.rfind("08-12-2026,6,5,1,56.70,56.70,56.70,34.50,34.50,34.50,4104,1", 0) == 0);
+    CHECK(g_rows.rfind("08-12-2026,7,6,1,56.70,56.70,56.70,35.00,34.50,35.50,4104,1", 0) == 0);
 
     const std::string body = ipgReportBody("08-12-2026", c);
     CHECK(body.find("Registos: (IPG 08-12-2026)") == 0);
-    CHECK(body.find("Comandos 6   OK 5   Erros 1") != std::string::npos);
+    CHECK(body.find("Comandos 7   OK 6   Erros 1") != std::string::npos);
     CHECK(body.find("Setpoint") != std::string::npos);
     CHECK(body.find("Estado") != std::string::npos);
 }
