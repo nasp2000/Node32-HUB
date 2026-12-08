@@ -258,8 +258,7 @@ bool tdkEnduranceFinalize(long runStart, long runEnd) {
     bool ok = true;
     for (int back = WEEKLY_ROLLUP_CATCHUP_DAYS; back >= 0; --back) {
         const time_t ref = end - (time_t)back * 86400;
-        if (_dayStart(ref + 86400) <= (time_t)runStart) break;
-        (void)_writeDay(label.c_str(), (time_t)runStart, end, ref);
+        (void)_writeDay(label.c_str(), (time_t)runStart, end, ref);   // skips days outside the run
     }
     return ok;
 }
@@ -293,8 +292,7 @@ void tdkEnduranceTick() {
 
     for (int back = WEEKLY_ROLLUP_CATCHUP_DAYS; back >= 1; --back) {
         const time_t ref = now - (time_t)back * 86400;
-        if (_dayStart(ref + 86400) <= (time_t)start) break;
-        (void)_writeDay(label.c_str(), (time_t)start, now, ref);
+        (void)_writeDay(label.c_str(), (time_t)start, now, ref);   // skips days before the run
     }
     snprintf(s_doneDay, sizeof(s_doneDay), "%s", today);
 }
