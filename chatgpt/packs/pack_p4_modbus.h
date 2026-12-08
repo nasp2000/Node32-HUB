@@ -7,7 +7,8 @@
 //                 - Ethernet RMII (onboard PHY) for Modbus TCP master + slave :502
 //                 - WiFi (on-module ESP32-C6 over SDIO) on the local network with
 //                   internet, for email, scheduled reports and NTP
-//                 - no RS232 in this pack; the charts stay on (Modbus series)
+//                 - RS232 compiled only as a P4 boot workaround (runtime off,
+//                   UART2 pins free); the charts stay on (Modbus series)
 //               Both networks run at the same time: Modbus reaches the PLC on the
 //               Ethernet subnet by destination, email/reports leave through the
 //               WiFi default route. Keep the PLC VLAN without a gateway.
@@ -33,9 +34,11 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- No RS232 in this pack (the charts stay, fed by Modbus) ---
+// --- RS232: compiled only so this P4 pack boots (the module's PSRAM task path
+//     panics when the RS232 module is compiled out); runtime disabled below,
+//     the UART2 pins stay free. The charts stay, fed by Modbus. ---
 #undef ENABLE_RS232
-#define ENABLE_RS232 0
+#define ENABLE_RS232 1
 #undef ENABLE_RS232_CHARTS
 #define ENABLE_RS232_CHARTS 1   // charts page + Modbus .chart series
 
