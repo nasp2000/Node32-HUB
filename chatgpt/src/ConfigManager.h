@@ -68,6 +68,20 @@ private:
     SpiRamJsonDocument recipDoc;         // recipients_slots + numeric_rules → /config/recipients.json — in PSRAM
     SpiRamJsonDocument schedDoc;         // sched_cmd + sched_dt + counters  → /config/sched.json — in PSRAM
     SpiRamJsonDocument modbusDoc;        // modbus section (devices array can be large) → /config/modbus.json — in PSRAM
+    // Replace a section with a freshly allocated document. ArduinoJson v6 does
+    // not return the pool after remove()/recreate, so repeatedly saving a big
+    // section (4x32 registers) used to overflow and truncate silently.
+    bool replaceSection(const char* name, JsonVariantConst value) {
+        if (!name) return false;
+        if (strcmp(name, "modbus") == 0) {
+            modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
+            modbusDoc["modbus"].set(value);
+            return modbusDoc["modbus"].is<JsonObject>();
+        }
+        return false;
+    }
+
+
     const unsigned long SAVE_DELAY = 1200; // Wait at least 1.2s after the last change before persisting
     const uint32_t SAVE_LOOP_PROTECTION_THRESHOLD = 100; // Max saves per minute (alarm threshold)
     static const size_t MAX_SAVED_NETWORKS = 5; // network limit
@@ -291,7 +305,7 @@ public:
         config(24576),      // 24KB pool (16KB filled in real use: alerts import then lost slots; PSRAM plentiful)
         recipDoc(8192),     // recipients_slots (user-typed names + emails arrays) + numeric_rules, 2x worst case
         schedDoc(ENABLE_SCHEDULER == 1 ? 8192 : 256),   // 8KB if scheduler active (SCHED_DT_SLOT_MAX dt slots + sched_cmd slots + last_run_day anchors: 16 full dt slots measure ~5.9KB); 256B otherwise
-        modbusDoc(ENABLE_MODBUS == 1 ? 12288 : 256)     // 12KB if modbus active: 4 devices x up to 32 registers with all fields do not fit 4KB (silent truncation); 256B otherwise
+        modbusDoc(ENABLE_MODBUS == 1 ? 32768 : 256)     // 32KB if modbus active: 4 devices x 32 registers x all fields (~25KB) must fit with margin; 256B otherwise
     { initDefaults(); }
 
     // Returns a mutable reference to a top-level section of the config document.

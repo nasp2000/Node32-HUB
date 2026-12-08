@@ -282,10 +282,10 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
             }
         }
     }
-    if (!configManager.getSection("modbus").is<JsonObject>()) {
-        configManager.getSection("modbus").to<JsonObject>();
-    }
-    JsonObject mbCfg = configManager.getSection("modbus").as<JsonObject>();
+    // Build the new section in a FRESH document, validate it, and only then
+    // swap it in: a failure never leaves a half-written config behind.
+    SpiRamJsonDocument outDoc(32768);
+    JsonObject mbCfg = outDoc.createNestedObject("modbus");
     mbCfg["enabled"]       = incoming["enabled"]       | false;
     mbCfg["rtu_enabled"]   = incoming["rtu_enabled"]   | false;
     mbCfg["tcp_enabled"]   = incoming["tcp_enabled"]   | false;
@@ -354,6 +354,10 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
                 return;
             }
         }
+    }
+    if (!configManager.replaceSection("modbus", mbCfg)) {
+        res.send(500, "application/json", "{\"success\":false,\"error\":\"config section swap failed\"}");
+        return;
     }
     configManager.markDirtyAndScheduleSave();
     diagTraceMark("modbus:cfg_save");
