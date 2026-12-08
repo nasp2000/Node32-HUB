@@ -3,6 +3,7 @@
 #include "feature_flags.h"
 
 #include "../../psram_helpers.h"
+#include "../../diag_trace.h"
 #if ENABLE_MODBUS==1
 
 #include <Arduino.h>
@@ -329,7 +330,33 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
             }
         }
     }
+    // A full 4x32 configuration must fit the section pool; fail loud instead of
+    // silently dropping the device/register tail (ArduinoJson v6 stops writing
+    // when the document is full).
+    const size_t wantDevs = incoming.containsKey("devices") && incoming["devices"].is<JsonArray>()
+                                ? incoming["devices"].as<JsonArray>().size() : 0;
+    diagTraceMark("modbus:cfg_build");
+    if (wantDevs != newDevs.size()) {
+        configManager.markDirtyAndScheduleSave();
+        res.send(500, "application/json", "{\"success\":false,\"error\":\"config pool full (devices)\"}");
+        return;
+    }
+    {
+        size_t di = 0;
+        for (JsonObject d : incoming["devices"].as<JsonArray>()) {
+            const size_t wantRegs = (d.containsKey("regs") && d["regs"].is<JsonArray>())
+                                        ? d["regs"].as<JsonArray>().size() : 0;
+            JsonObject built = newDevs[di++].as<JsonObject>();
+            JsonArray got = built["regs"].as<JsonArray>();
+            if (wantRegs != got.size()) {
+                configManager.markDirtyAndScheduleSave();
+                res.send(500, "application/json", "{\"success\":false,\"error\":\"config pool full (registers)\"}");
+                return;
+            }
+        }
+    }
     configManager.markDirtyAndScheduleSave();
+    diagTraceMark("modbus:cfg_save");
     if (!configManager.saveSection("modbus")) {
         res.send(500, "application/json", "{\"success\":false,\"message\":\""+L(activeLang->apiErrSaveModbus)+"\"}");
         return;

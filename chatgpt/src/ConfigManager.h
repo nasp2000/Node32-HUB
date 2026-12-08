@@ -291,7 +291,7 @@ public:
         config(24576),      // 24KB pool (16KB filled in real use: alerts import then lost slots; PSRAM plentiful)
         recipDoc(8192),     // recipients_slots (user-typed names + emails arrays) + numeric_rules, 2x worst case
         schedDoc(ENABLE_SCHEDULER == 1 ? 8192 : 256),   // 8KB if scheduler active (SCHED_DT_SLOT_MAX dt slots + sched_cmd slots + last_run_day anchors: 16 full dt slots measure ~5.9KB); 256B otherwise
-        modbusDoc(ENABLE_MODBUS == 1 ? 4096 : 256)      // 4KB if modbus active; 256B otherwise (scalar fields only)
+        modbusDoc(ENABLE_MODBUS == 1 ? 12288 : 256)     // 12KB if modbus active: 4 devices x up to 32 registers with all fields do not fit 4KB (silent truncation); 256B otherwise
     { initDefaults(); }
 
     // Returns a mutable reference to a top-level section of the config document.
