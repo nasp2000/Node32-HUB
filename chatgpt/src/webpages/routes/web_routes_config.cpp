@@ -52,6 +52,7 @@
 void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("GET",  "/api/config", handleConfigGet);
     registerApiRoute("POST", "/api/config", handleConfigPost);
+    registerApiRoute("POST", "/api/datetime-set", handleDateTimeSetPost);
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
     registerApiRoute("POST", "/api/email-test", handleEmailTestPost);
 #if ENABLE_SMTP==1

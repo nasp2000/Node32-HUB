@@ -339,3 +339,22 @@ from `config_handler.cpp`.
 | Web tests | `tests/web/test_printer_tabs.js`, `tests/web/test_sdcard_feedback.js`, `tests/web/test_display_tab.js` |
 
 | 9 | **Storage folder line described the pre-UID368 layout** ("System Name + date"), but a day file is now `<sys>/<sys>_<MODULE>_<DD-MM-YYYY>.<ext>` (LittleFS under `/data`). **Fixed (2026-12-02):** `sdInfoFolder` (EN+PT) and the fragment say `SystemName_MODULE_DD-MM-YYYY.ext in the system folder (/data on LittleFS)`, still one short line (<140 visible chars) so the T54 length test holds. | Low | **fixed** |
+
+---
+
+## Clock: manual date/time (2026-12-08)
+
+The **Language / NTP** tab now has a **Data e hora** block (`#man_date`, `#man_time`, button
+`applyManualClock()`), available **always** — with or without internet and with or without a
+hardware RTC:
+
+- `POST /api/datetime-set` `{date:"YYYY-MM-DD", time:"HH:MM"}` parses the fields as **local
+  time in the configured timezone** (`mktime`), calls `settimeofday()` and, when the board has
+  `BOARD_HAS_DS3231=1`, writes the UTC value to the battery RTC (`rtcWrite`) so it survives a
+  power cut. The inputs prefill from the browser clock.
+- This is what makes the day-file rule usable on an offline machine: with neither NTP nor a
+  hardware RTC, the clock only lasts until the next reboot; with the DS3231 (e.g. Waveshare
+  8DI8DO / Node32-OEE) the value persists.
+- The rule for all **data files** (CSV/charts) is unchanged and uniform: written only when
+  `sd_layout::clockReady()` is true — valid clock from **NTP or hardware RTC**, never a fake
+  1970 date; config JSON and logs are not affected by this rule.

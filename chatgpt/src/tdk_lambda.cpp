@@ -772,6 +772,9 @@ bool tdkCsvFlushPending() {
     // format switch must already move the old file away.
     rotateCsvIfFormatChanged(path);
     if (s_csvPending.isEmpty()) return true;
+    // One rule for every day file: only after NTP or the battery RTC has set
+    // the system clock (no 1970 files, no dependence on WiFi itself).
+    if (!sd_layout::clockReady(time(nullptr))) return false;
     if (sdcardShouldUseSD()) {
         if (appendBlockSd(path, s_csvPending)) {
             for (size_t i = 0; i < s_csvPending.length(); ++i) if (s_csvPending[i] == '\n') s_csvRows++;

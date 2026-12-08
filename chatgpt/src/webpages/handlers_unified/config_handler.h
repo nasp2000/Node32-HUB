@@ -6,6 +6,8 @@
 void handleConfigGet(HttpRequest& req, HttpResponse& res);
 // POST /api/config (form-urlencoded or JSON, requires section= in body)
 void handleConfigPost(HttpRequest& req, HttpResponse& res);
+// POST /api/datetime-set — set the clock manually (works with no internet; writes the RTC)
+void handleDateTimeSetPost(HttpRequest& req, HttpResponse& res);
 // GET /api/configs — snapshot of saved config values
 void handleConfigsGet(HttpRequest& req, HttpResponse& res);
 // GET /api/access-config — lightweight web/access settings

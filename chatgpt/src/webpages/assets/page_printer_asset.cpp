@@ -57,12 +57,36 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
 </div>
 
 
+<div style='margin-top:20px;padding-top:16px;border-top:1px solid #1e66c7'>
+<h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='settClockTitle'>&#128340; Data e hora</h2>
+<div style='font-size:13px;color:#94a3b8;margin-bottom:8px' data-i18n='settClockDesc'>Sem internet, defina aqui a hora local. Nas placas com relógio de hardware (RTC com pilha) fica gravada e sobrevive a cortes de energia.</div>
+<div style='display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap'>
+<input type='date' id='man_date' style='width:170px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
+<input type='time' id='man_time' style='width:130px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
+<button type='button' class='btn' style='padding:8px 18px' onclick='applyManualClock()' data-i18n='btnApplyClock'>Aplicar</button>
+<span id='man_clock_msg' style='font-size:12px;color:#94a3b8'></span>
+</div>
+</div>
 <div id='sett-save-row' style='text-align:center;margin-top:20px'><button type='submit' class='btn' style='padding:10px 24px' data-i18n='btnSave' data-i18n-title='printerTipSave' title='Save printer config'>💾 Save</button></div></form>
 )BODY";
 
 const char PAGE_PRINTER_SCRIPT[] PROGMEM = R"PJS(<script>
 function mdnsHost(name){name=String(name||'Node32-HUB').toLowerCase();var out='';for(var i=0;i<name.length;i++){var code=name.charCodeAt(i);var ch=name[i];if((code>=97&&code<=122)||(code>=48&&code<=57))out+=ch;else if(out.length&&out[out.length-1]!=='-')out+='-';}while(out.length&&out.charAt(out.length-1)==='-')out=out.slice(0,-1);return out||'node32hub'}
 function updateMdnsAddr(name){var el=document.getElementById('mdnsAddr');if(!el)return;var h=mdnsHost(name);el.innerHTML='<a href="http://'+h+'.local" target="_blank">http://'+h+'.local</a>';}
+function applyManualClock(){
+ var dEl=document.getElementById('man_date'),tEl=document.getElementById('man_time'),m=document.getElementById('man_clock_msg');
+ if(!dEl||!tEl||!dEl.value||!tEl.value){if(m)m.textContent='—';return;}
+ fetch('/api/datetime-set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:dEl.value,time:tEl.value})})
+  .then(function(r){return r.json();})
+  .then(function(j){if(m)m.textContent=(j&&j.success)?'OK':'Erro';customAlert((j&&j.success)?_t('clockApplied','Hora aplicada'):_t('clockApplyErr','Erro ao aplicar a hora'));})
+  .catch(function(){if(m)m.textContent='Erro';});
+}
+function prefillManualClock(){
+ var n=new Date();function p(x){return (x<10?'0':'')+x;}
+ var de=document.getElementById('man_date'),te=document.getElementById('man_time');
+ if(de&&!de.value)de.value=n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate());
+ if(te&&!te.value)te.value=p(n.getHours())+':'+p(n.getMinutes());
+}
 function loadCurrentConfig(){
     fetch('/api/config?section=system&t='+Date.now(),{cache:'no-cache'}).then(r=>r.json()).then(d=>{
             let tz=d.ntp_timezone;if(tz===undefined)tz=d.timezone;if(tz===undefined&&d.ntp)tz=d.ntp.timezone;
@@ -79,7 +103,7 @@ function loadCurrentConfig(){
             if(typeof window.setUiLanguagePref==='function')window.setUiLanguagePref(sl);
     }).catch(e=>setTimeout(loadCurrentConfig,2000));
 }
-window.addEventListener('load',function(){var si=document.getElementById('system_name');if(si){si.addEventListener('input',function(){updateMdnsAddr(si.value);});}loadCurrentConfig();});
+window.addEventListener('load',function(){prefillManualClock();var si=document.getElementById('system_name');if(si){si.addEventListener('input',function(){updateMdnsAddr(si.value);});}loadCurrentConfig();});
 document.getElementById('printer-form').addEventListener('submit',function(e){
 e.preventDefault();
 var btn=this.querySelector('button[type="submit"]');disableBtn(btn);showLoading();

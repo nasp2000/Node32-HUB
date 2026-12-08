@@ -99,11 +99,10 @@ const char* modbusCsvTypeName(uint8_t dataType) {
 
 void modbusCsvAppendRows(const String& rows) {
     if (rows.isEmpty()) return;
-    // No clock yet: a 1970 file name would never be emailed or found by date.
-    time_t now = time(nullptr);
-    struct tm ti = {};
-    localtime_r(&now, &ti);
-    if (ti.tm_year + 1900 < 2021) return;
+    // Same clock rule as every other day-file writer: no valid clock (NTP or a
+    // battery RTC applied at boot) means no file — never a 1970 name.
+    const time_t now = time(nullptr);
+    if (!sd_layout::clockReady(now)) return;
 
     const String rel = modbusCsvPathNow();
     // One sink at a time (same rule as TDK/IPG/proximity): the SD card owns

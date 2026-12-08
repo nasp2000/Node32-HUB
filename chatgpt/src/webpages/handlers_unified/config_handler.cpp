@@ -10,6 +10,8 @@
 #include "../../psram_helpers.h"
 #include "../../telnet_server.h"
 #include <WiFi.h>
+#include <sys/time.h>
+#include "../../rtc_ds3231.h"   // rtcWrite() when the board has a battery clock
 #include "network_handler.h"
 #if defined(TARGET_BOARD_S3_TOUCH7) && TARGET_BOARD_S3_TOUCH7==1
 #include "../../touch7_display.h" // Touch7FlashGuard (quiesce RGB around flash writes)
@@ -647,6 +649,48 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
 }
 
 // ── GET /api/configs ──────────────────────────────────────────────────
+
+
+// POST /api/datetime-set — {date:"YYYY-MM-DD", time:"HH:MM"}
+// Always available: with internet the clock comes from NTP, with a battery RTC
+// it survives the power cut, and this lets the operator set it with neither.
+void handleDateTimeSetPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(256);
+    if (deserializeJson(doc, req.body) != DeserializationError::Ok) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"JSON parse error\"}");
+        return;
+    }
+    const char* date = doc["date"] | "";
+    const char* time = doc["time"] | "";
+    int y = 0, mo = 0, d = 0, hh = 0, mi = 0;
+    if (sscanf(date, "%d-%d-%d", &y, &mo, &d) != 3 ||
+        sscanf(time, "%d:%d", &hh, &mi) != 2) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"date/time format\"}");
+        return;
+    }
+    if (y < 2024 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > 31 ||
+        hh < 0 || hh > 23 || mi < 0 || mi > 59) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"date/time out of range\"}");
+        return;
+    }
+    struct tm tm = {};
+    tm.tm_year = y - 1900; tm.tm_mon = mo - 1; tm.tm_mday = d;
+    tm.tm_hour = hh; tm.tm_min = mi; tm.tm_sec = 0; tm.tm_isdst = -1;
+    const time_t epoch = mktime(&tm);   // local time, configured TZ
+    if (epoch <= 0) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"invalid time\"}");
+        return;
+    }
+    struct timeval tv = { epoch, 0 };
+    settimeofday(&tv, nullptr);
+#if defined(BOARD_HAS_DS3231) && BOARD_HAS_DS3231 == 1
+    struct tm utc = {};
+    gmtime_r(&epoch, &utc);
+    rtcWrite(&utc);   // battery RTC keeps it across power cuts
+#endif
+    sendVirtualMessage(String(F("Clock set manually: ")) + String(date) + " " + String(time), INFO);
+    res.send(200, "application/json", "{\"success\":true,\"epoch\":" + String((long)epoch) + "}");
+}
 
 void handleConfigsGet(HttpRequest& req, HttpResponse& res) {
     (void)req;

@@ -181,8 +181,11 @@ timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok
 
 - `ok=0` rows are kept (a dead PLC leaves evidence), `value` is the scaled value;
   `bit` is used by `BIT` tags; commas in names/labels are replaced by `;`.
-- Before the clock is set no file is created (no fake 1970 dates), same guard as
-  `ipg_laser_module.cpp`.
+- Before the clock is set no file is created (no fake 1970 dates): the guard is
+  `sd_layout::clockReady(time(nullptr))`, which is true with **NTP or a battery RTC**
+  (DS3231 applied at boot). The `/printer#language` tab has a manual date/time setter
+  (`POST /api/datetime-set`) for machines with neither internet nor RTC. Same rule for TDK,
+  IPG and proximity day files.
 - The old `/{sys}/MODBUS_<date>/` folder writes were removed: this CSV is the only
   Modbus file. Because it is a normal day file in `/{sys}`, `EMAILDAY`/`LOGDAY`
   attach it automatically (the day folder is filtered by `DD-MM-YYYY`).

@@ -1679,6 +1679,9 @@ static void _proxWriteCSVRow(const char* type, int8_t shiftNum,
                                const uint32_t* chIn, const uint32_t* chOut, const float* chPpm,
                                const uint32_t* chRun, const uint32_t* chDown, const uint32_t* chGood,
                                time_t nowOverride) {
+    // Same clock rule as the other day-file writers (NTP or battery RTC).
+    if (!sd_layout::clockReady(time(nullptr))) return;
+
 #if ENABLE_SDCARD==1
     // Dual sink: SD card when mounted, else LittleFS /oee mirror (same bytes,
     // same layout — see flash_fallback_store.h). Readers and EMAILDAY

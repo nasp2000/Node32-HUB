@@ -148,7 +148,7 @@ static void ipgAppendCsvRow(const String& response) {
     time_t now = time(nullptr);
     struct tm ti;
     localtime_r(&now, &ti);
-    if (ti.tm_year + 1900 < 2021) return;            // no clock: no fake dates
+    if (!sd_layout::clockReady(time(nullptr))) return;   // no NTP/RTC clock: no fake dates
     char ts[20];
     snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
              ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
