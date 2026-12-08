@@ -337,7 +337,9 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   feed is unchanged. `EMAILDAY` picks the CSV up like any other day file (no email code
   change).
 - **RTU tab** — with `ENABLE_MODBUS_RTU=0` the `/modbus-rtu` route does not exist; the
-  renderer now hides its nav links so a TCP-only pack (P4_MODBUS) has no dead tab.
+  renderer injects `.mb-rtu,.mb-rtu-sep{display:none!important}` and both the TCP and Live
+  pages mark the RTU nav link, its separator and the live empty-state link with those
+  classes, so no dead RTU entry is shown (a TCP-only pack like P4_MODBUS).
 - **Big config saves** — the body-accum POST routes relied on `index/total` to know when a body
   was complete, so a split body (any config with more than ~4 registers) could never finish
   (curl timeout) or arrived truncated (`success:true` with `devices:[]` / 6 of 16 regs). All six

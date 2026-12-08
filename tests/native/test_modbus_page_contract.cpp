@@ -42,6 +42,20 @@ TEST_CASE("register cap matches MODBUS_MAX_REGISTERS") {
     CHECK(!has(page, "regs.length>=16"));
 }
 
+TEST_CASE("the RTU entries carry the class the renderer hides in TCP-only builds") {
+    const std::string page = tcpPage();
+    CHECK(has(page, "class='mb-rtu'"));
+    CHECK(has(page, "class='mb-rtu-sep'"));
+    CHECK(has(page, "href='/modbus-rtu'"));
+}
+
+TEST_CASE("the live page marks both RTU links (nav + empty state)") {
+    const std::string page = std::string(PAGE_MODBUS_LIVE);
+    CHECK(has(page, "class='mb-rtu'"));
+    CHECK(has(page, "class='mb-rtu-sep'"));
+    CHECK(has(page, "class=\"mb-rtu\" href=\"/modbus-rtu\""));
+}
+
 TEST_CASE("TCP page still starts from the shared shell") {
     const std::string page = tcpPage();
     CHECK(has(page, "class='page"));

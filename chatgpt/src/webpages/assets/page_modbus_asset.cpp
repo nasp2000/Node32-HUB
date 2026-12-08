@@ -424,7 +424,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 .mb-compact.mb-x { padding: 3px 10px !important; }
 </style>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-   <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none'>&#128200; Live</a> <span style='color:#475569'>|</span> <a href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a></div>
+   <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none'>&#128200; Live</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a></div>
    <h1>&#127760; Modbus TCP</h1>
    <p style='color:#67e8f9;font-size:13px;margin:8px 0 16px 0'>&#128225; Comunica via rede (WiFi ou Ethernet). Independente do barramento RS485.</p>
    <div id='mb_msg' style='font-size:13px;color:#f87171;margin-bottom:8px'></div>
@@ -821,7 +821,7 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
 <main class='page'>
  <div class='wrap'>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-  <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a> <span style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none'>&#127760; TCP</a></div>
+  <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none'>&#9881;&#65039; RTU</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none'>&#127760; TCP</a></div>
   <h1>&#128200; Modbus — Dados Live</h1>
 
   <div style='border:2px solid #3b82f6;border-radius:8px;padding:14px;background:#0f172a;margin-top:16px'>
@@ -884,7 +884,7 @@ var _mbAutoRefresh=true,_mbTimer=null;
 
 function mbRenderLive(devs){
  if(!devs||!devs.length){
-  return '<div style="color:#94a3b8;text-align:center;padding:20px">Nenhum dispositivo configurado.<br><a href="/modbus-rtu" style="color:#60a5fa">→ Configurar RTU</a> &nbsp; <a href="/modbus-tcp" style="color:#67e8f9">→ Configurar TCP</a></div>';
+  return '<div style="color:#94a3b8;text-align:center;padding:20px">Nenhum dispositivo configurado.<br><a class="mb-rtu" href="/modbus-rtu" style="color:#60a5fa">→ Configurar RTU</a> &nbsp; <a href="/modbus-tcp" style="color:#67e8f9">→ Configurar TCP</a></div>';
  }
  return devs.map(function(d){
   var stColor=d.enabled?(d.pollCount>0?'#34d399':'#fbbf24'):'#94a3b8';
