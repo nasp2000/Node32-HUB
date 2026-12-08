@@ -123,9 +123,40 @@ static bool _runPath(const char* label, time_t runStart, bool& useSd,
     return true;
 }
 
+// True when the run file already carries this date (idempotency, checked before
+// reading a multi-MB day CSV).
+static bool _hasRow(const char* label, time_t runStart, const char* dateSuf) {
+    char rel[128], path[160];
+    bool useSd = false;
+    if (!_runPath(label, runStart, useSd, rel, sizeof(rel), path, sizeof(path))) return false;
+    if (useSd) {
+        if (!_sdLock()) return false;
+    } else {
+        if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;
+    }
+    File f = useSd ? _sdOpen(path, FILE_READ) : LittleFS.open(path, "r");
+    bool found = false;
+    if (f) {
+        const size_t len = strlen(dateSuf);
+        char line[WEEKLY_ROLLUP_LINE_MAX];
+        size_t n = 0;
+        while (f.available()) {
+            const int c = f.read();
+            if (c < 0) break;
+            if (c != '\n' && n < sizeof(line) - 1) { line[n++] = (char)c; continue; }
+            line[n] = '\0';
+            if (n && strncmp(line, dateSuf, len) == 0) found = true;
+            n = 0;
+            if (found) break;
+        }
+        f.close();
+    }
+    if (useSd) _sdUnlock(); else lfsMutexUnlock();
+    return found;
+}
+
 // Appends one row, unless the file already carries that date (idempotent).
-static bool _appendRow(const char* label, time_t runStart, const char* dateSuf,
-                       const char* row) {
+static bool _appendRow(const char* label, time_t runStart, const char* row) {
     char rel[128], path[160];
     bool useSd = false;
     if (!_runPath(label, runStart, useSd, rel, sizeof(rel), path, sizeof(path))) return false;
@@ -139,28 +170,6 @@ static bool _appendRow(const char* label, time_t runStart, const char* dateSuf,
         char dir[64];
         snprintf(dir, sizeof(dir), "%s/%s", STORAGE_DATA_ROOT, sys);
         if (!LittleFS.exists(dir)) LittleFS.mkdir(dir);
-    }
-
-    const size_t dateLen = strlen(dateSuf);
-    File scan = useSd ? _sdOpen(path, FILE_READ) : LittleFS.open(path, "r");
-    if (scan) {
-        char line[WEEKLY_ROLLUP_LINE_MAX];
-        size_t n = 0;
-        bool present = false;
-        while (scan.available()) {
-            const int c = scan.read();
-            if (c < 0) break;
-            if (c != '\n' && n < sizeof(line) - 1) { line[n++] = (char)c; continue; }
-            line[n] = '\0';
-            if (n && strncmp(line, dateSuf, dateLen) == 0) present = true;
-            n = 0;
-            if (present) break;
-        }
-        scan.close();
-        if (present) {
-            if (useSd) _sdUnlock(); else lfsMutexUnlock();
-            return true;
-        }
     }
 
     File f = useSd ? _sdOpen(path, FILE_APPEND) : LittleFS.open(path, FILE_APPEND);
@@ -189,6 +198,7 @@ static int _writeDay(const char* label, time_t runStart, time_t runEnd, time_t d
 
     char dateSuf[11];
     weeklyRollupDateSuffix(dayStart, dateSuf, sizeof(dateSuf));
+    if (_hasRow(label, runStart, dateSuf)) { _endUnlock(); return 1; }
     const int r = _readDay(dateSuf, from, to);
     if (r == 0) { _endUnlock(); return 0; }
     if (r == 2) { _endUnlock(); return 2; }
@@ -198,7 +208,7 @@ static int _writeDay(const char* label, time_t runStart, time_t runEnd, time_t d
         _endUnlock();
         return 2;
     }
-    const bool ok = _appendRow(label, runStart, dateSuf, row);
+    const bool ok = _appendRow(label, runStart, row);
     _endUnlock();
     return ok ? 1 : 0;
 }
@@ -246,11 +256,10 @@ bool tdkEnduranceFinalize(long runStart, long runEnd) {
     if (end <= (time_t)runStart) return true;
 
     bool ok = true;
-    for (int back = 0; back <= WEEKLY_ROLLUP_CATCHUP_DAYS; ++back) {
+    for (int back = WEEKLY_ROLLUP_CATCHUP_DAYS; back >= 0; --back) {
         const time_t ref = end - (time_t)back * 86400;
         if (_dayStart(ref + 86400) <= (time_t)runStart) break;
-        const int r = _writeDay(label.c_str(), (time_t)runStart, end, ref);
-        if (r == 0) break;
+        (void)_writeDay(label.c_str(), (time_t)runStart, end, ref);
     }
     return ok;
 }
@@ -282,11 +291,10 @@ void tdkEnduranceTick() {
     if (s_lastTryMs && (millis() - s_lastTryMs) < TDK_END_RETRY_MS) return;
     s_lastTryMs = millis();
 
-    for (int back = 1; back <= WEEKLY_ROLLUP_CATCHUP_DAYS; ++back) {
+    for (int back = WEEKLY_ROLLUP_CATCHUP_DAYS; back >= 1; --back) {
         const time_t ref = now - (time_t)back * 86400;
         if (_dayStart(ref + 86400) <= (time_t)start) break;
-        const int r = _writeDay(label.c_str(), (time_t)start, now, ref);
-        if (r == 0) break;
+        (void)_writeDay(label.c_str(), (time_t)start, now, ref);
     }
     snprintf(s_doneDay, sizeof(s_doneDay), "%s", today);
 }

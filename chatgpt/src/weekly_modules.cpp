@@ -26,7 +26,7 @@
 #include "ipg_weekly.h"
 #endif
 
-#if ENABLE_MODBUS==1 || ENABLE_TDK_LAMBDA==1 || ENABLE_RS232==1 || ENABLE_IPG_LASER==1
+#if ENABLE_TDK_LAMBDA==1 || ENABLE_RS232==1 || ENABLE_IPG_LASER==1
 static void* _allocCtx(uint32_t size) {
     void* p = heap_caps_calloc(1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!p) p = calloc(1, size);

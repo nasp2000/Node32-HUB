@@ -79,6 +79,18 @@ inline bool isProtectedAggregate(const String& name) {
     return wk && name.endsWith("-oee.csv");
 }
 
+// Endurance run records ("endurance.<name>.<start date>.csv"): the date is the
+// run start, so an active long run would look old to the age-based cleanup.
+inline bool isEnduranceFile(const String& name) {
+    return name.indexOf("endurance.") == 0 && name.endsWith(".csv");
+}
+
+// Files auto-cleanup must never delete: the OEE weekly (out of scope) and the
+// endurance run records (deleting a run's history is a manual decision).
+inline bool isProtectedFile(const String& name) {
+    return isEnduranceFile(name) || isProtectedAggregate(name);
+}
+
 // True for "<base>_DD-MM-YYYY.<ext>" day files. Optionally returns the date
 // part ("DD-MM-YYYY"). Used by auto-cleanup candidates and day-email filters.
 // Rejects zero-length/aggregate names; validates digit ranges (no sscanf,

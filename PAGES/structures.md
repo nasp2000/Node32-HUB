@@ -181,7 +181,7 @@ Every setter calls `markDirtyAndScheduleSave()` (`ConfigManager.h:1526,1534,1541
   (contador global com delta nunca negativo; `G+`/`G-` contam os `*`). Mesmo motor
   `weekly_rollup` dos restantes módulos (1×/dia, catch-up 7 dias, idempotente, fora da janela
   de reboot). O EMAILDAY leva o bloco `Registos: (Amada DD-MM-AAAA)` com total de soldas,
-  G+/G-, uma linha por programa e a tabela de 2 em 2 horas, antes do rodapé standard.
+  G+/G-, uma linha por programa (até 16) e a tabela de 2 em 2 horas, antes do rodapé standard.
 
 All consumers read flags at processing time → changes apply immediately.
 

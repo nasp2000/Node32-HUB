@@ -118,7 +118,7 @@ static void flashAutoCleanupIfNeeded() {
     std::vector<FlashCandidate> candidates;
 
     auto considerEntry = [&](const String& fullPath, const String& base, bool entryIsDir) {
-        if (sd_layout::isProtectedAggregate(base)) return;
+        if (sd_layout::isProtectedFile(base)) return;
         int ymd = sd_layout::parseDateFromName(base);
         if (ymd <= 0) return; // undated, PENDING, nodate: never delete
         if (flashCleanupIsProtected(fullPath)) return;

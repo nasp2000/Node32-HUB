@@ -379,7 +379,7 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   Same sink rule (SD else LittleFS).
 - **EMAILDAY section** — when Modbus has logged data for the day, the email body gets a
   `Registos: (Modbus DD-MM-YYYY)` block with one `min/med/max` line per analog tag (or
-  `delta/ultima` for UINT counters) and a 2-hour table for up to 4 metrics, inserted **before**
+  `delta/ultima` for UINT counters, up to 32 tags) and a 2-hour table for up to 4 metrics, inserted **before**
   the standard `------` footer (`buildEmailSignature()` is appended when the body has no footer,
   e.g. the sensor summary body).
 - **CSV sink** — one at a time, same rule as TDK/IPG/proximity: SD while

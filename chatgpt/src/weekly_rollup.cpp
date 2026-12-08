@@ -241,16 +241,14 @@ void weeklyRollupRun(const WeeklyRollupModule* mods, size_t count) {
     s_lastTryMs = millis();
 
     bool anyError = false;
-    for (int back = 1; back <= WEEKLY_ROLLUP_CATCHUP_DAYS; ++back) {
+    // Oldest first: after a multi-day catch-up the file stays chronological.
+    for (int back = WEEKLY_ROLLUP_CATCHUP_DAYS; back >= 1; --back) {
         char dateSuf[11];
         weeklyRollupDateSuffix(now - (time_t)back * 86400, dateSuf, sizeof(dateSuf));
-        bool any = false;
         for (size_t i = 0; i < count; ++i) {
             const int r = _writeDay(mods[i], dateSuf);
             if (r < 0) anyError = true;
-            if (r == 1 || r == 2) any = true;
         }
-        if (!any) break;   // no day file back there: nothing earlier either
     }
     if (!anyError) snprintf(s_doneDay, sizeof(s_doneDay), "%s", today);
 }

@@ -164,7 +164,7 @@ static inline void tdkWeekFold(void* p, const char* line, size_t len) {
     const double vmin = atof(f[11]), vmax = atof(f[12]);
     const double imin = atof(f[13]), imax = atof(f[14]);
     const double wh = atof(f[15]);
-    const bool outOn = (strcmp(f[9], "ON") == 0);
+    const bool outOn = (strcmp(f[9], "ON") == 0 || strcmp(f[9], "1") == 0);
     _tdkAdd(*c, v, i, pw, vmin, vmax, imin, imax, wh, f[8], outOn, n,
             tdkHourOf(f[0]));
 }

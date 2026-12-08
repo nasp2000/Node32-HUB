@@ -15,7 +15,7 @@
 
 #include "weekly_rollup.h"
 
-#define MODBUS_REPORT_MAX_TAGS 12
+#define MODBUS_REPORT_MAX_TAGS 32   // one device's full register table
 
 struct ModbusReportCtx {
     int count;

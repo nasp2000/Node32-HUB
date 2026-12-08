@@ -195,3 +195,11 @@ TEST_CASE("weekly file ages by the end of its ISO week") {
     String date;
     CHECK(sd_layout::isDayFile("Modbus-P4_MODBUS_wk45-2026.csv", &date) == false);
 }
+
+TEST_CASE("endurance run CSV is protected from auto-cleanup") {
+    CHECK(sd_layout::isEnduranceFile("endurance.ENDU-001.08-12-2026.csv") == true);
+    CHECK(sd_layout::isEnduranceFile("PROXIMITY_18-09-2026.csv") == false);
+    CHECK(sd_layout::isProtectedFile("endurance.ENDU-001.08-12-2026.csv") == true);
+    CHECK(sd_layout::isProtectedFile("wk45-oee.csv") == true);
+    CHECK(sd_layout::isProtectedFile("Modbus-P4_MODBUS_wk45-2026.csv") == false);
+}
