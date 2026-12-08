@@ -102,12 +102,11 @@ bool modbusTcpReadRegs(const ModbusDevice& dev, uint8_t fc,
     if (!dev.tcpHost[0] || count == 0) return false;
     // Do not touch lwIP before the netif exists: a boot-time poll (short
     // interval) asserted in tcpip_send_msg_wait_sem (Invalid mbox) on the P4.
-#if ENABLE_ETHERNET==1
-    const bool ethUp = (Ethernet.linkStatus() == LinkON);
-#else
-    const bool ethUp = false;
+    // WiFi.status() is safe before init; Ethernet.linkStatus() is not, so the
+    // Ethernet link is only consulted later, in _tcpExchange.
+#if ENABLE_WIFI==1
+    if (WiFi.status() != WL_CONNECTED) return false;
 #endif
-    if (!ethUp && WiFi.status() != WL_CONNECTED) return false;
     uint16_t port = dev.tcpPort ? dev.tcpPort : 502;
 
     uint8_t pdu[5] = {
