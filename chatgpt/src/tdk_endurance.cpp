@@ -1,0 +1,279 @@
+// tdk_endurance.cpp — endurance run CSV writer (daily averages only).
+//
+// One row per day, appended at the day close (after midnight, same quiet window
+// as the weekly rollup) and one final partial row when the run stops or the
+// target is reached. Writes are one line per day; there is no ring, no heap
+// aggregation and no second file: the averages come from the TDK day CSV.
+//
+// File: /{sys}/endurance.<name>.<start DD-MM-YYYY>.csv (SD else LittleFS).
+
+#include "tdk_endurance.h"
+
+#include "feature_flags.h"
+#if ENABLE_TDK_LAMBDA==1
+
+#include <Arduino.h>
+#include <time.h>
+
+#include "ConfigManager.h"
+#include "littlefs_manager.h"
+#include "log.h"
+#include "sd_layout.h"
+#include "sdcard.h"
+#include "storage_paths.h"
+#include "tdk_lambda.h"
+#include "weekly_rollup.h"
+
+#define TDK_END_RETRY_MS 60000UL
+
+static TdkWeekCtx s_agg;   // BSS, reused per day (no heap)
+
+// Web Stop/Reset and the loop tick can both write; one mutex, no shared-state race.
+static SemaphoreHandle_t s_mtx = nullptr;
+static portMUX_TYPE s_mtxInit = portMUX_INITIALIZER_UNLOCKED;
+
+static bool _endLock() {
+    if (!s_mtx) {
+        portENTER_CRITICAL(&s_mtxInit);
+        if (!s_mtx) s_mtx = xSemaphoreCreateRecursiveMutex();
+        portEXIT_CRITICAL(&s_mtxInit);
+    }
+    return s_mtx && xSemaphoreTakeRecursive(s_mtx, pdMS_TO_TICKS(5000)) == pdTRUE;
+}
+
+static void _endUnlock() {
+    if (s_mtx) xSemaphoreGiveRecursive(s_mtx);
+}
+
+static void _sysName(char* out, size_t cap) {
+    String s = configManager.getSdcardName();
+    if (s.isEmpty()) s = configManager.getSystemName();
+    if (s.isEmpty()) s = "SD_LOG";
+    snprintf(out, cap, "%s", s.c_str());
+}
+
+static time_t _dayStart(time_t t) {
+    struct tm x = {};
+    localtime_r(&t, &x);
+    x.tm_hour = 0;
+    x.tm_min = 0;
+    x.tm_sec = 0;
+    x.tm_isdst = -1;
+    return mktime(&x);
+}
+
+static time_t _lineTs(const char* line) {
+    int Y = 0, M = 0, D = 0, h = 0, m = 0, s = 0;
+    if (sscanf(line, "%d-%d-%d %d:%d:%d", &Y, &M, &D, &h, &m, &s) != 6) return (time_t)-1;
+    struct tm t = {};
+    t.tm_year = Y - 1900;
+    t.tm_mon = M - 1;
+    t.tm_mday = D;
+    t.tm_hour = h;
+    t.tm_min = m;
+    t.tm_sec = s;
+    t.tm_isdst = -1;
+    return mktime(&t);
+}
+
+struct EndFilter { time_t from, to; };
+
+static void _endDayLine(void* p, const char* line, size_t len) {
+    EndFilter* f = (EndFilter*)p;
+    const time_t ts = _lineTs(line);
+    if (ts == (time_t)-1 || (ts >= f->from && ts <= f->to)) tdkWeekFold(&s_agg, line, len);
+}
+
+// 0 = day CSV absent/unavailable, 1 = aggregated, 2 = present but no samples.
+// Uses the shared block-buffered reader (a day CSV can be several MB).
+static int _readDay(const char* dateSuf, time_t from, time_t to) {
+    tdkWeekReset(&s_agg);
+    EndFilter f = {from, to};
+    if (!weeklyRollupReadDay("TDK", dateSuf, _endDayLine, &f)) return 0;
+    return s_agg.has ? 1 : 2;
+}
+
+// Builds the run file path on the active sink. Returns false when unavailable.
+static bool _runPath(const char* label, time_t runStart, bool& useSd,
+                     char* rel, size_t relCap, char* path, size_t pathCap) {
+    char sys[40];
+    _sysName(sys, sizeof(sys));
+    char runDate[11];
+    weeklyRollupDateSuffix(runStart, runDate, sizeof(runDate));
+    tdkEndFileName(sys, label, runDate, rel, relCap);
+    useSd = sdcardShouldUseSD();
+    if (!useSd && (!littlefsBegin() || !littlefsMounted())) return false;
+    if (useSd) snprintf(path, pathCap, "%s", rel);
+    else snprintf(path, pathCap, "%s%s", STORAGE_DATA_ROOT, rel);
+    return true;
+}
+
+// Appends one row, unless the file already carries that date (idempotent).
+static bool _appendRow(const char* label, time_t runStart, const char* dateSuf,
+                       const char* row) {
+    char rel[128], path[160];
+    bool useSd = false;
+    if (!_runPath(label, runStart, useSd, rel, sizeof(rel), path, sizeof(path))) return false;
+
+    if (useSd) {
+        if (!sdMutexLock(pdMS_TO_TICKS(5000))) return false;
+    } else {
+        if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;
+        char sys[40];
+        _sysName(sys, sizeof(sys));
+        char dir[64];
+        snprintf(dir, sizeof(dir), "%s/%s", STORAGE_DATA_ROOT, sys);
+        if (!LittleFS.exists(dir)) LittleFS.mkdir(dir);
+    }
+
+    const size_t dateLen = strlen(dateSuf);
+    File scan = useSd ? SD_MMC.open(path, FILE_READ) : LittleFS.open(path, "r");
+    if (scan) {
+        char line[WEEKLY_ROLLUP_LINE_MAX];
+        size_t n = 0;
+        bool present = false;
+        while (scan.available()) {
+            const int c = scan.read();
+            if (c < 0) break;
+            if (c != '\n' && n < sizeof(line) - 1) { line[n++] = (char)c; continue; }
+            line[n] = '\0';
+            if (n && strncmp(line, dateSuf, dateLen) == 0) present = true;
+            n = 0;
+            if (present) break;
+        }
+        scan.close();
+        if (present) {
+            if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+            return true;
+        }
+    }
+
+    File f = useSd ? SD_MMC.open(path, FILE_APPEND) : LittleFS.open(path, FILE_APPEND);
+    if (!f) {
+        if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+        return false;
+    }
+    if (f.size() == 0) f.println(TDK_END_HEADER);
+    f.print(row);
+    f.flush();
+    f.close();
+    if (useSd) sdMutexUnlock(); else lfsMutexUnlock();
+    return true;
+}
+
+// 0 = no row (day outside the run or no day CSV), 1 = row written/present,
+// 2 = day CSV present but nothing to aggregate.
+static int _writeDay(const char* label, time_t runStart, time_t runEnd, time_t dayRef) {
+    if (!_endLock()) return 0;
+    const time_t dayStart = _dayStart(dayRef);
+    const time_t dayEnd = _dayStart(dayRef + 86400);
+    if (dayEnd <= runStart || dayStart >= runEnd) { _endUnlock(); return 0; }
+    const time_t from = runStart > dayStart ? runStart : dayStart;
+    const time_t to = runEnd < dayEnd ? runEnd : dayEnd;
+    if (to <= from) { _endUnlock(); return 0; }
+
+    char dateSuf[11];
+    weeklyRollupDateSuffix(dayStart, dateSuf, sizeof(dateSuf));
+    const int r = _readDay(dateSuf, from, to);
+    if (r == 0) { _endUnlock(); return 0; }
+    if (r == 2) { _endUnlock(); return 2; }
+
+    char row[320];
+    if (tdkEndRow(row, sizeof(row), dateSuf, (double)(to - from) / 3600.0, s_agg) <= 0) {
+        _endUnlock();
+        return 2;
+    }
+    const bool ok = _appendRow(label, runStart, dateSuf, row);
+    _endUnlock();
+    return ok ? 1 : 0;
+}
+
+bool tdkEnduranceFileExists(const char* label, long runStart) {
+    char rel[128], path[160];
+    bool useSd = false;
+    if (runStart <= 0 || !_runPath(label, (time_t)runStart, useSd, rel, sizeof(rel),
+                                   path, sizeof(path))) return false;
+    if (useSd) {
+        if (!sdMutexLock(pdMS_TO_TICKS(5000))) return false;
+        const bool found = SD_MMC.exists(path);
+        sdMutexUnlock();
+        return found;
+    }
+    if (!lfsMutexLock(pdMS_TO_TICKS(5000))) return false;
+    const bool found = LittleFS.exists(path);
+    lfsMutexUnlock();
+    return found;
+}
+
+bool tdkEnduranceCanStart(const char* label, size_t len, const char** why) {
+    if (why) *why = nullptr;
+    if (!tdkEndLabelValid(label, len)) {
+        if (why) *why = "Use 8 to 10 letters or digits (- and _ allowed).";
+        return false;
+    }
+    const time_t now = time(nullptr);
+    if (!sd_layout::clockReady(now)) {
+        if (why) *why = "Set the clock (NTP or date/time) before starting.";
+        return false;
+    }
+    if (tdkEnduranceFileExists(label, (long)now)) {
+        if (why) *why = "A CSV for this name and date already exists. Choose another name.";
+        return false;
+    }
+    return true;
+}
+
+bool tdkEnduranceFinalize(long runStart, long runEnd) {
+    if (runStart <= 0) return true;
+    const String label = configManager.getTdkLambdaEnduranceLabel();
+    if (!tdkEndLabelValid(label.c_str(), label.length())) return true;   // legacy run: nothing to name
+    const time_t end = runEnd > 0 ? (time_t)runEnd : time(nullptr);
+    if (end <= (time_t)runStart) return true;
+
+    bool ok = true;
+    for (int back = 0; back <= WEEKLY_ROLLUP_CATCHUP_DAYS; ++back) {
+        const time_t ref = end - (time_t)back * 86400;
+        if (_dayStart(ref + 86400) <= (time_t)runStart) break;
+        const int r = _writeDay(label.c_str(), (time_t)runStart, end, ref);
+        if (r == 0) break;
+    }
+    return ok;
+}
+
+void tdkEnduranceTick() {
+    const long start = configManager.getTdkLambdaEnduranceStartTs();
+    if (start <= 0) return;
+    const time_t now = time(nullptr);
+    if (!weeklyRollupCloseWindow(now)) return;
+
+    const String label = configManager.getTdkLambdaEnduranceLabel();
+    if (!tdkEndLabelValid(label.c_str(), label.length())) return;
+
+    const int targetH = configManager.getTdkLambdaEnduranceTargetH();
+    const time_t targetEnd = targetH > 0 ? (time_t)start + (time_t)targetH * 3600 : 0;
+    if (targetEnd > 0 && now >= targetEnd) {
+        (void)tdkEnduranceFinalize(start, (long)targetEnd);
+        tdkLambdaSetEndurance(targetH, 0);
+        sendVirtualMessage(F("TDK endurance: target reached, CSV closed"), INFO);
+        return;
+    }
+
+    static char s_doneDay[11] = {0};
+    char today[11];
+    weeklyRollupDateSuffix(now, today, sizeof(today));
+    if (strncmp(s_doneDay, today, sizeof(s_doneDay)) == 0) return;
+
+    static uint32_t s_lastTryMs = 0;
+    if (s_lastTryMs && (millis() - s_lastTryMs) < TDK_END_RETRY_MS) return;
+    s_lastTryMs = millis();
+
+    for (int back = 1; back <= WEEKLY_ROLLUP_CATCHUP_DAYS; ++back) {
+        const time_t ref = now - (time_t)back * 86400;
+        if (_dayStart(ref + 86400) <= (time_t)start) break;
+        const int r = _writeDay(label.c_str(), (time_t)start, now, ref);
+        if (r == 0) break;
+    }
+    snprintf(s_doneDay, sizeof(s_doneDay), "%s", today);
+}
+
+#endif  // ENABLE_TDK_LAMBDA==1

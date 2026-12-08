@@ -285,5 +285,13 @@ in `languages/lang_en_ui.h` (and PT twins in `lang_pt_ui.h`):
   porta fica silenciosa com o módulo IPG ativo. Campos com vírgula/aspas são
   citados (`ipg_laser_csv.h`).
 
+- **Agregado semanal (UID368)**: uma vez por dia o CSV diário é reduzido a
+  `/<sys>/<sys>_IPG_wk<NN>-<AAAA>.csv`
+  (`date,commands,rx_ok,rx_err,rcs_avg,rcs_min,rcs_max,rct_avg,rct_min,rct_max,sta_last,sta_changes`),
+  a partir das respostas `RCS`/`RCT`/`STA` (o status word fica cru: os bits variam por modelo).
+  Mesmo motor `weekly_rollup` (1×/dia, catch-up 7 dias, idempotente, fora da janela de reboot).
+  O EMAILDAY leva o bloco `Registos: (IPG DD-MM-AAAA)` com comandos/OK/erros, setpoint e
+  temperatura min/média/máx e uma tabela de 2 em 2 horas, antes do rodapé standard.
+
 - **RAM**: o anel de log (32 entradas) vive em **PSRAM** (alocado no `ipgLaserBegin()`, fallback
   interno) — o `.bss` do módulo é ~56 B.

@@ -28,7 +28,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
   position:relative;overflow:hidden;text-align:center;
 }
 .pd-banner h1{margin:0;font-size:clamp(17px,3.5vw,26px);font-weight:800;letter-spacing:1px;color:var(--pd-text);text-shadow:0 2px 12px rgba(2,132,199,.3)}
-.pd-banner p{margin:4px 0 0;color:var(--pd-acc);font-size:clamp(10px,1.4vw,12px);font-weight:600;letter-spacing:.4px;opacity:.9}
+.pd-banner p{margin:4px 0 0;color:#075985;font-size:clamp(11px,1.4vw,12px);font-weight:600;letter-spacing:.4px}
 
 .pd-statusbar{
   display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
@@ -41,13 +41,13 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
   box-shadow:0 1px 6px rgba(0,0,0,.08);
 }
 .pd-stat-top{display:flex;align-items:baseline;gap:8px}
-.pd-stat-label{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.pd-stat-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
 .pd-stat-val{font-size:clamp(11px,1.6vw,14px);font-weight:700;line-height:1.1}
-.pd-stat-sub{font-size:10px;font-weight:700;opacity:.85}
+.pd-stat-sub{font-size:11px;font-weight:700}
 .pd-stat-day{background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:1px solid #34d399;color:#065f46}
 .pd-stat-day .pd-stat-label{color:#047857}
 .pd-stat-last{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #fbbf24;color:#92400e}
-.pd-stat-last .pd-stat-label{color:#b45309}
+.pd-stat-last .pd-stat-label{color:#92400e}
 
 .pd-oee{
   display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
@@ -58,7 +58,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
 .pd-kpi-shift .pd-kpi-label{color:#1d4ed8}
 .pd-kpi-shift .pd-kpi-val{font-size:clamp(11px,1.6vw,14px)}
 .pd-kpi{display:flex;flex-direction:column;align-items:center;padding:3px 12px;border-radius:8px;min-width:108px}
-.pd-kpi-label{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+.pd-kpi-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
 .pd-kpi-val{font-size:clamp(11px,1.6vw,14px);font-weight:700;line-height:1.1}
 .pd-kpi-oee{background:linear-gradient(135deg,#ede9fe,#ddd6fe);border:1px solid #a78bfa;color:#4c1d95}
 .pd-kpi-oee .pd-kpi-label{color:#6d28d9}
@@ -69,10 +69,10 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
 .pd-kpi-q{background:linear-gradient(135deg,#dbeafe,#bfdbfe);border:1px solid #60a5fa;color:#1e3a8a}
 .pd-kpi-q .pd-kpi-label{color:#1d4ed8}
 .pd-kpi-p{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #fbbf24;color:#92400e}
-.pd-kpi-p .pd-kpi-label{color:#b45309}
+.pd-kpi-p .pd-kpi-label{color:#92400e}
 .pd-donut-box{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:10px;background:linear-gradient(135deg,#f8fafc,#e2e8f0);border:1px solid var(--pd-bdr)}
 #dayDonut{width:96px;height:96px;flex:none}
-.pd-donut-legend{display:flex;flex-direction:column;gap:2px;font-size:9px;font-weight:700;color:var(--pd-text);white-space:nowrap}
+.pd-donut-legend{display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:700;color:var(--pd-text);white-space:nowrap}
 .pd-donut-legend .pd-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .pd-shift-box{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;flex:1 1 320px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #93c5fd}
 
@@ -91,7 +91,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
   position:absolute;top:8px;right:10px;z-index:2;
   display:flex;gap:8px;align-items:center;
   background:rgba(255,255,255,.88);border:1px solid var(--pd-bdr);border-radius:6px;
-  padding:2px 8px;font-size:9px;font-weight:700;color:var(--pd-txt2);white-space:nowrap;
+  padding:2px 8px;font-size:11px;font-weight:700;color:var(--pd-txt2);white-space:nowrap;
 }
 .pd-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px}
 /* T22: timeline legend under each chart (donut colors). */
@@ -121,18 +121,20 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
   padding:6px 8px;border-bottom:1px solid var(--pd-bdr);
   display:flex;justify-content:space-between;align-items:center;
 }
-.pd-lp-title{font-size:10px;font-weight:700;color:var(--pd-acc)}
+.pd-lp-title{font-size:11px;font-weight:700;color:var(--pd-acc)}
 .pd-lp-close{background:none;border:none;color:var(--pd-txt2);font-size:13px;cursor:pointer;padding:1px 5px;border-radius:4px}
 .pd-lp-close:hover{color:var(--pd-acc)}
 .pd-lp-body{padding:6px 8px;display:flex;flex-direction:column;gap:4px;flex:1}
 .pd-lp-section{border:1px solid var(--pd-bdr);border-radius:5px;padding:5px;background:var(--pd-grid-bg);display:flex;flex-direction:column;gap:3px}
-.pd-lp-section-title{font-size:8px;font-weight:700;color:var(--pd-txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:0}
+.pd-lp-section-title{font-size:11px;font-weight:700;color:var(--pd-txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:0}
 .pd-lp-row{display:flex;flex-direction:column;gap:1px}
-.pd-lp-row label{font-size:8px;color:var(--pd-txt2);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
-.pd-lp-row select{padding:2px 4px;border-radius:5px;border:1px solid var(--pd-bdr);background:var(--pd-panel);color:var(--pd-text);font-size:9px;font-weight:600;width:100%}
+.pd-lp-row label{font-size:11px;color:var(--pd-txt2);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.pd-lp-row select{padding:2px 4px;border-radius:5px;border:1px solid var(--pd-bdr);background:var(--pd-panel);color:var(--pd-text);font-size:11px;font-weight:600;width:100%}
 #pdTrigger:hover ~ #pdPanel, #pdPanel:hover{transform:translateX(0)}
 
 @media(max-width:700px){
+  /* Legend above the canvas on a narrow row: absolute top-right would cover the title. */
+  .pd-legend{position:static;margin:0 auto 4px;width:max-content;max-width:100%;flex-wrap:wrap;justify-content:center}
   .pd-banner{padding:12px 14px 10px;margin:8px 8px 0}
   .pd-statusbar{margin:8px 8px 0}
   .pd-row{margin:8px}
@@ -141,7 +143,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
 @media(max-width:400px){
   .pd-banner{padding:10px 10px 8px;margin:6px 6px 0;border-radius:10px}
   .pd-banner h1{font-size:16px}
-  .pd-banner p{font-size:10px}
+  .pd-banner p{font-size:11px}
   .pd-statusbar{padding:6px 8px;margin:6px 6px 0;font-size:11px}
   .pd-row{margin:6px;gap:8px}
   .pd-row-right{padding:8px;border-radius:10px}
@@ -786,7 +788,7 @@ function timelineLegendHTML() {
     + '<span><i style="background:#16a34a"></i>' + t('proxDashTlProd', 'Production') + '</span>'
     + '<span><i style="background:#f59e0b"></i>' + t('proxDashTlPlan', 'Planned stop') + '</span>'
     + '<span><i style="background:#dc2626"></i>' + t('proxDashTlUnplan', 'Unplanned stop') + '</span>'
-    + '<span style="opacity:.7">(' + t('proxDashTlBin', 'block = 10 min (stops ≥ 10 min)') + ')</span>'
+    + '<span>(' + t('proxDashTlBin', 'block = 10 min (stops ≥ 10 min)') + ')</span>'
     + '</div>';
 }
 function loadSysName() {

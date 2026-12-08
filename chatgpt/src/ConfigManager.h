@@ -1525,13 +1525,19 @@ public:
         if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("endurance_start_ts")) return 0;
         return config["tdklambda"]["endurance_start_ts"].as<long>();
     }
+    String getTdkLambdaEnduranceLabel() {
+        if (!config.containsKey("tdklambda") || !config["tdklambda"].containsKey("endurance_label")) return String();
+        return String(config["tdklambda"]["endurance_label"].as<const char*>());
+    }
     // Endurance run: target hours (0 = off) + start epoch (0 = not started).
-    bool setTdkLambdaEndurance(int targetH, long startTs) {
+    // `label` also names the run CSV; pass nullptr to keep the stored name.
+    bool setTdkLambdaEndurance(int targetH, long startTs, const char* label = nullptr) {
         if (!config.containsKey("tdklambda") || !config["tdklambda"].is<JsonObject>()) config["tdklambda"].to<JsonObject>();
         if (targetH < 0) targetH = 0;
         if (targetH > 87600) targetH = 87600;   // sanity cap: 10 years
         config["tdklambda"]["endurance_target_h"] = targetH;
         config["tdklambda"]["endurance_start_ts"] = (long long)startTs;
+        if (label) config["tdklambda"]["endurance_label"] = label;
         markDirtyAndScheduleSave();
         return true;
     }

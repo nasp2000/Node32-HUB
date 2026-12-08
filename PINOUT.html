@@ -869,13 +869,14 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
 
         <div id="pck-p4-modbus" class="pck-content">
             <h2>&#128268; PACK_P4_MODBUS: Modbus-P4</h2>
-            <p>Enables: MODBUS_TCP (master + slave :502), RS232, ETHERNET (RMII + IP101GRI), WIFI (C6),
-               SDCARD, SMTP, NTP, OTA, FTP upload, recipients/alerts, commands. Disables: MODBUS_RTU/RS485, DB25,
-               sniffer, TELNET, GRBL, USB host, camera, CAN, sensors, LCD, Amada structures page.</p>
+            <p>Enables: MODBUS_TCP (master + slave :502), ETHERNET (RMII + IP101GRI), WIFI (C6),
+               SDCARD, SMTP, NTP, OTA, FTP upload, charts (Modbus series), recipients/alerts, commands.
+               Disables: RS232, MODBUS_RTU/RS485, DB25, sniffer, TELNET, GRBL, USB host, camera, CAN,
+               sensors, LCD, Amada structures page.</p>
             <p>Ethernet and WiFi are up at the same time: the PLC lives on the Ethernet subnet (Modbus TCP),
                email and reports leave through the WiFi default route. Keep the PLC VLAN without a gateway.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
-                <tr><td class="gpio">20/21</td><td>RS232 RX / TX (UART2)</td><td>external MAX3232 on the 40-pin header</td></tr>
+                <tr><td class="gpio">20/21</td><td>UART2 (free)</td><td>no RS232 in this pack; header stays free</td></tr>
                 <tr><td class="gpio">28&ndash;35, 49&ndash;52</td><td>Ethernet RMII</td><td>Modbus TCP over the machine network</td></tr>
                 <tr><td class="gpio">14&ndash;19</td><td>C6 SDIO (WiFi)</td><td>internet side: email, reports, NTP</td></tr>
                 <tr><td class="gpio">22/23</td><td>UART1 (free)</td><td>no RS485 transceiver on this board; MODBUS_RTU off</td></tr>

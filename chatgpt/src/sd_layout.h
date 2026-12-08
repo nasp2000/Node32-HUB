@@ -36,9 +36,44 @@ inline String dayDir(const String& sys, const String& source, const String& date
     return sysDir(sys) + String("/") + source + String("_") + date;
 }
 
-// Cross-day aggregate (never auto-deleted, always attached to day emails):
-// lowercase "wk" prefix + "-oee.csv" suffix (proximityWeeklyOeeFileName).
+inline bool _sdIsDigit(char c) { return c >= '0' && c <= '9'; }
+
+// "<sys>_<TAG>_wkNN-YYYY.csv" — the shared weekly rollup (Modbus/TDK/Amada/IPG).
+// These are ordinary aged data: cleanup may delete them, and the day email
+// attaches the current one because it is a cross-day aggregate.
+inline bool isWeeklyRollup(const String& name) {
+    const int len = (int)name.length();
+    if (len < 16 || !name.endsWith(".csv")) return false;
+    for (int i = 0; i + 8 < len; ++i) {
+        const char c = name.charAt(i);
+        if (c != 'w' && c != 'W') continue;
+        if (name.charAt(i + 1) != 'k' && name.charAt(i + 1) != 'K') continue;
+        if (name.charAt(i + 4) != '-') continue;
+        bool digits = true;
+        for (int k = 2; k <= 3; ++k)
+            if (!_sdIsDigit(name.charAt(i + k))) { digits = false; break; }
+        for (int k = 5; k <= 8 && digits; ++k)
+            if (!_sdIsDigit(name.charAt(i + k))) digits = false;
+        if (!digits) continue;
+        const int week = (name.charAt(i + 2) - '0') * 10 + (name.charAt(i + 3) - '0');
+        const int year = (name.charAt(i + 5) - '0') * 1000 + (name.charAt(i + 6) - '0') * 100 +
+                         (name.charAt(i + 7) - '0') * 10 + (name.charAt(i + 8) - '0');
+        if (week >= 1 && week <= 53 && year >= 2000 && year <= 2099) return true;
+    }
+    return false;
+}
+
+// Cross-day aggregate always attached to day emails: the OEE weekly
+// (proximityWeeklyOeeFileName) and the shared weekly rollup files.
 inline bool isAggregate(const String& name) {
+    if (isWeeklyRollup(name)) return true;
+    if (name.length() < 11) return false;
+    bool wk = (name.indexOf("wk") == 0) || (name.indexOf("WK") == 0);
+    return wk && name.endsWith("-oee.csv");
+}
+
+// Aggregates auto-cleanup must never delete (the OEE weekly is out of scope).
+inline bool isProtectedAggregate(const String& name) {
     if (name.length() < 11) return false;
     bool wk = (name.indexOf("wk") == 0) || (name.indexOf("WK") == 0);
     return wk && name.endsWith("-oee.csv");
@@ -95,9 +130,25 @@ inline bool cleanupDeleteAllowed(int ageDays, int keepDays) {
 inline bool clockReady(time_t now) { return now >= SD_CLOCK_SYNC_EPOCH; }
 
 namespace {
-bool _sdIsDigit(char c) { return c >= '0' && c <= '9'; }
 bool _sdValidDate(int d, int m, int y) { return d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2099; }
 }  // namespace
+
+// ISO week -> its Sunday as YYYYMMDD. Aging by the end of the week means the
+// week file still being written is never the oldest candidate for cleanup.
+inline int isoWeekEndYmd(int isoYear, int isoWeek) {
+    struct tm t = {};
+    t.tm_year = isoYear - 1900;
+    t.tm_mon = 0;
+    t.tm_mday = 4;          // Jan 4 is always in ISO week 1
+    t.tm_hour = 12;
+    t.tm_isdst = -1;
+    time_t tt = mktime(&t);
+    tt -= (time_t)((t.tm_wday + 6) % 7) * 86400;
+    tt += (time_t)(isoWeek - 1) * 7 * 86400 + 6 * 86400;
+    struct tm r = {};
+    localtime_r(&tt, &r);
+    return (r.tm_year + 1900) * 10000 + (r.tm_mon + 1) * 100 + r.tm_mday;
+}
 
 // Extract any embedded date from a folder/file NAME and return it as a
 // canonical integer YYYYMMDD (0 = none / not a date / staged "PENDING").
@@ -110,6 +161,18 @@ inline int parseDateFromName(const String& name) {
     int len = (int)name.length();
     if (len < 8) return 0;
     if (name.indexOf("PENDING") >= 0 || name.indexOf("nodate") >= 0) return 0;
+
+    if (isWeeklyRollup(name)) {
+        for (int i = 0; i + 8 < len; ++i) {
+            const char c = name.charAt(i);
+            if (c != 'w' && c != 'W') continue;
+            if (name.charAt(i + 1) != 'k' && name.charAt(i + 1) != 'K') continue;
+            const int week = (name.charAt(i + 2) - '0') * 10 + (name.charAt(i + 3) - '0');
+            const int year = (name.charAt(i + 5) - '0') * 1000 + (name.charAt(i + 6) - '0') * 100 +
+                             (name.charAt(i + 7) - '0') * 10 + (name.charAt(i + 8) - '0');
+            return isoWeekEndYmd(year, week);
+        }
+    }
 
     for (int run = 0; run < 3; run++) {
         for (int i = 0; i <= len - 8; i++) {

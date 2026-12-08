@@ -56,10 +56,12 @@
   #endif
 #endif
 
-// RS232 charts depend on RS232 being active.
+// The charts page is fed by any source (RS232, Modbus, proximity, sensors), not
+// only RS232; it just needs at least one of them compiled in.
 #if defined(ENABLE_RS232_CHARTS) && ENABLE_RS232_CHARTS==1
-  #if !defined(ENABLE_RS232) || ENABLE_RS232==0
-  #error "PACK ERROR: ENABLE_RS232_CHARTS=1 requires ENABLE_RS232=1."
+  #if (ENABLE_RS232==0) && (ENABLE_MODBUS==0) && (ENABLE_PROXIMITY==0) && \
+      (ENABLE_AHT20_BMP280==0) && (ENABLE_MQ135==0)
+  #error "PACK ERROR: ENABLE_RS232_CHARTS=1 requires at least one chart source (RS232, MODBUS, PROXIMITY, AHT20/BMP280 or MQ135)."
   #endif
 #endif
 

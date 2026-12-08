@@ -54,11 +54,8 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
     <option value='0.pool.ntp.org'>0.pool.ntp.org</option>
     <option value='pt.pool.ntp.org'>pt.pool.ntp.org</option>
 </select>
-</div>
-
-
 <div style='margin-top:20px;padding-top:16px;border-top:1px solid #1e66c7'>
-<h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='settClockTitle'>&#128340; Data e hora</h2>
+<h2 style='margin-top:0;font-size:18px;color:#60a5fa'><span style='color:#ffffff'>&#128340;&#65038;</span> <span data-i18n='settClockTitle'>Data e hora</span></h2>
 <div style='font-size:13px;color:#94a3b8;margin-bottom:8px' data-i18n='settClockDesc'>Sem internet, defina aqui a hora local. Nas placas com relógio de hardware (RTC com pilha) fica gravada e sobrevive a cortes de energia.</div>
 <div style='display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap'>
 <input type='date' id='man_date' style='width:170px;padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
@@ -67,6 +64,9 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
 <span id='man_clock_msg' style='font-size:12px;color:#94a3b8'></span>
 </div>
 </div>
+</div>
+
+
 <div id='sett-save-row' style='text-align:center;margin-top:20px'><button type='submit' class='btn' style='padding:10px 24px' data-i18n='btnSave' data-i18n-title='printerTipSave' title='Save printer config'>💾 Save</button></div></form>
 )BODY";
 

@@ -169,7 +169,7 @@ void tdkLambdaSetCsvEvery(uint16_t polls);   // one CSV row per N polls
 void tdkLambdaSetCsv(bool enabled);
 void tdkLambdaSetKwhPrice(float price);       // EUR per kWh (0 = cost off)
 void tdkLambdaPersistEnergyNow();             // day rollover / before OTA/reboot
-void tdkLambdaSetEndurance(int targetH, long startTs); // target h (0 = off) + start epoch (0 = not started)
+void tdkLambdaSetEndurance(int targetH, long startTs, const char* label = nullptr); // target h (0 = off), start epoch (0 = not started), run name
 void tdkLambdaSetCsvFormat(bool sensorFormat);
 void tdkLambdaSetAutoMap(bool enabled);
 // Module switch: false stops the poll, the CSV rows and every transmission (the

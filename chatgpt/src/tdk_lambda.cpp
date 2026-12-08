@@ -1126,12 +1126,12 @@ void tdkLambdaPersistEnergyNow() {
     s_energyDirty = false;
 }
 
-void tdkLambdaSetEndurance(int targetH, long startTs) {
+void tdkLambdaSetEndurance(int targetH, long startTs, const char* label) {
     if (targetH < 0) targetH = 0;
     if (targetH > 87600) targetH = 87600;
     s_endTargetH = (uint16_t)targetH;
     s_endStartTs = startTs;
-    configManager.setTdkLambdaEndurance(s_endTargetH, s_endStartTs);
+    configManager.setTdkLambdaEndurance(s_endTargetH, s_endStartTs, label);
     configManager.saveSection("tdklambda");
 }
 

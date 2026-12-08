@@ -2191,9 +2191,10 @@ static void sdAutoCleanupIfNeeded() {
         return;
     }
 
-    // Collect dated source subfolders ("SOURCE_DD-MM-YYYY") AND standard flat
-    // day-files ("SOURCE_DD-MM-YYYY.<ext>", see sd_layout.h). Aggregates
-    // (wk*-oee.csv, .chart) are never candidates — same as today.
+    // Collect dated source subfolders ("SOURCE_DD-MM-YYYY"), standard flat
+    // day-files ("SOURCE_DD-MM-YYYY.<ext>") and the weekly rollups
+    // (<sys>_<TAG>_wkNN-YYYY.csv, aged by their Sunday). The OEE weekly and
+    // .chart files remain protected/non-candidates.
     struct DateFolder {
         String path;
         int year, month, day;
@@ -2229,6 +2230,18 @@ static void sdAutoCleanupIfNeeded() {
                 if (sd_layout::isDayFile(name, &datePart)) {
                     int d = 0, m = 0, y = 0;
                     if (sscanf(datePart.c_str(), "%d-%d-%d", &d, &m, &y) == 3) {
+                        DateFolder df;
+                        df.path = parentPath + "/" + name;
+                        df.day = d; df.month = m; df.year = y;
+                        df.isDir = false;
+                        candidates.push_back(df);
+                    }
+                } else if (sd_layout::isWeeklyRollup(name)) {
+                    // Weekly rollup files age like day files (dated by the end
+                    // of their ISO week); cleanup owns their retention.
+                    int y = 0, m = 0, d = 0;
+                    sd_layout::dateYmdParts(sd_layout::parseDateFromName(name), y, m, d);
+                    if (y >= 2000) {
                         DateFolder df;
                         df.path = parentPath + "/" + name;
                         df.day = d; df.month = m; df.year = y;

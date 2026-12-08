@@ -466,15 +466,19 @@
   #endif
 #endif
 
-// RS232 dependencies: when RS232 is disabled, XON/XOFF and charts must also be disabled
+// RS232 dependencies: when RS232 is disabled, XON/XOFF must also be disabled.
+// Charts are NOT RS232-only: Modbus/proximity/sensors feed the same page, so they
+// are only forced off when no chart source exists.
 #if ENABLE_RS232==0
   #if defined(ENABLE_RS232_XONXOFF) && ENABLE_RS232_XONXOFF==1
     #undef  ENABLE_RS232_XONXOFF
     #define ENABLE_RS232_XONXOFF 0
   #endif
   #if defined(ENABLE_RS232_CHARTS) && ENABLE_RS232_CHARTS==1
-    #undef  ENABLE_RS232_CHARTS
-    #define ENABLE_RS232_CHARTS 0
+    #if ENABLE_MODBUS==0 && ENABLE_PROXIMITY==0 && ENABLE_AHT20_BMP280==0 && ENABLE_MQ135==0
+      #undef  ENABLE_RS232_CHARTS
+      #define ENABLE_RS232_CHARTS 0
+    #endif
   #endif
 #endif
 

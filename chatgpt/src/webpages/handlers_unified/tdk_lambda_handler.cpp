@@ -16,6 +16,7 @@ extern ConfigManager configManager;
 
 #if ENABLE_TDK_LAMBDA == 1
 #include "../../tdk_lambda.h"
+#include "../../tdk_endurance.h"
 #include "../../storage_paths.h"   // LittleFS keeps the SD tree under /data
 #include "../../sdcard.h"
 #include "../../littlefs_manager.h"
@@ -319,6 +320,7 @@ void handleTdkLambdaConfigGet(HttpRequest& req, HttpResponse& res) {
     j += F(",\"inject\":");      j += configManager.getTdkLambdaInject() ? F("true") : F("false");
     j += F(",\"endurance_target_h\":"); j += String((unsigned)configManager.getTdkLambdaEnduranceTargetH());
     j += F(",\"endurance_start_ts\":"); j += String((long)configManager.getTdkLambdaEnduranceStartTs());
+    j += F(",\"endurance_label\":\""); j += tdkJsonEscape(configManager.getTdkLambdaEnduranceLabel().c_str()); j += '"';
     j += F(",\"mode\":\"");      j += configManager.getTdkLambdaMode();                    j += '"';
     j += F(",\"cmd_v\":\"");     j += tdkJsonEscape(configManager.getTdkLambdaCmdV().c_str());     j += '"';
     j += F(",\"cmd_i\":\"");     j += tdkJsonEscape(configManager.getTdkLambdaCmdI().c_str());     j += '"';
@@ -368,24 +370,38 @@ void handleTdkLambdaConfigPost(HttpRequest& req, HttpResponse& res) {
     const String priceS = tdkFormValue(req.body, "kwh_price");
     if (priceS.length()) tdkLambdaSetKwhPrice(priceS.toFloat());
 
-    // --- endurance run: target hours + start/stop/reset --------------------
-    // start: stamps the wall clock (needs NTP); stop: clears the start ts;
-    // reset: restarts the clock at now (new run, same target).
-    const String endHS  = tdkFormValue(req.body, "endurance_target_h");
-    const String endAct = tdkFormValue(req.body, "endurance_action");
+    // --- endurance run: hour target, run name and start/stop/reset ---------
+    // start: stamps the wall clock (needs NTP) and reserves the CSV name; stop:
+    // writes the last partial day and clears the start; reset: starts a new run.
+    const String endHS    = tdkFormValue(req.body, "endurance_target_h");
+    const String endAct   = tdkFormValue(req.body, "endurance_action");
+    const String endLabel = tdkFormValue(req.body, "endurance_label");
     if (endHS.length() || endAct.length()) {
         int  target = endHS.length() ? endHS.toInt() : configManager.getTdkLambdaEnduranceTargetH();
         long start  = configManager.getTdkLambdaEnduranceStartTs();
-        if (endAct == F("start")) {
-            time_t nowTs = time(nullptr);
-            if (start == 0 && nowTs > 1000000000L) start = (long)nowTs;
-        } else if (endAct == F("stop")) {
+        String label = configManager.getTdkLambdaEnduranceLabel();
+        if (endLabel.length()) label = endLabel;
+
+        if (endAct == F("stop")) {
+            if (start > 0) (void)tdkEnduranceFinalize(start, (long)time(nullptr));
             start = 0;
-        } else if (endAct == F("reset")) {
-            time_t nowTs = time(nullptr);
-            if (nowTs > 1000000000L) start = (long)nowTs;
+        } else if (endAct == F("start") && start != 0) {
+            // Already running: the name of a run cannot change halfway.
+            label = configManager.getTdkLambdaEnduranceLabel();
+        } else if (endAct == F("start") || endAct == F("reset")) {
+            const char* why = nullptr;
+            if (!tdkEnduranceCanStart(label.c_str(), label.length(), &why)) {
+                String j = F("{\"success\":false,\"error\":\"");
+                j += (why && why[0]) ? why : "cannot start the endurance run";
+                j += F("\"}");
+                res.sendJson(j);
+                return;
+            }
+            start = (long)time(nullptr);
+        } else {
+            label = configManager.getTdkLambdaEnduranceLabel();
         }
-        tdkLambdaSetEndurance(target, start);
+        tdkLambdaSetEndurance(target, start, label.c_str());
     }
 
     // --- safety: listen / allow-write --------------------------------------

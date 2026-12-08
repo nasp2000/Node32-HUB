@@ -170,3 +170,28 @@ TEST_CASE("day data file: system first, then the module") {
     CHECK(sd_layout::dayDataFile("", "RS232", "01-12-2026", "csv") ==
           String("//RS232_01-12-2026.csv"));  // empty sys: no doubled prefix
 }
+
+// ---- Weekly rollup files (Modbus/TDK/Amada/IPG) -----------------------------
+TEST_CASE("weekly rollup names are recognised, day names are not") {
+    CHECK(sd_layout::isWeeklyRollup("Modbus-P4_MODBUS_wk45-2026.csv") == true);
+    CHECK(sd_layout::isWeeklyRollup("Equip15_TDK_wk01-2026.csv") == true);
+    CHECK(sd_layout::isWeeklyRollup("wk45-2026.csv") == false);          // too short: not a source file
+    CHECK(sd_layout::isWeeklyRollup("PROXIMITY_18-09-2026.csv") == false);
+    CHECK(sd_layout::isWeeklyRollup("MODBUS_wk99-2026.csv") == false);   // invalid week
+    CHECK(sd_layout::isWeeklyRollup("MODBUS_wk45-1999.csv") == false);   // invalid year
+
+    // A weekly file is a cross-day aggregate (attached to the day email) but
+    // ordinary aged data (cleanup may delete it).
+    CHECK(sd_layout::isAggregate("Modbus-P4_MODBUS_wk45-2026.csv") == true);
+    CHECK(sd_layout::isProtectedAggregate("Modbus-P4_MODBUS_wk45-2026.csv") == false);
+    CHECK(sd_layout::isProtectedAggregate("wk45-oee.csv") == true);
+    CHECK(sd_layout::isAggregate("wk45-oee.csv") == true);
+}
+
+TEST_CASE("weekly file ages by the end of its ISO week") {
+    CHECK(sd_layout::parseDateFromName("Modbus-P4_MODBUS_wk45-2026.csv") == 20261108);
+    CHECK(sd_layout::parseDateFromName("Equip15_TDK_wk01-2026.csv") == 20260104);
+    // Still a day file convention, and a weekly name is not one.
+    String date;
+    CHECK(sd_layout::isDayFile("Modbus-P4_MODBUS_wk45-2026.csv", &date) == false);
+}

@@ -4,7 +4,7 @@
 > re-run the script. Per-page findings and deliberate exceptions stay in
 > `PAGES/<page>.md` §11 (Review findings).
 
-- Date: 2026-12-07 18:39
+- Date: 2026-12-08 19:32
 - Detector: `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable`
 - Artifacts audited: **29**
 - Findings: **3** in **3** artifact(s)
@@ -13,7 +13,7 @@
 
 | Builder | Exit | Last line |
 |---|---|---|
-| `build_desktop_shots.py` | 0 | built shots/desktop_printer.html / 67237 bytes |
+| `build_desktop_shots.py` | 0 | built shots/desktop_printer.html / 69313 bytes |
 | `build_m_served.py` | 0 | Built: m_served_gcode.html (130021 B) core.css=out |
 | `build_m_cam.py` | 0 | Built: camera_mobile.html (98390 B) from 6 asset parts |
 | `build_m_rambox.py` | 0 | Built: rambox_mobile.html (70694 B) from 6 asset parts |

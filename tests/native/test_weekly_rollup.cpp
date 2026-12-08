@@ -1,0 +1,175 @@
+// test_weekly_rollup.cpp — TDK/Amada/IPG day CSV -> weekly row + email body.
+//
+// The lifecycle (SD sink, locks, idempotency) is engine code; the line meaning
+// and the row/body formatting are the pure adapters tested here.
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+
+#include <string>
+
+#define FEATURE_FLAGS_H
+#define ENABLE_TDK_LAMBDA 1
+#define ENABLE_RS232 1
+#define ENABLE_IPG_LASER 1
+
+#include "Arduino.h"
+#include "weekly_rollup.h"
+#include "tdk_weekly.h"
+#include "amada_weekly.h"
+#include "ipg_weekly.h"
+
+namespace {
+std::string g_rows;
+
+void collectRow(void* ctx, const char* text) {
+    (void)ctx;
+    g_rows += text;
+}
+
+WeeklyRollupSink makeSink() {
+    g_rows.clear();
+    WeeklyRollupSink s{nullptr, collectRow};
+    return s;
+}
+
+void feed(TdkWeekCtx& c, const char* line) { tdkWeekFold(&c, line, strlen(line)); }
+void feed(AmadaWeekCtx& c, const char* line) { amadaWeekFold(&c, line, strlen(line)); }
+void feed(IpgWeekCtx& c, const char* line) { ipgWeekFold(&c, line, strlen(line)); }
+}  // namespace
+
+// ---- TDK ---------------------------------------------------------------------
+TEST_CASE("TDK table: weighted averages, day min/max, energy delta, mode share") {
+    TdkWeekCtx c;
+    tdkWeekReset(&c);
+    feed(c, "timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,"
+                    "v_min,v_max,i_min,i_max,wh");
+    feed(c, "2026-12-08 10:00:00,120.2,120.0,0.50,0.60,60.10,125,110,CV,ON,10,"
+                    "119.8,120.9,0.40,0.55,1000.0");
+    feed(c, "2026-12-08 11:00:00,119.8,120.0,1.50,1.60,179.70,125,110,CC,ON,30,"
+                    "119.5,120.1,1.40,1.60,1075.0");
+    feed(c, "2026-12-08 12:00:00,0.0,120.0,0.0,0.0,0.00,125,110,OFF,OFF,10,"
+                    "0.0,0.0,0.0,0.0,1080.0");
+    REQUIRE(tdkWeekHasData(&c));
+    CHECK(c.n == 50);                 // 10 + 30 + 10 samples
+    CHECK(c.rows == 3);
+    CHECK(c.vMin == doctest::Approx(0.0));
+    CHECK(c.vMax == doctest::Approx(120.9));
+    CHECK(c.whLast == doctest::Approx(1080.0));
+
+    WeeklyRollupSink sink = makeSink();
+    tdkWeekRows(&c, "08-12-2026", sink);
+    const std::string row(g_rows);
+    CHECK(row.rfind("08-12-2026,95.92,0.00,120.90,", 0) == 0);
+    CHECK(row.find(",80.00,33.3,33.3,33.3,66.7,50\n") != std::string::npos);
+}
+
+TEST_CASE("TDK sensor key/value layout is accepted") {
+    TdkWeekCtx c;
+    tdkWeekReset(&c);
+    feed(c, "# timestamp, vout, vmin, vmax, iout, imin, imax, power, wh, n, mode, out");
+    feed(c, "2026-12-08 09:00:00, vout, 12.10, vmin, 12.00, vmax, 12.20, "
+                    "iout, 2.50, imin, 2.40, imax, 2.60, power, 30.25, wh, 5.0, "
+                    "n, 20, mode, CV, out, ON");
+    REQUIRE(tdkWeekHasData(&c));
+    CHECK(c.n == 20);
+    CHECK(c.vMin == doctest::Approx(12.0));
+    CHECK(c.vMax == doctest::Approx(12.2));
+    CHECK(c.iMax == doctest::Approx(2.6));
+    CHECK(c.pMin == doctest::Approx(30.25));
+    CHECK(c.cv == 1);
+    CHECK(tdkWeekWhDay(c) == doctest::Approx(0.0));
+}
+
+TEST_CASE("TDK email body carries the summary and the 2-hour table") {
+    TdkWeekCtx c;
+    tdkWeekReset(&c);
+    feed(c, "timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,"
+                    "v_min,v_max,i_min,i_max,wh");
+    for (int h = 0; h < 24; h += 2) {
+        char row[220];
+        snprintf(row, sizeof(row),
+                 "2026-12-08 %02d:00:00,120.0,120.0,1.00,1.00,120.00,125,110,CV,ON,10,"
+                 "119.0,121.0,0.90,1.10,%.1f", h, 100.0 + h * 10);
+        feed(c, row);
+    }
+    const std::string body = tdkReportBody("08-12-2026", c);
+    CHECK(body.find("Registos: (TDK 08-12-2026)") == 0);
+    CHECK(body.find("Tensao") != std::string::npos);
+    CHECK(body.find("Energia") != std::string::npos);
+    CHECK(body.find("Hora") != std::string::npos);
+    CHECK(body.find("00H") != std::string::npos);
+    CHECK(body.find("22H") != std::string::npos);
+}
+
+// ---- Amada -------------------------------------------------------------------
+TEST_CASE("Amada: one line per program, counter delta and out-of-limit counts") {
+    AmadaWeekCtx c;
+    amadaWeekReset(&c);
+    feed(c, "Timestamp,Prg,Is1_kA,Us1_V,Ps1_kW,tw1_ms,Is2_kA,Us2_V,Ps2_kW,tw2_ms,Count,G+,G-");
+    feed(c, "13:00:00,12,6.2,3.4,7.8,120,6.0,3.3,7.5,110,1000, , ");
+    feed(c, "13:00:01,12,6.4,3.5,8.0,130,6.1,3.4,7.6,115,1001,*, ");
+    feed(c, "14:00:00,15,5.9,3.2,7.1,140,5.8,3.1,7.0,120,1032, ,*");
+    feed(c, "   Timestamp,Prg,Is1_kA");   // repeated header (padded)
+    REQUIRE(amadaWeekHasData(&c));
+    REQUIRE(c.n == 2);
+    CHECK(c.progs[0].welds == 2);
+    CHECK(c.progs[0].gplus == 1);
+    CHECK(amadaCountDelta(c.progs[0]) == doctest::Approx(1.0));
+    CHECK(c.progs[1].welds == 1);
+    CHECK(c.progs[1].gminus == 1);
+
+    WeeklyRollupSink sink = makeSink();
+    amadaWeekRows(&c, "08-12-2026", sink);
+    CHECK(g_rows.find("08-12-2026,12,2,1001,1,1,0,6.300,7.900,125.0") == 0);
+    CHECK(g_rows.find("08-12-2026,15,1,1032,0,0,1,5.900,7.100,140.0") != std::string::npos);
+
+    const std::string body = amadaReportBody("08-12-2026", c);
+    CHECK(body.find("Registos: (Amada 08-12-2026)") == 0);
+    CHECK(body.find("Total soldas 3") != std::string::npos);
+    CHECK(body.find("Programa 12") != std::string::npos);
+    CHECK(body.find("Hora") != std::string::npos);
+}
+
+// ---- IPG ---------------------------------------------------------------------
+TEST_CASE("IPG: quoted fields, setpoint/temperature, status changes, errors") {
+    IpgWeekCtx c;
+    ipgWeekReset(&c);
+    feed(c, "timestamp,command,response");
+    feed(c, "2026-12-08 10:00:00,RCS,\"RCS: 56.7, stable\"");
+    feed(c, "2026-12-08 10:01:00,RCT,RCT: 34.5");
+    feed(c, "2026-12-08 10:02:00,STA,STA: 4100");
+    feed(c, "2026-12-08 10:03:00,STA,STA: 4104");
+    feed(c, "2026-12-08 10:04:00,STA,STA: 4104");
+    feed(c, "2026-12-08 10:05:00,SDC,ERR: out of range");
+    REQUIRE(ipgWeekHasData(&c));
+    CHECK(c.commands == 6);
+    CHECK(c.ok == 5);
+    CHECK(c.err == 1);
+    CHECK(c.rcsN == 1);
+    CHECK(c.rcsMax == doctest::Approx(56.7));
+    CHECK(c.rctMax == doctest::Approx(34.5));
+    CHECK(c.staLast == 4104);
+    CHECK(c.staChanges == 1);
+
+    WeeklyRollupSink sink = makeSink();
+    ipgWeekRows(&c, "08-12-2026", sink);
+    CHECK(g_rows.rfind("08-12-2026,6,5,1,56.70,56.70,56.70,34.50,34.50,34.50,4104,1", 0) == 0);
+
+    const std::string body = ipgReportBody("08-12-2026", c);
+    CHECK(body.find("Registos: (IPG 08-12-2026)") == 0);
+    CHECK(body.find("Comandos 6   OK 5   Erros 1") != std::string::npos);
+    CHECK(body.find("Setpoint") != std::string::npos);
+    CHECK(body.find("Estado") != std::string::npos);
+}
+
+TEST_CASE("IPG error-only day still has data and no metric lines") {
+    IpgWeekCtx c;
+    ipgWeekReset(&c);
+    feed(c, "2026-12-08 10:00:00,EMON,ERR");
+    REQUIRE(ipgWeekHasData(&c));
+    CHECK(c.err == 1);
+    CHECK_FALSE(c.hasRcs);
+    const std::string body = ipgReportBody("08-12-2026", c);
+    CHECK(body.find("Setpoint  min") == std::string::npos);
+    CHECK(body.find("Comandos 1") != std::string::npos);
+}

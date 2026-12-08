@@ -3,9 +3,14 @@
 // All extern dependencies are declared in commands.h.
 
 #include "commands.h"
+#include "email_message_builder.h"
 #include "CommandRegistry.h"
 #include "ConfigManager.h"
 #include "sensor_day_report.h"  // shift-end style sensor summary (EMAILDAY body)
+#include "modbus_report.h"     // Modbus section for EMAILDAY (same shape)
+#include "tdk_weekly.h"        // TDK section for EMAILDAY
+#include "amada_weekly.h"      // Amada section for EMAILDAY
+#include "ipg_weekly.h"        // IPG section for EMAILDAY
 #include "languages/lang_active.h"
 #include "log.h"
 
@@ -496,6 +501,37 @@ static bool handleSetRs232InvertPins(const String& cmdLine, const String& upperC
 #endif
 
 #if ENABLE_SMTP==1
+
+// Source section for EMAILDAY: insert before the standard footer ("-----"),
+// or append it (and the signature) when the body has no footer yet. Every
+// source keeps the same body shape (Registos + summary + 2-hour table).
+static void _emailDayAppendSection(String& body, const String& section) {
+    if (section.isEmpty()) return;
+    const int foot = body.indexOf("------------------------------");
+    if (foot > 0) {
+        body = body.substring(0, foot) + section + body.substring(foot);
+    } else {
+        body += section;
+        body += buildEmailSignature();
+    }
+}
+
+static void _emailDayAppendSources(String& body, const char* dateSuf) {
+    const String date(dateSuf);
+#if ENABLE_MODBUS==1
+    { String s; if (modbusDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
+#endif
+#if ENABLE_TDK_LAMBDA==1
+    { String s; if (tdkDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
+#endif
+#if ENABLE_RS232==1
+    { String s; if (amadaDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
+#endif
+#if ENABLE_IPG_LASER==1
+    { String s; if (ipgDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
+#endif
+}
+
 static bool handleEmailDay(const String& cmdLine, const String& upperCmd) {
     (void)upperCmd;
     String dateParam = "";
@@ -602,6 +638,7 @@ static bool handleEmailDay(const String& cmdLine, const String& upperCmd) {
             String body = buildEmailInfoTable(
                           L(activeLang->emailDataAttached),
                           "", "", "", getCurrentTriggeredEmailFrequencyLabel(), "", "", "");
+            _emailDayAppendSources(body, emailDayLabel);
             extern bool startEmailDayAsync(const String &folderPath, const String &subject, const String &body);
             extern String emailDayCmdExtra;
             emailDayCmdExtra = configManager.getEmaildayExtraEmails();
@@ -643,6 +680,7 @@ static bool handleEmailDay(const String& cmdLine, const String& upperCmd) {
                     String sensorBody = body;
                     std::string b = sensorDayBuildFromCsv(std::string(csvData.c_str()), std::string(isoDay));
                     if (!b.empty()) sensorBody = String(b.c_str());
+                    _emailDayAppendSources(sensorBody, emailDayLabel);
                     extern void emailDayQueueSource(const String&, const String&, const String&);
                     emailDayQueueSource(sensorCsvPath, subject, sensorBody);
                 }

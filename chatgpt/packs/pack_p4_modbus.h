@@ -5,20 +5,20 @@
 // System name:  Modbus-P4
 // Use case:     Industrial bridge on a PLC machine network:
 //                 - Ethernet RMII (onboard PHY) for Modbus TCP master + slave :502
-//                 - RS232 UART2 (GPIO20 RX / GPIO21 TX) to the machine
 //                 - WiFi (on-module ESP32-C6 over SDIO) on the local network with
 //                   internet, for email, scheduled reports and NTP
+//                 - no RS232 in this pack; the charts stay on (Modbus series)
 //               Both networks run at the same time: Modbus reaches the PLC on the
 //               Ethernet subnet by destination, email/reports leave through the
 //               WiFi default route. Keep the PLC VLAN without a gateway.
-// Home page:    Modules: Porta RS232, Modbus TCP, Modbus Live (once configured),
-//               Data Chart Monitoring. Monitoring: Data Reception, File Explorer,
+// Home page:    Modules: Modbus TCP, Modbus Live (once configured),
+//               Data Chart Monitoring (Modbus series). Monitoring: Data Reception, File Explorer,
 //               Status. Recipients & Alerts. Commands. Networks: Wi-Fi, Ethernet,
 //               Email, FTP Upload (no "Outras Redes"). No API Reference button.
-// Board facts:  Waveshare ESP32-P4-Module-DEV-KIT (32 MB PSRAM). RS232 is an
-//               external MAX3232 on GPIO20/21. There is no RS485 transceiver on
-//               this board, so Modbus RTU stays off and UART1 (GPIO22/23) stays
-//               free; DB25 and Sniffer cannot be enabled in the same build (UART1).
+// Board facts:  Waveshare ESP32-P4-Module-DEV-KIT (32 MB PSRAM). No RS232 and no
+//               RS485 transceiver in this pack (UART1 GPIO22/23 is free; DB25 and
+//               Sniffer cannot be enabled in the same build). The charts page
+//               stays on and is fed by the Modbus series.
 //
 // Flags not listed here follow user_config.h / config_defaults.h.
 
@@ -33,9 +33,11 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- RS232: UART2, GPIO20 RX / GPIO21 TX ---
+// --- No RS232 in this pack (the charts stay, fed by Modbus) ---
 #undef ENABLE_RS232
-#define ENABLE_RS232 1
+#define ENABLE_RS232 0
+#undef ENABLE_RS232_CHARTS
+#define ENABLE_RS232_CHARTS 1   // charts page + Modbus .chart series
 
 // --- Modbus TCP only (over Ethernet and/or WiFi): master + slave on :502 ---
 #undef ENABLE_MODBUS

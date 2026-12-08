@@ -10,6 +10,7 @@ static void bootLogDrainQueue();
 #include "ota_progress.h" // OTA upload stall report
 #include "email_flash_rpc.h" // emailFlashServe(): runs PSRAM-task flash ops here
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
+#include "weekly_rollup.h"   // once-a-day Modbus/TDK/Amada/IPG weekly files
 #include "webpages/handlers_unified/ws_camera.h"  // P9: /ws/cam status push (no-op off flag)
 #include "p4_clock.h"        // P6: one clock read per hot pass / opt-in bench
 #if SCREEN_TYPE == 3
@@ -61,6 +62,7 @@ void loop() {
     // (open/read/seek/close/probe/write/list) here and this internal-stack loop
     // task executes them. Idle cost = one mux take (HISTORIC/HomeE32 (8)).
     emailFlashServe();
+    weeklyRollupTick();   // once a day, throttled; cheap check every other loop
 #if ENABLE_FILESYSTEM==1
     // LittleFS log drain: used to run on emailTaskFunction (PSRAM stack → flash
     // op → panic); now runs here on the loop's internal stack, throttled to 1Hz.

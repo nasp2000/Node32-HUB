@@ -364,7 +364,10 @@ Every command and reply also appears in the <a href='/serial-monitor' title='Ope
         </select>
       </label>
       <button class='btn' onclick='tdkCsvFlush()' title='Write the buffered lines to the file now, without waiting for the automatic flush' data-i18n-title='tdkTipFlush'>&#128190; Flush now</button>
-      <label class='tdk-field' title='CSV day to download: only the last 5 days are offered here; older files are in the file explorer' data-i18n-title='tdkTipCsvDay'>Day<select id='tdkCsvDay' onchange='tdkCsvDl()' title='CSV day to download: only the last 5 days are offered here; older files are in the file explorer' data-i18n-title='tdkTipCsvDay'></select></label><a class='btn' id='tdkDl' href='/api/tdk-lambda-csv' download='TDK.csv' style='text-decoration:none' title='Download the selected day (last 5 days). Older days: file explorer' data-i18n-title='tdkTipDownload'>&#11015; Download CSV</a>
+    </div>
+    <div class='tdk-row tdk-checks' style='margin-top:8px'>
+      <label class='tdk-field' title='CSV day to download: only the last 5 days are offered here; older files are in the file explorer' data-i18n-title='tdkTipCsvDay'>Day<select id='tdkCsvDay' onchange='tdkCsvDl()' title='CSV day to download: only the last 5 days are offered here; older files are in the file explorer' data-i18n-title='tdkTipCsvDay'></select></label>
+      <a class='btn' id='tdkDl' href='/api/tdk-lambda-csv' download='TDK.csv' style='text-decoration:none' title='Download the selected day (last 5 days). Older days: file explorer' data-i18n-title='tdkTipDownload'>&#11015; Download CSV</a>
     </div>
     <h3 class='tdk-subtitle' data-i18n='tdkSessionTitle'>Since boot</h3>
     <div class='tdk-grid'>
@@ -387,6 +390,7 @@ Every command and reply also appears in the <a href='/serial-monitor' title='Ope
     </div>
     <div class='tdk-row' style='margin-top:8px;align-items:center'>
       <span class='tdk-note' title='Target duration of the run in hours (250, 500, 2000...); 0 disables the progress'>Target h</span><input id='tdkEndH' value='0' style='width:80px' title='Target duration of the run in hours (250, 500, 2000...); 0 disables the progress'>
+      <span class='tdk-note' title='8 to 10 letters or digits (also - and _). Names the endurance CSV of this run' data-i18n-title='tdkTipEndName' data-i18n='tdkEndName'>Run name</span><input id='tdkEndName' maxlength='10' style='width:110px' placeholder='ENDU-001' pattern='[A-Za-z0-9_-]{8,10}' title='8 to 10 letters or digits (also - and _). Names the endurance CSV of this run' data-i18n-title='tdkTipEndName'>
       <button class='btn' onclick='tdkEndurance("start")' title='Start: stamps the run start at the current time (needs NTP)' data-i18n-title='tdkTipEndStart'>&#9654; Start</button>
       <button class='btn' onclick='tdkEndurance("reset")' title='Restart the clock at now (new run, same target)' data-i18n-title='tdkTipEndReset'>&#8635; Reset</button>
       <button class='btn' onclick='tdkEndurance("stop")' title='Stop: clears the start stamp (keeps the target)' data-i18n-title='tdkTipEndStop'>&#9632; Stop</button>
@@ -589,6 +593,7 @@ function tdkStatus(){
     // Endurance run: elapsed + progress + total energy + today's poll fails.
     var tgt=Number(st.enduranceTargetH)||0, el=Number(st.enduranceElapsedH)||0;
     _tdkQ('endElapsed').textContent = (st.enduranceStartTs? (el>=100? el.toFixed(0): el.toFixed(1))+' h' : 'not started');
+    _tdkQ('tdkEndName').disabled=!!st.enduranceStartTs;
     _tdkQ('endPct').textContent = (tgt>0? (el/tgt*100).toFixed(1)+'%' : '--');
     _tdkQ('endWh').textContent = (Number(st.totalWh||0)>=1000 ? (Number(st.totalWh)/1000).toFixed(2)+' kWh' : Number(st.totalWh||0).toFixed(2)+' Wh');
     _tdkQ('endFails').textContent = (st.dayPollFails||0);
@@ -846,6 +851,8 @@ function tdkLoadCfg(){
     _tdkQ('tdkAddr').value=(d.addr!==undefined?d.addr:0);
     _tdkQ('tdkPrice').value=(d.kwh_price!==undefined?d.kwh_price:0);
     _tdkQ('tdkEndH').value=(d.endurance_target_h!==undefined?d.endurance_target_h:0);
+    _tdkQ('tdkEndName').value=d.endurance_label||'';
+    _tdkQ('tdkEndName').disabled=!!d.endurance_start_ts;
     _tdkQ('tdkInject').checked=!!d.inject;
     if(d.limits){
       _tdkQ('tdkLimOn').checked=!!d.limits.enabled;
@@ -932,8 +939,16 @@ function tdkCsvDl(){
   else { dl.href='/api/tdk-lambda-csv'; }
 }
 function tdkEndurance(action){
+  var nm=_tdkQ('tdkEndName').value.replace(/^\s+|\s+$/g,'');
+  if(action==='start'||action==='reset'){
+    if(!/^[A-Za-z0-9_-]{8,10}$/.test(nm)){
+      _tdkQ('tdkEndMsg').textContent='❌ Use 8 to 10 letters or digits (- and _ allowed).';
+      return;
+    }
+  }
   var b='endurance_target_h='+encodeURIComponent(_tdkQ('tdkEndH').value)+
-        '&endurance_action='+encodeURIComponent(action);
+        '&endurance_action='+encodeURIComponent(action)+
+        '&endurance_label='+encodeURIComponent(nm);
   _tdkPost('/api/tdk-lambda-config',b).then(function(d){
     var m=_tdkQ('tdkEndMsg');
     if(!d.success){ m.textContent='❌ '+(d.error||'failed'); }

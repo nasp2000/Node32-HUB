@@ -90,7 +90,8 @@ div.page.tdk-lambda > div.wrap          ← the asset opens its own page/wrap
 │   └ div.section-box 6) CSV log
 │       ├ .tdk-grid 4 tiles   #csvBackend (SD/LittleFS) · #csvPath · #csvRows · #csvFormat
 │       ├ #tdkCsvAuto         (auto/manual + map em uso)
-│       ├ linha de controlo   #tdkPoll #tdkPollSec #tdkCsvEvery #tdkCsvOn #tdkFmt [Flush now] [Download CSV]
+│       ├ linha de controlo   [x] Automatic polling · #tdkPollSec · #tdkCsvEvery · [x] #tdkCsvOn · #tdkFmt · [Flush now]
+│       ├ linha de download   #tdkCsvDay (últimos 5 dias) + [Download CSV]
 │       ├ h4.tdk-subtitle "Since boot" + 5 quadros: #sessWh #sessCc #sessLim #sessOff #sessTrans
 │       └ h4.tdk-subtitle "Last polls" + tabela #tdkPrevBody — as últimas **8** leituras
 │         (hora, V, A) do mesmo buffer do gráfico; nenhum endpoint novo
@@ -134,7 +135,9 @@ hover) e leva o comando para a consola.
 **Separador CSV**: quatro quadros com o estado real do ficheiro (backend, caminho, linhas de hoje,
 formato), a nota de perfil automático/manual e a tabela das últimas 8 leituras — tudo do
 `/api/tdk-lambda-samples` que o gráfico já usa, por isso o custo em firmware é **zero** e o
-separador deixou de ser uma caixa vazia.
+separador deixou de ser uma caixa vazia. A linha de controlo (auto, intervalo, "row every",
+write CSV, formato e Flush now) fica toda na **mesma linha**; o seletor **Day** e o
+**Download CSV** ficam numa segunda linha alinhados entre si, para caber sem partir o resto.
 
 **Sobreposições ao `core.css`** (necessárias nesta página): o core dá a **todos** os botões
 `width:100%;max-width:420px;margin:6px auto`, o que transformava a barra de separadores num
@@ -370,6 +373,14 @@ Uma config antiga com `sensor` é migrada **uma vez** para `table` no arranque
 (`ensureAllFieldsExist`, marcador `csv_fmt_v2`), porque `sensor` era o default do firmware e não
 uma escolha do utilizador. O CSV diário do TDK é o que o EMAILDAY anexa (`/HomeE32/TDK_<data>.csv`).
 
+- **Agregado semanal (UID368)**: uma vez por dia o CSV diário é reduzido a
+  `/<sys>/<sys>_TDK_wk<NN>-<AAAA>.csv` (`date,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh_day,cv_pct,cc_pct,off_pct,out_pct,samples`),
+  com médias ponderadas pelas `samples`, min/max do dia, energia (primeira→última `wh`) e a
+  percentagem de janelas em CV/CC/OFF/OUT. Mesmo motor dos outros módulos (`weekly_rollup`):
+  1×/dia, catch-up de 7 dias, idempotente por data, nunca dentro da janela de reboot diário.
+  O ficheiro é anexado ao EMAILDAY e o email leva também um bloco `Registos: (TDK DD-MM-AAAA)`
+  com resumo + tabela de 2 em 2 horas (tensão/corrente/potência), antes do rodapé standard.
+
 Trocar de formato a meio do dia **não mistura** os dois no mesmo ficheiro: o ficheiro do dia é
 renomeado com o sufixo do formato que tinha (`TDK_28-11-2026_sensor.csv` / `…_table.csv`) e o novo
 começa de zero com o seu cabeçalho. O `tdk_csv_report.py` ignora as linhas `#`.
@@ -450,9 +461,19 @@ com `exists()` baratos — a página não lista pastas nem lê conteúdo). O
 
 Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é fixo em 2000):
 
-- **Página** (tab CSV, bloco "Endurance run"): *Target h* + **Start / Reset / Stop**. O início é um
-  **timestamp de relógio** (`endurance_start_ts` persistido) — o progresso sobrevive a reboots; o
-  firmware calcula horas decorridas e % do alvo. Target 0 = off.
+- **Página** (tab CSV, bloco "Endurance run"): *Target h* + **Run name** (8–10 letras/dígitos,
+  `-`/`_` permitidos) + **Start / Reset / Stop**. O início é um **timestamp de relógio**
+  (`endurance_start_ts` persistido) — o progresso sobrevive a reboots; o firmware calcula horas
+  decorridas e % do alvo. Target 0 = off. O nome fica bloqueado enquanto o ensaio corre e é
+  persistido (`endurance_label`); Start/Reset recusam um nome cujo CSV já exista para a mesma data.
+- **CSV do ensaio**: `/{sys}/endurance.<nome>.<DD-MM-AAAA>.csv` (data de início no nome; SD senão
+  LittleFS). Só médias diárias, uma linha por dia:
+  `date,hours,samples,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh,cv_pct,cc_pct,off_pct,out_pct`.
+  `hours` é o tempo de ensaio dentro desse dia (arranque/Stop a meio contam só a parte do dia); as
+  médias são ponderadas pelas `samples` de cada janela do CSV diário TDK. Grava no fecho do dia
+  (a mesma janela calma do rollup semanal) e uma linha parcial no Stop/alvo atingido — **1 a 2
+  escritas por dia**, sem heap (acumulador fixo em BSS; lê o CSV diário linha a linha). Idempotente
+  por data (catch-up de 7 dias); no alvo o ensaio fecha sozinho e o ficheiro fica guardado.
 - **Marcador de arranque**: cada boot escreve `# BOOT <ts> uptime_s=<n> target_h=<n>` no CSV do dia
   (uma linha por arranque: a análise de lacunas sabe quando o gravador reiniciou).
 - **DAILY_TOTAL** enriquecido: `# DAILY_TOTAL <data> wh=… kwh=… cost_eur=… samples=<n> poll_fail=<n>`
@@ -465,7 +486,8 @@ Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é f
   samples/poll_fail por dia.
 - **API**: `/api/tdk-lambda-status` traz `enduranceTargetH`, `enduranceStartTs`, `enduranceElapsedH`,
   `endurancePct`, `daySamples`, `dayPollFails`; `/api/tdk-lambda-config` GET/POST
-  `endurance_target_h` + `endurance_action` (`start`/`reset`/`stop`; start/reset exigem NTP sincronizado).
+  `endurance_target_h` + `endurance_action` + `endurance_label` (`start`/`reset`/`stop`;
+  start/reset exigem NTP sincronizado; reset/start com ficheiro existente devolvem erro).
 
 ### 8.2 Relatório do CSV
 
@@ -584,6 +606,7 @@ silêncio).
 | 9 | CSV mudou de esquema (v2: `samples`, `v_min…`, `wh`) | Info | o cabeçalho identifica a versão; leitores antigos que indexem colunas por posição devem usar o header |
 | 8 | Cartões de proximidade/Modbus/CAN/USB/rádio sem marca de dados velhos | Low | **parcial**: ambiente, TDK e **Modbus** (`lastPollMs` > 3× intervalo → `~`); CAN/USB/rádio não têm timestamp no runtime — precisam de um `lastRxMs` antes de poderem marcar |
 | 10 | **T48 — separador Program mal construído**: os 5 botões `−` (repeat + V/I/P/Energy) tinham o `>` do fecho de tag em falta (`title='…'&minus;</button>`), pelo que o `−` era comido como atributo e o botão ficava **vazio**; e as regras `!important` do `core.css` (pill `9999px`, `padding:8px 24px`, `min-height:40px`, `font-size:13px`) sobrepunham-se aos steppers de 26×28, empurrando cada botão para cima do campo de valor. Além disso a tabela do programa (9 colunas) herdava as larguras de 6 colunas de `.tdk-tbl` (13/10/17/28/16/16 = 100 %), pelo que **Threshold, For s e os botões de linha ficavam com 0 px** e o select *Until* saía da caixa | **Fixed** | fecho de tag corrigido nos 5 botões; bloco `.tdk-lambda button{…!important}` (pill/padding/min-height/radius/fonte) para o console voltar a mandar nos seus controlos; `table-layout:auto` + `width:max-content` na tabela do programa (scroll lateral em vez de sobreposição); botões de linha em grelha 2×2; selectores de passo movidos para a linha **Arrow step**; valores a 12 px em 44 px. Verificado a 1440 e 1024 px (`tests/web/build_desktop_shots.py tdk_lambda`) |
+| 11 | **Endurance sem identificação nem histórico diário (pedido Nuno, 2026-12-08):** o bloco só tinha o alvo em horas; não havia forma de saber a que ensaio pertencia nem médias por dia. **Adicionado:** campo **Run name** (8–10 letras/dígitos, `-`/`_`; bloqueado durante o ensaio) ao lado do *Target h*; ficheiro `/{sys}/endurance.<nome>.<DD-MM-AAAA>.csv` (data de início no nome) com **uma linha por dia e só médias** (`date,hours,samples,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh,cv_pct,cc_pct,off_pct,out_pct`); grava no fecho do dia + uma linha parcial no Stop/alvo (1–2 escritas/dia, acumulador fixo em BSS, sem heap); Start/Reset recusam nome repetido no mesmo dia; no alvo o ensaio fecha sozinho e o ficheiro fica guardado. | Feature | `tdk_endurance.{h,cpp}`, `tdk_lambda.cpp` (label persistida), `tdk_lambda_handler.cpp`, `page_tdk_lambda_asset.cpp`, `ConfigManager.h`; testes `test_tdk_endurance.cpp` + `test_tdk_endurance.js`. |
 
 ## 12. Source map
 

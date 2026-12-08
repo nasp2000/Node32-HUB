@@ -175,6 +175,14 @@ Every setter calls `markDirtyAndScheduleSave()` (`ConfigManager.h:1526,1534,1541
 
 ## 9. Runtime engine (ISQ20 parsing / formatting)
 
+- **Agregado semanal (UID368)**: o CSV diário tabular (`AMADA_<DD-MM-AAAA>.csv`) é reduzido,
+  uma vez por dia, a `/<sys>/<sys>_AMADA_wk<NN>-<AAAA>.csv` com uma linha por **programa**:
+  `date,prg,welds,count_last,count_delta,gplus,gminus,is1_avg,ps1_avg,tw1_avg,is2_avg,ps2_avg,tw2_avg`
+  (contador global com delta nunca negativo; `G+`/`G-` contam os `*`). Mesmo motor
+  `weekly_rollup` dos restantes módulos (1×/dia, catch-up 7 dias, idempotente, fora da janela
+  de reboot). O EMAILDAY leva o bloco `Registos: (Amada DD-MM-AAAA)` com total de soldas,
+  G+/G-, uma linha por programa e a tabela de 2 em 2 horas, antes do rodapé standard.
+
 All consumers read flags at processing time → changes apply immediately.
 
 - **`chatgpt/src/structures.cpp`** — `looksLikeISQ20_MTF1/AWSE`, `buildISQ20_MTF1/AWSE_Table`,

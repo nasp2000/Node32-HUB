@@ -16,48 +16,48 @@ static const char SENSOR_CHARTS_HTML[] PROGMEM = R"RAWHTML(
 :root,[data-theme='dark']{
   --bg:#0f172a;--panel:#1e293b;--bdr:#334155;
   --txt:#e2e8f0;--txt2:#94a3b8;--txt3:#94a3b8;
-  --acc:#3b82f6;--hdr:linear-gradient(135deg,#1e40af,#3b82f6);
+  --acc:#3b82f6;--acc-text:#60a5fa;--acc-solid:#1d4ed8;--hdr:linear-gradient(135deg,#1e40af,#3b82f6);
   --btn:linear-gradient(135deg,#1e40af,#2563eb);
   --sel:#0f172a;--cgrid:#2d3f55;--ctick:#94a3b8;
   --ttbg:#0f172a;--tttt:#e2e8f0;--ttbd:#94a3b8;
   --banner-bg:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);
-  --banner-border:#334155;--tab-active-bg:#3b82f6;--tab-active-txt:#fff;
+  --banner-border:#334155;--tab-active-bg:var(--acc-solid);--tab-active-txt:#fff;
   --tab-bg:#1e293b;--tab-txt:#94a3b8;--tab-hover:#2d3f55;
   --lp-bg:#1e293b;--lp-bdr:#334155;
 }
 [data-theme='sky']{
   --bg:#f0f9ff;--panel:#ffffff;--bdr:#bae6fd;
   --txt:#0c4a6e;--txt2:#0369a1;--txt3:#0284c7;
-  --acc:#0284c7;--hdr:linear-gradient(135deg,#0284c7,#38bdf8);
+  --acc:#0284c7;--acc-text:#0369a1;--acc-solid:#0369a1;--hdr:linear-gradient(135deg,#0284c7,#38bdf8);
   --btn:linear-gradient(135deg,#0284c7,#0ea5e9);
   --sel:#f0f9ff;--cgrid:#bfdbfe;--ctick:#0369a1;
   --ttbg:#fff;--tttt:#0c4a6e;--ttbd:#0369a1;
   --banner-bg:linear-gradient(135deg,#e0f2fe,#f0f9ff);
-  --banner-border:#bae6fd;--tab-active-bg:#0284c7;--tab-active-txt:#fff;
+  --banner-border:#bae6fd;--tab-active-bg:var(--acc-solid);--tab-active-txt:#fff;
   --tab-bg:#e0f2fe;--tab-txt:#0369a1;--tab-hover:#bfdbfe;
   --lp-bg:#fff;--lp-bdr:#bae6fd;
 }
 [data-theme='forest']{
   --bg:#f0fdf4;--panel:#ffffff;--bdr:#bbf7d0;
   --txt:#064e3b;--txt2:#047857;--txt3:#059669;
-  --acc:#059669;--hdr:linear-gradient(135deg,#047857,#10b981);
+  --acc:#059669;--acc-text:#047857;--acc-solid:#047857;--hdr:linear-gradient(135deg,#047857,#10b981);
   --btn:linear-gradient(135deg,#047857,#059669);
   --sel:#f0fdf4;--cgrid:#bbf7d0;--ctick:#047857;
   --ttbg:#fff;--tttt:#064e3b;--ttbd:#047857;
   --banner-bg:linear-gradient(135deg,#dcfce7,#f0fdf4);
-  --banner-border:#bbf7d0;--tab-active-bg:#059669;--tab-active-txt:#fff;
+  --banner-border:#bbf7d0;--tab-active-bg:var(--acc-solid);--tab-active-txt:#fff;
   --tab-bg:#dcfce7;--tab-txt:#047857;--tab-hover:#bbf7d0;
   --lp-bg:#fff;--lp-bdr:#bbf7d0;
 }
 [data-theme='warm']{
   --bg:#fffbeb;--panel:#ffffff;--bdr:#fde68a;
   --txt:#78350f;--txt2:#92400e;--txt3:#b45309;
-  --acc:#d97706;--hdr:linear-gradient(135deg,#d97706,#f59e0b);
+  --acc:#d97706;--acc-text:#b45309;--acc-solid:#b45309;--hdr:linear-gradient(135deg,#d97706,#f59e0b);
   --btn:linear-gradient(135deg,#d97706,#f59e0b);
   --sel:#fffbeb;--cgrid:#fde68a;--ctick:#92400e;
   --ttbg:#fff;--tttt:#78350f;--ttbd:#92400e;
   --banner-bg:linear-gradient(135deg,#fef3c7,#fffbeb);
-  --banner-border:#fde68a;--tab-active-bg:#d97706;--tab-active-txt:#fff;
+  --banner-border:#fde68a;--tab-active-bg:var(--acc-solid);--tab-active-txt:#fff;
   --tab-bg:#fef3c7;--tab-txt:#92400e;--tab-hover:#fde68a;
   --lp-bg:#fff;--lp-bdr:#fde68a;
 }
@@ -76,13 +76,13 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
   text-align:center;
   position:relative;
   overflow:hidden;
-  box-shadow:0 4px 32px rgba(59,130,246,.35),0 2px 10px rgba(0,0,0,.5);
+  box-shadow:0 8px 24px rgba(0,0,0,.45);
 }
-.banner::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#1e40af,#3b82f6,#93c5fd,#3b82f6,#1e40af);background-size:200% 100%;animation:bannerShine 3s linear infinite}
-.no-sources{margin:12px 0;padding:12px 14px;border:2px solid var(--banner-border);border-left:4px solid #f59e0b;border-radius:8px;background:var(--banner-bg);color:var(--txt);font-size:13px;line-height:1.5}
+.banner::after{display:none}
+.no-sources{margin:12px 0;padding:12px 14px;border:2px solid var(--banner-border);border-radius:8px;background:var(--banner-bg);color:var(--txt);font-size:13px;line-height:1.5}
 @keyframes bannerShine{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.banner h1{font-size:clamp(17px,3.5vw,26px);font-weight:800;color:var(--txt);letter-spacing:1px;text-shadow:0 2px 12px rgba(59,130,246,.5)}
-.banner p{font-size:clamp(10px,1.4vw,12px);color:var(--acc);margin-top:4px;font-weight:600;letter-spacing:.4px;opacity:.9}
+.banner h1{font-size:clamp(17px,3.5vw,26px);font-weight:800;color:var(--txt);letter-spacing:1px;}
+.banner p{font-size:clamp(11px,1.4vw,12px);color:var(--acc-text);margin-top:4px;font-weight:600;letter-spacing:.4px;opacity:.9}
 
 /* ---- CONTROL BAR ---- */
 .ctrlbar{
@@ -98,8 +98,8 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu',
 .cb-sep{width:1px;min-height:32px;flex-shrink:0;background:var(--bdr);margin:0 2px}
 .cb-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
 .cg{display:flex;flex-direction:column;gap:2px;min-width:80px;flex-shrink:0}
-.cg label{font-size:9px;color:var(--txt2);font-weight:700;white-space:nowrap;text-transform:uppercase;letter-spacing:.3px}
-select{padding:4px 6px;background:var(--sel);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;font-size:11px;cursor:pointer;width:100%;transition:border-color .2s}
+.cg label{font-size:11px;color:var(--txt2);font-weight:700;white-space:nowrap;text-transform:uppercase;letter-spacing:.3px}
+select{padding:4px 6px;background:var(--sel);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;font-size:12px;cursor:pointer;width:100%;transition:border-color .2s}
 select:focus{outline:2px solid var(--acc);border-color:var(--acc)}
 .tbtn{padding:5px 8px;background:var(--btn);color:#fff;border:none;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;transition:opacity .2s,transform .15s;white-space:nowrap;flex-shrink:0}
 .tbtn:hover{opacity:.85;transform:translateY(-1px)}
@@ -124,10 +124,10 @@ select:focus{outline:2px solid var(--acc);border-color:var(--acc)}
   font-size:11px;
 }
 .info span{color:var(--txt2)}
-.info .mid{flex:1 1 220px;text-align:center;font-weight:700;color:var(--acc)}
+.info .mid{flex:1 1 220px;text-align:center;font-weight:700;color:var(--acc-text)}
 .info .edge{flex:1 1 180px}
 .info .edge:last-child{text-align:right}
-.info strong{color:var(--acc);font-weight:700}
+.info strong{color:var(--acc-text);font-weight:700}
 @media(max-width:700px){
   .info .mid{order:3;flex-basis:100%;text-align:left}
   .info .edge:last-child{text-align:left}
@@ -137,10 +137,10 @@ select:focus{outline:2px solid var(--acc);border-color:var(--acc)}
 .content{padding:clamp(8px,1.8vw,16px)}
 
 /* ---- CHART BOX ---- */
-.cbox{background:var(--panel);padding:clamp(10px,1.8vw,16px);border-radius:8px;margin-bottom:10px;border:1px solid var(--bdr)}
+.cbox{background:var(--panel);padding:clamp(11px,1.8vw,16px);border-radius:8px;margin-bottom:10px;border:1px solid var(--bdr)}
 .chdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px}
-.ctitle{font-size:clamp(13px,2.2vw,17px);font-weight:700;color:var(--acc);display:flex;align-items:center;gap:6px}
-.tip{cursor:help;background:var(--acc);color:#fff;border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;transition:transform .2s}
+.ctitle{font-size:clamp(13px,2.2vw,17px);font-weight:700;color:var(--acc-text);display:flex;align-items:center;gap:6px}
+.tip{cursor:help;background:var(--acc-solid);color:#fff;border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;transition:transform .2s}
 .tip:hover{transform:scale(1.18)}
 .cbtn{display:flex;gap:4px}
 .cbtn .tbtn{padding:4px 9px;font-size:11px}
@@ -151,12 +151,12 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 /* ---- STATS ---- */
 .sbox{margin-top:10px;padding:8px;background:var(--bg);border-radius:7px;border:1px solid var(--bdr);display:flex;flex-direction:column;gap:5px}
 .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
-.stog{font-size:10px;color:var(--txt2);cursor:pointer;padding:2px 7px;background:var(--panel);border-radius:4px;border:1px solid var(--bdr);transition:all .2s}
-.stog:hover{background:var(--acc);color:#fff}
+.stog{font-size:11px;color:var(--txt2);cursor:pointer;padding:2px 7px;background:var(--panel);border-radius:4px;border:1px solid var(--bdr);transition:all .2s}
+.stog:hover{background:var(--acc-solid);color:#fff}
 .srow{display:flex;flex-wrap:wrap;gap:5px;width:100%;align-items:center}
 .srow+.srow{padding-top:7px;border-top:1px solid var(--bdr)}
-.sitm{flex:1 1 76px;min-width:68px;text-align:center;padding:5px 2px;background:var(--panel);border-radius:5px;border:1px solid var(--bdr)}
-.slbl{font-size:9px;color:var(--txt3);margin-bottom:2px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.sitm{flex:1 1 76px;min-width:68px;text-align:center;padding:6px 8px;background:var(--panel);border-radius:5px;border:1px solid var(--bdr)}
+.slbl{font-size:11px;color:var(--txt3);margin-bottom:2px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
 .sval{font-size:clamp(11px,1.6vw,14px);font-weight:700}
 .sname{font-size:11px;font-weight:700;white-space:nowrap;padding:0 4px;align-self:center}
 .sadv{display:none}
@@ -180,15 +180,15 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
   border-bottom:1px solid var(--bdr);
   display:flex;justify-content:space-between;align-items:center;
 }
-.lp-title{font-size:13px;font-weight:700;color:var(--acc)}
+.lp-title{font-size:13px;font-weight:700;color:var(--acc-text)}
 .lp-close{background:none;border:none;color:var(--txt2);font-size:18px;cursor:pointer;padding:2px 6px;border-radius:4px;transition:color .2s}
-.lp-close:hover{color:var(--acc)}
+.lp-close:hover{color:var(--acc-text)}
 .lp-body{padding:10px 12px;display:flex;flex-direction:column;gap:10px;flex:1}
 .lp-section{border:1px solid var(--bdr);border-radius:6px;padding:10px;background:var(--panel);display:flex;flex-direction:column;gap:7px}
-.lp-section-title{font-size:10px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
+.lp-section-title{font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
 .lp-row{display:flex;flex-direction:column;gap:3px}
-.lp-row label{font-size:10px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
-.lp-note{font-size:11px;color:var(--txt3);line-height:1.35}
+.lp-row label{font-size:11px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.lp-note{font-size:12px;color:var(--txt3);line-height:1.35}
 .lp-btnrow{display:flex;gap:6px;flex-wrap:wrap}
 .lp-btnrow .tbtn{flex:1 1 110px}
 #lpTrigger:hover ~ #leftPanel, #leftPanel:hover{transform:translateX(0)}
@@ -211,9 +211,9 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 /* F10: Chart height variants */
 .cwrap.compact{height:130px!important}
 .cwrap.tall{height:560px!important}
-.hbtn{padding:3px 8px;background:var(--panel);color:var(--txt2);border:1px solid var(--bdr);border-radius:4px;font-size:10px;font-weight:600;cursor:pointer;transition:all .18s}
-.hbtn:hover{background:var(--bdr)}
-.hbtn.hactive{background:var(--acc);color:#fff;border-color:var(--acc)}
+.hbtn{padding:3px 8px;background:var(--panel);color:var(--txt2);border:1px solid var(--bdr);border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;transition:all .18s}
+.hbtn:hover{background:var(--bdr);color:var(--txt)}
+.hbtn.hactive{background:var(--acc-solid);color:#fff;border-color:var(--acc-text)}
 .chdr-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .chdr-hg{display:flex;gap:2px}
 
@@ -224,7 +224,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 .trarr.eq{color:#94a3b8}
 
 /* V7: Highlighted current value */
-.sval-live{font-weight:900;text-shadow:0 0 8px currentColor;transition:color .5s}
+.sval-live{font-weight:900;transition:color .5s}
 </style>
 </head>
 <body>
@@ -250,7 +250,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
     <div class='lp-section'>
       <div class='lp-section-title'>Vista</div>
       <div class='lp-row'>
-        <label style='color:var(--acc)'>📊 Metrics via tabs in the top bar</label>
+        <label style='color:var(--acc-text)'>📊 Metrics via tabs in the top bar</label>
       </div>
       <div class='lp-row'>
         <label>📈 Type</label>
@@ -376,8 +376,8 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
   <!-- Row 1: Auto‑Refresh + Metrics + File selects -->
   <div class='cr'>
     <div class='cb-actions'>
-      <div style='font-size:9px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.3px'>Refresh</div>
-      <select id='arInterval' onchange='_applyAutoRefresh()' style='background:var(--c2);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:3px 4px;font-size:10px;cursor:pointer' title='Auto-refresh interval (live data only)'>
+      <div style='font-size:11px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.3px'>Refresh</div>
+      <select id='arInterval' onchange='_applyAutoRefresh()' style='background:var(--c2);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:3px 4px;font-size:11px;cursor:pointer' title='Auto-refresh interval (live data only)'>
         <option value='0'>&#9208; Off</option>
         <option value='30'>30s</option>
         <option value='60'>1min</option>
@@ -389,7 +389,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 
     <div class='cg'>
       <label>G1</label>
-      <select id='chart1Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:10px' title='Chart 1 metric' data-i18n-title='chartTipType'>
+      <select id='chart1Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:11px' title='Chart 1 metric' data-i18n-title='chartTipType'>
         <option value='temp' selected>🌡️ Temp</option>
         <option value='humidity'>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -398,7 +398,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
         <option value='altitude'>⛰️ Alt</option>
       </select>
       <label id='lbl1y2' style='display:none;margin-top:2px'>G1 Y2</label>
-      <select id='chart1Type2' style='display:none;padding:3px 4px;font-size:10px' onchange='rerender();savePref()' title='Chart 1 Y2 metric' data-i18n-title='chartTipType'>
+      <select id='chart1Type2' style='display:none;padding:3px 4px;font-size:11px' onchange='rerender();savePref()' title='Chart 1 Y2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity' selected>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -407,7 +407,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 
     <div class='cg'>
       <label>G2</label>
-      <select id='chart2Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:10px' title='Chart 2 metric' data-i18n-title='chartTipType'>
+      <select id='chart2Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:11px' title='Chart 2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity' selected>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -416,7 +416,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
         <option value='altitude'>⛰️ Alt</option>
       </select>
       <label id='lbl2y2' style='display:none;margin-top:2px'>G2 Y2</label>
-      <select id='chart2Type2' style='display:none;padding:3px 4px;font-size:10px' onchange='rerender();savePref()' title='Chart 2 Y2 metric' data-i18n-title='chartTipType'>
+      <select id='chart2Type2' style='display:none;padding:3px 4px;font-size:11px' onchange='rerender();savePref()' title='Chart 2 Y2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity'>💧 Hum</option>
         <option value='pressure' selected>🌊 Press</option>
@@ -425,7 +425,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 
     <div class='cg'>
       <label>G3</label>
-      <select id='chart3Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:10px' title='Chart 3 metric' data-i18n-title='chartTipType'>
+      <select id='chart3Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:11px' title='Chart 3 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity'>💧 Hum</option>
         <option value='pressure' selected>🌊 Press</option>
@@ -434,7 +434,7 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
         <option value='altitude'>⛰️ Alt</option>
       </select>
       <label id='lbl3y2' style='display:none;margin-top:2px'>G3 Y2</label>
-      <select id='chart3Type2' style='display:none;padding:3px 4px;font-size:10px' onchange='rerender();savePref()' title='Chart 3 Y2 metric' data-i18n-title='chartTipType'>
+      <select id='chart3Type2' style='display:none;padding:3px 4px;font-size:11px' onchange='rerender();savePref()' title='Chart 3 Y2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity' selected>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -445,33 +445,33 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 
     <div class='cg' id='sdFileCg'>
       <label>Sensors</label>
-      <select id='dailyFile' style='padding:3px 4px;font-size:10px' title='Sensor data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='dailyFile' style='padding:3px 4px;font-size:11px' title='Sensor data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
     <div class='cg' id='rs232FileCg'>
       <label>RS232</label>
-      <select id='rs232DailyFile' style='padding:3px 4px;font-size:10px' title='RS232 data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='rs232DailyFile' style='padding:3px 4px;font-size:11px' title='RS232 data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
     <div class='cg' id='modbusFileCg'>
       <label>Modbus</label>
-      <select id='modbusDailyFile' style='padding:3px 4px;font-size:10px' title='Modbus data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='modbusDailyFile' style='padding:3px 4px;font-size:11px' title='Modbus data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
     <div class='cg' id='proxFileCg'>
       <label>Proximity</label>
-      <select id='proxDailyFile' style='padding:3px 4px;font-size:10px' title='Proximity data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='proxDailyFile' style='padding:3px 4px;font-size:11px' title='Proximity data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
   </div>
 
   <!-- Row 2: Presets + Action buttons -->
   <div class='cr'>
     <div class='cb-actions'>
-      <button class='tbtn' onclick='applyPreset("live")' style='font-size:10px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🔴 Live</button>
-      <button class='tbtn' onclick='applyPreset("8h")' style='font-size:10px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🕗 8h</button>
-      <button class='tbtn' onclick='applyPreset("day")' style='font-size:10px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>📅 Day</button>
+      <button class='tbtn' onclick='applyPreset("live")' style='font-size:11px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🔴 Live</button>
+      <button class='tbtn' onclick='applyPreset("8h")' style='font-size:11px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🕗 8h</button>
+      <button class='tbtn' onclick='applyPreset("day")' style='font-size:11px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>📅 Day</button>
     </div>
     <div class='cb-sep'></div>
-    <button class='tbtn' onclick='forceFreshData()' style='font-size:10px;padding:4px 7px' title='Force fresh data' data-i18n-title='chartTipForceFresh'>🔄 Refresh</button>
-    <button class='tbtn' onclick='exportCSV()' style='font-size:10px;padding:4px 7px' title='Export CSV' data-i18n-title='chartTipExport'>📄 CSV</button>
-    <button class='tbtn' onclick='saveAllCharts()' style='font-size:10px;padding:4px 7px' title='Save all charts' data-i18n-title='chartTipSaveAll'>💾 PNG</button>
+    <button class='tbtn' onclick='forceFreshData()' style='font-size:11px;padding:4px 7px' title='Force fresh data' data-i18n-title='chartTipForceFresh'>🔄 Refresh</button>
+    <button class='tbtn' onclick='exportCSV()' style='font-size:11px;padding:4px 7px' title='Export CSV' data-i18n-title='chartTipExport'>📄 CSV</button>
+    <button class='tbtn' onclick='saveAllCharts()' style='font-size:11px;padding:4px 7px' title='Save all charts' data-i18n-title='chartTipSaveAll'>💾 PNG</button>
   </div>
 
 </div>
@@ -3047,7 +3047,7 @@ window.addEventListener('load',async function(){
   // Check if Chart.js loaded from CDN — fails when device has no internet access
   if(typeof Chart==='undefined'){
     document.body.style.cssText='background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;font-family:system-ui,sans-serif;padding:24px';
-    document.body.innerHTML='<div><div style="font-size:48px;margin-bottom:16px">📉</div><h2 style="color:#f59e0b;margin-bottom:12px">Chart library not loaded</h2><p style="color:#94a3b8;margin-bottom:8px">The charts page could not load <strong style="color:#e2e8f0">Chart.js</strong> from the device (/vendor).</p><p style="color:#94a3b8;margin-bottom:20px">Try a hard reload (Ctrl+F5).</p><a href="/" style="background:#3b82f6;color:#fff;padding:10px 24px;border-radius:6px;text-decoration:none">← Home</a></div>';
+    document.body.innerHTML='<div><div style="font-size:48px;margin-bottom:16px">📉</div><h2 style="color:#f59e0b;margin-bottom:12px">Chart library not loaded</h2><p style="color:#94a3b8;margin-bottom:8px">The charts page could not load <strong style="color:#e2e8f0">Chart.js</strong> from the device (/vendor).</p><p style="color:#94a3b8;margin-bottom:20px">Try a hard reload (Ctrl+F5).</p><a href="/" style="background:#1d4ed8;color:#fff;padding:10px 24px;border-radius:6px;text-decoration:none">← Home</a></div>';
     return;
   }
   registerChartPlugins(); // Register inline Chart.js plugins — safe here since Chart.js is confirmed loaded
@@ -3130,7 +3130,7 @@ window.addEventListener('load',async function(){
   <div style='font-size:48px'>⏱️</div>
   <div id='kickMsg' style='color:#f1f5f9;font-size:18px;font-weight:700;text-align:center;max-width:340px;line-height:1.5'></div>
   <div style='color:#94a3b8;font-size:13px;text-align:center'>The priority user can stay active for up to 15 minutes.</div>
-  <a href='/' style='margin-top:8px;padding:10px 28px;background:#3b82f6;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;font-size:14px'>🏠 Back to Home</a>
+  <a href='/' style='margin-top:8px;padding:10px 28px;background:#1d4ed8;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;font-size:14px'>🏠 Back to Home</a>
 </div>
 
 </body>

@@ -367,6 +367,21 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   parser skips lines starting with `[`, so a device with pretty produced **no chart at
   all**. It now always sends the minimal key line `mb_<id>_<label>, <value>`, truncated
   to 15 chars because `ChartColumnDef::key` is 16 bytes.
+- **Weekly aggregate** — `/{sys}/{sys}_MODBUS_wk<NN>-<YYYY>.csv` (ISO week), one row per
+  logged register per day: `date,device,unit_id,fc,address,type,label,value,min,max,delta,unit,ok,time,samples`
+  (long format, so the column set follows the equipment). `value` = last OK sample of the day,
+  `min`/`max` over the day, `delta` = last-first with a counter reset keeping `last`,
+  `samples` = number of OK samples. Written once a day from the day CSV, idempotent (the file
+  is scanned for the date, so reboots never duplicate), catch-up of the last 7 days, and it
+  **skips the daily-reboot window** (±10 min around the configured slots) and the first
+  120 s after boot. Retention is the normal automatic cleanup (by usage / keep_days);
+  the week file being written is aged by its Sunday, so it is never the oldest candidate.
+  Same sink rule (SD else LittleFS).
+- **EMAILDAY section** — when Modbus has logged data for the day, the email body gets a
+  `Registos: (Modbus DD-MM-YYYY)` block with one `min/med/max` line per analog tag (or
+  `delta/ultima` for UINT counters) and a 2-hour table for up to 4 metrics, inserted **before**
+  the standard `------` footer (`buildEmailSignature()` is appended when the body has no footer,
+  e.g. the sensor summary body).
 - **CSV sink** — one at a time, same rule as TDK/IPG/proximity: SD while
   `sdcardShouldUseSD()`, otherwise the LittleFS mirror (`/data<path>`). Never both.
 - **Live page poll selector** — the current value is shown next to the label (`mb_poll_cur`)

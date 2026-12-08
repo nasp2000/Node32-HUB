@@ -364,7 +364,7 @@ inline void streamHomePageToPrint(Print& out,
                 streamHomeProgmemSpan(out, segmentStart, cursor);
 #if ENABLE_PAGE_MONITOR==1
       // Data Reception is only useful when there is data to receive.
-      #if (ENABLE_SNIFFER==1 || ENABLE_RS232==1) && SELECTED_PACK != PACK_RAMBOX
+      #if (ENABLE_SNIFFER==1 || ENABLE_RS232==1 || ENABLE_MODBUS==1) && SELECTED_PACK != PACK_RAMBOX
         #if !defined(TARGET_BOARD_8DI8DO_POE) || TARGET_BOARD_8DI8DO_POE!=1
                 out.print(F("<a href='/data-reception' class='btn' data-i18n='homeDataRecv'>&#128229; Rece&ccedil;&atilde;o de Dados</a>"));
         #endif
