@@ -145,7 +145,7 @@ inline void streamHomePageToPrint(Print& out,
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_USB_SERVER)
                 out.print(F("USB/IP Device Sharing Hub"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
-                out.print(F("Modbus TCP + RS232 Gateway"));
+                out.print(F("Modbus TCP Gateway &mdash; PLC master + slave"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RS232)
                 out.print(F("Development & Testing Platform"));
 #elif defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
