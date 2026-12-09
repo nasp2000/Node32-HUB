@@ -437,8 +437,12 @@ void registerRs232HistoryRoutes(AsyncWebServer& server, const WebRouteContext& c
         request->send(response);
     });
 
-    // --- Modbus chart API: still SD-backed (unchanged scope) ---
-#if ENABLE_RS232==1 && ENABLE_RS232_CHARTS==1 && ENABLE_SDCARD==1
+#endif // ENABLE_RS232==1 && ENABLE_RS232_CHARTS==1
+
+// --- Modbus chart API (SD) ---
+// Not tied to RS232: the charts page serves Modbus series with the serial
+// module compiled out (e.g. Modbus-P4).
+#if ENABLE_MODBUS==1 && ENABLE_RS232_CHARTS==1 && ENABLE_SDCARD==1
 
     // GET /api/modbus-chart-files
     // Returns sorted list of dates (DD-MM-YYYY) for which Modbus .chart files exist on SD.
@@ -581,7 +585,6 @@ void registerRs232HistoryRoutes(AsyncWebServer& server, const WebRouteContext& c
     });
 
 #endif // Modbus chart API (SD)
-#endif // ENABLE_RS232==1 && ENABLE_RS232_CHARTS==1
 
 // --- Proximity chart API endpoints ---
 #if ENABLE_PROXIMITY_CHARTS==1

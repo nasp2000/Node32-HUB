@@ -178,7 +178,7 @@ void handleChartCapsGet(HttpRequest& req, HttpResponse& res) {
     bool hasAht20     = (ENABLE_AHT20_BMP280 == 1 && ENABLE_SENSOR_CONFIG_PAGE == 1);
     bool hasGas       = (ENABLE_MQ135 == 1);
     bool hasSensors   = hasAht20 || hasGas;
-    bool hasRS232     = (ENABLE_RS232_CHARTS == 1);
+    bool hasRS232     = (ENABLE_RS232 == 1 && ENABLE_RS232_CHARTS == 1);
     bool hasModbus    = (ENABLE_MODBUS == 1 && ENABLE_RS232_CHARTS == 1 && ENABLE_SDCARD == 1);
     bool hasProximity = (ENABLE_PROXIMITY == 1 && ENABLE_PROXIMITY_CHARTS == 1);
     String json = "{\"sensors\":";
