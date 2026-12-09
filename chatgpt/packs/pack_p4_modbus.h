@@ -43,6 +43,9 @@
 #define ENABLE_RS232 0
 #undef ENABLE_SCHEDULER
 #define ENABLE_SCHEDULER 0
+// Daily reboot slots are decoupled from the scheduler (same as the Waveshare pack).
+#undef ENABLE_DAILY_REBOOT
+#define ENABLE_DAILY_REBOOT 1
 #undef ENABLE_RS232_CHARTS
 #define ENABLE_RS232_CHARTS 1   // charts page + Modbus .chart series
 
