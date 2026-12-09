@@ -147,7 +147,7 @@ jobs:
           sudo apt-get install -y -qq ccache || echo "::warning::ccache unavailable - building without it"
 
       - name: Install PlatformIO
-        run: pip install --quiet platformio
+        run: pip install --quiet platformio cryptography
       - name: Cache PlatformIO platforms and packages
         uses: actions/cache@v6
         with:
@@ -156,6 +156,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pio-${{ matrix.env }}-
             ${{ runner.os }}-pio-
+      - name: Prepare OTA signing key
+        # rename_firmware.py appends [chip magic][RSA signature]; without the key
+        # every CI artifact shipped unsigned and any OTA upload failed with
+        # "Invalid OTA signature or wrong chip". Same secret release.yml uses.
+        env:
+          OTA_PRIVATE_PEM: ${{ secrets.OTA_PRIVATE_PEM }}
+        run: |
+          if [ -z "$OTA_PRIVATE_PEM" ]; then
+            echo "::warning::OTA_PRIVATE_PEM is not set — this build's .bin will not be OTA-able."
+            exit 0
+          fi
+          printf '%s\n' "$OTA_PRIVATE_PEM" > chatgpt/ota_private.pem
+          chmod 600 chatgpt/ota_private.pem
       - name: Cache ccache
         uses: actions/cache@v6
         with:
@@ -186,6 +199,30 @@ jobs:
           # in the build folder is unchanged.
           EXPORT_ELF_MAP: ${{ (github.event.inputs.elf == 'true') && '1' || '0' }}
         run: python rename_firmware.py --copy --env ${{ matrix.env }} --pack ${{ matrix.pack }}
+      - name: Verify OTA signature
+        # A .bin without the [chip magic][RSA signature] trailer uploads fine but
+        # is rejected by /api/firmware-upload ("Invalid OTA signature") — the
+        # failure that made every CI artifact unusable for OTA. Fail the job
+        # here instead of shipping an un-OTA-able binary.
+        if: env.MATRIX_ENV == '' || env.MATRIX_ENV == matrix.env
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          bad = []
+          for p in glob.glob("chatgpt/build/**/*.bin", recursive=True):
+              name = p.rsplit("/", 1)[-1]
+              if name.startswith(("bootloader", "partitions")):
+                  continue
+              with open(p, "rb") as f:
+                  f.seek(-260, 2)
+                  magic = f.read(4)
+              if magic not in (b"S3__", b"P4__"):
+                  bad.append(p)
+          if bad:
+              print("::error::unsigned firmware image(s): " + ", ".join(bad))
+              sys.exit(1)
+          print("OTA signature present on every firmware image")
+          PY
       - name: Upload firmware artifacts
         if: env.MATRIX_ENV == '' || env.MATRIX_ENV == matrix.env
         uses: actions/upload-artifact@v7
