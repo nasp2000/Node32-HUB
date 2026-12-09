@@ -102,7 +102,11 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["email"]["dont_copy_sender"] = false;
     config["email"]["attach_txt"] = true;
     config["email"]["include_timestamp"] = true;
+#if defined(PACK_NO_RS232_PAGE)
+    config["rs232"]["enabled"] = false;   // pack has no RS232: keep the (boot-workaround) module off
+#else
     config["rs232"]["enabled"] = true;
+#endif
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RAMBOX)
     config["rs232"]["baudrate_index"] = 3;
 #else
