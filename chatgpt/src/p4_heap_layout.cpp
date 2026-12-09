@@ -18,30 +18,26 @@
 //
 // SOC_RESERVE_MEMORY_REGION is static data consumed by heap_caps_init() before
 // the scheduler starts — the only pre-scheduler hook an app has (constructors
-// run later, inside the main task that is already broken). Removing the TCM
-// heap lets the fallback be the 32 KB RTC RAM heap, which the flash assert does
-// accept (CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP is on in this build).
-// TCM code/data (.tcm.text/.tcm.data) is untouched: the reservation starts
-// exactly where that static TCM data ends.
+// run later, inside the main task that is already broken). Reserving the top of
+// the TCM region leaves at most 2 KB of TCM heap, less than any task stack, so
+// the fallback is the 32 KB RTC RAM heap, which the flash assert does accept
+// (CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP is on in this build).
+//
+// The start address is fixed on purpose: _tcm_data_end only exists when the
+// .tcm.data output section is non-empty, and some P4 envs (esp32p4cam) do not
+// define it at all. TCM code/data must therefore stay below 0x30100800; a build
+// that grows past it trips the heap layout overlap assert at boot (loud, not
+// silent). Static TCM usage today is 0x88 bytes.
 
 #include "feature_flags.h"
 
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
 
 #include <stdint.h>
-#include "heap_memory_layout.h" // SOC_RESERVE_MEMORY_REGION, soc_reserved_region_t
+#include "heap_memory_layout.h" // SOC_RESERVE_MEMORY_REGION
 
-extern int _tcm_data_end; // linker: end of .tcm.text/.tcm.data = TCM heap start
-
-// _tcm_data_end only exists while the .tcm.data output section is non-empty
-// (the linker drops empty sections, e.g. on Cam-P4, leaving the symbol
-// undefined at link time). This anchor keeps it defined in every P4 build;
-// `retain` emits SHF_GNU_RETAIN so --gc-sections cannot drop the section.
-__attribute__((section(".tcm.data"), used, retain)) static volatile uint32_t p4_tcm_anchor = 0xA5A5A5A5;
-
-// TCM is 0x30100000 + 0x2000 on ESP32-P4 (soc_memory_regions[] in the SoC
-// memory layout). The range must not overlap the tcm_code_data reservation or
-// s_prepare_reserved_regions() aborts.
-SOC_RESERVE_MEMORY_REGION((intptr_t)&_tcm_data_end, 0x30102000, p4_tcm_heap);
+// TCM is 0x30100000 + 0x2000 on ESP32-P4 (soc_memory_regions[]). The range must
+// not overlap IDF's own tcm_code_data reservation or heap_caps_init aborts.
+SOC_RESERVE_MEMORY_REGION(0x30100800, 0x30102000, p4_tcm_heap);
 
 #endif // TARGET_BOARD_P4
