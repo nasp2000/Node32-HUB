@@ -1,7 +1,24 @@
 // Node32-HUB firmware — ESP32-S3/P4 industrial communication hub
 // Version: see smtp_core_impl.h (FIRMWARE_VERSION_STR)
 
+#if __has_include(<sdkconfig.h>)
+#include <sdkconfig.h>   // CONFIG_APP_ROLLBACK_ENABLE (see verifyRollbackLater below)
+#endif
+
 size_t getArduinoLoopTaskStackSize() { return 16384; }
+
+// First boot of an OTA image: initArduino() (arduino-esp32 core) calls
+// esp_ota_mark_app_valid_cancel_rollback() straight from app_main(). On the P4
+// that flash write trips "assert failed:
+// spi_flash_disable_interrupts_caches_and_other_cpu (esp_task_stack_is_sane_
+// cache_disabled())" with SP=0x3010xxxx and the boot dies before setup() — the
+// image never gets marked valid, so the bootloader keeps rolling it back (or
+// loops when both slots hold it). verifyRollbackLater() is the core's weak
+// hook: true skips that early write; setup() calls otaMarkBootValid() from the
+// loop task, where the same write already works on every boot.
+#if defined(CONFIG_APP_ROLLBACK_ENABLE)
+extern "C" bool verifyRollbackLater() { return true; }
+#endif
 
 #include "src/feature_flags.h"
 #include "src/console_transport.h"
