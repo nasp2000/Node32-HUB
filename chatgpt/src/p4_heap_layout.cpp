@@ -35,8 +35,9 @@ extern int _tcm_data_end; // linker: end of .tcm.text/.tcm.data = TCM heap start
 
 // _tcm_data_end only exists while the .tcm.data output section is non-empty
 // (the linker drops empty sections, e.g. on Cam-P4, leaving the symbol
-// undefined at link time). This anchor keeps it defined in every P4 build.
-__attribute__((section(".tcm.data"), used)) static volatile uint32_t p4_tcm_anchor = 0xA5A5A5A5;
+// undefined at link time). This anchor keeps it defined in every P4 build;
+// `retain` emits SHF_GNU_RETAIN so --gc-sections cannot drop the section.
+__attribute__((section(".tcm.data"), used, retain)) static volatile uint32_t p4_tcm_anchor = 0xA5A5A5A5;
 
 // TCM is 0x30100000 + 0x2000 on ESP32-P4 (soc_memory_regions[] in the SoC
 // memory layout). The range must not overlap the tcm_code_data reservation or
