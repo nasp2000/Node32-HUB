@@ -13,6 +13,7 @@
 #if ENABLE_TDK_LAMBDA==1
 
 #include <Arduino.h>
+#include <string.h>
 #include <time.h>
 
 #include "ConfigManager.h"
@@ -33,12 +34,14 @@ static inline bool _sdLock() { return sdMutexLock(pdMS_TO_TICKS(5000)); }
 static inline void _sdUnlock() { sdMutexUnlock(); }
 static inline bool _sdExists(const char* p) { return SD_MMC.exists(p); }
 static inline File _sdOpen(const char* p, const char* mode) { return SD_MMC.open(p, mode); }
+static inline bool _sdMkdir(const char* p) { return SD_MMC.mkdir(p); }
 #else
 static inline bool _useSd() { return false; }
 static inline bool _sdLock() { return false; }
 static inline void _sdUnlock() {}
 static inline bool _sdExists(const char*) { return false; }
 static inline File _sdOpen(const char*, const char*) { return File(); }
+static inline bool _sdMkdir(const char*) { return false; }
 #endif
 
 static TdkWeekCtx s_agg;   // BSS, reused per day (no heap)
@@ -175,10 +178,15 @@ static bool _appendRow(const char* label, time_t runStart, const char* row) {
     }
 
     if (useSd) {
-        const int slash = rel.lastIndexOf('/');
-        if (slash > 0) {
-            const String dir = rel.substring(0, slash);
-            if (!_sdExists(dir.c_str())) { _sdLock(); SD_MMC.mkdir(dir.c_str()); _sdUnlock(); }
+        const char* slash = strrchr(rel, '/');
+        if (slash && slash != rel) {
+            char dir[128];
+            const size_t dirLen = (size_t)(slash - rel);
+            if (dirLen < sizeof(dir)) {
+                memcpy(dir, rel, dirLen);
+                dir[dirLen] = '\0';
+                if (!_sdExists(dir)) { _sdLock(); _sdMkdir(dir); _sdUnlock(); }
+            }
         }
     }
     const bool isNew = useSd ? !_sdExists(path) : !LittleFS.exists(path);

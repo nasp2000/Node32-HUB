@@ -34,12 +34,14 @@ static inline bool _sdLock() { return sdMutexLock(pdMS_TO_TICKS(WEEKLY_ROLLUP_IO
 static inline void _sdUnlock() { sdMutexUnlock(); }
 static inline bool _sdExists(const char* p) { return SD_MMC.exists(p); }
 static inline File _sdOpen(const char* p, const char* mode) { return SD_MMC.open(p, mode); }
+static inline bool _sdMkdir(const char* p) { return SD_MMC.mkdir(p); }
 #else
 static inline bool _useSd() { return false; }
 static inline bool _sdLock() { return false; }
 static inline void _sdUnlock() {}
 static inline bool _sdExists(const char*) { return false; }
 static inline File _sdOpen(const char*, const char*) { return File(); }
+static inline bool _sdMkdir(const char*) { return false; }
 #endif
 
 static char s_doneDay[11] = {0};   // today's close already completed
@@ -203,7 +205,7 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
         const int slash = weekRel.lastIndexOf('/');
         if (slash > 0) {
             const String dir = weekRel.substring(0, slash);
-            if (!_sdExists(dir.c_str())) { _sdLock(); SD_MMC.mkdir(dir.c_str()); _sdUnlock(); }
+            if (!_sdExists(dir.c_str())) { _sdLock(); _sdMkdir(dir.c_str()); _sdUnlock(); }
         }
     }
     const bool isNew = useSd ? !_sdExists(weekRel.c_str())
