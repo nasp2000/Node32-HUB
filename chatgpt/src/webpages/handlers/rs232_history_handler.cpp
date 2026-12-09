@@ -441,8 +441,10 @@ void registerRs232HistoryRoutes(AsyncWebServer& server, const WebRouteContext& c
 
 // --- Modbus chart API (SD) ---
 // Not tied to RS232: the charts page serves Modbus series with the serial
-// module compiled out (e.g. Modbus-P4).
-#if ENABLE_MODBUS==1 && ENABLE_RS232_CHARTS==1 && ENABLE_SDCARD==1
+// module compiled out (e.g. Modbus-P4). SMTP/Google is required because the
+// chart ring and .chart writer live in data_sd_pipeline_impl.h, which is only
+// included for email builds (chatgpt_includes.h).
+#if ENABLE_MODBUS==1 && ENABLE_RS232_CHARTS==1 && ENABLE_SDCARD==1 && (ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)
 
     // GET /api/modbus-chart-files
     // Returns sorted list of dates (DD-MM-YYYY) for which Modbus .chart files exist on SD.

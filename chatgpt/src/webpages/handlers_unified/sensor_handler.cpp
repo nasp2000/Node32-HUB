@@ -179,7 +179,8 @@ void handleChartCapsGet(HttpRequest& req, HttpResponse& res) {
     bool hasGas       = (ENABLE_MQ135 == 1);
     bool hasSensors   = hasAht20 || hasGas;
     bool hasRS232     = (ENABLE_RS232 == 1 && ENABLE_RS232_CHARTS == 1);
-    bool hasModbus    = (ENABLE_MODBUS == 1 && ENABLE_RS232_CHARTS == 1 && ENABLE_SDCARD == 1);
+    bool hasModbus    = (ENABLE_MODBUS == 1 && ENABLE_RS232_CHARTS == 1 && ENABLE_SDCARD == 1 &&
+                         (ENABLE_SMTP == 1 || ENABLE_GOOGLE_EMAIL == 1)); // ring lives in the email pipeline
     bool hasProximity = (ENABLE_PROXIMITY == 1 && ENABLE_PROXIMITY_CHARTS == 1);
     String json = "{\"sensors\":";
     json += hasSensors ? "true" : "false";
