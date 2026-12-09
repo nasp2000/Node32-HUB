@@ -34,15 +34,21 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- RS232: not compiled (no transceiver on this pack), exactly like P4_CNC /
-//     CAM_P4. The charts stay on, fed by Modbus. Requires ENABLE_SCHEDULER 0:
-//     with the scheduler's boot-time pass and no RS232 the P4 panics in
-//     cache_utils.c (spi_flash_disable_interrupts_caches_and_other_cpu) —
-//     2026-12-09, bisect: no-RS232 boots only once the scheduler is out.
+// --- RS232: no transceiver on this pack. The module stays COMPILED but the pack
+//     hides it completely (PACK_NO_RS232_PAGE: no Home button, /rs232 -> 404,
+//     rs232.enabled=false). Removing it from the binary (ENABLE_RS232 0) makes
+//     this P4 build panic at boot once the scheduler runs (cache_utils.c
+//     spi_flash_disable_interrupts_caches_and_other_cpu, reproduced 2026-12-09
+//     after a full chip erase and with both slots flashed). The scheduler is
+//     required for scheduled commands, so the module stays until that platform
+//     bug is fixed (needs a gdb-decoded coredump).
 #undef ENABLE_RS232
-#define ENABLE_RS232 0
+#define ENABLE_RS232 1
+#ifndef PACK_NO_RS232_PAGE
+#define PACK_NO_RS232_PAGE 1   // hide the module UI + routes in this pack
+#endif
 #undef ENABLE_SCHEDULER
-#define ENABLE_SCHEDULER 0
+#define ENABLE_SCHEDULER 1
 // Daily reboot slots are decoupled from the scheduler (same as the Waveshare pack).
 #undef ENABLE_DAILY_REBOOT
 #define ENABLE_DAILY_REBOOT 1
