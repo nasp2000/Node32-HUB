@@ -34,10 +34,16 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- RS232: not compiled (no transceiver on this pack). The charts stay on,
-//     fed by the Modbus series. ---
+// --- RS232: no transceiver on this pack, so the pack hides it (no Home button,
+//     /rs232 answers 404). The module stays COMPILED but runtime-off: removing
+//     it from the binary makes this P4 build assert in initArduino()
+//     (nvs_flash_init_partition → cache_utils.c esp_task_stack_is_sane_cache_disabled,
+//     reproduced 2026-12-09 with a full chip erase). Still needs a platform fix.
 #undef ENABLE_RS232
-#define ENABLE_RS232 0
+#define ENABLE_RS232 1
+#ifndef PACK_NO_RS232_PAGE
+#define PACK_NO_RS232_PAGE 1   // hide the module UI + routes in this pack
+#endif
 #undef ENABLE_RS232_CHARTS
 #define ENABLE_RS232_CHARTS 1   // charts page + Modbus .chart series
 
