@@ -17,6 +17,7 @@
 #endif
 #if ENABLE_TDK_LAMBDA==1
 #include "tdk_endurance.h"
+#include "tdk_lambda.h"   // tdkLambdaCsvFlushNow(): the day close reads the file
 #include "tdk_weekly.h"
 #endif
 #if ENABLE_RS232==1

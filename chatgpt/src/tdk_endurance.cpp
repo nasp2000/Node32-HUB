@@ -8,6 +8,7 @@
 // File: /{sys}/endurance.<name>.<start DD-MM-YYYY>.csv (SD else LittleFS).
 
 #include "tdk_endurance.h"
+#include "tdk_lambda.h"   // tdkLambdaCsvFlushNow(): averages read the file, not the buffer
 
 #include "feature_flags.h"
 #if ENABLE_TDK_LAMBDA==1
