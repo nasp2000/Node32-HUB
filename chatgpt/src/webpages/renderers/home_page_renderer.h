@@ -244,7 +244,7 @@ inline void streamHomePageToPrint(Print& out,
                 // Amada Welding — automatic structure detection
                 printRs232ModuleRow(out, RS232_MOD_STRUCTURES, "/structures", F("🧩 Amada Welding RS232"));
 #endif
-#if (ENABLE_RS232==1 || ENABLE_SNIFFER==1) && !defined(PACK_NO_RS232_PAGE)
+#if (ENABLE_RS232==1 || ENABLE_SNIFFER==1)
                 // RS232 port (was last; now charts closes the section)
                 out.print(F("<a href='/rs232' class='btn' data-i18n='homeRS232' style='background:#0f5298;border-color:#ffffff'>&#128300; Porta RS232</a>"));
 #endif

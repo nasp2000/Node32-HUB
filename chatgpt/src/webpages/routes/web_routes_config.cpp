@@ -211,7 +211,7 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
     });
 #endif // ENABLE_PAGE_ALERTS
 
-#if (ENABLE_RS232==1 || ENABLE_SNIFFER==1) && !defined(PACK_NO_RS232_PAGE)
+#if (ENABLE_RS232==1 || ENABLE_SNIFFER==1)
     registerPageGet("/rs232", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (sendNotModifiedIfCached(request)) return;

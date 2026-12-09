@@ -7,8 +7,8 @@
 //                 - Ethernet RMII (onboard PHY) for Modbus TCP master + slave :502
 //                 - WiFi (on-module ESP32-C6 over SDIO) on the local network with
 //                   internet, for email, scheduled reports and NTP
-//                 - RS232 compiled only as a P4 boot workaround (runtime off,
-//                   UART2 pins free); the charts stay on (Modbus series)
+//                 - no RS232 module at all (UART2 pins free); the charts stay on
+//                   (Modbus series)
 //               Both networks run at the same time: Modbus reaches the PLC on the
 //               Ethernet subnet by destination, email/reports leave through the
 //               WiFi default route. Keep the PLC VLAN without a gateway.
@@ -34,19 +34,12 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- RS232: no transceiver on this pack. The module stays COMPILED but the pack
-//     hides it completely (PACK_NO_RS232_PAGE: no Home button, /rs232 -> 404,
-//     rs232.enabled=false). Removing it from the binary (ENABLE_RS232 0) makes
-//     this P4 build panic at boot once the scheduler runs (cache_utils.c
-//     spi_flash_disable_interrupts_caches_and_other_cpu, reproduced 2026-12-09
-//     after a full chip erase and with both slots flashed). The scheduler is
-//     required for scheduled commands, so the module stays until that platform
-//     bug is fixed (needs a gdb-decoded coredump).
+// --- RS232: no transceiver on this pack, and the module is not compiled in.
+//     ENABLE_RS232 0 keeps its Home button, /rs232 route and UART2 out of the
+//     binary (P4 CNC / CAM do the same). Task stacks must not land in the P4
+//     TCM heap for this to boot: see src/p4_heap_layout.cpp.
 #undef ENABLE_RS232
-#define ENABLE_RS232 1
-#ifndef PACK_NO_RS232_PAGE
-#define PACK_NO_RS232_PAGE 1   // hide the module UI + routes in this pack
-#endif
+#define ENABLE_RS232 0
 #undef ENABLE_SCHEDULER
 #define ENABLE_SCHEDULER 1
 // Daily reboot slots are decoupled from the scheduler (same as the Waveshare pack).
