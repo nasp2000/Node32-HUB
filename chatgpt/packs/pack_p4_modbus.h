@@ -34,16 +34,15 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- RS232: no transceiver on this pack, so the pack hides it (no Home button,
-//     /rs232 answers 404). The module stays COMPILED but runtime-off: removing
-//     it from the binary makes this P4 build assert in initArduino()
-//     (nvs_flash_init_partition → cache_utils.c esp_task_stack_is_sane_cache_disabled,
-//     reproduced 2026-12-09 with a full chip erase). Still needs a platform fix.
+// --- RS232: not compiled (no transceiver on this pack), exactly like P4_CNC /
+//     CAM_P4. The charts stay on, fed by Modbus. Requires ENABLE_SCHEDULER 0:
+//     with the scheduler's boot-time pass and no RS232 the P4 panics in
+//     cache_utils.c (spi_flash_disable_interrupts_caches_and_other_cpu) —
+//     2026-12-09, bisect: no-RS232 boots only once the scheduler is out.
 #undef ENABLE_RS232
-#define ENABLE_RS232 1
-#ifndef PACK_NO_RS232_PAGE
-#define PACK_NO_RS232_PAGE 1   // hide the module UI + routes in this pack
-#endif
+#define ENABLE_RS232 0
+#undef ENABLE_SCHEDULER
+#define ENABLE_SCHEDULER 0
 #undef ENABLE_RS232_CHARTS
 #define ENABLE_RS232_CHARTS 1   // charts page + Modbus .chart series
 
