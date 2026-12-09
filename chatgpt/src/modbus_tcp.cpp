@@ -105,9 +105,16 @@ bool modbusTcpReadRegs(const ModbusDevice& dev, uint8_t fc,
     // WiFi.status() is safe before init; Ethernet.linkStatus() in _tcpExchange
     // is not, so skip the first minute (the setup/WiFi/Ethernet need it).
     if (millis() < 60000UL) return false;
+    // After the boot window either interface is a valid path: the PLC may be on
+    // the Ethernet while WiFi serves another network (or is down).
+    bool netUp = false;
 #if ENABLE_WIFI==1
-    if (WiFi.status() != WL_CONNECTED) return false;
+    if (WiFi.status() == WL_CONNECTED) netUp = true;
 #endif
+#if ENABLE_ETHERNET==1
+    if (!netUp && Ethernet.localIP() != IPAddress(0, 0, 0, 0)) netUp = true;
+#endif
+    if (!netUp) return false;
     uint16_t port = dev.tcpPort ? dev.tcpPort : 502;
 
     uint8_t pdu[5] = {
