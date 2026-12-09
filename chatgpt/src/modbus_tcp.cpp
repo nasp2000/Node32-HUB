@@ -1,8 +1,9 @@
 // modbus_tcp.cpp
 // Modbus TCP client implementation.
 // Sends MBAP-framed PDUs over a TCP connection and parses responses.
-// When ENABLE_ETHERNET==1, uses EthernetClient if the Ethernet link is up;
-// falls back to WiFiClient otherwise.
+// Transport: on W5500 boards EthernetClient is used while the link is up;
+// on P4 (RMII, lwIP) WiFiClient is used for both interfaces — lwIP picks the
+// netif, so the PLC can sit on the Ethernet while WiFi is down.
 // Each call opens a fresh TCP connection (connect, exchange, disconnect).
 // This is intentionally simple — polling intervals are typically >= 1 s, so
 // connection setup overhead (~20-50 ms) is negligible.
@@ -17,6 +18,7 @@
 #include <WiFiClient.h>
 #if ENABLE_ETHERNET==1
 #include <Ethernet.h>
+#include "eth_w5500.h"   // ethernetLocalIP(): W5500 or RMII, whichever board
 #endif
 
 // ---- Internal: core MBAP exchange (abstract Client) ----------------
@@ -76,13 +78,13 @@ static int _tcpExchangeWith(Client& cli, uint8_t slaveId,
 // ---- Internal: transport dispatcher --------------------------------
 
 // Open a fresh TCP connection then delegate to _tcpExchangeWith.
-// When ENABLE_ETHERNET==1 and the Ethernet link is up, EthernetClient is used
-// (Ethernet is the primary path). WiFiClient is the fallback.
+// W5500 boards: EthernetClient (own TCP stack) while the link is up, WiFiClient
+// as fallback. P4/RMII has no W5500, so WiFiClient (lwIP) serves both netifs.
 static int _tcpExchange(const char* host, uint16_t port, uint8_t slaveId,
                          const uint8_t* pdu, size_t pduLen,
                          uint8_t* respPdu, size_t maxRespLen,
                          uint16_t timeoutMs) {
-#if ENABLE_ETHERNET==1
+#if ENABLE_ETHERNET==1 && !(defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1)
     if (Ethernet.linkStatus() == LinkON) {
         EthernetClient eth;
         if (!eth.connect(host, port)) return -1;
@@ -112,7 +114,7 @@ bool modbusTcpReadRegs(const ModbusDevice& dev, uint8_t fc,
     if (WiFi.status() == WL_CONNECTED) netUp = true;
 #endif
 #if ENABLE_ETHERNET==1
-    if (!netUp && Ethernet.localIP() != IPAddress(0, 0, 0, 0)) netUp = true;
+    if (!netUp && ethernetLocalIP() != IPAddress(0, 0, 0, 0)) netUp = true;
 #endif
     if (!netUp) return false;
     uint16_t port = dev.tcpPort ? dev.tcpPort : 502;
