@@ -158,6 +158,13 @@ status page — the web UI never learns the outcome.
   with `ENABLE_SMTP=1`; only its SD listing branch is `#if ENABLE_SDCARD==1`. A build
   without SD used to link a stub that returned `false`, so every EMAILDAY/LOGDAY on a
   LittleFS-only pack failed in under a second without opening SMTP.
+- **WiFi is never re-enabled by the sender** (2026-12-09): with
+  `wifi.runtime_disabled=1` the boot has no transport until the Ethernet gets its IP.
+  `EMAIL_CHECK_TRANSPORT` used to "recover" WiFi with `WiFi.mode()` + `WiFi.begin()`;
+  on the P4 that reaches the hosted (C6) RPC with no slave and asserts (CRASH_PANIC
+  code=4, 2 s into the boot). The recovery block and the legacy reconnect machine
+  (`manageWiFiConnection`) now return immediately when WiFi is disabled, and the email
+  waits for the Ethernet IP instead.
 - **Recipient normalization**: `emailNormalizeRecipientList()`
   (`chatgpt/src/email_recipients.h`, unit-tested) trims, drops empties/junk, strips
   `<>` and dedupes case-insensitively (first spelling wins, rejoin with `,`). Applied
