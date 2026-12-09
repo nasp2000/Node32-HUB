@@ -367,7 +367,12 @@ static void _slaveTask(void* /*pv*/) {
             }
         }
 
-        // TCP: accept one client connection and process one request per iteration
+        // TCP: bind the listener once an interface has an IP, then accept one
+        // client connection and process one request per iteration.
+        if (_tcpEnabled && !_tcpSrv && modbusNetReady()) {
+            _tcpSrv = new WiFiServer(_tcpPort);
+            if (_tcpSrv) _tcpSrv->begin();
+        }
         if (_tcpEnabled && _tcpSrv) {
             WiFiClient client = _tcpSrv->available();
             if (client) {
@@ -407,10 +412,8 @@ void modbusSlaveBegin(uint8_t slaveId, bool rtuEn, bool tcpEn,
         digitalWrite(_dePin, LOW);  // default: receive mode
     }
 
-    if (_tcpEnabled) {
-        _tcpSrv = new WiFiServer(_tcpPort);
-        _tcpSrv->begin();
-    }
+    // The TCP listener is created by _slaveTask once an interface has an IP:
+    // at boot no netif exists yet and WiFiServer::begin() asserts on P4/C6.
 
     xTaskCreatePinnedToCore(_slaveTask, "mbSlave", 4096, nullptr, 1, &_slaveTaskHdl, 1);
 }

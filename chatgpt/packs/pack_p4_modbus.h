@@ -34,11 +34,10 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
-// --- RS232: compiled only so this P4 pack boots (the module's PSRAM task path
-//     panics when the RS232 module is compiled out); runtime disabled below,
-//     the UART2 pins stay free. The charts stay, fed by Modbus. ---
+// --- RS232: not compiled (no transceiver on this pack). The charts stay on,
+//     fed by the Modbus series. ---
 #undef ENABLE_RS232
-#define ENABLE_RS232 1
+#define ENABLE_RS232 0
 #undef ENABLE_RS232_CHARTS
 #define ENABLE_RS232_CHARTS 1   // charts page + Modbus .chart series
 

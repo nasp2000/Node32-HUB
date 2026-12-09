@@ -31,6 +31,11 @@ uint8_t modbusLoadDevicesFromConfig();
 // You must call configManager.save() separately to persist.
 void modbusSaveDevicesToConfig();
 
+// True when an interface can carry an IP socket (STA connected, or Ethernet
+// with an address). The TCP poll client and the slave server both wait for
+// this: touching the network before a netif exists asserts on the P4/C6 path.
+bool modbusNetReady();
+
 #else // ENABLE_MODBUS==0 — stubs
 
 static inline uint8_t modbusLoadDevicesFromConfig() { return 0; }

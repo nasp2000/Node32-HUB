@@ -12,12 +12,29 @@
 #include "feature_flags.h"
 #include <esp_heap_caps.h>
 
+#if ENABLE_WIFI==1
+#include <WiFi.h>
+#endif
+#if ENABLE_ETHERNET==1
+#include "eth_w5500.h"      // ethernetLocalIP(): W5500 or RMII, whichever board
+#endif
+
 // 9.7 KB of plain data (no DMA, no ISR) → PSRAM keeps internal heap free.
 // Allocated once; falls back to internal RAM so a PSRAM-less board still boots.
 ModbusDevice*     g_modbusDevices = nullptr;
 uint8_t          g_modbusDeviceCount = 0;
 SemaphoreHandle_t g_modbusMutex       = xSemaphoreCreateMutex();
 static bool       s_modbusDevicesInPsram = false;
+
+bool modbusNetReady() {
+#if ENABLE_WIFI==1
+    if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) return true;
+#endif
+#if ENABLE_ETHERNET==1
+    if (ethernetLocalIP() != IPAddress(0, 0, 0, 0)) return true;
+#endif
+    return false;
+}
 
 bool modbusDevicesInit() {
     if (g_modbusDevices) return true;

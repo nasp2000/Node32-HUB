@@ -10,6 +10,7 @@
 
 #include "modbus_tcp.h"
 #include "feature_flags.h"
+#include "modbus_runtime.h"   // modbusNetReady()
 
 #if ENABLE_MODBUS==1 && ENABLE_MODBUS_TCP==1
 
@@ -18,7 +19,6 @@
 #include <WiFiClient.h>
 #if ENABLE_ETHERNET==1
 #include <Ethernet.h>
-#include "eth_w5500.h"   // ethernetLocalIP(): W5500 or RMII, whichever board
 #endif
 
 // ---- Internal: core MBAP exchange (abstract Client) ----------------
@@ -109,14 +109,7 @@ bool modbusTcpReadRegs(const ModbusDevice& dev, uint8_t fc,
     if (millis() < 60000UL) return false;
     // After the boot window either interface is a valid path: the PLC may be on
     // the Ethernet while WiFi serves another network (or is down).
-    bool netUp = false;
-#if ENABLE_WIFI==1
-    if (WiFi.status() == WL_CONNECTED) netUp = true;
-#endif
-#if ENABLE_ETHERNET==1
-    if (!netUp && ethernetLocalIP() != IPAddress(0, 0, 0, 0)) netUp = true;
-#endif
-    if (!netUp) return false;
+    if (!modbusNetReady()) return false;
     uint16_t port = dev.tcpPort ? dev.tcpPort : 502;
 
     uint8_t pdu[5] = {
