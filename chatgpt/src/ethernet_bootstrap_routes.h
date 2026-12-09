@@ -292,9 +292,11 @@ static bool ethernetBootstrapHandleClient() {
         #else
         ethernetBootstrapSendResponse(client, "404 Not Found", "text/plain", String(F("not found")));
         #endif
+#if ENABLE_RS232==1 || ENABLE_SNIFFER==1
     } else if (method == F("GET") && path == F("/rs232")) {
         ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
         streamSharedRs232Page(chunked);
+#endif
     } else if (method == F("GET") && path == F("/structures")) {
         ethernetBootstrapBeginStreamResponse(client, "200 OK", "text/html; charset=utf-8");
         streamSharedStructuresPage(chunked);

@@ -211,6 +211,7 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
     });
 #endif // ENABLE_PAGE_ALERTS
 
+#if ENABLE_RS232==1 || ENABLE_SNIFFER==1
     registerPageGet("/rs232", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (sendNotModifiedIfCached(request)) return;
@@ -232,6 +233,7 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
         context.logServed(request, "/rs232", bytes, false);
 #endif
     });
+#endif // ENABLE_RS232 || ENABLE_SNIFFER
 
 #if ENABLE_MQ135==1
     registerPageGet("/mq135-config", [&context](AsyncWebServerRequest* request) {
