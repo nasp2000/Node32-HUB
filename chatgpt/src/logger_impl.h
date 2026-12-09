@@ -602,6 +602,10 @@ String convertAsciiDecimalString(const String &input) {
 
 
 void manageWiFiConnection() {
+    // WiFi off by user setting: the driver was never brought up, so any
+    // WiFi.begin() here hits the hosted (C6) RPC with no slave and asserts.
+    if (configManager.getWifiDisabled()) return;
+
     unsigned long currentMillis = millis();
 
     switch (currentWifiConnectionState) {

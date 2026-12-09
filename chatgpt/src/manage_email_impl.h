@@ -626,7 +626,8 @@ void manageEmailSending() {
 
             if (!emailTransportCanSendEmail()) {
                 sendVirtualMessage(String(F("EMAIL_TRANSPORTE: ")) + emailTransportUnavailableReason() + String(F(". A tentar recuperar WiFi...")), WARN);
-                if (currentWifiConnectionState == WIFI_IDLE || currentWifiConnectionState == WIFI_FAILED) {
+                if (!configManager.getWifiDisabled() &&
+                    (currentWifiConnectionState == WIFI_IDLE || currentWifiConnectionState == WIFI_FAILED)) {
                     // CRITICAL: Ensure WiFi mode before reconnect for email
                     if (WiFi.getMode() != WIFI_STA && WiFi.getMode() != WIFI_AP_STA) {
                         WiFi.mode(WIFI_STA);
