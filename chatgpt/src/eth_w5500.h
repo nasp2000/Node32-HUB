@@ -44,6 +44,9 @@ void ethernetBegin();              // Initialize hardware and Ethernet stack
 int  ethernetStatus();             // Return 0 if OK, !=0 on error
 void ethernetLoop();               // Run DHCP/link maintenance and bootstrap HTTP handling
 IPAddress ethernetLocalIP();       // Return current local IP (0.0.0.0 if unavailable)
+// Status-page facts from the live interface (P4: internal RMII; S3: W5500).
+// Callers must use this instead of ::Ethernet directly.
+bool ethernetRuntimeInfo(IPAddress& ip, IPAddress& gateway, IPAddress& dns, uint8_t mac[6]);
 void ethernetFlushBootLogToSD();   // Flush [ETH_BOOT] buffer to SD daily log (call after ethernetBegin)
 void ethernetBootLogLine(const char* msg); // Push a raw line to the [ETH_BOOT] buffer (for callers outside ethernet.cpp)
 
@@ -56,6 +59,7 @@ static inline void ethernetBegin() {}
 static inline int ethernetStatus() { return -1; }
 static inline void ethernetLoop() {}
 static inline IPAddress ethernetLocalIP(){ return IPAddress(0,0,0,0); }
+static inline bool ethernetRuntimeInfo(IPAddress&, IPAddress&, IPAddress&, uint8_t[6]) { return false; }
 static inline void ethernetFlushBootLogToSD() {}
 static inline void ethernetBootLogLine(const char*) {}
 #endif

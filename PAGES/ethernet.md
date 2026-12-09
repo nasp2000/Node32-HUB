@@ -104,7 +104,7 @@ Inline `<script>` (auto.js supplies `customAlert`/`customConfirm`/`showSavedCard
 
 | Endpoint | Method | Handler | Purpose / shape |
 |---|---|---|---|
-| `/api/eth-status` | GET | `network_handler.cpp:480` (`handleEthStatusGet`) | `{status:"ok", mode, ip, mac, gateway, dns, mac_override, dhcp, dhcp_gw, dhcp_dns, usbip_*}` |
+| `/api/eth-status` | GET | `network_handler.cpp:518` (`handleEthStatusGet`) — link facts come from `ethernetRuntimeInfo()` (`eth_rmii.h` on P4 = internal RMII/`ETH`, `eth_w5500.h` on S3), **never** from `::Ethernet`, which is the W5500 object and reads `0.0.0.0`/zero MAC on the P4 | `{status:"ok", mode, ip, mac, gateway, dns, mac_override, dhcp, dhcp_gw, dhcp_dns, usbip_*}` |
 | `/api/eth-config` | POST | `network_handler.cpp:543` → `sharedWebApplyEthernetConfig` (`web_shared_logic.cpp:386`) | validates `dhcp\|static`, IPv4 fields in static mode, optional MAC format; persists stem `ethernet`; errors as `{status:"erro", msg:"modo_invalido\|ipv4_invalido\|mac_invalido"}`. A missing/empty `mac` (partial round-trip POST) is **preserved** — it never wipes the stored `mac_override` |
 | `/api/wifi-runtime-status` | GET | `network_handler.cpp:180` | `{disabled,connected,ip,ssid}` |
 | `/api/wifi-disable` | POST | legacy `server.on` at `web_routes_network.cpp:151` (persist flag + delayed radio-off timer); Ethernet-side equivalent documented at `ethernet_bootstrap_handlers.h:491` | sets `wifi_disabled=true`, saves NVS section `wifi`, frees driver heap (~25–35 KB) |
@@ -161,6 +161,7 @@ Ethernet bootstrap (restart required after any change).
 | 4 | Switching static→dhcp→save discards typed values silently (fields are cleared client-side by design) — no confirmation. | Info | Acceptable; document in tooltip. |
 | 5 | Polling runs forever (6 s / 8 s) even when tab hidden. | Info | Pause on `document.hidden`. |
 | 6 | MAC override accepts any valid hex-colon string but no normalization (lowercase/`:` enforcement) — mixed-case entries stored verbatim. | Info | Normalize before save. |
+| 7 | **P4 status page showed `IP: 0.0.0.0 | MAC: 00:00:00:00:00:00` while the link was up.** `handleEthStatusGet`/`sharedWebBuildEthernetStatusJson`/`system_status_payload.h` read the W5500 `::Ethernet` object, which is not the interface carrying traffic on the P4 (internal RMII PHY). **Fixed 2026-12-09:** one board-agnostic `ethernetRuntimeInfo(ip, gateway, dns, mac)` in the Ethernet module, used by all three sites; P4 fills it from `ETH.*`, S3 from `::Ethernet.*`. | High | **fixed** |
 
 ---
 

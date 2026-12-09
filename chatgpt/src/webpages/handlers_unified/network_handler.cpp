@@ -519,9 +519,9 @@ void handleEthStatusGet(HttpRequest& req, HttpResponse& res) {
 #if ENABLE_ETHERNET==1
     (void)req;
     bool hasEth = false;
-    IPAddress ethIp(0, 0, 0, 0);
-    ethIp = Ethernet.localIP();
-    hasEth = (ethIp[0] || ethIp[1] || ethIp[2] || ethIp[3]);
+    IPAddress ethIp(0, 0, 0, 0), ethGw(0, 0, 0, 0), ethDns(0, 0, 0, 0);
+    uint8_t ethMac[6] = {0};
+    hasEth = ethernetRuntimeInfo(ethIp, ethGw, ethDns, ethMac);
     String ipStr = hasEth ? ethIp.toString() : String("0.0.0.0");
 
     String json;
@@ -532,10 +532,9 @@ void handleEthStatusGet(HttpRequest& req, HttpResponse& res) {
     json += ipStr;
     json += "\",\"mac\":\"";
     {
-        byte mac[6];
-        Ethernet.MACAddress(mac);
         char macBuffer[18];
-        snprintf(macBuffer, sizeof(macBuffer), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+        snprintf(macBuffer, sizeof(macBuffer), "%02X:%02X:%02X:%02X:%02X:%02X",
+                 ethMac[0], ethMac[1], ethMac[2], ethMac[3], ethMac[4], ethMac[5]);
         json += macBuffer;
     }
     json += "\",\"gateway\":\"";
@@ -547,9 +546,9 @@ void handleEthStatusGet(HttpRequest& req, HttpResponse& res) {
     json += "\",\"dhcp\":";
     json += (configManager.getEthernetMode() == "dhcp") ? "true" : "false";
     json += F(",\"dhcp_gw\":\"");
-    json += Ethernet.gatewayIP().toString();
+    json += ethGw.toString();
     json += F("\",\"dhcp_dns\":\"");
-    json += Ethernet.dnsServerIP().toString();
+    json += ethDns.toString();
     json += '"';
 
 #if ENABLE_USBIP_SERVER==1

@@ -368,6 +368,16 @@ static void ethernetFormatMac(const byte mac[6], char* out, size_t outSize) {
 
 IPAddress ethernetLocalIP() { return ETH.localIP(); }
 
+// Status-page facts: the P4 has no W5500 object, so the web layer must not read
+// ::Ethernet (it reports 0.0.0.0 and a zero MAC there). ETH is the RMII netif.
+bool ethernetRuntimeInfo(IPAddress& ip, IPAddress& gateway, IPAddress& dns, uint8_t mac[6]) {
+    ip = ETH.localIP();
+    gateway = ETH.gatewayIP();
+    dns = ETH.dnsIP();
+    ETH.macAddress(mac);
+    return ip[0] || ip[1] || ip[2] || ip[3];
+}
+
 void ethernetFlushBootLogToSD() {
     if (_ethBootLogCount == 0) return;
     const unsigned long kTimeoutMs = 15000UL;
@@ -675,6 +685,14 @@ bool emailTransportConfigureEthernetClient(Client& client, const EmailTlsClientC
 
 IPAddress ethernetLocalIP(){
     return ::Ethernet.localIP();
+}
+
+bool ethernetRuntimeInfo(IPAddress& ip, IPAddress& gateway, IPAddress& dns, uint8_t mac[6]) {
+    ip = ::Ethernet.localIP();
+    gateway = ::Ethernet.gatewayIP();
+    dns = ::Ethernet.dnsServerIP();
+    ::Ethernet.MACAddress(mac);
+    return ip[0] || ip[1] || ip[2] || ip[3];
 }
 
 // Written from Core 0 (taskInitEthernet/taskReinitEthernet), read from Core 1 (loop).

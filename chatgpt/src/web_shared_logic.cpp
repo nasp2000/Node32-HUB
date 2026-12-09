@@ -4,6 +4,7 @@
 // across 9 translation units. Moved here to compile once.
 
 #include "web_shared_logic.h"
+#include "eth_w5500.h"        // ethernetRuntimeInfo (P4: RMII, S3: W5500)
 #include "serial_monitor_window.h"
 #include "usbip_server.h"
 #include "usb_host_manager.h"
@@ -213,14 +214,16 @@ String sharedWebBuildEthernetStatusJson() {
     json += F("\",\"ip\":\"");
 #include "feature_flags.h"
 #if ENABLE_ETHERNET==1
-    IPAddress ip = Ethernet.localIP();
+    IPAddress ip, gw, dns;
+    uint8_t ethMac[6] = {0};
+    // ::Ethernet is the W5500 object and reports 0.0.0.0 / zero MAC on the P4.
+    ethernetRuntimeInfo(ip, gw, dns, ethMac);
     if (ip[0] || ip[1] || ip[2] || ip[3]) json += ip.toString();
     else json += F("0.0.0.0");
     json += F("\",\"mac\":\"");
-    byte mac[6];
-    Ethernet.MACAddress(mac);
     char macBuffer[18];
-    snprintf(macBuffer, sizeof(macBuffer), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    snprintf(macBuffer, sizeof(macBuffer), "%02X:%02X:%02X:%02X:%02X:%02X",
+             ethMac[0], ethMac[1], ethMac[2], ethMac[3], ethMac[4], ethMac[5]);
     json += macBuffer;
 #else
     json += F("disabled\",\"mac\":\"disabled");
@@ -234,9 +237,9 @@ String sharedWebBuildEthernetStatusJson() {
     // DHCP-assigned values from the Ethernet library (always current, regardless of mode)
 #if ENABLE_ETHERNET==1
     json += F("\",\"dhcp_gw\":\"");
-    json += Ethernet.gatewayIP().toString();
+    json += gw.toString();
     json += F("\",\"dhcp_dns\":\"");
-    json += Ethernet.dnsServerIP().toString();
+    json += dns.toString();
 #else
     json += F("\",\"dhcp_gw\":\"0.0.0.0\",\"dhcp_dns\":\"0.0.0.0");
 #endif

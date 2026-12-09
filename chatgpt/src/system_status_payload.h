@@ -112,8 +112,9 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
         bool hasIp = (eip[0] || eip[1] || eip[2] || eip[3]);
         if (hasIp) {
             out["ethernet_ip"] = eip.toString();
-            byte mac[6];
-            Ethernet.MACAddress(mac);
+            IPAddress _gw, _dns;
+            uint8_t mac[6] = {0};
+            ethernetRuntimeInfo(eip, _gw, _dns, mac);
             char macBuffer[18];
             snprintf(macBuffer, sizeof(macBuffer), "%02X:%02X:%02X:%02X:%02X:%02X",
                      mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

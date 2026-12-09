@@ -65,6 +65,10 @@ void      ethernetBegin();
 int       ethernetStatus();
 void      ethernetLoop();
 IPAddress ethernetLocalIP();
+// Status-page facts from the live interface (P4: internal RMII MAC + IP101GRI).
+// Callers must use this instead of ::Ethernet — that is the W5500 object and
+// reports 0.0.0.0 / a zero MAC on this board even while the link is up.
+bool      ethernetRuntimeInfo(IPAddress& ip, IPAddress& gateway, IPAddress& dns, uint8_t mac[6]);
 void      ethernetFlushBootLogToSD();
 void      ethernetBootLogLine(const char* msg);
 
@@ -77,6 +81,7 @@ static inline void      ethernetBegin()               {}
 static inline int       ethernetStatus()              { return -1; }
 static inline void      ethernetLoop()                {}
 static inline IPAddress ethernetLocalIP()             { return IPAddress(0,0,0,0); }
+static inline bool      ethernetRuntimeInfo(IPAddress&, IPAddress&, IPAddress&, uint8_t[6]) { return false; }
 static inline void      ethernetFlushBootLogToSD()    {}
 static inline void      ethernetBootLogLine(const char*) {}
 #endif // ENABLE_ETHERNET && TARGET_BOARD_P4
