@@ -513,7 +513,22 @@ bool appendRowsFlash(const String& path, const String& rows) {
     if (!littlefsBegin() || !littlefsMounted()) return false;
     if (littlefsFreeBytes() < (1024ULL * 1024ULL)) return false;   // /config reserve
     if (!lfsMutexLock(pdMS_TO_TICKS(2000))) return false;
-    File f = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_APPEND);
+    // The no-SD pack has no /data tree yet: create /data and /data/<system>
+    // before opening the daily file, otherwise FILE_APPEND fails silently and
+    // every TDK/CSV write is lost (the SD writer already does this).
+    const String fsPath = storageOnLittleFs(path);
+    if (!LittleFS.exists(STORAGE_DATA_ROOT)) LittleFS.mkdir(STORAGE_DATA_ROOT);
+    int slash = fsPath.lastIndexOf('/');
+    if (slash > 0) {
+        String dir = fsPath.substring(0, slash);
+        int second = dir.indexOf('/', 1);
+        if (second > 0) {
+            String lvl1 = dir.substring(0, second);
+            if (!LittleFS.exists(lvl1.c_str())) LittleFS.mkdir(lvl1.c_str());
+        }
+        if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
+    }
+    File f = LittleFS.open(fsPath.c_str(), FILE_APPEND);
     if (!f) { lfsMutexUnlock(); return false; }
     csvHeader(f);
     f.print(rows);
