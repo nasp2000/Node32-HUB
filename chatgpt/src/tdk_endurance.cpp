@@ -175,6 +175,7 @@ static bool _appendRow(const char* label, time_t runStart, const char* row) {
         _sysName(sys, sizeof(sys));
         char dir[64];
         snprintf(dir, sizeof(dir), "%s/%s", STORAGE_DATA_ROOT, sys);
+        if (!LittleFS.exists(STORAGE_DATA_ROOT)) LittleFS.mkdir(STORAGE_DATA_ROOT);
         if (!LittleFS.exists(dir)) LittleFS.mkdir(dir);
     }
 

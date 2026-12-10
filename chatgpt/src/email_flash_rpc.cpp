@@ -148,6 +148,16 @@ bool efPerform(const EfReq& r, EfResp& resp) {
     }
     case EFOP_WRITE: {
         if (r.data && r.u1 <= kEfMaxWrite) {
+            const int slash = r.path.lastIndexOf('/');
+            if (slash > 0) {
+                const String dir = r.path.substring(0, slash);
+                int second = dir.indexOf('/', 1);
+                if (second > 0) {
+                    const String lvl1 = dir.substring(0, second);
+                    if (!LittleFS.exists(lvl1.c_str())) LittleFS.mkdir(lvl1.c_str());
+                }
+                if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
+            }
             File f = LittleFS.open(r.path.c_str(), FILE_WRITE);
             if (f) {
                 size_t w = f.write(r.data, r.u1);

@@ -320,7 +320,7 @@ static bool flashOeeAppend(const String& fileName, const char* headerLine,
     if (sysName.isEmpty()) sysName = "SD_LOG";
     String dirPath = String(FLASH_FB_ROOT) + "/" + sysName;
     String path = dirPath + "/" + fileName;
-    if (!LittleFS.exists(dirPath.c_str())) LittleFS.mkdir(dirPath.c_str());
+    flashFbMkdirParents(path);
     bool isNew = !LittleFS.exists(path.c_str());
     if (!isNew) {
         File rf = LittleFS.open(path.c_str(), FILE_READ);

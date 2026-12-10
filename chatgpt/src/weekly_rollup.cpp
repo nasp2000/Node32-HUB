@@ -198,6 +198,7 @@ static int _writeDay(const WeeklyRollupModule& mod, const char* dateSuf) {
         const int slash = path.lastIndexOf('/');
         if (slash > 0) {
             const String dir = path.substring(0, slash);
+            if (!LittleFS.exists(STORAGE_DATA_ROOT)) LittleFS.mkdir(STORAGE_DATA_ROOT);
             if (!LittleFS.exists(dir.c_str())) LittleFS.mkdir(dir.c_str());
         }
     }

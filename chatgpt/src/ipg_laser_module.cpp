@@ -159,6 +159,11 @@ static void ipgAppendCsvRow(const String& response) {
     const String row = ipgCsvRow(String(ts), String(s_lastCommand), response) + "\n";
 
     if (sdcardShouldUseSD()) {
+        const int relSlash = rel.lastIndexOf('/');
+        if (relSlash > 0) {
+            const String dir = rel.substring(0, relSlash);
+            if (!SD_MMC.exists(dir.c_str())) SD_MMC.mkdir(dir.c_str());
+        }
         File f = SD_MMC.open(rel.c_str(), FILE_APPEND);
         if (!f) return;
         if (f.size() == 0) { f.println(IPG_CSV_HEADER); }

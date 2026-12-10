@@ -297,6 +297,13 @@ static void grblUploadStreamFinal(AsyncWebServerRequest* request) {
     if (SD_MMC.exists(path.c_str())) {
         SD_MMC.remove(path.c_str());
     }
+    {
+        const int slash = path.lastIndexOf('/');
+        if (slash > 0) {
+            const String dir = path.substring(0, slash);
+            if (!SD_MMC.exists(dir.c_str())) SD_MMC.mkdir(dir.c_str());
+        }
+    }
     File out = SD_MMC.open(path.c_str(), FILE_WRITE);
     if (!out) {
         releaseSDAccess();
