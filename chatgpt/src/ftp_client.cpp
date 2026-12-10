@@ -242,6 +242,16 @@ FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive) {
     return fs;
 }
 
+// A saved prefix that names a backend this board does not have would scan
+// nothing and silently upload nothing — e.g. "SD:/logs" copied from an SD board
+// onto a pack with no card. Fall back to the board's own storage (AUTO: SD when
+// mounted, otherwise LittleFS + the PSRAM hot tier) instead of disabling FTP.
+FtpLocalFs ftpNormalizeLocalFs(FtpLocalFs asked, bool sdActive, bool lfsAvailable) {
+    if (asked == FTP_FS_SD && !sdActive) return FTP_FS_AUTO;
+    if (asked == FTP_FS_LFS && !lfsAvailable) return FTP_FS_AUTO;
+    return asked;
+}
+
 // /config is never a valid upload source (any backend, any prefix).
 bool ftpIsProtectedUploadPath(const char* path) {
     if (!path || !*path) return false;
@@ -849,7 +859,17 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
                               const String& localRef, const char* filter) {
     out.clear();
     const char* pathP = nullptr;
-    FtpLocalFs asked = ftpParseLocalRef(localRef.c_str(), pathP);
+    FtpLocalFs parsed = ftpParseLocalRef(localRef.c_str(), pathP);
+    const bool sdActive = sdcardShouldUseSD();
+    FtpLocalFs asked = ftpNormalizeLocalFs(parsed, sdActive, ENABLE_FILESYSTEM == 1);
+    if (parsed == FTP_FS_SD && asked == FTP_FS_AUTO) {
+        static bool warnedNoSd = false;
+        if (!warnedNoSd) {
+            warnedNoSd = true;
+            sendVirtualMessage(F("FTP: local folder has SD: but no SD card on this board — uploading from LittleFS/PSRAM"),
+                               WARN, false, true);
+        }
+    }
     String path = String(pathP);
     if (path.isEmpty() || path == "/") path = "/";
     // /config is never uploaded (any backend, any prefix) — refuse loudly.
@@ -857,9 +877,9 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
         sendVirtualMessage(String(F("FTP: refusing protected path (never uploaded): ")) + path, WARN, false, true);
         return;
     }
-    FtpLocalFs fs = ftpResolveLocalFs(asked, sdcardShouldUseSD());
+    FtpLocalFs fs = ftpResolveLocalFs(asked, sdActive);
     if (fs == FTP_FS_SD) ftpSdScan(path, "", filter, out);
-    else if (asked == FTP_FS_AUTO && !sdcardShouldUseSD()) {
+    else if (asked == FTP_FS_AUTO && !sdActive) {
         // Parity without SD: LittleFS mirrors (durable tier — the same content
         // SD would hold) PLUS the PSRAM hot tier (unflushed windows, blobs),
         // deduped by relPath. Either tier alone would miss files; together the

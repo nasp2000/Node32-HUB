@@ -220,6 +220,14 @@ bool ftpIsProtectedUploadPath(const char* path) {
     return false;
 }
 
+// Mirrors ftpNormalizeLocalFs() in ftp_client.cpp: a prefix naming a backend
+// this board does not have must not silence the upload.
+int ftpNormalizeLocalFs(int asked, bool sdActive, bool lfsAvailable) {
+    if (asked == FTP_FS_SD && !sdActive) return FTP_FS_AUTO;
+    if (asked == FTP_FS_LFS && !lfsAvailable) return FTP_FS_AUTO;
+    return asked;
+}
+
 } // namespace
 
 TEST_CASE("local reference FS prefix parsing") {
@@ -282,6 +290,25 @@ TEST_CASE("local reference FS enum mapping") {    const char* rest = nullptr;
     if (fs) CHECK(strcmp(fs, "LFS") == 0);
     fs = ftpLocalFsPrefix("whatever", rest);
     CHECK(fs == nullptr);
+}
+
+TEST_CASE("saved SD: folder falls back to the board storage without a card") {
+    // SD mounted: the saved prefix is honoured.
+    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, true, true) == FTP_FS_SD);
+    // No card (e.g. the same config copied to a P4/LittleFS-only pack): AUTO,
+    // which scans LittleFS + the PSRAM hot tier instead of nothing.
+    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, false, true) == FTP_FS_AUTO);
+    // Prefixes the board does have are untouched.
+    CHECK(ftpNormalizeLocalFs(FTP_FS_PSRAM, false, true) == FTP_FS_PSRAM);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_AUTO, true, true) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_AUTO, false, false) == FTP_FS_AUTO);
+}
+
+TEST_CASE("saved LFS: folder falls back when LittleFS is not compiled") {
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, true, true) == FTP_FS_LFS);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, false, true) == FTP_FS_LFS);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, false, false) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, true, false) == FTP_FS_AUTO);
 }
 
 TEST_CASE("PASV response parsing") {
