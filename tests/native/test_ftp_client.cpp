@@ -221,10 +221,12 @@ bool ftpIsProtectedUploadPath(const char* path) {
 }
 
 // Mirrors ftpNormalizeLocalFs() in ftp_client.cpp: a prefix naming a backend
-// this board does not have must not silence the upload.
-int ftpNormalizeLocalFs(int asked, bool sdActive, bool lfsAvailable) {
-    if (asked == FTP_FS_SD && !sdActive) return FTP_FS_AUTO;
-    if (asked == FTP_FS_LFS && !lfsAvailable) return FTP_FS_AUTO;
+// this board cannot use must not silence the upload — and the fallback has to
+// work in both directions (SD-only board, LittleFS-only board, PSRAM-only).
+int ftpNormalizeLocalFs(int asked, bool sdActive, bool lfsActive, bool psramActive) {
+    if (asked == FTP_FS_SD    && !sdActive)    return FTP_FS_AUTO;
+    if (asked == FTP_FS_LFS   && !lfsActive)   return FTP_FS_AUTO;
+    if (asked == FTP_FS_PSRAM && !psramActive) return FTP_FS_AUTO;
     return asked;
 }
 
@@ -293,22 +295,24 @@ TEST_CASE("local reference FS enum mapping") {    const char* rest = nullptr;
 }
 
 TEST_CASE("saved SD: folder falls back to the board storage without a card") {
-    // SD mounted: the saved prefix is honoured.
-    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, true, true) == FTP_FS_SD);
+    // SD usable: the saved prefix is honoured.
+    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, true, true, true) == FTP_FS_SD);
     // No card (e.g. the same config copied to a P4/LittleFS-only pack): AUTO,
     // which scans LittleFS + the PSRAM hot tier instead of nothing.
-    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, false, true) == FTP_FS_AUTO);
-    // Prefixes the board does have are untouched.
-    CHECK(ftpNormalizeLocalFs(FTP_FS_PSRAM, false, true) == FTP_FS_PSRAM);
-    CHECK(ftpNormalizeLocalFs(FTP_FS_AUTO, true, true) == FTP_FS_AUTO);
-    CHECK(ftpNormalizeLocalFs(FTP_FS_AUTO, false, false) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, false, true, true) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_SD, false, true, false) == FTP_FS_AUTO);
 }
 
-TEST_CASE("saved LFS: folder falls back when LittleFS is not compiled") {
-    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, true, true) == FTP_FS_LFS);
-    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, false, true) == FTP_FS_LFS);
-    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, false, false) == FTP_FS_AUTO);
-    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, true, false) == FTP_FS_AUTO);
+TEST_CASE("saved LFS: and PSRAM: folders fall back too (both directions)") {
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, true, true, true) == FTP_FS_LFS);
+    // LittleFS not compiled / mount failed on an SD board: upload from SD.
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, true, false, true) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_LFS, false, false, true) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_PSRAM, true, true, true) == FTP_FS_PSRAM);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_PSRAM, true, true, false) == FTP_FS_AUTO);
+    // AUTO is never rewritten: it already resolves per board.
+    CHECK(ftpNormalizeLocalFs(FTP_FS_AUTO, true, true, true) == FTP_FS_AUTO);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_AUTO, false, true, false) == FTP_FS_AUTO);
 }
 
 TEST_CASE("PASV response parsing") {

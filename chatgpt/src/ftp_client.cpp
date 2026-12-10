@@ -242,13 +242,15 @@ FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive) {
     return fs;
 }
 
-// A saved prefix that names a backend this board does not have would scan
-// nothing and silently upload nothing — e.g. "SD:/logs" copied from an SD board
-// onto a pack with no card. Fall back to the board's own storage (AUTO: SD when
-// mounted, otherwise LittleFS + the PSRAM hot tier) instead of disabling FTP.
-FtpLocalFs ftpNormalizeLocalFs(FtpLocalFs asked, bool sdActive, bool lfsAvailable) {
-    if (asked == FTP_FS_SD && !sdActive) return FTP_FS_AUTO;
-    if (asked == FTP_FS_LFS && !lfsAvailable) return FTP_FS_AUTO;
+// A saved prefix that names a backend this board cannot use would scan nothing
+// and silently upload nothing — e.g. "SD:/logs" copied from an SD board onto a
+// pack with no card, or "LFS:" where LittleFS did not mount. Fall back to the
+// board's own storage (AUTO: SD when active, otherwise LittleFS + the PSRAM hot
+// tier) instead of disabling FTP; both directions must keep working.
+FtpLocalFs ftpNormalizeLocalFs(FtpLocalFs asked, bool sdActive, bool lfsActive, bool psramActive) {
+    if (asked == FTP_FS_SD    && !sdActive)    return FTP_FS_AUTO;
+    if (asked == FTP_FS_LFS   && !lfsActive)   return FTP_FS_AUTO;
+    if (asked == FTP_FS_PSRAM && !psramActive) return FTP_FS_AUTO;
     return asked;
 }
 
@@ -861,12 +863,14 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
     const char* pathP = nullptr;
     FtpLocalFs parsed = ftpParseLocalRef(localRef.c_str(), pathP);
     const bool sdActive = sdcardShouldUseSD();
-    FtpLocalFs asked = ftpNormalizeLocalFs(parsed, sdActive, ENABLE_FILESYSTEM == 1);
-    if (parsed == FTP_FS_SD && asked == FTP_FS_AUTO) {
-        static bool warnedNoSd = false;
-        if (!warnedNoSd) {
-            warnedNoSd = true;
-            sendVirtualMessage(F("FTP: local folder has SD: but no SD card on this board — uploading from LittleFS/PSRAM"),
+    const bool lfsActive = littlefsBegin() && littlefsMounted();
+    const bool psramActive = psramVFSIsEnabled();
+    FtpLocalFs asked = ftpNormalizeLocalFs(parsed, sdActive, lfsActive, psramActive);
+    if (asked != parsed) {
+        static bool warnedFallback = false;
+        if (!warnedFallback) {
+            warnedFallback = true;
+            sendVirtualMessage(String(F("FTP: local folder names a storage this board does not have (SD/LFS/PSRAM) — using the board's own storage")),
                                WARN, false, true);
         }
     }
@@ -883,17 +887,20 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
         // Parity without SD: LittleFS mirrors (durable tier — the same content
         // SD would hold) PLUS the PSRAM hot tier (unflushed windows, blobs),
         // deduped by relPath. Either tier alone would miss files; together the
-        // no-SD upload covers what the SD upload covers.
-        ftpLfsScan(path, "", filter, out);
-        std::vector<FtpCandidate, PsramAllocatorStd<FtpCandidate>> hot;
-        String folder = (path == "/") ? "/" : ftpBaseName(path);
-        ftpPsramScan(folder, filter, hot);
-        for (size_t i = 0; i < hot.size() && out.size() < FTP_MAX_PENDING; i++) {
-            bool dup = false;
-            for (size_t j = 0; j < out.size(); j++) {
-                if (out[j].relPath == hot[i].relPath) { dup = true; break; }
+        // no-SD upload covers what the SD upload covers. Each tier is scanned
+        // only when this board really has it.
+        if (lfsActive) ftpLfsScan(path, "", filter, out);
+        if (psramActive) {
+            std::vector<FtpCandidate, PsramAllocatorStd<FtpCandidate>> hot;
+            String folder = (path == "/") ? "/" : ftpBaseName(path);
+            ftpPsramScan(folder, filter, hot);
+            for (size_t i = 0; i < hot.size() && out.size() < FTP_MAX_PENDING; i++) {
+                bool dup = false;
+                for (size_t j = 0; j < out.size(); j++) {
+                    if (out[j].relPath == hot[i].relPath) { dup = true; break; }
+                }
+                if (!dup) out.push_back(hot[i]);
             }
-            if (!dup) out.push_back(hot[i]);
         }
     }
     else if (fs == FTP_FS_PSRAM) {
