@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GcodeSender · Node32-HUB</title>
+<link rel="canonical" href="https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html">
+<meta name="description" content="GcodeSender firmware for ESP32-P4 and ESP32-S3: streams G-code to GRBL controllers and diode lasers over USB host, with a browser UI.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/print.css" media="print">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Node32-HUB">
+<meta property="og:title" content="GcodeSender · Node32-HUB">
+<meta property="og:description" content="GcodeSender firmware for ESP32-P4 and ESP32-S3: streams G-code to GRBL controllers and diode lasers over USB host, with a browser UI.">
+<meta property="og:url" content="https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html">
+<meta property="og:image" content="https://nasp2000.github.io/Node32-HUB/assets/og.png">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+
+  <header class="masthead">
+    <a class="wordmark" href="../">Node32<span>-HUB</span></a>
+    <nav>
+      <a href="../#packs">Packs</a>
+      <a href="../compare.html">Compare</a>
+      <a href="../pinout.html">Pinout</a>
+      <a href="../install.html">Flash</a>
+      <a href="../search.html">Search</a>
+      <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="../releases.html">Releases</a>
+    </nav>
+  </header>
+
+  <a class="back" href="../">← All packs</a>
+
+  <section class="product-head">
+    <h1>GcodeSender</h1>
+    <p>Stands between your file and the machine: the board talks USB host to a GRBL controller while the browser does the preview and the heatmap. No PC tethered to the CNC. Runs on an ESP32-P4, or on an ESP32-S3 over OTG.</p>
+  </section>
+
+  <a class="refstrip" href="gcodesender/reference.html">
+    <span class="k">Reference</span>
+    <span class="txt">
+      <span class="t">Every setting, field by field</span>
+      <span class="m">USB link · Jog · Overrides · Probing · Files · Macros</span>
+    </span>
+    <span class="g">Open →</span>
+  </a>
+
+  <p class="note" style="margin:24px 0 0;max-width:62ch"><b>Do not leave a job unattended.</b> GcodeSender streams the file; it cannot watch the machine. Stay within reach of the stop, and try a new file with the spindle off or the laser at zero power.</p>
+
+  <div class="product-body" id="main">
+    <div>
+
+      <h2>What it does</h2>
+      <ul>
+        <li><b>USB Host</b>: drives CH340 and CH341 GRBL boards directly, with baud detection.</li>
+        <li><b>Dual storage</b>: streams from microSD, falls back to PSRAM; hybrid mode keeps small files in RAM.</li>
+        <li><b>Local preview</b>: the toolpath, bounds and a job heatmap are computed in the browser; the board only sends bytes.</li>
+        <li><b>Laser and spindle</b>: power/speed overrides and laser mode for diode heads.</li>
+        <li><b>Recovery</b>: resume after a stop, error reporting from the controller, dockable panels.</li>
+      </ul>
+      <div class="pair">
+        <figure><a class="zoom" href="../assets/img/gcodesender/job.png" target="_blank" rel="noopener" title="GcodeSender with a loaded G-code job: toolpath preview, bounds and run controls (opens full size)"><picture><source srcset="../assets/img/gcodesender/job.webp" type="image/webp"><img src="../assets/img/gcodesender/job.png" alt="GcodeSender with a loaded G-code job: toolpath preview, bounds and run controls" loading="lazy"></picture></a><figcaption>A job loaded: toolpath, bounds, feed</figcaption></figure>
+        <figure><a class="zoom" href="../assets/img/gcodesender/files.png" target="_blank" rel="noopener" title="GcodeSender file explorer listing G-code files on the SD card (opens full size)"><img src="../assets/img/gcodesender/files.png" alt="GcodeSender file explorer listing G-code files on the SD card" loading="lazy"></a><figcaption>Files on the SD card</figcaption></figure>
+      </div>
+
+            <figure class="shot">
+        <a class="zoom" href="../assets/img/gcodesender.png" target="_blank" rel="noopener" title="The GcodeSender control panel with toolpath preview, workspace, console and USB-CDC link (opens full size)"><picture><source srcset="../assets/img/gcodesender.webp" type="image/webp"><img src="../assets/img/gcodesender.png" alt="The GcodeSender control panel with toolpath preview, workspace, console and USB-CDC link" loading="lazy"></picture></a>
+        <figcaption>Control panel: preview, workspace, console and the USB-CDC link to the controller.</figcaption>
+      </figure>
+
+<figure class="shot">
+        <a class="zoom" href="../assets/img/gcodesender/board.jpg" target="_blank" rel="noopener" title="ESP32-P4 board with the USB Host port used to reach the controller (opens full size)"><img src="../assets/img/gcodesender/board.jpg" alt="ESP32-P4 board with the USB Host port used to reach the controller" loading="lazy"></a>
+        <figcaption>The P4's USB Host port is what reaches the controller, with no PC in between.</figcaption>
+      </figure>
+
+      <h2>Two boards, one page</h2>
+      <p>The same firmware runs on an <b>ESP32-P4</b> and on an <b>ESP32-S3 CAM</b>. The GRBL page, the toolpath preview and the job flow are identical; what changes is the port the machine hangs from and where the files live.</p>
+
+      <h3>ESP32-P4 Module DEV-KIT</h3>
+      <p>A Waveshare kit: ESP32-P4 (dual-core RISC-V) with an <b>ESP32-C6 module</b> for Wi-Fi 6 and Bluetooth, 32&nbsp;MB of PSRAM and a microSD slot on the board. The P4's USB 2.0 High-Speed port goes into a <b>CH334F hub</b> and comes out as a Type-A socket.</p>
+      <p><b>Where the machine plugs:</b> the kit's USB hub has four ports; the controller goes in <b>port 0</b>, the only one that carries the GRBL link. A normal USB-A to USB-B cable goes from there to the controller. The <b>USB-C socket is power and flashing</b>, so a controller plugged there is never seen. The host starts at boot and stays on.</p>
+
+      <h3>ESP32-S3 CAM board</h3>
+      <p>An ESP32-S3 N16R8 with the microSD slot already on the board. It has <b>two USB-C sockets and only one of them is a host</b>.</p>
+      <p><b>Where the machine plugs:</b> the <b>native/OTG USB-C socket</b> (the one wired to GPIO19/20), through a USB-C to USB-A OTG adapter. The other socket is the CH343 USB-UART bridge: it is device-only, so a controller plugged there gives <code>no_devices_on_bus</code> forever.</p>
+      <p><b>Two things that catch people out:</b> that OTG socket does not feed 5&nbsp;V to the cable, so a bus-powered controller stays dead — use a controller with its own supply or power the adapter, and the controller must be a CH340 or CP2102. The OTG host starts <b>off</b> at boot: opening <code>/grbl-controller</code> starts it for that session, and after a reboot you open the page again.</p>
+
+      <table class="opts">
+        <tr><th>Machine side</th><th>Cable</th><th>ESP32-P4</th><th>ESP32-S3 CAM</th></tr>
+        <tr><td data-label="Machine side">CH340 / CP2102 controller, USB-B</td><td data-label="Cable">USB-A to USB-B</td><td data-label="ESP32-P4">USB-A, hub port 0 (only working port)</td><td data-label="ESP32-S3 CAM">OTG adapter on the native USB-C</td></tr>
+        <tr><td data-label="Machine side">Controller with its own supply</td><td data-label="Cable">as above</td><td data-label="ESP32-P4">USB-A, hub port 0 (only working port)</td><td data-label="ESP32-S3 CAM">OTG adapter, powered controller</td></tr>
+      </table>
+
+      <h2>Install</h2>
+      <h3>ESP32-P4</h3>
+      <ol>
+        <li>Flash <code>firmware.bin</code> over the kit's USB-C port with the <a href="https://github.com/nasp2000/webflasher_Node32-HUB">WebFlasher</a>, or update at <code>/ota</code>. Full guide: <a href="../install.html">how to flash</a>.</li>
+        <li>Join <code>NODE32-HUB</code> (password <code>12345678</code>), open <code>192.168.4.1</code>, set Wi-Fi.</li>
+        <li>Connect the GRBL controller to <b>hub port 0</b> and pick it in the USB-CDC panel.</li>
+        <li>Open <code>/grbl-controller</code>, upload a file, jog to the origin and run.</li>
+      </ol>
+      <h3>ESP32-S3</h3>
+      <ol>
+        <li>Flash the S3 build over the board's USB port with the WebFlasher. That port becomes the <b>host</b> afterwards, so the controller is not plugged in yet.</li>
+        <li>Join <code>NODE32-HUB</code> (password <code>12345678</code>), open <code>192.168.4.1</code>, set Wi-Fi.</li>
+        <li>Put the controller on an OTG adapter in the same USB port. The host starts at boot and enumerates the CH340/CP2102 as soon as it sees it.</li>
+        <li>Open <code>/grbl-controller</code>, upload a file (to the SD card on a CAM board, to PSRAM on a devkit), jog and run.</li>
+        <li>For the serial console use UART0: GPIO43 TX / GPIO44 RX at 115200, with a USB-UART adapter.</li>
+      </ol>
+
+      <h2>Hardware</h2>
+      <h3>ESP32-P4</h3>
+      <ul>
+        <li><b>Board</b>: ESP32-P4 Module DEV-KIT: USB Host on the Type-A port, Wi-Fi through its C6.</li>
+        <li><b>Controller</b>: any GRBL board with a CH340/CH341 USB bridge.</li>
+        <li><b>Storage</b>: microSD for the file library; PSRAM for streaming.</li>
+      </ul>
+      <h3>ESP32-S3</h3>
+      <ul>
+        <li><b>Board</b>: any ESP32-S3. The CAM board is the one to buy, because the microSD slot is on it; a plain devkit runs the same build with the library in PSRAM.</li>
+        <li><b>Controller</b>: GRBL board with a CH340 or CP2102 bridge, on an OTG adapter.</li>
+        <li><b>Storage</b>: microSD on the CAM board (SDMMC 1-bit: CLK 39, CMD 38, D0 40); PSRAM VFS otherwise.</li>
+        <li><b>Not</b>: no serial transport, it is compiled out.</li>
+      </ul>
+
+      <p class="note" style="margin-top:10px"><a href="gcodesender/reference.html#hardware"><b>Bill of materials, pinout and assembly →</b></a></p>
+
+</div>
+
+    <aside class="aside">
+      <div class="dl">
+
+<h2>Download</h2>
+        <p class="ver"><b>ESP32-P4</b> · <span data-slug="p4cnc">v1.122</span></p>
+        <a class="btn" href="https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc">P4 firmware + flash files</a>
+        <p class="ver" style="margin-top:16px"><b>ESP32-S3</b> · <span data-slug="s3cnc">v1.122</span></p>
+        <a class="btn btn--ghost" href="https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc">S3 firmware + flash files</a>
+        <a class="btn btn--ghost" href="gcodesender/changes.html" style="margin-top:8px">What changed</a>
+        <p class="note">Both images are OTA-signed and board-locked: flashing the S3 image on a P4 (or the reverse) is refused at boot. The LGPL compliance bundle is a separate asset in each release.</p>
+      </div>
+
+      <dl class="spectable">
+        <div><dt>Board</dt><dd>ESP32-P4 or ESP32-S3</dd></div>
+        <div><dt>Link</dt><dd>USB host, CH340/CH341/CP2102</dd></div>
+        <div><dt>Storage</dt><dd>microSD, PSRAM</dd></div>
+        <div><dt>Page</dt><dd>/grbl-controller</dd></div>
+        <div><dt>Extras</dt><dd>heatmap, laser</dd></div>
+      </dl>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <span>MIT first-party, LGPL compliance bundle with every release</span>
+    <span><a href="https://github.com/nasp2000/Node32-HUB/blob/main/RELEASES.md">Source per release</a></span>
+  </footer>
+
+</div>
+</body>
+</html>

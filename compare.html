@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare the five packs · Node32-HUB</title>
+<link rel="canonical" href="https://nasp2000.github.io/Node32-HUB/compare.html">
+<meta name="description" content="Cam-M, Rambox32, Harmonica Box, GcodeSender and Node32-OEE side by side: board, network, interfaces, sensors, storage and updates.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/print.css" media="print">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet sheet--wide">
+
+  <header class="masthead">
+    <a class="wordmark" href="./">Node32<span>-HUB</span></a>
+    <nav>
+      <a href="./#packs">Packs</a>
+      <a href="compare.html" aria-current="page">Compare</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="install.html">Flash</a>
+      <a href="search.html">Search</a>
+      <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="releases.html">Releases</a>
+    </nav>
+  </header>
+
+  <section class="product-head">
+    <h1>Compare</h1>
+    <p>Five packs, one codebase. The differences that decide a purchase are the board, the interfaces and what the device is allowed to do. Everything else is shared.</p>
+    <p class="note" style="margin-top:10px">Pins, buses and conflicts for every board: <a href="pinout.html"><b>PINOUT.html</b></a>, the same file the firmware is built against.</p>
+  </section>
+
+  <div id="main" style="margin:36px 0 0">
+      <table class="opts opts--wide">
+        <tr>
+          <th>Pack</th><th>Board</th><th>Network</th><th>Interfaces</th><th>Sensors and peripherals</th><th>Storage</th>
+        </tr>
+
+        <tr>
+          <td data-label="Pack"><a href="packs/cam-m.html"><b>Cam-M</b></a></td>
+          <td data-label="Board">ESP32-S3-CAM (camera + microSD on board)</td>
+          <td data-label="Network">Wi-Fi · <code>cam-m.local</code></td>
+          <td data-label="Interfaces">DVP camera, microSD (no display in this pack)</td>
+          <td data-label="Sensors and peripherals">OV2640 · OV3660 · OV5640</td>
+          <td data-label="Storage">microSD + PSRAM + LittleFS</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/gcodesender.html"><b>GcodeSender</b></a></td>
+          <td data-label="Board">ESP32-P4 DEV-KIT or ESP32-S3</td>
+          <td data-label="Network">Wi-Fi</td>
+          <td data-label="Interfaces">USB host, CH340/CH341/CP2102, microSD</td>
+          <td data-label="Sensors and peripherals">GRBL controllers and diode lasers</td>
+          <td data-label="Storage">microSD + PSRAM + LittleFS</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/harmonica.html"><b>Harmonica Box</b></a></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="Network">Wi-Fi</td>
+          <td data-label="Interfaces">I²S to UDA1334A, microSD</td>
+          <td data-label="Sensors and peripherals">none: sources are HTTP, UPnP and the card</td>
+          <td data-label="Storage">microSD + PSRAM + LittleFS</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/node32-oee.html"><b>Node32-OEE</b></a></td>
+          <td data-label="Board">Waveshare ESP32-S3-POE-ETH-8DI-8DO</td>
+          <td data-label="Network">Wi-Fi + Ethernet (PoE)</td>
+          <td data-label="Interfaces">8 isolated digital inputs, 8 relays, microSD</td>
+          <td data-label="Sensors and peripherals">inductive proximity sensors, dry contacts</td>
+          <td data-label="Storage">microSD + LittleFS</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><a href="packs/rambox32.html"><b>Rambox32</b></a></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="Network">Wi-Fi · <code>rambox32.local</code></td>
+          <td data-label="Interfaces">RS232 UART2 9600 8N1 (MAX3232), I²C (OLED optional)</td>
+          <td data-label="Sensors and peripherals">Unikon Champ/Profi, Bricon modules <em>(experimental)</em></td>
+          <td data-label="Storage">LittleFS + PSRAM <em>(no SD socket on the devkit)</em></td>
+        </tr>
+        </table>
+
+      <h2 style="margin-top:44px">Recommended hardware, as tested</h2>
+      <table class="opts opts--wide">
+        <tr><th>Pack</th><th>Board</th><th>What was on the bench</th><th>Not yet verified</th></tr>
+        <tr>
+          <td data-label="Pack"><b>Cam-M</b></td>
+          <td data-label="Board">ESP32-S3-CAM board, 8 MB PSRAM</td>
+          <td data-label="What was on the bench">OV2640 on the board's own connector, microSD in its slot, no wiring</td>
+          <td data-label="Not yet verified">OV3660 and OV5640 are supported in code but were not bench-verified here</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>Rambox32</b></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="What was on the bench">MAX3232 (or SZFYD) on UART2 with the DB9 jumper, Unikon Champ and Profi</td>
+          <td data-label="Not yet verified"><b>Bricon was never tested on real hardware</b>: the driver comes from a capture of the vendor DLL</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>Harmonica Box</b></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="What was on the bench">UDA1334A I2S DAC, microSD card, UPnP server on the LAN</td>
+          <td data-label="Not yet verified">Ethernet is not built in this pack</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>GcodeSender</b></td>
+          <td data-label="Board">ESP32-P4 DEV-KIT (C6 Wi-Fi); ESP32-S3 CAM for the S3 build</td>
+          <td data-label="What was on the bench">CH340 GRBL controller on the USB-A port, microSD card</td>
+          <td data-label="Not yet verified">CH341 boards are handled by the same driver but were not tried here</td>
+        </tr>
+        <tr>
+          <td data-label="Pack"><b>Node32-OEE</b></td>
+          <td data-label="Board">Waveshare ESP32-S3-POE-ETH-8DI-8DO</td>
+          <td data-label="What was on the bench">Inductive proximity sensors on the isolated inputs, microSD card, PoE</td>
+          <td data-label="Not yet verified">This board has no native USB CDC, so debug over the RS232 header</td>
+        </tr>
+      </table>
+
+      <h2 style="margin-top:44px">The same on all five</h2>
+      <ul>
+        <li>Pages for <b>status, files, monitor, network, access, email and OTA</b>: one implementation, shared.</li>
+        <li><b>Images signed with RSA-2048</b> and verified before boot; a wrong-board or modified binary is refused.</li>
+        <li><b>No cloud, no account, no companion app</b>: everything runs on the board and in your browser.</li>
+        <li><b>MIT first-party code</b>, with the LGPL sources and relinkable objects shipped next to every release.</li>
+        <li><b>USB and OTA updates</b> keep the configuration and the stored data.</li>
+      </ul>
+
+
+  </div>
+
+  <p style="margin:34px 0 0;color:var(--ink-2);max-width:70ch">Board first, then the job. Each pack page lists the wiring and the screenshots; its reference lists every setting. <a href="install.html">How to flash</a> · <a href="releases.html">Releases</a></p>
+
+  <footer class="foot">
+    <span>MIT first-party · LGPL compliance bundle with every release</span>
+    <span><a href="https://github.com/nasp2000/Node32-HUB/blob/main/RELEASES.md">Source per release</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
