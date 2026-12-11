@@ -85,7 +85,7 @@ static bool smtpBodyHasAsciiTable(const String& body) {
         int nextEnd = body.indexOf('\n', end + 1);
         if (nextEnd < 0) nextEnd = n;
         const int width = end - i;
-        if (width >= 20 && nextEnd > end + 1) {
+        if (width >= 12 && nextEnd > end + 1) {  // short tables (Amada) count too
             int gutters = 0;
             for (int c = 0; c + 1 < width; ++c) {
                 if (body[i + c] == ' ' && body[end + 1 + c] == ' ' &&

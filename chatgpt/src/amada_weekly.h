@@ -182,7 +182,7 @@ static inline std::string amadaReportBody(const char* dateLabel, const AmadaWeek
         body += line;
     }
 
-    body += "\nHora   Soldas  G+  G-\n";
+    body += "\nHora Soldas  G+  G-\n";    // "Hora "+... == the "%02dH  " row prefix (5 chars)
     for (int b = 0; b < AMADA_REPORT_HOURS; ++b) {
         snprintf(line, sizeof(line), "%02dH  %6u  %2u  %2u\n", b * 2,
                  (unsigned)c.hourWelds[b], (unsigned)c.hourGplus[b],

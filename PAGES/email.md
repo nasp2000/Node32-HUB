@@ -131,6 +131,7 @@ status page — the web UI never learns the outcome.
 
 ## 9. Runtime engine
 
+- **Body rendering (`smtpBodyHasAsciiTable` → `smtpWrapHtmlPre`)** — a body that contains a table is sent as `text/html` inside a `<pre style="font-family:Consolas,'Courier New',monospace;white-space:pre">` block; everything else stays `text/plain`. Tables are recognised two ways: boxed (`| … |`, `+---`) and **space-padded** — two consecutive lines with runs of 2+ spaces at the same byte offsets (within the first 48 lines, lines ≥ 12 chars). That second rule is what keeps the EMAILDAY reports (Modbus, TDK, Amada, IPG) aligned: their columns are padded with spaces and a proportional-font client would otherwise drift every column. Bodies over 40 000 chars skip the HTML path (size guard).
 - Transport selection: Direct SMTP when `ENABLE_SMTP=1`; availability check
   `isEmailConfiguredAndWifiConnected()` gates queued mail.
 - `smtp_tls_insecure=true` permits skipping certificate verification (needed for some
@@ -198,6 +199,7 @@ All `data-i18n` keys verified present in both `lang_en_ui.h` and `lang_pt_ui.h`.
 | 3 | Inline JS fallbacks PT too (`Teste iniciado com sucesso!`). **Fixed:** English fallbacks throughout the page (`Test started successfully!`, `✅ Configuration saved!`, `❌ Error: `). | Low | **fixed** |
 | 4 | `smtp_tls_insecure` defaults to **checked** (insecure allowed) when unset. | Info | Document; consider default-off with explicit opt-in hint. |
 | 5 | Port field: no min/max client-side; server accepts any int (`v.toInt()`) — `0`/`99999` stored silently and mail just fails later. | Low | Clamp 1–65535 both sides. |
+| 6 | **Space-padded report tables went out as `text/plain`.** The `<pre>` HTML path only detected `|`/`+---` tables, so the EMAILDAY bodies (Modbus/TDK/Amada/IPG) — aligned with spaces — were laid out in a proportional font and every column drifted. **Fixed 2026-12-11:** the detector also matches aligned space gutters on consecutive lines (≥ 12-char lines, first 48). Same change fixed the Amada, IPG and TDK hour-table headers (one column off) and the Modbus 2-hour header. | High | **fixed** |
 | 6 | `email_destination` tooltip says *"Sender email address"* but the field is the default **recipient**/destination — label/key naming mismatch (`emailTipSender`). | Low | Fix wording. |
 | 7 | Test result is fire-and-forget: UI reports "started", outcome only visible in logs/status. | Info | Optional: expose last test result in `/api/config?section=email`. |
 

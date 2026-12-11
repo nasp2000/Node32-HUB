@@ -166,7 +166,7 @@ static bool hasPaddedTable(const std::string& body) {
         size_t nextEnd = body.find('\n', end + 1);
         if (nextEnd == std::string::npos) nextEnd = n;
         const long width = (long)end - (long)i;
-        if (width >= 20 && nextEnd > end + 1) {
+        if (width >= 12 && nextEnd > end + 1) {
             int gutters = 0;
             for (long c = 0; c + 1 < width; ++c) {
                 if (body[i + c] == ' ' && body[end + 1 + c] == ' ' &&
@@ -196,6 +196,23 @@ TEST_CASE("smtp body: space-padded Modbus report selects the <pre> HTML body") {
         "00H          20.5        80.1   1064.1    290.4\n"
         "02H          20.0        79.2   1040.3    360.4\n";
     CHECK(hasPaddedTable(report));
+}
+
+TEST_CASE("smtp body: TDK/Amada/IPG hour tables also select the <pre> body") {
+    // Real shapes from tdkReportBody / amadaReportBody / ipgReportBody.
+    CHECK(hasPaddedTable("Registos: (TDK 08-12-2026)\n\n"
+                         "Energia      delta  1.2 kWh  ultima 12.4 kWh\n"
+                         "Potencia     min   10.0  med  120.0  max  240.0 W   (N=12)\n\n"
+                         "Hora   Tensao  Corrente  Potencia\n"
+                         "00H     120.0      1.00     120.0\n"));
+    CHECK(hasPaddedTable("Registos: (Amada 08-12-2026)\n\n"
+                         "Total soldas 3   G+ 0   G- 0\n\n"
+                         "Hora Soldas  G+  G-\n"
+                         "00H       0   0   0\n"));
+    CHECK(hasPaddedTable("Registos: (IPG 08-12-2026)\n\n"
+                         "Temp      min  20.0  med  56.7  max  70.0 C   (N=4)\n\n"
+                         "Hora Setpoint  Temp  Comandos\n"
+                         "00H        --    --        --\n"));
 }
 
 TEST_CASE("smtp body: prose and single-column lines stay text/plain") {

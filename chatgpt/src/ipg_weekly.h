@@ -223,7 +223,7 @@ static inline std::string ipgReportBody(const char* dateLabel, const IpgWeekCtx&
         body += line;
     }
 
-    body += "\nHora   Setpoint  Temp  Comandos\n";
+    body += "\nHora Setpoint  Temp  Comandos\n";    // "Hora "+... == the "%02dH  " row prefix (5 chars)
     for (int b = 0; b < IPG_REPORT_HOURS; ++b) {
         if (c.bucketN[0][b] == 0 && c.bucketN[1][b] == 0 && c.hourCommands[b] == 0) {
             snprintf(line, sizeof(line), "%02dH        --    --        --\n", b * 2);

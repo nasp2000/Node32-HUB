@@ -131,6 +131,55 @@ TEST_CASE("Amada: one line per program, counter delta and out-of-limit counts") 
 }
 
 // ---- IPG ---------------------------------------------------------------------
+// ---- table alignment ---------------------------------------------------------
+static std::string lineStartingWith(const std::string& body, const char* prefix) {
+    const std::string needle = std::string("\n") + prefix;
+    size_t p = body.find(needle);
+    if (p == std::string::npos) return std::string();
+    const size_t start = p + 1;
+    size_t e = body.find('\n', start);
+    return body.substr(start, (e == std::string::npos) ? std::string::npos : e - start);
+}
+
+TEST_CASE("report tables: hour header lines up with the data columns") {
+    // Every report prints "%02dH  " (4-char label + 2 spaces) for its rows, so
+    // the "Hora" header must use the same 6-char prefix or each column drifts.
+    TdkWeekCtx tdk; tdkWeekReset(&tdk);
+    feed(tdk, "timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,"
+              "v_min,v_max,i_min,i_max,wh");
+    for (int h = 0; h < 24; h += 2) {
+        char row[220];
+        snprintf(row, sizeof(row),
+                 "2026-12-08 %02d:00:00,120.0,120.0,1.00,1.00,120.00,125,110,CV,ON,10,"
+                 "119.0,121.0,0.90,1.10,%.1f", h, 100.0 + h * 10.0);
+        feed(tdk, row);
+    }
+    AmadaWeekCtx amada; amadaWeekReset(&amada);
+    feed(amada, "Timestamp,Prg,Is1_kA,Us1_V,Ps1_kW,tw1_ms,Is2_kA,Us2_V,Ps2_kW,tw2_ms,Count,G+,G-");
+    feed(amada, "13:00:00,12,6.2,3.4,7.8,120,6.0,3.3,7.5,110,1000, , ");
+    IpgWeekCtx ipg; ipgWeekReset(&ipg);
+    feed(ipg, "timestamp,command,response");
+    feed(ipg, "2026-12-08 10:00:00,RCS,\"RCS: 56.7, stable\"");
+
+    const std::string bodies[3] = {
+        tdkReportBody("08-12-2026", tdk),
+        amadaReportBody("08-12-2026", amada),
+        ipgReportBody("08-12-2026", ipg),
+    };
+    for (size_t bi = 0; bi < 3; ++bi) {
+        INFO("body index: ", bi);
+        const std::string hdr = lineStartingWith(bodies[bi], "Hora");
+        const std::string row = lineStartingWith(bodies[bi], "00H");
+        REQUIRE(!hdr.empty());
+        REQUIRE(!row.empty());
+        CHECK(hdr.substr(0, 4) == "Hora");
+        CHECK(row.substr(0, 4) == "00H ");
+        // Fixed-width cells both sides -> equal length means every right edge
+        // (label over value) lands on the same column.
+        CHECK(hdr.size() == row.size());
+    }
+}
+
 TEST_CASE("IPG: quoted fields, setpoint/temperature, status changes, errors") {
     IpgWeekCtx c;
     ipgWeekReset(&c);

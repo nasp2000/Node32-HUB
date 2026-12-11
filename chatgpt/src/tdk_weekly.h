@@ -224,7 +224,7 @@ static inline std::string tdkReportBody(const char* dateLabel, const TdkWeekCtx&
              tdkWeekPct(c.off, modeRows), tdkWeekPct(c.outOn, c.rows));
     body += line;
 
-    body += "\nHora    Tensao  Corrente  Potencia\n";
+    body += "\nHora   Tensao  Corrente  Potencia\n";    // "Hora"+3 spaces == the "%02dH  " row prefix (5 chars)
     for (int b = 0; b < TDK_REPORT_HOURS; ++b) {
         if (c.bucketN[0][b] == 0 && c.bucketN[1][b] == 0) {
             snprintf(line, sizeof(line), "%02dH        --        --        --\n", b * 2);
