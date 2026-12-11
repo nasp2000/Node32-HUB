@@ -299,6 +299,7 @@ def run_tests() -> int:
     failures = 0
     passed = 0
     failed_names = []
+    failed_excerpts = {}
     for bin_name in TEST_BINS:
         bin_path = os.path.join(TESTS_DIR, bin_name)
         if os.name == "nt":
@@ -322,9 +323,8 @@ def run_tests() -> int:
 
         if result.returncode != 0:
             log(f"[native-tests]  {bin_name}: FAIL (exit {result.returncode})")
-            excerpt = " | ".join((result.stdout + result.stderr).strip().splitlines()[-3:])[-220:]
-            if excerpt:
-                log(f"[native-tests]    {excerpt}")
+            excerpt = " | ".join((result.stdout + result.stderr).strip().splitlines()[-4:])[-300:]
+            failed_excerpts[bin_name] = excerpt
             failed_names.append(bin_name)
             failures += 1
         else:
@@ -340,6 +340,9 @@ def run_tests() -> int:
     if failures:
         names = ", ".join(failed_names)
         log(f"[native-tests] FAIL: {failures} test(s) failed: {names}")
+        for name in failed_names:
+            if failed_excerpts.get(name):
+                log(f"[native-tests]   {name}: {failed_excerpts[name]}")
         _write_log_file(log_lines)
         return 1
     log("[native-tests] All tests passed")
