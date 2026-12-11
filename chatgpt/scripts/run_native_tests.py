@@ -298,6 +298,7 @@ def run_tests() -> int:
     skipped_count = 0
     failures = 0
     passed = 0
+    failed_names = []
     for bin_name in TEST_BINS:
         bin_path = os.path.join(TESTS_DIR, bin_name)
         if os.name == "nt":
@@ -321,6 +322,7 @@ def run_tests() -> int:
 
         if result.returncode != 0:
             log(f"[native-tests]  {bin_name}: FAIL (exit {result.returncode})")
+            failed_names.append(bin_name)
             failures += 1
         else:
             log(f"[native-tests]  {bin_name}: PASS")
@@ -333,7 +335,7 @@ def run_tests() -> int:
     log(f"{passed}/{total} suites passed"
         + (f", {skipped_count} skipped (run a build first to include them)" if skipped_count else ""))
     if failures:
-        log(f"[native-tests] FAIL: {failures} test(s) failed")
+        log(f"[native-tests] FAIL: {failures} test(s) failed: {\", \".join(failed_names)}")
         _write_log_file(log_lines)
         return 1
     log("[native-tests] All tests passed")
