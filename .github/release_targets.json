@@ -63,12 +63,14 @@
       "tag_suffix": "-rambox",
       "title_suffix": "",
       "scopes": [
+        "bricon",
+        "lpt",
+        "modbus",
         "rambox",
         "rs232",
-        "modbus",
-        "unikon",
-        "bricon",
-        "lpt"
+        "tdk",
+        "tdk-lambda",
+        "unikon"
       ],
       "paths": [
         "chatgpt/packs/pack_rambox.h",
@@ -128,10 +130,14 @@
       "tag_suffix": "-p4cnc",
       "title_suffix": "",
       "scopes": [
+        "amada",
+        "gcode",
         "grbl",
+        "ipg",
+        "laser",
         "p4-cnc",
         "p4_cnc",
-        "gcode",
+        "structures",
         "usb"
       ],
       "paths": [

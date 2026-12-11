@@ -69,10 +69,14 @@ def read_version():
     return None
 
 
-def load_variant(key):
+def load_manifest():
     with open(MANIFEST, "r", encoding="utf-8") as f:
         data = json.load(f)
-    variants = data.get("variants", data)
+    return data.get("variants", data)
+
+
+def load_variant(key):
+    variants = load_manifest()
     if key not in variants:
         raise SystemExit(f"unknown variant {key!r} (known: {', '.join(sorted(variants))})")
     return variants[key]
@@ -198,7 +202,37 @@ def collect_commits(rev_range):
 VERSION_HEADERS = {"chatgpt/src/smtp_core_impl.h", "chatgpt/src/modbus_slave.cpp"}
 
 
-def belongs(subject, files, variant):
+# Words that name one pack's instrument or protocol. A shared commit may still
+# mention it; the line is dropped from the packs that do not own that word, so a
+# pack's notes never read as another pack's changelog.
+PACK_WORDS = {
+    "tdk": {"RAMBOX"},
+    "unikon": {"RAMBOX"},
+    "bricon": {"RAMBOX"},
+    "grbl": {"P4_CNC", "S3_CNC"},
+    "amada": {"P4_CNC"},
+    "ipg": {"P4_CNC"},
+    "camera": {"CAM_S3", "CAM_P4"},
+    "mjpeg": {"CAM_S3", "CAM_P4"},
+    "harmonica": {"RADIO"},
+    "upnp": {"RADIO"},
+    "oee": {"OEE"},
+    "proximity": {"OEE"},
+    "waveshare": {"OEE"},
+    "8di8do": {"OEE"},
+}
+
+
+def mentions_other_pack(text, key):
+    low = text.lower()
+    for word, owners in PACK_WORDS.items():
+        if word in low and key not in owners:
+            return True
+    return False
+
+
+def belongs(subject, files, variant, other_scopes=frozenset()):
+    """A pack's notes carry its own changes and the shared ones — never another pack's."""
     scopes = {s.lower() for s in variant.get("scopes", [])}
     paths = variant.get("paths", [])
 
@@ -207,6 +241,10 @@ def belongs(subject, files, variant):
         commit_scopes = {s.strip().lower() for s in m.group("scope").split(",")}
         if commit_scopes & scopes:
             return True
+        # scoped to another pack only: its change, not ours, even if it touched a
+        # shared file (email/storage/web helpers live in every build)
+        if commit_scopes & other_scopes:
+            return False
 
     hits = {f for f in files for pat in paths if fnmatch.fnmatch(f, pat)}
     # a version bump edits both headers and nothing else relevant: bookkeeping
@@ -247,7 +285,7 @@ def pick_base(args, variant, target_tag, version=""):
     return ""
 
 
-def render(key, variant, version, since, extra_notes, include_non_conventional=False):
+def render(key, variant, version, since, extra_notes, include_non_conventional=False, other_scopes=frozenset()):
     rev_range = f"{since}..HEAD" if since else "HEAD"
     commits = collect_commits(rev_range)
 
@@ -255,13 +293,16 @@ def render(key, variant, version, since, extra_notes, include_non_conventional=F
     seen = set()
     omitted = 0
     for _sha, subject, files in commits:
-        if not belongs(subject, files, variant):
+        if not belongs(subject, files, variant, other_scopes):
             continue
         ctype, text = parse(subject)
         if ctype not in SECTION_TITLES and not include_non_conventional:
             # Release notes are English-only: a commit without a conventional
             # subject (type(scope): text) is not included — legacy free-form
             # subjects are often in another language.
+            omitted += 1
+            continue
+        if mentions_other_pack(text, key):
             omitted += 1
             continue
         section = SECTION_TITLES.get(ctype, OTHER)
@@ -327,8 +368,13 @@ def main():
         print(f">>> notes base: none (bounded window) — could not map the target repo's last "
               f"release ({target_tag}) to a local commit; pass --since to pin the range.",
               file=sys.stderr)
+    others = set()
+    for key, other in load_manifest().items():
+        if key != args.variant:
+            others |= {x.lower() for x in other.get("scopes", [])}
+    others -= {x.lower() for x in variant.get("scopes", [])}
     notes = render(args.variant, variant, args.version, since, args.extra_notes,
-                   args.include_non_conventional)
+                   args.include_non_conventional, frozenset(others))
 
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
