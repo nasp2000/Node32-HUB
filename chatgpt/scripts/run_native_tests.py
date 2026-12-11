@@ -335,7 +335,8 @@ def run_tests() -> int:
     log(f"{passed}/{total} suites passed"
         + (f", {skipped_count} skipped (run a build first to include them)" if skipped_count else ""))
     if failures:
-        log(f"[native-tests] FAIL: {failures} test(s) failed: {\", \".join(failed_names)}")
+        names = ", ".join(failed_names)
+        log(f"[native-tests] FAIL: {failures} test(s) failed: {names}")
         _write_log_file(log_lines)
         return 1
     log("[native-tests] All tests passed")
