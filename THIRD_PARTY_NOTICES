@@ -69,7 +69,7 @@ headers).
 | espressif/ESP_Video | 3.3.12 | Apache-2.0 | Espressif (bundled with arduino-esp32 3.3.12 for esp32p4cam) |
 | adafruit/Adafruit GFX Library | 1.13.0 | BSD-3-Clause | Adafruit |
 | adafruit/Adafruit AHTX0 | 2.0.6 | BSD-3-Clause | Adafruit |
-| adafruit/Adafruit Unified Sensor | 1.1.15 (transitive dep of AHT20/BMP280, unpinned) | Apache-2.0 | Adafruit |
+| adafruit/Adafruit Unified Sensor | 1.2.0 (dependency of AHT20/BMP280) | Apache-2.0 | Adafruit |
 | lvgl/lvgl (s3_touch7 env only) | 9.6.0 | MIT | LVGL Kft |
 | ESP32_Display_Panel (s3_touch7 env only) | 1.0.4 | Apache-2.0 | Espressif |
 | ESP32_IO_Expander (s3_touch7 env only) | 1.1.1 | Apache-2.0 | Espressif |

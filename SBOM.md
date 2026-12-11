@@ -43,7 +43,7 @@ Envs: `n16r8` (S3: Rambox/Cam/RS232/HomeE32/Radio/S3-CNC) · `waveshare_8di8do`
 | adafruit/Adafruit AHTX0 | 2.0.6 | BSD-3-Clause | all |
 | adafruit/Adafruit BMP280 Library | 3.0.0 | MIT | all |
 | adafruit/Adafruit BusIO | 1.17.4 | MIT | all |
-| adafruit/Adafruit Unified Sensor | 1.1.15 (transitive, unpinned — pulled as a registry dependency of AHT20/BMP280, resolved at install) | Apache-2.0 | all |
+| adafruit/Adafruit Unified Sensor | 1.2.0 (pinned; pulled as a dependency of AHT20/BMP280) | Apache-2.0 | all |
 | lvgl/lvgl | 9.6.0 | MIT | s3_touch7 |
 | ESP32_Display_Panel | 1.0.4 | Apache-2.0 | s3_touch7 |
 | ESP32_IO_Expander | 1.1.1 | Apache-2.0 | s3_touch7 |
@@ -79,9 +79,9 @@ GRBL (web), proximity, buzzer, UDA1334A DAC, and the audio decoders/wrappers
   (`<build>/third-party.zip`) + license texts so the recipient can relink them.
 - **ReadyMail is pinned to 0.4.0 (MIT).** 0.4.1 ("ReadyMail Custom License") and
   0.4.2 (CC-BY-NC-4.0) are non-commercial. Do not relax the constraint.
-- **Transitive deps are unpinned by nature.** `Adafruit Unified Sensor` is not
-  in `platformio.ini:lib_deps` — it is pulled as a registry dependency of the
-  Adafruit sensor libraries and resolved at install time (1.1.15 observed).
+- **Transitive deps are pinned too.** `Adafruit Unified Sensor` is a dependency
+  of the Adafruit sensor libraries; it is listed explicitly in
+  `platformio.ini:lib_deps` at 1.2.0 so a fresh install cannot drift.
   The `s3_touch7` git-URL deps ARE pinned by tag (`#v1.0.4`, `#v1.1.1`,
   `#v0.2.0`, `#v9.6.0`, `#2.0.0`).
 - **Vendored versions verified** against `chatgpt/lib/*/library.json`
