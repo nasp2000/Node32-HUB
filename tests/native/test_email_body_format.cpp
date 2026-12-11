@@ -166,13 +166,15 @@ static bool hasPaddedTable(const std::string& body) {
         size_t nextEnd = body.find('\n', end + 1);
         if (nextEnd == std::string::npos) nextEnd = n;
         const long width = (long)end - (long)i;
-        if (width >= 12 && nextEnd > end + 1) {
+        const long second = (long)nextEnd - (long)(end + 1);        // bytes on the next line
+        const long lim = width < second ? width : second;           // stay inside both lines
+        if (width >= 12 && second > 0) {
             int gutters = 0;
-            for (long c = 0; c + 1 < width; ++c) {
+            for (long c = 0; c + 1 < lim; ++c) {
                 if (body[i + c] == ' ' && body[end + 1 + c] == ' ' &&
                     (c == 0 || body[i + c - 1] != ' ')) {
                     long run = 1;
-                    while (c + run < width && body[i + c + run] == ' ' &&
+                    while (c + run < lim && body[i + c + run] == ' ' &&
                            body[end + 1 + c + run] == ' ') ++run;
                     if (run >= 2) { ++gutters; c += run - 1; }
                 }
@@ -196,6 +198,16 @@ TEST_CASE("smtp body: space-padded Modbus report selects the <pre> HTML body") {
         "00H          20.5        80.1   1064.1    290.4\n"
         "02H          20.0        79.2   1040.3    360.4\n";
     CHECK(hasPaddedTable(report));
+}
+
+TEST_CASE("smtp body: a short second line is never read past its end") {
+    // Regression: the gutter scan used the first line's width on the second line,
+    // reading past it (libstdc++ aborts on x86 with _GLIBCXX_ASSERTIONS).
+    const std::string body =
+        "Temperatura  min   15.0  med   22.5  max   37.4 C   (N=582)\n"
+        "ok\n";
+    CHECK(!hasPaddedTable(body));
+    CHECK(!hasPaddedTable(std::string("a long first line with spaces and more\n")));
 }
 
 TEST_CASE("smtp body: TDK/Amada/IPG hour tables also select the <pre> body") {

@@ -85,13 +85,15 @@ static bool smtpBodyHasAsciiTable(const String& body) {
         int nextEnd = body.indexOf('\n', end + 1);
         if (nextEnd < 0) nextEnd = n;
         const int width = end - i;
-        if (width >= 12 && nextEnd > end + 1) {  // short tables (Amada) count too
+        const int second = nextEnd - (end + 1);   // bytes on the following line
+        const int lim = width < second ? width : second;  // never read past either line
+        if (width >= 12 && second > 0) {  // short tables (Amada) count too
             int gutters = 0;
-            for (int c = 0; c + 1 < width; ++c) {
+            for (int c = 0; c + 1 < lim; ++c) {
                 if (body[i + c] == ' ' && body[end + 1 + c] == ' ' &&
                     (c == 0 || body[i + c - 1] != ' ')) {
                     int run = 1;
-                    while (c + run < width && body[i + c + run] == ' ' &&
+                    while (c + run < lim && body[i + c + run] == ' ' &&
                            body[end + 1 + c + run] == ' ') run++;
                     if (run >= 2) { gutters++; c += run - 1; }
                 }
