@@ -19,7 +19,9 @@ void touch7PeersTick();
 // Force an immediate refresh of one peer (TESTAR button / PIR snapshot).
 void touch7PeerRefreshNow(uint8_t idx);
 
-// Fullscreen fetch: snapshot straight into a caller PSRAM buffer.
-bool touch7PeerFetchFull(uint8_t idx, uint16_t* buf, uint16_t w, uint16_t h);
+// Fullscreen fetch request: the t7peer worker downloads the snapshot, the loop
+// blits it into the display's buffer (see fullscreenBuffer/fullscreenReady).
+// Returns true when the job was queued.
+bool touch7PeerFetchFull(uint8_t idx);
 
 #endif // SELECTED_PACK == PACK_S3_TOUCH7

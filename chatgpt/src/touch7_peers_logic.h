@@ -22,6 +22,17 @@ static inline int touch7PeerPollIntervalSec(int enabledPeers) {
     return 20;
 }
 
+// Cadence per peer: the poll interval for the peers this arrangement actually
+// shows (layout C draws two cameras, A/B four), never faster than the owner's
+// read interval.
+static inline int touch7PeerCadenceSec(int enabledPeers, int visibleSlots, int readIntervalSec) {
+    int n = enabledPeers;
+    if (visibleSlots > 0 && n > visibleSlots) n = visibleSlots;
+    int cadence = touch7PeerPollIntervalSec(n > 0 ? n : 1);
+    if (readIntervalSec > cadence) cadence = readIntervalSec;
+    return cadence;
+}
+
 // Backoff after consecutive failures (10s,20s,40s,80s, then cap 120s) + slot jitter.
 static inline int touch7PeerBackoffSec(int consecFails, int slotIdx) {
     int b;

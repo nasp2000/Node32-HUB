@@ -58,6 +58,10 @@ extern SensorAHT20_BMP280 environmentalSensor;
 using namespace esp_panel::drivers;
 using namespace esp_panel::board;
 
+// The tile model (touch7_grid.h) never outgrows the buffer arrays below.
+static_assert(touch7PeerTilesInLayout(TOUCH7_LAYOUT_B) == TOUCH7_PEERS_MAX,
+              "peer tile count and TOUCH7_PEERS_MAX disagree");
+
 // Runtime RGB pixel-clock tuning (C-linkage; must be at file scope — a
 // linkage block is not allowed inside a function). Declared here to avoid
 // pulling the esp_lcd rgb header; the handle type comes from the ops header.
@@ -74,8 +78,6 @@ int touch7StatNvsTotalKb = -1, touch7StatNvsFreeKb = -1;
 
 // Forward: UI click feedback (defined at the bottom of this file).
 void touch7AudioClickSafe();
-// Fullscreen fetch lives in touch7_peers.cpp (owns the JPEG state).
-bool touch7PeerFetchFull(uint8_t idx, uint16_t* buf, uint16_t w, uint16_t h);
 
 // ---------------------------------------------------------------------------
 // LVGL glue (flush + touch)
@@ -494,6 +496,7 @@ struct Touch7Impl {
     uint16_t* peerBuf[TOUCH7_PEERS_MAX];
     lv_obj_t* fsBox;
     lv_obj_t* fsImg;
+    lv_obj_t* fsMsg;                // "A carregar..." / "sem imagem"
     lv_image_dsc_t fsDsc;
     uint16_t* fsBuf;
     // Cfg
@@ -1138,6 +1141,11 @@ uint16_t* Touch7Display::peerTileBuffer(uint8_t idx) {
     return IM->peerBuf[idx];
 }
 
+uint8_t Touch7Display::peerTileCount() const {
+    if (!_ready || !IM) return TOUCH7_PEERS_MAX;
+    return touch7PeerTilesInLayout(IM->layout);
+}
+
 void Touch7Display::invalidatePeerTile(uint8_t idx) {
     if (!_ready || !IM || idx >= TOUCH7_PEERS_MAX) return;
     if (IM->peerImg[idx]) lv_obj_invalidate(IM->peerImg[idx]);
@@ -1267,6 +1275,9 @@ void Touch7Display::openFullscreen(uint8_t idx) {
     if (!IM->fsBuf) {
         IM->fsBuf = (uint16_t*)ps_malloc(640UL * 480UL * 2UL);
         if (!IM->fsBuf) return;
+        // The frame arrives from the t7peer worker, so the box can be on screen
+        // before it lands: start from black, not from uninitialised PSRAM.
+        memset(IM->fsBuf, 0, 640UL * 480UL * 2UL);
         IM->fsDsc.header.magic = LV_IMAGE_HEADER_MAGIC;
         IM->fsDsc.header.cf = LV_COLOR_FORMAT_RGB565;
         IM->fsDsc.header.w = 640;
@@ -1276,10 +1287,41 @@ void Touch7Display::openFullscreen(uint8_t idx) {
         IM->fsDsc.data = (const uint8_t*)IM->fsBuf;
         lv_image_set_src(IM->fsImg, &IM->fsDsc);
     }
-    if (touch7PeerFetchFull(idx, IM->fsBuf, 640, 480)) {
-        lv_obj_invalidate(IM->fsImg);
+    // Queued, never fetched here: a 4 s HTTP call inside a click event freezes
+    // the touch for its whole duration.
+    if (!touch7PeerFetchFull(idx)) {
+        showToast("Câmara", "sem config", "");
+        return;
+    }
+    if (IM->fsMsg) {
+        // A previous attempt may have left "sem imagem" there.
+        lv_label_set_text(IM->fsMsg, "A carregar...");
+        lv_obj_align(IM->fsMsg, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_set_hidden(IM->fsMsg, false);
     }
     lv_obj_set_hidden(IM->fsBox, false);
+}
+
+uint16_t* Touch7Display::fullscreenBuffer() {
+    if (!IM) return nullptr;
+    return IM->fsBuf;
+}
+
+void Touch7Display::fullscreenReady() {
+    if (!_ready || !IM) return;
+    if (IM->fsMsg) lv_obj_set_hidden(IM->fsMsg, true);
+    if (IM->fsImg) lv_obj_invalidate(IM->fsImg);
+}
+
+void Touch7Display::fullscreenFailed() {
+    if (!_ready || !IM) return;
+    // The box stays open on the previous (black) frame so Fechar is still
+    // reachable; the label says why no picture arrived.
+    if (IM->fsMsg) {
+        lv_label_set_text(IM->fsMsg, "sem imagem");
+        lv_obj_align(IM->fsMsg, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_set_hidden(IM->fsMsg, false);
+    }
 }
 
 void Touch7Display::closeFullscreen() {
@@ -1687,6 +1729,7 @@ static void t7ForgetObjects(Touch7Impl* im) {
     }
     im->fsBox = nullptr;
     im->fsImg = nullptr;
+    im->fsMsg = nullptr;
     for (int i = 0; i < TOUCH7_THEME_COUNT; i++) im->cfgThemeBtns[i] = nullptr;
     for (int i = 0; i < 5; i++) im->cfgClockBtns[i] = nullptr;
     im->cfgBright = nullptr;
@@ -1781,7 +1824,9 @@ static void t7PeerBuffers(Touch7Impl* im) {
             im->peerBuf[i] = nullptr;
         }
     }
-    for (int i = 0; i < TOUCH7_PEERS_MAX; i++) {
+    // C draws two cameras: no buffer for the two slots it never shows.
+    const uint8_t slots = touch7PeerTilesInLayout(im->layout);
+    for (int i = 0; i < slots; i++) {
         const size_t bytes = (size_t)im->peerW * im->peerH * 2UL;
         im->peerBuf[i] = (uint16_t*)ps_malloc(bytes);
         if (!im->peerBuf[i]) continue;
@@ -1914,7 +1959,9 @@ static void t7BuildChrome(Touch7Impl* im, lv_obj_t* scr, const Touch7LayoutSpec&
 static void t7BuildAgora(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpec& s) {
     const Touch7Look look = touch7Look();
     const uint32_t ink = TOUCH7_THEMES[1].panelText;
-    const uint32_t muted = 0x6B7280;
+    // Secondary text: the theme's own dim token. The old #6B7280 came from the
+    // mockups' light cards and sat at ~1.75:1 on the dark frosted panels.
+    const uint32_t muted = TOUCH7_THEMES[1].dim;
     const uint32_t accent = TOUCH7_THEMES[1].accent;
 
     Touch7Rect heroR = touch7Rect(0, 0, 0, 0), clockR = touch7Rect(0, 0, 0, 0);
@@ -2038,7 +2085,7 @@ static void t7BuildAgora(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpe
 // ---- the forecast page -------------------------------------------------------
 static void t7BuildPrev(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpec& s) {
     const uint32_t ink = TOUCH7_THEMES[1].panelText;
-    const uint32_t muted = 0x6B7280;
+    const uint32_t muted = TOUCH7_THEMES[1].dim;
     if (s.id == TOUCH7_LAYOUT_C) {
         // One card: today, then the four days under it.
         const Touch7Rect r = touch7Cell(s.grid, 2, 2, 2, 2);
@@ -2084,7 +2131,7 @@ static void t7BuildPeers(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpe
         const Touch7Rect r = touch7Cell(s.grid, 0, 2, 2, 2);
         lv_obj_t* card = t7CardPanel(im, parent, r);
         lv_obj_t* title = t7Part(card, touch7Rect(r.x + 12, r.y + 8, r.w - 24, 20), r,
-                                 &lv_font_montserrat_16, T7_MID, 0x6B7280);
+                                 &lv_font_montserrat_16, T7_MID, TOUCH7_THEMES[1].dim);
         t7LabelSet(title, "Câmaras");
         const int gap = 12;
         const int x = r.x + 12;
@@ -2103,7 +2150,7 @@ static void t7BuildPeers(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpe
             lv_image_set_src(im->peerImg[i], &im->peerDsc[i]);
             lv_obj_set_pos(im->peerImg[i], 0, 0);
             im->peerLbl[i] = t7Part(card, touch7Rect(x + i * (sw + gap), r.y + 34 + sh + 2, sw, 18),
-                                    r, &lv_font_montserrat_12, T7_TOP, 0x6B7280);
+                                    r, &lv_font_montserrat_12, T7_TOP, TOUCH7_THEMES[1].dim);
             t7LabelSet(im->peerLbl[i], "---");
             lv_obj_add_flag(im->peerTile[i], LV_OBJ_FLAG_CLICKABLE);
             lv_obj_add_event_cb(im->peerTile[i], evtPeerOpen, LV_EVENT_CLICKED, (void*)(intptr_t)i);
@@ -2134,7 +2181,7 @@ static void t7BuildPeers(Touch7Impl* im, lv_obj_t* parent, const Touch7LayoutSpe
 static void t7BuildCfg(Touch7Impl* im, lv_obj_t* parent, const Touch7Grid& g) {
     const Touch7Look look = touch7Look();
     const uint32_t ink = TOUCH7_THEMES[1].panelText;
-    const uint32_t muted = 0x6B7280;
+    const uint32_t muted = TOUCH7_THEMES[1].dim;
 
     // "Aparência": the six themes, three to a row.
     {
@@ -2384,6 +2431,9 @@ static void t7BuildOverlays(Touch7Impl* im, lv_obj_t* scr) {
     lv_obj_set_style_border_width(im->fsBox, 0, 0);
     im->fsImg = lv_image_create(im->fsBox);
     lv_obj_set_pos(im->fsImg, 80, 0);
+    im->fsMsg = t7CreateLabel(im->fsBox);
+    lv_label_set_text(im->fsMsg, "A carregar...");
+    lv_obj_align(im->fsMsg, LV_ALIGN_CENTER, 0, 0);
     im->fsBuf = 0;
     lv_obj_t* fsClose = lv_button_create(im->fsBox);
     t7StyleBtn(im, fsClose);

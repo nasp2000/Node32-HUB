@@ -231,10 +231,18 @@ JSON-body POST accumulators (`Touch7BodyAccum`). JSON responses stay under 4 KB;
 
 ## 9. Runtime engine
 
-- **Peers:** `touch7PeersTick()` (loop) — round-robin one peer per window,
-  cadence 10 s (≤2 peers) / 15 s (3) / 20 s (4), backoff 10/20/40/80→120 s +
-  slot jitter; 256 KB PSRAM snapshot slot; JPEGDecoder → 320×180 RGB565 tiles;
-  fullscreen fetches straight into a transient 640×480 PSRAM buffer.
+- **Peers:** `touch7PeersTick()` (loop) schedules; the HTTP I/O runs on the
+  `t7peer` worker task (12 KB, core 0, one job at a time). The worker
+  downloads into the 256 KB PSRAM snapshot slot and publishes; the loop decodes
+  and blits it (JPEG state stays on the loop, serialized with the RGB pump) and
+  only then frees the slot. Round-robin one peer per window, cadence 10 s (≤2
+  peers) / 15 s (3) / 20 s (4) over the slots the arrangement shows (C draws
+  two cameras, A/B four — hidden slots are neither buffered nor polled),
+  backoff 10/20/40/80→120 s + slot jitter; JPEGDecoder → 280×157 (B/C: 170×120)
+  RGB565 tiles. Fullscreen is queued the same way into the transient 640×480
+  PSRAM buffer and shows `A carregar...` until the frame lands (a frame that
+  never arrives leaves the box open with `sem imagem`); closing the box first
+  cancels the request (or drops the frame if it already arrived).
 - **Weather:** `touch7WeatherTick()` schedules an Open-Meteo worker every 10 min
   (one retry/min after failure). Network/TLS and JSON parsing run off the LVGL
   loop; fixed-size results are applied to the display on the loop task. Status
@@ -288,7 +296,7 @@ hardcoded English, so a PT device shows an English page — **T7-41**.
 | T7-7 | Native logic caught 2 real bugs pre-merge (backoff cap, weathercode ≥95 fallback). | fixed |
 | T7-8 | Handlers return `success` (never `ok`); page checks `d.success`. | fixed |
 | T7-9 | LVGL line is v8.4 (not v9): board PIO stack pins LVGL 8.3–8.4. Doc corrected. | fixed |
-| T7-10 | Peer HTTP timeouts shortened (status 2.5 s, snapshot 4 s) so a dead peer never stalls the LVGL pump; backoff keeps it rare. | fixed |
+| T7-10 | Peer HTTP timeouts shortened (status 2.5 s, snapshot 4 s) so a dead peer never stalls the LVGL pump; backoff keeps it rare. **Superseded by T7-42:** the shorter timeouts still ran on the loop task (~6.5 s worst case), so the HTTP I/O now runs on a worker task. | fixed |
 | T7-11 | i18n `touch7*` keys wired into `/falas` (`data-i18n`); handlers return `success`. | fixed |
 | T7-12 | **Boot cache-panic root cause (addr2line vs 2314 `.elf`):** RGB GDMA ISR (`lcd_rgb_panel_fill_bounce_buffer`, bounce mode) memcpy's PSRAM while a concurrent SPI1 flash op (LittleFS `stat` in `SensorConfigManager::begin`) suspends the cache → `Cache disabled but cached memory region accessed`. S3 SPI1 is shared flash+PSRAM. | fixed |
 | T7-13 | ISR-side hazard removed: single-FB streaming (driver default 1 FB, LVGL renders into it, DMA streams it, NOTHING ever switches) — the VSYNC restart path (`try_restart_transmission` → `gdma_hal_append`, flash-hosted because `CONFIG_GDMA_CTRL_FUNC_IN_IRAM` is off in Arduino) never runs. Bounce forced to 0 via pre-script (else the ISR would still memcpy PSRAM→bounce). Tearing accepted (HMI). | fixed (code) |
@@ -318,6 +326,10 @@ hardcoded English, so a PT device shows an English page — **T7-41**.
 | T7-39 | **The inline `/files` link is unreadable.** `page_falas_asset.h` has `… use a pagina <a href="/files">Files</a>.`; `core.css` themes `a.btn` but not a bare inline link, so it keeps the browser default `rgb(0, 0, 238)` on the page background `rgb(11, 48, 105)` — contrast **1.36:1** (WCAG AA needs 4.5:1), effectively invisible (measured in the smoke render, `PAGES/desktop/falas.png`). Fix: give the paragraph links the theme colour (`.wrap p a { color:#60a5fa }`) or make it a `.btn`. | open |
 | T7-40 | **The `/ecra` mirror bar never fits on one row.** `.ecra-mirror-bar` is a flex row (`display:flex;gap:10px;justify-content:center;flex-wrap:wrap`, `page_ecra_asset.h`) meant to hold `[Pause] [Refresh] [rate select] [live status]`, but `core.css` sets `input,select,textarea{width:100%}` without an exclusion, so the select becomes an 800 px flex item and forces a wrap: measured at 1440 px (smoke render `PAGES/desktop/ecra.png`) the bar is 800 × 124: row 1 = the Pause button (x 477..897) with the `Refresh` label pushed to the far right (x 1063, a 166 px gap, no longer adjacent to its control), row 2 = the 800 px select, row 3 = `LIVE · unchanged`. The `@media(max-width:600px)` block only changes `justify-content`, so this is the layout at every width. Fix: `#ecMirrorRate{width:auto;min-width:120px;flex:0 0 auto}` (or a `.ecra-mirror-bar select` rule). | open |
 | T7-41 | **`/ecra` has no translatable UI.** The page carries only four `data-i18n-title` tooltips (`ecraTipMirrorPlay`, `ecraTipGeoGo`, `ecraTipGeoAuto`, `ecraTipWeather`); every visible string is hardcoded English — h1 `TouchMeteo-7 screen mirror`, both help paragraphs, `Pause`/`Resume`, `Refresh`, `Search`, `Detect location`, `Refresh weather`, the four `fps` options, the `<details>` summary `Weather location settings`, and the JS statuses (`Connecting…`, `LIVE · …`, `Updated …`, `No forecast data yet.`, `Mirror unavailable`, `Searching…`, `No results.`, …) plus every `customAlert`. On a PT device (the pack's LCD UI is PT) the mirror page is therefore entirely in English, and `lang_*_ui.h` has no keys for any of it. Fix: add `data-i18n` hooks + `ecra*` keys (as `/falas` already does for `touch7Falas`/`touch7Peers`). | open |
+| T7-42 | **A dead peer froze the screen for up to ~6.5 s.** Every poll ran on the Arduino loop task: `HTTPClient` 2500 ms status + 4000 ms snapshot timeout, each inside the render pump, so one unreachable camera stalled touch, clock and LVGL until the timeouts expired (the old comment "a dead peer must never stall the loop" was false). Fix: the HTTP work moved to a `t7peer` worker task (12 KB stack, core 0, one job at a time, modelled on `t7weather`); the worker only downloads into the PSRAM slot and publishes, the loop does the JPEG decode + blit + status when it lands. The job carries a copy of the peer settings so the worker never reads the live config while a POST rewrites it. Fullscreen is queued the same way instead of fetching inside the click event. | fixed (code; firmware/device verify pending) |
+| T7-43 | **Muted labels were unreadable on the frosted cards.** Card titles, section headers and the C "Câmaras" title used the mockups' light-card grey `#6B7280`, measured at **~1.75:1** on the composite frosted panel (`#47448A`) — WCAG AA wants 4.5:1. Fix: the theme's own secondary token (`TOUCH7_THEMES[1].dim` = `#CBD5E0`, ~5.75:1) in Agora, Previsão, Peers and CFG, matching the existing `panelText` convention; themes 0/1/2/3/4 all have dark panels so no light-panel regression. Residual: theme 5 *Bright* paints `dim` on `#3A7FC0` at ≈3.1:1 (its own palette; token change only). | fixed (code) |
+| T7-44 | **The GT911 touch read can block the loop for ~1.1 s.** `Touch::readPoints()` lives in the managed component (`esp_display_panel`) and is called from the LVGL indev callback on the loop; its I2C polling loop waits out the controller. Not changed: a second I2C task on the panel bus (GT911 + CH422G CS) is exactly the deadlock class retired by T7-24, and the driver is third-party code we do not patch. Needs an on-hardware trace (`touch polls/slow` counter in `touch7TouchCb`) before deciding anything. | open (needs HW trace) |
+| T7-45 | **Layout C allocated and polled all four peer slots while drawing two cameras:** two unused 170×120 buffers (~82 KB PSRAM) plus two dead polls per cycle. Fix: `touch7PeerTilesInLayout()` (grid header, unit-tested) drives `t7PeerBuffers()` and the peer cadence/round-robin, so a hidden slot is neither buffered nor polled. | fixed (code) |
 
 ---
 

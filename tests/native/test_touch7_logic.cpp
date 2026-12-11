@@ -26,6 +26,17 @@ TEST_CASE("peer poll cadence by count") {
     CHECK(touch7PeerPollIntervalSec(9) == 20);
 }
 
+TEST_CASE("peer cadence follows the slots the arrangement shows") {
+    // A/B: four slots, so the four-peer cadence stands.
+    CHECK(touch7PeerCadenceSec(4, 4, 10) == 20);
+    // C draws two: the two hidden peers do not slow the visible pair down.
+    CHECK(touch7PeerCadenceSec(4, 2, 10) == 10);
+    CHECK(touch7PeerCadenceSec(2, 2, 10) == 10);
+    // The owner's read interval is a floor, never a ceiling.
+    CHECK(touch7PeerCadenceSec(4, 4, 45) == 45);
+    CHECK(touch7PeerCadenceSec(0, 4, 10) == 10);
+}
+
 TEST_CASE("peer backoff grows and caps") {
     CHECK(touch7PeerBackoffSec(1, 0) == 10);
     CHECK(touch7PeerBackoffSec(2, 0) == 20);

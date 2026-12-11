@@ -285,3 +285,11 @@ TEST_CASE("swipe: a quick horizontal drag in a bar, nothing else") {
     CHECK(touch7Swipe(600, 10, 460, 12, 300, c) == 1);
     CHECK(touch7Swipe(600, 455, 460, 456, 300, c) == 0);   // nothing at the foot
 }
+
+TEST_CASE("peer slots: C shows two cameras, A and B show four") {
+    CHECK(touch7PeerTilesInLayout(TOUCH7_LAYOUT_A) == 4);
+    CHECK(touch7PeerTilesInLayout(TOUCH7_LAYOUT_B) == 4);
+    CHECK(touch7PeerTilesInLayout(TOUCH7_LAYOUT_C) == 2);
+    // An unknown id behaves like the default (four slots), never like zero.
+    CHECK(touch7PeerTilesInLayout(200) == 4);
+}

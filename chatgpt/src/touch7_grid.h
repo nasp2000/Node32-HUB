@@ -357,6 +357,12 @@ static inline Touch7LayoutSpec touch7LayoutSpec(uint8_t id) {
     return s;
 }
 
+// Peers an arrangement can show: C has two camera slots, A and B four. The
+// peers module polls and buffers only these slots (a hidden tile costs PSRAM).
+constexpr uint8_t touch7PeerTilesInLayout(uint8_t id) {
+    return (id == TOUCH7_LAYOUT_C) ? 2 : 4;
+}
+
 // The layout the switch gesture goes to (A -> B -> C -> A); an unknown id
 // lands on the default rather than on an arbitrary neighbour.
 static inline uint8_t touch7NextLayout(uint8_t id) {

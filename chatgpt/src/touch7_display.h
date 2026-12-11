@@ -83,6 +83,9 @@ public:
     uint16_t* peerTileBuffer(uint8_t idx);
     void invalidatePeerTile(uint8_t idx);
     void setPeerStatus(uint8_t idx, const String& name, const String& status, bool live);
+    // Slots the current arrangement shows: C has two cameras, A and B four.
+    // The peers module polls and buffers only these (hidden tiles cost PSRAM).
+    uint8_t peerTileCount() const;
 
     // WiFi tile + header state.
     void setWifiInfo(const String& info);
@@ -101,9 +104,13 @@ public:
     // Screensaver clock (PIR timeout). Any touch wakes (LVGL event).
     void showScreensaver(bool show);
 
-    // Fullscreen peer snapshot (PSRAM buffer, transient).
+    // Fullscreen peer snapshot (PSRAM buffer, transient). The fetch is queued
+    // to the t7peer worker; the frame is blitted on the loop when it lands.
     void openFullscreen(uint8_t idx);
     void closeFullscreen();
+    uint16_t* fullscreenBuffer();   // null while the box is closed
+    void fullscreenReady();         // swap in the downloaded frame
+    void fullscreenFailed();        // keep the box, explain the missing frame
 
     // Remote tap injection (HTTP /api/touch7-tap -> virtual pointer indev).
     // One-shot press delivered on the next LVGL poll, then released.
