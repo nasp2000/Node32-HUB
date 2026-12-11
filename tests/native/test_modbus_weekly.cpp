@@ -132,6 +132,32 @@ TEST_CASE("email report body: summaries + multi-metric 2-hour table") {
 }
 
 
+TEST_CASE("hourly table: header lines up with the data columns") {
+    ModbusReportTag t[2];
+    modbusReportTagInit(t[0], "Temperatura", "C", 4 /*FLOAT32*/);
+    modbusReportTagInit(t[1], "Rotacao", "rpm", 4 /*FLOAT32*/);
+    for (int h = 0; h < 24; ++h) {
+        modbusReportTagAdd(t[0], h, 20.0f);
+        modbusReportTagAdd(t[1], h, 900.0f);
+    }
+    const std::string body = modbusReportBody("11-12-2026", t, 2);
+
+    const size_t hp = body.find("\nHora");
+    const size_t rp = body.find("\n00H ");
+    REQUIRE(hp != std::string::npos);
+    REQUIRE(rp != std::string::npos);
+    const std::string hdr = body.substr(hp + 1, body.find('\n', hp + 1) - hp - 1);
+    const std::string row = body.substr(rp + 1, body.find('\n', rp + 1) - rp - 1);
+
+    // Same 4-char prefix ("Hora"/"00H ") + same 14-char cell -> same line length,
+    // so every label sits over its column (right edges match).
+    CHECK(hdr.size() == row.size());
+    CHECK(hdr.compare(0, 4, "Hora") == 0);
+    CHECK(row.compare(0, 4, "00H ") == 0);
+    CHECK(hdr.find("Temperatura") + 11 == row.find("20.0") + 4);
+    CHECK(hdr.find("Rotacao") + 7     == row.find("900.0") + 5);
+}
+
 TEST_CASE("day CSV type name is not lost (FLOAT32 stays FLOAT32)") {
     ModbusDayTag s;
     REQUIRE(modbusDayParseLine(

@@ -261,7 +261,7 @@ static inline std::string modbusReportBody(const char* dateLabel,
     int cols = (n < MODBUS_REPORT_COLS) ? n : MODBUS_REPORT_COLS;
     if (cols > 0) {
         body += "\n";
-        body += "Hora";
+        body += "Hora";   // 4 chars, exactly the "%02dH " prefix of every data row
         for (int c = 0; c < cols; ++c) {
             snprintf(line, sizeof(line), "  %12.12s", tags[c].label);
             body += line;

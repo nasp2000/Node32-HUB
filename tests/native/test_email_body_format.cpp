@@ -153,3 +153,54 @@ TEST_CASE("smtp simple: any 8-bit byte (not just accents) selects base64") {
     CHECK(bodyCte(s) == "base64");
     CHECK(bodyCte("") == "7bit(raw)");
 }
+// Mirrors smtpBodyHasAsciiTable() in smtp_core_impl.h: boxed tables AND
+// space-padded column tables must select the <pre> HTML body, otherwise the
+// client lays them out in a proportional font and the columns stop lining up.
+static bool hasPaddedTable(const std::string& body) {
+    int line = 0;
+    size_t i = 0;
+    const size_t n = body.size();
+    while (i < n && line < 48) {
+        size_t end = body.find('\n', i);
+        if (end == std::string::npos) end = n;
+        size_t nextEnd = body.find('\n', end + 1);
+        if (nextEnd == std::string::npos) nextEnd = n;
+        const long width = (long)end - (long)i;
+        if (width >= 20 && nextEnd > end + 1) {
+            int gutters = 0;
+            for (long c = 0; c + 1 < width; ++c) {
+                if (body[i + c] == ' ' && body[end + 1 + c] == ' ' &&
+                    (c == 0 || body[i + c - 1] != ' ')) {
+                    long run = 1;
+                    while (c + run < width && body[i + c + run] == ' ' &&
+                           body[end + 1 + c + run] == ' ') ++run;
+                    if (run >= 2) { ++gutters; c += run - 1; }
+                }
+            }
+            if (gutters >= 2) return true;
+        }
+        i = end + 1;
+        ++line;
+    }
+    return false;
+}
+
+TEST_CASE("smtp body: space-padded Modbus report selects the <pre> HTML body") {
+    // Exactly the shape modbusReportBody() emits: label field, then min/med/max
+    // columns, then the 2-hour table whose header sits over the values.
+    const std::string report =
+        "Registos: (Modbus 11-12-2026)\n\n"
+        "Temperatura  min   15.0  med   22.5  max   37.4 C   (N=582)\n"
+        "Rotacao      min  900.0  med 1032.1  max 1100.0 rpm (N=582)\n\n"
+        "Hora  Temperatura  Temp. forno  Rotacao  Consumo\n"
+        "00H          20.5        80.1   1064.1    290.4\n"
+        "02H          20.0        79.2   1040.3    360.4\n";
+    CHECK(hasPaddedTable(report));
+}
+
+TEST_CASE("smtp body: prose and single-column lines stay text/plain") {
+    CHECK(!hasPaddedTable("This email was sent from: Modbus-P4\n\nYour data is attached!\n"));
+    CHECK(!hasPaddedTable("Uma frase normal.  Outra frase depois de dois espacos.\nSegunda linha sem colunas.\n"));
+    // A single column of numbers is not a table.
+    CHECK(!hasPaddedTable("Hora     Valor\n00H      1234\n02H      5678\n"));
+}

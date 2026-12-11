@@ -72,6 +72,35 @@ static bool smtpBodyHasAsciiTable(const String& body) {
     if (body.indexOf("\n+---") >= 0) return true;
     if (body.startsWith("| ") && body.indexOf(" |") >= 0) return true;
     if (body.indexOf("\n| ") >= 0 && body.indexOf(" |\n") >= 0) return true;
+    // Space-padded column tables (Modbus/TDK/OEE day reports) carry no | markers.
+    // Their gutters are runs of 2+ spaces at the same byte offsets on two
+    // consecutive lines; clients render text/plain in a proportional font and
+    // break those columns, so they need the same <pre> treatment.
+    int line = 0;
+    int i = 0;
+    const int n = (int)body.length();
+    while (i < n && line < 48) {
+        int end = body.indexOf('\n', i);
+        if (end < 0) end = n;
+        int nextEnd = body.indexOf('\n', end + 1);
+        if (nextEnd < 0) nextEnd = n;
+        const int width = end - i;
+        if (width >= 20 && nextEnd > end + 1) {
+            int gutters = 0;
+            for (int c = 0; c + 1 < width; ++c) {
+                if (body[i + c] == ' ' && body[end + 1 + c] == ' ' &&
+                    (c == 0 || body[i + c - 1] != ' ')) {
+                    int run = 1;
+                    while (c + run < width && body[i + c + run] == ' ' &&
+                           body[end + 1 + c + run] == ' ') run++;
+                    if (run >= 2) { gutters++; c += run - 1; }
+                }
+            }
+            if (gutters >= 2) return true;
+        }
+        i = end + 1;
+        ++line;
+    }
     return false;
 }
 
