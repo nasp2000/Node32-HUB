@@ -322,6 +322,9 @@ def run_tests() -> int:
 
         if result.returncode != 0:
             log(f"[native-tests]  {bin_name}: FAIL (exit {result.returncode})")
+            excerpt = " | ".join((result.stdout + result.stderr).strip().splitlines()[-3:])[-220:]
+            if excerpt:
+                log(f"[native-tests]    {excerpt}")
             failed_names.append(bin_name)
             failures += 1
         else:
