@@ -1266,7 +1266,6 @@ bool s7ChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uin
     return ok;
 }
 
-#endif // ENABLE_RS232_CHARTS
 
 // --- Proximity chart accumulator ---
 // Receives typed channel arrays from _proxInjectTick() (via extern callback).
