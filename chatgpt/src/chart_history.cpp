@@ -934,6 +934,72 @@ String chartHistoryModbusPathForTm(const String &systemName, const struct tm &ti
     return chartHistoryModbusPathForDate(systemName, String(dateId));
 }
 
+
+// --- S7 chart functions (own source; same record layout as Modbus) ---
+
+bool chartHistoryOpenS7WriterFS(ChartRs232Writer &writer, fs::FS &fs, const String &path,
+                                const ChartColumnDef *defs, uint8_t columnCount,
+                                uint32_t dayStartTs) {
+    return chartHistoryOpenFloat32WriterFS(writer, fs, path, defs, columnCount,
+                                           dayStartTs, CHART_HISTORY_SOURCE_S7,
+                                           CHART_HISTORY_S7_MAX_COLUMNS);
+}
+
+bool chartHistoryOpenS7Writer(ChartRs232Writer &writer, const String &path,
+                              const ChartColumnDef *defs, uint8_t columnCount,
+                              uint32_t dayStartTs) {
+    writer.valid = false;
+    writer.columnCount = 0;
+    if (columnCount == 0 || columnCount > CHART_HISTORY_S7_MAX_COLUMNS) return false;
+    fs::FS *fsp = nullptr;
+    if (!chartHistoryResolveChartFS(fsp)) return false;
+    return chartHistoryOpenS7WriterFS(writer, *fsp, path, defs, columnCount, dayStartTs);
+}
+
+bool chartHistoryAppendS7Record(ChartRs232Writer &writer, const ModbusChartRecord &record) {
+    if (!writer.valid || !writer.file || writer.columnCount == 0) return false;
+    if (writer.file.write((const uint8_t*)&record.timestamp,
+                          sizeof(record.timestamp)) != sizeof(record.timestamp)) return false;
+    if (writer.file.write((const uint8_t*)&record.valueCount,
+                          sizeof(record.valueCount)) != sizeof(record.valueCount)) return false;
+    if (writer.file.write((const uint8_t*)record.reserved,
+                          sizeof(record.reserved)) != sizeof(record.reserved)) return false;
+    size_t valuesBytes = (size_t)writer.columnCount * sizeof(float);
+    return writer.file.write((const uint8_t*)record.values, valuesBytes) == valuesBytes;
+}
+
+bool chartHistoryReadS7Meta(const String &path, uint8_t &columnCount,
+                            ChartColumnDef defs[CHART_HISTORY_S7_MAX_COLUMNS]) {
+    columnCount = 0;
+    File file;
+    if (sdcardShouldUseSD()) file = SD_MMC.open(path.c_str(), FILE_READ);
+    if (!file && littlefsBegin() && littlefsMounted()) {
+        file = LittleFS.open(storageOnLittleFs(path).c_str(), FILE_READ);
+    }
+    if (!file) return false;
+    ChartFileHeader header;
+    bool ok = chartHistoryReadHeaderFor(file, header, CHART_HISTORY_SOURCE_S7,
+                                        CHART_HISTORY_RECORD_FLOAT32,
+                                        CHART_HISTORY_S7_MAX_COLUMNS);
+    if (!ok) { file.close(); return false; }
+    if (defs) {
+        file.seek(sizeof(ChartFileHeader));
+        size_t defsBytes = (size_t)header.columnCount * sizeof(ChartColumnDef);
+        ok = (file.read((uint8_t*)defs, defsBytes) == defsBytes);
+    }
+    file.close();
+    if (!ok) return false;
+    columnCount = header.columnCount;
+    return true;
+}
+
+bool chartHistoryStreamS7Json(Print &out, const String &path,
+                              uint32_t fromTimestamp, uint16_t maxPoints) {
+    return chartHistoryStreamFloat32JsonImpl(out, path,
+        CHART_HISTORY_SOURCE_S7, CHART_HISTORY_S7_MAX_COLUMNS,
+        fromTimestamp, maxPoints);
+}
+
 bool chartHistoryOpenModbusWriterFS(ChartRs232Writer &writer, fs::FS &fs, const String &path,
                                     const ChartColumnDef *defs, uint8_t columnCount,
                                     uint32_t dayStartTs) {

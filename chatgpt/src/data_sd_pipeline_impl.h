@@ -1014,6 +1014,266 @@ bool mbChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uin
 // Receives typed channel arrays from _proxInjectTick() (via extern callback).
 // Schema is fixed at compile time: PROXIMITY_CHANNELS × 3 columns (in, out, ppm).
 // One float32 record is flushed to a .chart file every _PROX_CHART_FLUSH_INTERVAL_MS.
+#if ENABLE_S7_CLIENT == 1
+// ---- S7 chart (own source/path: <sys>/<sys>_S7_<date>.chart) ----
+
+#define _S7_CHART_MAX_COLS            32
+#define _S7_CHART_FLUSH_INTERVAL_MS   60000UL
+
+static struct {
+    char          keys[_S7_CHART_MAX_COLS][20]; // full key e.g. "mb_1_tensao"
+    float         values[_S7_CHART_MAX_COLS];   // latest accumulated value per key
+    uint8_t       count;
+    bool          schemaFrozen;                 // true after first flush; prevents column changes mid-day
+    unsigned long lastFlushMs;
+    unsigned long lastPersistMs;                // persisted-write throttle (configured interval)
+    char          lastDateId[11];               // DD-MM-YYYY (last flush day)
+} _s7ChartAccum = {};
+
+static PsramCircularBuffer<ModbusChartRecord> _s7ChartRing(_CHART_RING_CAP, true);
+static SemaphoreHandle_t _s7ChartRingMutex = NULL;
+static unsigned long _s7ChartRingLastMs = 0;
+
+// Find or create a column slot for the given key.
+// Returns -1 if the table is full or the schema is frozen (day-locked).
+static int _s7ChartFindOrAdd(const char* key) {
+    for (int i = 0; i < (int)_s7ChartAccum.count; i++) {
+        if (strncmp(_s7ChartAccum.keys[i], key, sizeof(_s7ChartAccum.keys[0]) - 1) == 0) return i;
+    }
+    if (_s7ChartAccum.count >= _S7_CHART_MAX_COLS || _s7ChartAccum.schemaFrozen) return -1;
+    int idx = (int)_s7ChartAccum.count++;
+    strncpy(_s7ChartAccum.keys[idx], key, sizeof(_s7ChartAccum.keys[0]) - 1);
+    _s7ChartAccum.keys[idx][sizeof(_s7ChartAccum.keys[0]) - 1] = '\0';
+    _s7ChartAccum.values[idx] = NAN;
+    return idx;
+}
+
+// Write one ModbusChartRecord from the current accumulator state and close the writer.
+// Uniform persisted cadence: SD *and* LittleFS follow the configured flush
+// interval (default 30m) at the IDENTICAL path.
+static void _s7ChartDoFlush() {
+    if (_s7ChartAccum.count == 0) return;
+
+    time_t now = time(nullptr);
+    if (!sd_layout::clockReady(now)) return; // no fabricated dates pre-NTP; first post-sync flush lands in the right day
+
+    // Uniform persisted cadence (SD *and* LittleFS follow the configured flush
+    // interval, default 30m — same rule as the CSV ticks). The 1-min PSRAM
+    // ring below is the always-on recent detail (no configuration).
+    if ((millis() - _s7ChartAccum.lastPersistMs) < flashFbWindowMs() && _s7ChartAccum.lastPersistMs != 0) {
+        return;
+    }
+    const bool useFlash = !sdcardShouldUseSD();
+    struct tm ti;
+    localtime_r(&now, &ti);
+
+    char dateId[11];
+    snprintf(dateId, sizeof(dateId), "%02d-%02d-%04d",
+             ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+
+    // New day: unfreeze schema so new registers are accepted.
+    if (strncmp(_s7ChartAccum.lastDateId, dateId, 10) != 0) {
+        strncpy(_s7ChartAccum.lastDateId, dateId, 10);
+        _s7ChartAccum.schemaFrozen = false;
+    }
+
+    // Build ChartColumnDef[] from accumulated key names.
+    ChartColumnDef defs[_S7_CHART_MAX_COLS] = {};
+    for (uint8_t i = 0; i < _s7ChartAccum.count; i++) {
+        strncpy(defs[i].key, _s7ChartAccum.keys[i], sizeof(defs[i].key) - 1);
+        // Human label: strip "mb_<digits>_" prefix if present.
+        const char* p = _s7ChartAccum.keys[i];
+        if (p[0] == 'm' && p[1] == 'b' && p[2] == '_') {
+            p += 3;
+            while (*p && *p != '_') p++;
+            if (*p == '_') p++;
+        }
+        strncpy(defs[i].label, (*p ? p : _s7ChartAccum.keys[i]), sizeof(defs[i].label) - 1);
+        defs[i].dataType = CHART_HISTORY_DATA_FLOAT32;
+        defs[i].decimals = 3;
+        defs[i].scale    = 1.0f;
+    }
+
+    String chartPath = chartHistoryS7PathForDate(configManager.getSystemName(), String(dateId));
+    uint32_t dayStart = chartHistoryDayStartFromRs232DateId(String(dateId));
+
+    ChartRs232Writer writer;
+    bool opened = false;
+    bool mbLfsHeld = false;
+    if (useFlash) {
+        // Identical path on LittleFS (parity); 1MB /config reserve enforced.
+        // Serialized under lfsMutex (same crash guard); skip on contention.
+#if ENABLE_FILESYSTEM==1
+        extern bool lfsMutexLock(TickType_t timeoutTicks);
+        extern void lfsMutexUnlock();
+        mbLfsHeld = lfsMutexLock(pdMS_TO_TICKS(5000));
+#endif
+        if (mbLfsHeld && littlefsBegin() && littlefsMounted() && littlefsFreeBytes() >= (1024ULL * 1024ULL)) {
+            opened = chartHistoryOpenS7WriterFS(writer, getLittleFS(), chartPath, defs, _s7ChartAccum.count, dayStart);
+        }
+    } else {
+        opened = chartHistoryOpenS7Writer(writer, chartPath, defs, _s7ChartAccum.count, dayStart);
+    }
+    if (opened) {
+        _s7ChartAccum.schemaFrozen = true;
+
+        ModbusChartRecord rec;
+        rec.timestamp  = (uint32_t)now;
+        rec.valueCount = _s7ChartAccum.count;
+        for (uint8_t i = 0; i < _s7ChartAccum.count; i++) {
+            rec.values[i] = _s7ChartAccum.values[i];
+        }
+        chartHistoryAppendS7Record(writer, rec);
+        chartHistoryCloseRs232Writer(writer);
+#if ENABLE_FILESYSTEM==1
+        if (mbLfsHeld) lfsMutexUnlock();
+#endif
+        if (useFlash) {
+            storNoteLfsWrite(sizeof(uint32_t) + 1 + 3 + (size_t)_s7ChartAccum.count * sizeof(float));
+        } else {
+            storNoteSdWrite(sizeof(uint32_t) + 1 + 3 + (size_t)_s7ChartAccum.count * sizeof(float));
+        }
+        _s7ChartAccum.lastPersistMs = millis();
+    }
+    _s7ChartAccum.lastFlushMs = millis();
+    // Keep last-known values (NaN if no data since flush) for next record continuity.
+}
+
+// Push one 1-min record into the volatile PSRAM ring (recent detail for the
+// .chart APIs; the persisted files above are the durable record).
+static void _s7ChartRingPush(uint8_t nCols, uint32_t nowSec) {
+    if (!_s7ChartRingMutex) return;
+    if (xSemaphoreTake(_s7ChartRingMutex, pdMS_TO_TICKS(5)) != pdTRUE) return;
+    ModbusChartRecord rec;
+    rec.timestamp = nowSec;
+    rec.valueCount = nCols;
+    for (uint8_t i = 0; i < nCols && i < CHART_HISTORY_S7_MAX_COLUMNS; i++) {
+        rec.values[i] = _s7ChartAccum.values[i];
+    }
+    _s7ChartRing.push(rec);
+    xSemaphoreGive(_s7ChartRingMutex);
+}
+
+// Parse one minimal-format Modbus log line and update the accumulator.
+// Handles: "mb_<id>_<label>, <value>" — skips pretty "[MODBUS]..." lines.
+static void _s7ChartAddLine(const char* data, size_t len) {
+    if (len < 5 || data[0] == '[') return; // skip empty or pretty-format lines
+
+    const char* comma = (const char*)memchr(data, ',', len);
+    if (!comma) return;
+
+    // Key: everything before the comma, right-trimmed.
+    size_t keyLen = (size_t)(comma - data);
+    while (keyLen > 0 && (data[keyLen - 1] == ' ' || data[keyLen - 1] == '\t')) keyLen--;
+    if (keyLen == 0 || keyLen >= sizeof(_s7ChartAccum.keys[0])) return;
+
+    char key[20] = {};
+    strncpy(key, data, keyLen);
+
+    // Value: float after the comma.
+    char* endPtr = nullptr;
+    float value = strtof(comma + 1, &endPtr);
+    if (endPtr == comma + 1 || !isfinite(value)) return;
+
+    // Flush on interval before updating (so the previous full cycle is captured).
+    unsigned long nowMs = millis();
+    if (_s7ChartAccum.lastFlushMs == 0) {
+        _s7ChartAccum.lastFlushMs = nowMs; // arm timer on first data
+    } else if ((nowMs - _s7ChartAccum.lastFlushMs) >= _S7_CHART_FLUSH_INTERVAL_MS) {
+        _s7ChartDoFlush();
+    }
+
+    int idx = _s7ChartFindOrAdd(key);
+    if (idx >= 0) _s7ChartAccum.values[idx] = value;
+
+    // Volatile 1-min ring (PSRAM-first serving for the .chart APIs).
+    time_t mbNow = time(nullptr);
+    if (sd_layout::clockReady(mbNow) && (nowMs - _s7ChartRingLastMs) >= _CHART_RING_PUSH_MS) {
+        _s7ChartRingLastMs = nowMs;
+        _s7ChartRingPush(_s7ChartAccum.count, (uint32_t)mbNow);
+    }
+}
+
+// Periodic flush called from the main loop to guarantee final record even when
+// Modbus polling pauses (e.g. during email send).
+static void s7ChartPeriodicFlush() {
+    if (_s7ChartAccum.count > 0 && _s7ChartAccum.lastFlushMs > 0 &&
+        (millis() - _s7ChartAccum.lastFlushMs) >= _S7_CHART_FLUSH_INTERVAL_MS) {
+        _s7ChartDoFlush();
+    }
+}
+
+// Merged serving for GET /api/modbus-chart-data: file history (either
+// backend, any cadence) + PSRAM ring tail — always minute-fresh, one stride
+// budget over the union. Keys snapshotted from the day-locked accumulator
+// schema (a midnight rollover inside the ring may relabel older points).
+// Non-static: called from the unified handler TU.
+bool s7ChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uint16_t maxOut) {
+    const uint16_t kRawCap = 1500; // dense legacy 1-min day (1440) + margin
+    const uint16_t kTailCap = 40;  // ring holds 32
+    ChartServePoint* raw = (ChartServePoint*)heap_caps_malloc((size_t)kRawCap * sizeof(ChartServePoint),
+                                                              MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!raw) return false;
+    uint16_t nRaw = chartHistoryReadRawPoints(path, CHART_HISTORY_SOURCE_S7,
+                                              CHART_HISTORY_S7_MAX_COLUMNS, fromTs, raw, kRawCap);
+    ChartServePoint* tail = (ChartServePoint*)heap_caps_malloc((size_t)kTailCap * sizeof(ChartServePoint),
+                                                               MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint16_t nTail = 0;
+    char keys[_S7_CHART_MAX_COLS][16];
+    uint8_t nKeys = 0;
+    if (tail && _s7ChartRingMutex && xSemaphoreTake(_s7ChartRingMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        nKeys = _s7ChartAccum.count;
+        for (uint8_t i = 0; i < nKeys; i++) {
+            strncpy(keys[i], _s7ChartAccum.keys[i], sizeof(keys[i]) - 1);
+            keys[i][sizeof(keys[i]) - 1] = '\0';
+        }
+        size_t sz = _s7ChartRing.size();
+        for (size_t i = 0; i < sz && nTail < kTailCap; i++) {
+            const ModbusChartRecord& r = _s7ChartRing[i];
+            if (r.timestamp >= fromTs) {
+                ChartServePoint* q = &tail[nTail++];
+                q->timestamp = r.timestamp;
+                q->valueCount = (r.valueCount > CHART_SERVE_MAX_COLS) ? CHART_SERVE_MAX_COLS : r.valueCount;
+                for (uint8_t c = 0; c < CHART_SERVE_MAX_COLS; c++) {
+                    q->values[c] = (c < CHART_HISTORY_S7_MAX_COLUMNS) ? r.values[c] : NAN;
+                }
+            }
+        }
+        xSemaphoreGive(_s7ChartRingMutex);
+    }
+    if (nKeys == 0) {
+        for (uint16_t i = 0; i < nRaw; i++) {
+            if (raw[i].valueCount > nKeys) nKeys = raw[i].valueCount;
+        }
+        for (uint8_t c = 0; c < nKeys && c < _S7_CHART_MAX_COLS; c++) {
+            snprintf(keys[c], sizeof(keys[c]), "col_%u", (unsigned)(c + 1));
+        }
+        if (nKeys > _S7_CHART_MAX_COLS) nKeys = _S7_CHART_MAX_COLS;
+    }
+    int8_t decs[_S7_CHART_MAX_COLS];
+    for (uint8_t i = 0; i < _S7_CHART_MAX_COLS; i++) decs[i] = 3;
+    uint16_t mCap = nRaw + nTail;
+    ChartServePoint* merged = (ChartServePoint*)heap_caps_malloc(((size_t)mCap + 1) * sizeof(ChartServePoint),
+                                                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    bool ok = false;
+    if (merged) {
+        uint32_t n = chartMergePoints(raw, nRaw, tail ? tail : raw, tail ? nTail : 0, merged, mCap + 1);
+        ok = chartHistoryServePointsJson(out, merged, n, keys, decs, nKeys, maxOut);
+        heap_caps_free(merged);
+    }
+    heap_caps_free(raw);
+    if (tail) heap_caps_free(tail);
+    return ok;
+}
+
+#endif // ENABLE_RS232_CHARTS
+
+// --- Proximity chart accumulator ---
+// Receives typed channel arrays from _proxInjectTick() (via extern callback).
+// Schema is fixed at compile time: PROXIMITY_CHANNELS × 3 columns (in, out, ppm).
+// One float32 record is flushed to a .chart file every _PROX_CHART_FLUSH_INTERVAL_MS.
+#endif // ENABLE_S7_CLIENT
+
 #if ENABLE_PROXIMITY_CHARTS==1 && ENABLE_PROXIMITY==1
 
 #define _PROX_CHART_FLUSH_INTERVAL_MS  60000UL
@@ -1657,6 +1917,10 @@ static void addDataToSdcardDirectRaw(const char* source, const char* data, size_
 #if ENABLE_RS232_CHARTS==1
         if (configManager.getChartsPageEnabled()) {
             _mbChartAddLine(data, dataLen);
+#if ENABLE_S7_CLIENT == 1
+    } else if (strcasecmp(source, "S7") == 0) {
+        _s7ChartAddLine(data, dataLen);
+#endif
         }
 #endif
     } else {

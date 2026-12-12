@@ -207,6 +207,17 @@ bool chartHistoryReadModbusMeta(const String &path, uint8_t &columnCount,
 // Stream a Modbus chart file as JSON (same structure as chartHistoryStreamRs232Json).
 bool chartHistoryStreamModbusJson(Print &out, const String &path,
                                   uint32_t fromTimestamp, uint16_t maxPoints);
+bool chartHistoryOpenS7WriterFS(ChartRs232Writer &writer, fs::FS &fs, const String &path,
+                                const ChartColumnDef *defs, uint8_t columnCount,
+                                uint32_t dayStartTs);
+bool chartHistoryOpenS7Writer(ChartRs232Writer &writer, const String &path,
+                              const ChartColumnDef *defs, uint8_t columnCount,
+                              uint32_t dayStartTs);
+bool chartHistoryAppendS7Record(ChartRs232Writer &writer, const ModbusChartRecord &record);
+bool chartHistoryReadS7Meta(const String &path, uint8_t &columnCount,
+                            ChartColumnDef defs[CHART_HISTORY_S7_MAX_COLUMNS]);
+bool chartHistoryStreamS7Json(Print &out, const String &path,
+                              uint32_t fromTimestamp, uint16_t maxPoints);
 
 // --- Proximity chart support (float32 records, same binary layout as Modbus) ---
 static const uint8_t CHART_HISTORY_SOURCE_PROXIMITY      = 4;
