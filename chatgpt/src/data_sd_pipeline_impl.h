@@ -1914,13 +1914,12 @@ static void addDataToSdcardDirectRaw(const char* source, const char* data, size_
         // Modbus persistence is the standard day CSV (modbus_csv.cpp) written by
         // the poll task; this line only feeds the chart, so no folder + no mirror.
 #if ENABLE_RS232_CHARTS==1
-        if (configManager.getChartsPageEnabled()) {
-            _mbChartAddLine(data, dataLen);
-#if ENABLE_S7_CLIENT == 1
-    } else if (strcasecmp(source, "S7") == 0) {
-        _s7ChartAddLine(data, dataLen);
+        if (configManager.getChartsPageEnabled()) _mbChartAddLine(data, dataLen);
 #endif
-        }
+#if ENABLE_S7_CLIENT == 1 && ENABLE_RS232_CHARTS==1
+    } else if (strcasecmp(source, "S7") == 0) {
+        // S7 has its own day CSV + chart file (source S7, keys s7_<id>_<label>).
+        if (configManager.getChartsPageEnabled()) _s7ChartAddLine(data, dataLen);
 #endif
     } else {
         // Generic source: direct SD write, no double-buffer.

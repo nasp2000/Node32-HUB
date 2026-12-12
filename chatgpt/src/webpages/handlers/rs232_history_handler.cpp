@@ -601,7 +601,7 @@ void registerRs232HistoryRoutes(AsyncWebServer& server, const WebRouteContext& c
         }
         String safeName = chartHistorySanitizeSystemName(configManager.getSystemName());
         String dir = "/" + safeName;
-        String prefix = safeName + "_MODBUS_";
+        String prefix = safeName + "_S7_";
         AsyncResponseStream* response = request->beginResponseStream("application/json");
         if (!response) { request->send(500); return; }
         response->addHeader("Cache-Control", "no-store");
