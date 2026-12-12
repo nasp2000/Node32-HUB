@@ -35,7 +35,7 @@ extern MQ135Sensor mq135Sensor;
 
 // Holding register addresses
 #define HR_DEVICE_ID    0x0000 // 0x4E33 = "N3" (Node32-HUB)
-#define HR_FW_VERSION   0x0002 // e.g. 224 for v2.24
+#define HR_FW_VERSION   0x0001 // e.g. 1123 for v1.123 (0x0002/0x0003 are uptime hi/lo)
 #define HR_UPTIME_HI    0x0002 // millis()/1000 >> 16
 #define HR_UPTIME_LO    0x0003 // millis()/1000 & 0xFFFF
 #define HR_AHT20_TEMP   0x0010 // AHT20 temperature x10 INT16
@@ -135,7 +135,7 @@ static void _setCoil(uint8_t n, bool v) {
 static void _refreshRegisters() {
     // Static system info
     _hreg[HR_DEVICE_ID]  = 0x4E33;  // "N3"
-    _hreg[HR_FW_VERSION] = 1123;      // v1.122 (auto-increment with FIRMWARE_VERSION_STR)
+    _hreg[HR_FW_VERSION] = 1123;      // v1.123 (auto-increment with FIRMWARE_VERSION_STR)
 
     // Uptime in seconds (continuous across warm reboots via the RTC RAM
     // accumulator; honest time-since-last-power-on after a power cut)
@@ -177,9 +177,15 @@ static void _refreshRegisters() {
             for (uint8_t r = 0; r < dev.registerCount && r < 16; ++r) {
                 uint16_t mapAddr = (uint16_t)(HR_MASTER_BASE + d * 16 + r);
                 if (mapAddr < SLAVE_HREG_COUNT) {
-                    // Store as fixed-point INT16 x10 (e.g. 23.7 → 237).
-                    // Client must divide by 10 to recover the original value.
-                    _hreg[mapAddr] = (uint16_t)(int16_t)roundf(dev.registers[r].lastValue * 10.0f);
+                    // Export the RAW 16-bit register (map contract): the reader
+                    // applies the device's scale/offset. ×10 overflowed INT16 on
+                    // counters (16882 pcs arrived as -2735.8).
+                    const ModbusRegister& mr = dev.registers[r];
+                    float scale = (mr.scale != 0.0f) ? mr.scale : 1.0f;
+                    long raw = lroundf((mr.lastValue - mr.offset) / scale);
+                    if (raw > 32767) raw = 32767;
+                    if (raw < -32768) raw = -32768;
+                    _hreg[mapAddr] = (uint16_t)(int16_t)raw;
                 }
             }
         }
