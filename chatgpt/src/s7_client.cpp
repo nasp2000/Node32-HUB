@@ -10,6 +10,7 @@
 
 #include "s7_client.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(ESP_PLATFORM)
