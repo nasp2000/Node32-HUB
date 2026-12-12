@@ -99,8 +99,26 @@ struct EndFilter { time_t from, to; };
 
 static void _endDayLine(void* p, const char* line, size_t len) {
     EndFilter* f = (EndFilter*)p;
+    // DAILY_TOTAL belongs to the previous day and lives in this file at rollover:
+    // _endTotalLine reads it from the next file with the date check, so skip it
+    // here to avoid counting yesterday's poll_fail in today's row.
+    if (line && len >= 13 && strncmp(line, "# DAILY_TOTAL", 13) == 0) return;
     const time_t ts = _lineTs(line);
     if (ts == (time_t)-1 || (ts >= f->from && ts <= f->to)) tdkWeekFold(&s_agg, line, len);
+}
+
+// DAILY_TOTAL is appended to the NEXT day's file at rollover but names this day,
+// so its poll_fail is picked from there (only that one line).
+struct EndTotalFilter { int dayKey; };   // YYYYMMDD
+
+static void _endTotalLine(void* p, const char* line, size_t len) {
+    if (!line || len < 13 || strncmp(line, "# DAILY_TOTAL", 13) != 0) return;
+    const char* d = line + 13;
+    while (*d == ' ') ++d;
+    int y = 0, m = 0, dd = 0;
+    if (sscanf(d, "%d-%d-%d", &y, &m, &dd) != 3) return;
+    if (y * 10000 + m * 100 + dd != ((EndTotalFilter*)p)->dayKey) return;
+    tdkWeekFold(&s_agg, line, len);
 }
 
 // 0 = day CSV absent/unavailable, 1 = aggregated, 2 = present but no samples.
@@ -108,6 +126,10 @@ static void _endDayLine(void* p, const char* line, size_t len) {
 static int _readDay(const char* dateSuf, time_t from, time_t to) {
     (void)tdkLambdaCsvFlushNow();   // the averages read the file, not the 30-min buffer
     tdkWeekReset(&s_agg);
+    const int sec = configManager.getTdkLambdaPollSec();
+    const int every = configManager.getTdkLambdaCsvEvery();
+    s_agg.expectedMs = (uint32_t)(sec > 0 ? sec : 60) * 1000UL *
+                       (uint32_t)(every > 0 ? every : 1);
     EndFilter f = {from, to};
     if (!weeklyRollupReadDay("TDK", dateSuf, _endDayLine, &f)) return 0;
     return s_agg.has ? 1 : 2;
@@ -226,8 +248,17 @@ static int _writeDay(const char* label, time_t runStart, time_t runEnd, time_t d
     if (r == 0) { _endUnlock(); return 0; }
     if (r == 2) { _endUnlock(); return 2; }
 
-    char row[320];
-    if (tdkEndRow(row, sizeof(row), dateSuf, (double)(to - from) / 3600.0, s_agg) <= 0) {
+    int dd = 0, mm = 0, yy = 0;
+    if (sscanf(dateSuf, "%d-%d-%d", &dd, &mm, &yy) == 3) {
+        char nextSuf[11];
+        weeklyRollupDateSuffix(dayStart + 86400, nextSuf, sizeof(nextSuf));
+        EndTotalFilter tf = { yy * 10000 + mm * 100 + dd };
+        (void)weeklyRollupReadDay("TDK", nextSuf, _endTotalLine, &tf);
+    }
+
+    char row[384];
+    if (tdkEndRow(row, sizeof(row), dateSuf, (double)(to - from) / 3600.0, s_agg,
+                  (double)configManager.getTdkLambdaKwhPrice()) <= 0) {
         _endUnlock();
         return 2;
     }

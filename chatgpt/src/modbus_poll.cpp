@@ -15,7 +15,10 @@
 #include "modbus_tcp.h" // TCP client for isTcp devices
 #include "modbus_runtime.h" // g_modbusMutex
 #include "modbus_block.h" // contiguous reads (one request per block)
-#include "modbus_rx_line.h" // RX-buffer line the alert/recipient rules scan
+#include "modbus_rx_line.h"
+#if ENABLE_S7_CLIENT == 1
+#include "s7_client.h"   // S7comm fallback for PLCs that cannot run MB_SERVER
+#endif // RX-buffer line the alert/recipient rules scan
 #include "modbus_csv.h" // standard day CSV (same layout as TDK/IPG)
 #include "diag_trace.h" // RTC breadcrumbs + CPU-hog sampler
 #include "log.h"        // logEvent()
@@ -92,8 +95,105 @@ static void _appendCsvRow(String& rows, const ModbusDevice& dev,
     rows += row;
 }
 
+// Shared poll tail: CSV rows, last-poll stamp and the RX line the recipient and
+// alert rules scan. Both transports (Modbus and S7) end here, so the day CSV,
+// the chart feed, recipients, alerts and EMAILDAY see identical data.
+static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
+    modbusCsvAppendRows(csvRows);
+    diagTraceMark("modbus:poll_done");
+    dev.lastPollMs = (uint32_t)millis();
+    if (_rxInjectFn) {
+        char agg[256];
+        const int pos = modbusBuildRxLine(agg, sizeof(agg), dev.name,
+                                          dev.registers, dev.registerCount);
+        if (pos > 0) _rxInjectFn(agg, (size_t)pos);
+    }
+}
+
+#if ENABLE_S7_CLIENT == 1
+// S7comm device: one connection per cycle, blocks read in PDU-sized batches.
+// Registers keep the Modbus model (address = word index in the DB), so the
+// day CSV, the chart keys (mb_<id>_<label>) and the RX line are unchanged.
+static void _pollDeviceS7(ModbusDevice& dev) {
+    String csvRows;
+    csvRows.reserve(256);
+    diagTraceMark("modbus:s7_poll");
+    struct _Hog { _Hog(){ diagHogArm(true); } ~_Hog(){ diagHogArm(false); } } _hog;
+
+    uint8_t     order[MODBUS_MAX_REGISTERS];
+    ModbusBlock blocks[MODBUS_MAX_REGISTERS];
+    uint16_t    blockBuf[MODBUS_MAX_REGISTERS] = { 0 };
+    const uint8_t nb = modbusBuildBlocks(dev.registers, dev.registerCount,
+                                         order, blocks, MODBUS_MAX_REGISTERS);
+
+    S7Client client;
+    const uint16_t port = dev.tcpPort ? dev.tcpPort : 102;
+    const bool link = s7Connect(client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot,
+                                dev.timeoutMs ? dev.timeoutMs : 3000);
+    if (!link) {
+        for (uint8_t r = 0; r < dev.registerCount; ++r) {
+            ModbusRegister& reg = dev.registers[r];
+            reg.lastOk = false;
+            reg.lastReadMs = (uint32_t)millis();
+            dev.errorCount++;
+            if (reg.logToSd) _appendCsvRow(csvRows, dev, reg, false);
+        }
+        _finishDevicePoll(dev, csvRows);
+        return;
+    }
+
+    uint8_t bi = 0;
+    while (bi < nb) {
+        S7ReadItem items[8];
+        uint8_t    which[8];
+        uint8_t    n = 0;
+        size_t reqBytes = 12, respBytes = 14;
+        while ((uint8_t)(bi + n) < nb && n < 8) {
+            const ModbusBlock& b = blocks[bi + n];
+            const size_t rq = reqBytes + 12;
+            const size_t rs = respBytes + 4u + 2u * b.count;
+            if (n > 0 && (rq > client.pduLength || rs > client.pduLength)) break;
+            items[n].area       = S7_AREA_DB;
+            items[n].db         = dev.s7Db ? dev.s7Db : 1;
+            items[n].byteOffset = (uint32_t)b.start * 2u;   // word address -> byte
+            items[n].words      = b.count;
+            which[n] = bi + n;
+            reqBytes = rq; respBytes = rs;
+            ++n;
+        }
+        uint16_t words[MODBUS_MAX_REGISTERS];
+        const bool ok = s7Read(client, items, n, words);
+        uint16_t off = 0;
+        for (uint8_t k = 0; k < n; ++k) {
+            const ModbusBlock& b = blocks[which[k]];
+            if (ok) memcpy(blockBuf, &words[off], (size_t)b.count * sizeof(uint16_t));
+            off = (uint16_t)(off + b.count);
+            for (uint8_t j = b.first; j < b.last; ++j) {
+                ModbusRegister& reg = dev.registers[order[j]];
+                reg.lastOk     = ok;
+                reg.lastReadMs = (uint32_t)millis();
+                if (ok) {
+                    dev.pollCount++;
+                    reg.lastValue = modbusDecodeValue(reg, &blockBuf[reg.address - b.start]);
+                    if (reg.logToSd) _logToSd(dev, reg);
+                } else {
+                    dev.errorCount++;
+                }
+                if (reg.logToSd) _appendCsvRow(csvRows, dev, reg, ok);
+            }
+        }
+        bi = (uint8_t)(bi + n);
+    }
+    s7Close(client);
+    _finishDevicePoll(dev, csvRows);
+}
+#endif // ENABLE_S7_CLIENT
+
 static void _pollDevice(ModbusDevice& dev) {
     if (!dev.enabled || dev.registerCount == 0) return;
+#if ENABLE_S7_CLIENT == 1
+    if (dev.protocol == 1) { _pollDeviceS7(dev); return; }
+#endif
 
     // Read contiguous registers in one request each: 32 tags = 1..n requests,
     // not 32 TCP connections.
@@ -137,21 +237,7 @@ static void _pollDevice(ModbusDevice& dev) {
             if (reg.logToSd) _appendCsvRow(csvRows, dev, reg, ok);
         }
     }
-    modbusCsvAppendRows(csvRows);
-    diagTraceMark("modbus:poll_done");
-    dev.lastPollMs = (uint32_t)millis();
-
-    // Aggregate all successfully read registers into a single monitor line:
-    // "[DEV_NAME] Label: value unit | Label2: value2 unit2"
-    // This is the RX-buffer line (bufferDados / "Receção de Dados") the alert and
-    // recipient rules scan, so EVERY register that read OK is included — the
-    // per-register "Log" tick only controls the day CSV.
-    if (_rxInjectFn) {
-        char agg[256];
-        const int pos = modbusBuildRxLine(agg, sizeof(agg), dev.name,
-                                          dev.registers, dev.registerCount);
-        if (pos > 0) _rxInjectFn(agg, (size_t)pos);
-    }
+    _finishDevicePoll(dev, csvRows);
 }
 
 // ---- FreeRTOS task function ----------------------------------------

@@ -101,7 +101,8 @@ static const uint8_t TDK_LINE_MAX = 95;
 
 typedef TdkPending PendingQuery;
 static const PendingQuery P_NONE = TDK_P_NONE, P_DVC = TDK_P_DVC, P_MV = TDK_P_MV,
-    P_MC = TDK_P_MC, P_MODE = TDK_P_MODE, P_OUT = TDK_P_OUT, P_STT = TDK_P_STT, P_OTHER = TDK_P_OTHER;
+    P_MC = TDK_P_MC, P_MODE = TDK_P_MODE, P_OUT = TDK_P_OUT, P_STT = TDK_P_STT,
+    P_STAT = TDK_P_STAT, P_FLT = TDK_P_FLT, P_OTHER = TDK_P_OTHER;
 
 struct LogSlot {
     uint32_t ts;
@@ -219,6 +220,15 @@ char          s_autoNote[64] = {0};      // last automatic adjustment (for the p
 uint16_t      s_unattributed = 0;        // listen mode: single values ignored
 uint32_t      s_unattributedLogMs = 0;
 
+// ── protection poll (STAT?/FLT?, once per hour) ────────────────────────────
+// The fault register is latched, so hourly is enough to date an event without
+// putting extra traffic on the measurement cycle.
+#define TDK_FAULT_POLL_MS 3600000UL
+uint32_t      s_lastFaultMs = 0;
+uint8_t       s_faultStep = 0;           // 0 idle, 1 STAT? sent, 2 FLT? sent
+uint8_t       s_lastFltMask = 0;
+uint8_t       s_lastStatMask = 0;
+
 // ── first-contact line test ────────────────────────────────────────────────
 // One query at a time, only queries, never while listen mode is on. It fills the
 // same values the page shows, so a pass means the real poll will work too.
@@ -279,6 +289,32 @@ uint32_t      s_csvRows = 0;
 
 String        s_csvPending;          // LittleFS rows buffered until the window
 uint32_t      s_csvLastFlushMs = 0;
+
+// One # FAULT note per newly-set protection bit. The reader folds `new=` into
+// per-day OT/OVP/SO/AC counts, so a latched bit does not repeat every hour.
+static void tdkCsvAppendFault(uint8_t fresh, uint8_t flt) {
+    time_t now = time(nullptr);
+    if (s_csvEnabled && now > 1000000000L) {
+        struct tm ti = {};
+        localtime_r(&now, &ti);
+        char note[96];
+        snprintf(note, sizeof(note),
+                 "# FAULT %04d-%02d-%02d %02d:%02d:%02d flt=%02X stat=%02X new=%02X\n",
+                 ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
+                 ti.tm_hour, ti.tm_min, ti.tm_sec,
+                 (unsigned)flt, (unsigned)s_lastStatMask, (unsigned)fresh);
+        s_csvPending += note;
+    }
+    char why[64];
+    snprintf(why, sizeof(why), "protection: %s%s%s%s(flt=0x%02X)",
+             (fresh & TDK_FLT_OT) ? "OT " : "",
+             (fresh & TDK_FLT_OVP) ? "OVP " : "",
+             (fresh & TDK_FLT_SO) ? "SO " : "",
+             (fresh & TDK_FLT_AC) ? "AC-fail " : "",
+             (unsigned)flt);
+    pushLog("SYS", why);
+    sendVirtualMessage(String(F("[TDK] ")) + why, WARN);
+}
 
 // ── helpers ────────────────────────────────────────────────────────────────
 void buildInjectLine() {
@@ -389,7 +425,14 @@ static void tdkEnergyAdd(double wh) {
 // One line per day in the CSV series. It is appended to the new day's file,
 // labelled with the day it totals, so a single file does not need reopening.
 static void tdkEnergyAppendDayTotal() {
-    if (!s_csvEnabled || s_dayKey == 0 || s_dayWh <= 0.0) return;
+    // A day with polls but no energy (output off) still needs its coverage line:
+    // poll_fail is what the endurance reader uses for the link.
+    if (!s_csvEnabled || s_dayKey == 0 ||
+        (s_dayWh <= 0.0 && s_daySamples == 0 && s_dayPollFails == 0)) {
+        s_daySamples = 0;
+        s_dayPollFails = 0;
+        return;
+    }
     const int y = s_dayKey / 10000;
     const int m = (s_dayKey / 100) % 100;
     const int d = s_dayKey % 100;
@@ -751,6 +794,19 @@ void handleLine(char* line) {
             s_values.outOn = (toupper((unsigned char)line[0]) == 'O' &&
                               toupper((unsigned char)line[1]) == 'N');
             break;
+        case P_STAT: {
+            uint8_t mask = 0;
+            if (tdkParseHexByte(line, &mask)) s_lastStatMask = mask;
+            break;
+        }
+        case P_FLT: {
+            uint8_t mask = 0;
+            if (!tdkParseHexByte(line, &mask)) break;
+            const uint8_t fresh = (uint8_t)(mask & ~s_lastFltMask);
+            s_lastFltMask = mask;
+            if (fresh) tdkCsvAppendFault(fresh, mask);
+            break;
+        }
         default: {
             // Identity replies (Identify button / manual queries).
             if (!strcmp(s_pendingCmd, "IDN?")) {
@@ -1213,6 +1269,12 @@ void tdkLambdaBegin() {
     }
     s_endTargetH = (uint16_t)configManager.getTdkLambdaEnduranceTargetH();
     s_endStartTs = configManager.getTdkLambdaEnduranceStartTs();
+    // Protection probe: first pass one hour after boot; a latched fault found
+    // then is still reported (with the boot marker as the outage record).
+    s_faultStep = 0;
+    s_lastFaultMs = millis();
+    s_lastFltMask = 0;
+    s_lastStatMask = 0;
     // Boot marker: one line per boot, so gap analysis over a long run (250..2000 h)
     // knows exactly when the recorder itself restarted. Lands in today's file.
     {
@@ -1328,11 +1390,14 @@ void tdkLambdaUpdate() {
     // query was expired before its reply could arrive.
     if (!s_listen && s_pending != P_NONE &&
         tdkReplyExpired(now, s_pendingSinceMs, tdkReplyTimeoutMs(s_pollMs))) {
+        const bool faultProbe = (s_pending == P_STAT || s_pending == P_FLT);
         s_pending = P_NONE;
-        s_pollStep = 0;
-        s_lastPollMs = now;
-        s_dayPollFails++;
-        tdkLogSys("no reply (timeout) - retrying next interval");
+        if (!faultProbe) {
+            s_pollStep = 0;
+            s_lastPollMs = now;
+            s_dayPollFails++;
+            tdkLogSys("no reply (timeout) - retrying next interval");
+        }
     }
 
     // Program sequencer: while a run is active it owns the line and reads at
@@ -1365,6 +1430,23 @@ void tdkLambdaUpdate() {
             default: tdkLambdaSend(String(s_cmdState)); s_pollStep = 0; s_lastPollMs = now; break;
         }
         return;
+    }
+
+    // Slow protection poll: STAT? then FLT?, once per hour, outside the
+    // measurement cycle (the fault register is latched; hourly dates an event
+    // without polluting the telemetry cadence).
+    if (!s_progRun.active && !s_listen && !s_selfTestActive && s_polling &&
+        s_pending == P_NONE) {
+        if (s_faultStep == 0 &&
+            (s_lastFaultMs == 0 || (now - s_lastFaultMs) >= TDK_FAULT_POLL_MS)) {
+            s_lastFaultMs = now;
+            if (tdkLambdaSend(String(F("STAT?")))) s_faultStep = 1;
+        } else if (s_faultStep == 1) {
+            if (tdkLambdaSend(String(F("FLT?")))) s_faultStep = 2;
+            else s_faultStep = 0;
+        } else if (s_faultStep == 2) {
+            s_faultStep = 0;
+        }
     }
 
     // Buffered CSV flush at the configured window (SD or LittleFS: same rule).

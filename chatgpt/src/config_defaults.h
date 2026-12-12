@@ -284,6 +284,9 @@
 #ifndef ENABLE_USB_MSC_STORAGE
   #define ENABLE_USB_MSC_STORAGE      0
 #endif
+#ifndef ENABLE_S7_CLIENT
+  #define ENABLE_S7_CLIENT            0   // S7comm (ISO-on-TCP) client for Siemens PLCs
+#endif
 #ifndef ENABLE_FTP_CLIENT
   #define ENABLE_FTP_CLIENT           0
 #endif

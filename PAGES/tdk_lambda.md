@@ -383,7 +383,8 @@ uma escolha do utilizador. O CSV diário do TDK é o que o EMAILDAY anexa (`/Hom
 
 Trocar de formato a meio do dia **não mistura** os dois no mesmo ficheiro: o ficheiro do dia é
 renomeado com o sufixo do formato que tinha (`TDK_28-11-2026_sensor.csv` / `…_table.csv`) e o novo
-começa de zero com o seu cabeçalho. O `tdk_csv_report.py` ignora as linhas `#`.
+começa de zero com o seu cabeçalho. O `tdk_csv_report.py` ignora as linhas `#`
+(`# BOOT`, `# DAILY_TOTAL`, `# FAULT`).
 
 ### 8.1 Custo de energia
 
@@ -468,25 +469,41 @@ Piloto de endurance configurável (owner 2026-12-06, alvo em horas — não é f
   persistido (`endurance_label`); Start/Reset recusam um nome cujo CSV já exista para a mesma data.
 - **CSV do ensaio**: `/{sys}/endurance.<nome>.<DD-MM-AAAA>.csv` (data de início no nome; SD senão
   LittleFS). Só médias diárias, uma linha por dia:
-  `date,hours,samples,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh,cv_pct,cc_pct,off_pct,out_pct`.
+  `date,hours,samples,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh,cv_pct,cc_pct,off_pct,out_pct,i_cv_avg,v_set_avg,i_set_avg,poll_fail,boots,gaps,ot_ev,ovp_ev,so_ev,ac_ev,cost_eur`.
   `hours` é o tempo de ensaio dentro desse dia (arranque/Stop a meio contam só a parte do dia); as
-  médias são ponderadas pelas `samples` de cada janela do CSV diário TDK; antes de ler, o
-  escritor do TDK faz **flush** do buffer (o CSV diário só é escrito no intervalo de 30 min), Grava no fecho do dia
+  médias são pesadas pelos `samples` de cada janela. `i_cv_avg` é a corrente média **só em CV**
+  (fuga do banco, sem misturar CC/off); `v_set_avg`/`i_set_avg` dizem se o setpoint mudou no dia;
+  `poll_fail`/`boots`/`gaps` medem a cobertura (timeouts, reinícios do gravador, janelas em falta —
+  uma janela conta como lacuna quando o intervalo entre linhas passa de 1,5× a janela configurada);
+  `ot_ev`/`ovp_ev`/`so_ev`/`ac_ev` contam **eventos** de proteção; `cost_eur` usa o `kwh_price` do
+  dia (`0` = preço desligado). Grava no fecho do dia
   (a mesma janela calma do rollup semanal) e uma linha parcial no Stop/alvo atingido — **1 a 2
   escritas por dia**, sem heap (acumulador fixo em BSS; lê o CSV diário linha a linha). Idempotente
   por data (catch-up de 7 dias); no alvo o ensaio fecha sozinho e o ficheiro fica guardado. O
   `endurance.*.csv` está **protegido da limpeza automática** (a data é o início; um ensaio longo
   pareceria antigo) — apaga-se à mão no explorador quando já não interessar.
+- **Sonda de proteções** (1×/h, fora do ciclo de medida): `STAT?` e depois `FLT?`. Um bit novo no
+  registo de falha escreve `# FAULT <ts> flt=XX stat=XX new=XX` no CSV do dia e uma linha `WARN` no
+  monitor. O registo é *latched*: uma falha que persiste não gera uma linha por hora; a primeira
+  sonda depois de um boot relata de novo o que estiver latched (o `# BOOT` marca o reinício). Um
+  timeout da sonda **não** conta como `poll_fail` do link de medida. O email diário (EMAILDAY) leva a
+  mesma contagem numa linha `Eventos   boots … OT … OVP … SO … AC …`.
 - **Marcador de arranque**: cada boot escreve `# BOOT <ts> uptime_s=<n> target_h=<n>` no CSV do dia
   (uma linha por arranque: a análise de lacunas sabe quando o gravador reiniciou).
 - **DAILY_TOTAL** enriquecido: `# DAILY_TOTAL <data> wh=… kwh=… cost_eur=… samples=<n> poll_fail=<n>`
-  — quantas leituras entraram no dia e quantos timeouts houve (saúde do link durante o ensaio).
+  — quantas leituras entraram no dia e quantos timeouts houve (saúde do link durante o ensaio). A
+  linha é escrita no ficheiro do **dia seguinte** (no rollover); o leitor do ensaio vai buscá-la ao
+  ficheiro seguinte e confere a data dentro da linha antes de somar o `poll_fail` ao dia certo.
+- **Retenção**: o CSV do ensaio é protegido da limpeza automática (uma linha/dia é a memória do
+  ensaio). O CSV **bruto** segue a limpeza normal: para 2000 h de forma de onda é preciso **SD**;
+  sem SD (só LittleFS) os ficheiros antigos desaparecem e fica o resumo diário — a linha do ensaio
+  não se perde.
 - **Leituras do ensaio** (fonte a alimentar um **banco de condensadores**, nunca um individual):
   *fuga* = `i_meas` em CV com carga estabilizada (soma das fugas do banco; um degrau indica anomalia,
   mas não é atribuível a um condensador sem instrumentação por ramo); *deriva de C do banco* = passo
   de carga a corrente constante no Programa existente → `C = I·Δt/ΔV` por semana; *regulação* =
-  `v_set` vs `v_meas` + min/max por janela; *energia* = Wh/DAILY_TOTAL; *cobertura* = lacunas +
-  samples/poll_fail por dia.
+  `v_set_avg` vs `v_avg` + min/max por janela; *energia* = Wh/DAILY_TOTAL; *cobertura* = `gaps` +
+  `samples`/`poll_fail`/`boots` por dia; *falhas* = `ot_ev`/`ovp_ev`/`so_ev`/`ac_ev`.
 - **API**: `/api/tdk-lambda-status` traz `enduranceTargetH`, `enduranceStartTs`, `enduranceElapsedH`,
   `endurancePct`, `daySamples`, `dayPollFails`; `/api/tdk-lambda-config` GET/POST
   `endurance_target_h` + `endurance_action` + `endurance_label` (`start`/`reset`/`stop`;
@@ -610,6 +627,7 @@ silêncio).
 | 8 | Cartões de proximidade/Modbus/CAN/USB/rádio sem marca de dados velhos | Low | **parcial**: ambiente, TDK e **Modbus** (`lastPollMs` > 3× intervalo → `~`); CAN/USB/rádio não têm timestamp no runtime — precisam de um `lastRxMs` antes de poderem marcar |
 | 10 | **T48 — separador Program mal construído**: os 5 botões `−` (repeat + V/I/P/Energy) tinham o `>` do fecho de tag em falta (`title='…'&minus;</button>`), pelo que o `−` era comido como atributo e o botão ficava **vazio**; e as regras `!important` do `core.css` (pill `9999px`, `padding:8px 24px`, `min-height:40px`, `font-size:13px`) sobrepunham-se aos steppers de 26×28, empurrando cada botão para cima do campo de valor. Além disso a tabela do programa (9 colunas) herdava as larguras de 6 colunas de `.tdk-tbl` (13/10/17/28/16/16 = 100 %), pelo que **Threshold, For s e os botões de linha ficavam com 0 px** e o select *Until* saía da caixa | **Fixed** | fecho de tag corrigido nos 5 botões; bloco `.tdk-lambda button{…!important}` (pill/padding/min-height/radius/fonte) para o console voltar a mandar nos seus controlos; `table-layout:auto` + `width:max-content` na tabela do programa (scroll lateral em vez de sobreposição); botões de linha em grelha 2×2; selectores de passo movidos para a linha **Arrow step**; valores a 12 px em 44 px. Verificado a 1440 e 1024 px (`tests/web/build_desktop_shots.py tdk_lambda`) |
 | 11 | **Endurance sem identificação nem histórico diário (pedido Nuno, 2026-12-08):** o bloco só tinha o alvo em horas; não havia forma de saber a que ensaio pertencia nem médias por dia. **Adicionado:** campo **Run name** (8–10 letras/dígitos, `-`/`_`; bloqueado durante o ensaio) ao lado do *Target h*; ficheiro `/{sys}/endurance.<nome>.<DD-MM-AAAA>.csv` (data de início no nome) com **uma linha por dia e só médias** (`date,hours,samples,v_avg,v_min,v_max,i_avg,i_min,i_max,p_avg,wh,cv_pct,cc_pct,off_pct,out_pct`); grava no fecho do dia + uma linha parcial no Stop/alvo (1–2 escritas/dia, acumulador fixo em BSS, sem heap); Start/Reset recusam nome repetido no mesmo dia; no alvo o ensaio fecha sozinho e o ficheiro fica guardado. | Feature | `tdk_endurance.{h,cpp}`, `tdk_lambda.cpp` (label persistida), `tdk_lambda_handler.cpp`, `page_tdk_lambda_asset.cpp`, `ConfigManager.h`; testes `test_tdk_endurance.cpp` + `test_tdk_endurance.js`. |
+| 12 | **Endurance não distinguia fuga em CV de falha da fonte (pedido Nuno, 2026-12-12):** `i_avg` misturava CV/CC/off, não havia contagem de proteções nem cobertura (`poll_fail`/`boots`/lacunas) na linha diária. **Adicionado:** `i_cv_avg`, `v_set_avg`/`i_set_avg`, `poll_fail`, `boots`, `gaps`, `ot_ev`/`ovp_ev`/`so_ev`/`ac_ev` e `cost_eur` na linha diária; sonda `STAT?`/`FLT?` 1×/h com `# FAULT … new=` só em bits novos; `poll_fail` lido do `# DAILY_TOTAL` do ficheiro do dia seguinte (com conferência da data). **Limite:** sem SD o CSV bruto é limpo (fica o resumo diário, protegido). | Feature | `tdk_weekly.h`, `tdk_endurance.{h,cpp}`, `tdk_lambda_scpi.h`, `tdk_lambda.cpp`; testes `test_weekly_rollup.cpp`, `test_tdk_lambda_parser.cpp`, `test_tdk_endurance.cpp`. |
 
 ## 12. Source map
 
@@ -631,6 +649,7 @@ silêncio).
 | Hooks | `loop_impl.h` (RX copy + TX echo), `setup_impl.h` (`tdkLambdaBegin`) |
 | Config | `ConfigManager.h` (`get/setTdkLambda*`, incl. `csv_every`), `ConfigManager.cpp` (defaults) |
 | Análise do CSV | `tests/packs/rs232/tdk_csv_report.py` (relatório + SVG, `--selftest`) |
+| Agregação diária (fold + marcadores) | `chatgpt/src/tdk_weekly.h` (+ `tests/native/test_weekly_rollup.cpp`) |
 
 - **RAM**: os anéis (log do console 32 entradas + amostras 4 h) vivem em **PSRAM** (alocados no
   `tdkLambdaBegin()`, fallback interno) — o `.bss` do módulo é < 1 KB. O CSV do dia reserva os

@@ -182,7 +182,7 @@ inline bool tdkMapPlausible(const float* f, uint8_t n, const uint8_t map[6],
 // Query classification (the reply parser needs to know what it asked for).
 enum TdkPending : uint8_t {
     TDK_P_NONE = 0, TDK_P_DVC, TDK_P_MV, TDK_P_MC,
-    TDK_P_MODE, TDK_P_OUT, TDK_P_STT, TDK_P_OTHER
+    TDK_P_MODE, TDK_P_OUT, TDK_P_STT, TDK_P_STAT, TDK_P_FLT, TDK_P_OTHER
 };
 
 inline TdkPending tdkClassify(const char* upperCommand) {
@@ -193,7 +193,36 @@ inline TdkPending tdkClassify(const char* upperCommand) {
     if (!strncmp(upperCommand, "MODE?", 5)) return TDK_P_MODE;
     if (!strncmp(upperCommand, "OUT?", 4))  return TDK_P_OUT;
     if (!strncmp(upperCommand, "STT?", 4))  return TDK_P_STT;
+    if (!strncmp(upperCommand, "STAT?", 5)) return TDK_P_STAT;
+    if (!strncmp(upperCommand, "FLT?", 4))  return TDK_P_FLT;
     return TDK_P_OTHER;
+}
+
+// FLT? bits (Genesys manual cap. 7): OT, OVP, SO (shut-off), AC fail, ENA, FOLD, FB.
+enum : uint8_t {
+    TDK_FLT_OT = 0x01, TDK_FLT_OVP = 0x02, TDK_FLT_SO = 0x04, TDK_FLT_AC = 0x08
+};
+
+// "0A" / "0a" / " 0A" -> 10. One or two hex digits, trailing spaces/CR/LF only.
+inline bool tdkParseHexByte(const char* s, uint8_t* out) {
+    if (!s || !out) return false;
+    while (*s == ' ' || *s == '\t') ++s;
+    uint8_t v = 0;
+    int n = 0;
+    for (; n < 2; ++n) {
+        const char ch = s[n];
+        uint8_t d;
+        if (ch >= '0' && ch <= '9') d = (uint8_t)(ch - '0');
+        else if (ch >= 'A' && ch <= 'F') d = (uint8_t)(ch - 'A' + 10);
+        else if (ch >= 'a' && ch <= 'f') d = (uint8_t)(ch - 'a' + 10);
+        else break;
+        v = (uint8_t)((v << 4) | d);
+    }
+    if (n == 0) return false;
+    while (s[n] == ' ' || s[n] == '\t' || s[n] == '\r' || s[n] == '\n') ++n;
+    if (s[n] != '\0') return false;
+    *out = v;
+    return true;
 }
 
 // What kind of reply to expect for a command the operator typed (or the poll
@@ -205,11 +234,13 @@ inline TdkPending tdkPendingForSend(const char* upperCommand,
                                     const char* cmdV, const char* cmdI,
                                     const char* cmdState) {
     if (!upperCommand) return TDK_P_OTHER;
+    // The configured state query owns its slot even if the generic classifier
+    // would read the same text as a different query (custom profiles).
+    if (cmdState && !strcmp(upperCommand, cmdState)) return TDK_P_MODE;
     const TdkPending cls = tdkClassify(upperCommand);
     if (cls != TDK_P_OTHER) return cls;
     if (cmdV && !strcmp(upperCommand, cmdV))         return TDK_P_MV;
     if (cmdI && !strcmp(upperCommand, cmdI))         return TDK_P_MC;
-    if (cmdState && !strcmp(upperCommand, cmdState)) return TDK_P_MODE;
     return TDK_P_OTHER;
 }
 

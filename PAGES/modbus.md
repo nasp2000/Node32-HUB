@@ -144,6 +144,26 @@ register `order` (**strings**) — see HIGH finding in §11.
 
 ---
 
+## 6b. S7comm devices (Siemens fallback)
+
+A device on `/modbus-tcp` can speak **S7comm (ISO-on-TCP, port 102)** instead of
+Modbus TCP: `protocol=1`, plus `s7Rack`, `s7Slot` (TSAP) and `s7Db` (data
+block). The registers keep the Modbus model — `addr` is the **word index** in the
+DB (`DBWn`), `type`/`order`/`scale`/`offset` apply as usual — so a Siemens `Int`
+at `DB1.DBW4` is `addr=4, type=INT16, order=ABCD`.
+
+Why it exists: an S7-1200/1500 can only be read over Modbus TCP when the PLC
+program runs Siemens' `MB_SERVER` **and** the CPU allows PUT/GET; S7comm needs
+the CPU's *permit access with PUT/GET* and **non-optimised** DBs, but no
+program change. The client is our own implementation (TPKT/COTP + S7 PDU,
+`chatgpt/src/s7_client.cpp`) — no Siemens or snap7 code, and no new library.
+
+Everything downstream is shared with Modbus: the same poll tail writes the day
+CSV, feeds the chart with `mb_<slaveId>_<label>` keys, and injects the same RX
+line, so **recipients, alerts, EMAILDAY, the chart page and the scheduled
+commands see an S7 register exactly like a Modbus one**. Frames live in PSRAM
+(allocated once, reused) to keep the internal heap free.
+
 ## 7. Server API
 
 | Endpoint | Method | Handler | Purpose / shape |
@@ -295,6 +315,7 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 | # | Finding | Pri | Suggestion |
 |---|---|---|---|
 | 1 | **TCP register types were corrupted on save** — the editor posts `type`/`order` as names (`"FLOAT32"`, `"CDAB"`), the handler did `r["type"] | (uint8_t)0` (a string cannot be converted, so it became `0`), and the runtime parses uint8, so any save from `/modbus-tcp` silently collapsed every register to UINT16/ABCD. **Fixed:** `modbus_reg_types.h` is the single mapping (UINT16=0...BIT=5, COIL/DISCRETE->BIT, ABCD=0...DCBA=3, case-insensitive); the POST accepts names **and** codes; the editor translates the stored code back to a name (`_mbTypeName`/`_mbOrderName`) and builds each row's selects from its own register (the old code used register 0 for every row). Storage stays numeric — `modbus_runtime.cpp` is unchanged. Tests: native `test_modbus_reg_types.cpp` (5 cases/46 assertions) + `test_modbus.js` (+10 assertions). | High | **fixed** |
+| 0 | **S7comm fallback for PLCs that cannot run MB_SERVER.** Adds `protocol`/`s7Rack`/`s7Slot`/`s7Db` per TCP device and a from-scratch S7 client (TPKT/COTP/Read Var, ≤32 items per request, PDU-sized batches). Same registers, same poll tail: CSV/chart/EMAILDAY/recipients/alerts behave as Modbus. Validated against a snap7 server and against our PLC emulator in the simulator (families 300/400/1200/1500/200-SMART/LOGO, PUT/GET-off and optimised-DB failure paths). | High | **new** |
 | 2 | `POST /api/modbus/config` now rejects `regs.size() > MODBUS_MAX_REGISTERS` with an explicit error; device count is still clamped by the runtime at 4. | Low | Validate device count too and return the error shape the page shows. |
 | 3 | Hardcoded PT across HTML fallbacks, alerts/confirms and tab labels; tab engine matches h2 text (`'configuração global'`…) so translating headers breaks tab wiring. | Medium | English fallbacks + match sections by id/class, not translated text. |
 | 4 | Live endpoint formats values with fixed `dtostrf(…,1,4)`/`toFixed(4)` regardless of the `pretty` setting — decimal-heavy noise for INT registers. | Low | Honor pretty flag / format by register type. |

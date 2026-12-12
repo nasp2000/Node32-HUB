@@ -91,8 +91,12 @@ struct ModbusDevice {
     char     name[32];                            // Display name
     bool     enabled;                             // When false, skip polling
     bool     isTcp;                               // true = TCP; false = RTU
+    uint8_t  protocol;                            // 0 = Modbus, 1 = S7comm (ISO-on-TCP :102)
     char     tcpHost[64];                         // IP or hostname (TCP only)
     uint16_t tcpPort;                             // TCP port, default 502
+    uint8_t  s7Rack;                              // S7 TSAP rack (0..7)
+    uint8_t  s7Slot;                              // S7 TSAP slot (0..31)
+    uint16_t s7Db;                                // S7 data block read by this device
     uint32_t pollIntervalMs;                      // How often to poll (ms)
     uint8_t  retries;                             // Max retry attempts per register
     uint16_t timeoutMs;                           // Response timeout per exchange (ms)
@@ -164,6 +168,10 @@ struct ModbusDevice {
     uint8_t  slaveId;
     char     name[32];
     bool     enabled;
+    uint8_t  protocol;
+    uint8_t  s7Rack;
+    uint8_t  s7Slot;
+    uint16_t s7Db;
     uint32_t pollCount;
     uint32_t errorCount;
     uint32_t lastPollMs;

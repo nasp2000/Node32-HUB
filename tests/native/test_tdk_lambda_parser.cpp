@@ -65,7 +65,8 @@ TEST_CASE("tdkClassify maps queries to the reply parser") {
     CHECK(tdkClassify("MODE?") == TDK_P_MODE);
     CHECK(tdkClassify("OUT?")  == TDK_P_OUT);
     CHECK(tdkClassify("STT?")  == TDK_P_STT);
-    CHECK(tdkClassify("STAT?") == TDK_P_OTHER);
+    CHECK(tdkClassify("STAT?") == TDK_P_STAT);
+    CHECK(tdkClassify("FLT?")  == TDK_P_FLT);
     CHECK(tdkClassify("PV 100") == TDK_P_OTHER);
 }
 
@@ -384,4 +385,21 @@ TEST_CASE("tdkCsvFileIsTable: what layout does the day file already have") {
     CHECK_FALSE(tdkCsvFileIsTable("2026-11-28 00:01:08, vout, 600.00"));
     CHECK_FALSE(tdkCsvFileIsTable("# timestamp, vout, 600.00"));
     CHECK_FALSE(tdkCsvFileIsTable(nullptr));
+}
+
+TEST_CASE("STAT?/FLT? replies: two hex digits, classified for the slow probe") {
+    uint8_t v = 0xAA;
+    CHECK(tdkParseHexByte("03", &v));
+    CHECK(v == 0x03);
+    CHECK(tdkParseHexByte(" 0a\r\n", &v));
+    CHECK(v == 0x0a);
+    CHECK(tdkParseHexByte("FF", &v));
+    CHECK(v == 0xFF);
+    CHECK_FALSE(tdkParseHexByte("", &v));       // nothing
+    CHECK_FALSE(tdkParseHexByte("OK", &v));     // command accepted
+    CHECK_FALSE(tdkParseHexByte("CV", &v));     // MODE? reply
+    CHECK_FALSE(tdkParseHexByte("123", &v));    // three digits: not a byte
+    CHECK(tdkClassify("STAT?") == TDK_P_STAT);
+    CHECK(tdkClassify("FLT?") == TDK_P_FLT);
+    CHECK((TDK_FLT_OT | TDK_FLT_OVP | TDK_FLT_SO | TDK_FLT_AC) == 0x0F);
 }

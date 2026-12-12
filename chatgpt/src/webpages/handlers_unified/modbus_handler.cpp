@@ -305,8 +305,12 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
             nd["name"]      = String(d["name"] | "Device");
             nd["enabled"]   = d["enabled"]    | false;
             nd["isTcp"]     = d["isTcp"]      | false;
+            nd["protocol"]  = (uint8_t)(d["protocol"] | (uint8_t)0);   // 0 Modbus, 1 S7comm
             nd["tcpHost"]   = String(d["tcpHost"] | "");
             nd["tcpPort"]   = d["tcpPort"]    | (uint16_t)502;
+            nd["s7Rack"]    = (uint8_t)(d["s7Rack"] | (uint8_t)0);
+            nd["s7Slot"]    = (uint8_t)(d["s7Slot"] | (uint8_t)1);
+            nd["s7Db"]      = (uint16_t)(d["s7Db"] | (uint16_t)1);
             uint32_t pollMs = d["pollMs"] | MODBUS_POLL_MIN_MS;
             nd["pollMs"]    = modbusClampPollMs(pollMs);
             nd["retries"]   = d["retries"]    | (uint8_t)3;

@@ -77,6 +77,10 @@ uint8_t modbusLoadDevicesFromConfig() {
                 strlcpy(d.name,    dev["name"]      | "Device", sizeof(d.name));
                 d.enabled        = dev["enabled"]   | false;
                 d.isTcp          = dev["isTcp"]     | false;
+                d.protocol       = dev["protocol"]  | (uint8_t)0;   // 0 Modbus, 1 S7comm
+                d.s7Rack         = dev["s7Rack"]    | (uint8_t)0;
+                d.s7Slot         = dev["s7Slot"]    | (uint8_t)1;
+                d.s7Db           = dev["s7Db"]      | (uint16_t)1;
                 strlcpy(d.tcpHost, dev["tcpHost"]   | "", sizeof(d.tcpHost));
                 d.tcpPort        = dev["tcpPort"]   | (uint16_t)502;
                 d.pollIntervalMs = modbusClampPollMs(dev["pollMs"] | MODBUS_POLL_MIN_MS);
@@ -134,6 +138,10 @@ void modbusSaveDevicesToConfig() {
             dev["name"]      = d.name;
             dev["enabled"]   = d.enabled;
             dev["isTcp"]     = d.isTcp;
+            dev["protocol"]  = d.protocol;
+            dev["s7Rack"]    = d.s7Rack;
+            dev["s7Slot"]    = d.s7Slot;
+            dev["s7Db"]      = d.s7Db;
             dev["tcpHost"]   = d.tcpHost;
             dev["tcpPort"]   = d.tcpPort;
             dev["pollMs"]    = d.pollIntervalMs;

@@ -38,6 +38,35 @@ void feed(IpgWeekCtx& c, const char* line) { ipgWeekFold(&c, line, strlen(line))
 }  // namespace
 
 // ---- TDK ---------------------------------------------------------------------
+TEST_CASE("TDK day markers: poll_fail, boots, protection bits and gaps") {
+    TdkWeekCtx c;
+    tdkWeekReset(&c);
+    c.expectedMs = 600000;   // 10-min CSV window
+    feed(c, "timestamp,v_meas,v_set,i_meas,i_set,p_w,ovp,uvl,mode,out,samples,"
+                    "v_min,v_max,i_min,i_max,wh");
+    feed(c, "2026-12-08 10:00:00,120,120,0.5,0.6,60,125,110,CV,ON,10,119,121,0.4,0.6,1000");
+    feed(c, "# FAULT 2026-12-08 10:05:00 flt=03 stat=03 new=03");
+    feed(c, "2026-12-08 10:10:00,119,120,1.5,1.6,178.5,125,110,CC,ON,10,118,120,1.4,1.7,1010");
+    feed(c, "2026-12-08 10:50:00,119,120,1.5,1.6,178.5,125,110,CV,ON,10,118,120,1.4,1.7,1020");
+    feed(c, "# BOOT 2026-12-08 10:55:00 uptime_s=5 target_h=500");
+    feed(c, "# DAILY_TOTAL 2026-12-08 wh=20.000000 kwh=0.020000 cost_eur=0.000000 "
+                    "samples=30 poll_fail=4");
+
+    CHECK(c.n == 30);
+    CHECK(c.pollFails == 4);
+    CHECK(c.boots == 1);
+    CHECK(c.faults == 1);
+    CHECK(c.gaps == 1);                       // 10:10 -> 10:50 is 4 windows
+    CHECK(c.evOt == 1);                       // new=03: OT + OVP
+    CHECK(c.evOvp == 1);
+    CHECK(c.evSo == 0);
+    CHECK(c.evAc == 0);
+    CHECK(c.iCvSum == doctest::Approx(20.0)); // 0.5*10 + 1.5*10, CV rows only
+    CHECK(c.nCv == 20);
+    CHECK(c.vSetSum == doctest::Approx(3600.0));
+    CHECK(c.nSet == 30);
+}
+
 TEST_CASE("TDK table: weighted averages, day min/max, energy delta, mode share") {
     TdkWeekCtx c;
     tdkWeekReset(&c);
@@ -92,10 +121,13 @@ TEST_CASE("TDK email body carries the summary and the 2-hour table") {
                  "119.0,121.0,0.90,1.10,%.1f", h, 100.0 + h * 10);
         feed(c, row);
     }
+    feed(c, "# BOOT 2026-12-08 23:59:00 uptime_s=5 target_h=0");
+    feed(c, "# FAULT 2026-12-08 12:00:00 flt=02 stat=02 new=02");
     const std::string body = tdkReportBody("08-12-2026", c);
     CHECK(body.find("Registos: (TDK 08-12-2026)") == 0);
     CHECK(body.find("Tensao") != std::string::npos);
     CHECK(body.find("Energia") != std::string::npos);
+    CHECK(body.find("Eventos   boots 1   OT 0 . OVP 1 . SO 0 . AC 0") != std::string::npos);
     CHECK(body.find("Hora") != std::string::npos);
     CHECK(body.find("00H") != std::string::npos);
     CHECK(body.find("22H") != std::string::npos);

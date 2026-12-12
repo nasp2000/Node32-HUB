@@ -836,11 +836,11 @@ test_modbus_weekly$(BIN_EXT): test_modbus_weekly.cpp $(SRC_DIR)/modbus_weekly.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_modbus_weekly.cpp
 
 # --- weekly_rollup: TDK/Amada/IPG day CSV -> weekly row + email body ---------
-test_weekly_rollup$(BIN_EXT): test_weekly_rollup.cpp $(SRC_DIR)/weekly_rollup.h $(SRC_DIR)/tdk_weekly.h $(SRC_DIR)/amada_weekly.h $(SRC_DIR)/ipg_weekly.h
+test_weekly_rollup$(BIN_EXT): test_weekly_rollup.cpp $(SRC_DIR)/weekly_rollup.h $(SRC_DIR)/tdk_weekly.h $(SRC_DIR)/tdk_lambda_scpi.h $(SRC_DIR)/amada_weekly.h $(SRC_DIR)/ipg_weekly.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_weekly_rollup.cpp
 
 # --- tdk_endurance: run name + daily average row --------------------------
-test_tdk_endurance$(BIN_EXT): test_tdk_endurance.cpp $(SRC_DIR)/tdk_endurance.h $(SRC_DIR)/tdk_weekly.h
+test_tdk_endurance$(BIN_EXT): test_tdk_endurance.cpp $(SRC_DIR)/tdk_endurance.h $(SRC_DIR)/tdk_weekly.h $(SRC_DIR)/tdk_lambda_scpi.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_tdk_endurance.cpp
 
 # --- modbus_page_contract: TCP editor field ids the JS reads back ---
