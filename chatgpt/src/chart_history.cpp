@@ -920,6 +920,13 @@ String chartHistoryModbusPathForDate(const String &systemName, const String &dat
     return "/" + safeName + "/" + safeName + "_MODBUS_" + dateId + ".chart";
 }
 
+// S7 source keeps its own day file: <sys>/<sys>_S7_<date>.chart
+String chartHistoryS7PathForDate(const String &systemName, const String &dateId) {
+    String safeName = chartHistorySanitizeSystemName(systemName);
+    if (safeName.length() == 0) safeName = "S7_LOG";
+    return "/" + safeName + "/" + safeName + "_S7_" + dateId + ".chart";
+}
+
 String chartHistoryModbusPathForTm(const String &systemName, const struct tm &ti) {
     char dateId[11];
     snprintf(dateId, sizeof(dateId), "%02d-%02d-%04d",

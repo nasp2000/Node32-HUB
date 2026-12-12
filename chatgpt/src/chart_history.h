@@ -185,6 +185,7 @@ struct ModbusChartRecord {
 
 // Path: /{safeName}/{safeName}_MODBUS_DD-MM-YYYY.chart
 String chartHistoryModbusPathForDate(const String &systemName, const String &dateId);
+String chartHistoryS7PathForDate(const String &systemName, const String &dateId);
 String chartHistoryModbusPathForTm(const String &systemName, const struct tm &ti);
 
 // Open (or verify) a Modbus chart file with caller-supplied column definitions.
@@ -209,8 +210,10 @@ bool chartHistoryStreamModbusJson(Print &out, const String &path,
 
 // --- Proximity chart support (float32 records, same binary layout as Modbus) ---
 static const uint8_t CHART_HISTORY_SOURCE_PROXIMITY      = 4;
+static const uint8_t CHART_HISTORY_SOURCE_S7             = 5;
 // Max columns: PROXIMITY_CHANNELS (up to 8) × 3 metrics (in, out, ppm) = 24
 static const uint8_t CHART_HISTORY_PROXIMITY_MAX_COLUMNS = 24;
+static const uint8_t CHART_HISTORY_S7_MAX_COLUMNS        = 32;
 
 // Proximity chart record (up to 24 float columns).
 struct ProximityChartRecord {
