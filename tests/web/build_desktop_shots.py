@@ -244,6 +244,31 @@ RECIPIENTS_SEED = r"""
 </script>
 """
 
+
+S7_SEED = r"""
+<script>
+(function(){
+  var cfg = { devices: [
+    { slaveId: 7, name:'S7 1', enabled:true, isTcp:true, protocol:1, tcpHost:'192.168.1.6', tcpPort:102,
+      s7Rack:0, s7Slot:1, s7Db:1, pollMs:60000, retries:1, timeoutMs:3000,
+      regs:[{addr:0,fc:3,type:0,order:0,bit:0,label:'Word 0',unit:'',scale:1,offset:0,log:true,pretty:false},
+            {addr:1,fc:3,type:0,order:0,bit:0,label:'Word 1',unit:'',scale:1,offset:0,log:true,pretty:false}] },
+    { slaveId: 1, name:'Sim .6', enabled:true, isTcp:true, tcpHost:'192.168.1.6', tcpPort:502, protocol:0, regs:[] }
+  ]};
+  var live = [{ name:'S7 1', pollCount: 12, errorCount: 0,
+    regs:[{label:'Word 0',val:4660,unit:'',ok:true},{label:'Word 1',val:22136,unit:'',ok:true}] }];
+  var of = window.fetch;
+  window.fetch = function(u, o){
+    if (String(u).indexOf('/api/modbus/config') === 0 && (!o || o.method !== 'POST'))
+      return Promise.resolve({ ok:true, json:function(){return Promise.resolve(JSON.parse(JSON.stringify(cfg)));} });
+    if (String(u).indexOf('/api/modbus/live') === 0)
+      return Promise.resolve({ ok:true, json:function(){return Promise.resolve(JSON.parse(JSON.stringify(live)));} });
+    return of(u, o);
+  };
+})();
+</script>
+"""
+
 MODBUS_RTU_SEED = r"""
 <script>
 (function () {
@@ -1070,6 +1095,7 @@ PAGES = {
     'grbl_controller': ('page_grbl_controller_asset.cpp', GRBL_SEED, 'built'),
     'modbus_rtu': ('page_modbus_asset.cpp', MODBUS_RTU_SEED, 'fragment'),
     'modbus_live': ('page_modbus_asset.cpp', MODBUS_LIVE_SEED, 'fragment'),
+    's7': ('page_s7_asset.h', S7_SEED, 'raw'),
     'rambox': ('page_rambox_asset.h', RAMBOX_SEED, 'fragment'),
     'hx711': ('page_hx711_asset.h', HX711_SEED, 'fragment'),
     'ina226': ('page_ina226_asset.h', INA226_SEED, 'fragment'),

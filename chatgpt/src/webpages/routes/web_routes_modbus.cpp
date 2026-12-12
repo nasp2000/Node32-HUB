@@ -8,6 +8,9 @@
 #include "../renderers/modbus_renderer.h"
 #include "../renderers/page_render_common.h"
 #include "../assets/page_modbus_asset.h"
+#if ENABLE_S7_CLIENT == 1
+#include "../assets/page_s7_asset.h"
+#endif
 
 extern ConfigManager configManager;
 
@@ -229,6 +232,21 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
 #if ENABLE_MODBUS_TCP==1
     // TCP config page: /modbus-tcp — chunked PROGMEM streaming (~18KB, no heap buffer)
     // PAGE_MODBUS_TCP already embeds auto.js and the init call, so includeAutoJs=false.
+#if ENABLE_S7_CLIENT == 1
+    // S7comm page: edits the protocol=1 devices of the shared Modbus config, so
+    // the Modbus page/config is untouched and the data files stay separate.
+    registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!context.allowHtmlClient(request)) return;
+        AsyncWebServerResponse* response = request->beginResponse(200, "text/html; charset=utf-8", FPSTR(PAGE_S7_HTML));
+        if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+        context.decrementActiveHtmlSessions();
+        context.logServed(request, "/s7", 0, false);
+    });
+#endif
+
     registerPageGet("/modbus-tcp", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (sendNotModifiedIfCached(request)) return;

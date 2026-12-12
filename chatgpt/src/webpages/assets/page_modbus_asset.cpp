@@ -611,25 +611,6 @@ function _renderTcpDev(d,di){
     +'<input type="number" id="d_'+di+'_port" value="'+(d.tcpPort||502)+'" min="1" max="65535" style="width:80px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
     +'</label>'
     +'<label style="display:flex;flex-direction:column;gap:3px">'
-     +'<span style="font-size:11px;color:#94a3b8" title="Modbus TCP (:502) ou S7comm (:102, Siemens)" data-i18n-title="modbusTipProtocol">Protocolo / Protocol</span>'
-     +'<select id="d_'+di+'_proto" style="padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
-      +'<option value="0"'+(Number(d.protocol||0)===0?' selected':'')+'>Modbus TCP</option>'
-      +'<option value="1"'+(Number(d.protocol||0)===1?' selected':'')+'>S7comm (Siemens)</option>'
-     +'</select>'
-    +'</label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px">'
-     +'<span style="font-size:11px;color:#94a3b8" title="S7: rack do TSAP (0..7)" data-i18n-title="modbusTipS7Rack">S7 Rack</span>'
-     +'<input type="number" id="d_'+di+'_rack" value="'+(d.s7Rack||0)+'" min="0" max="7" style="width:70px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
-    +'</label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px">'
-     +'<span style="font-size:11px;color:#94a3b8" title="S7: slot do TSAP (0..31)" data-i18n-title="modbusTipS7Slot">S7 Slot</span>'
-     +'<input type="number" id="d_'+di+'_slot" value="'+((d.s7Slot===undefined)?1:d.s7Slot)+'" min="0" max="31" style="width:70px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
-    +'</label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px">'
-     +'<span style="font-size:11px;color:#94a3b8" title="S7: bloco de dados (DB) onde os registos vivem" data-i18n-title="modbusTipS7Db">S7 DB</span>'
-     +'<input type="number" id="d_'+di+'_db" value="'+(d.s7Db||1)+'" min="1" max="65535" style="width:80px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
-    +'</label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px">'
     +'<span style="font-size:11px;color:#94a3b8" title="Poll interval in ms" data-i18n-title="modbusTipPollMs">Intervalo / Poll (ms)</span>'
     +'<input type="number" id="d_'+di+'_poll" value="'+(d.pollMs||60000)+'" min="60000" max="7200000" step="60000" style="width:90px;padding:6px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:4px;font-size:13px">'
     +'</label>'
@@ -715,10 +696,6 @@ function mbCollectForm(){
   var nd={
    slaveId:parseInt(_gv('d_'+di+'_sid'))||1, name:_gv('d_'+di+'_name')||'TCP',
    enabled:_gc('d_'+di+'_en'), isTcp:true,
-   protocol:parseInt(_gv('d_'+di+'_proto'))||0,
-   s7Rack:parseInt(_gv('d_'+di+'_rack'))||0,
-   s7Slot:(_gv('d_'+di+'_slot')==='')?1:parseInt(_gv('d_'+di+'_slot')),
-   s7Db:parseInt(_gv('d_'+di+'_db'))||1,
    tcpHost:_gv('d_'+di+'_host'), tcpPort:parseInt(_gv('d_'+di+'_port'))||502,
    pollMs:parseInt(_gv('d_'+di+'_poll'))||60000,
    retries:parseInt(_gv('d_'+di+'_ret'))||3,
