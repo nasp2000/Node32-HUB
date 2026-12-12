@@ -1095,7 +1095,7 @@ PAGES = {
     'grbl_controller': ('page_grbl_controller_asset.cpp', GRBL_SEED, 'built'),
     'modbus_rtu': ('page_modbus_asset.cpp', MODBUS_RTU_SEED, 'fragment'),
     'modbus_live': ('page_modbus_asset.cpp', MODBUS_LIVE_SEED, 'fragment'),
-    's7': ('page_s7_asset.h', S7_SEED, 'raw'),
+    's7': ('page_s7_asset.h', S7_SEED, 'fragment'),
     'rambox': ('page_rambox_asset.h', RAMBOX_SEED, 'fragment'),
     'hx711': ('page_hx711_asset.h', HX711_SEED, 'fragment'),
     'ina226': ('page_ina226_asset.h', INA226_SEED, 'fragment'),
@@ -1159,6 +1159,7 @@ FRAGMENT_TITLES = {
     'grbl_controller': '🛠️ GcodeSender',
     'modbus_rtu': 'Modbus RTU',
     'modbus_live': '📈 Modbus Live',
+    's7': 'S7 / Siemens',
     'rambox': 'RAMBOX 🐦',
     'hx711': '⚖️ HX711 Weight Sensor',  # L(activeLang->pageTitleHx711), EN value
     # NOT the INA226 title: ina226_page_renderer.cpp:10 passes pageTitleMax31865 (INA-7),

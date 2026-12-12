@@ -238,9 +238,14 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
     registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (!context.allowHtmlClient(request)) return;
-        AsyncWebServerResponse* response = request->beginResponse(200, "text/html; charset=utf-8", FPSTR(PAGE_S7_HTML));
+        static String _pre7, _suf7;
+        if (_pre7.isEmpty()) buildPageFrame(_pre7, _suf7, "S7 / Siemens", true);
+        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
         if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
         response->addHeader("Cache-Control", "no-store");
+        response->print(_pre7);
+        response->print(FPSTR(PAGE_S7_HTML));
+        response->print(_suf7);
         request->send(response);
         context.decrementActiveHtmlSessions();
         context.logServed(request, "/s7", 0, false);
