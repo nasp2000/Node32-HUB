@@ -44,7 +44,8 @@ static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
 
     // Build sanitized CSV key: "mb_<slaveId>_<label>", lowercase, spaces→'_'
     char key[52];
-    snprintf(key, sizeof(key), "mb_%u_%s", (unsigned)dev.slaveId, reg.label);
+    const bool isS7 = (dev.protocol == 1);
+    snprintf(key, sizeof(key), "%s_%u_%s", isS7 ? "s7" : "mb", (unsigned)dev.slaveId, reg.label);
     for (char* p = key; *p; ++p) {
         if (*p >= 'A' && *p <= 'Z') { *p += 32; }
         else if (*p == ' ')         { *p = '_'; }
@@ -61,7 +62,7 @@ static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
     snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
     // Feeds the Modbus chart only: the pipeline routes source "MODBUS" to the
     // chart parser; persistence is the standard day CSV in modbus_csv.cpp.
-    _sdWriteFn("MODBUS", line, strlen(line), (unsigned long)millis());
+    _sdWriteFn(isS7 ? "S7" : "MODBUS", line, strlen(line), (unsigned long)millis());
 }
 
 // ---- Internal: poll all registers of one device --------------------
@@ -99,7 +100,7 @@ static void _appendCsvRow(String& rows, const ModbusDevice& dev,
 // alert rules scan. Both transports (Modbus and S7) end here, so the day CSV,
 // the chart feed, recipients, alerts and EMAILDAY see identical data.
 static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
-    modbusCsvAppendRows(csvRows);
+    modbusCsvAppendRows(csvRows, dev.protocol == 1 ? "S7" : "MODBUS");
     diagTraceMark("modbus:poll_done");
     dev.lastPollMs = (uint32_t)millis();
     if (_rxInjectFn) {

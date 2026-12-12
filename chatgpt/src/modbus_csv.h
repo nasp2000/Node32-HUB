@@ -11,14 +11,14 @@
 
 // One append per device poll (rows already newline-terminated). Called by the
 // polling task only when at least one register has "Log" enabled.
-void modbusCsvAppendRows(const String& rows);
+void modbusCsvAppendRows(const String& rows, const char* source = "MODBUS");
 
 // "UINT16"/"INT16"/"UINT32"/"INT32"/"FLOAT32"/"BIT" for the CSV "type" column.
 const char* modbusCsvTypeName(uint8_t dataType);
 
 #else
 
-static inline void modbusCsvAppendRows(const String&) {}
+static inline void modbusCsvAppendRows(const String&, const char* = "MODBUS") {}
 static inline const char* modbusCsvTypeName(uint8_t) { return ""; }
 
 #endif

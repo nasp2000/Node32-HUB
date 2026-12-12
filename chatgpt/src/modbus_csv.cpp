@@ -28,7 +28,7 @@ namespace {
 const char MODBUS_CSV_HEADER[] =
     "timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok";
 
-String modbusCsvPathNow() {
+String modbusCsvPathNow(const char* source) {
     String sys = configManager.getSdcardName();
     if (sys.isEmpty()) sys = configManager.getSystemName();
     if (sys.isEmpty()) sys = "SD_LOG";
@@ -37,7 +37,7 @@ String modbusCsvPathNow() {
     localtime_r(&now, &ti);
     char day[11];
     snprintf(day, sizeof(day), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
-    return sd_layout::dayDataFile(sys, "MODBUS", String(day), "csv");
+    return sd_layout::dayDataFile(sys, source ? source : "MODBUS", String(day), "csv");
 }
 
 bool modbusCsvAppendSd(const String& rel, const String& rows) {
@@ -106,14 +106,14 @@ const char* modbusCsvTypeName(uint8_t dataType) {
     }
 }
 
-void modbusCsvAppendRows(const String& rows) {
+void modbusCsvAppendRows(const String& rows, const char* source) {
     if (rows.isEmpty()) return;
     // Same clock rule as every other day-file writer: no valid clock (NTP or a
     // battery RTC applied at boot) means no file — never a 1970 name.
     const time_t now = time(nullptr);
     if (!sd_layout::clockReady(now)) return;
 
-    const String rel = modbusCsvPathNow();
+    const String rel = modbusCsvPathNow(source);
     // One sink at a time: USB pen (if the pack enables it and it is mounted) →
     // SD card → LittleFS mirror. Same rule as TDK/IPG/proximity.
 #if ENABLE_USB_MSC_STORAGE==1
