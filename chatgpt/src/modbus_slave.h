@@ -16,9 +16,9 @@
 //   0x0014  MQ135 CO2 estimate (ppm) as UINT16
 //   0x0020..0x005F  Modbus master re-export: device[0..3] x 16 regs each
 //                   addr = 0x0020 + (deviceIndex * 16) + registerIndex
-//                   value = RAW 16-bit register (INT16); apply the device's
-//                   scale and offset to get engineering units. Values beyond
-//                   INT16 saturate (use direct TCP for 32-bit registers).
+//                   value = RAW 16-bit wire word, unsigned; read it as INT16
+//                   for a signed register (type INT16), then apply that
+//                   register's scale/offset. 32-bit registers saturate at 0xFFFF.
 //   0x0064..0x00AF  Proximity channels (ENABLE_PROXIMITY==1 required; else zero)
 //                   Per channel i (0..7): base = 0x0064 + i*10
 //                   base+0  count_in  (UINT16, wraps at 65535)

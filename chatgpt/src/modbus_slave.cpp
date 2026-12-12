@@ -177,15 +177,16 @@ static void _refreshRegisters() {
             for (uint8_t r = 0; r < dev.registerCount && r < 16; ++r) {
                 uint16_t mapAddr = (uint16_t)(HR_MASTER_BASE + d * 16 + r);
                 if (mapAddr < SLAVE_HREG_COUNT) {
-                    // Export the RAW 16-bit register (map contract): the reader
-                    // applies the device's scale/offset. ×10 overflowed INT16 on
-                    // counters (16882 pcs arrived as -2735.8).
+                    // Export the RAW 16-bit wire word (map contract): the reader
+                    // applies the register's type and scale/offset. ×10 overflowed
+                    // INT16 on counters (16882 pcs arrived as -2735.8) and a signed
+                    // cast saturated UINT16 counters (46178 -> 32767).
                     const ModbusRegister& mr = dev.registers[r];
                     float scale = (mr.scale != 0.0f) ? mr.scale : 1.0f;
                     long raw = lroundf((mr.lastValue - mr.offset) / scale);
-                    if (raw > 32767) raw = 32767;
-                    if (raw < -32768) raw = -32768;
-                    _hreg[mapAddr] = (uint16_t)(int16_t)raw;
+                    if (raw < 0) raw += 0x10000;      // positive/negative -> wire word
+                    if (raw > 0xFFFF) raw = 0xFFFF;   // 32-bit registers cannot be carried
+                    _hreg[mapAddr] = (uint16_t)raw;
                 }
             }
         }
