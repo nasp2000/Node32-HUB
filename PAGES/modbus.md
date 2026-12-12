@@ -104,7 +104,7 @@ renders per-device cards with last value, timestamp, error state; auto-refresh t
 |---|---|---|
 | Enable RTU | `mb_enabled` | checkbox |
 | Slave ID | `mb_slave_id` | 1–247 |
-| Poll interval | `mb_poll_ms` / per-device `pollMs` | **1 min floor** (`modbusClampPollMs`, 60 s–120 min), default 60000 ms; the Live page select sets it for all devices |
+| Poll interval | per-device `pollMs` (device card) / `mbSetPoll(minutes)` (Live page select) | **1 min floor**, ceiling 120 min (`modbusClampPollMs`), default 60000 ms. The device card field is now `min=60000 max=7200000 step=60000` (was locked at 60 s), so any value from 1 min to 2 h can be typed per device; the Live select still sets all devices at once |
 | Timeout | `mb_timeout_ms` | default 1000 |
 | Retries | `mb_retries` | default 2 |
 | Device rows | dynamic | function code, start address, quantity/type, label |
