@@ -15,6 +15,8 @@ void touch7AudioTick(); // watchdog: restarts hung playback, applies volume
 
 // Play /falas/<file> (WAV). Returns false if busy or file missing.
 bool touch7AudioPlay(const String& file);
+// True when the phrase has a boot-time PSRAM slot (so it can actually play).
+bool touch7AudioIndexed(const String& file);
 bool touch7AudioIsPlaying();
 void touch7AudioStop();
 void touch7AudioClick(); // 50 ms UI click

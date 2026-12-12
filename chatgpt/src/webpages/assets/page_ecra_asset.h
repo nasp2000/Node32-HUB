@@ -49,7 +49,8 @@ static const char ECRA_PAGE[] PROGMEM = R"rawliteral(
 .ecra-mirror-wrap{width:min(100%,960px);aspect-ratio:5/3;margin:0 auto;background:#000;outline:2px solid #3b82f6;border-radius:8px;overflow:hidden}
 #ecraCanvas{width:100%;height:100%;display:block;background:#000;image-rendering:pixelated;touch-action:none;cursor:crosshair}
 .ecra-mirror-bar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px}
-.ecra-mirror-bar select{min-width:100px}
+.ecra-mirror-bar .btn{width:auto;max-width:none;margin:0}
+.ecra-mirror-bar select{width:auto;flex:0 0 auto;min-width:100px}
 #ecMirrorInfo{min-width:110px;text-align:center}
 .ecra-hint,.ecra-tools p{font-size:13px;opacity:.82;margin:10px 0 0}
 .ecra-tools{margin-top:14px}

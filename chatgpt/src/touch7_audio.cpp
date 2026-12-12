@@ -33,20 +33,25 @@ static volatile bool s_playing = false;
 static String s_file;
 static uint8_t* s_chunk = 0;
 
+// A phrase plays from its boot-time PSRAM slot; a file added after boot (or one
+// over the preload cap) has none, so the caller can answer instead of "success".
+static const Touch7WavSlot* findSlot(const String& file) {
+    String base = file;
+    int slash = base.lastIndexOf('/');
+    if (slash >= 0) base = base.substring(slash + 1);
+    for (uint8_t i = 0; i < s_wavCount; i++) {
+        if (base.equalsIgnoreCase(s_wavs[i].name)) return &s_wavs[i];
+    }
+    return 0;
+}
+
+bool touch7AudioIndexed(const String& file) { return findSlot(file) != 0; }
+
 static void audioTask(void* arg) {
     (void)arg;
     // Play from the preloaded PSRAM slot (never touch flash at runtime:
     // LittleFS reads race the RGB DMA on shared SPI1).
-    String base = s_file;
-    int slash = base.lastIndexOf('/');
-    if (slash >= 0) base = base.substring(slash + 1);
-    const Touch7WavSlot* slot = 0;
-    for (uint8_t i = 0; i < s_wavCount; i++) {
-        if (base.equalsIgnoreCase(s_wavs[i].name)) {
-            slot = &s_wavs[i];
-            break;
-        }
-    }
+    const Touch7WavSlot* slot = findSlot(s_file);
     if (!slot) {
         s_playing = false;
         s_task = 0;

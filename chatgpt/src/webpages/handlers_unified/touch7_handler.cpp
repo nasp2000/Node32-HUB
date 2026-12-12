@@ -339,6 +339,12 @@ void handleFalasPlayPost(HttpRequest& req, HttpResponse& res) {
         res.send(404, "application/json", "{\"success\":false,\"msg\":\"ficheiro inexistente\"}");
         return;
     }
+    if (!touch7AudioIndexed(full)) {
+        // No boot-time PSRAM slot (uploaded after boot, or over the preload
+        // cap): the task would play nothing, so do not answer success (T7-46).
+        res.send(409, "application/json", "{\"success\":false,\"msg\":\"ficheiro novo: reinicie para aplicar\"}");
+        return;
+    }
     if (!touch7AudioPlay(full)) {
         res.send(503, "application/json", "{\"success\":false,\"msg\":\"audio ocupado\"}");
         return;
@@ -359,7 +365,7 @@ void handleFalasDeletePost(HttpRequest& req, HttpResponse& res) {
         res.send(404, "application/json", "{\"success\":false,\"msg\":\""+L(activeLang->apiNotDeleted)+"\"}");
         return;
     }
-    res.sendJson("{\"success\":true}");
+    res.sendJson("{\"success\":true,\"msg\":\"Apagado. Reinicie para libertar o audio.\"}");
 }
 
 #endif // SELECTED_PACK == PACK_S3_TOUCH7

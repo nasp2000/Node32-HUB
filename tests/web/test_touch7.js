@@ -43,6 +43,8 @@ function run() {
           inner = function(url, opts) {
             var u = typeof url === 'string' ? url : (url && url.url);
             w.__fetchCalls.push(u);
+            if (u.indexOf('/api/falas-play') === 0 && w.__playReply) return reply(w.__playReply);
+            if (u.indexOf('/api/falas-delete') === 0 && w.__deleteReply) return reply(w.__deleteReply);
             if (u.indexOf('/api/falas') === 0 && w.__falasReply) return reply(w.__falasReply);
             if (u.indexOf('/api/touch7-config') === 0 && w.__configReply) return reply(w.__configReply);
             return fn(url, opts);
@@ -168,6 +170,27 @@ function run() {
     var back = JSON.parse(w.document.getElementById('peersJson').value);
     is(back.layout, 2);
     is(back.peers[0].host, '192.168.1.60');
+  });
+  test('play: a phrase with no boot slot answers honestly', function() {
+    // T7-46: playback reads the boot preload; a file uploaded after boot has no
+    // slot and used to answer success while staying silent.
+    w.__falasReply = { files: [{ name: 'novo.wav', size: 100 }] };
+    w.document.getElementById('bFalasRef').onclick();
+    w.__alerts = [];
+    w.customAlert = function(m) { w.__alerts.push(m); };
+    w.__playReply = { success: false, msg: 'ficheiro novo: reinicie para aplicar' };
+    w.document.querySelectorAll('#falasBody tr')[0].children[2].firstChild.onclick();
+    is(w.__alerts.length, 1);
+    ok(w.__alerts[0].indexOf('reinicie') >= 0, w.__alerts[0]);
+  });
+  test('delete: success shows the note the API sends', function() {
+    w.__falasReply = { files: [{ name: 'velho.wav', size: 100 }] };
+    w.document.getElementById('bFalasRef').onclick();
+    w.__alerts = [];
+    w.customAlert = function(m) { w.__alerts.push(m); };
+    w.__deleteReply = { success: true, msg: 'Apagado. Reinicie para libertar o audio.' };
+    w.document.querySelectorAll('#falasBody tr')[0].children[3].firstChild.onclick();
+    is(w.__alerts[0], 'Apagado. Reinicie para libertar o audio.');
   });
 
   console.log('  --- T7-39: the inline /files link is readable ---');

@@ -72,7 +72,7 @@ function falasPlay(n){
 }
 function falasDel(n){
   fetch('/api/falas-delete?file=' + encodeURIComponent(n), {method:'POST'}).then(function(r){ return r.json(); }).then(function(d){
-    if(d.success){ falasShow('Deleted.'); falasLoad(); } else falasShow('Failed: ' + (d.msg || '?'));
+    if(d.success){ falasShow(d.msg || 'Deleted.'); falasLoad(); } else falasShow('Failed: ' + (d.msg || '?'));
   });
 }
 function peersLoad(){
