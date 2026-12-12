@@ -339,10 +339,17 @@ void handleFalasPlayPost(HttpRequest& req, HttpResponse& res) {
         res.send(404, "application/json", "{\"success\":false,\"msg\":\"ficheiro inexistente\"}");
         return;
     }
-    if (!touch7AudioIndexed(full)) {
-        // No boot-time PSRAM slot (uploaded after boot, or over the preload
-        // cap): the task would play nothing, so do not answer success (T7-46).
-        res.send(409, "application/json", "{\"success\":false,\"msg\":\"ficheiro novo: reinicie para aplicar\"}");
+    if (touch7AudioIsPlaying()) {
+        // Busy first: touch7AudioEnsureLoaded() would wait on the task, and the
+        // panel would go down for a load that cannot happen (T7-46).
+        res.send(503, "application/json", "{\"success\":false,\"msg\":\"audio ocupado\"}");
+        return;
+    }
+    if (!touch7AudioEnsureLoaded(full)) {
+        // No slot could be made: not a PCM 8/16-bit WAV, over the 12-file /
+        // 1 MB cap, or PSRAM full. The flash guard above makes the one-time
+        // read safe (T7-46).
+        res.send(409, "application/json", "{\"success\":false,\"msg\":\"nao carregada (WAV PCM, max 12 frases / 1 MB)\"}");
         return;
     }
     if (!touch7AudioPlay(full)) {
@@ -365,7 +372,8 @@ void handleFalasDeletePost(HttpRequest& req, HttpResponse& res) {
         res.send(404, "application/json", "{\"success\":false,\"msg\":\""+L(activeLang->apiNotDeleted)+"\"}");
         return;
     }
-    res.sendJson("{\"success\":true,\"msg\":\"Apagado. Reinicie para libertar o audio.\"}");
+    (void)touch7AudioForget(full); // free the PSRAM copy (T7-46)
+    res.sendJson("{\"success\":true}");
 }
 
 #endif // SELECTED_PACK == PACK_S3_TOUCH7

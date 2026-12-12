@@ -15,8 +15,13 @@ void touch7AudioTick(); // watchdog: restarts hung playback, applies volume
 
 // Play /falas/<file> (WAV). Returns false if busy or file missing.
 bool touch7AudioPlay(const String& file);
-// True when the phrase has a boot-time PSRAM slot (so it can actually play).
-bool touch7AudioIndexed(const String& file);
+// Load a phrase the boot preload skipped (uploaded later, over the cap) or that
+// was re-uploaded with different audio. Caller MUST hold Touch7FlashGuard: it
+// reads LittleFS at runtime, so the panel has to be down (T7-22/T7-23).
+bool touch7AudioEnsureLoaded(const String& file);
+// Free a deleted phrase's PSRAM slot so the RAM is released and a re-upload
+// with the same name plays the new audio.
+bool touch7AudioForget(const String& file);
 bool touch7AudioIsPlaying();
 void touch7AudioStop();
 void touch7AudioClick(); // 50 ms UI click

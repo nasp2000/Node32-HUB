@@ -10,9 +10,9 @@
 
 // 8-bit PWM @ ~62.5 kHz carrier (LEDC 80 MHz / 1280), audio tick 16 kHz.
 #define TOUCH7_AUDIO_CHUNK 4096
-// Preloaded phrases: WAVs are read ONCE at boot (pre-panel, flash is safe
-// then) into PSRAM; playback never touches LittleFS at runtime, so it can
-// never race the RGB DMA. Total cap 1 MB.
+// Phrase PCM lives in PSRAM: read at boot (pre-panel, flash is safe then) or
+// lazily by touch7AudioEnsureLoaded() with the panel held down, so the audio
+// task itself never touches LittleFS and cannot race the RGB DMA. Cap 1 MB.
 #define TOUCH7_WAV_PRELOAD_MAX (1024UL * 1024UL)
 
 struct Touch7WavSlot {
@@ -26,6 +26,7 @@ struct Touch7WavSlot {
 
 static Touch7WavSlot s_wavs[12];
 static uint8_t s_wavCount = 0;
+static uint32_t s_wavBytes = 0;
 
 static TaskHandle_t s_task = 0;
 static volatile bool s_stopReq = false;
@@ -33,19 +34,75 @@ static volatile bool s_playing = false;
 static String s_file;
 static uint8_t* s_chunk = 0;
 
-// A phrase plays from its boot-time PSRAM slot; a file added after boot (or one
-// over the preload cap) has none, so the caller can answer instead of "success".
-static const Touch7WavSlot* findSlot(const String& file) {
+static String slotBase(const String& file) {
     String base = file;
     int slash = base.lastIndexOf('/');
     if (slash >= 0) base = base.substring(slash + 1);
+    return base;
+}
+
+static const Touch7WavSlot* findSlot(const String& file) {
+    String base = slotBase(file);
     for (uint8_t i = 0; i < s_wavCount; i++) {
         if (base.equalsIgnoreCase(s_wavs[i].name)) return &s_wavs[i];
     }
     return 0;
 }
 
-bool touch7AudioIndexed(const String& file) { return findSlot(file) != 0; }
+// Drop a phrase's PSRAM slot (delete, or a re-upload with different audio).
+// Waits briefly for the task to release it: freeing sampled memory under a
+// playing task would be a use-after-free.
+bool touch7AudioForget(const String& file) {
+    for (int i = 0; i < 50 && touch7AudioIsPlaying(); i++) delay(10);
+    if (touch7AudioIsPlaying()) return false;
+    String base = slotBase(file);
+    for (uint8_t i = 0; i < s_wavCount; i++) {
+        if (!base.equalsIgnoreCase(s_wavs[i].name)) continue;
+        if (s_wavs[i].data) heap_caps_free(s_wavs[i].data);
+        s_wavBytes -= s_wavs[i].len;
+        s_wavs[i] = s_wavs[--s_wavCount];
+        return true;
+    }
+    return true; // not indexed: nothing to free
+}
+
+// Load a phrase the boot preload skipped (uploaded later, over the cap) or that
+// was re-uploaded with different audio. The caller MUST hold Touch7FlashGuard:
+// this reads LittleFS while the panel is down, like every other runtime read.
+bool touch7AudioEnsureLoaded(const String& file) {
+    const Touch7WavSlot* cur = findSlot(file);
+    String base = slotBase(file);
+    if (base.length() == 0 || base.length() >= sizeof(s_wavs[0].name)) return false;
+    if (!base.endsWith(".wav") && !base.endsWith(".WAV")) return false;
+    File f = LittleFS.open(file);
+    if (!f || f.isDirectory() || f.size() <= 44) return false;
+    uint8_t hdr[44];
+    if (f.read(hdr, 44) != 44) return false;
+    Touch7WavInfo wi = touch7ParseWavHeader(hdr, 44);
+    if (!wi.ok) return false;
+    if (cur && cur->len == (uint32_t)wi.dataBytes) return true; // slot is current
+    // shortcut: same PCM length counts as current (LittleFS has no mtime); a
+    // re-upload with identical length still plays the old audio until reboot.
+    if (cur && !touch7AudioForget(file)) return false;
+    if (s_wavCount >= 12) return false;
+    if ((uint32_t)wi.dataBytes > TOUCH7_WAV_PRELOAD_MAX - s_wavBytes) return false;
+    uint8_t* buf = (uint8_t*)ps_malloc(wi.dataBytes);
+    if (!buf) return false;
+    if (f.read(buf, wi.dataBytes) != wi.dataBytes) {
+        heap_caps_free(buf);
+        return false;
+    }
+    Touch7WavSlot& s = s_wavs[s_wavCount++];
+    strncpy(s.name, base.c_str(), sizeof(s.name) - 1);
+    s.name[sizeof(s.name) - 1] = 0;
+    s.data = buf;
+    s.len = wi.dataBytes;
+    s.rate = wi.sampleRate ? wi.sampleRate : 16000;
+    s.bits = wi.bits;
+    s.channels = wi.channels;
+    s_wavBytes += wi.dataBytes;
+    return true;
+}
 
 static void audioTask(void* arg) {
     (void)arg;
@@ -140,6 +197,7 @@ void touch7AudioBegin() {
                             s.bits = wi.bits;
                             s.channels = wi.channels;
                             budget -= wi.dataBytes;
+                            s_wavBytes += wi.dataBytes;
                         } else if (buf) {
                             heap_caps_free(buf);
                         }
