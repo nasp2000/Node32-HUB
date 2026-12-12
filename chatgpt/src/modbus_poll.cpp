@@ -129,8 +129,10 @@ static void _pollDeviceS7(ModbusDevice& dev) {
 
     S7Client client;
     const uint16_t port = dev.tcpPort ? dev.tcpPort : 102;
-    const bool link = s7Connect(client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot,
-                                dev.timeoutMs ? dev.timeoutMs : 3000);
+    // A PLC (or the simulator) answers the COTP handshake in one shot; give it
+    // at least 5 s so a busy CPU/web UI does not turn every poll into an error.
+    const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
+    const bool link = s7Connect(client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
     if (!link) {
         for (uint8_t r = 0; r < dev.registerCount; ++r) {
             ModbusRegister& reg = dev.registers[r];
