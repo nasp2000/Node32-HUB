@@ -15,7 +15,42 @@ function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
 
 function run() {
   var html = fs.readFileSync(PAGE, 'utf8');
-  var dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost' });
+  var dom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'http://localhost',
+    beforeParse: function(w) {
+      // The fixture installs its own fetch; wrap whatever it sets so the test can
+      // see the calls the page really makes (T7-38 was "no handler, no request")
+      // and can answer a handler with a real payload. The reply is a thenable that
+      // resolves synchronously, so a click can be asserted in the same tick.
+      w.__fetchCalls = [];
+      function resolved(v) {
+        return {
+          then: function(cb) {
+            // Flatten like a promise: a callback that returns another thenable
+            // must hand its value to the next .then, not the wrapper.
+            var r = cb(v);
+            return (r && typeof r.then === 'function') ? r : resolved(r);
+          }
+        };
+      }
+      function reply(body) { return resolved({ json: function() { return resolved(body); } }); }
+      var inner = null;
+      Object.defineProperty(w, 'fetch', {
+        configurable: true,
+        get: function() { return inner; },
+        set: function(fn) {
+          inner = function(url, opts) {
+            var u = typeof url === 'string' ? url : (url && url.url);
+            w.__fetchCalls.push(u);
+            if (u.indexOf('/api/falas') === 0 && w.__falasReply) return reply(w.__falasReply);
+            if (u.indexOf('/api/touch7-config') === 0 && w.__configReply) return reply(w.__configReply);
+            return fn(url, opts);
+          };
+        }
+      });
+    }
+  });
   var w = dom.window;
   var T = w.__test__;
   ok(T, '__test__ hooks must be installed');
@@ -90,6 +125,66 @@ function run() {
     ok(w.document.getElementById('bPeersTest'), 'bPeersTest');
     ok(w.document.getElementById('falasBody'), 'falasBody');
     ok(w.document.getElementById('peersJson'), 'peersJson');
+  });
+
+  console.log('  --- T7-38: the page wires itself up ---');
+  // The page used to guard its runtime block with `typeof $ !== 'undefined'` while
+  // nothing defined `$`: no handler was bound and the first falasLoad() never ran.
+  test('wiring: all four controls have a click handler', function() {
+    ['bFalasRef', 'bPeersLoad', 'bPeersSave', 'bPeersTest'].forEach(function(id) {
+      is(typeof w.document.getElementById(id).onclick, 'function', id + ' must be wired');
+    });
+  });
+  test('wiring: the list is requested on load', function() {
+    ok(w.__fetchCalls.indexOf('/api/falas') >= 0, 'falasLoad must run at startup');
+  });
+  test('wiring: Refresh asks again', function() {
+    var before = w.__fetchCalls.length;
+    w.document.getElementById('bFalasRef').onclick();
+    is(w.__fetchCalls.length, before + 1, 'one request per click');
+    is(w.__fetchCalls[w.__fetchCalls.length - 1], '/api/falas');
+  });
+  test('list: the real payload (no success field) renders its rows', function() {
+    // falasListJson() emits {"files":[…]} and no `success`: the old `!d.success`
+    // test reported "Sem ficheiros." even with six phrases on the board.
+    w.__falasReply = { files: [{ name: 'quente.wav', size: 32000 }, { name: 'geada.wav', size: 41000 }] };
+    w.document.getElementById('bFalasRef').onclick();
+    is(w.document.getElementById('falasStatus').textContent, '2 ficheiro(s).');
+    var rows = w.document.querySelectorAll('#falasBody tr');
+    is(rows.length, 2);
+    is(rows[0].children[0].textContent, 'quente.wav');
+    is(typeof rows[0].children[2].firstChild.onclick, 'function', 'Ouvir must be wired');
+  });
+  test('list: an empty payload says so', function() {
+    w.__falasReply = { files: [] };
+    w.document.getElementById('bFalasRef').onclick();
+    is(w.document.getElementById('falasStatus').textContent, 'Sem ficheiros.');
+    is(w.document.querySelectorAll('#falasBody tr').length, 0);
+  });
+  test('peers: the bare config document fills the textarea', function() {
+    // Touch7ConfigManager::toJson() has no `success` field either.
+    w.__configReply = { layout: 2, peers: [{ name: 'Oficina', host: '192.168.1.60', enabled: true }] };
+    w.document.getElementById('bPeersLoad').onclick();
+    var back = JSON.parse(w.document.getElementById('peersJson').value);
+    is(back.layout, 2);
+    is(back.peers[0].host, '192.168.1.60');
+  });
+
+  console.log('  --- T7-39: the inline /files link is readable ---');
+  test('link: bare inline links take the themed colour', function() {
+    var cssTxt = fs.readFileSync(path.join(__dirname, '../../chatgpt/src/webpages/core_css.h'), 'utf8');
+    var css = cssTxt.split('R"CSS(')[1].split(')CSS"')[0];
+    var st = w.document.createElement('style');
+    st.textContent = css;
+    w.document.head.appendChild(st);
+    var inline = w.document.querySelector('p a[href="/files"]');
+    ok(inline, 'the /files link must exist');
+    is(w.getComputedStyle(inline).color, 'rgb(159, 208, 255)', 'not the browser default #0000EE');
+  });
+  test('link: a .btn keeps its own colour', function() {
+    var btn = w.document.querySelector('a.btn');
+    ok(btn, 'the Home button must exist');
+    is(w.getComputedStyle(btn).color, 'rgb(255, 255, 255)', 'buttons stay white');
   });
 
   var total = passed + failed;

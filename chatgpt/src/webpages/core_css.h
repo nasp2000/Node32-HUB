@@ -3,6 +3,9 @@
 static const char CORE_CSS[] PROGMEM = R"CSS(
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Ubuntu','Cantarell','Helvetica Neue',sans-serif}
 html,body{background:#0b3069;color:#dbeafe;font-size:16px;padding:0;min-height:100vh;overflow-x:hidden}
+/* A bare inline link inherits the browser's default blue (#0000EE): ~1.4:1 on
+   this ground. Theme it; .btn and inline styles keep their own colour. */
+a{color:#9fd0ff;text-decoration:underline}
 html:not([data-i18n-ready='1']) [data-i18n],html:not([data-i18n-ready='1']) [data-i18n-html]{visibility:hidden}
 .page{width:100%;background:#060d28;min-height:100vh}
 .wrap{padding:16px;padding-top:80px}

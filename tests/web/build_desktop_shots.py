@@ -854,12 +854,10 @@ FALAS_SEED = r"""
   // POST /api/falas-play?file= / -delete?file= -> {"success":true} (404 missing, 503 busy);
   // POST /api/touch7-config -> {"success":true}; POST /api/touch7-peer-refresh -> same.
   //
-  // NOTE: as shipped the page never calls any of this. Its runtime block is guarded by
-  // `typeof $ !== 'undefined'` and NO script in the page shell defines `$`
-  // (streamPageShellStart, /config-manager.js and /auto.js have no such helper; and both
-  // of those files are streamed AFTER the asset, so they could not help anyway) - finding
-  // T7-38. The capture therefore shows the real inert state; the payloads here are the
-  // correct ones and become visible the moment T7-38 is fixed.
+  // NOTE: the page runs (T7-38 fixed 2026-12-12): it lists these six files and
+  // fills #peersJson from the config document below on load. Its Save posts
+  // /api/touch7-config, which this method-blind mock answers with the GET
+  // document; the capture does not click Save, so the render stays truthful.
   window.__MOCK_API__ = {
     '/api/falas': {
       files: [
