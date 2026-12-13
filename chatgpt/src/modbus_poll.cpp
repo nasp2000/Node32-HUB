@@ -133,7 +133,9 @@ static void _pollDeviceS7(ModbusDevice& dev) {
     // A PLC (or the simulator) answers the COTP handshake in one shot; give it
     // at least 5 s so a busy CPU/web UI does not turn every poll into an error.
     const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
+    dev.s7Err = 0; dev.s7Code = 0;
     const bool link = s7Connect(client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
+    if (!link) { dev.s7Err = 1; dev.s7Code = 0; }   // sem ligação (IP/porta/PUT-GET)
     if (!link) {
         for (uint8_t r = 0; r < dev.registerCount; ++r) {
             ModbusRegister& reg = dev.registers[r];
@@ -168,6 +170,8 @@ static void _pollDeviceS7(ModbusDevice& dev) {
         }
         uint16_t words[MODBUS_MAX_REGISTERS];
         const bool ok = s7Read(client, items, n, words);
+        if (!ok) { dev.s7Err = 2; dev.s7Code = 0; }               // resposta inválida
+        else if (items[0].error) { dev.s7Err = 3; dev.s7Code = items[0].error; }  // erro do PLC
         uint16_t off = 0;
         for (uint8_t k = 0; k < n; ++k) {
             const ModbusBlock& b = blocks[which[k]];

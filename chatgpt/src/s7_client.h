@@ -44,6 +44,7 @@ struct S7ReadItem {
     uint16_t db;            // block number (DB) or 0 for M/I/Q
     uint32_t byteOffset;    // start byte inside the block
     uint16_t words;         // number of 16-bit words
+    uint8_t  error;         // preenchido em falha: código S7 do item (0x0A = DB optimizado)
 };
 
 // Frame builders (exposed for the native codec test). Each returns the number of
@@ -63,4 +64,4 @@ void s7Close(S7Client& c);
 
 // Read up to 8 items in one request. `outWords` holds count*words values, item
 // by item. Returns false on any transport/protocol error (connection is closed).
-bool s7Read(S7Client& c, const S7ReadItem* items, uint8_t count, uint16_t* outWords);
+bool s7Read(S7Client& c, S7ReadItem* items, uint8_t count, uint16_t* outWords);

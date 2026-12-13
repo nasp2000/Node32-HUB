@@ -203,7 +203,10 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
             { static String _ex;
               _ex = String("<script>if(document.readyState==='loading')"
                            "{document.addEventListener('DOMContentLoaded',initModbusRtuPage);}"
-                           "else{initModbusRtuPage();}</script>") + MODBUS_RTU_TABS_JS;
+                           "else{initModbusRtuPage();}</script>") + FPSTR(MODBUS_RTU_TABS_JS);
+              _ex.replace("__LBL_CFG__", String(L(activeLang->tabLabelConfig)));
+              _ex.replace("__LBL_DEV__", String(L(activeLang->tabLabelDevices)));
+              _ex.replace("__LBL_SCAN__", String(L(activeLang->tabLabelScan)));
               buildPageFrame(_pre, _suf, "Modbus RTU", true, _ex.c_str()); }
             _aLen = strlen_P(PAGE_MODBUS_RTU);
             _init = true;
@@ -281,10 +284,17 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
         static size_t   _aLen = 0;
         if (!_init) {
 #if ENABLE_MODBUS_RTU==0
-            { static String _ex; _ex = String(MODBUS_NO_RTU_CSS) + MODBUS_TCP_TABS_JS;
+            { static String _ex; _ex = String(MODBUS_NO_RTU_CSS) + FPSTR(MODBUS_TCP_TABS_JS);
+              _ex.replace("__LBL_CFG__", String(L(activeLang->tabLabelConfig)));
+              _ex.replace("__LBL_DEV__", String(L(activeLang->tabLabelDevices)));
+              _ex.replace("__LBL_SCAN__", String(L(activeLang->tabLabelScan)));
               buildPageFrame(_pre, _suf, "Modbus TCP", false, _ex.c_str()); }
 #else
-            buildPageFrame(_pre, _suf, "Modbus TCP", false, MODBUS_TCP_TABS_JS);
+            { static String _ex2; _ex2 = FPSTR(MODBUS_TCP_TABS_JS);
+              _ex2.replace("__LBL_CFG__", String(L(activeLang->tabLabelConfig)));
+              _ex2.replace("__LBL_DEV__", String(L(activeLang->tabLabelDevices)));
+              _ex2.replace("__LBL_SCAN__", String(L(activeLang->tabLabelScan)));
+              buildPageFrame(_pre, _suf, "Modbus TCP", false, _ex2.c_str()); }
 #endif
             _aLen = strlen_P(PAGE_MODBUS_TCP);
             _init = true;

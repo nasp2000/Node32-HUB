@@ -118,12 +118,23 @@ function s7Preset(sel,di){
   if(rack) rack.value=p[0]; if(slot) slot.value=p[1];
 }
 function render(){var l=s7list();el('plcs').innerHTML = l.length ? l.map(plcCard).join('') : '<p class="muted">No PLC yet — use “+ Add PLC”.</p>';}
+function s7Why(lv){
+  var e=lv.s7Err|0, c=lv.s7Code|0;
+  if(!e) return '';
+  var t;
+  if(e===1) t='sem ligação — IP/porta 102, PUT/GET ligado?, PLC na mesma rede';
+  else if(e===2) t='resposta inválida — verifica rack/slot e o DB';
+  else if(c===0x0A) t='DB optimizado — desliga "Optimized block access" nesse bloco';
+  else if(c===0x05) t='endereço inválido para o tamanho do DB';
+  else t='erro do PLC 0x'+(c<16?'0':'')+c.toString(16).toUpperCase();
+  return ' <span class="err" style="font-size:12px">&#9888; '+t+'</span>';
+}
 function renderLive(){
  var l=s7list(); if(!LIVE){el('live').textContent='No live data.';return;}
  var html=l.map(function(d){
   var lv=(LIVE||[]).filter(function(x){return x.name===d.name;})[0];
   if(!lv) return '<p class="muted">'+esc(d.name)+': no data yet.</p>';
-  return '<div style="margin:0 0 12px"><b>'+esc(d.name)+'</b> <span class="muted">polls '+lv.pollCount+' · errors '+lv.errorCount+'</span><table><tbody>'
+  return '<div style="margin:0 0 12px"><b>'+esc(d.name)+'</b> <span class="muted">polls '+lv.pollCount+' · errors '+lv.errorCount+'</span>'+s7Why(lv)+'<table><tbody>'
    +(lv.regs||[]).map(function(r){return '<tr><td>'+esc(r.label)+'</td><td class="'+(r.ok?'ok':'err')+'">'+Number(r.val).toFixed(3)+'</td><td class="muted">'+esc(r.unit||'')+'</td></tr>';}).join('')
    +'</tbody></table></div>';}).join('');
  el('live').innerHTML = html || '<p class="muted">No S7 PLC configured.</p>';}

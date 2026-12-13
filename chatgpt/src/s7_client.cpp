@@ -196,7 +196,7 @@ size_t s7BuildReadRequest(uint8_t* out, size_t cap, const S7ReadItem* items, uin
     return tpktWrapData(out, cap, pdu, pduLen);
 }
 
-bool s7ParseReadResponse(const uint8_t* frame, size_t len, const S7ReadItem* items,
+bool s7ParseReadResponse(const uint8_t* frame, size_t len, S7ReadItem* items,
                          uint8_t count, uint16_t* outWords) {
     if (len < 4 + 7 + 12 || frame[0] != 0x03 || frame[1] != 0x00) return false;
     const uint8_t* cotp = frame + 4;
@@ -223,7 +223,7 @@ bool s7ParseReadResponse(const uint8_t* frame, size_t len, const S7ReadItem* ite
         const uint8_t transport = data[at + 1];
         const uint16_t bits = (uint16_t)(((uint16_t)data[at + 2] << 8) | data[at + 3]);
         at += 4;
-        if (code != 0xFF) return false;        // item error (bad address, no access…)
+        if (code != 0xFF) { items[i].error = code; return false; }   // erro do item (0x0A, 0x05…)
         if (transport != kTransportWord && transport != 0x03) return false;
         const size_t bytes = (bits + 7) / 8;
         if (at + bytes > dataLen) return false;
@@ -319,11 +319,12 @@ void s7Close(S7Client& c) {
     }
 }
 
-bool s7Read(S7Client& c, const S7ReadItem* items, uint8_t count, uint16_t* outWords) {
+bool s7Read(S7Client& c, S7ReadItem* items, uint8_t count, uint16_t* outWords) {
     if (c.fd < 0 || count == 0 || count > S7_MAX_ITEMS) return false;
     c.pduRef = (uint16_t)(c.pduRef + 1);
     uint8_t* frame = s7FrameBuf();
     if (!frame) return false;
+    for (uint8_t i = 0; i < count; ++i) items[i].error = 0;
     size_t n = s7BuildReadRequest(frame, 2048, items, count, c.pduRef);
     if (!n) return false;
     size_t frameLen = 0;
