@@ -14,8 +14,12 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 .s7 .nav-inicio .btn{width:100%!important;max-width:420px!important;margin:0 auto!important;padding:8px 24px!important;min-height:40px!important;border-radius:9999px!important;display:block!important;font-size:16px!important;line-height:16px!important}
 /* core.css has no .section-box: draw the box the Modbus sections use. */
 .s7 .section-box{border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px}
-.s7 h1{font-size:22px!important;margin:0 0 6px!important;text-align:left!important}
-.s7 h2.section-title{font-size:15px!important;margin:0 0 10px!important;text-align:left!important;color:#93c5fd!important}
+.s7 h1{margin:0 0 12px 0!important}                       /* core.css: 22 px, centred */
+.s7 h2.section-title{font-size:18px!important;margin:0 0 10px 0!important;color:#67e8f9!important}
+.s7 .sub{text-align:center;color:#67e8f9;font-size:13px;margin:8px 0 16px}
+.s7 .links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px}
+.s7 .links a{font-size:13px;color:#60a5fa;text-decoration:none}
+.s7 .links .sep{color:#475569}
 /* Card = the Modbus device card. */
 .s7 .plc{border:1px solid #0891b2;border-radius:6px;padding:14px;margin:0 0 12px;background:#1e293b}
 .s7 .plc header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
@@ -38,10 +42,11 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 #s7msg{min-height:18px;font-size:13px}
 </style>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page'>&#127968; Home</a></div>
+<div class='links'><a href='/sensor-charts' title='Open the charts page'>&#128200; Charts</a> <span class='sep'>|</span> <a href='/modbus-live' title='Modbus live values'>&#127760; Live</a></div>
 <h1>&#128268; S7 — Siemens PLCs</h1>
-<p class='muted' style='margin:0 0 10px'>Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Address is the <b>word index</b> in the DB (DBW n); type/scale/offset apply as configured. Data goes to its own files (<code>_S7_</code>), never into the Modbus ones.</p>
+<p class='sub'>Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Address is the <b>word index</b> in the DB (DBW n); type/scale/offset apply as configured. Data goes to its own files (<code>_S7_</code>), never into the Modbus ones.</p>
 
-<div class='section-box'><h2 class='section-title'>1) PLCs</h2>
+<div class='section-box'><h2 class='section-title'>&#128268; 1) PLCs</h2>
 <div id='plcs'></div>
 <div class='row' style='margin-top:6px'>
 <button class='s7-compact' id='add' type='button' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;cursor:pointer;font-size:13px' title="Add an S7 PLC (max 4 per board)">+ Add PLC</button>
@@ -50,7 +55,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 </div>
 </div>
 
-<div class='section-box'><h2 class='section-title'>2) Live values</h2>
+<div class='section-box'><h2 class='section-title'>&#128202; 2) Live values</h2>
 <div id='live' class='muted'>Loading…</div>
 </div>
 <script>
