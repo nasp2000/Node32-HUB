@@ -88,6 +88,7 @@ uint8_t modbusLoadDevicesFromConfig() {
                 d.s7Rack         = dev["s7Rack"]    | (uint8_t)0;
                 d.s7Slot         = dev["s7Slot"]    | (uint8_t)1;
                 d.s7Db           = dev["s7Db"]      | (uint16_t)1;
+                d.s7Area         = dev["s7Area"]    | (uint8_t)0x84;
                 strlcpy(d.tcpHost, dev["tcpHost"]   | "", sizeof(d.tcpHost));
                 d.tcpPort        = dev["tcpPort"]   | (uint16_t)502;
                 d.pollIntervalMs = modbusClampPollMs(dev["pollMs"] | MODBUS_POLL_MIN_MS);
@@ -148,6 +149,7 @@ void modbusSaveDevicesToConfig() {
             dev["s7Rack"]    = d.s7Rack;
             dev["s7Slot"]    = d.s7Slot;
             dev["s7Db"]      = d.s7Db;
+            dev["s7Area"]    = d.s7Area;
             dev["tcpHost"]   = d.tcpHost;
             dev["tcpPort"]   = d.tcpPort;
             dev["pollMs"]    = d.pollIntervalMs;

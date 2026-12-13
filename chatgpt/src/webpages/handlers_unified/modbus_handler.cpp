@@ -332,6 +332,8 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
                                    : (uint8_t)(d["s7Slot"] | (uint8_t)1);
             nd["s7Db"]      = prev ? (uint16_t)(prev["s7Db"] | (uint16_t)1)
                                    : (uint16_t)(d["s7Db"] | (uint16_t)1);
+            nd["s7Area"]    = prev ? (uint8_t)(prev["s7Area"] | (uint8_t)0x84)
+                                   : (uint8_t)(d["s7Area"] | (uint8_t)0x84);
             uint32_t pollMs = d["pollMs"] | MODBUS_POLL_MIN_MS;
             nd["pollMs"]    = modbusClampPollMs(pollMs);
             nd["retries"]   = d["retries"]    | (uint8_t)3;

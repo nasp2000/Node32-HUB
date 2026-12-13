@@ -60,7 +60,9 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
   <li><b>PLC → Propriedades → Protecção:</b> permitir <b>acesso com PUT/GET</b> (nos S7-1200/1500 é obrigatório; desligado, a ligação é recusada).</li>
   <li><b>Bloco de dados:</b> o DB tem de estar <b>não optimizado</b> ("Optimized block access" desligado). Optimizado responde erro <code>0x0A</code> em cada leitura.</li>
   <li><b>Rack / Slot:</b> S7-1200/1500 = <b>0 / 1</b>, S7-300 e LOGO! = <b>0 / 2</b>, S7-400 = <b>0 / 3</b>. A "Família" preenche isto.</li>
-  <li><b>Endereço:</b> o campo <i>Word</i> é o índice <b>DBW</b> (palavra); o byte no PLC é <b>n×2</b>.</li>
+  <li><b>Endereço:</b> o campo <i>Word</i> é o índice da palavra; o byte no PLC é <b>n×2</b>.</li>
+  <li><b>Área:</b> <b>DB</b> = bloco de dados (usa o campo DB); <b>M</b> = flags, <b>I</b> = entradas, <b>Q</b> = saídas — nestas três o DB é ignorado.</li>
+  <li><b>Área:</b> <b>DB</b> = bloco de dados (usa o campo DB); <b>M</b> = flags, <b>I</b> = entradas, <b>Q</b> = saídas (o DB é ignorado nestas três).</li>
   <li><b>Rede:</b> o PLC tem de estar na mesma rede da Ethernet deste P4 (porta 102 aberta); este módulo fala S7comm em texto simples — usa VLAN/VPN.</li>
   <li><b>Tipos:</b> WORD (16 bits), INT (com sinal), DWORD/DINT (32 bits, 2 palavras), REAL (vírgula flutuante, 2 palavras).</li>
  </ul>
@@ -93,6 +95,11 @@ function plcCard(d,di){
    +'<label class="f">Rack<input type="number" min="0" max="7" value="'+(d.s7Rack||0)+'" data-k="s7Rack" title="TSAP rack (S7-1200/1500: 0)"></label>'
    +'<label class="f">Slot<input type="number" min="0" max="31" value="'+(d.s7Slot==null?1:d.s7Slot)+'" data-k="s7Slot" title="TSAP slot (S7-1200/1500: 1, S7-300: 2, S7-400: 3)"></label>'
    +'<label class="f">DB<input type="number" min="1" max="65535" value="'+(d.s7Db||1)+'" data-k="s7Db" title="Data block with the registers (must be non-optimised)"></label>'
+   +'<label class="f">Área<select data-k="s7Area" style="width:90px" title="Memória lida: DB (data block), M (flags), I (entradas), Q (saídas)">'
+   +'<option value="132"'+((d.s7Area==null||d.s7Area===132)?' selected':'')+'>DB</option>'
+   +'<option value="129"'+(d.s7Area===129?' selected':'')+'>M</option>'
+   +'<option value="130"'+(d.s7Area===130?' selected':'')+'>I</option>'
+   +'<option value="131"'+(d.s7Area===131?' selected':'')+'>Q</option></select></label>'
    +'<label class="f">Poll (min)<input type="number" min="1" max="120" step="1" value="'+Math.max(1,Math.round(Number(d.pollMs||60000)/60000))+'" data-k="pollMin" title="Poll interval in minutes (minimum 1)"></label>'
   +'</div>'
   +'<table><thead><tr><th title="DBW word index (byte = n*2)">Word</th><th title="Siemens Int = INT16, Real = FLOAT32 over two words">Type</th><th title="Name used in the RX line, CSV and chart">Label</th><th title="Engineering unit">Unit</th><th title="Raw to engineering multiplier">Scale</th><th title="Write to the day CSV and chart">Log</th><th></th></tr></thead><tbody>'

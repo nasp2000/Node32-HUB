@@ -157,7 +157,8 @@ static void _pollDeviceS7(ModbusDevice& dev) {
             const size_t rq = reqBytes + 12;
             const size_t rs = respBytes + 4u + 2u * b.count;
             if (n > 0 && (rq > client.pduLength || rs > client.pduLength)) break;
-            items[n].area       = S7_AREA_DB;
+            // DB (0x84) por omissão; M/I/Q para diagnóstico de máquina.
+            items[n].area       = dev.s7Area ? dev.s7Area : S7_AREA_DB;
             items[n].db         = dev.s7Db ? dev.s7Db : 1;
             items[n].byteOffset = (uint32_t)b.start * 2u;   // word address -> byte
             items[n].words      = b.count;

@@ -96,6 +96,7 @@ struct ModbusDevice {
     uint8_t  s7Rack;                              // S7 TSAP rack (0..7)
     uint8_t  s7Slot;                              // S7 TSAP slot (0..31)
     uint16_t s7Db;                                // S7 data block read by this device
+    uint8_t  s7Area;                              // S7 area: 0x84 DB, 0x81 M, 0x82 I, 0x83 Q
     uint32_t pollIntervalMs;                      // How often to poll (ms)
     uint8_t  retries;                             // Max retry attempts per register
     uint16_t timeoutMs;                           // Response timeout per exchange (ms)
