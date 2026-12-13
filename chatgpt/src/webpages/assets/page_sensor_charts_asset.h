@@ -2173,6 +2173,39 @@ var CHSRC={
 };
 var chsrcCache={},chsrcMetaDate={},chsrcLoaded={},chsrcPromise={};
 
+// Depois de a meta da fonte carregar, põe a 1.ª coluna no gráfico 1 se ainda
+// não houver nenhuma série dessa fonte seleccionada (senão o utilizador tem de
+// adivinhar que as opções apareceram).
+function chsrcAutoPick(k){
+  var def=CHSRC[k], first=null, any=false;
+  var ids=['chart1Type','chart2Type','chart3Type'];
+  ids.forEach(function(id){
+    var s=document.getElementById(id); if(!s) return;
+    for(var i=0;i<s.options.length;i++){
+      var v=s.options[i].value;
+      if(v.indexOf(def.prefix)===0){ if(!first) first=v; if(s.value===v) any=true; }
+    }
+  });
+  if(!first||any) return;
+  var c1=document.getElementById('chart1Type');
+  if(!c1) return;
+  c1.value=first;
+  if(typeof refreshCharts==='function') { try{ refreshCharts(); }catch(e){} }
+}
+
+// Mostra um seletor de ficheiro só quando há ficheiros: a caixa do módulo
+// (RS232/MODBUS/S7) aparece apenas se aquele módulo tiver dados do dia.
+function updateFileChips(){
+  var pairs=[['rs232DailyFile','rs232FileCg'],['modbusDailyFile','modbusFileCg'],
+             ['s7DailyFile','s7FileCg'],['proxDailyFile','proxFileCg'],['dailyFile','sdFileCg']];
+  pairs.forEach(function(pr){
+    var sel=document.getElementById(pr[0]), cg=document.getElementById(pr[1]);
+    if(!sel||!cg) return;
+    if(cg.getAttribute('data-hidden-by-caps')==='1') return;
+    cg.style.display = (sel.options.length>1) ? '' : 'none';
+  });
+}
+
 function chsrcOf(mkey){
   for(var k in CHSRC){if(mkey.indexOf(CHSRC[k].prefix)===0)return k;}
   return null;
@@ -2193,6 +2226,7 @@ async function loadChsrcFiles(k){
     });
     if(prev&&Array.from(sel.options).some(function(o){return o.value===prev;}))sel.value=prev;
     if(cg)cg.style.display='';
+    updateFileChips();
   }catch(e){if(cg)cg.style.display='none';}
 }
 
@@ -2410,6 +2444,7 @@ async function loadProximityData(){
 
 async function refreshCharts(){
   var bypassWasActive=bypassLocalCacheOnce;
+  updateFileChips();
   showStsLoading('Updating charts\u2026');
   try{
   var style=document.getElementById('chartStyle').value;
@@ -3055,6 +3090,13 @@ document.getElementById('proxDailyFile').addEventListener('change',function(){
       var prxCgE=document.getElementById('proxFileCg');
       if(prxCgE)prxCgE.style.display='none';
     }
+    for(var _ck in CHSRC){
+      if(caps[_ck]===false){ var _c0=document.getElementById(_ck+'FileCg'); if(_c0)_c0.setAttribute('data-hidden-by-caps','1'); continue; }
+      (function(k){
+        ensureChsrcReady(k).then(function(){ chsrcAutoPick(k); updateFileChips(); });
+      })(_ck);
+    }
+    updateFileChips();
   }).catch(function(){});
 }());
 
