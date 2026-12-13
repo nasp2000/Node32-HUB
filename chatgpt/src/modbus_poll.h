@@ -30,6 +30,13 @@ void modbusPollSetCallbacks(ModbusSdWriteFn sdWrite, ModbusRxInjectFn rxInject =
 // modbusRtuBegin() must have been called successfully before this.
 void modbusPollBegin(ModbusDevice* devices, uint8_t count);
 
+// Escreve uma palavra (Write Var) num PLC S7 já configurado, reutilizando a
+// ligação do poll. Devolve false sem `itemError` (0xFF em sucesso).
+bool s7PollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint8_t* itemError = nullptr);
+
+// Escrita FINS (Omron) numa palavra da área configurada do dispositivo.
+bool omronPollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint16_t* endCode = nullptr);
+
 // Stop the polling task and wait for it to exit.
 void modbusPollStop();
 
@@ -46,6 +53,8 @@ typedef void (*ModbusSdWriteFn)(bool, const char*, size_t, unsigned long);
 typedef void (*ModbusRxInjectFn)(const char*, size_t);
 static inline void modbusPollSetCallbacks(ModbusSdWriteFn /*sdWrite*/, ModbusRxInjectFn /*rxInject*/ = nullptr) {}
 static inline void modbusPollBegin(void*, uint8_t) {}
+static inline bool s7PollWriteValue(uint8_t, uint16_t, uint16_t, uint8_t* = nullptr) { return false; }
+static inline bool omronPollWriteValue(uint8_t, uint16_t, uint16_t, uint16_t* = nullptr) { return false; }
 static inline void modbusPollStop() {}
 static inline bool modbusPollIsRunning() { return false; }
 static inline void modbusPollRequestImmediate(uint8_t) {}

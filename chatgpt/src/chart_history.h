@@ -186,6 +186,7 @@ struct ModbusChartRecord {
 // Path: /{safeName}/{safeName}_MODBUS_DD-MM-YYYY.chart
 String chartHistoryModbusPathForDate(const String &systemName, const String &dateId);
 String chartHistoryS7PathForDate(const String &systemName, const String &dateId);
+String chartHistoryOmronPathForDate(const String &systemName, const String &dateId);
 String chartHistoryModbusPathForTm(const String &systemName, const struct tm &ti);
 
 // Open (or verify) a Modbus chart file with caller-supplied column definitions.
@@ -212,20 +213,28 @@ bool chartHistoryStreamModbusJson(Print &out, const String &path,
 // --- Proximity chart support (float32 records, same binary layout as Modbus) ---
 static const uint8_t CHART_HISTORY_SOURCE_PROXIMITY      = 4;
 static const uint8_t CHART_HISTORY_SOURCE_S7             = 5;
+static const uint8_t CHART_HISTORY_SOURCE_OMRON          = 6;
 // Max columns: PROXIMITY_CHANNELS (up to 8) × 3 metrics (in, out, ppm) = 24
 static const uint8_t CHART_HISTORY_PROXIMITY_MAX_COLUMNS = 24;
 static const uint8_t CHART_HISTORY_S7_MAX_COLUMNS        = 32;
+static const uint8_t CHART_HISTORY_OMRON_MAX_COLUMNS     = 32;
 
 bool chartHistoryOpenS7WriterFS(ChartRs232Writer &writer, fs::FS &fs, const String &path,
+bool chartHistoryOpenOmronWriterFS(ChartRs232Writer &writer, fs::FS &fs, const String &path,
                                 const ChartColumnDef *defs, uint8_t columnCount,
                                 uint32_t dayStartTs);
 bool chartHistoryOpenS7Writer(ChartRs232Writer &writer, const String &path,
+bool chartHistoryOpenOmronWriter(ChartRs232Writer &writer, const String &path,
                               const ChartColumnDef *defs, uint8_t columnCount,
                               uint32_t dayStartTs);
 bool chartHistoryAppendS7Record(ChartRs232Writer &writer, const ModbusChartRecord &record);
+bool chartHistoryAppendOmronRecord(ChartRs232Writer &writer, const ModbusChartRecord &record);
 bool chartHistoryReadS7Meta(const String &path, uint8_t &columnCount,
+bool chartHistoryReadOmronMeta(const String &path, uint8_t &columnCount,
                             ChartColumnDef defs[CHART_HISTORY_S7_MAX_COLUMNS]);
+                            ChartColumnDef defs[CHART_HISTORY_OMRON_MAX_COLUMNS]);
 bool chartHistoryStreamS7Json(Print &out, const String &path,
+bool chartHistoryStreamOmronJson(Print &out, const String &path,
                               uint32_t fromTimestamp, uint16_t maxPoints);
 
 // Proximity chart record (up to 24 float columns).

@@ -733,6 +733,151 @@ void registerRs232HistoryRoutes(AsyncWebServer& server, const WebRouteContext& c
 
 #endif // S7 chart API (SD)
 
+// --- Omron chart API (own day file; same shape as the Modbus one) ---
+#if ENABLE_OMRON_CLIENT==1 && ENABLE_RS232_CHARTS==1 && ENABLE_SDCARD==1 && (ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)
+
+    // GET /api/omron-chart-files
+    // Returns sorted list of dates (DD-MM-YYYY) for which Omron .chart files exist on SD.
+    registerPageGet("/api/omron-chart-files", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!configManager.getChartsPageEnabled()) {
+            request->send(404, "application/json", "{\"error\":\"charts disabled\"}");
+            return;
+        }
+        String safeName = chartHistorySanitizeSystemName(configManager.getSystemName());
+        String dir = "/" + safeName;
+        String prefix = safeName + "_OMRON_";
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        if (!response) { request->send(500); return; }
+        response->addHeader("Cache-Control", "no-store");
+        response->print("[");
+        bool first = true;
+        if (sdcardShouldUseSD() && sdMutexLock(pdMS_TO_TICKS(3000))) {
+            File root = SD_MMC.open(dir.c_str());
+            if (root && root.isDirectory()) {
+                File entry = root.openNextFile();
+                while (entry) {
+                    String fname = String(entry.name());
+                    int sl = fname.lastIndexOf('/');
+                    String base = sl >= 0 ? fname.substring(sl + 1) : fname;
+                    if (base.startsWith(prefix) && base.endsWith(".chart")) {
+                        String datePart = base.substring(prefix.length(), base.length() - 6);
+                        if (datePart.length() == 10 &&
+                            datePart.charAt(2) == '-' && datePart.charAt(5) == '-') {
+                            if (!first) response->print(",");
+                            response->print('"');
+                            response->print(datePart);
+                            response->print('"');
+                            first = false;
+                        }
+                    }
+                    entry.close();
+                    entry = root.openNextFile();
+                }
+                root.close();
+            }
+            sdMutexUnlock();
+        }
+        response->print("]");
+        request->send(response);
+    });
+
+    // --- Modbus chart endpoints ---
+    // GET /api/omron-chart-cols?date=DD-MM-YYYY
+    // Returns column metadata for the Modbus chart file for the given date.
+    registerPageGet("/api/omron-chart-cols", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!configManager.getChartsPageEnabled()) {
+            request->send(404, "application/json", "{\"error\":\"charts disabled\"}");
+            return;
+        }
+
+        time_t now = time(nullptr);
+        struct tm ti;
+        localtime_r(&now, &ti);
+        char today[11];
+        snprintf(today, sizeof(today), "%02d-%02d-%04d",
+                 ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+        String requestedDate = request->hasParam("date") ? request->getParam("date")->value() : String(today);
+        String resolvedDate = (requestedDate.length() == 10) ? requestedDate : String(today);
+
+        String chartPath = chartHistoryOmronPathForDate(configManager.getSystemName(), resolvedDate);
+        uint8_t colCount = 0;
+        ChartColumnDef defs[CHART_HISTORY_OMRON_MAX_COLUMNS] = {};
+        chartHistoryReadOmronMeta(chartPath, colCount, defs);
+
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        if (!response) { request->send(500); return; }
+        response->addHeader("Cache-Control", "no-store");
+        response->print("{\"cols\":");
+        response->print(colCount);
+        response->print(",\"date\":\"");
+        response->print(resolvedDate);
+        response->print("\",\"col_names\":[");
+        for (uint8_t i = 0; i < colCount; i++) {
+            if (i) response->print(",");
+            response->print("\"");
+            if (defs[i].key[0]) response->print(defs[i].key);
+            else { response->print("col_"); response->print(i + 1); }
+            response->print("\"");
+        }
+        response->print("]}");
+        request->send(response);
+    });
+
+    // GET /api/omron-chart-data?date=DD-MM-YYYY&from=<epoch>&mode=day|8h|live
+    // Streams a Modbus chart file as JSON time-series (same shape as /api/rs232-history).
+    registerPageGet("/api/omron-chart-data", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!configManager.getChartsPageEnabled()) {
+            request->send(404, "application/json", "{\"error\":\"charts disabled\"}");
+            return;
+        }
+        HeavyApiRequestGuard heavyGuard(request, "modbus-chart-data");
+        if (!heavyGuard.begin()) return;
+
+        time_t now = time(nullptr);
+        struct tm ti;
+        localtime_r(&now, &ti);
+        char today[11];
+        snprintf(today, sizeof(today), "%02d-%02d-%04d",
+                 ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
+        String requestedDate = request->hasParam("date") ? request->getParam("date")->value() : String(today);
+        String resolvedDate = (requestedDate.length() == 10) ? requestedDate : String(today);
+        String mode = request->hasParam("mode") ? request->getParam("mode")->value() : String("day");
+
+        uint32_t fromTs = 0;
+        if (request->hasParam("from")) {
+            fromTs = (uint32_t)strtoul(request->getParam("from")->value().c_str(), nullptr, 10);
+        } else {
+            // Default window based on mode.
+            time_t nowTs = time(nullptr);
+            if (mode == "live") fromTs = (uint32_t)(nowTs > 900 ? nowTs - 900 : 0);        // 15 min
+            else if (mode == "8h") fromTs = (uint32_t)(nowTs > 28800 ? nowTs - 28800 : 0); // 8 h
+            else fromTs = chartHistoryDayStartFromRs232DateId(resolvedDate);                // full day
+        }
+
+        uint32_t rangeSeconds = (uint32_t)(time(nullptr) > (time_t)fromTs ? time(nullptr) - (time_t)fromTs : 86400UL);
+        const int maxOut = (rangeSeconds <= 3600UL) ? 72 : ((rangeSeconds <= 28800UL) ? 144 : 288);
+
+        String chartPath = chartHistoryOmronPathForDate(configManager.getSystemName(), resolvedDate);
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        if (!response) {
+            request->send(500, "application/json", "{\"error\":\"no memory\"}");
+            return;
+        }
+        response->addHeader("Cache-Control", "no-store");
+        // Merged serving (file history + PSRAM ring tail, always minute-fresh).
+        extern bool omronChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uint16_t maxOut);
+        if (!omronChartServeMergedJson(*response, chartPath, fromTs, (uint16_t)maxOut)) {
+            request->send(200, "application/json", "{\"count\":0,\"stride\":1,\"labels\":[],\"timestamps\":[]}");
+            return;
+        }
+        request->send(response);
+    });
+
+#endif // Omron chart API (SD)
+
 // --- Proximity chart API endpoints ---
 #if ENABLE_PROXIMITY_CHARTS==1
 

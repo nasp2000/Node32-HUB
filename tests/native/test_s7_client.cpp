@@ -153,3 +153,36 @@ TEST_CASE("s7: end to end against a live S7 server (optional)") {
     CHECK(s7Read(c, &item, 1, words));
     s7Close(c);
 }
+
+TEST_CASE("write var: frame carries area, db, bit address and the words") {
+    uint8_t frame[64];
+    const uint16_t words[2] = { 0x1234, 0xABCD };
+    const size_t n = s7BuildWriteRequest(frame, sizeof(frame), S7_AREA_DB, 1, 4 /* byte */,
+                                         words, 2, 0x0021);
+    CHECK(n > 0);
+    CHECK(frame[0] == 0x03);                       // TPKT
+    CHECK(frame[4] == 0x02);                       // COTP data
+    const size_t pdu = 4 + 1 + frame[4];           // TPKT + COTP (LI em [4])
+    CHECK(frame[pdu + 10] == 0x05);                // Write Var
+    CHECK(frame[pdu + 11] == 1);                   // um item
+    const size_t spec = pdu + 12;
+    CHECK(frame[spec + 8] == S7_AREA_DB);          // área
+    CHECK(frame[spec + 6] == 0);                   // db alto
+    CHECK(frame[spec + 7] == 1);                   // db baixo
+    CHECK(frame[spec + 11] == 32);                 // byte 4 -> bit 32 (bit address)
+    const size_t data = spec + 12;
+    CHECK(frame[data + 2] == 0x00);                // length em bits (2 palavras = 32)
+    CHECK(frame[data + 3] == 32);
+    CHECK(frame[data + 4] == 0x12);                // 0x1234
+    CHECK(frame[data + 5] == 0x34);
+    CHECK(frame[data + 6] == 0xAB);                // 0xABCD
+    CHECK(frame[data + 7] == 0xCD);
+}
+
+TEST_CASE("write var: rejects empty/oversized payloads") {
+    uint8_t frame[64];
+    const uint16_t one[1] = { 1 };
+    CHECK(s7BuildWriteRequest(frame, sizeof(frame), S7_AREA_DB, 1, 0, nullptr, 1, 1) == 0);
+    CHECK(s7BuildWriteRequest(frame, sizeof(frame), S7_AREA_DB, 1, 0, one, 0, 1) == 0);
+    CHECK(s7BuildWriteRequest(frame, 8, S7_AREA_DB, 1, 0, one, 1, 1) == 0);   // buffer curto
+}

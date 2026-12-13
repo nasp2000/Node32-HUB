@@ -2168,6 +2168,8 @@ function requestModbusMetaSoon(){
 // Modbus (files / cols / data), so one table drives it. A second source (Amada,
 // IPG) is a row here plus a <select> in the toolbar.
 var CHSRC={
+  omron:{label:'Omron',base:'/api/omron-chart',prefix:'omron_',icon:'\uD83D\uDCE1',
+      colors:['#f472b6','#38bdf8','#fbbf24','#34d399','#a78bfa','#fb7185']},
   s7:{label:'S7',base:'/api/s7-chart',prefix:'s7_',icon:'\uD83D\uDD0C',
       colors:['#22d3ee','#a855f7','#f59e0b','#10b981','#3b82f6','#ef4444','#e879f9','#84cc16']}
 };

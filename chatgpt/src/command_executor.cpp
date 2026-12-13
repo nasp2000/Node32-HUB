@@ -3,6 +3,7 @@
 // All extern dependencies are declared in commands.h.
 
 #include "s7_report.h"
+#include "omron_report.h"
 #include "commands.h"
 #include "email_message_builder.h"
 #include "CommandRegistry.h"
@@ -524,6 +525,9 @@ static void _emailDayAppendSources(String& body, const char* dateSuf) {
 #endif
 #if ENABLE_S7_CLIENT==1
     { String s; if (s7DayReportBuild(date, s)) _emailDayAppendSection(body, s); }
+#endif
+#if ENABLE_OMRON_CLIENT==1
+    { String s; if (omronDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
 #endif
 #if ENABLE_TDK_LAMBDA==1
     { String s; if (tdkDayReportBuild(date, s)) _emailDayAppendSection(body, s); }

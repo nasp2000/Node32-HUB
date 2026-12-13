@@ -334,6 +334,12 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
                                    : (uint16_t)(d["s7Db"] | (uint16_t)1);
             nd["s7Area"]    = prev ? (uint8_t)(prev["s7Area"] | (uint8_t)0x84)
                                    : (uint8_t)(d["s7Area"] | (uint8_t)0x84);
+            nd["omronNode"] = prev ? (uint8_t)(prev["omronNode"] | (uint8_t)0)
+                                   : (uint8_t)(d["omronNode"] | (uint8_t)0);
+            nd["omronArea"] = prev ? (uint16_t)(prev["omronArea"] | (uint16_t)0x82)
+                                   : (uint16_t)(d["omronArea"] | (uint16_t)0x82);
+            nd["omronUdp"]  = prev ? (bool)(prev["omronUdp"] | false)
+                                   : (bool)(d["omronUdp"] | false);
             uint32_t pollMs = d["pollMs"] | MODBUS_POLL_MIN_MS;
             nd["pollMs"]    = modbusClampPollMs(pollMs);
             nd["retries"]   = d["retries"]    | (uint8_t)3;
@@ -465,6 +471,10 @@ void handleModbusLiveGet(HttpRequest& req, HttpResponse& res) {
         buf += (unsigned)d.s7Err;
         buf += ",\"s7Code\":";
         buf += (unsigned)d.s7Code;
+        buf += ",\"omronErr\":";
+        buf += (unsigned)d.omronErr;
+        buf += ",\"omronCode\":";
+        buf += (unsigned)d.omronCode;
         buf += ",\"pollCount\":";
         buf += (unsigned long)d.pollCount;
         buf += ",\"errorCount\":";

@@ -59,6 +59,7 @@ constexpr uint8_t kRosctrJob = 0x01;
 constexpr uint8_t kRosctrAckData = 0x03;
 constexpr uint8_t kFuncSetupComm = 0xF0;
 constexpr uint8_t kFuncReadVar = 0x04;
+constexpr uint8_t kFuncWriteVar = 0x05;
 constexpr uint8_t kTransportWord = 0x04;   // 1 word (2 bytes) per element
 constexpr uint8_t kTsapLocalHigh = 0x01;   // client TSAP 0x0100
 constexpr uint16_t kPduRequested = 480;    // conservative, all CPUs accept it
@@ -335,6 +336,72 @@ bool s7Read(S7Client& c, S7ReadItem* items, uint8_t count, uint16_t* outWords) {
     }
     if (!s7ParseReadResponse(frame, frameLen, items, count, outWords)) return false;
     return true;
+}
+
+size_t s7BuildWriteRequest(uint8_t* out, size_t cap, uint8_t area, uint16_t db,
+                           uint32_t byteOffset, const uint16_t* words, uint16_t count,
+                           uint16_t pduRef) {
+    if (!words || count == 0 || count > 32) return 0;
+    const size_t paramLen = 14;                       // func + count + 1 spec (12)
+    const size_t dataLen  = 4 + (size_t)count * 2;    // 0x00,0x04,bits,data
+    uint8_t* pdu = s7PduBuf();
+    if (!pdu) return 0;
+    const size_t pduLen = 12 + paramLen + dataLen;
+    if (pduLen > 1024) return 0;
+    memset(pdu, 0, pduLen);
+    pdu[0] = kProtoId; pdu[1] = kRosctrJob;
+    pdu[4] = (uint8_t)(pduRef >> 8); pdu[5] = (uint8_t)(pduRef & 0xFF);
+    pdu[6] = (uint8_t)((paramLen >> 8) & 0xFF); pdu[7] = (uint8_t)(paramLen & 0xFF);
+    pdu[8] = (uint8_t)((dataLen  >> 8) & 0xFF); pdu[9] = (uint8_t)(dataLen & 0xFF);
+    pdu[10] = kFuncWriteVar; pdu[11] = 1;             // um item por chamada
+    const uint32_t bits = byteOffset * 8UL;
+    size_t at = 12;
+    pdu[at + 0] = 0x12; pdu[at + 1] = 0x0A; pdu[at + 2] = 0x10;
+    pdu[at + 3] = kTransportWord;
+    pdu[at + 4] = (uint8_t)(count >> 8); pdu[at + 5] = (uint8_t)(count & 0xFF);
+    pdu[at + 6] = (uint8_t)(db >> 8);  pdu[at + 7] = (uint8_t)(db & 0xFF);
+    pdu[at + 8] = area;
+    pdu[at + 9] = (uint8_t)((bits >> 16) & 0xFF);
+    pdu[at + 10] = (uint8_t)((bits >> 8) & 0xFF);
+    pdu[at + 11] = (uint8_t)(bits & 0xFF);
+    at += 12;
+    pdu[at + 0] = 0x00; pdu[at + 1] = kTransportWord;
+    pdu[at + 2] = (uint8_t)((count * 16) >> 8); pdu[at + 3] = (uint8_t)((count * 16) & 0xFF);
+    at += 4;
+    for (uint16_t i = 0; i < count; ++i) {
+        pdu[at++] = (uint8_t)(words[i] >> 8);
+        pdu[at++] = (uint8_t)(words[i] & 0xFF);
+    }
+    return tpktWrapData(out, cap, pdu, pduLen);
+}
+
+bool s7Write(S7Client& c, uint8_t area, uint16_t db, uint32_t byteOffset,
+             const uint16_t* words, uint16_t count, uint8_t* itemError) {
+    if (itemError) *itemError = 0xFF;
+    if (c.fd < 0 || !words || count == 0) return false;
+    c.pduRef = (uint16_t)(c.pduRef + 1);
+    uint8_t* frame = s7FrameBuf();
+    if (!frame) return false;
+    const size_t n = s7BuildWriteRequest(frame, 2048, area, db, byteOffset, words, count, c.pduRef);
+    if (!n) return false;
+    size_t frameLen = 0;
+    if (!s7SendAll(c.fd, frame, n, c.timeoutMs) || !s7RecvFrame(c.fd, frame, 2048, frameLen, c.timeoutMs)) {
+        s7Close(c);
+        return false;
+    }
+    // ack: TPKT + COTP (LI em frame[4]) + header S7 (10) + params + código do item
+    if (frameLen < 4 + 3 + 12 || frame[0] != 0x03) return false;
+    const uint8_t* cotp = frame + 4;
+    const size_t cotpLen = cotp[0];
+    const uint8_t* s7 = cotp + 1 + cotpLen;
+    if ((size_t)(s7 - frame) + 12 > frameLen) return false;
+    if (s7[10] != 0 || s7[11] != 0) return false;          // error class/code
+    const size_t paramLen = ((size_t)s7[6] << 8) | s7[7];
+    const uint8_t* data = s7 + 12 + paramLen;
+    if ((size_t)(data - frame) >= frameLen) return false;
+    const uint8_t code = data[0];
+    if (itemError) *itemError = code;
+    return code == 0xFF;
 }
 
 #endif // ENABLE_S7_CLIENT

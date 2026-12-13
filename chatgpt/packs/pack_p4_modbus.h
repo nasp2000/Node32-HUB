@@ -67,6 +67,8 @@
 // --- FTP Upload replaces "Outras Redes" on this pack's home page ---
 #undef ENABLE_S7_CLIENT
 #define ENABLE_S7_CLIENT 1   // fallback protocol for PLCs that cannot run MB_SERVER
+#undef ENABLE_OMRON_CLIENT
+#define ENABLE_OMRON_CLIENT 1   // Omron FINS/TCP (9600), same device model
 #undef ENABLE_FTP_CLIENT
 #define ENABLE_FTP_CLIENT 1
 #undef ENABLE_PAGE_FTP

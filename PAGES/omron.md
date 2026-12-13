@@ -1,6 +1,7 @@
 # /omron — Omron PLC module (FINS over Ethernet)
 
-Status: **plan** (nothing implemented yet). Sibling modules: `/s7` (S7comm, reference
+Status: **phase 1 + 2 implemented** (client, poll, page, CSV, EMAILDAY); the
+own chart source and the bench validation are still open. Sibling modules: `/s7` (S7comm, reference
 implementation), `/modbus-tcp`.
 
 ## 1. Objective
@@ -65,6 +66,34 @@ Reuse `/s7`'s compact metrics, tooltips on every control, i18n EN+PT, impeccable
   same look as the S7 panel.
 - Boot log line: `[FINS] Listening on port 9600`, plus a seeded pattern in D100.. for a
   quick read test.
+
+## 5b. Implemented (keep this list honest)
+
+| Piece | Where |
+|---|---|
+| FINS/TCP codec (handshake, Memory Area Read DM, MRES) | `chatgpt/src/omron_client.{h,cpp}` |
+| Flag (off by default, on in PACK_P4_MODBUS) | `config_defaults.h`, `packs/pack_p4_modbus.h` |
+| Device fields `omronNode`, `omronArea` | `modbus_core.h`, `modbus_runtime.cpp`, `modbus_handler.cpp` |
+| Poll `protocol=2`, session reuse | `modbus_poll.cpp` (`_pollDeviceOmron`) |
+| Day CSV tag `OMRON` | `_finishDevicePoll` |
+| Page `/omron` (PLCs / Live / collapsible legend), Home button | `page_omron_asset.h`, `web_routes_modbus.cpp`, `home_page_renderer.h` |
+| `chart-caps.omron` | `sensor_handler.cpp` |
+| EMAILDAY block | `omron_report.h` + `command_executor.cpp` |
+| Native tests | `tests/native/test_omron_client.cpp` (6 cases / 38 assertions) |
+| Simulator FINS server (9600, DM), `fins.*`, `boot.fins` | `Others/Simulator` (v0.71) |
+
+Chart source (id 6) is now wired too: `chartHistoryOmron*` (path `_OMRON_`, writer, meta,
+stream), the `_omronChart*` accumulator/ring/serve in the pipeline, the `OMRON` dispatch in
+`addDataToSdcardDirectRaw`, `/api/omron-chart-{files,cols,data}`, the `CHSRC` row on
+`/sensor-charts` and `chart-caps.omron`.
+
+Also implemented: **Memory Area Write** (`/api/omron/write`, Write row in the Live card),
+**BOOL (bit)** per register (word + bit 0-15), **FINS/UDP** per PLC (`omronUdp`, no handshake),
+**symbol import** (`Name;Word;Type;Unit`), EN/PT dictionary + tooltips on every control, and the
+simulator's **FINS panel** (Start/Stop/Status/Auto + DM setter) with the boot flag persisted.
+
+Still open: the **end-to-end proof** from the board (Ethernet 192.168.2.x → PLC/simulator 9600),
+UDP against a real legacy PLC, and the desktop capture (`PAGES/desktop/omron.png`).
 
 ## 6. Phases and acceptance
 

@@ -16,8 +16,75 @@
 #include "modbus_runtime.h" // g_modbusMutex
 #include "modbus_block.h" // contiguous reads (one request per block)
 #include "modbus_rx_line.h"
+#if ENABLE_OMRON_CLIENT == 1
+// FINS/TCP: uma ligação por dispositivo, reutilizada (o PLC também tem limites).
+struct OmronLink { OmronClient client; bool open; uint32_t lastUseMs; char key[48]; };
+static OmronLink _omLinks[4];
+
+static void _omLinkKey(char* out, size_t cap, const ModbusDevice& dev) {
+    snprintf(out, cap, "%s:%u/%u", dev.tcpHost, (unsigned)(dev.tcpPort ? dev.tcpPort : 9600),
+             (unsigned)dev.omronNode);
+}
+
+static void _pollDeviceOmron(ModbusDevice& dev, uint8_t devIndex) {
+    String csvRows;
+    csvRows.reserve(256);
+    OmronLink& lk = _omLinks[devIndex % 4];
+    const uint32_t now = millis();
+    char key[48]; _omLinkKey(key, sizeof(key), dev);
+    if (lk.open && strcmp(lk.key, key) != 0) { omronClose(lk.client); lk.open = false; }
+    if (!lk.open) {
+        const uint16_t port = dev.tcpPort ? dev.tcpPort : 9600;
+        const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
+        lk.open = omronConnect(lk.client, dev.tcpHost, port, dev.omronNode, tmo, dev.omronUdp);
+        if (lk.open) strncpy(lk.key, key, sizeof(lk.key) - 1);
+    }
+    dev.omronErr = 0; dev.omronCode = 0;
+    if (!lk.open) dev.omronErr = 1;
+
+    // Uma leitura cobre o intervalo [menor,maior] dos registos deste PLC.
+    uint16_t lo = 0xFFFF, hi = 0;
+    for (uint8_t i = 0; i < dev.registerCount; ++i) {
+        const ModbusRegister& r = dev.registers[i];
+        if (r.address < lo) lo = r.address;
+        if (r.address + 1 > hi) hi = (uint16_t)(r.address + 1);
+    }
+    bool anyOk = false;
+    if (lk.open && lo != 0xFFFF && hi > lo && (hi - lo) <= OMRON_MAX_WORDS) {
+        uint16_t words[OMRON_MAX_WORDS];
+        uint16_t endCode = 0xFFFF;
+        const uint16_t area = dev.omronArea ? dev.omronArea : OMRON_AREA_DM;
+        const uint16_t cnt = (uint16_t)(hi - lo);
+        if (omronReadWords(lk.client, area, lo, cnt, words, &endCode)) {
+            for (uint8_t i = 0; i < dev.registerCount; ++i) {
+                ModbusRegister& r = dev.registers[i];
+                r.lastOk     = true;
+                r.lastValue  = modbusDecodeValue(r, &words[r.address - lo]);
+                r.lastReadMs = (uint32_t)millis();
+                anyOk = true;
+                if (r.logToSd) _logToSd(dev, r);
+                _appendCsvRow(csvRows, dev, r, true);
+            }
+        } else {
+            dev.omronErr = 2; dev.omronCode = endCode;
+        }
+    }
+    if (!anyOk) {
+        for (uint8_t i = 0; i < dev.registerCount; ++i) {
+            dev.registers[i].lastOk = false;
+            _appendCsvRow(csvRows, dev, dev.registers[i], false);
+        }
+    }
+    if (anyOk) dev.pollCount++; else dev.errorCount++;
+    if (lk.client.fd < 0) lk.open = false;
+    lk.lastUseMs = now;
+    _finishDevicePoll(dev, csvRows);
+}
+#endif // ENABLE_OMRON_CLIENT
+
 #if ENABLE_S7_CLIENT == 1
-#include "s7_client.h"   // S7comm fallback for PLCs that cannot run MB_SERVER
+#include "s7_client.h"
+#include "omron_client.h"   // S7comm fallback for PLCs that cannot run MB_SERVER
 #endif // RX-buffer line the alert/recipient rules scan
 #include "modbus_csv.h" // standard day CSV (same layout as TDK/IPG)
 #include "diag_trace.h" // RTC breadcrumbs + CPU-hog sampler
@@ -45,7 +112,9 @@ static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
     // Build sanitized CSV key: "mb_<slaveId>_<label>", lowercase, spaces→'_'
     char key[52];
     const bool isS7 = (dev.protocol == 1);
-    snprintf(key, sizeof(key), "%s_%u_%s", isS7 ? "s7" : "mb", (unsigned)dev.slaveId, reg.label);
+    // Prefixo por fonte: s7_ / omron_ / mb_ (o chart usa a mesma chave).
+    const char* keyPrefix = isS7 ? "s7" : (dev.protocol == 2 ? "omron" : "mb");
+    snprintf(key, sizeof(key), "%s_%u_%s", keyPrefix, (unsigned)dev.slaveId, reg.label);
     for (char* p = key; *p; ++p) {
         if (*p >= 'A' && *p <= 'Z') { *p += 32; }
         else if (*p == ' ')         { *p = '_'; }
@@ -62,7 +131,8 @@ static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
     snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
     // Feeds the Modbus chart only: the pipeline routes source "MODBUS" to the
     // chart parser; persistence is the standard day CSV in modbus_csv.cpp.
-    _sdWriteFn(isS7 ? "S7" : "MODBUS", line, strlen(line), (unsigned long)millis());
+    const char* srcTag = (dev.protocol == 2) ? "OMRON" : (isS7 ? "S7" : "MODBUS");
+    _sdWriteFn(srcTag, line, strlen(line), (unsigned long)millis());
 }
 
 // ---- Internal: poll all registers of one device --------------------
@@ -100,7 +170,7 @@ static void _appendCsvRow(String& rows, const ModbusDevice& dev,
 // alert rules scan. Both transports (Modbus and S7) end here, so the day CSV,
 // the chart feed, recipients, alerts and EMAILDAY see identical data.
 static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
-    modbusCsvAppendRows(csvRows, dev.protocol == 1 ? "S7" : "MODBUS");
+    modbusCsvAppendRows(csvRows, dev.protocol == 1 ? "S7" : (dev.protocol == 2 ? "OMRON" : "MODBUS"));
     diagTraceMark("modbus:poll_done");
     dev.lastPollMs = (uint32_t)millis();
     if (_rxInjectFn) {
@@ -253,6 +323,13 @@ static void _pollDeviceS7(ModbusDevice& dev, uint8_t devIndex) {
 static void _pollDevice(ModbusDevice& dev) {
     if (!dev.enabled || dev.registerCount == 0) return;
 #if ENABLE_S7_CLIENT == 1
+#if ENABLE_OMRON_CLIENT == 1
+    if (dev.protocol == 2) {
+        const uint8_t oi = (uint8_t)(&dev - _devices);
+        _pollDeviceOmron(dev, (uint8_t)(oi % 4));
+        return;
+    }
+#endif
     if (dev.protocol == 1) {
         const uint8_t idx = (uint8_t)(&dev - _devices);
         _pollDeviceS7(dev, idx < S7_MAX_LINKS ? idx : (uint8_t)(idx % S7_MAX_LINKS));
@@ -359,6 +436,59 @@ void modbusPollBegin(ModbusDevice* devices, uint8_t count) {
                              MB_POLL_TASK_PRIO, &_taskHandle,
                              MB_POLL_TASK_CORE);
     logEvent("MODBUS", "poll task started");
+}
+
+bool s7PollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint8_t* itemError) {
+#if ENABLE_S7_CLIENT == 1
+    if (!_devices || deviceIndex >= _deviceCount || _deviceCount == 0) return false;
+    ModbusDevice& dev = _devices[deviceIndex];
+    if (dev.protocol != 1 || !dev.enabled) return false;
+    S7Link& lk = _s7Links[deviceIndex % S7_MAX_LINKS];
+    const uint16_t port = dev.tcpPort ? dev.tcpPort : 102;
+    const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
+    char key[64]; _s7LinkKey(key, sizeof(key), dev);
+    if (lk.open && strcmp(lk.key, key) != 0) { s7Close(lk.client); lk.open = false; }
+    if (!lk.open) {
+        lk.open = s7Connect(lk.client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
+        if (lk.open) strncpy(lk.key, key, sizeof(lk.key) - 1);
+    }
+    if (!lk.open) return false;
+    const uint8_t area = dev.s7Area ? dev.s7Area : S7_AREA_DB;
+    const bool ok = s7Write(lk.client, area, dev.s7Db ? dev.s7Db : 1,
+                            (uint32_t)word * 2u, &value, 1, itemError);
+    lk.lastUseMs = millis();
+    if (lk.client.fd < 0) lk.open = false;
+    return ok;
+#else
+    (void)deviceIndex; (void)word; (void)value; (void)itemError;
+    return false;
+#endif
+}
+
+bool omronPollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint16_t* endCode) {
+#if ENABLE_OMRON_CLIENT == 1
+    if (!_devices || _deviceCount == 0 || deviceIndex >= _deviceCount) return false;
+    ModbusDevice& dev = _devices[deviceIndex];
+    if (dev.protocol != 2 || !dev.enabled) return false;
+    OmronLink& lk = _omLinks[deviceIndex % 4];
+    char key[48]; _omLinkKey(key, sizeof(key), dev);
+    if (lk.open && strcmp(lk.key, key) != 0) { omronClose(lk.client); lk.open = false; }
+    if (!lk.open) {
+        const uint16_t port = dev.tcpPort ? dev.tcpPort : 9600;
+        const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
+        lk.open = omronConnect(lk.client, dev.tcpHost, port, dev.omronNode, tmo, dev.omronUdp);
+        if (lk.open) strncpy(lk.key, key, sizeof(lk.key) - 1);
+    }
+    if (!lk.open) return false;
+    const uint16_t area = dev.omronArea ? dev.omronArea : OMRON_AREA_DM;
+    const bool ok = omronWriteWords(lk.client, area, word, 1, &value, endCode);
+    lk.lastUseMs = millis();
+    if (lk.client.fd < 0) lk.open = false;
+    return ok;
+#else
+    (void)deviceIndex; (void)word; (void)value; (void)endCode;
+    return false;
+#endif
 }
 
 void modbusPollStop() {

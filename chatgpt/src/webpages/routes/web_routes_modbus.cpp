@@ -11,6 +11,7 @@
 #include "../assets/page_modbus_asset.h"
 #if ENABLE_S7_CLIENT == 1
 #include "../assets/page_s7_asset.h"
+#include "../assets/page_omron_asset.h"
 #endif
 
 extern ConfigManager configManager;
@@ -180,6 +181,27 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
             MbBodyAccum::write(request, data, len, index, total);
         });
 
+    // Escrita S7 (Write Var) por query: /api/s7/write?dev=0&word=3&value=1234
+    server.on("/api/s7/write", HTTP_POST, [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+#if ENABLE_S7_CLIENT==1
+        if (!request->hasParam("dev") || !request->hasParam("word") || !request->hasParam("value")) {
+            request->send(400, "application/json", "{\"success\":false,\"error\":\"dev, word and value required\"}");
+            return;
+        }
+        const uint8_t  dev = (uint8_t)request->getParam("dev")->value().toInt();
+        const uint16_t word = (uint16_t)request->getParam("word")->value().toInt();
+        const uint16_t val = (uint16_t)request->getParam("value")->value().toInt();
+        uint8_t itemError = 0xFF;
+        const bool ok = s7PollWriteValue(dev, word, val, &itemError);
+        char js[96];
+        snprintf(js, sizeof(js), "{\"success\":%s,\"code\":%u}", ok ? "true" : "false", (unsigned)itemError);
+        request->send(200, "application/json", js);
+#else
+        request->send(501, "application/json", "{\"success\":false,\"error\":\"S7 not compiled\"}");
+#endif
+    });
+
 #else
     (void)server;
     (void)context;
@@ -257,6 +279,64 @@ boxes.forEach(function(box,i){var h=box.querySelector('h2');var t=h?h.textConten
   var b=document.createElement('button');b.type='button';b.className='s7-tab-btn';b.textContent=t;
   b.onclick=function(){show(i);};bar.appendChild(b);});
 wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
+
+#if ENABLE_OMRON_CLIENT==1
+    // Escrita FINS por query: /api/omron/write?dev=0&word=100&value=1234
+    server.on("/api/omron/write", HTTP_POST, [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!request->hasParam("dev") || !request->hasParam("word") || !request->hasParam("value")) {
+            request->send(400, "application/json", "{\"success\":false,\"error\":\"dev, word and value required\"}");
+            return;
+        }
+        const uint8_t  dev  = (uint8_t)request->getParam("dev")->value().toInt();
+        const uint16_t word = (uint16_t)request->getParam("word")->value().toInt();
+        const uint16_t val  = (uint16_t)request->getParam("value")->value().toInt();
+        uint16_t code = 0xFFFF;
+        const bool ok = omronPollWriteValue(dev, word, val, &code);
+        char js[96];
+        snprintf(js, sizeof(js), "{\"success\":%s,\"code\":%u}", ok ? "true" : "false", (unsigned)code);
+        request->send(200, "application/json", js);
+    });
+
+    // Omron FINS/TCP page: /omron (fragmento + buildPageFrame)
+    registerPageGet("/omron", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!context.allowHtmlClient(request)) return;
+        static String _preO, _sufO;
+        if (_preO.isEmpty()) buildPageFrame(_preO, _sufO, "Omron PLCs", true);
+        AsyncWebServerResponse* res = request->beginResponse_P(
+            200, "text/html; charset=utf-8",
+            [](AsyncWebServerResponse*, AsyncWebServerRequest*,
+               uint8_t* buffer, size_t maxLen, size_t index) -> size_t {
+                const size_t preLen = _preO.length();
+                const size_t htmlLen = strlen_P(PAGE_OMRON_HTML);
+                const size_t sufLen = _sufO.length();
+                if (index >= preLen + htmlLen + sufLen) return 0;
+                size_t written = 0;
+                if (index < preLen) {
+                    const size_t n = (preLen - index > maxLen) ? maxLen : (preLen - index);
+                    memcpy(buffer, _preO.c_str() + index, n); return n;
+                }
+                size_t off = index - preLen;
+                if (off < htmlLen) {
+                    const size_t n = (htmlLen - off > maxLen) ? maxLen : (htmlLen - off);
+                    memcpy_P(buffer, PAGE_OMRON_HTML + off, n); written = n;
+                    if (written < maxLen && off + n == htmlLen) {
+                        const size_t m = (sufLen > maxLen - written) ? maxLen - written : sufLen;
+                        memcpy(buffer + written, _sufO.c_str(), m); written += m;
+                    }
+                    return written;
+                }
+                off -= htmlLen;
+                const size_t n = (sufLen - off > maxLen) ? maxLen : (sufLen - off);
+                memcpy(buffer, _sufO.c_str() + off, n);
+                return n;
+            });
+        res->addHeader("Cache-Control", "no-cache");
+        request->send(res);
+        context.decrementActiveHtmlSessions();
+    });
+#endif
 
     registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

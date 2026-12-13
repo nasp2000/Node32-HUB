@@ -257,6 +257,9 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
 #if ENABLE_S7_CLIENT==1
                 out.print(F("<a href='/s7' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128268; S7 / Siemens</a>"));
+#if ENABLE_OMRON_CLIENT==1
+                out.print(F("<a href='/omron' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Omron / FINS</a>"));
+#endif
 #endif
 #if ENABLE_MODBUS==1
                 {

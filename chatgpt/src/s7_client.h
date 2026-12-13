@@ -65,3 +65,13 @@ void s7Close(S7Client& c);
 // Read up to 8 items in one request. `outWords` holds count*words values, item
 // by item. Returns false on any transport/protocol error (connection is closed).
 bool s7Read(S7Client& c, S7ReadItem* items, uint8_t count, uint16_t* outWords);
+
+// Frame de escrita (exposto para o teste nativo do codec).
+size_t s7BuildWriteRequest(uint8_t* out, size_t cap, uint8_t area, uint16_t db,
+                           uint32_t byteOffset, const uint16_t* words, uint16_t count,
+                           uint16_t pduRef);
+
+// Write Var (função 0x05) de `count` palavras para uma área. Devolve false em
+// falha de transporte/protocolo; `itemError` recebe o código S7 do item (0xFF ok).
+bool s7Write(S7Client& c, uint8_t area, uint16_t db, uint32_t byteOffset,
+             const uint16_t* words, uint16_t count, uint8_t* itemError = nullptr);

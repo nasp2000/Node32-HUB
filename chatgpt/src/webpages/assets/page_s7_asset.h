@@ -118,6 +118,19 @@ function s7Preset(sel,di){
   if(rack) rack.value=p[0]; if(slot) slot.value=p[1];
 }
 function render(){var l=s7list();el('plcs').innerHTML = l.length ? l.map(plcCard).join('') : '<p class="muted">No PLC yet — use “+ Add PLC”.</p>';}
+function s7Write(di){
+  var w=el('wr_w_'+di), v=el('wr_v_'+di), st=el('wr_s_'+di);
+  if(!w||!v) return;
+  var word=Number(w.value), val=Number(v.value);
+  if(!isFinite(word)||!isFinite(val)) { if(st)st.textContent='word/valor inválidos'; return; }
+  fetch('/api/s7/write?dev='+di+'&word='+word+'&value='+val,{method:'POST'})
+   .then(function(r){return r.json();})
+   .then(function(d){
+     if(st) st.textContent = d.success ? 'OK' : ('falhou (0x'+((d.code|0)<16?'0':'')+((d.code|0).toString(16).toUpperCase())+')');
+     if(d.success) poll();
+   })
+   .catch(function(e){ if(st) st.textContent='erro: '+e; });
+}
 function s7Why(lv){
   var e=lv.s7Err|0, c=lv.s7Code|0;
   if(!e) return '';
@@ -134,6 +147,11 @@ function renderLive(){
  var html=l.map(function(d){
   var lv=(LIVE||[]).filter(function(x){return x.name===d.name;})[0];
   if(!lv) return '<p class="muted">'+esc(d.name)+': no data yet.</p>';
+  +'<div class="row" style="margin:6px 0 8px"><span class="muted" style="font-size:12px">Write</span>'
+  +'<input type="number" min="0" max="65535" placeholder="word" id="wr_w_'+di+'" style="width:80px" title="Palavra (índice DBW) a escrever">'
+  +'<input type="number" min="0" max="65535" placeholder="value" id="wr_v_'+di+'" style="width:90px" title="Valor 16-bit a escrever">'
+  +'<button class="s7-compact" type="button" onclick="s7Write('+di+')" style="background:#0e7490;color:white;border:none;cursor:pointer" title="Escreve a palavra no PLC (Write Var)">Escrever</button>'
+  +'<span id="wr_s_'+di+'" class="muted" style="font-size:12px"></span></div>'
   return '<div style="margin:0 0 12px"><b>'+esc(d.name)+'</b> <span class="muted">polls '+lv.pollCount+' · errors '+lv.errorCount+'</span>'+s7Why(lv)+'<table><tbody>'
    +(lv.regs||[]).map(function(r){return '<tr><td>'+esc(r.label)+'</td><td class="'+(r.ok?'ok':'err')+'">'+Number(r.val).toFixed(3)+'</td><td class="muted">'+esc(r.unit||'')+'</td></tr>';}).join('')
    +'</tbody></table></div>';}).join('');
