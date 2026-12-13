@@ -20,6 +20,8 @@
 #include <SD_MMC.h>
 
 #include "ConfigManager.h"
+#include "littlefs_manager.h"
+#include "sd_layout.h"
 #include "sdcard.h"
 #include "storage_paths.h"
 
