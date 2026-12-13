@@ -14,8 +14,6 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 .s7 table td{padding:4px 6px}
 .s7 h1{font-size:22px!important;margin:0 0 6px!important;text-align:left!important}
 .s7 h2.section-title{font-size:15px!important;margin:14px 0 8px!important;text-align:left!important;color:#93c5fd!important}
-.s7 .nav-inicio{text-align:left!important;margin:0 0 8px!important}
-.s7 .nav-inicio .btn{width:auto!important;min-width:110px;display:inline-block!important}
 .s7 .row button{width:auto!important;min-width:130px;flex:0 0 auto;padding:7px 14px!important}
 .s7 .plc header .btn{width:auto!important;padding:5px 12px!important;margin:0}
 .s7 td button{width:auto!important;min-width:0;padding:4px 10px!important}
