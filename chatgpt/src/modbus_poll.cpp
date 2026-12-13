@@ -16,6 +16,12 @@
 #include "modbus_runtime.h" // g_modbusMutex
 #include "modbus_block.h" // contiguous reads (one request per block)
 #include "modbus_rx_line.h"
+#if ENABLE_S7_CLIENT == 1
+#include "s7_client.h"     // S7comm client
+#endif
+#if ENABLE_OMRON_CLIENT == 1
+#include "omron_client.h"  // Omron FINS/TCP client
+#endif
 #if ENABLE_OMRON_CLIENT == 1
 // FINS/TCP: uma ligação por dispositivo, reutilizada (o PLC também tem limites).
 struct OmronLink { OmronClient client; bool open; uint32_t lastUseMs; char key[48]; };
@@ -83,8 +89,6 @@ static void _pollDeviceOmron(ModbusDevice& dev, uint8_t devIndex) {
 #endif // ENABLE_OMRON_CLIENT
 
 #if ENABLE_S7_CLIENT == 1
-#include "s7_client.h"
-#include "omron_client.h"   // S7comm fallback for PLCs that cannot run MB_SERVER
 #endif // RX-buffer line the alert/recipient rules scan
 #include "modbus_csv.h" // standard day CSV (same layout as TDK/IPG)
 #include "diag_trace.h" // RTC breadcrumbs + CPU-hog sampler
