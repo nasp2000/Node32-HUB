@@ -257,10 +257,14 @@ inline void streamHomePageToPrint(Print& out,
 #if ENABLE_MODBUS==1
                 {
                     JsonVariant _mbSec = configManager.getSection("modbus");
+                    // "Any Modbus module active": RTU, the TCP client or the
+                    // slave server. A board with only the slave enabled still
+                    // gets the Live page.
                     bool _mbActive = _mbSec["enabled"].as<bool>() &&
-                                     (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>());
+                                     (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>() ||
+                                      _mbSec["slave_enabled"].as<bool>());
                     if (_mbActive) {
-                        out.print(F("<a href='/modbus-live' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128200; Modbus \u2014 Dados Live</a>"));
+                        out.print(F("<a href='/modbus-live' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeModbusLive'>&#128200; Modbus &#8212; Live Data</a>"));
                     }
                 }
 #endif
@@ -334,10 +338,14 @@ inline void streamHomePageToPrint(Print& out,
 #if ENABLE_MODBUS==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
                 {
                     JsonVariant _mbSec = configManager.getSection("modbus");
+                    // "Any Modbus module active": RTU, the TCP client or the
+                    // slave server. A board with only the slave enabled still
+                    // gets the Live page.
                     bool _mbActive = _mbSec["enabled"].as<bool>() &&
-                                     (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>());
+                                     (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>() ||
+                                      _mbSec["slave_enabled"].as<bool>());
                     if (_mbActive) {
-                    out.print(F("<a href='/modbus-live' class='btn'>&#128200; Modbus \u2014 Dados Live</a>"));
+                    out.print(F("<a href='/modbus-live' class='btn' data-i18n='homeModbusLive'>&#128200; Modbus &#8212; Live Data</a>"));
                     }
                 }
 #endif

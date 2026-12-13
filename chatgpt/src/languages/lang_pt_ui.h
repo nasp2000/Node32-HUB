@@ -28,6 +28,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "rs232ModuleInactive": "Módulo inativo",
   "rs232ModuleInactiveDesc": "Esta página está bloqueada enquanto outro aparelho é dono da porta RS232. Ativa este módulo para aplicar a ligação por defeito e libertar o outro.",
   "homeSettingsTitle": "⚙️ Configurações",
+  "homeModbusLive": "Modbus — Dados Live",
   "homeRS232": "🔌 Porta RS232",
   "homeStructures": "🏭 Amada Welding",
   "homeNetTitle": "🌐 Redes",

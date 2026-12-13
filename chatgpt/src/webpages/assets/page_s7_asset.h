@@ -5,6 +5,13 @@
 
 static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div class='wrap'>
 <style>
+/* core.css turns inputs into 36px blocks and buttons into 48px full-width
+   pills (all !important). This is a dense editor: same compact metrics the
+   Modbus page uses (.mb-compact, T48-14). */
+.s7 input,.s7 select{min-height:30px!important;height:30px!important;padding:4px 8px!important;border-radius:6px!important;font-size:13px!important;width:100%}
+.s7 .btn,.s7 button{width:auto!important;max-width:none!important;margin:0!important;padding:5px 12px!important;border-radius:6px!important;min-height:30px!important;height:auto!important;display:inline-block!important;line-height:1.2!important;font-size:13px!important}
+.s7 td .btn,.s7 .plc header .btn{padding:3px 10px!important;min-height:26px!important}
+.s7 table td{padding:4px 6px}
 .s7 h1{font-size:22px!important;margin:0 0 6px!important;text-align:left!important}
 .s7 h2.section-title{font-size:15px!important;margin:14px 0 8px!important;text-align:left!important;color:#93c5fd!important}
 .s7 .nav-inicio{text-align:left!important;margin:0 0 8px!important}
