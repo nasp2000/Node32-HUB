@@ -55,8 +55,10 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 
 <div class='section-box'><h2 class='section-title'>&#128202; 2) Live values</h2>
 <div id='live' class='muted'>Loading…</div>
-</div><div class='section-box'><h2 class='section-title'>&#129513; 3) If it won&#39;t connect</h2>
- <ul class='helplist' style='margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#cbd5e1'>
+</div><details style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin-top:16px;padding:0'>
+ <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'>&#9432; If it won&#39;t connect <span style='color:#94a3b8;font-weight:normal;font-size:12px'>(click to expand)</span></summary>
+ <div style='padding:0 18px 4px 18px'>
+  <ul class='helplist' style='margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#cbd5e1'>
   <li><b>PLC → Properties → Protection:</b> allow <b>PUT/GET communication</b> (mandatory on S7-1200/1500; when off, the connection is refused).</li>
   <li><b>Data block:</b> the DB must be <b>non-optimised</b> ("Optimized block access" off). An optimised DB answers error <code>0x0A</code> on every read.</li>
   <li><b>Rack / Slot:</b> S7-1200/1500 = <b>0 / 1</b>, S7-300 and LOGO! = <b>0 / 2</b>, S7-400 = <b>0 / 3</b>. The "Family" selector fills this.</li>
@@ -66,7 +68,8 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
   <li><b>Network:</b> the PLC must be reachable on this P4's Ethernet (port 102 open); this module speaks plain-text S7comm — use a VLAN/VPN.</li>
   <li><b>Types:</b> WORD (16 bits), INT (signed), DWORD/DINT (32 bits, 2 words), REAL (floating point, 2 words).</li>
  </ul>
-</div>
+ </div>
+</details>
 
 <script>
 var CFG=null, LIVE=null, TYPES=['WORD','INT','DWORD','DINT','REAL'];   // = UINT16/INT16/UINT32/INT32/FLOAT32
