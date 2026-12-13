@@ -1,4 +1,5 @@
 #include "web_routes_modbus.h"
+#include "../../languages/lang_active.h"   // L()/activeLang para as tabs
 #include "route_registry_api.h"
 
 #include "../../feature_flags.h"
