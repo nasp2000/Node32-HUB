@@ -69,8 +69,9 @@ static bool s7DayReportBuild(const String &dateSuf, String &out) {
         char *label = strtok_r(nullptr, ",", &save);
         char *value = strtok_r(nullptr, ",", &save);
         char *unit  = strtok_r(nullptr, ",", &save);
-        (void)strtok_r(nullptr, ",", &save);                      // log
-        char *ok    = strtok_r(nullptr, ",", &save);
+        (void)strtok_r(nullptr, ",", &save);                      // scale
+        (void)strtok_r(nullptr, ",", &save);                      // offset
+        char *ok    = strtok_r(nullptr, ",", &save);              // 13th: ok
         if (!ts || !label || !value || !unit) continue;
         if (ok && ok[0] == '0') continue;                          // failed read
         const double v = atof(value);
