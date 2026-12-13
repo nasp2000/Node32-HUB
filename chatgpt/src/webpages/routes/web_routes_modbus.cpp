@@ -298,45 +298,22 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
         request->send(200, "application/json", js);
     });
 
-    // Omron FINS/TCP page: /omron (fragmento + buildPageFrame)
+    // Omron FINS/TCP page: /omron (fragmento + buildPageFrame, stream como o /s7)
     registerPageGet("/omron", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (!context.allowHtmlClient(request)) return;
         static String _preO, _sufO;
         if (_preO.isEmpty()) buildPageFrame(_preO, _sufO, "Omron PLCs", true);
-        AsyncWebServerResponse* res = request->beginResponse_P(
-            200, "text/html; charset=utf-8",
-            [](AsyncWebServerResponse*, AsyncWebServerRequest*,
-               uint8_t* buffer, size_t maxLen, size_t index) -> size_t {
-                const size_t preLen = _preO.length();
-                const size_t htmlLen = strlen_P(PAGE_OMRON_HTML);
-                const size_t sufLen = _sufO.length();
-                if (index >= preLen + htmlLen + sufLen) return 0;
-                size_t written = 0;
-                if (index < preLen) {
-                    const size_t n = (preLen - index > maxLen) ? maxLen : (preLen - index);
-                    memcpy(buffer, _preO.c_str() + index, n); return n;
-                }
-                size_t off = index - preLen;
-                if (off < htmlLen) {
-                    const size_t n = (htmlLen - off > maxLen) ? maxLen : (htmlLen - off);
-                    memcpy_P(buffer, PAGE_OMRON_HTML + off, n); written = n;
-                    if (written < maxLen && off + n == htmlLen) {
-                        const size_t m = (sufLen > maxLen - written) ? maxLen - written : sufLen;
-                        memcpy(buffer + written, _sufO.c_str(), m); written += m;
-                    }
-                    return written;
-                }
-                off -= htmlLen;
-                const size_t n = (sufLen - off > maxLen) ? maxLen : (sufLen - off);
-                memcpy(buffer, _sufO.c_str() + off, n);
-                return n;
-            });
-        res->addHeader("Cache-Control", "no-cache");
-        request->send(res);
+        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
+        if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
+        response->addHeader("Cache-Control", "no-store");
+        response->print(_preO);
+        response->print(FPSTR(PAGE_OMRON_HTML));
+        response->print(_sufO);
+        request->send(response);
         context.decrementActiveHtmlSessions();
+        context.logServed(request, "/omron", 0, false);
     });
-#endif
 
     registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

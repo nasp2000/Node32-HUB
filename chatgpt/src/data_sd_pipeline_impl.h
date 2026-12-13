@@ -1300,10 +1300,6 @@ bool omronChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, 
 }
 
 
-// --- Proximity chart accumulator ---
-// Receives typed channel arrays from _proxInjectTick() (via extern callback).
-// Schema is fixed at compile time: PROXIMITY_CHANNELS × 3 columns (in, out, ppm).
-// One float32 record is flushed to a .chart file every _PROX_CHART_FLUSH_INTERVAL_MS.
 #endif // ENABLE_OMRON_CLIENT
 #if ENABLE_S7_CLIENT == 1
 // ---- S7 chart (own source/path: <sys>/<sys>_S7_<date>.chart) ----

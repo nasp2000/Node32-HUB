@@ -27,7 +27,7 @@
 
 extern ConfigManager configManager;
 
-static bool s7ReportOpenDay(const String &rel, File &out) {
+static bool omronReportOpenDay(const String &rel, File &out) {
     if (sdcardShouldUseSD()) {
         out = SD_MMC.open(rel.c_str(), FILE_READ);
         if (out) return true;
@@ -46,7 +46,7 @@ static bool omronDayReportBuild(const String &dateSuf, String &out) {
     const String rel = sd_layout::dayDataFile(sys, "OMRON", dateSuf, "csv");
 
     File f;
-    if (!s7ReportOpenDay(rel, f)) return false;
+    if (!omronReportOpenDay(rel, f)) return false;
 
     struct Agg { char label[24]; char unit[8]; double min, max, sum; uint32_t n; };
     static Agg aggs[24];
