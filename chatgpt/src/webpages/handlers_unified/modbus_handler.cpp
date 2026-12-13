@@ -329,7 +329,6 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
                     nreg["scale"]  = r["scale"]  | 1.0f;
                     nreg["offset"] = r["offset"] | 0.0f;
                     nreg["log"]    = r["log"]    | false;
-                    nreg["pretty"] = r["pretty"] | true;
                 }
             }
         }

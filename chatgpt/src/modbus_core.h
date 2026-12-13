@@ -65,7 +65,6 @@ struct ModbusRegister {
     float              scale;      // Multiplied with raw decoded value
     float              offset;     // Added after scale
     bool               logToSd;    // Push each read to SD/PSRAM data pipeline
-    bool               logPretty;  // If true, log "label: value unit"; else CSV
 
     // Runtime state — NOT persisted
     float    lastValue;   // Last decoded value after scale+offset

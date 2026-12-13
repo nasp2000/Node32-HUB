@@ -159,7 +159,6 @@ function _renderReg(di,ri,r){
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Scale<input type="number" id="r_'+di+'_'+ri+'_scale" value="'+(r.scale!==undefined?r.scale:1)+'" step="any" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Value multiplier" data-i18n-title="modbusTipRegAddr"></label>'
    +'<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Offset<input type="number" id="r_'+di+'_'+ri+'_offset" value="'+(r.offset||0)+'" step="any" style="padding:3px;border:1px solid #1e40af;border-radius:3px;background:#0f172a;color:#e0e7ff;font-size:12px" title="Value offset added after scale" data-i18n-title="modbusTipRegAddr"></label>'
    +'<label style="font-size:11px;display:flex;align-items:center;gap:5px;padding-top:14px"><input type="checkbox" id="r_'+di+'_'+ri+'_log"'+(r.log?' checked':'')+' title="Log to SD card" data-i18n-title="modbusTipResetStats"> Log SD</label>'
-   +'<label style="font-size:11px;display:flex;align-items:center;gap:5px;padding-top:14px"><input type="checkbox" id="r_'+di+'_'+ri+'_pretty"'+(r.pretty!==false?' checked':'')+' title="Show formatted value" data-i18n-title="modbusTipResetStats">Readable</label>'
    +'</div></div>';
 }
 
@@ -219,7 +218,7 @@ function mbRefreshReg(di,ri){
 function mbAddReg(di){
  if(!_mbCfg.devices[di].regs)_mbCfg.devices[di].regs=[];
  if(_mbCfg.devices[di].regs.length>=32){customAlert('Max 32 registers per device');return;}
- _mbCfg.devices[di].regs.push({addr:0,fc:3,type:0,order:0,bit:0,label:'Reg',unit:'',scale:1,offset:0,log:false,pretty:true});
+ _mbCfg.devices[di].regs.push({addr:0,fc:3,type:0,order:0,bit:0,label:'Reg',unit:'',scale:1,offset:0,log:false});
  mbRefreshAll();
 }
 function mbRemReg(di,ri){
@@ -283,8 +282,7 @@ function mbCollectForm(){
     unit:_gv('r_'+di+'_'+ri+'_unit')||'',
     scale:parseFloat(_gv('r_'+di+'_'+ri+'_scale'))||1,
     offset:parseFloat(_gv('r_'+di+'_'+ri+'_offset'))||0,
-    log:_gc('r_'+di+'_'+ri+'_log'),
-    pretty:_gc('r_'+di+'_'+ri+'_pretty')
+    log:_gc('r_'+di+'_'+ri+'_log')
    });
   });
   out.devices.push(nd);
@@ -583,7 +581,6 @@ function _renderTcpDev(d,di){
      +'<td style="padding:3px 4px"><input type="number" id="d_'+di+'_r'+ri+'_scale" value="'+(r.scale||1)+'" step="0.01" style="width:60px;padding:4px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:3px" title="Value multiplier" data-i18n-title="modbusTipRegAddr"></td>'
      +'<td style="padding:3px 4px"><input type="number" id="d_'+di+'_r'+ri+'_offset" value="'+(r.offset||0)+'" step="0.01" style="width:60px;padding:4px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:3px" title="Value offset" data-i18n-title="modbusTipRegAddr"></td>'
      +'<td style="padding:3px 4px;text-align:center"><input type="checkbox" id="d_'+di+'_r'+ri+'_log"'+(r.log?' checked':'')+' style="width:14px;height:14px;accent-color:#0891b2" title="Log to SD card" data-i18n-title="modbusTipResetStats"></td>'
-     +'<td style="padding:3px 4px;text-align:center"><input type="checkbox" id="d_'+di+'_r'+ri+'_pretty"'+(r.pretty?' checked':'')+' style="width:14px;height:14px;accent-color:#0891b2" title="Show formatted value" data-i18n-title="modbusTipResetStats"></td>'
      +'<td style="padding:3px 4px"><button type="button" class="mb-compact mb-x" onclick="mbRemReg('+di+','+ri+')" style="padding:3px 8px;background:#7f1d1d;color:white;border:none;border-radius:3px;cursor:pointer;font-size:11px" title="Remove register">X</button></td>'
     +'</tr>';
  }).join('');
@@ -636,7 +633,6 @@ function _renderTcpDev(d,di){
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Scale</th>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Offset</th>'
    +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Log</th>'
-   +'<th style="font-size:11px;color:#60a5fa;padding:4px;text-align:left">Pretty</th>'
    +'<th></th>'
    +'</tr></thead><tbody>'+regsHtml+'</tbody></table></div>':'')
     +'<button type="button" class="mb-compact" onclick="mbAddReg('+di+')" style="padding:5px 12px;background:#065f46;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px" title="Add new register" data-i18n-title="modbusTipWrite">+ Registo</button>'
@@ -668,7 +664,7 @@ function mbRemReg(di,ri){
 function mbAddReg(di){
  if(!_mbCfg.devices[di].regs)_mbCfg.devices[di].regs=[];
  if(_mbCfg.devices[di].regs.length>=32){customAlert('Max 32 registers per device');return;}
- _mbCfg.devices[di].regs.push({addr:0,fc:3,type:'UINT16',order:'ABCD',bit:0,label:'',unit:'',scale:1,offset:0,log:false,pretty:false});
+ _mbCfg.devices[di].regs.push({addr:0,fc:3,type:'UINT16',order:'ABCD',bit:0,label:'',unit:'',scale:1,offset:0,log:false});
  mbRefreshAll();
 }
 
@@ -716,8 +712,7 @@ function mbCollectForm(){
     unit:_gv('d_'+di+'_r'+ri+'_unit'),
     scale:parseFloat(_gv('d_'+di+'_r'+ri+'_scale'))||1,
     offset:parseFloat(_gv('d_'+di+'_r'+ri+'_offset'))||0,
-    log:_gc('d_'+di+'_r'+ri+'_log'),
-    pretty:_gc('d_'+di+'_r'+ri+'_pretty')
+    log:_gc('d_'+di+'_r'+ri+'_log')
    });
   });
   out.devices.push(nd);

@@ -318,7 +318,7 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 | 0 | **S7comm fallback for PLCs that cannot run MB_SERVER.** Adds `protocol`/`s7Rack`/`s7Slot`/`s7Db` per TCP device and a from-scratch S7 client (TPKT/COTP/Read Var, ≤32 items per request, PDU-sized batches). Same registers, same poll tail: CSV/chart/EMAILDAY/recipients/alerts behave as Modbus. Validated against a snap7 server and against our PLC emulator in the simulator (families 300/400/1200/1500/200-SMART/LOGO, PUT/GET-off and optimised-DB failure paths). | High | **new** |
 | 2 | `POST /api/modbus/config` now rejects `regs.size() > MODBUS_MAX_REGISTERS` with an explicit error; device count is still clamped by the runtime at 4. | Low | Validate device count too and return the error shape the page shows. |
 | 3 | Hardcoded PT across HTML fallbacks, alerts/confirms and tab labels; tab engine matches h2 text (`'configuração global'`…) so translating headers breaks tab wiring. | Medium | English fallbacks + match sections by id/class, not translated text. |
-| 4 | Live endpoint formats values with fixed `dtostrf(…,1,4)`/`toFixed(4)` regardless of the `pretty` setting — decimal-heavy noise for INT registers. | Low | Honor pretty flag / format by register type. |
+| 4 | Live endpoint formats values with fixed `dtostrf(…,1,4)`/`toFixed(4)` — decimal-heavy noise for INT registers. The per-register `pretty` flag it referred to **was dead** (parsed and saved, never read) and has been removed from the model, the handler and both register editors. | Low | Format the live value by register type. |
 | 5 | `mbWrSubmit` write-dialog falls through silently if `customConfirm` is undefined (dead branch — nothing executes). | Info | Call runWrite directly as fallback path. |
 | 6 | Scan results capped at 32 without UI notice; dense buses truncate silently. | Info | Surface truncation hint. |
 | 7 | Scan tasks pinned core 0 with modest stacks (4096/6144) — deep frames could starve other core-0 work. | Info | Document/monitor high-water mark. |
@@ -383,11 +383,12 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
   renderer injects `.mb-rtu,.mb-rtu-sep{display:none!important}` and both the TCP and Live
   pages mark the RTU nav link, its separator and the live empty-state link with those
   classes, so no dead RTU entry is shown (a TCP-only pack like P4_MODBUS).
-- **Charts get data for every logged register** — `_logToSd` fed the chart with the
-  pretty "[MODBUS] ..." line when `pretty=true` (the handler default), and the chart
-  parser skips lines starting with `[`, so a device with pretty produced **no chart at
-  all**. It now always sends the minimal key line `mb_<id>_<label>, <value>`, truncated
-  to 15 chars because `ChartColumnDef::key` is 16 bytes.
+- **Charts get data for every logged register** — `_logToSd` always sends the minimal
+  key line `mb_<id>_<label>, <value>` (a `[MODBUS] ...` line would be skipped by the
+  parser), truncated to 15 chars because `ChartColumnDef::key` is 16 bytes. The
+  per-register `pretty` flag that used to choose between the two was never read and is
+  gone: the RX line is always the readable `[Dev] Label: value unit` built by
+  `modbusBuildRxLine()`.
 - **Weekly aggregate** — `/{sys}/{sys}_MODBUS_wk<NN>-<YYYY>.csv` (ISO week), one row per
   logged register per day: `date,device,unit_id,fc,address,type,label,value,min,max,delta,unit,ok,time,samples`
   (long format, so the column set follows the equipment). `value` = last OK sample of the day,

@@ -106,7 +106,6 @@ uint8_t modbusLoadDevicesFromConfig() {
                         r.scale     = reg["scale"]  | 1.0f;
                         r.offset    = reg["offset"] | 0.0f;
                         r.logToSd   = reg["log"]    | false;
-                        r.logPretty = reg["pretty"] | true;
                         r.lastValue  = 0.0f;
                         r.lastReadMs = 0;
                         r.lastOk     = false;
@@ -162,7 +161,6 @@ void modbusSaveDevicesToConfig() {
                 reg["scale"]  = r.scale;
                 reg["offset"] = r.offset;
                 reg["log"]    = r.logToSd;
-                reg["pretty"] = r.logPretty;
             }
         }
     }
