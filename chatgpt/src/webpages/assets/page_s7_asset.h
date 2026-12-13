@@ -35,7 +35,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 .s7 .ok{color:#86efac}.s7 .err{color:#fca5a5}.s7 .muted{color:#94a3b8}
 #s7msg{min-height:18px;font-size:13px}
 </style>
-<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome'>Home</a></div>
+<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page'>Home</a></div>
 <h1>&#128268; S7 — Siemens PLCs</h1>
 <p class='muted' style='margin:0 0 10px'>Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Address is the <b>word index</b> in the DB (DBW n); type/scale/offset apply as configured. Data goes to its own files (<code>_S7_</code>), never into the Modbus ones.</p>
 
@@ -58,7 +58,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function s7list(){return (CFG&&CFG.devices?CFG.devices.filter(function(d){return Number(d.protocol||0)===1;}):[]);}
 function regRow(di,ri,r){return '<tr>'
  +'<td><input type="number" min="0" max="65535" value="'+(r.addr||0)+'" data-k="addr" title="Word index in the DB (DBW n); byte offset = n*2"></td>'
- +'<td><select data-k="type">'+TYPES.map(function(t,i){return '<option value="'+i+'"'+(Number(r.type||0)===i?' selected':'')+'>'+t+'</option>';}).join('')+'</select></td>'
+ +'<td><select data-k="type" title="Register type (Siemens Int = INT16, Real = FLOAT32 over two words)">'+TYPES.map(function(t,i){return '<option value="'+i+'"'+(Number(r.type||0)===i?' selected':'')+'>'+t+'</option>';}).join('')+'</select></td>'
  +'<td><input type="text" maxlength="23" value="'+esc(r.label)+'" data-k="label" title="Name shown in the RX line, CSV and chart"></td>'
  +'<td><input type="text" maxlength="7" value="'+esc(r.unit)+'" data-k="unit" title="Engineering unit (C, rpm, kWh, pcs)"></td>'
  +'<td><input type="number" step="any" value="'+(r.scale==null?1:r.scale)+'" data-k="scale" title="Multiplier from the raw word to engineering units"></td>'
@@ -72,7 +72,7 @@ function plcCard(d,di){
   +'<label class="badge" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-k="enabled"'+(d.enabled?' checked':'')+' title="Poll this PLC over S7comm"> enable</label>'
   +'<button class="btn" type="button" data-delplc="'+di+'" title="Remove PLC">Remove</button></header>'
   +'<div class="grid">'
-   +'<label class="f">Host<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.10" inputmode="decimal"></label>'
+   +'<label class="f">Host<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.10" inputmode="decimal" title="PLC IP on the machine network (Ethernet or WiFi)"></label>'
    +'<label class="f">Port<input type="number" min="1" max="65535" value="'+(d.tcpPort||102)+'" data-k="tcpPort" title="S7comm port (ISO-on-TCP, default 102)"></label>'
    +'<label class="f">Rack<input type="number" min="0" max="7" value="'+(d.s7Rack||0)+'" data-k="s7Rack" title="TSAP rack (S7-1200/1500: 0)"></label>'
    +'<label class="f">Slot<input type="number" min="0" max="31" value="'+(d.s7Slot==null?1:d.s7Slot)+'" data-k="s7Slot" title="TSAP slot (S7-1200/1500: 1, S7-300: 2, S7-400: 3)"></label>'
