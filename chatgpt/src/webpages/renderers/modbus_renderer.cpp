@@ -6,7 +6,7 @@
 #include "page_render_common.h"
 
 
-static const char MODBUS_RTU_TABS_JS[] = R"JSTABS(<style>
+const char MODBUS_RTU_TABS_JS[] = R"JSTABS(<style>
 .mb-tab-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0 0 0}
 .mb-tab-btn{border:2px solid #3b82f6;border-radius:999px;background:#0f172a;color:#bfdbfe;padding:10px 16px;font-size:13px;cursor:pointer;transition:all .2s ease;min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;line-height:1.25;text-align:center;white-space:normal;word-break:break-word}
 .mb-tab-btn.active{background:#1d4ed8;color:#fff;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
@@ -18,7 +18,7 @@ function findSection(k){var byKey=document.querySelector("h2[data-sec='"+k+"']")
 function on(btns,secs,idx){var i;for(i=0;i<btns.length;i++){if(i===idx)btns[i].classList.add('active');else btns[i].classList.remove('active');}for(i=0;i<secs.length;i++){if(i===idx)secs[i].classList.add('active');else secs[i].classList.remove('active');}}
 function setup(){var wrap=document.querySelector('.wrap');if(!wrap)return;var tabs=[];var sCfg=findSection('rtuConfig');var sDev=findSection('rtuDevices');var sScan=findSection('rtuScan');if(sCfg)tabs.push({l:'Global',s:sCfg});if(sDev)tabs.push({l:L(activeLang->tabLabelDevices),s:sDev});if(sScan)tabs.push({l:'Scan',s:sScan});if(tabs.length<2)return;var bar=document.createElement('div');bar.className='mb-tab-bar';var btns=[];var secs=[];var i;for(i=0;i<tabs.length;i++){tabs[i].s.classList.add('mb-tab-panel');secs.push(tabs[i].s);var b=document.createElement('button');b.type='button';b.className='mb-tab-btn';b.textContent=tabs[i].l;(function(ix){b.onclick=function(){on(btns,secs,ix);};})(i);btns.push(b);bar.appendChild(b);}wrap.insertBefore(bar,tabs[0].s);on(btns,secs,0);}setup();})();</script>)JSTABS";
 
-static const char MODBUS_TCP_TABS_JS[] = R"JSTABS(<style>
+const char MODBUS_TCP_TABS_JS[] = R"JSTABS(<style>
 .mbtcp-tab-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0 0 0}
 .mbtcp-tab-btn{border:2px solid #3b82f6;border-radius:999px;background:#0f172a;color:#bfdbfe;padding:10px 16px;font-size:13px;cursor:pointer;transition:all .2s ease;min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;line-height:1.25;text-align:center;white-space:normal;word-break:break-word}
 .mbtcp-tab-btn.active{background:#1d4ed8;color:#fff;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}

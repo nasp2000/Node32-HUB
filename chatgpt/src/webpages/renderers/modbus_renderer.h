@@ -1,4 +1,7 @@
 #pragma once
+// Tab bars (barra + painéis) das páginas Modbus: a rota também as injeta.
+extern const char MODBUS_RTU_TABS_JS[];
+extern const char MODBUS_TCP_TABS_JS[];
 #include <Arduino.h>
 
 #include "../../feature_flags.h"

@@ -200,10 +200,11 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
         static String   _pre, _suf;
         static size_t   _aLen = 0;
         if (!_init) {
-            buildPageFrame(_pre, _suf, "Modbus RTU", true,
-                "<script>if(document.readyState==='loading')"
-                "{document.addEventListener('DOMContentLoaded',initModbusRtuPage);}"
-                "else{initModbusRtuPage();}</script>");
+            { static String _ex;
+              _ex = String("<script>if(document.readyState==='loading')"
+                           "{document.addEventListener('DOMContentLoaded',initModbusRtuPage);}"
+                           "else{initModbusRtuPage();}</script>") + MODBUS_RTU_TABS_JS;
+              buildPageFrame(_pre, _suf, "Modbus RTU", true, _ex.c_str()); }
             _aLen = strlen_P(PAGE_MODBUS_RTU);
             _init = true;
         }
@@ -235,11 +236,29 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
 #if ENABLE_S7_CLIENT == 1
     // S7comm page: edits the protocol=1 devices of the shared Modbus config, so
     // the Modbus page/config is untouched and the data files stay separate.
+    // Barra de separadores da /s7: 1) PLCs  2) Live values
+    static const char S7_TABS_JS[] PROGMEM = R"S7TABS(<style>
+.s7-tab-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 0 0}
+.s7-tab-btn{border:2px solid #3b82f6;border-radius:999px;background:#0f172a;color:#bfdbfe;padding:10px 16px;font-size:13px;cursor:pointer;min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;line-height:1.25;text-align:center}
+.s7-tab-btn.active{background:#1d4ed8;color:#fff;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
+.s7-tab-panel{display:none}
+.s7-tab-panel.active{display:block}
+@media(max-width:480px){.s7-tab-bar{grid-template-columns:repeat(2,minmax(0,1fr))}.s7-tab-btn{font-size:12px;padding:10px 12px}}
+</style><script>(function(){var wrap=document.querySelector('.wrap');if(!wrap)return;
+var boxes=Array.prototype.slice.call(wrap.querySelectorAll('.section-box'));if(boxes.length<2)return;
+var bar=document.createElement('div');bar.className='s7-tab-bar';
+function show(i){boxes.forEach(function(b,j){b.className='section-box s7-tab-panel'+(j===i?' active':'');});
+  Array.prototype.forEach.call(bar.children,function(x,j){x.className='s7-tab-btn'+(j===i?' active':'');});}
+boxes.forEach(function(box,i){var h=box.querySelector('h2');var t=h?h.textContent.trim():('Tab '+(i+1));
+  var b=document.createElement('button');b.type='button';b.className='s7-tab-btn';b.textContent=t;
+  b.onclick=function(){show(i);};bar.appendChild(b);});
+wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
+
     registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (!context.allowHtmlClient(request)) return;
         static String _pre7, _suf7;
-        if (_pre7.isEmpty()) buildPageFrame(_pre7, _suf7, "S7 / Siemens", true);
+        if (_pre7.isEmpty()) buildPageFrame(_pre7, _suf7, "S7 / Siemens", true, S7_TABS_JS);
         AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
         if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
         response->addHeader("Cache-Control", "no-store");
@@ -262,9 +281,10 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
         static size_t   _aLen = 0;
         if (!_init) {
 #if ENABLE_MODBUS_RTU==0
-            buildPageFrame(_pre, _suf, "Modbus TCP", false, MODBUS_NO_RTU_CSS);
+            { static String _ex; _ex = String(MODBUS_NO_RTU_CSS) + MODBUS_TCP_TABS_JS;
+              buildPageFrame(_pre, _suf, "Modbus TCP", false, _ex.c_str()); }
 #else
-            buildPageFrame(_pre, _suf, "Modbus TCP", false, nullptr);
+            buildPageFrame(_pre, _suf, "Modbus TCP", false, MODBUS_TCP_TABS_JS);
 #endif
             _aLen = strlen_P(PAGE_MODBUS_TCP);
             _init = true;
