@@ -114,7 +114,8 @@ static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
 #if ENABLE_S7_CLIENT == 1
 // S7comm device: one connection per cycle, blocks read in PDU-sized batches.
 // Registers keep the Modbus model (address = word index in the DB), so the
-// day CSV, the chart keys (mb_<id>_<label>) and the RX line are unchanged.
+// day CSV, the RX line and the chart feed are the shared ones; only the file
+// source (S7) and the chart key prefix (s7_<id>_<label>) differ.
 static void _pollDeviceS7(ModbusDevice& dev) {
     String csvRows;
     csvRows.reserve(256);
