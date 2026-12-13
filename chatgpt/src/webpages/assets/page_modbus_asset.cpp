@@ -463,7 +463,6 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
        <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT55'>Scale</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpScale'>Multiplier applied to the raw value. E.g.: 0.1 turns 253 → 25.3. Use 1 if the value is already in the right unit.</td></tr>
        <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT47'>Offset</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpOffset'>Value added to the result after scaling. Useful for zero corrections. Normally 0.</td></tr>
        <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;border-bottom:1px solid #1e293b;font-weight:bold' data-i18n='mbT40'>Log</td><td style='padding:5px 10px;color:#cbd5e1;border-bottom:1px solid #1e293b' data-i18n='mbHelpLog'>If enabled, the value is stored in the SD card CSV file on each poll.</td></tr>
-       <tr><td style='padding:5px 10px;color:#67e8f9;white-space:nowrap;font-weight:bold' data-i18n='mbT51'>Pretty</td><td style='padding:5px 10px;color:#cbd5e1' data-i18n='mbHelpPretty'>If enabled, the value is shown on Live with decimals (e.g.: 25.3 °C). Disabled shows the raw integer.</td></tr>
       </tbody>
      </table></div>
    </div>
