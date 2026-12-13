@@ -10,13 +10,11 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
    36-40 px controls and 48 px full-width pills with !important. */
 .s7 .s7-compact{width:auto!important;max-width:none!important;margin:0!important;padding:5px 12px!important;border-radius:4px!important;min-height:30px!important;height:auto!important;display:inline-block!important;line-height:1.2;font-size:12px!important}
 .s7 .s7-compact.s7-x{padding:3px 8px!important;min-height:22px!important;font-size:11px!important;border-radius:3px!important}
-/* Home is not an editor control: keep the core pill every other page uses. */
-.s7 .nav-inicio .btn{width:100%!important;max-width:420px!important;margin:0 auto!important;padding:8px 24px!important;min-height:40px!important;border-radius:9999px!important;display:block!important;font-size:16px!important;line-height:16px!important}
 /* core.css has no .section-box: draw the box the Modbus sections use. */
 .s7 .section-box{border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px}
 .s7 h1{margin:0 0 12px 0!important}                       /* core.css: 22 px, centred */
 .s7 h2.section-title{font-size:18px!important;margin:0 0 10px 0!important;color:#67e8f9!important}
-.s7 .sub{text-align:center;color:#67e8f9;font-size:13px;margin:8px 0 16px}
+.s7 .sub{text-align:center;color:#67e8f9;font-size:13px;margin:8px 0 16px;max-width:900px;margin-left:auto;margin-right:auto}
 .s7 .links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px}
 .s7 .links a{font-size:13px;color:#60a5fa;text-decoration:none}
 .s7 .links .sep{color:#475569}
@@ -44,7 +42,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page'>&#127968; Home</a></div>
 <div class='links'><a href='/sensor-charts' title='Open the charts page'>&#128200; Charts</a> <span class='sep'>|</span> <a href='/modbus-live' title='Modbus live values'>&#127760; Live</a></div>
 <h1>&#128268; S7 — Siemens PLCs</h1>
-<p class='sub'>Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Address is the <b>word index</b> in the DB (DBW n); type/scale/offset apply as configured. Data goes to its own files (<code>_S7_</code>), never into the Modbus ones.</p>
+<p class='sub'>&#128225; Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Registers use the DBW word index; data stays in its own <code>_S7_</code> files.</p>
 
 <div class='section-box'><h2 class='section-title'>&#128268; 1) PLCs</h2>
 <div id='plcs'></div>
