@@ -146,9 +146,9 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(F("USB/IP Device Sharing Hub"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
 #if ENABLE_S7_CLIENT==1
-                out.print(F("Modbus TCP Gateway &mdash; PLC master + slave + S7comm"));
+                out.print(F("PLC gateway &mdash; Modbus TCP master/slave + S7comm client"));
 #else
-                out.print(F("Modbus TCP Gateway &mdash; PLC master + slave"));
+                out.print(F("PLC gateway &mdash; Modbus TCP master/slave"));
 #endif
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RS232)
                 out.print(F("Development & Testing Platform"));
