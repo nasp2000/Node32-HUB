@@ -111,5 +111,6 @@ static bool s7DayReportBuild(const String &dateSuf, String &out) {
 }
 
 #else
+#include <WString.h>   // the stub below takes String even when S7 is off
 static inline bool s7DayReportBuild(const String &, String &) { return false; }
 #endif
