@@ -983,6 +983,24 @@ bool mbChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uin
         }
         xSemaphoreGive(_mbChartRingMutex);
     }
+    int8_t decs[_MB_CHART_MAX_COLS];
+    for (uint8_t i = 0; i < _MB_CHART_MAX_COLS; i++) decs[i] = 3;
+    if (nKeys == 0) {
+        // Fresh boot: no keys in the accumulator yet. Take them from the file
+        // meta (mb_<id>_<label>) so a previous day still shows named series.
+        ChartColumnDef* defs = (ChartColumnDef*)heap_caps_malloc(
+            sizeof(ChartColumnDef) * CHART_HISTORY_MODBUS_MAX_COLUMNS, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        uint8_t nDefs = 0;
+        if (defs && chartHistoryReadModbusMeta(path, nDefs, defs)) {
+            nKeys = (nDefs > _MB_CHART_MAX_COLS) ? _MB_CHART_MAX_COLS : nDefs;
+            for (uint8_t c = 0; c < nKeys; c++) {
+                strncpy(keys[c], defs[c].key, sizeof(keys[c]) - 1);
+                keys[c][sizeof(keys[c]) - 1] = '\0';
+                decs[c] = defs[c].decimals;
+            }
+        }
+        if (defs) heap_caps_free(defs);
+    }
     if (nKeys == 0) {
         for (uint16_t i = 0; i < nRaw; i++) {
             if (raw[i].valueCount > nKeys) nKeys = raw[i].valueCount;
@@ -992,8 +1010,6 @@ bool mbChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uin
         }
         if (nKeys > _MB_CHART_MAX_COLS) nKeys = _MB_CHART_MAX_COLS;
     }
-    int8_t decs[_MB_CHART_MAX_COLS];
-    for (uint8_t i = 0; i < _MB_CHART_MAX_COLS; i++) decs[i] = 3;
     uint16_t mCap = nRaw + nTail;
     ChartServePoint* merged = (ChartServePoint*)heap_caps_malloc(((size_t)mCap + 1) * sizeof(ChartServePoint),
                                                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -1241,6 +1257,25 @@ bool s7ChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uin
         }
         xSemaphoreGive(_s7ChartRingMutex);
     }
+    int8_t decs[_S7_CHART_MAX_COLS];
+    for (uint8_t i = 0; i < _S7_CHART_MAX_COLS; i++) decs[i] = 3;
+    if (nKeys == 0) {
+        // Fresh boot: the accumulator has no keys yet. The file meta carries them
+        // (s7_<plc>_<label>), so opening a previous day still draws named series
+        // instead of col_1..N. PSRAM: the defs array is >1 KB.
+        ChartColumnDef* defs = (ChartColumnDef*)heap_caps_malloc(
+            sizeof(ChartColumnDef) * CHART_HISTORY_S7_MAX_COLUMNS, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        uint8_t nDefs = 0;
+        if (defs && chartHistoryReadS7Meta(path, nDefs, defs)) {
+            nKeys = (nDefs > _S7_CHART_MAX_COLS) ? _S7_CHART_MAX_COLS : nDefs;
+            for (uint8_t c = 0; c < nKeys; c++) {
+                strncpy(keys[c], defs[c].key, sizeof(keys[c]) - 1);
+                keys[c][sizeof(keys[c]) - 1] = '\0';
+                decs[c] = defs[c].decimals;
+            }
+        }
+        if (defs) heap_caps_free(defs);
+    }
     if (nKeys == 0) {
         for (uint16_t i = 0; i < nRaw; i++) {
             if (raw[i].valueCount > nKeys) nKeys = raw[i].valueCount;
@@ -1250,8 +1285,6 @@ bool s7ChartServeMergedJson(Print& out, const String& path, uint32_t fromTs, uin
         }
         if (nKeys > _S7_CHART_MAX_COLS) nKeys = _S7_CHART_MAX_COLS;
     }
-    int8_t decs[_S7_CHART_MAX_COLS];
-    for (uint8_t i = 0; i < _S7_CHART_MAX_COLS; i++) decs[i] = 3;
     uint16_t mCap = nRaw + nTail;
     ChartServePoint* merged = (ChartServePoint*)heap_caps_malloc(((size_t)mCap + 1) * sizeof(ChartServePoint),
                                                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
