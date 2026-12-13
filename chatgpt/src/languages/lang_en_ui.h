@@ -3071,7 +3071,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "mbT75": "💻 Global Configuration",
   "mbT76": "📈 Live",
   "mbT77": "📈 Modbus — Live Data",
-  "mbT78": "📡 Communicates over the network (WiFi or Ethernet). Independent of the RS485 bus.",
+  "mbT78": "📡 Communicates over the network (WiFi or Ethernet).",
   "mbT79": "📡 TCP Devices",
   "mbT80": "📡 TCP Scan — Detect Slaves on the Network",
   "mbT81": "🔍 RTU Scan — Detect Slaves",
