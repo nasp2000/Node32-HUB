@@ -6,6 +6,7 @@
 #include "../../ConfigManager.h"
 #include "../http_abstraction.h"
 #include "../handlers_unified/modbus_handler.h"
+#include "../../modbus_poll.h"        // s7PollWriteValue / omronPollWriteValue
 #include "../renderers/modbus_renderer.h"
 #include "../renderers/page_render_common.h"
 #include "../assets/page_modbus_asset.h"
@@ -256,9 +257,6 @@ void registerModbusRoutes(AsyncWebServer& server, const WebRouteContext& context
     });
 #endif
 
-#if ENABLE_MODBUS_TCP==1
-    // TCP config page: /modbus-tcp — chunked PROGMEM streaming (~18KB, no heap buffer)
-    // PAGE_MODBUS_TCP already embeds auto.js and the init call, so includeAutoJs=false.
 #if ENABLE_S7_CLIENT == 1
     // S7comm page: edits the protocol=1 devices of the shared Modbus config, so
     // the Modbus page/config is untouched and the data files stay separate.
@@ -279,6 +277,23 @@ boxes.forEach(function(box,i){var h=box.querySelector('h2');var t=h?h.textConten
   var b=document.createElement('button');b.type='button';b.className='s7-tab-btn';b.textContent=t;
   b.onclick=function(){show(i);};bar.appendChild(b);});
 wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
+
+    registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (!context.allowHtmlClient(request)) return;
+        static String _pre7, _suf7;
+        if (_pre7.isEmpty()) buildPageFrame(_pre7, _suf7, "S7 / Siemens", true, S7_TABS_JS);
+        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
+        if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
+        response->addHeader("Cache-Control", "no-store");
+        response->print(_pre7);
+        response->print(FPSTR(PAGE_S7_HTML));
+        response->print(_suf7);
+        request->send(response);
+        context.decrementActiveHtmlSessions();
+        context.logServed(request, "/s7", 0, false);
+    });
+#endif // ENABLE_S7_CLIENT
 
 #if ENABLE_OMRON_CLIENT==1
     // Escrita FINS por query: /api/omron/write?dev=0&word=100&value=1234
@@ -315,22 +330,9 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
         context.logServed(request, "/omron", 0, false);
     });
 
-    registerPageGet("/s7", [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        if (!context.allowHtmlClient(request)) return;
-        static String _pre7, _suf7;
-        if (_pre7.isEmpty()) buildPageFrame(_pre7, _suf7, "S7 / Siemens", true, S7_TABS_JS);
-        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
-        if (!response) { context.decrementActiveHtmlSessions(); request->send(500, "text/plain", "Internal Server Error"); return; }
-        response->addHeader("Cache-Control", "no-store");
-        response->print(_pre7);
-        response->print(FPSTR(PAGE_S7_HTML));
-        response->print(_suf7);
-        request->send(response);
-        context.decrementActiveHtmlSessions();
-        context.logServed(request, "/s7", 0, false);
-    });
-#endif
+#endif // ENABLE_OMRON_CLIENT
+
+#if ENABLE_MODBUS_TCP==1
 
     registerPageGet("/modbus-tcp", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
