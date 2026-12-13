@@ -37,7 +37,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 .s7 .ok{color:#86efac}.s7 .err{color:#fca5a5}.s7 .muted{color:#94a3b8}
 #s7msg{min-height:18px;font-size:13px}
 </style>
-<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page'>Home</a></div>
+<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page'>&#127968; Home</a></div>
 <h1>&#128268; S7 — Siemens PLCs</h1>
 <p class='muted' style='margin:0 0 10px'>Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Address is the <b>word index</b> in the DB (DBW n); type/scale/offset apply as configured. Data goes to its own files (<code>_S7_</code>), never into the Modbus ones.</p>
 
