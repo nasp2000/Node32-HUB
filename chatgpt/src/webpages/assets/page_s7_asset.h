@@ -42,8 +42,8 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 <div class='section-box'><h2 class='section-title'>1) PLCs</h2>
 <div id='plcs'></div>
 <div class='row' style='margin-top:6px'>
-<button class='btn' id='add' type='button'>+ Add PLC</button>
-<button class='btn' id='save' type='button'>Save all</button>
+<button class='btn' id='add' type='button' title="Add an S7 PLC (max 4 per board)">+ Add PLC</button>
+<button class='btn' id='save' type='button' title="Save every PLC shown on this page">Save all</button>
 <span id='s7msg' class='muted'></span>
 </div>
 </div>
@@ -57,33 +57,33 @@ function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function s7list(){return (CFG&&CFG.devices?CFG.devices.filter(function(d){return Number(d.protocol||0)===1;}):[]);}
 function regRow(di,ri,r){return '<tr>'
- +'<td><input type="number" min="0" max="65535" value="'+(r.addr||0)+'" data-k="addr"></td>'
+ +'<td><input type="number" min="0" max="65535" value="'+(r.addr||0)+'" data-k="addr" title="Word index in the DB (DBW n); byte offset = n*2"></td>'
  +'<td><select data-k="type">'+TYPES.map(function(t,i){return '<option value="'+i+'"'+(Number(r.type||0)===i?' selected':'')+'>'+t+'</option>';}).join('')+'</select></td>'
- +'<td><input type="text" maxlength="23" value="'+esc(r.label)+'" data-k="label"></td>'
- +'<td><input type="text" maxlength="7" value="'+esc(r.unit)+'" data-k="unit"></td>'
- +'<td><input type="number" step="any" value="'+(r.scale==null?1:r.scale)+'" data-k="scale"></td>'
- +'<td><input type="checkbox"'+(r.log===false?'':' checked')+' data-k="log"></td>'
+ +'<td><input type="text" maxlength="23" value="'+esc(r.label)+'" data-k="label" title="Name shown in the RX line, CSV and chart"></td>'
+ +'<td><input type="text" maxlength="7" value="'+esc(r.unit)+'" data-k="unit" title="Engineering unit (C, rpm, kWh, pcs)"></td>'
+ +'<td><input type="number" step="any" value="'+(r.scale==null?1:r.scale)+'" data-k="scale" title="Multiplier from the raw word to engineering units"></td>'
+ +'<td><input type="checkbox"'+(r.log===false?'':' checked')+' data-k="log" title="Log this register to the day CSV and chart"></td>'
  +'<td><button class="btn" type="button" data-del="'+di+':'+ri+'" title="Remove register">&#10005;</button></td>'
 +'</tr>';}
 function plcCard(d,di){
  var regs=(d.regs||[]);
  return '<section class="plc" data-di="'+di+'"><header><h4>PLC '+(di+1)+'</h4>'
   +'<span class="badge '+(d.enabled?'on':'off')+'">'+(d.enabled?'enabled':'disabled')+'</span>'
-  +'<label class="badge" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-k="enabled"'+(d.enabled?' checked':'')+'> enable</label>'
+  +'<label class="badge" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-k="enabled"'+(d.enabled?' checked':'')+' title="Poll this PLC over S7comm"> enable</label>'
   +'<button class="btn" type="button" data-delplc="'+di+'" title="Remove PLC">Remove</button></header>'
   +'<div class="grid">'
    +'<label class="f">Host<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.10" inputmode="decimal"></label>'
-   +'<label class="f">Port<input type="number" min="1" max="65535" value="'+(d.tcpPort||102)+'" data-k="tcpPort"></label>'
-   +'<label class="f">Rack<input type="number" min="0" max="7" value="'+(d.s7Rack||0)+'" data-k="s7Rack"></label>'
-   +'<label class="f">Slot<input type="number" min="0" max="31" value="'+(d.s7Slot==null?1:d.s7Slot)+'" data-k="s7Slot"></label>'
-   +'<label class="f">DB<input type="number" min="1" max="65535" value="'+(d.s7Db||1)+'" data-k="s7Db"></label>'
-   +'<label class="f">Poll (min)<input type="number" min="1" max="120" step="1" value="'+Math.max(1,Math.round(Number(d.pollMs||60000)/60000))+'" data-k="pollMin"></label>'
+   +'<label class="f">Port<input type="number" min="1" max="65535" value="'+(d.tcpPort||102)+'" data-k="tcpPort" title="S7comm port (ISO-on-TCP, default 102)"></label>'
+   +'<label class="f">Rack<input type="number" min="0" max="7" value="'+(d.s7Rack||0)+'" data-k="s7Rack" title="TSAP rack (S7-1200/1500: 0)"></label>'
+   +'<label class="f">Slot<input type="number" min="0" max="31" value="'+(d.s7Slot==null?1:d.s7Slot)+'" data-k="s7Slot" title="TSAP slot (S7-1200/1500: 1, S7-300: 2, S7-400: 3)"></label>'
+   +'<label class="f">DB<input type="number" min="1" max="65535" value="'+(d.s7Db||1)+'" data-k="s7Db" title="Data block with the registers (must be non-optimised)"></label>'
+   +'<label class="f">Poll (min)<input type="number" min="1" max="120" step="1" value="'+Math.max(1,Math.round(Number(d.pollMs||60000)/60000))+'" data-k="pollMin" title="Poll interval in minutes (minimum 1)"></label>'
   +'</div>'
-  +'<table><thead><tr><th>Word</th><th>Type</th><th>Label</th><th>Unit</th><th>Scale</th><th>Log</th><th></th></tr></thead><tbody>'
+  +'<table><thead><tr><th title="DBW word index (byte = n*2)">Word</th><th title="Siemens Int = INT16, Real = FLOAT32 over two words">Type</th><th title="Name used in the RX line, CSV and chart">Label</th><th title="Engineering unit">Unit</th><th title="Raw to engineering multiplier">Scale</th><th title="Write to the day CSV and chart">Log</th><th></th></tr></thead><tbody>'
   +(regs.length?regs.map(function(r,ri){return regRow(di,ri,r);}).join(''):'<tr><td colspan="7" class="muted">No registers — add one below.</td></tr>')
   +'</tbody></table>'
-  +'<div class="row" style="margin-top:8px"><button class="btn" type="button" data-addreg="'+di+'">+ Register</button>'
-  +'<button class="btn" type="button" data-apply="'+di+'">Save this PLC</button></div></section>';}
+  +'<div class="row" style="margin-top:8px"><button class="btn" type="button" data-addreg="'+di+'" title="Add one register to this PLC">+ Register</button>'
+  +'<button class="btn" type="button" data-apply="'+di+'" title="Save only this PLC, leaving the others untouched">Save this PLC</button></div></section>';}
 function render(){var l=s7list();el('plcs').innerHTML = l.length ? l.map(plcCard).join('') : '<p class="muted">No PLC yet — use “+ Add PLC”.</p>';}
 function renderLive(){
  var l=s7list(); if(!LIVE){el('live').textContent='No live data.';return;}
