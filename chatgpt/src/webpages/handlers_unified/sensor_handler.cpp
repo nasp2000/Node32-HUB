@@ -182,6 +182,10 @@ void handleChartCapsGet(HttpRequest& req, HttpResponse& res) {
     bool hasModbus    = (ENABLE_MODBUS == 1 && ENABLE_RS232_CHARTS == 1 && ENABLE_SDCARD == 1 &&
                          (ENABLE_SMTP == 1 || ENABLE_GOOGLE_EMAIL == 1)); // ring lives in the email pipeline
     bool hasProximity = (ENABLE_PROXIMITY == 1 && ENABLE_PROXIMITY_CHARTS == 1);
+    // S7 has its own chart source (own day .chart + /api/s7-chart-*); like
+    // Modbus it needs the charts feature, SD and the email pipeline (rings).
+    bool hasS7        = (ENABLE_S7_CLIENT == 1 && ENABLE_RS232_CHARTS == 1 && ENABLE_SDCARD == 1 &&
+                         (ENABLE_SMTP == 1 || ENABLE_GOOGLE_EMAIL == 1));
     String json = "{\"sensors\":";
     json += hasSensors ? "true" : "false";
     json += ",\"aht20\":";
@@ -194,6 +198,8 @@ void handleChartCapsGet(HttpRequest& req, HttpResponse& res) {
     json += hasModbus ? "true" : "false";
     json += ",\"proximity\":";
     json += hasProximity ? "true" : "false";
+    json += ",\"s7\":";
+    json += hasS7 ? "true" : "false";
     // The TDK-Lambda module keeps its own sample ring and needs no sensor build:
     // the charts page draws it as a dedicated source (voltage/current).
     json += ",\"tdk\":";
