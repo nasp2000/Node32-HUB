@@ -55,6 +55,13 @@ bool modbusDevicesInit() {
     return true;
 }
 
+bool modbusAnyEnabledS7() {
+    for (uint8_t i = 0; i < g_modbusDeviceCount; ++i) {
+        if (g_modbusDevices[i].protocol == 1 && g_modbusDevices[i].enabled) return true;
+    }
+    return false;
+}
+
 uint8_t modbusLoadDevicesFromConfig() {
     if (!modbusDevicesInit()) return 0;
     // Hold the mutex for the entire reload so the poll/slave tasks never see a

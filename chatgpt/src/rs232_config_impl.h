@@ -194,11 +194,13 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
                                       (unsigned)mbCfg.baud, mbCfg.parity, (int)mbCfg.stopBits);
         }
 
-        if (mbEn) {
+        {
             // Load configured devices (RTU and/or TCP) and start the polling task.
-            // This block runs for any Modbus-enabled config regardless of RTU/TCP mode.
+            // This block runs for any Modbus-enabled config regardless of RTU/TCP mode;
+            // S7 PLCs also live in this section, so an enabled S7 device starts the
+            // task even when the Modbus master switch is off.
             uint8_t devCount = modbusLoadDevicesFromConfig();
-            if (devCount > 0) {
+            if (devCount > 0 && (mbEn || modbusAnyEnabledS7())) {
                 // Wrapper: inject a logged line into the web RX ring buffer (bufferDados)
                 // so poll values appear on the "Receção de Dados" page.
                 modbusPollSetCallbacks(

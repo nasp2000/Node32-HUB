@@ -405,10 +405,13 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
         modbusRtuEnd();
         modbusRtuBegin(mbRtuCfg);
     }
-    if (mbEn && g_modbusDeviceCount > 0) {
+    // S7 PLCs share this section: an enabled one keeps the poll task running
+    // even with the Modbus master switch off.
+    const bool anyS7 = modbusAnyEnabledS7();
+    if ((mbEn || anyS7) && g_modbusDeviceCount > 0) {
         if (modbusPollIsRunning()) modbusPollStop();
         modbusPollBegin(g_modbusDevices, g_modbusDeviceCount);
-    } else if (!mbEn && modbusPollIsRunning()) {
+    } else if (!mbEn && !anyS7 && modbusPollIsRunning()) {
         modbusPollStop();
     }
     sendVirtualMessage(F("Modbus config saved via web"), INFO);

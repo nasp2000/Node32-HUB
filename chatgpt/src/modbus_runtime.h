@@ -31,6 +31,11 @@ uint8_t modbusLoadDevicesFromConfig();
 // You must call configManager.save() separately to persist.
 void modbusSaveDevicesToConfig();
 
+// True when at least one loaded device is an enabled S7comm PLC. The Modbus
+// master flag gates the poll task, but S7 lives in the same section: a board
+// with only S7 PLCs must still poll (and is not "Modbus disabled" then).
+bool modbusAnyEnabledS7();
+
 // True when an interface can carry an IP socket (STA connected, or Ethernet
 // with an address). The TCP poll client and the slave server both wait for
 // this: touching the network before a netif exists asserts on the P4/C6 path.
@@ -39,6 +44,7 @@ bool modbusNetReady();
 #else // ENABLE_MODBUS==0 — stubs
 
 static inline uint8_t modbusLoadDevicesFromConfig() { return 0; }
+static inline bool    modbusAnyEnabledS7()           { return false; }
 static inline void    modbusSaveDevicesToConfig()    {}
 
 #endif // ENABLE_MODBUS==1

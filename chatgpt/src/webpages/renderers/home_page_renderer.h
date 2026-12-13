@@ -260,9 +260,15 @@ inline void streamHomePageToPrint(Print& out,
                     // "Any Modbus module active": RTU, the TCP client or the
                     // slave server. A board with only the slave enabled still
                     // gets the Live page.
-                    bool _mbActive = _mbSec["enabled"].as<bool>() &&
+                    // An enabled S7 PLC counts too: it lives in this section and
+                    // runs on the same poll task.
+                    bool _mbS7 = false;
+                    for (JsonObject _d : _mbSec["devices"].as<JsonArray>()) {
+                        if ((_d["protocol"] | 0) == 1 && _d["enabled"].as<bool>()) { _mbS7 = true; break; }
+                    }
+                    bool _mbActive = (_mbSec["enabled"].as<bool>() || _mbS7) &&
                                      (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>() ||
-                                      _mbSec["slave_enabled"].as<bool>());
+                                      _mbSec["slave_enabled"].as<bool>() || _mbS7);
                     if (_mbActive) {
                         out.print(F("<a href='/modbus-live' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeModbusLive'>&#128200; Modbus &#8212; Live Data</a>"));
                     }
@@ -341,9 +347,15 @@ inline void streamHomePageToPrint(Print& out,
                     // "Any Modbus module active": RTU, the TCP client or the
                     // slave server. A board with only the slave enabled still
                     // gets the Live page.
-                    bool _mbActive = _mbSec["enabled"].as<bool>() &&
+                    // An enabled S7 PLC counts too: it lives in this section and
+                    // runs on the same poll task.
+                    bool _mbS7 = false;
+                    for (JsonObject _d : _mbSec["devices"].as<JsonArray>()) {
+                        if ((_d["protocol"] | 0) == 1 && _d["enabled"].as<bool>()) { _mbS7 = true; break; }
+                    }
+                    bool _mbActive = (_mbSec["enabled"].as<bool>() || _mbS7) &&
                                      (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>() ||
-                                      _mbSec["slave_enabled"].as<bool>());
+                                      _mbSec["slave_enabled"].as<bool>() || _mbS7);
                     if (_mbActive) {
                     out.print(F("<a href='/modbus-live' class='btn' data-i18n='homeModbusLive'>&#128200; Modbus &#8212; Live Data</a>"));
                     }
