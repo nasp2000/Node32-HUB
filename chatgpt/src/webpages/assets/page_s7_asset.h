@@ -55,9 +55,19 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 
 <div class='section-box'><h2 class='section-title'>&#128202; 2) Live values</h2>
 <div id='live' class='muted'>Loading…</div>
+</div><div class='section-box'><h2 class='section-title'>&#129513; 3) Se não liga</h2>
+ <ul class='helplist' style='margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#cbd5e1'>
+  <li><b>PLC → Propriedades → Protecção:</b> permitir <b>acesso com PUT/GET</b> (nos S7-1200/1500 é obrigatório; desligado, a ligação é recusada).</li>
+  <li><b>Bloco de dados:</b> o DB tem de estar <b>não optimizado</b> ("Optimized block access" desligado). Optimizado responde erro <code>0x0A</code> em cada leitura.</li>
+  <li><b>Rack / Slot:</b> S7-1200/1500 = <b>0 / 1</b>, S7-300 e LOGO! = <b>0 / 2</b>, S7-400 = <b>0 / 3</b>. A "Família" preenche isto.</li>
+  <li><b>Endereço:</b> o campo <i>Word</i> é o índice <b>DBW</b> (palavra); o byte no PLC é <b>n×2</b>.</li>
+  <li><b>Rede:</b> o PLC tem de estar na mesma rede da Ethernet deste P4 (porta 102 aberta); este módulo fala S7comm em texto simples — usa VLAN/VPN.</li>
+  <li><b>Tipos:</b> WORD (16 bits), INT (com sinal), DWORD/DINT (32 bits, 2 palavras), REAL (vírgula flutuante, 2 palavras).</li>
+ </ul>
 </div>
+
 <script>
-var CFG=null, LIVE=null, TYPES=['UINT16','INT16','UINT32','INT32','FLOAT32'];
+var CFG=null, LIVE=null, TYPES=['WORD','INT','DWORD','DINT','REAL'];   // = UINT16/INT16/UINT32/INT32/FLOAT32
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function s7list(){return (CFG&&CFG.devices?CFG.devices.filter(function(d){return Number(d.protocol||0)===1;}):[]);}
@@ -79,6 +89,7 @@ function plcCard(d,di){
   +'<div class="grid">'
    +'<label class="f">Host<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.10" inputmode="decimal" title="PLC IP on the machine network (Ethernet or WiFi)"></label>'
    +'<label class="f">Port<input type="number" min="1" max="65535" value="'+(d.tcpPort||102)+'" data-k="tcpPort" title="S7comm port (ISO-on-TCP, default 102)"></label>'
+   +'<label class="f">Família<select onchange="s7Preset(this,'+di+')" title="Perfil do CPU: ajusta Rack/Slot"><option value="">--</option><option value="0,1">S7-1200 / 1500</option><option value="0,2">S7-300 / LOGO!</option><option value="0,3">S7-400</option></select></label>'
    +'<label class="f">Rack<input type="number" min="0" max="7" value="'+(d.s7Rack||0)+'" data-k="s7Rack" title="TSAP rack (S7-1200/1500: 0)"></label>'
    +'<label class="f">Slot<input type="number" min="0" max="31" value="'+(d.s7Slot==null?1:d.s7Slot)+'" data-k="s7Slot" title="TSAP slot (S7-1200/1500: 1, S7-300: 2, S7-400: 3)"></label>'
    +'<label class="f">DB<input type="number" min="1" max="65535" value="'+(d.s7Db||1)+'" data-k="s7Db" title="Data block with the registers (must be non-optimised)"></label>'
@@ -89,6 +100,13 @@ function plcCard(d,di){
   +'</tbody></table>'
   +'<div class="row" style="margin-top:8px"><button class="s7-compact" type="button" data-addreg="'+di+'" style="background:#065f46;color:white;border:none;cursor:pointer" title="Add one register to this PLC">+ Register</button>'
   +'<button class="s7-compact" type="button" data-apply="'+di+'" style="background:#0e7490;color:white;border:none;cursor:pointer" title="Save only this PLC, leaving the others untouched">Save this PLC</button></div></section>';}
+function s7Preset(sel,di){
+  var v=sel.value; if(!v) return;
+  var p=v.split(','), card=document.querySelector('.plc[data-di="'+di+'"]');
+  if(!card) return;
+  var rack=card.querySelector('[data-k="s7Rack"]'), slot=card.querySelector('[data-k="s7Slot"]');
+  if(rack) rack.value=p[0]; if(slot) slot.value=p[1];
+}
 function render(){var l=s7list();el('plcs').innerHTML = l.length ? l.map(plcCard).join('') : '<p class="muted">No PLC yet — use “+ Add PLC”.</p>';}
 function renderLive(){
  var l=s7list(); if(!LIVE){el('live').textContent='No live data.';return;}
