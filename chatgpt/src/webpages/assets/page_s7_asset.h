@@ -55,16 +55,16 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 
 <div class='section-box'><h2 class='section-title'>&#128202; 2) Live values</h2>
 <div id='live' class='muted'>Loading…</div>
-</div><div class='section-box'><h2 class='section-title'>&#129513; 3) Se não liga</h2>
+</div><div class='section-box'><h2 class='section-title'>&#129513; 3) If it won&#39;t connect</h2>
  <ul class='helplist' style='margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#cbd5e1'>
-  <li><b>PLC → Propriedades → Protecção:</b> permitir <b>acesso com PUT/GET</b> (nos S7-1200/1500 é obrigatório; desligado, a ligação é recusada).</li>
-  <li><b>Bloco de dados:</b> o DB tem de estar <b>não optimizado</b> ("Optimized block access" desligado). Optimizado responde erro <code>0x0A</code> em cada leitura.</li>
-  <li><b>Rack / Slot:</b> S7-1200/1500 = <b>0 / 1</b>, S7-300 e LOGO! = <b>0 / 2</b>, S7-400 = <b>0 / 3</b>. A "Família" preenche isto.</li>
-  <li><b>Endereço:</b> o campo <i>Word</i> é o índice da palavra; o byte no PLC é <b>n×2</b>.</li>
-  <li><b>Área:</b> <b>DB</b> = bloco de dados (usa o campo DB); <b>M</b> = flags, <b>I</b> = entradas, <b>Q</b> = saídas — nestas três o DB é ignorado.</li>
+  <li><b>PLC → Properties → Protection:</b> allow <b>PUT/GET communication</b> (mandatory on S7-1200/1500; when off, the connection is refused).</li>
+  <li><b>Data block:</b> the DB must be <b>non-optimised</b> ("Optimized block access" off). An optimised DB answers error <code>0x0A</code> on every read.</li>
+  <li><b>Rack / Slot:</b> S7-1200/1500 = <b>0 / 1</b>, S7-300 and LOGO! = <b>0 / 2</b>, S7-400 = <b>0 / 3</b>. The "Family" selector fills this.</li>
+  <li><b>Address:</b> the <i>Word</i> field is the word index; the byte offset in the PLC is <b>n×2</b>.</li>
+  <li><b>Area:</b> <b>DB</b> = data block (uses the DB field); <b>M</b> = flags, <b>I</b> = inputs, <b>Q</b> = outputs — the DB field is ignored for those three.</li>
   <li><b>Área:</b> <b>DB</b> = bloco de dados (usa o campo DB); <b>M</b> = flags, <b>I</b> = entradas, <b>Q</b> = saídas (o DB é ignorado nestas três).</li>
-  <li><b>Rede:</b> o PLC tem de estar na mesma rede da Ethernet deste P4 (porta 102 aberta); este módulo fala S7comm em texto simples — usa VLAN/VPN.</li>
-  <li><b>Tipos:</b> WORD (16 bits), INT (com sinal), DWORD/DINT (32 bits, 2 palavras), REAL (vírgula flutuante, 2 palavras).</li>
+  <li><b>Network:</b> the PLC must be reachable on this P4's Ethernet (port 102 open); this module speaks plain-text S7comm — use a VLAN/VPN.</li>
+  <li><b>Types:</b> WORD (16 bits), INT (signed), DWORD/DINT (32 bits, 2 words), REAL (floating point, 2 words).</li>
  </ul>
 </div>
 

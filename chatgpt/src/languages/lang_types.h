@@ -247,6 +247,7 @@ struct LangStrings {
     const char* tabLabelConfig;
     const char* tabLabelDevices;
     const char* tabLabelOutput;
+    const char* tabLabelScan;      // tab "Scan" (Modbus: descoberta de escravos)
     const char* apCfgSavedConnecting;
     const char* apiOtaUpdateFail;
     const char* apiOtaErrTooSmall;
