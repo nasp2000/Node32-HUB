@@ -301,16 +301,37 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     if (incoming.containsKey("devices") && incoming["devices"].is<JsonArray>()) {
         for (JsonObject d : incoming["devices"].as<JsonArray>()) {
             JsonObject nd = newDevs.createNestedObject();
+            // The Modbus editor (its own page since /s7) does not know the S7
+            // fields, so its payload has no "protocol": keep the stored values
+            // instead of silently turning an S7 PLC into a Modbus TCP device.
+            bool keepS7 = !d.containsKey("protocol");
+            JsonObject prev;
+            if (keepS7) {
+                JsonVariant cur = configManager.getSection("modbus")["devices"];
+                if (cur.is<JsonArray>()) {
+                    for (JsonObject e : cur.as<JsonArray>()) {
+                        if ((uint8_t)(e["protocol"] | (uint8_t)0) != 1) continue;
+                        if (String(e["name"] | "") != String(d["name"] | "")) continue;
+                        if (String(e["tcpHost"] | "") != String(d["tcpHost"] | "")) continue;
+                        prev = e;
+                        break;
+                    }
+                }
+            }
             nd["slaveId"]   = d["slaveId"]   | (uint8_t)1;
             nd["name"]      = String(d["name"] | "Device");
             nd["enabled"]   = d["enabled"]    | false;
             nd["isTcp"]     = d["isTcp"]      | false;
-            nd["protocol"]  = (uint8_t)(d["protocol"] | (uint8_t)0);   // 0 Modbus, 1 S7comm
+            nd["protocol"]  = prev ? (uint8_t)(prev["protocol"] | (uint8_t)0)
+                                   : (uint8_t)(d["protocol"] | (uint8_t)0);   // 0 Modbus, 1 S7comm
             nd["tcpHost"]   = String(d["tcpHost"] | "");
             nd["tcpPort"]   = d["tcpPort"]    | (uint16_t)502;
-            nd["s7Rack"]    = (uint8_t)(d["s7Rack"] | (uint8_t)0);
-            nd["s7Slot"]    = (uint8_t)(d["s7Slot"] | (uint8_t)1);
-            nd["s7Db"]      = (uint16_t)(d["s7Db"] | (uint16_t)1);
+            nd["s7Rack"]    = prev ? (uint8_t)(prev["s7Rack"] | (uint8_t)0)
+                                   : (uint8_t)(d["s7Rack"] | (uint8_t)0);
+            nd["s7Slot"]    = prev ? (uint8_t)(prev["s7Slot"] | (uint8_t)1)
+                                   : (uint8_t)(d["s7Slot"] | (uint8_t)1);
+            nd["s7Db"]      = prev ? (uint16_t)(prev["s7Db"] | (uint16_t)1)
+                                   : (uint16_t)(d["s7Db"] | (uint16_t)1);
             uint32_t pollMs = d["pollMs"] | MODBUS_POLL_MIN_MS;
             nd["pollMs"]    = modbusClampPollMs(pollMs);
             nd["retries"]   = d["retries"]    | (uint8_t)3;

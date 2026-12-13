@@ -13,6 +13,11 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 .s7 td .btn,.s7 .plc header .btn{padding:3px 10px!important;min-height:26px!important}
 .s7 table td{padding:4px 6px}
 .s7 h1{font-size:22px!important;margin:0 0 6px!important;text-align:left!important}
+/* Home is not an editor control: keep the core pill (40 px, rounded, centred)
+   that every other page uses - the compact rule above was squashing it. */
+.s7 .nav-inicio .btn{width:100%!important;max-width:420px!important;margin:0 auto!important;padding:8px 24px!important;min-height:40px!important;border-radius:9999px!important;display:block!important;font-size:16px!important;line-height:16px!important}
+/* core.css has no .section-box: draw the same box the Modbus page does. */
+.s7 .section-box{border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px}
 .s7 h2.section-title{font-size:15px!important;margin:14px 0 8px!important;text-align:left!important;color:#93c5fd!important}
 .s7 .row button{width:auto!important;min-width:130px;flex:0 0 auto;padding:7px 14px!important}
 .s7 .plc header .btn{width:auto!important;padding:5px 12px!important;margin:0}
