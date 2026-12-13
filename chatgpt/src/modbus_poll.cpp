@@ -112,11 +112,48 @@ static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
 }
 
 #if ENABLE_S7_CLIENT == 1
+// Uma ligação S7 por dispositivo, REUTILIZADA entre ciclos: um S7-1200 só tem
+// ~8 recursos de ligação e cada connect custa 0,5-1 s. Fecha por inactividade
+// (120 s), quando a config muda (IP/porta/rack/slot) ou ao parar o poll.
+#define S7_MAX_LINKS 4
+struct S7Link {
+    S7Client client;
+    bool     open;
+    uint32_t lastUseMs;
+    char     key[64];      // host:port/rack/slot para invalidar
+};
+static S7Link _s7Links[S7_MAX_LINKS];
+static uint32_t _s7LastSweepMs = 0;
+
+static void _s7LinkKey(char* out, size_t cap, const ModbusDevice& dev) {
+    snprintf(out, cap, "%s:%u/%u/%u", dev.tcpHost,
+             (unsigned)(dev.tcpPort ? dev.tcpPort : 102),
+             (unsigned)dev.s7Rack, (unsigned)dev.s7Slot);
+}
+
+static void _s7CloseAll() {
+    for (uint8_t i = 0; i < S7_MAX_LINKS; ++i) {
+        if (_s7Links[i].open) { s7Close(_s7Links[i].client); _s7Links[i].open = false; }
+        _s7Links[i].key[0] = 0;
+    }
+}
+
+static void _s7SweepIdle(uint32_t now) {
+    if (now - _s7LastSweepMs < 15000) return;
+    _s7LastSweepMs = now;
+    for (uint8_t i = 0; i < S7_MAX_LINKS; ++i) {
+        if (_s7Links[i].open && now - _s7Links[i].lastUseMs > 120000) {
+            s7Close(_s7Links[i].client);
+            _s7Links[i].open = false;
+        }
+    }
+}
+
 // S7comm device: one connection per cycle, blocks read in PDU-sized batches.
 // Registers keep the Modbus model (address = word index in the DB), so the
 // day CSV, the RX line and the chart feed are the shared ones; only the file
 // source (S7) and the chart key prefix (s7_<id>_<label>) differ.
-static void _pollDeviceS7(ModbusDevice& dev) {
+static void _pollDeviceS7(ModbusDevice& dev, uint8_t devIndex) {
     String csvRows;
     csvRows.reserve(256);
     diagTraceMark("modbus:s7_poll");
@@ -128,13 +165,26 @@ static void _pollDeviceS7(ModbusDevice& dev) {
     const uint8_t nb = modbusBuildBlocks(dev.registers, dev.registerCount,
                                          order, blocks, MODBUS_MAX_REGISTERS);
 
-    S7Client client;
     const uint16_t port = dev.tcpPort ? dev.tcpPort : 102;
     // A PLC (or the simulator) answers the COTP handshake in one shot; give it
     // at least 5 s so a busy CPU/web UI does not turn every poll into an error.
     const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
     dev.s7Err = 0; dev.s7Code = 0;
-    const bool link = s7Connect(client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
+
+    // Reutilizar a ligação deste dispositivo (ou abrir se a chave mudou/expirou).
+    const uint32_t now = millis();
+    _s7SweepIdle(now);
+    S7Link& lk = _s7Links[devIndex % S7_MAX_LINKS];
+    char key[64]; _s7LinkKey(key, sizeof(key), dev);
+    if (lk.open && strcmp(lk.key, key) != 0) { s7Close(lk.client); lk.open = false; }
+    bool link = lk.open;
+    if (!link) {
+        link = s7Connect(lk.client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
+        lk.open = link;
+        if (link) strncpy(lk.key, key, sizeof(lk.key) - 1);
+    }
+    S7Client& client = lk.client;
+    lk.lastUseMs = now;
     if (!link) { dev.s7Err = 1; dev.s7Code = 0; }   // sem ligação (IP/porta/PUT-GET)
     if (!link) {
         for (uint8_t r = 0; r < dev.registerCount; ++r) {
@@ -193,7 +243,9 @@ static void _pollDeviceS7(ModbusDevice& dev) {
         }
         bi = (uint8_t)(bi + n);
     }
-    s7Close(client);
+    // A ligação fica aberta para o próximo ciclo; se o cliente a fechou por
+    // erro (s7Read faz s7Close), marca para reconectar no ciclo seguinte.
+    if (lk.open && client.fd < 0) lk.open = false;
     _finishDevicePoll(dev, csvRows);
 }
 #endif // ENABLE_S7_CLIENT
@@ -201,7 +253,11 @@ static void _pollDeviceS7(ModbusDevice& dev) {
 static void _pollDevice(ModbusDevice& dev) {
     if (!dev.enabled || dev.registerCount == 0) return;
 #if ENABLE_S7_CLIENT == 1
-    if (dev.protocol == 1) { _pollDeviceS7(dev); return; }
+    if (dev.protocol == 1) {
+        const uint8_t idx = (uint8_t)(&dev - _devices);
+        _pollDeviceS7(dev, idx < S7_MAX_LINKS ? idx : (uint8_t)(idx % S7_MAX_LINKS));
+        return;
+    }
 #endif
 
     // Read contiguous registers in one request each: 32 tags = 1..n requests,
@@ -307,6 +363,9 @@ void modbusPollBegin(ModbusDevice* devices, uint8_t count) {
 
 void modbusPollStop() {
     _running = false;
+#if ENABLE_S7_CLIENT == 1
+    _s7CloseAll();
+#endif
     // Wait up to 300 ms for the task to exit naturally via _running=false check
     for (int i = 0; i < 6 && _taskHandle != nullptr; i++) {
         vTaskDelay(pdMS_TO_TICKS(50));
