@@ -27,7 +27,7 @@ the page never writes firmware config; all preferences live in the browser
 | WiFi server | `web_routes_monitor.cpp:545` — streams via `sendSensorChartsPageResponse()` |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:335` → `streamSharedSensorChartsPage` (`web_shared_pages.cpp:152`) |
 | Session APIs | `POST /api/sensor-charts-session`, `POST /api/sensor-charts-heartbeat`, `DELETE /api/sensor-charts-session`, `POST /api/sensor-charts-session-end` (`web_routes_config.cpp:468-471`; Ethernet mirrors `ethernet_bootstrap_handlers.h:2023-2050`) |
-| Data APIs | `GET /api/sensor-history`, `/api/sensor-history-files`, `/api/sensor-history-file`, `/api/chart-caps`, `/api/sensor-config`, `/api/sensor-slots`, `/api/sensor-flags`, `/api/rs232-cols`, `/api/rs232-history`, `/api/rs232-history-files`, `/api/modbus-chart-cols`, `/api/modbus-chart-data`, `/api/proximity-chart-cols`, `/api/proximity-chart-data` — per-source compile flags: RS232 history `ENABLE_RS232==1`, Modbus chart `ENABLE_MODBUS==1 && ENABLE_SDCARD==1 && (ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)` (`rs232_history_handler.cpp` — the ring/writer live in the email pipeline), proximity `ENABLE_PROXIMITY_CHARTS==1`; all also require `ENABLE_RS232_CHARTS==1` (the charts feature flag, whatever the source) |
+| Data APIs | `GET /api/sensor-history`, `/api/sensor-history-files`, `/api/sensor-history-file`, `/api/chart-caps`, `/api/sensor-config`, `/api/sensor-slots`, `/api/sensor-flags`, `/api/rs232-cols`, `/api/rs232-history`, `/api/rs232-history-files`, `/api/modbus-chart-cols`, `/api/modbus-chart-data`, `/api/proximity-chart-cols`, `/api/proximity-chart-data`, `/api/s7-chart-files`, `/api/s7-chart-cols`, `/api/s7-chart-data` — per-source compile flags: RS232 history `ENABLE_RS232==1`, Modbus chart `ENABLE_MODBUS==1 && ENABLE_SDCARD==1 && (ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)` (`rs232_history_handler.cpp` — the ring/writer live in the email pipeline), proximity `ENABLE_PROXIMITY_CHARTS==1`, S7 chart `ENABLE_S7_CLIENT==1 && ENABLE_SDCARD==1 && (ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)`; all also require `ENABLE_RS232_CHARTS==1` (the charts feature flag, whatever the source). `/api/chart-caps` advertises `s7` with the same gate |
 | Auth | `ensureBasicAuth` + `getChartsPageEnabled()` (else redirect `/`) + `allowHtmlClient` (counts toward concurrent-session limit) |
 | Caching | `Cache-Control: no-cache` (`sensor_charts_page_renderer.cpp:25`); no ETag |
 
@@ -78,7 +78,7 @@ No `.wrap`, no Home button on the page itself (see SC-6).
 | Stride | `pointStride` | 1…240 | auto-adapted per preset unless user overrides (`:749`) |
 | X axis | `timeAxis` | `auto/hhmm/ddhhmm/ddmm` | auto → `DD/MM HH:MM` when span > 23 h |
 | Y range | `yRange` | `auto` (default)/`zero1`/`fit`/`zero2` | negatives use padded zero-split scale (`yPadNeg`, `:1089`) |
-| Day file | `dailyFile/rs232DailyFile/modbusDailyFile/proxDailyFile` | `--` + date list | anchors axis to 00:00–24:00 of `DD-MM-YYYY` (`:2499`) |
+| Day file | `dailyFile/rs232DailyFile/modbusDailyFile/s7DailyFile/proxDailyFile` | `--` + date list | anchors axis to 00:00–24:00 of `DD-MM-YYYY` (`:2499`) |
 
 ---
 
@@ -224,7 +224,8 @@ Single `data-i18n` content key: `sensorChartsTitle` (EN `"Local Processing Page"
 | History source selection + tail budget | `chatgpt/src/sensor_history_merge.h` (`sensorHistorySourceFor`, `sensorHistoryTailBudget`; pure, native-tested) |
 | Day `.chart` read/write refactor | `chatgpt/src/chart_history.{h,cpp}` (`chartHistoryReadSensorJson`, `chartHistoryWriteSensorJson`, `ChartSensorJsonSet`) |
 | Native tests | `tests/native/test_sensor_history_sources.cpp` (registered in `tests/native/Makefile` + `chatgpt/scripts/run_native_tests.py`) |
-| RS232/Modbus/Proximity chart data | `chatgpt/src/webpages/handlers/rs232_history_handler.cpp`, `handlers_unified/modbus_handler.cpp:587+`, `handlers_unified/proximity_handler.cpp:488,527` |
+| RS232/Modbus/Proximity/S7 chart data | `chatgpt/src/webpages/handlers/rs232_history_handler.cpp` (RS232 + S7 `:594-760`), `handlers_unified/modbus_handler.cpp:587+`, `handlers_unified/proximity_handler.cpp:488,527` |
+| Named chart sources (S7) | Page table `CHSRC` + `chsrcOf`/`loadChsrcFiles`/`loadChsrcMeta`/`loadChsrcData` in `page_sensor_charts_asset.h`: one row per source with its `prefix` (`s7_<plc>_<label>`), endpoint base and colours; a new source (Amada, IPG) is a row plus a `<select>` in the toolbar |
 | Config gating flags | `chatgpt/src/ConfigManager.{h,cpp}` (`charts_page_enabled`, `charts_exempt_sessions`), `chatgpt/src/config_defaults.h:65-76,165-172` |
 | i18n dictionaries | `chatgpt/src/languages/lang_en_ui.h:940,2037-2055`, `lang_pt_ui.h:940,2037-2055` |
 | Tests (logic only, jsdom fixture) | `tests/web/test_sensor_charts.js`, `tests/web/pages/sensor_charts.html` (no manifest/selftest entry) |

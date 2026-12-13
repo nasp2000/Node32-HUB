@@ -455,6 +455,10 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
       <label>Modbus</label>
       <select id='modbusDailyFile' style='padding:3px 4px;font-size:11px' title='Modbus data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
+    <div class='cg' id='s7FileCg'>
+      <label>S7</label>
+      <select id='s7DailyFile' style='padding:3px 4px;font-size:11px' title='S7 data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+    </div>
     <div class='cg' id='proxFileCg'>
       <label>Proximity</label>
       <select id='proxDailyFile' style='padding:3px 4px;font-size:11px' title='Proximity data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
@@ -669,6 +673,8 @@ function getMetricMeta(mkey){
 
 // Return the right data source for a given metric key.
 function pickData(mkey){
+  var _cs=chsrcOf(mkey);                 // S7 / Amada / IPG: own day .chart
+  if(_cs)return chsrcCache[_cs]||{};
   if(mkey.indexOf('tdk_')===0)return tdkData||{};
   if(isRS232Metric(mkey))return cachedDataRS232||{};
   if(isModbusMetric(mkey))return cachedDataModbus||{};
@@ -1905,6 +1911,9 @@ async function filterMetricsByCapabilities(){
       fixDefault(document.getElementById('chart2Type2'),2);
       fixDefault(document.getElementById('chart3Type2'),0);
     }
+    for(var _ck in CHSRC){
+      if(caps[_ck]===false){var _cg=document.getElementById(_ck+'FileCg');if(_cg)_cg.style.display='none';}
+    }
     if(!caps.modbus){
       // Modbus charts not compiled: hide the day picker and remove any injected mb_ options.
       var mbCg=document.getElementById('modbusFileCg');
@@ -2154,6 +2163,106 @@ function requestModbusMetaSoon(){
   ensureModbusReady();
 }
 
+// ===== NAMED CHART SOURCES (own day .chart + /api/<src>-chart-*) =====
+// S7 keeps its own chart file and endpoints; the contract is the same as
+// Modbus (files / cols / data), so one table drives it. A second source (Amada,
+// IPG) is a row here plus a <select> in the toolbar.
+var CHSRC={
+  s7:{label:'S7',base:'/api/s7-chart',prefix:'s7_',icon:'\uD83D\uDD0C',
+      colors:['#22d3ee','#a855f7','#f59e0b','#10b981','#3b82f6','#ef4444','#e879f9','#84cc16']}
+};
+var chsrcCache={},chsrcMetaDate={},chsrcLoaded={},chsrcPromise={};
+
+function chsrcOf(mkey){
+  for(var k in CHSRC){if(mkey.indexOf(CHSRC[k].prefix)===0)return k;}
+  return null;
+}
+function isChsrcMetric(mkey){return chsrcOf(mkey)!==null;}
+function chsrcEl(k,suffix){return document.getElementById(k+suffix);}
+
+async function loadChsrcFiles(k){
+  var def=CHSRC[k],sel=chsrcEl(k,'DailyFile'),cg=chsrcEl(k,'FileCg');
+  if(!sel)return;
+  try{
+    var files=await fetchChartJson(def.base+'-files',null,1);
+    if(!files||!files.length){if(cg)cg.style.display='none';return;}
+    var prev=sel.value;
+    sel.innerHTML="<option value=''>--</option>";
+    files.slice().sort().reverse().forEach(function(f){
+      var o=document.createElement('option');o.value=f;o.textContent=def.icon+' '+f;sel.appendChild(o);
+    });
+    if(prev&&Array.from(sel.options).some(function(o){return o.value===prev;}))sel.value=prev;
+    if(cg)cg.style.display='';
+  }catch(e){if(cg)cg.style.display='none';}
+}
+
+async function loadChsrcMeta(k,selectedDate){
+  var def=CHSRC[k],_c=await ensureChartCaps();
+  if(_c&&_c[k]===false)return false;
+  var selIds=['chart1Type','chart2Type','chart3Type','chart1Type2','chart2Type2','chart3Type2'];
+  selIds.forEach(function(id){
+    var s=document.getElementById(id);if(!s)return;
+    Array.from(s.options).forEach(function(o){if(chsrcOf(o.value)===k)s.removeChild(o);});
+  });
+  try{
+    var url=def.base+'-cols';
+    if(selectedDate)url+='?date='+encodeURIComponent(selectedDate);
+    var d=await fetchChartJson(url,null,1);
+    chsrcMetaDate[k]=d.date||selectedDate||'';
+    var n=d.cols||0,keys=Array.isArray(d.col_names)?d.col_names:[];
+    var colors=def.colors||['#06b6d4','#84cc16','#f97316','#a855f7','#ec4899','#eab308','#6366f1','#f43f5e','#10b981','#ef4444','#3b82f6','#14b8a6'];
+    for(var i=0;i<n;i++){
+      var key=keys.length>i?keys[i]:(def.prefix+i);
+      var lbl=key.replace(new RegExp('^'+def.prefix+'\\d+_'),'');
+      if(lbl===key&&key.indexOf(def.prefix)===0)lbl=key.substring(def.prefix.length);
+      MET[key]={title:lbl,color:colors[i%colors.length],unit:'',sym:'',lbl:lbl};
+      EMOJI[key]=def.icon;
+      selIds.forEach(function(id){
+        var s=document.getElementById(id);if(!s)return;
+        var o=document.createElement('option');o.value=key;o.textContent=def.icon+' '+lbl;s.appendChild(o);
+      });
+    }
+    return n>0;
+  }catch(e){return false;}
+}
+
+async function ensureChsrcReady(k){
+  var sel=chsrcEl(k,'DailyFile'),wanted=sel?sel.value:'';
+  if(chsrcLoaded[k]&&((wanted&&chsrcMetaDate[k]===wanted)||(!wanted&&chsrcMetaDate[k])))return true;
+  if(chsrcPromise[k])return chsrcPromise[k];
+  chsrcPromise[k]=(async function(){
+    var ok=await loadChsrcMeta(k,wanted);
+    await loadChsrcFiles(k);
+    if(wanted){var s=chsrcEl(k,'DailyFile');if(s&&Array.from(s.options).some(function(o){return o.value===wanted;}))s.value=wanted;}
+    chsrcLoaded[k]=true;chsrcPromise[k]=null;
+    return ok;
+  })().catch(function(){chsrcPromise[k]=null;return false;});
+  return chsrcPromise[k];
+}
+
+async function loadChsrcData(k){
+  syncPresetRange();
+  var def=CHSRC[k],sel=chsrcEl(k,'DailyFile'),date=sel?sel.value:'';
+  var base=def.base+'-data',cacheKey='scv3_'+k+'_cache',url=base;
+  if(date){url+='?date='+encodeURIComponent(date);}
+  else if(currentPreset==='day'){
+    var pd=await dayProdData(base,cacheKey,def.label);
+    if(pd){chsrcCache[k]=pd.data;return;}
+    url+='?from='+encodeURIComponent(String(Math.max(0,rangeStartTs||0)))+'&_now='+encodeURIComponent(String(currentMinuteCacheBucket()));
+  } else if(currentPreset==='live'||currentPreset==='8h'){
+    url+='?from='+encodeURIComponent(String(Math.max(0,rangeStartTs||0)));
+  } else {url+='?mode=day';}
+  try{
+    var cached=readLocalChartCache(cacheKey,url);
+    if(cached){chsrcCache[k]=cached;return;}
+    showStsLoading((date?'Loading '+def.label+' file '+date:'Receiving '+def.label+' data')+'\u2026');
+    chsrcCache[k]=await fetchChartJson(url,null,1);
+    writeLocalChartCache(cacheKey,url,chsrcCache[k]);
+  }catch(e){
+    chsrcCache[k]=readLocalChartCacheFallback(cacheKey,url)||null;
+  }
+}
+
 // === Proximity chart helpers ===
 
 async function loadProximityDailyFiles(){
@@ -2318,6 +2427,8 @@ async function refreshCharts(){
   var needRS232=activeKeys.some(function(key){return isRS232Metric(key);});
   var needModbus=activeKeys.some(function(key){return isModbusMetric(key);});
   var needProximity=activeKeys.some(function(key){return isProximityMetric(key);});
+  var needChsrc={};
+  activeKeys.forEach(function(key){var s=chsrcOf(key);if(s)needChsrc[s]=true;});
   var data=needSensors?await loadData():{};
   if(needRS232){
     var ok=await ensureRS232Ready();
@@ -2343,7 +2454,10 @@ async function refreshCharts(){
       await loadProximityData();
     }
   }
-  if(!data&&!needRS232&&!needModbus&&!needProximity)return;
+  for(var _sk in needChsrc){
+    if(await ensureChsrcReady(_sk))await loadChsrcData(_sk);
+  }
+  if(!data&&!needRS232&&!needModbus&&!needProximity&&!Object.keys(needChsrc).length)return;
   if(!data)data={};
   t1=ensureChartMetricWithData('chart1Type','temp');
   t2=ensureChartMetricWithData('chart2Type','humidity');
@@ -2412,6 +2526,9 @@ function getTip(key){
   if(key.indexOf('rs232_col')===0){var m=MET[key];return 'RS232: '+(m&&m.title?m.title:'col '+key.replace('rs232_col',''));}
   // Modbus column: human label from register name
   if(key.indexOf('mb_')===0){var mm=MET[key];return 'Modbus: '+(mm&&mm.title?mm.title:key);}
+  // Named chart source (S7): human register label from the chart meta
+  var _cs=chsrcOf(key);
+  if(_cs){var _sm=MET[key];return CHSRC[_cs].label+': '+(_sm&&_sm.title?_sm.title:key);}
   // Proximity column: channel number + metric type (in/out/ppm)
   if(key.indexOf('prox_ch')===0){var pm=MET[key];return 'Proximity: '+(pm&&pm.title?pm.title:key);}
   return tips[key]||'Measurement metric';
@@ -2490,7 +2607,8 @@ function exportCSV(){
   var hasProximity=adapters.some(function(adapter){return isProximityMetric(adapter.key);});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download=((hasRS232||hasModbus||hasProximity)?'charts_mixed_':'sensor_')+Date.now()+'.csv';
+  var hasChsrc=adapters.some(function(adapter){return isChsrcMetric(adapter.key);});
+  a.download=((hasRS232||hasModbus||hasProximity||hasChsrc)?'charts_mixed_':'sensor_')+Date.now()+'.csv';
   a.click();
   showSts('CSV exported!',true);
 }
@@ -2674,6 +2792,7 @@ function chartNoSourcesNeeded(caps,rs232Cols){
   if(!caps)return false;
   var hasSensors=!!(caps.sensors||caps.aht20||caps.mq135);
   var hasOther=!!(caps.modbus||caps.proximity);
+  if(caps.s7)hasOther=true;      // named chart source with its own day .chart
   var hasRs232=!!(caps.rs232&&rs232Cols>0);
   var hasTdk=!!caps.tdk;
   return !hasSensors&&!hasOther&&!hasRs232&&!hasTdk;
@@ -2749,6 +2868,7 @@ document.getElementById('period').addEventListener('change',function(){
   document.getElementById('rs232DailyFile').value='';
   document.getElementById('modbusDailyFile').value='';
   document.getElementById('proxDailyFile').value='';
+  for(var _ck in CHSRC){var _s=document.getElementById(_ck+'DailyFile');if(_s)_s.value='';}
   updateViewInfo();
   document.getElementById('period').disabled=false;refreshCharts();savePref();
 });
@@ -2812,6 +2932,17 @@ document.getElementById('modbusDailyFile').addEventListener('change',function(){
   updateViewInfo();
   ensureModbusReady().then(function(){refreshCharts();savePref();});
 });
+// Named source (S7) day file selection: reload its meta for the chosen day
+for(var _gk in CHSRC){
+  (function(k){
+    var el=document.getElementById(k+'DailyFile');
+    if(!el)return;
+    el.addEventListener('change',function(){
+      chsrcLoaded[k]=false;chsrcMetaDate[k]='';
+      ensureChsrcReady(k).then(function(){refreshCharts();savePref();});
+    });
+  })(_gk);
+}
 // Proximity day file selection
 document.getElementById('proxDailyFile').addEventListener('change',function(){
   var v=this.value;
@@ -3005,6 +3136,18 @@ async function _refreshLatest() {
     }
 
     // Proximity
+    var srcKeys={};
+    ks.forEach(function(k){var s=chsrcOf(k);if(s)srcKeys[s]=true;});
+    for (var sk in srcKeys) {
+      var _sel=document.getElementById(sk+'DailyFile');
+      if (_sel && !_sel.value && chsrcCache[sk] && chsrcCache[sk].count) {
+        var fromS=_lastCachTs(chsrcCache[sk])+1;
+        try {
+          var ns=await fetchChartJson('/api/'+sk+'-chart-data?from='+fromS,null,1);
+          if (ns && _mergeData(chsrcCache[sk],ns)) merged=true;
+        } catch(e) {}
+      }
+    }
     if (ks.some(function(k){return isProximityMetric(k);})) {
       if (!document.getElementById('proxDailyFile').value) {
         var fromP=_lastCachTs(cachedDataProximity)+1;

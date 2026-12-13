@@ -172,5 +172,29 @@ test('no active module leaves the sensor defaults alone', function () {
   is(doc.getElementById('chart1Type').value, before, 'selection untouched');
 });
 
+// ── S7: own chart source, own metric prefix ───────────────────────────────
+const CHSRC_CODE = (function () {
+  const a = asset.indexOf('var CHSRC={');
+  if (a < 0) throw new Error('CHSRC table not found');
+  const b = asset.indexOf('function chsrcOf(', a);
+  return asset.substring(a, b) +
+    extractFn(asset, 'chsrcOf') + '\n' + extractFn(asset, 'isChsrcMetric');
+})();
+
+test('an s7_<plc>_<label> key belongs to the S7 source', function () {
+  const dom = new JSDOM('<!doctype html>', { runScripts: 'outside-only' });
+  dom.window.eval(CHSRC_CODE);
+  is(dom.window.chsrcOf('s7_7_Word 0'), 's7');
+  is(dom.window.isChsrcMetric('s7_7_Word 0'), true);
+});
+
+test('no other metric prefix is taken by a named source', function () {
+  const dom = new JSDOM('<!doctype html>', { runScripts: 'outside-only' });
+  dom.window.eval(CHSRC_CODE);
+  ['mb_1', 'rs232_col1', 's7', 'tdk_v'].forEach(function (k) {
+    is(dom.window.chsrcOf(k), null, k + ' is not a named source');
+  });
+});
+
 console.log('\n' + passed + '/' + (passed + failed) + ' passed');
 process.exit(failed ? 1 : 0);
