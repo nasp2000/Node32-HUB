@@ -20,8 +20,10 @@
 #include <SD_MMC.h>
 
 #include "ConfigManager.h"
-#include "sd_layout.h"
+#include "sdcard.h"
 #include "storage_paths.h"
+
+extern ConfigManager configManager;
 
 static bool s7ReportOpenDay(const String &rel, File &out) {
     if (sdcardShouldUseSD()) {
