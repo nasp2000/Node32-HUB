@@ -296,7 +296,8 @@ function mbCollectForm(){
 
 function mbApplyCfg(cfg){
  _mbFull=cfg;
- _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !d.isTcp;})};
+ // S7 (protocol 1) tem página própria: fica fora deste editor.
+ _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !d.isTcp && (d.protocol|0)!==1;})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_rtu_en').checked=!!cfg.rtu_enabled;
  document.getElementById('mb_baud').value=(cfg.rtu_baud||9600).toString();
@@ -309,6 +310,9 @@ function mbApplyCfg(cfg){
 function mbSave(){
  var btn=document.getElementById('mb_save');disableBtn(btn);showLoading();
  var data=mbCollectForm();
+ // Os S7 não são mostrados aqui, mas a gravação substitui a lista toda: repõem-se.
+ var _s7=((_mbFull&&_mbFull.devices)||[]).filter(function(d){return (d.protocol|0)===1;});
+ data.devices=(data.devices||[]).concat(_s7);
  fetch('/api/modbus/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  .then(function(r){return r.json();})
  .then(function(j){
@@ -725,7 +729,8 @@ function mbCollectForm(){
 
 function mbApplyCfg(cfg){
  _mbFull=cfg;
- _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !!d.isTcp;})};
+ // S7 (protocol 1) tem página própria: fica fora deste editor.
+ _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !!d.isTcp && (d.protocol|0)!==1;})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_tcp_en').checked=!!cfg.tcp_enabled;
  mbRefreshAll();
@@ -734,6 +739,9 @@ function mbApplyCfg(cfg){
 function mbSave(){
  var btn=document.getElementById('mb_save');disableBtn(btn);showLoading();
  var data=mbCollectForm();
+ // Os S7 não são mostrados aqui, mas a gravação substitui a lista toda: repõem-se.
+ var _s7=((_mbFull&&_mbFull.devices)||[]).filter(function(d){return (d.protocol|0)===1;});
+ data.devices=(data.devices||[]).concat(_s7);
  fetch('/api/modbus/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  .then(function(r){return r.json();})
  .then(function(j){
