@@ -79,6 +79,33 @@ What "update" means, all of it:
 `.github/workflows/pages.yml` lists `PINOUT.html` in its `paths`, so a pinout-only commit
 still redeploys the site. Keep it there.
 
+## New module — MANDATORY standard (page, CSV, RX, chart, EMAILDAY)
+
+The **S7 module (`/s7`) is the reference implementation** for anything new (protocol, sensor,
+printer, PSU…). A module is not done when it polls or compiles; it is done when it ships the
+same five surfaces, in this order, and the full checklist in
+`.github/instructions/new-module.instructions.md` is green:
+
+1. **Own page** at `/<name>` (`page_<name>_asset.h`, `buildPageFrame`/`core.css`,
+   `.page>.wrap` shell, Home pill as first child, compact editor metrics with the same
+   `!important` weight, **a `title` on every control**, EN+PT keys, impeccable 0 findings,
+   `PAGES/<name>.md`, desktop screenshot).
+2. **One data path, one sink**: day CSV `/<sys>/<sys>_<TAG>_DD-MM-YYYY.csv` through the shared
+   writer (USB → SD → LittleFS mirror, `_PENDING` before the clock, 1 MB floor). Never a
+   private file writer.
+3. **RX buffer**: every reading in the shared `[<device>] <label>: <value> <unit>` line, so
+   recipients and alerts see it from the first poll.
+4. **Own chart source**: id + `_<TAG>_` path + keys `<tag>_<id>_<label>` (≤15 chars), meta
+   recovered from the file when RAM is empty, `/api/<src>-chart-*`, a boolean in
+   `/api/chart-caps`, and one row in `CHSRC` + one `<select>` on `/sensor-charts`.
+5. **EMAILDAY section** `<name>_report.h` (min/med/max per label) that **reads** that CSV — no
+   second sink; hooked in `_emailDayAppendSources()`; the `.csv` is attached, the `.chart` is
+   never.
+
+Tests for the new logic are part of the change (native doctest + jsdom, ≥2 variations), and
+the session goes into `HISTORIC/<Pack>/HISTORICO.md`. If a row does not apply, write **why**
+in `PAGES/<page>.md` — a silent exception is how the next module becomes a one-off.
+
 ## Display / screen (`chatgpt/src/screen/` views, core in `chatgpt/src/`)
 - 3 layers: `display_profiles.h` (one profile per panel: geometry, VCC mode, pins, timings; `DISPLAY_*` registry + `activeDisplayProfile()`) → `screen.cpp` core in `chatgpt/src/` (`ScreenManager`: begin/update/scroll/blink/popups, pack-agnostic) → `view_*.h` (one status layout per pack) picked by `view_selector.h` via `ScreenStatusContext`.
 - `screen.h` keeps the public API stable — external callers never include `screen/*` directly. All view/animation headers are header-only (`static inline`, no new build units).
