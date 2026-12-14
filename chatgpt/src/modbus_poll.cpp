@@ -251,20 +251,11 @@ static void _pollDeviceS7(ModbusDevice& dev, uint8_t devIndex) {
     const uint32_t tmo = (dev.timeoutMs > 4000) ? dev.timeoutMs : 5000;
     dev.s7Err = 0; dev.s7Code = 0;
 
-    // Reutilizar a ligação deste dispositivo (ou abrir se a chave mudou/expirou).
-    const uint32_t now = millis();
-    _s7SweepIdle(now);
-    S7Link& lk = _s7Links[devIndex % S7_MAX_LINKS];
-    char key[64]; _s7LinkKey(key, sizeof(key), dev);
-    if (lk.open && strcmp(lk.key, key) != 0) { s7Close(lk.client); lk.open = false; }
-    bool link = lk.open;
-    if (!link) {
-        link = s7Connect(lk.client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
-        lk.open = link;
-        if (link) strncpy(lk.key, key, sizeof(lk.key) - 1);
-    }
-    S7Client& client = lk.client;
-    lk.lastUseMs = now;
+    // Ligação por ciclo: a sessão reutilizada falhava no 2.º ciclo contra um
+    // servidor que fecha depois de responder (o caso do nosso simulador e de
+    // alguns CPUs). O custo (0,5-1 s por ciclo) é aceitável a 1 min de poll.
+    S7Client client;
+    const bool link = s7Connect(client, dev.tcpHost, port, dev.s7Rack, dev.s7Slot, tmo);
     if (!link) { dev.s7Err = 1; dev.s7Code = 0; }   // sem ligação (IP/porta/PUT-GET)
     if (!link) {
         for (uint8_t r = 0; r < dev.registerCount; ++r) {
@@ -323,9 +314,7 @@ static void _pollDeviceS7(ModbusDevice& dev, uint8_t devIndex) {
         }
         bi = (uint8_t)(bi + n);
     }
-    // A ligação fica aberta para o próximo ciclo; se o cliente a fechou por
-    // erro (s7Read faz s7Close), marca para reconectar no ciclo seguinte.
-    if (lk.open && client.fd < 0) lk.open = false;
+    s7Close(client);
     _finishDevicePoll(dev, csvRows);
 }
 #endif // ENABLE_S7_CLIENT
