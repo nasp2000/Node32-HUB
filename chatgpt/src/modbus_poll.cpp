@@ -16,6 +16,83 @@
 #include "modbus_runtime.h" // g_modbusMutex
 #include "modbus_block.h" // contiguous reads (one request per block)
 #include "modbus_rx_line.h"
+// ---- Internal: log one register value to SD pipeline ----------------
+
+static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
+    if (!_sdWriteFn) return;
+
+    // Build sanitized CSV key: "mb_<slaveId>_<label>", lowercase, spaces→'_'
+    char key[52];
+    const bool isS7 = (dev.protocol == 1);
+    // Prefixo por fonte: s7_ / omron_ / mb_ (o chart usa a mesma chave).
+    const char* keyPrefix = isS7 ? "s7" : (dev.protocol == 2 ? "omron" : "mb");
+    snprintf(key, sizeof(key), "%s_%u_%s", keyPrefix, (unsigned)dev.slaveId, reg.label);
+    for (char* p = key; *p; ++p) {
+        if (*p >= 'A' && *p <= 'Z') { *p += 32; }
+        else if (*p == ' ')         { *p = '_'; }
+        else if (!(*p >= 'a' && *p <= 'z') && !(*p >= '0' && *p <= '9') && *p != '_') { *p = '_'; }
+    }
+
+    // Chart feed only: the parser expects "mb_<id>_<label>, <value>". The old
+    // pretty "[MODBUS] ..." variant was skipped by the parser (it starts with
+    // '['), so a device with pretty=true produced no chart at all.
+    // The chart column id is 16 bytes (chart_history.h ChartColumnDef::key),
+    // so keep the key inside 15 chars or the two sides would disagree.
+    if (strlen(key) > 15) key[15] = '\0';
+    char line[192];
+    snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
+    // Feeds the Modbus chart only: the pipeline routes source "MODBUS" to the
+    // chart parser; persistence is the standard day CSV in modbus_csv.cpp.
+    const char* srcTag = (dev.protocol == 2) ? "OMRON" : (isS7 ? "S7" : "MODBUS");
+    _sdWriteFn(srcTag, line, strlen(line), (unsigned long)millis());
+}
+
+// ---- Internal: poll all registers of one device --------------------
+
+// CSV fields never contain the delimiter (device names and labels are free text).
+static String _csvField(const String& in) {
+    String out = in;
+    out.replace(',', ';');
+    out.replace('\r', ' ');
+    out.replace('\n', ' ');
+    return out;
+}
+
+// One CSV row per logged register, with every field the page knows about.
+static void _appendCsvRow(String& rows, const ModbusDevice& dev,
+                          const ModbusRegister& reg, bool ok) {
+    time_t now = time(nullptr);
+    struct tm ti = {};
+    localtime_r(&now, &ti);
+    char ts[20];
+    snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
+             ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
+             ti.tm_hour, ti.tm_min, ti.tm_sec);
+    char row[224];
+    snprintf(row, sizeof(row), "%s,%s,%u,%u,%u,%s,%u,%s,%.3f,%s,%.4g,%.4g,%u\n",
+             ts, _csvField(String(dev.name)).c_str(), (unsigned)dev.slaveId,
+             (unsigned)reg.fc, (unsigned)reg.address, modbusCsvTypeName((uint8_t)reg.dataType),
+             (unsigned)reg.bitIndex, _csvField(String(reg.label)).c_str(),
+             (double)reg.lastValue, _csvField(String(reg.unit)).c_str(),
+             (double)reg.scale, (double)reg.offset, ok ? 1u : 0u);
+    rows += row;
+}
+
+// Shared poll tail: CSV rows, last-poll stamp and the RX line the recipient and
+// alert rules scan. Both transports (Modbus and S7) end here, so the day CSV,
+// the chart feed, recipients, alerts and EMAILDAY see identical data.
+static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
+    modbusCsvAppendRows(csvRows, dev.protocol == 1 ? "S7" : (dev.protocol == 2 ? "OMRON" : "MODBUS"));
+    diagTraceMark("modbus:poll_done");
+    dev.lastPollMs = (uint32_t)millis();
+    if (_rxInjectFn) {
+        char agg[256];
+        const int pos = modbusBuildRxLine(agg, sizeof(agg), dev.name,
+                                          dev.registers, dev.registerCount);
+        if (pos > 0) _rxInjectFn(agg, (size_t)pos);
+    }
+}
+
 #if ENABLE_S7_CLIENT == 1
 #include "s7_client.h"     // S7comm client
 #endif
@@ -108,82 +185,6 @@ static volatile uint8_t  _immediateReq   = 0xFF; // 0xFF = no pending request
 static ModbusSdWriteFn   _sdWriteFn      = nullptr;
 static ModbusRxInjectFn  _rxInjectFn     = nullptr; // Inject into web RX ring buffer (bufferDados)
 
-// ---- Internal: log one register value to SD pipeline ----------------
-
-static void _logToSd(const ModbusDevice& dev, const ModbusRegister& reg) {
-    if (!_sdWriteFn) return;
-
-    // Build sanitized CSV key: "mb_<slaveId>_<label>", lowercase, spaces→'_'
-    char key[52];
-    const bool isS7 = (dev.protocol == 1);
-    // Prefixo por fonte: s7_ / omron_ / mb_ (o chart usa a mesma chave).
-    const char* keyPrefix = isS7 ? "s7" : (dev.protocol == 2 ? "omron" : "mb");
-    snprintf(key, sizeof(key), "%s_%u_%s", keyPrefix, (unsigned)dev.slaveId, reg.label);
-    for (char* p = key; *p; ++p) {
-        if (*p >= 'A' && *p <= 'Z') { *p += 32; }
-        else if (*p == ' ')         { *p = '_'; }
-        else if (!(*p >= 'a' && *p <= 'z') && !(*p >= '0' && *p <= '9') && *p != '_') { *p = '_'; }
-    }
-
-    // Chart feed only: the parser expects "mb_<id>_<label>, <value>". The old
-    // pretty "[MODBUS] ..." variant was skipped by the parser (it starts with
-    // '['), so a device with pretty=true produced no chart at all.
-    // The chart column id is 16 bytes (chart_history.h ChartColumnDef::key),
-    // so keep the key inside 15 chars or the two sides would disagree.
-    if (strlen(key) > 15) key[15] = '\0';
-    char line[192];
-    snprintf(line, sizeof(line), "%s, %.4g", key, reg.lastValue);
-    // Feeds the Modbus chart only: the pipeline routes source "MODBUS" to the
-    // chart parser; persistence is the standard day CSV in modbus_csv.cpp.
-    const char* srcTag = (dev.protocol == 2) ? "OMRON" : (isS7 ? "S7" : "MODBUS");
-    _sdWriteFn(srcTag, line, strlen(line), (unsigned long)millis());
-}
-
-// ---- Internal: poll all registers of one device --------------------
-
-// CSV fields never contain the delimiter (device names and labels are free text).
-static String _csvField(const String& in) {
-    String out = in;
-    out.replace(',', ';');
-    out.replace('\r', ' ');
-    out.replace('\n', ' ');
-    return out;
-}
-
-// One CSV row per logged register, with every field the page knows about.
-static void _appendCsvRow(String& rows, const ModbusDevice& dev,
-                          const ModbusRegister& reg, bool ok) {
-    time_t now = time(nullptr);
-    struct tm ti = {};
-    localtime_r(&now, &ti);
-    char ts[20];
-    snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
-             ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
-             ti.tm_hour, ti.tm_min, ti.tm_sec);
-    char row[224];
-    snprintf(row, sizeof(row), "%s,%s,%u,%u,%u,%s,%u,%s,%.3f,%s,%.4g,%.4g,%u\n",
-             ts, _csvField(String(dev.name)).c_str(), (unsigned)dev.slaveId,
-             (unsigned)reg.fc, (unsigned)reg.address, modbusCsvTypeName((uint8_t)reg.dataType),
-             (unsigned)reg.bitIndex, _csvField(String(reg.label)).c_str(),
-             (double)reg.lastValue, _csvField(String(reg.unit)).c_str(),
-             (double)reg.scale, (double)reg.offset, ok ? 1u : 0u);
-    rows += row;
-}
-
-// Shared poll tail: CSV rows, last-poll stamp and the RX line the recipient and
-// alert rules scan. Both transports (Modbus and S7) end here, so the day CSV,
-// the chart feed, recipients, alerts and EMAILDAY see identical data.
-static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
-    modbusCsvAppendRows(csvRows, dev.protocol == 1 ? "S7" : (dev.protocol == 2 ? "OMRON" : "MODBUS"));
-    diagTraceMark("modbus:poll_done");
-    dev.lastPollMs = (uint32_t)millis();
-    if (_rxInjectFn) {
-        char agg[256];
-        const int pos = modbusBuildRxLine(agg, sizeof(agg), dev.name,
-                                          dev.registers, dev.registerCount);
-        if (pos > 0) _rxInjectFn(agg, (size_t)pos);
-    }
-}
 
 #if ENABLE_S7_CLIENT == 1
 // Uma ligação S7 por dispositivo, REUTILIZADA entre ciclos: um S7-1200 só tem
