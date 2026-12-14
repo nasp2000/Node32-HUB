@@ -412,10 +412,13 @@ bool runtimeEmailStateMachineIdle() {
 void startEmailSending(const String &content, EmailTriggerSource triggerSource, const String &matchedRules) {
     safeEnviarMensagemVirtual("DBG: startEmail pre st=%d init=%s", DEBUG, (int)currentEmailSendingState, (emailProcessInitiatedThisCycle ? "1" : "0"));
 
-    // ── Global rate-limit: minimum 3 minutes between any automatic emails ──
-    // Prevents email storms (e.g. recipient rules firing every minute).
+    // ── Global rate-limit: minimum 3 minutes between automatic sample emails ──
+    // Prevents email storms from the buffer dumps. A recipient/alert match is NOT
+    // throttled here: its own slot `freq` already bounds it, and a 3-minute gate would
+    // silently drop the alert (the queue item is popped before this call).
     const unsigned long MIN_EMAIL_INTERVAL_MS = 180000UL; // 3 minutes
-    if (lastStreamEmailSentTime > 0 && (millis() - lastStreamEmailSentTime) < MIN_EMAIL_INTERVAL_MS) {
+    if (matchedRules.length() == 0 && lastStreamEmailSentTime > 0 &&
+        (millis() - lastStreamEmailSentTime) < MIN_EMAIL_INTERVAL_MS) {
         safeEnviarMensagemVirtual("Email: rate-limited (min 3min between emails). Skipping.", WARN);
         return;
     }
