@@ -71,6 +71,7 @@ var OM_S = {
      tAddReg:'Add one register',tSaveThis:'Save only this PLC, leaving the others untouched',tDelReg:'Remove this register',
      impTitle:'\u24D8 Import symbols (Name;Word;Type;Unit)',impHint:'One register per line: Name;Word;Type;Unit (Type = WORD/INT/DWORD/DINT/REAL/BOOL)',impPh:'MotorSpeed;100;INT;rpm',
      impGo:'Import into PLC',impPlc:'Target PLC',impDone:'registers added:',
+     enableAll:'Activate all',disableAll:'Deactivate all',tToggle:'Turn every Omron PLC on or off in one click',
      write:'Write',tWordW:'Word (DM address) to write',tValW:'16-bit value to write',tSend:'Write it to the PLC (FINS Memory Area Write)',ok:'OK',fail:'failed',
      whyNoLink:'no link - FINS on port 9600, node number, PLC on this network',whyEnd:'PLC answered end code 0x'},
  pt:{home:'In\u00EDcio',charts:'Gr\u00E1ficos',live:'Live',title:'\uD83D\uDCE1 PLCs Omron',
@@ -95,6 +96,7 @@ var OM_S = {
      tAddReg:'Adiciona um registo',tSaveThis:'Grava s\u00F3 este PLC, sem tocar nos outros',tDelReg:'Remove este registo',
      impTitle:'\u24D8 Importar s\u00EDmbolos (Nome;Palavra;Tipo;Unidade)',impHint:'Um registo por linha: Nome;Palavra;Tipo;Unidade (Tipo = WORD/INT/DWORD/DINT/REAL/BOOL)',impPh:'VelocidadeMotor;100;INT;rpm',
      impGo:'Importar para o PLC',impPlc:'PLC destino',impDone:'registos adicionados:',
+     enableAll:'Activar todos',disableAll:'Desactivar todos',tToggle:'Liga ou desliga todos os PLCs Omron de uma vez',
      write:'Escrever',tWordW:'Palavra (endere\u00E7o DM) a escrever',tValW:'Valor 16-bit a escrever',tSend:'Escreve no PLC (FINS Memory Area Write)',ok:'OK',fail:'falhou',
      whyNoLink:'sem liga\u00E7\u00E3o - FINS na porta 9600, n\u00F3, PLC nesta rede',whyEnd:'o PLC respondeu end code 0x'}
 };
@@ -110,6 +112,7 @@ function om(k){var d=OM_PT?OM_S.pt:OM_S.en;return (d[k]!==undefined)?d[k]:(OM_S.
  <div class='row' style='margin-bottom:10px'>
   <button class='om-compact' id='add' type='button' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;cursor:pointer;font-size:13px' title=''>+ Add PLC</button>
   <button class='om-compact' id='save' type='button' style='padding:10px 22px;background:#0e7490;color:white;border:none;cursor:pointer;font-size:14px;font-weight:bold' title=''>Save all</button>
+  <button class='om-compact' id='omToggle' type='button' style='padding:7px 16px;background:#7f1d1d;color:white;border:none;cursor:pointer;font-size:13px' title=''></button>
   <span id='omMsg'></span>
  </div>
  <details id='omImport' style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin:10px 0;padding:0'>
@@ -181,6 +184,10 @@ function applyText(){
   el('omH2a').textContent=om('sec1'); el('omH2b').textContent=om('sec2');
   el('add').textContent=om('add'); el('add').title=om('tAdd');
   el('save').textContent=om('saveAll'); el('save').title=om('tSave');
+  var any=omronList().some(function(d){return d.enabled;});
+  el('omToggle').textContent = any ? om('disableAll') : om('enableAll');
+  el('omToggle').title = om('tToggle');
+  el('omToggle').style.background = any ? '#7f1d1d' : '#065f46';
   el('omLegendSum').innerHTML=om('legend')+' <span style="color:#94a3b8;font-weight:normal;font-size:12px">'+om('expand')+'</span>';
   el('omLegendUl').innerHTML=['l1','l2','l3','l4','l5'].map(function(k){return '<li>'+om(k)+'</li>';}).join('');
   applyImportText();
@@ -361,6 +368,12 @@ function omTabs(){
   wrap.insertBefore(bar,boxes[0]); show(0);
 }
 applyText();
+el('omToggle').onclick=function(){
+  var l=omronList(); if(!l.length){ el('omMsg').textContent=om('noPlc'); return; }
+  var turnOn=!l.some(function(d){return d.enabled;});
+  l.forEach(function(d){d.enabled=turnOn;});
+  save();
+};
 el('add').onclick=addPlc;
 el('save').onclick=function(){save();};
 el('omSymGo').onclick=importSymbols;

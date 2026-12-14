@@ -434,7 +434,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
    <div id='mb_msg' style='font-size:13px;color:#f87171;margin-bottom:8px'></div>
 
    <!-- Global TCP toggle -->
-   <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:16px'>
+   <div id='secTcpConfig' style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:16px'>
     <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpConfig' data-i18n='mbT75'>&#128187; Global Configuration</h2>
     <label style='display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px'>
      <input type='checkbox' id='mb_enabled' style='width:16px;height:16px;accent-color:#0891b2' title='Enable Modbus globally' data-i18n-title='modbusTipSlaveId'>
@@ -473,7 +473,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
   </details>
 
   <!-- TCP Device List -->
-  <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
+  <div id='secTcpDevices' style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
    <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpDevices' data-i18n='mbT79'>&#128225; TCP Devices</h2>
    <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0' data-i18n='mbMax4Note'>Maximum 4 devices in total (RTU + TCP).</p>
    <div id='mb_devs_wrap'></div>
@@ -481,7 +481,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
   </div>
 
   <!-- Scan TCP Section -->
-  <div style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
+  <div id='secTcpScan' style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
    <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpScan' data-i18n='mbT80'>&#128225; TCP Scan &mdash; Detect Slaves on the Network</h2>
    <p style='font-size:12px;color:#94a3b8;margin:0 0 14px 0' data-i18n='mbScanSubnet'>Tries port 502 on each subnet IP. If open, tries FC43 to get the device name.</p>
    <div style='display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'>

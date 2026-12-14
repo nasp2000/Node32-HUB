@@ -145,8 +145,12 @@ inline void streamHomePageToPrint(Print& out,
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_USB_SERVER)
                 out.print(F("USB/IP Device Sharing Hub"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
-#if ENABLE_S7_CLIENT==1
+#if ENABLE_S7_CLIENT==1 && ENABLE_OMRON_CLIENT==1
+                out.print(F("PLC gateway &mdash; Modbus TCP + S7comm + Omron FINS"));
+#elif ENABLE_S7_CLIENT==1
                 out.print(F("PLC gateway &mdash; Modbus TCP master/slave + S7comm client"));
+#elif ENABLE_OMRON_CLIENT==1
+                out.print(F("PLC gateway &mdash; Modbus TCP master/slave + Omron FINS"));
 #else
                 out.print(F("PLC gateway &mdash; Modbus TCP master/slave"));
 #endif
