@@ -6,6 +6,7 @@
 //
 // The handshake (command 0x0000) is answered with the node the PLC assigned to
 // us; every later frame reuses it and the largest length seen.
+#include "feature_flags.h"   // ENABLE_OMRON_CLIENT (sem isto o macro fica 0 e o TU fica vazio)
 #include "omron_client.h"
 
 #if ENABLE_OMRON_CLIENT == 1
