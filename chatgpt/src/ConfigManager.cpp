@@ -775,7 +775,9 @@ bool ConfigManager::saveToLittleFS() {
         // over a valid file and corrupt the section on the next load. On failure
         // the original final file is left untouched and the tmp is dropped.
         {
-            SpiRamJsonDocument probe(maxBytes > 0 ? (maxBytes * 2 + 256) : 16384);
+            // 3x, not 2x: the pool needs ~3x the minified bytes (object slots + keys),
+            // so the old 2x probe rejected valid sections at their size limit.
+            SpiRamJsonDocument probe(maxBytes > 0 ? (maxBytes * 3 + 4096) : 16384);
             File vf = LittleFS.open(tmpPath, "r");
             bool parseOk = false;
             if (vf) {
@@ -944,7 +946,7 @@ bool ConfigManager::saveToLittleFS() {
     // --- Save modbus.json (modbus section with devices array) ---
     {
         String modbusPath = stemPath("modbus");
-        saveStem(STEM_MODBUS, modbusPath, modbusDoc.as<JsonVariantConst>(), "modbus", 4096);
+        saveStem(STEM_MODBUS, modbusPath, modbusDoc.as<JsonVariantConst>(), "modbus", MODBUS_SECTION_MAX_BYTES);
     }
 #endif
 
@@ -1108,7 +1110,7 @@ bool ConfigManager::saveToLittleFS() {
         addPage("rs232",          8192);
         addPage("recipients",  4096);
         addPage("schedule",         4096);
-        addPage("modbus",         4096);
+        addPage("modbus",         MODBUS_SECTION_MAX_BYTES);
         addPage("access",        8192);
         addPage("system",        4096);
         addPage("usb_server",   4096);
@@ -1262,11 +1264,14 @@ bool ConfigManager::loadFromLittleFS() {
         File f = LittleFS.open(path, "r");
         if (!f) {
             Serial.printf("CFG: Failed to open %s: %s\n", label, path.c_str());
+            sendVirtualMessage(String(F("⚠️ CFG: ")) + label + F(" open failed — section uses defaults"), 1, true, true);
             return false;
         }
-        if (f.size() == 0) {
+        const size_t fileBytes = f.size();
+        if (fileBytes == 0) {
             f.close();
             Serial.printf("CFG: Empty %s file: %s\n", label, path.c_str());
+            sendVirtualMessage(String(F("⚠️ CFG: ")) + label + F(" is empty — section uses defaults"), 1, true, true);
             return false;
         }
 
@@ -1274,6 +1279,10 @@ bool ConfigManager::loadFromLittleFS() {
         f.close();
         if (err) {
             Serial.printf("CFG: %s parse error (%s): %s\n", label, path.c_str(), err.c_str());
+            // The web monitor is the only place a boot load failure is visible (no UART on a
+            // deployed board); a dropped section otherwise looks like the settings vanished.
+            sendVirtualMessage(String(F("⚠️ CFG: ")) + label + F(" (") + String((unsigned)fileBytes) +
+                               F(" B) parse error ") + err.c_str() + F(" — section uses defaults"), 1, true, true);
             if (required) return false;      // core is mandatory — abort
             if (wasCorrupt) *wasCorrupt = true;
             outDoc.clear();                  // non-core: skip this section, keep defaults
@@ -1297,7 +1306,7 @@ bool ConfigManager::loadFromLittleFS() {
         SpiRamJsonDocument rs232Doc(8192);
         SpiRamJsonDocument recipientsDoc(4096);
         SpiRamJsonDocument schedFileDoc(5120);
-        SpiRamJsonDocument modbusFileDoc(4096);
+        SpiRamJsonDocument modbusFileDoc(MODBUS_SECTION_POOL_BYTES);
         SpiRamJsonDocument accessDoc(8192);
         SpiRamJsonDocument systemPageDoc(8192);
         SpiRamJsonDocument usbServerDoc(4096);
@@ -1307,6 +1316,8 @@ bool ConfigManager::loadFromLittleFS() {
         if (!parseJsonFile(recipientsPath, recipientsDoc, false, "recipients")) return false;
         if (!parseJsonFile(schedPath, schedFileDoc, false, "schedule")) return false;
         if (!parseJsonFile(modbusPath, modbusFileDoc, false, "modbus")) return false;
+        sendVirtualMessage(String(F("CFG: modbus section loaded, ")) +
+                           String((unsigned)modbusFileDoc["modbus"]["devices"].size()) + F(" device(s)"), 0, true, true);
         if (!parseJsonFile(accessPath, accessDoc, false, "access")) return false;
         if (!parseJsonFile(systemPagePath, systemPageDoc, false, "system")) return false;
         if (!parseJsonFile(usbServerPath, usbServerDoc, false, "usb_server")) return false;
@@ -2273,7 +2284,9 @@ bool ConfigManager::saveSection(const char* stem) {
         // the origin of the recurring alerts.json corruption. On failure the
         // original final file is kept and the tmp is dropped.
         {
-            SpiRamJsonDocument probe(maxBytes > 0 ? (maxBytes * 2 + 256) : 16384);
+            // 3x, not 2x: the pool needs ~3x the minified bytes (object slots + keys),
+            // so the old 2x probe rejected valid sections at their size limit.
+            SpiRamJsonDocument probe(maxBytes > 0 ? (maxBytes * 3 + 4096) : 16384);
             File vf = LittleFS.open(tmpPath, "r");
             bool parseOk = false;
             if (vf) {
@@ -2308,7 +2321,7 @@ bool ConfigManager::saveSection(const char* stem) {
         JsonArray pages = regDoc.createNestedArray("pages");
         auto addPage = [&](const char* s, size_t mb) { JsonObject p = pages.createNestedObject(); p["stem"] = s; p["max_bytes"] = (uint32_t)mb; };
         addPage("core", 10240); addPage("rs232", 8192); addPage("recipients", 4096);
-        addPage("schedule", 4096); addPage("modbus", 4096); addPage("access", 8192);
+        addPage("schedule", 4096); addPage("modbus", MODBUS_SECTION_MAX_BYTES); addPage("access", 8192);
         addPage("system", 4096); addPage("usb_server", 4096); addPage("smtp_email", 4096); addPage("alerts", 4096);
         addPage("telnet", 4096); addPage("ethernet", 4096); addPage("sdcard", 4096);
         addPage("debug", 4096); addPage("access_point", 4096); addPage("wifi_hybrid", 4096); addPage("do", 4096);
@@ -2507,7 +2520,7 @@ bool ConfigManager::saveSection(const char* stem) {
     } else if (strcmp(stem, "schedule") == 0) {
         ok = writeJsonAtomic(stemPath("schedule"), schedDoc.as<JsonVariantConst>(), "schedule", 8192);
     } else if (strcmp(stem, "modbus") == 0) {
-        ok = writeJsonAtomic(stemPath("modbus"), modbusDoc.as<JsonVariantConst>(), "modbus", 4096);
+        ok = writeJsonAtomic(stemPath("modbus"), modbusDoc.as<JsonVariantConst>(), "modbus", MODBUS_SECTION_MAX_BYTES);
     } else if (strcmp(stem, "usb_server") == 0) {
         SpiRamJsonDocument usbDoc(4096);
         JsonObject usbRoot = usbDoc.to<JsonObject>();

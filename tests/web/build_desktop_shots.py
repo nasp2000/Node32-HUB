@@ -269,6 +269,30 @@ S7_SEED = r"""
 </script>
 """
 
+OMRON_SEED = r"""
+<script>
+(function(){
+  var cfg = { devices: [
+    { slaveId: 7, name:'Omron 1', enabled:true, isTcp:true, protocol:2, tcpHost:'192.168.1.6', tcpPort:9600,
+      omronNode:0, omronArea:130, omronUdp:false, pollMs:60000, retries:1, timeoutMs:3000,
+      regs:[{addr:100,fc:3,type:0,order:0,bit:0,label:'DM100',unit:'',scale:1,offset:0,log:true},
+            {addr:101,fc:3,type:0,order:0,bit:0,label:'DM101',unit:'',scale:1,offset:0,log:true}] },
+    { slaveId: 1, name:'Sim .6', enabled:true, isTcp:true, tcpHost:'192.168.1.6', tcpPort:502, protocol:0, regs:[] }
+  ]};
+  var live = [{ name:'Omron 1', pollCount: 12, errorCount: 0,
+    regs:[{label:'DM100',val:200,unit:'',ok:true},{label:'DM101',val:201,unit:'',ok:true}] }];
+  var of = window.fetch;
+  window.fetch = function(u, o){
+    if (String(u).indexOf('/api/modbus/config') === 0 && (!o || o.method !== 'POST'))
+      return Promise.resolve({ ok:true, json:function(){return Promise.resolve(JSON.parse(JSON.stringify(cfg)));} });
+    if (String(u).indexOf('/api/modbus/live') === 0)
+      return Promise.resolve({ ok:true, json:function(){return Promise.resolve(JSON.parse(JSON.stringify(live)));} });
+    return of(u, o);
+  };
+})();
+</script>
+"""
+
 MODBUS_RTU_SEED = r"""
 <script>
 (function () {
@@ -1096,6 +1120,7 @@ PAGES = {
     'modbus_rtu': ('page_modbus_asset.cpp', MODBUS_RTU_SEED, 'fragment'),
     'modbus_live': ('page_modbus_asset.cpp', MODBUS_LIVE_SEED, 'fragment'),
     's7': ('page_s7_asset.h', S7_SEED, 'fragment'),
+    'omron': ('page_omron_asset.h', OMRON_SEED, 'fragment'),
     'rambox': ('page_rambox_asset.h', RAMBOX_SEED, 'fragment'),
     'hx711': ('page_hx711_asset.h', HX711_SEED, 'fragment'),
     'ina226': ('page_ina226_asset.h', INA226_SEED, 'fragment'),
@@ -1160,6 +1185,7 @@ FRAGMENT_TITLES = {
     'modbus_rtu': 'Modbus RTU',
     'modbus_live': '📈 Modbus Live',
     's7': 'S7 / Siemens',
+    'omron': 'Omron PLCs',
     'rambox': 'RAMBOX 🐦',
     'hx711': '⚖️ HX711 Weight Sensor',  # L(activeLang->pageTitleHx711), EN value
     # NOT the INA226 title: ina226_page_renderer.cpp:10 passes pageTitleMax31865 (INA-7),

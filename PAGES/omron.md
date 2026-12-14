@@ -56,6 +56,11 @@ Serial Host Link is explicitly **out of scope** (UART belongs to the RS-232 modu
 
 Reuse `/s7`'s compact metrics, tooltips on every control, i18n EN+PT, impeccable 0 findings.
 
+**Enable/disable:** each PLC card's state badge is the control — one click flips that PLC
+between *activado* and *desactivado* and saves. The toolbar button does the same for every
+Omron PLC at once (*Activar todos* / *Desactivar todos*), so a PLC can be parked without
+deleting its registers.
+
 ## 5. Simulator (`Others/Simulator/Simulator.ino`)
 
 - `finsBegin()` — TCP server on **9600**; FINS/TCP client-node handshake, Memory Area
@@ -79,7 +84,7 @@ Reuse `/s7`'s compact metrics, tooltips on every control, i18n EN+PT, impeccable
 | Page `/omron` (PLCs / Live / collapsible legend), Home button | `page_omron_asset.h`, `web_routes_modbus.cpp`, `home_page_renderer.h` |
 | `chart-caps.omron` | `sensor_handler.cpp` |
 | EMAILDAY block | `omron_report.h` + `command_executor.cpp` |
-| Native tests | `tests/native/test_omron_client.cpp` (6 cases / 38 assertions) |
+| Native tests | `tests/native/test_omron_client.cpp` (9 cases / 66 assertions, plus a live end-to-end case) |
 | Simulator FINS server (9600, DM), `fins.*`, `boot.fins` | `Others/Simulator` (v0.71) |
 
 Chart source (id 6) is now wired too: `chartHistoryOmron*` (path `_OMRON_`, writer, meta,
@@ -92,8 +97,13 @@ Also implemented: **Memory Area Write** (`/api/omron/write`, Write row in the Li
 **symbol import** (`Name;Word;Type;Unit`), EN/PT dictionary + tooltips on every control, and the
 simulator's **FINS panel** (Start/Stop/Status/Auto + DM setter) with the boot flag persisted.
 
-Still open: the **end-to-end proof** from the board (Ethernet 192.168.2.x → PLC/simulator 9600),
-UDP against a real legacy PLC, and the desktop capture (`PAGES/desktop/omron.png`).
+Read/write is proven end to end over WiFi against the simulator (`192.168.1.6:9600`,
+DM100..103 = 200..203). The FINS/TCP **command field is big-endian** (`00 00 00 02`, byte 11,
+never byte 8) — the earlier byte order made the simulator read every request as a node
+handshake, which is why the read timed out with client code 0xFFFF.
+
+Still open: read/write against a real Omron CPU, UDP against a legacy PLC, and the desktop
+capture (`PAGES/desktop/omron.png`).
 
 ## 6. Phases and acceptance
 

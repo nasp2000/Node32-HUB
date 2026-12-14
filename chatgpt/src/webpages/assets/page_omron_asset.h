@@ -33,7 +33,7 @@ static const char PAGE_OMRON_HTML[] PROGMEM = R"OMHTML(<div class='page omron'><
 .omron table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
 .omron th{font-size:11px!important;color:#60a5fa;padding:4px;text-align:left;font-weight:600;border:none}
 .omron td{padding:3px 4px;text-align:left;border:none}
-.omron .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #334155;color:#94a3b8}
+.omron .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #334155;color:#94a3b8;background:transparent;cursor:pointer}
 .omron .badge.on{color:#86efac;border-color:#166534;background:#052e16}
 .omron .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .omron .ok{color:#86efac}.omron .err{color:#fca5a5}.omron .muted{color:#94a3b8}
@@ -197,8 +197,7 @@ function rowHtml(d,di){
   var regs=(d.regs||[]).map(function(r,ri){return regRow(di,ri,r);}).join('');
   return '<div class="plc" data-di="'+di+'">'
    +'<header><h4>'+om('plc')+' '+(di+1)+'</h4>'
-   +'<span class="badge '+(d.enabled?'on':'')+'">'+(d.enabled?om('enabled'):om('disabled'))+'</span>'
-   +'<label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-k="enabled"'+(d.enabled?' checked':'')+' title="'+esc(om('tEnable'))+'"> '+om('enable')+'</label>'
+   +'<button class="badge '+(d.enabled?'on':'')+'" type="button" data-toggleplc="'+di+'" title="'+esc(om('tEnable'))+'">'+(d.enabled?om('enabled'):om('disabled'))+'</button>'
    +'<button class="om-compact" type="button" data-delplc="'+di+'" style="background:#7f1d1d;color:white;border:none;cursor:pointer" title="'+esc(om('tRemove'))+'">'+om('remove')+'</button></header>'
    +'<div class="grid">'
    +'<label class="f">'+om('host')+'<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.20" title="'+esc(om('tHost'))+'"></label>'
@@ -232,6 +231,7 @@ function regRow(di,ri,r){
 function render(){
   var l=omronList();
   el('plcs').innerHTML = l.length ? l.map(function(d,i){return rowHtml(d,i);}).join('') : '<p class="muted">'+om('noPlc')+'</p>';
+  el('plcs').querySelectorAll('[data-toggleplc]').forEach(function(b){b.onclick=function(){var i=Number(b.getAttribute('data-toggleplc'));var l=omronList();if(!l[i])return;l[i].enabled=!l[i].enabled;save();};});
   el('plcs').querySelectorAll('[data-delplc]').forEach(function(b){b.onclick=function(){delPlc(Number(b.getAttribute('data-delplc')));};});
   el('plcs').querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){var p=b.getAttribute('data-del').split(':');delReg(Number(p[0]),Number(p[1]));};});
   el('plcs').querySelectorAll('[data-addreg]').forEach(function(b){b.onclick=function(){addReg(Number(b.getAttribute('data-addreg')));};});
@@ -248,7 +248,6 @@ function collect(){
       if(f.type==='number'){var n=Number(f.value);d[k]=isFinite(n)?n:0;return;}
       d[k]=f.value;
     });
-    d.enabled=!!card.querySelector('input[data-k="enabled"]').checked;
     d.regs=[];
     card.querySelectorAll('tbody tr').forEach(function(tr){
       var r={};
@@ -352,7 +351,7 @@ function poll(){
   fetch('/api/modbus/live',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){LIVE=d;renderLive();}).catch(function(){});
 }
 function omTabs(){
-  var wrap=document.querySelector('.omron');
+  var wrap=document.querySelector('.omron .wrap');
   var boxes=[el('omSec1'),el('omSec2')];
   if(!wrap||boxes.length<2)return;
   var bar=document.createElement('div'); bar.className='omron-tab-bar';

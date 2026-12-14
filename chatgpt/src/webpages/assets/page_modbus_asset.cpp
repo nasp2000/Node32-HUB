@@ -25,7 +25,7 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
     <h1 data-i18n='mbT69'>&#9881;&#65039; Modbus RTU</h1>
 
    <!-- Global RTU Settings -->
-   <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
+   <div id='secRtuConfig' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
     <h2 data-sec='rtuConfig' style='margin-top:0;color:#60a5fa' data-i18n='mbGlobalTitle'>🔌 Global Configuration</h2>
     <div style='display:flex;flex-wrap:wrap;gap:20px;margin-bottom:16px'>
      <label style='display:flex;align-items:center;gap:8px;font-weight:bold;cursor:pointer' title='Enable or disable Modbus globally' data-i18n-title='modbusTipSlaveId'>
@@ -68,7 +68,7 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
   </div>
 
   <!-- Devices Section -->
-  <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
+  <div id='secRtuDevices' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
    <div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px'>
     <h2 style='margin:0;color:#60a5fa' data-sec='rtuDevices'>📊 Devices <span id='mb_dev_count' style='font-size:13px;color:#94a3b8'>(0/4)</span></h2>
      <button type='button' id='mb_add_dev' class='mb-compact' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:13px' title='Add new RTU device' data-i18n-title='modbusTipSaveRtu'>➕ Add Device</button>
@@ -83,7 +83,7 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
   <div id='mb_msg' style='margin-top:10px;font-size:13px;color:#94a3b8'></div>
 
   <!-- Scan RTU Section -->
-  <div style='border:2px solid #7c3aed;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
+  <div id='secRtuScan' style='border:2px solid #7c3aed;border-radius:8px;padding:18px;background:#0f172a;margin-top:20px'>
    <h2 style='margin:0 0 14px 0;color:#a78bfa' data-sec='rtuScan' data-i18n='mbT81'>🔍 RTU Scan — Detect Slaves</h2>
    <div style='display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'>
     <label style='flex:1;min-width:100px'>

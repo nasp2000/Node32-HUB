@@ -96,6 +96,11 @@ devices card is a **register map**: function/address/type select with string opt
 Standalone chunked document; `initModbusLivePage()` polls `GET /api/modbus/live`,
 renders per-device cards with last value, timestamp, error state; auto-refresh toggle.
 
+The TCP page opens with a tab bar (`Config` / `Devices` / `Scan`). The three section blocks carry
+ids (`secTcpConfig`, `secTcpDevices`, `secTcpScan`) and the injected script builds the bar from those
+ids — the earlier version looked the section up by its `h2` text and got a parent without the section
+class, so the bar never rendered.
+
 ---
 
 ## 4. Inputs (RTU page)

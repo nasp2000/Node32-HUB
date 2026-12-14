@@ -10,6 +10,16 @@
 #include <vector> // 🚶 Include the library for vectors (dynamic arrays)
 #include <cstring> // ✅ strcmp to map old/new NVS keys
 
+// Modbus section sizing, shared by the loader, the save path and the web POST.
+// ArduinoJson needs ~3x the minified bytes (object slots + copied keys), and the
+// worst legal config is 4 devices x 32 registers: 15.9 KB minified, 47.6 KB pool
+// (measured with 6.21.6). A section pool smaller than the parse need silently
+// loaded as defaults and wiped the devices on the next save.
+#define MODBUS_SECTION_MAX_BYTES  16384   // minified bytes accepted for /config/modbus.json
+#define MODBUS_SECTION_POOL_BYTES 49152   // parse pool for a file at that cap
+static_assert(MODBUS_SECTION_POOL_BYTES >= MODBUS_SECTION_MAX_BYTES * 3,
+              "modbus section pool must cover ~3x the file cap");
+
 #include "screen/screen_fields.h" // Display tab: per-line source ids (all boards)
 #if defined(TARGET_BOARD_S3_TOUCH7) && TARGET_BOARD_S3_TOUCH7==1
 #include "touch7_display.h" // touch7ConfigFlushAllowed(), Touch7PanelHold

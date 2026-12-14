@@ -239,7 +239,7 @@ static uint8_t modbusRegOrderFromJson(const JsonVariant& v) {
 }
 
 void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
-    SpiRamJsonDocument doc(12288);
+    SpiRamJsonDocument doc(MODBUS_SECTION_POOL_BYTES);
     if (deserializeJson(doc, req.body) != DeserializationError::Ok) {
         res.send(400, "application/json", "{\"success\":false,\"error\":\"JSON parse error\"}");
         return;
@@ -284,7 +284,7 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     }
     // Build the new section in a FRESH document, validate it, and only then
     // swap it in: a failure never leaves a half-written config behind.
-    SpiRamJsonDocument outDoc(32768);
+    SpiRamJsonDocument outDoc(MODBUS_SECTION_POOL_BYTES + 16384);   // rebuilt copy, plus headroom for add()
     JsonObject mbCfg = outDoc.createNestedObject("modbus");
     mbCfg["enabled"]       = incoming["enabled"]       | false;
     mbCfg["rtu_enabled"]   = incoming["rtu_enabled"]   | false;

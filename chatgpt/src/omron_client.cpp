@@ -26,8 +26,8 @@
 
 namespace {
 
-constexpr uint8_t  kFinsCmdNodeAdd   = 0x00;   // command field high byte (0x0000)
-constexpr uint8_t  kFinsCmdFrame     = 0x02;   // command 0x0002: a FINS frame follows
+constexpr uint32_t kFinsCmdFrame     = 0x00000002;  // command: a FINS frame follows
+constexpr uint32_t kFinsCmdNodeAdd   = 0x00000000;  // command: node address request
 constexpr uint8_t  kIcfCommand       = 0x80;
 constexpr uint8_t  kMrcMemArea       = 0x01;
 constexpr uint8_t  kSrcRead          = 0x01;
@@ -104,7 +104,7 @@ size_t omronBuildNodeRequest(uint8_t* out, size_t cap, uint8_t clientNode) {
     if (cap < 20) return 0;
     memcpy(out, "FINS", 4);
     put_be32(out + 4, 12);                      // command + error + node
-    put_be32(out + 8, (uint32_t)kFinsCmdNodeAdd << 24);
+    put_be32(out + 8, kFinsCmdNodeAdd);
     put_be32(out + 12, 0);                      // error
     put_be32(out + 16, (uint32_t)clientNode);   // 0 = let the PLC assign
     return 20;
@@ -117,7 +117,7 @@ size_t omronBuildReadFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t wor
     if (cap < 20 + finsLen) return 0;
     memcpy(out, "FINS", 4);
     put_be32(out + 4, (uint32_t)(12 + finsLen));   // error(4) + node(4) + frame
-    put_be32(out + 8, (uint32_t)kFinsCmdFrame << 24);
+    put_be32(out + 8, kFinsCmdFrame);
     put_be32(out + 12, 0);                          // error
     put_be32(out + 16, 0);                          // node (por omissão)
     uint8_t* f = out + 20;
@@ -151,7 +151,7 @@ size_t omronBuildWriteFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t wo
     if (cap < 20 + finsLen) return 0;
     memcpy(out, "FINS", 4);
     put_be32(out + 4, (uint32_t)(12 + finsLen));
-    put_be32(out + 8, (uint32_t)kFinsCmdFrame << 24);
+    put_be32(out + 8, kFinsCmdFrame);
     put_be32(out + 12, 0);
     put_be32(out + 16, 0);
     uint8_t* f = out + 20;

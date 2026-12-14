@@ -29,7 +29,7 @@ TEST_CASE("read frame: area, word address, count and node fields") {
     CHECK(n == 20 + 19);
     CHECK(memcmp(f, "FINS", 4) == 0);
     CHECK(f[7] == 12 + 19);              // error + node + frame
-    CHECK(f[8] == 0x02);                 // command 0x0002 (FINS frame)
+    CHECK(f[8] == 0);  CHECK(f[9] == 0);  CHECK(f[10] == 0); CHECK(f[11] == 0x02);  // command 0x0002 (FINS frame)
     const uint8_t* s = f + 20;
     CHECK(s[0] == 0x80);                 // ICF command
     CHECK(s[4] == 7);                    // DA1 = PLC node
@@ -60,7 +60,7 @@ TEST_CASE("parse response: normal end code and big-endian words") {
     memcpy(f, "FINS", 4);
     const size_t finsLen = 14 + 8;         // end code (2) + 4 words
     f[7] = (uint8_t)(12 + finsLen);
-    f[8] = 0x02;
+    f[11] = 0x02;
     uint8_t* s = f + 20;
     s[10] = 0x01; s[11] = 0x01;            // MRC/SRC
     s[12] = 0x00; s[13] = 0x00;            // MRES 0000 = normal
@@ -83,7 +83,7 @@ TEST_CASE("parse response: an error end code is reported, not decoded as data") 
     memset(f, 0, sizeof(f));
     memcpy(f, "FINS", 4);
     f[7] = 12 + 14;
-    f[8] = 0x02;
+    f[11] = 0x02;
     uint8_t* s = f + 20;
     s[10] = 0x01; s[11] = 0x01;
     s[12] = 0x11; s[13] = 0x05;            // MRES 0x1105 (address range)
@@ -99,7 +99,7 @@ TEST_CASE("write frame: area, word, count and the data words") {
     const size_t n = omronBuildWriteFrame(f, sizeof(f), OMRON_AREA_DM, 100, 2, w, 7, 200, 5);
     CHECK(n == 20 + 19 + 4);
     CHECK(memcmp(f, "FINS", 4) == 0);
-    CHECK(f[8] == 0x02);
+    CHECK(f[8] == 0);  CHECK(f[9] == 0);  CHECK(f[10] == 0); CHECK(f[11] == 0x02);
     const uint8_t* s = f + 20;
     CHECK(s[4] == 7);            // no destino
     CHECK(s[7] == 200);          // no origem
@@ -126,7 +126,7 @@ TEST_CASE("write response: MRES 0 is ok, a non-zero MRES is reported") {
     memset(f, 0, sizeof(f));
     memcpy(f, "FINS", 4);
     f[7] = 12 + 14;
-    f[8] = 0x02;
+    f[11] = 0x02;
     uint8_t* s = f + 20;
     s[10] = 0x01; s[11] = 0x02;
     uint16_t code = 0xFFFF;
