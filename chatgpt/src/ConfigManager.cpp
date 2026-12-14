@@ -1563,6 +1563,9 @@ SpiRamJsonDocument smtpEmailDoc(4096);
 
     if (!loaded) {
         Serial.println(F("CFG: No LittleFS config found (first boot)"));
+        // Without this the boot looks clean while every setting falls back to defaults
+        // (one unreadable section aborts the whole set).
+        sendVirtualMessage(F("⚠️ CFG: no usable config set on LittleFS — defaults in use"), 1, true, true);
         delay(50);
         return false;
     }
