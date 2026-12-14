@@ -33,6 +33,9 @@ static const char PAGE_OMRON_HTML[] PROGMEM = R"OMHTML(<div class='page omron'><
 .omron table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
 .omron th{font-size:11px!important;color:#60a5fa;padding:4px;text-align:left;font-weight:600;border:none}
 .omron td{padding:3px 4px;text-align:left;border:none}
+.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
+.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
+.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
 .omron .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #334155;color:#94a3b8;background:transparent;cursor:pointer}
 .omron .badge.on{color:#86efac;border-color:#166534;background:#052e16}
 .omron .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -47,7 +50,12 @@ static const char PAGE_OMRON_HTML[] PROGMEM = R"OMHTML(<div class='page omron'><
 </style>
 <script>
 // EN/PT dictionary for the strings this page builds in JS.
-var OM_PT = ((navigator.language||'').toLowerCase().indexOf('pt')===0);
+// Follow the board's language (auto.js stores it), not the browser locale: with the page
+// labels coming from data-i18n, a PT browser on an EN board mixed two languages.
+var OM_PT = (function(){
+ try { var c=localStorage.getItem('ui_lang_code'); if(c) return c.toLowerCase().indexOf('pt')===0; } catch(e){}
+ return ((navigator.language||'').toLowerCase().indexOf('pt')===0);
+})();
 var OM_S = {
  en:{home:'Home',charts:'Charts',live:'Live',title:'\uD83D\uDCE1 Omron PLCs',
      sub:'Up to 4 PLCs over FINS/TCP (port 9600). Registers use the word address in the area; data stays in its own _OMRON_ files.',
@@ -112,7 +120,7 @@ function om(k){var d=OM_PT?OM_S.pt:OM_S.en;return (d[k]!==undefined)?d[k]:(OM_S.
  <div class='row' style='margin-bottom:10px'>
   <button class='om-compact' id='add' type='button' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;cursor:pointer;font-size:13px' title=''>+ Add PLC</button>
   <button class='om-compact' id='save' type='button' style='padding:10px 22px;background:#0e7490;color:white;border:none;cursor:pointer;font-size:14px;font-weight:bold' title=''>Save all</button>
-  <button class='om-compact' id='omToggle' type='button' style='padding:7px 16px;background:#7f1d1d;color:white;border:none;cursor:pointer;font-size:13px' title=''></button>
+  <button class='mb-state off' id='omToggle' type='button' title=''></button>
   <span id='omMsg'></span>
  </div>
  <details id='omImport' style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin:10px 0;padding:0'>
@@ -185,9 +193,9 @@ function applyText(){
   el('add').textContent=om('add'); el('add').title=om('tAdd');
   el('save').textContent=om('saveAll'); el('save').title=om('tSave');
   var any=omronList().some(function(d){return d.enabled;});
-  el('omToggle').textContent = any ? om('disableAll') : om('enableAll');
+  el('omToggle').className = 'mb-state ' + (any ? 'on' : 'off');
+  el('omToggle').textContent = (typeof _t === 'function') ? _t(any ? 'mbStateOn' : 'mbStateOff', '') : (any ? 'ACTIVE' : 'INACTIVE');
   el('omToggle').title = om('tToggle');
-  el('omToggle').style.background = any ? '#7f1d1d' : '#065f46';
   el('omLegendSum').innerHTML=om('legend')+' <span style="color:#94a3b8;font-weight:normal;font-size:12px">'+om('expand')+'</span>';
   el('omLegendUl').innerHTML=['l1','l2','l3','l4','l5'].map(function(k){return '<li>'+om(k)+'</li>';}).join('');
   applyImportText();
