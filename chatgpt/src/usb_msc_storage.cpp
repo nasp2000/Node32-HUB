@@ -150,7 +150,10 @@ static bool mscBulk(uint8_t ep, const void* tx, void* rx, uint32_t len) {
     (void)xSemaphoreTake(s_xsem, 0);
     x->device_handle = s_dev;
     x->bEndpointAddress = ep;
-    x->num_bytes = (int)len;
+    // The IDF DWC2 host rejects IN transfers whose num_bytes is not a multiple of the
+    // endpoint MPS. Round IN lengths up to the 512-byte buffer (a multiple of 512/64/32
+    // packet sizes); the short packet ends the transfer and actual_num_bytes is exact.
+    x->num_bytes = (ep & 0x80u) ? (int)USB_MSC_SECTOR : (int)len;
     x->timeout_ms = USB_MSC_TIMEOUT_MS;
     x->callback = mscXferCb;
     x->context = nullptr;
