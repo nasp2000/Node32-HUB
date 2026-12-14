@@ -520,6 +520,7 @@ static void _emailDayAppendSection(String& body, const String& section) {
 
 static void _emailDayAppendSources(String& body, const char* dateSuf) {
     const String date(dateSuf);
+    const size_t before = body.length();
 #if ENABLE_MODBUS==1
     { String s; if (modbusDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
 #endif
@@ -529,6 +530,8 @@ static void _emailDayAppendSources(String& body, const char* dateSuf) {
 #if ENABLE_OMRON_CLIENT==1
     { String s; if (omronDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
 #endif
+    sendVirtualMessage(String(F("EMAILDAY: module sections added, ")) + String((unsigned)(body.length() - before)) +
+                       F(" chars"), INFO);
 #if ENABLE_TDK_LAMBDA==1
     { String s; if (tdkDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
 #endif
