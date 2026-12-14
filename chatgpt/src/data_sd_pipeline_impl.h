@@ -2503,6 +2503,31 @@ void rxRecipientWindowTick() {
         if (!configManager.getSdcardEnabled() || !configManager.getSdcardEmailSend() ||
             !hasRecipientMatchStreaming(data, rules) || !isEmailConfiguredAndWifiConnected()) continue;
 
+        // One email per rule per `freq` (min 180 s): a rule still in its quiet window
+        // must not open a window at all, or the alert repeats on every poll.
+        String allowed;
+        {
+            int s0 = 0;
+            while (s0 <= (int)rules.length()) {
+                int sep = rules.indexOf('|', s0);
+                if (sep < 0) sep = rules.length();
+                String r = rules.substring(s0, sep);
+                r.trim();
+                if (r.length() > 0) {
+                    String rLow = r;
+                    rLow.toLowerCase();
+                    if (!isRecipientThrottled(r, rLow)) {
+                        if (allowed.length()) allowed += "|";
+                        allowed += r;
+                    }
+                }
+                if (sep >= (int)rules.length()) break;
+                s0 = sep + 1;
+            }
+        }
+        if (allowed.length() == 0) continue;
+        rules = allowed;
+
         String row = String("[") + tag + "] " + data;
         if (configManager.getEmailIncludeTimestamp()) {
             const time_t nowTs = time(nullptr);

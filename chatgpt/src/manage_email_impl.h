@@ -1398,7 +1398,8 @@ void manageEmailSending() {
 
             // Configurar Body
             // For the test, force a body without attachment (ignore attachment flag in this send)
-            bool _testForceBodyOnly = emailTestForceBodyOnlyOnce;
+            // A rule/alert email is the information itself: body only, never the day attachment.
+            bool _testForceBodyOnly = emailTestForceBodyOnlyOnce || emailMatchedRulesToFinalize.length() > 0;
             if (!_testForceBodyOnly && configManager.getEmailAttachTxt()) {
                 //  Quando ativo, corpo ? fixo e dados v?o em anexo .txt
                 String forcedBodyStr = L(activeLang->emailDataAttached);
@@ -1706,6 +1707,14 @@ void manageEmailSending() {
 
 
                 if (sendSuccess) {
+                    // Start the rule's quiet window only after a real delivery, so the
+                    // next alert waits `freq` (min 3 min) instead of repeating every poll.
+                    {
+                        String ruleName = std::get<0>(rec);
+                        String ruleLower = ruleName;
+                        ruleLower.toLowerCase();
+                        markRecipientNotified(ruleName, ruleLower);
+                    }
                     String emailSentMsg = String(F("Email para '"));
                     emailSentMsg += std::get<0>(rec);
                     emailSentMsg += String(F("' enviado com sucesso."));
