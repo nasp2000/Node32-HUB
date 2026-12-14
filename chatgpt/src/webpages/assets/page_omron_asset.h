@@ -104,7 +104,7 @@ function om(k){var d=OM_PT?OM_S.pt:OM_S.en;return (d[k]!==undefined)?d[k]:(OM_S.
 </script>
 
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='' id='omHome'>Home</a></div>
-<div class='links'><a href='/sensor-charts' id='omCharts' title=''>Charts</a> <span class='sep'>|</span> <a href='/modbus-live' id='omLive' title=''>Live</a></div>
+<div class='links'><a href='/sensor-charts' id='omCharts' title=''>Charts</a></div>
 <h1 id='omTitle'></h1>
 <p class='sub' id='omSub'></p>
 
@@ -178,8 +178,8 @@ function importSymbols(){
   el('omMsg').className='ok';
 }
 function applyText(){
-  el('omHome').textContent=om('home'); el('omCharts').textContent=om('charts'); el('omLive').textContent=om('live');
-  el('omCharts').title=om('charts'); el('omLive').title=om('live'); el('omHome').title=om('home');
+  el('omHome').textContent=om('home'); el('omCharts').textContent=om('charts');
+  el('omCharts').title=om('charts'); el('omHome').title=om('home');
   el('omTitle').textContent=om('title'); el('omSub').textContent=om('sub');
   el('omH2a').textContent=om('sec1'); el('omH2b').textContent=om('sec2');
   el('add').textContent=om('add'); el('add').title=om('tAdd');

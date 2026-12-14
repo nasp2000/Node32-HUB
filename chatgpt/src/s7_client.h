@@ -1,6 +1,6 @@
 // s7_client.h — minimal S7comm client (ISO-on-TCP, port 102) for Siemens PLCs.
 //
-// Used as the fallback protocol for the Modbus-P4 pack: some S7-1200/1500 CPUs
+// Used as the fallback protocol for the Modbus-TCP pack: some S7-1200/1500 CPUs
 // cannot run MB_SERVER, but every one of them answers S7comm when "permit access
 // with PUT/GET" is enabled and the data block is not optimised.
 //

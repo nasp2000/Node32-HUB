@@ -40,7 +40,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 #s7msg{min-height:18px;font-size:13px}
 </style>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page'>&#127968; Home</a></div>
-<div class='links'><a href='/sensor-charts' title='Open the charts page'>&#128200; Charts</a> <span class='sep'>|</span> <a href='/modbus-live' title='Modbus live values'>&#127760; Live</a></div>
+<div class='links'><a href='/sensor-charts' title='Open the charts page'>&#128200; Charts</a></div>
 <h1>&#128268; S7 — Siemens PLCs</h1>
 <p class='sub'>&#128225; Up to 4 PLCs over S7comm (ISO-on-TCP, port 102). Registers use the DBW word index; data stays in its own <code>_S7_</code> files.</p>
 

@@ -177,8 +177,8 @@ TEST_CASE("day CSV type name is not lost (FLOAT32 stays FLOAT32)") {
 
 TEST_CASE("weekly file name and row format") {
     char name[WEEKLY_ROLLUP_NAME_LEN];
-    weeklyRollupFileName("Modbus-P4", "MODBUS", 2026, 45, name, sizeof(name));
-    CHECK(std::string(name) == "/Modbus-P4/Modbus-P4_MODBUS_wk45-2026.csv");
+    weeklyRollupFileName("Modbus-TCP", "MODBUS", 2026, 45, name, sizeof(name));
+    CHECK(std::string(name) == "/Modbus-TCP/Modbus-TCP_MODBUS_wk45-2026.csv");
 
     ModbusDayTag a, s;
     modbusDayParseLine("2026-11-05 23:59:00,PLC,1,3,0,0,0,Temperatura,31.2,C,0.1,0,1", &s);

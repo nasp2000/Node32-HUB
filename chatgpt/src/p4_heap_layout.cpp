@@ -14,7 +14,7 @@
 //
 // because that check accepts DRAM and RTC DRAM only, never TCM. It is layout
 // dependent: the same P4 image boots or panics depending on which modules are
-// compiled in (found on Modbus-P4 with ENABLE_RS232 0 + ENABLE_SCHEDULER 1).
+// compiled in (found on Modbus-TCP with ENABLE_RS232 0 + ENABLE_SCHEDULER 1).
 //
 // SOC_RESERVE_MEMORY_REGION is static data consumed by heap_caps_init() before
 // the scheduler starts — the only pre-scheduler hook an app has (constructors

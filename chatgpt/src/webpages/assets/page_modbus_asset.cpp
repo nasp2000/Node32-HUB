@@ -11,6 +11,9 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 /* core.css turns every <button> into a full-width pill (width:100%,
    max-width:420px, padding 12/32, min-height 48, radius 9999 — all
    !important). This page is a dense editor: its small controls stay small.
+.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
+.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
+.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
    Scoped to .mb-compact so nothing else on the page changes (T48-14). */
 .mb-compact {
   width: auto !important; max-width: none !important; margin: 0 !important;
@@ -21,19 +24,23 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 .mb-compact.mb-x { padding: 3px 10px !important; }
 </style>
     <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-    <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='mbT76'>&#128200; Live</a> <span style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none' data-i18n='mbT74'>&#127760; TCP</a></div>
+    <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/sensor-charts' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='settChartsTitle'>&#128200; Charts</a></div>
     <h1 data-i18n='mbT69'>&#9881;&#65039; Modbus RTU</h1>
 
    <!-- Global RTU Settings -->
    <div id='secRtuConfig' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
     <h2 data-sec='rtuConfig' style='margin-top:0;color:#60a5fa' data-i18n='mbGlobalTitle'>🔌 Global Configuration</h2>
     <div style='display:flex;flex-wrap:wrap;gap:20px;margin-bottom:16px'>
-     <label style='display:flex;align-items:center;gap:8px;font-weight:bold;cursor:pointer' title='Enable or disable Modbus globally' data-i18n-title='modbusTipSlaveId'>
-      <input type='checkbox' id='mb_enabled' title='Enable or disable Modbus globally' data-i18n-title='modbusTipSlaveId'> Modbus Ativo / Active
-     </label>
-    <label style='display:flex;align-items:center;gap:8px;font-weight:bold;cursor:pointer' title='Enable RTU mode using UART1 on GPIO40 (TX) / GPIO41 (RX). Incompatible with DB25 and Sniffer.'>
-     <input type='checkbox' id='mb_rtu_en'> RTU Ativo / Active (UART1 — GPIO40/41)
-    </label>
+     <div style='display:flex;align-items:center;gap:10px'>
+      <span style='font-weight:bold' data-i18n='mbT42'>Modbus ativo (global)</span>
+      <input type='checkbox' id='mb_enabled' style='display:none'>
+      <button type='button' class='mb-state off' id='mb_enabled_btn' data-cb='mb_enabled' title='Enable or disable Modbus globally' data-i18n-title='modbusTipSlaveId'></button>
+     </div>
+    <div style='display:flex;align-items:center;gap:10px'>
+     <span style='font-weight:bold'>RTU</span>
+     <input type='checkbox' id='mb_rtu_en' style='display:none'>
+     <button type='button' class='mb-state off' id='mb_rtu_en_btn' data-cb='mb_rtu_en' title='Enable RTU mode using UART1 on GPIO40 (TX) / GPIO41 (RX). Incompatible with DB25 and Sniffer.'></button>
+    </div>
    </div>
    <div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-items:end'>
     <label style='display:flex;flex-direction:column;gap:4px;font-size:13px' title='Serial baud rate. Must match the slave device. Common: 9600 or 19200.'>
@@ -126,6 +133,18 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
    </div>
   </div>
  </div>
+ </div>
+ <details style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin-top:20px;padding:0'>
+  <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'><span data-i18n='mbWhyTitle'>&#9432; If it won&#39;t connect</span> <span style='color:#94a3b8;font-weight:normal;font-size:12px' data-i18n='mbWhyExpand'>(click to expand)</span></summary>
+  <div style='padding:0 18px 14px 18px'>
+   <ul class='helplist' style='margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#cbd5e1'>
+    <li data-i18n='mbWhy1'>TCP 502: the PLC/gateway must accept a connection from this board; some only allow known masters (add this IP).</li>
+    <li data-i18n='mbWhy2'>Unit/Slave id: TCP usually ignores it, RTU needs the device address (1..247).</li>
+    <li data-i18n='mbWhy3'>RTU: A/B polarity, common ground, same baud/parity (9600 8N1 default) and a single master on the bus.</li>
+    <li data-i18n='mbWhy4'>A register shows a failure: check FC (3 holding / 4 input) and the address (0-based here).</li>
+   </ul>
+  </div>
+ </details>
 </main>
 
 <script>
@@ -300,11 +319,41 @@ function mbApplyCfg(cfg){
  _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !d.isTcp && (d.protocol|0)!==1;})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_rtu_en').checked=!!cfg.rtu_enabled;
+ mbBindStates();
  document.getElementById('mb_baud').value=(cfg.rtu_baud||9600).toString();
  document.getElementById('mb_parity').value=cfg.rtu_parity||'N';
  document.getElementById('mb_stop').value=(cfg.rtu_stop_bits||1).toString();
  document.getElementById('mb_de').value=(cfg.rtu_de_pin!==undefined?cfg.rtu_de_pin:-1).toString();
  mbRefreshAll();
+}
+
+
+// Module on/off: the pill button mirrors its (hidden) checkbox and saves on click,
+// the same control /s7 and /omron use.
+function mbStateSync(){
+ var bs=document.querySelectorAll('.mb-state');
+ for(var i=0;i<bs.length;i++){
+  var b=bs[i],cb=document.getElementById(b.getAttribute('data-cb'));
+  if(!cb)continue;
+  b.className='mb-state '+(cb.checked?'on':'off');
+  b.textContent=(typeof _t==='function')?_t(cb.checked?'mbStateOn':'mbStateOff',''):(cb.checked?'ACTIVE':'INACTIVE');
+ }
+}
+function mbBindStates(){
+ var bs=document.querySelectorAll('.mb-state');
+ for(var i=0;i<bs.length;i++){
+  var b=bs[i];
+  if(b.getAttribute('data-bound'))continue;
+  b.setAttribute('data-bound','1');
+  b.onclick=function(){
+   var cb=document.getElementById(this.getAttribute('data-cb'));
+   if(!cb)return;
+   cb.checked=!cb.checked;
+   mbStateSync();
+   if(typeof mbSave==='function')mbSave();
+  };
+ }
+ mbStateSync();
 }
 
 function mbSave(){
@@ -418,6 +467,9 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 /* core.css turns every <button> into a full-width pill (width:100%,
    max-width:420px, padding 12/32, min-height 48, radius 9999 — all
    !important). This page is a dense editor: its small controls stay small.
+.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
+.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
+.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
    Scoped to .mb-compact so nothing else on the page changes (T48-14). */
 .mb-compact {
   width: auto !important; max-width: none !important; margin: 0 !important;
@@ -428,7 +480,7 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 .mb-compact.mb-x { padding: 3px 10px !important; }
 </style>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-   <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/modbus-live' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='mbT76'>&#128200; Live</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none' data-i18n='mbT70'>&#9881;&#65039; RTU</a></div>
+   <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/sensor-charts' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='settChartsTitle'>&#128200; Charts</a></div>
    <h1 data-i18n='mbT73'>&#127760; Modbus TCP</h1>
    <p style='color:#67e8f9;font-size:13px;margin:8px 0 16px 0' data-i18n='mbT78'>&#128225; Comunica via rede (WiFi ou Ethernet). Independente do barramento RS485.</p>
    <div id='mb_msg' style='font-size:13px;color:#f87171;margin-bottom:8px'></div>
@@ -436,14 +488,16 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
    <!-- Global TCP toggle -->
    <div id='secTcpConfig' style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:16px'>
     <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpConfig' data-i18n='mbT75'>&#128187; Global Configuration</h2>
-    <label style='display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px'>
-     <input type='checkbox' id='mb_enabled' style='width:16px;height:16px;accent-color:#0891b2' title='Enable Modbus globally' data-i18n-title='modbusTipSlaveId'>
+    <div style='display:flex;align-items:center;gap:10px;margin-bottom:8px'>
      <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT42'>Modbus ativo (global)</span>
-    </label>
-    <label style='display:flex;align-items:center;gap:10px;cursor:pointer'>
-     <input type='checkbox' id='mb_tcp_en' style='width:16px;height:16px;accent-color:#0891b2' title='Enable Modbus TCP mode' data-i18n-title='modbusTipTcpIp'>
+     <input type='checkbox' id='mb_enabled' style='display:none'>
+     <button type='button' class='mb-state off' id='mb_enabled_btn' data-cb='mb_enabled' title='Enable Modbus globally' data-i18n-title='modbusTipSlaveId'></button>
+    </div>
+    <div style='display:flex;align-items:center;gap:10px'>
      <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT41'>Modbus TCP ativo</span>
-    </label>
+     <input type='checkbox' id='mb_tcp_en' style='display:none'>
+     <button type='button' class='mb-state off' id='mb_tcp_en_btn' data-cb='mb_tcp_en' title='Enable Modbus TCP mode' data-i18n-title='modbusTipTcpIp'></button>
+    </div>
    </div>
 
   <!-- Register columns legend -->
@@ -533,6 +587,17 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
     <button type='button' id='mb_save' style='padding:12px 24px;background:#0891b2;color:white;border:none;border-radius:6px;cursor:pointer;font-size:15px;font-weight:bold;width:100%;max-width:300px' title='Save TCP configuration' data-i18n-title='modbusTipSaveTcp'>&#128190; Save TCP</button>
   </div>
  </div>
+ <details style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin-top:20px;padding:0'>
+  <summary style='cursor:pointer;padding:12px 18px;color:#67e8f9;font-size:13px;font-weight:bold;list-style:none;display:flex;align-items:center;gap:8px'><span data-i18n='mbWhyTitle'>&#9432; If it won&#39;t connect</span> <span style='color:#94a3b8;font-weight:normal;font-size:12px' data-i18n='mbWhyExpand'>(click to expand)</span></summary>
+  <div style='padding:0 18px 14px 18px'>
+   <ul class='helplist' style='margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#cbd5e1'>
+    <li data-i18n='mbWhy1'>TCP 502: the PLC/gateway must accept a connection from this board; some only allow known masters (add this IP).</li>
+    <li data-i18n='mbWhy2'>Unit/Slave id: TCP usually ignores it, RTU needs the device address (1..247).</li>
+    <li data-i18n='mbWhy3'>RTU: A/B polarity, common ground, same baud/parity (9600 8N1 default) and a single master on the bus.</li>
+    <li data-i18n='mbWhy4'>A register shows a failure: check FC (3 holding / 4 input) and the address (0-based here).</li>
+   </ul>
+  </div>
+ </details>
 </main>
 <script src='/auto.js'></script>
 <script src='/config-manager.js'></script>
@@ -733,7 +798,37 @@ function mbApplyCfg(cfg){
  _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !!d.isTcp && (d.protocol|0)!==1;})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_tcp_en').checked=!!cfg.tcp_enabled;
+ mbBindStates();
  mbRefreshAll();
+}
+
+
+// Module on/off: the pill button mirrors its (hidden) checkbox and saves on click,
+// the same control /s7 and /omron use.
+function mbStateSync(){
+ var bs=document.querySelectorAll('.mb-state');
+ for(var i=0;i<bs.length;i++){
+  var b=bs[i],cb=document.getElementById(b.getAttribute('data-cb'));
+  if(!cb)continue;
+  b.className='mb-state '+(cb.checked?'on':'off');
+  b.textContent=(typeof _t==='function')?_t(cb.checked?'mbStateOn':'mbStateOff',''):(cb.checked?'ACTIVE':'INACTIVE');
+ }
+}
+function mbBindStates(){
+ var bs=document.querySelectorAll('.mb-state');
+ for(var i=0;i<bs.length;i++){
+  var b=bs[i];
+  if(b.getAttribute('data-bound'))continue;
+  b.setAttribute('data-bound','1');
+  b.onclick=function(){
+   var cb=document.getElementById(this.getAttribute('data-cb'));
+   if(!cb)return;
+   cb.checked=!cb.checked;
+   mbStateSync();
+   if(typeof mbSave==='function')mbSave();
+  };
+ }
+ mbStateSync();
 }
 
 function mbSave(){
@@ -827,7 +922,7 @@ const char PAGE_MODBUS_LIVE[] PROGMEM = R"HTML(
 <main class='page'>
  <div class='wrap'>
    <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='modbusTipHome'>&#127968; Home</a></div>
-  <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a class='mb-rtu' href='/modbus-rtu' style='font-size:13px;color:#94a3b8;text-decoration:none' data-i18n='mbT70'>&#9881;&#65039; RTU</a> <span class='mb-rtu-sep' style='color:#475569'>|</span> <a href='/modbus-tcp' style='font-size:13px;color:#67e8f9;text-decoration:none' data-i18n='mbT74'>&#127760; TCP</a></div>
+  <div style='display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:4px'><a href='/sensor-charts' style='font-size:13px;color:#60a5fa;text-decoration:none' data-i18n='settChartsTitle'>&#128200; Charts</a></div>
   <h1 data-i18n='mbT77'>&#128200; Modbus — Dados Live</h1>
 
   <div style='border:2px solid #3b82f6;border-radius:8px;padding:14px;background:#0f172a;margin-top:16px'>

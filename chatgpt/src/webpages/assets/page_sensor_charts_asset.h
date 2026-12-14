@@ -1081,7 +1081,10 @@ function getData(key,d){
   if(key.indexOf('prox_ch')===0) return d[key]||[];
   // TDK-Lambda PSU (own ring, filled by tdkLoad)
   if(key==='tdk_v'||key==='tdk_i'||key==='tdk_p') return d[key]||[];
-  return [];
+  // Own-source sections (S7, Omron, and any future <tag>_ source): the day JSON carries
+  // one array per CSV key, so read it by name. Without this the series was always empty
+  // and the chart drew an empty legend ("word_0 ()") for 41 loaded points.
+  return d[key]||[];
 }
 
 // ===== Y-RANGE =====

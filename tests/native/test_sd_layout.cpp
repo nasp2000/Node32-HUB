@@ -173,7 +173,7 @@ TEST_CASE("day data file: system first, then the module") {
 
 // ---- Weekly rollup files (Modbus/TDK/Amada/IPG) -----------------------------
 TEST_CASE("weekly rollup names are recognised, day names are not") {
-    CHECK(sd_layout::isWeeklyRollup("Modbus-P4_MODBUS_wk45-2026.csv") == true);
+    CHECK(sd_layout::isWeeklyRollup("Modbus-TCP_MODBUS_wk45-2026.csv") == true);
     CHECK(sd_layout::isWeeklyRollup("Equip15_TDK_wk01-2026.csv") == true);
     CHECK(sd_layout::isWeeklyRollup("wk45-2026.csv") == false);          // too short: not a source file
     CHECK(sd_layout::isWeeklyRollup("PROXIMITY_18-09-2026.csv") == false);
@@ -182,18 +182,18 @@ TEST_CASE("weekly rollup names are recognised, day names are not") {
 
     // A weekly file is a cross-day aggregate (attached to the day email) but
     // ordinary aged data (cleanup may delete it).
-    CHECK(sd_layout::isAggregate("Modbus-P4_MODBUS_wk45-2026.csv") == true);
-    CHECK(sd_layout::isProtectedAggregate("Modbus-P4_MODBUS_wk45-2026.csv") == false);
+    CHECK(sd_layout::isAggregate("Modbus-TCP_MODBUS_wk45-2026.csv") == true);
+    CHECK(sd_layout::isProtectedAggregate("Modbus-TCP_MODBUS_wk45-2026.csv") == false);
     CHECK(sd_layout::isProtectedAggregate("wk45-oee.csv") == true);
     CHECK(sd_layout::isAggregate("wk45-oee.csv") == true);
 }
 
 TEST_CASE("weekly file ages by the end of its ISO week") {
-    CHECK(sd_layout::parseDateFromName("Modbus-P4_MODBUS_wk45-2026.csv") == 20261108);
+    CHECK(sd_layout::parseDateFromName("Modbus-TCP_MODBUS_wk45-2026.csv") == 20261108);
     CHECK(sd_layout::parseDateFromName("Equip15_TDK_wk01-2026.csv") == 20260104);
     // Still a day file convention, and a weekly name is not one.
     String date;
-    CHECK(sd_layout::isDayFile("Modbus-P4_MODBUS_wk45-2026.csv", &date) == false);
+    CHECK(sd_layout::isDayFile("Modbus-TCP_MODBUS_wk45-2026.csv", &date) == false);
 }
 
 TEST_CASE("endurance run CSV is protected from auto-cleanup") {
@@ -201,5 +201,5 @@ TEST_CASE("endurance run CSV is protected from auto-cleanup") {
     CHECK(sd_layout::isEnduranceFile("PROXIMITY_18-09-2026.csv") == false);
     CHECK(sd_layout::isProtectedFile("endurance.ENDU-001.08-12-2026.csv") == true);
     CHECK(sd_layout::isProtectedFile("wk45-oee.csv") == true);
-    CHECK(sd_layout::isProtectedFile("Modbus-P4_MODBUS_wk45-2026.csv") == false);
+    CHECK(sd_layout::isProtectedFile("Modbus-TCP_MODBUS_wk45-2026.csv") == false);
 }

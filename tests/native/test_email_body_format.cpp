@@ -228,7 +228,7 @@ TEST_CASE("smtp body: TDK/Amada/IPG hour tables also select the <pre> body") {
 }
 
 TEST_CASE("smtp body: prose and single-column lines stay text/plain") {
-    CHECK(!hasPaddedTable("This email was sent from: Modbus-P4\n\nYour data is attached!\n"));
+    CHECK(!hasPaddedTable("This email was sent from: Modbus-TCP\n\nYour data is attached!\n"));
     CHECK(!hasPaddedTable("Uma frase normal.  Outra frase depois de dois espacos.\nSegunda linha sem colunas.\n"));
     // A single column of numbers is not a table.
     CHECK(!hasPaddedTable("Hora     Valor\n00H      1234\n02H      5678\n"));
