@@ -81,22 +81,42 @@ static void _unmount() {
 #if USB_HOST_NATIVE_AVAILABLE == 1
 
 // ---- Native IDF usb_host backend: BOT + SCSI over the bulk pair ----------------
+// IMPORTANT: the manager reports NEW_DEV from inside usb_host_client_handle_events()
+// (the "usb_client" task). Device-transfer callbacks are delivered by that same call,
+// so blocking for a transfer inside the event callback deadlocks. The hook therefore
+// only queues the job; a small worker task (PSRAM stack) claims the interface, runs
+// the SCSI handshake and mounts FATFS, while the client task keeps pumping events.
 #include <usb/usb_host.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/semphr.h>
+#include <esp_heap_caps.h>
 
 static usb_device_handle_t s_dev = nullptr;
 static usb_host_client_handle_t s_client = nullptr;
 static uint8_t  s_iface = 0;
 static uint8_t  s_ep_in = 0;
 static uint8_t  s_ep_out = 0;
+static bool     s_claimed = false;
 static uint32_t s_blocks = 0;
 static uint32_t s_tag = 1;
 static usb_transfer_t*   s_xin = nullptr;
 static usb_transfer_t*   s_xout = nullptr;
 static SemaphoreHandle_t s_xsem = nullptr;
 static volatile usb_transfer_status_t s_xstatus = USB_TRANSFER_STATUS_COMPLETED;
+
+struct NativeAttachReq {
+    void*   dev_hdl;
+    void*   client_hdl;
+    uint8_t dev_addr, iface_num, iface_alt, in_ep, out_ep;
+};
+static NativeAttachReq s_req;
+static volatile bool s_req_pending = false;
+static volatile bool s_req_detach = false;
+static void* s_detach_hdl = nullptr;
+static SemaphoreHandle_t s_evt = nullptr;
+static TaskHandle_t s_worker = nullptr;
+static StaticTask_t s_worker_tcb;
 
 struct __attribute__((packed)) BotCbw {
     uint32_t sig;      // 0x43425355
@@ -118,7 +138,6 @@ static void mscXferCb(usb_transfer_t* t) {
     if (!t) return;
     s_xstatus = t->status;
     if (s_xsem) xSemaphoreGive(s_xsem);
-    (void)t;
 }
 
 // One bulk transfer on the direction implied by ep. tx copies into the DMA bounce
@@ -222,37 +241,37 @@ static bool mscSyncCache() {
 }
 
 static void mscNativeRelease(bool closeDevice) {
-    if (!s_dev) return;
     if (s_xin)  { (void)usb_host_transfer_free(s_xin);  s_xin = nullptr; }
     if (s_xout) { (void)usb_host_transfer_free(s_xout); s_xout = nullptr; }
-    if (s_client) (void)usb_host_interface_release(s_client, s_dev, s_iface);
-    if (closeDevice && s_client) (void)usb_host_device_close(s_client, s_dev);
+    if (s_client && s_dev && s_claimed) (void)usb_host_interface_release(s_client, s_dev, s_iface);
+    if (closeDevice && s_client && s_dev) (void)usb_host_device_close(s_client, s_dev);
     s_dev = nullptr;
     s_client = nullptr;
+    s_claimed = false;
     s_iface = 0; s_ep_in = 0; s_ep_out = 0; s_blocks = 0;
 }
 
-// ---- Backend hooks called by usb_host_manager ------------------------------
-bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint8_t iface_alt,
-                        uint8_t in_ep, uint8_t out_ep, void* client_hdl) {
-    if (s_dev || s_mounted || !dev_hdl || !client_hdl) return false;
-    s_dev = (usb_device_handle_t)dev_hdl;
-    s_client = (usb_host_client_handle_t)client_hdl;
-    s_iface = iface_num; s_ep_in = in_ep; s_ep_out = out_ep; s_blocks = 0;
-    s_tag = 1;
+static void mscDoAttach() {
+    if (!s_req.dev_hdl || !s_req.client_hdl) return;
+    if (s_dev) { mscNativeRelease(true); }
+    s_dev = (usb_device_handle_t)s_req.dev_hdl;
+    s_client = (usb_host_client_handle_t)s_req.client_hdl;
+    s_iface = s_req.iface_num; s_ep_in = s_req.in_ep; s_ep_out = s_req.out_ep;
+    s_claimed = false; s_blocks = 0; s_tag = 1;
 
-    if (usb_host_interface_claim(s_client, s_dev, iface_num, iface_alt) != ESP_OK) {
+    if (usb_host_interface_claim(s_client, s_dev, s_iface, s_req.iface_alt) != ESP_OK) {
         sendVirtualMessage(F("USB pen: interface claim failed"), WARN);
-        s_dev = nullptr; s_client = nullptr;
-        return false;
+        mscNativeRelease(true);
+        return;
     }
+    s_claimed = true;
     if (!s_xsem) s_xsem = xSemaphoreCreateBinary();
     if (!s_xsem ||
         usb_host_transfer_alloc(USB_MSC_SECTOR, 0, &s_xin) != ESP_OK || !s_xin ||
         usb_host_transfer_alloc(USB_MSC_SECTOR, 0, &s_xout) != ESP_OK || !s_xout) {
         sendVirtualMessage(F("USB pen: transfer alloc failed"), WARN);
-        mscNativeRelease(false);
-        return false;
+        mscNativeRelease(true);
+        return;
     }
 
     // A pen needs a moment after enumeration before it answers SCSI.
@@ -263,8 +282,8 @@ bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint
     }
     if (!ready) {
         sendVirtualMessage(F("USB pen: no SCSI answer (not ready)"), WARN);
-        mscNativeRelease(false);
-        return false;
+        mscNativeRelease(true);
+        return;
     }
     char vendor[12] = {0}, product[20] = {0};
     mscInquiry(vendor, sizeof(vendor), product, sizeof(product));
@@ -272,8 +291,8 @@ bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint
     if (!mscReadCapacity(&s_blocks, &bsize) || bsize != USB_MSC_SECTOR) {
         sendVirtualMessage(String(F("USB pen: unsupported block size ")) + String((unsigned)bsize) +
                            F(" (FAT32 512 only)"), WARN);
-        mscNativeRelease(false);
-        return false;
+        mscNativeRelease(true);
+        return;
     }
 
     s_mounted = true;
@@ -281,26 +300,75 @@ bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint
     if (!ok) s_mounted = false;
     char msg[120];
     if (ok) {
-        snprintf(msg, sizeof(msg), "USB pen mounted at %s (%s %s, %u MB, addr=%u, %u.%u)",
+        snprintf(msg, sizeof(msg), "USB pen mounted at %s (%s %s, %u MB)",
                  USB_MSC_MOUNT, vendor, product,
-                 (unsigned)((uint64_t)s_blocks * USB_MSC_SECTOR / (1024u * 1024u)),
-                 (unsigned)dev_addr, (unsigned)in_ep, (unsigned)out_ep);
+                 (unsigned)((uint64_t)s_blocks * USB_MSC_SECTOR / (1024u * 1024u)));
     } else {
         snprintf(msg, sizeof(msg), "USB pen detected (%s %s) but FAT32 mount failed", vendor, product);
     }
     sendVirtualMessage(String(msg), ok ? INFO : WARN);
-    return true;
+}
+
+static void mscDoDetach(void* hdl) {
+    if (s_dev && (void*)s_dev == hdl) {
+        if (s_mounted) {
+            _unmount();
+            s_mounted = false;
+        }
+        // DEV_GONE: release the interface and close the handle, then report.
+        mscNativeRelease(true);
+        sendVirtualMessage(F("USB pen removed"), INFO);
+    }
+}
+
+static void mscWorkerTask(void* /*arg*/) {
+    for (;;) {
+        xSemaphoreTake(s_evt, portMAX_DELAY);
+        if (s_req_detach) {
+            void* h = s_detach_hdl;
+            s_detach_hdl = nullptr;
+            s_req_detach = false;
+            if (s_req_pending && s_req.dev_hdl == h) s_req_pending = false;  // gone before attach
+            if (h) mscDoDetach(h);
+        }
+        if (s_req_pending) {
+            s_req_pending = false;
+            mscDoAttach();
+        }
+    }
+}
+
+static void mscEnsureWorker() {
+    if (s_worker) return;
+    if (!s_evt) s_evt = xSemaphoreCreateBinary();
+    if (!s_evt) return;
+    StackType_t* stk = (StackType_t*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (stk) {
+        s_worker = xTaskCreateStaticPinnedToCore(mscWorkerTask, "usb_msc", 4096 / sizeof(StackType_t),
+                                                 nullptr, 5, stk, &s_worker_tcb, 0);
+    }
+    if (!s_worker) xTaskCreatePinnedToCore(mscWorkerTask, "usb_msc", 4096, nullptr, 5, &s_worker, 0);
+}
+
+// ---- Backend hooks called by usb_host_manager (event context: must not block) ----
+bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint8_t iface_alt,
+                        uint8_t in_ep, uint8_t out_ep, void* client_hdl) {
+    if (!dev_hdl || !client_hdl) return false;
+    if (s_dev || s_req_pending) return false;     // one pen at a time
+    s_req.dev_hdl = dev_hdl; s_req.client_hdl = client_hdl;
+    s_req.dev_addr = dev_addr; s_req.iface_num = iface_num; s_req.iface_alt = iface_alt;
+    s_req.in_ep = in_ep; s_req.out_ep = out_ep;
+    s_req_pending = true;
+    mscEnsureWorker();
+    if (s_evt) xSemaphoreGive(s_evt);
+    return true;                                  // the worker owns the device from here
 }
 
 void usbMscNativeDetach(void* dev_hdl) {
-    if (!s_dev || (void*)s_dev != dev_hdl) return;
-    if (s_mounted) {
-        _unmount();
-        s_mounted = false;
-        sendVirtualMessage(F("USB pen removed"), INFO);
-    }
-    // DEV_GONE: the device is already gone; release the interface and close the handle.
-    mscNativeRelease(true);
+    if (!dev_hdl) return;
+    s_detach_hdl = dev_hdl;
+    s_req_detach = true;
+    if (s_evt) xSemaphoreGive(s_evt);
 }
 
 // ---- FATFS diskio (native backend) -----------------------------------------
@@ -404,7 +472,9 @@ extern "C" void tuh_msc_umount_cb(uint8_t dev_addr) {
 
 // ---- Public API ------------------------------------------------------------
 bool usbMscBegin() {
-    // The host task is started by usb_host_manager; mount happens on hot-plug.
+#if USB_HOST_NATIVE_AVAILABLE == 1
+    mscEnsureWorker();   // worker exists before the first hot-plug
+#endif
     return true;
 }
 
