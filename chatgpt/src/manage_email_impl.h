@@ -4,6 +4,32 @@
 // DO NOT add #pragma once - this is an impl-include file, not a shared header.
 
 // Build attachment filename with current timestamp: HHhMMmSSs_YYYY-MM-DD.txt
+// A rule that already matched (emailMatchedRulesToFinalize) is a recipient source on its
+// own: rescanning the body must never decide the email has no destination (a stream/alert
+// email was matched seconds earlier by the same engine).
+static void addRuleNamesAsRecipients(const String &rulesCsv, std::vector<std::pair<String,String>> &out) {
+    if (rulesCsv.length() == 0 || !out.empty()) return;
+    JsonArray slots = configManager.getRecipientSlots();
+    int start = 0;
+    while (start <= (int)rulesCsv.length()) {
+        int sep = rulesCsv.indexOf('|', start);
+        if (sep < 0) sep = rulesCsv.length();
+        String name = rulesCsv.substring(start, sep);
+        name.trim();
+        if (name.length() > 0) {
+            for (JsonObject r : slots) {
+                if ((r["name"] | String("")) == name) {
+                    const String emails = r["emails"] | String("");
+                    if (emails.length() > 0) out.push_back(std::make_pair(name, emails));
+                    break;
+                }
+            }
+        }
+        if (sep >= (int)rulesCsv.length()) break;
+        start = sep + 1;
+    }
+}
+
 static String buildAttachmentFilename() {
     time_t now = time(nullptr);
     struct tm info;
@@ -717,6 +743,7 @@ void manageEmailSending() {
                 String tempLower = tempSearchContent;
                 tempLower.toLowerCase();
                 findRecipientsInLowerText(tempLower, tempRecipients, true); // sdActive=true
+                addRuleNamesAsRecipients(emailMatchedRulesToFinalize, tempRecipients);
                 
                 if (!tempRecipients.empty()) {
                     // ✅ MATCHED RECIPIENTS FOUND → Write to SD and delegate to background task
@@ -1197,6 +1224,7 @@ void manageEmailSending() {
             
             // False/True for sdActive? Here the state processes regardless of log blocking (pass false to avoid blocking internal send)
             findRecipientsInLowerText(bodyLower, foundRecipients, configManager.getSdcardEnabled(), &capturedValues);
+            addRuleNamesAsRecipients(emailMatchedRulesToFinalize, foundRecipients);
             
             JsonArray numericRules = configManager.getRecipientSlots();
             for (const auto& pair : foundRecipients) {
