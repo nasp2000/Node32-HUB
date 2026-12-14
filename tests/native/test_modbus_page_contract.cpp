@@ -42,18 +42,33 @@ TEST_CASE("register cap matches MODBUS_MAX_REGISTERS") {
     CHECK(!has(page, "regs.length>=16"));
 }
 
-TEST_CASE("the RTU entries carry the class the renderer hides in TCP-only builds") {
+TEST_CASE("the TCP page links the charts and not the other Modbus views") {
     const std::string page = tcpPage();
-    CHECK(has(page, "class='mb-rtu'"));
-    CHECK(has(page, "class='mb-rtu-sep'"));
-    CHECK(has(page, "href='/modbus-rtu'"));
+    CHECK(has(page, "href='/sensor-charts'"));
+    CHECK(!has(page, "/modbus-live"));
+    CHECK(!has(page, "href='/modbus-rtu'"));
 }
 
-TEST_CASE("the live page marks both RTU links (nav + empty state)") {
+TEST_CASE("the live page keeps the charts link and drops the RTU cross-link") {
     const std::string page = std::string(PAGE_MODBUS_LIVE);
-    CHECK(has(page, "class='mb-rtu'"));
-    CHECK(has(page, "class='mb-rtu-sep'"));
-    CHECK(has(page, "class=\"mb-rtu\" href=\"/modbus-rtu\""));
+    CHECK(has(page, "href='/sensor-charts'"));
+    CHECK(!has(page, "/modbus-live"));
+    CHECK(!has(page, "href='/modbus-rtu'"));
+}
+
+TEST_CASE("the module switches are pill buttons over hidden checkboxes") {
+    const std::string page = tcpPage();
+    CHECK(has(page, "class='mb-state off' id='mb_enabled_btn'"));
+    CHECK(has(page, "class='mb-state off' id='mb_tcp_en_btn'"));
+    CHECK(has(page, "id='mb_enabled' style='display:none'"));
+    CHECK(has(page, "function mbBindStates()"));
+}
+
+TEST_CASE("the TCP page carries the collapsed connection hint") {
+    const std::string page = tcpPage();
+    CHECK(has(page, "<details"));
+    CHECK(has(page, "data-i18n='mbWhyTitle'"));
+    CHECK(has(page, "data-i18n='mbWhy1'"));
 }
 
 TEST_CASE("TCP page still starts from the shared shell") {
