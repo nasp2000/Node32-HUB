@@ -201,11 +201,15 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             // task even when the Modbus master switch is off.
             uint8_t devCount = modbusLoadDevicesFromConfig();
             if (devCount > 0 && (mbEn || modbusAnyEnabledS7())) {
-                // Wrapper: inject a logged line into the web RX ring buffer (bufferDados)
-                // so poll values appear on the "Receção de Dados" page.
+                // Wrapper: every poll line goes into the RX ring (the "Receção de Dados"
+                // page) AND through the recipient rules, so an alert on a PLC value leaves
+                // within the 5 s window instead of waiting for an RS232 email cycle.
                 modbusPollSetCallbacks(
                     addDataToSdcardDirectRaw,
-                    [](const char* line, size_t len) { snifferInjectLine(line, len); }
+                    [](const char* tag, const char* line, size_t len) {
+                        (void)tag;
+                        snifferInjectLine(line, len);   // ring + recipient rules
+                    }
                 );
                 modbusPollBegin(g_modbusDevices, devCount);
                 safeEnviarMensagemVirtual("✅ Modbus poll task: %u device(s) (RTU=%s)", INFO,

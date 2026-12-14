@@ -693,6 +693,7 @@ static void snifferInjectLine(const char* line, size_t len) {
         sendVirtualMessage(String(logBuf), INFO);
         lastInactivityUpdateLogBridge = millis();
     }
+    rxRecipientIngest("RX", line, len); // rules run on the main loop (5 s window)
 }
 
 #if ENABLE_SNIFFER==1

@@ -36,9 +36,29 @@ The tag is a **parameter of the shared writers**, never a second writer:
 ## 2. RX buffer (recipients / alerts) — from the first poll
 
 Every reading that can matter is fed to the **same** RX line builder
-(`modbusBuildRxLine()` shape: `[<device>] <label>: <value> <unit>`), so recipient matching
-and alert rules see it without new code. A module that only writes files is invisible to
-alerts — that is a bug, not a scope decision.
+(`modbusBuildRxLine()` shape: `[<device>] <label>: <value> <unit> | <label2>: …`), so
+recipient matching and alert rules see it without new code. A module that only writes files
+is invisible to alerts — that is a bug, not a scope decision.
+
+The RX buffer alone is not enough: the rules run on **entry**, not on a periodic scan of the
+ring. A module must feed its line through **both**:
+
+- `snifferInjectLine(line, len)` — the "Receção de Dados" ring (`bufferDados`), and
+- `rxRecipientIngest(tag, line, len)` — parks the line for the rule matcher; the main loop
+  (`rxRecipientWindowTick()`) matches it and sends inside the **5 s window**.
+
+Reference wiring: `rs232_config_impl.h` → `modbusPollSetCallbacks(addDataToSdcardDirectRaw,
+[](tag,line,len){ snifferInjectLine(line,len); rxRecipientIngest(tag,line,len); })`.
+Poll tasks must only hand the line over (no `String`, buffer or email work off the main
+loop).
+
+Rule names must be written like the RX text — `<label>: <threshold>` for numeric ops
+(`DM100: 150`, `Word 0: 4000`). The legacy `key, threshold` form only matches streams whose
+values are comma-separated (RS232 payloads); on the colon form it never fires.
+
+**One CSV writer, one append.** The alert path reads the RX line and never writes data
+files: a module appends its day CSV once (`modbus_csv.cpp` in the Modbus family) and the
+matcher gets a copy of the line. Two sinks for the same reading = duplicate rows.
 
 ## 3. Chart (own source, own keys)
 

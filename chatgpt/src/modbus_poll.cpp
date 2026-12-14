@@ -187,7 +187,8 @@ static void _finishDevicePoll(ModbusDevice& dev, String& csvRows) {
         char agg[256];
         const int pos = modbusBuildRxLine(agg, sizeof(agg), dev.name,
                                           dev.registers, dev.registerCount);
-        if (pos > 0) _rxInjectFn(agg, (size_t)pos);
+        const char* tag = (dev.protocol == 1) ? "S7" : (dev.protocol == 2 ? "OMRON" : "MODBUS");
+        if (pos > 0) _rxInjectFn(tag, agg, (size_t)pos);
     }
 }
 

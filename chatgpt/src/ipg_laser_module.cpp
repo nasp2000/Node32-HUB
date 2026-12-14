@@ -191,6 +191,10 @@ static void flushRxLineBuffer() {
     s_rxLineBuffer[s_rxLineLength] = '\0';
     pushLogEntry("RX", s_rxLineBuffer);
     ipgAppendCsvRow(String(s_rxLineBuffer));
+    // The laser's answers must reach the shared RX buffer (and its recipient rules),
+    // like every other module; the CSV above is the only data file written.
+    extern void injectDataToRXBuffer(const String& data, const String& source, bool resetInactivity);
+    injectDataToRXBuffer(String(s_rxLineBuffer), F("IPG"), false);
     s_lastRxMs = millis();
     clearRxLineBuffer();
 }

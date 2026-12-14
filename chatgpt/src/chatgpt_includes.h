@@ -97,6 +97,13 @@ void smtpUnlock() {}
 #include "recipient_matching_impl.h"
 #endif
 
+// snifferInjectLine() (diagnostics_impl.h) hands every RX line to the recipient rules;
+// without email there is no matcher, so the stubs must exist before it is included.
+#if !(ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1)
+static inline void rxRecipientIngest(const char*, const char*, size_t) {}
+static inline void rxRecipientWindowTick() {}
+#endif
+
 // diagnostics_impl.h declares shared globals: printerOutputBuffer, plus
 // email-related functions guarded by #if ENABLE_SMTP==1 inside the file.
 #include "diagnostics_impl.h"

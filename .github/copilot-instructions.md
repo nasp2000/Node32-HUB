@@ -80,6 +80,14 @@ Only at commit/push. Bump `FIRMWARE_VERSION_STR` + `_hreg[HR_FW_VERSION]`.
 ## Dependencies
 `ESPAsyncWebServer`, `AsyncTCP`, `ArduinoJson`, `CircularBuffer`, `Adafruit SSD1306+GFX+Unified Sensor` (transitive dep), `Ethernet`, `SdFat`, `ReadyMail` (+ `ESP_SSLClient`), s3_touch7/P4 extras: lvgl stack, `ESP_Video` (bundled with core 3.3.12).
 
+## Data path (firmware rule)
+Every reading a module receives goes into the shared RX buffer through one funnel —
+`snifferInjectLine()` (RS232, TDK, Modbus/S7/Omron) or `injectDataToRXBuffer()` (sensors,
+proximity, GRBL, USB, Unikon, IPG) — and both funnels hand the line to `rxRecipientIngest()`.
+The rules run in the main loop (`rxRecipientWindowTick()`) and an alert leaves inside the
+5 s window. The alert path only reads the line: the module's day CSV keeps its single
+writer (`addDataToSdcardDirectRaw` / `modbus_csv.cpp`), never a second append.
+
 ## Prompts (load as needed)
 - New module: `.github/prompts/new-module.prompt.md`
 - New config field: `.github/prompts/new-config-field.prompt.md`

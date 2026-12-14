@@ -179,6 +179,14 @@ void resetRecipientThrottleSlot(int slotIdx) {
 #if ENABLE_SDCARD==1
 static void addDataToSdcardBuffer(const String &source, const String &data);
 
+// Every RX line (RS232, Modbus, S7, Omron) feeds the recipient rules through these.
+void rxRecipientIngest(const char* source, const char* line, size_t len);
+void rxRecipientWindowTick();
+#else
+static inline void rxRecipientIngest(const char*, const char*, size_t) {}
+static inline void rxRecipientWindowTick() {}
+#endif
+
 void logRs232TestPayloadToSd() {
     addDataToSdcardBuffer("RS232", String(F("RS232_TEST\r\n")));
 }

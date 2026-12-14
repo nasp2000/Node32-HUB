@@ -251,6 +251,9 @@ void loop() {
     // Check P (presence watchdog) slots: fire absence alerts after silence timeout
     checkPresenceWatchdog();
 
+    // Close the recipient window opened by an RX line (module alerts inside ~5 s)
+    rxRecipientWindowTick();
+
     handleSdRotationAndWebCleanup();
 
     S3MARK("ntp");

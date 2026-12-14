@@ -235,7 +235,8 @@ void injectDataToRXBuffer(const String &data, const String &source,
         bufferDadosPushMutexFailCount = bufferDadosPushMutexFailCount + 1;
     }
 
-    (void)source;
+    // Same contract as the sensor path: what enters the RX buffer feeds the rules.
+    rxRecipientIngest(source.length() ? source.c_str() : "RX", data.c_str(), data.length());
 }
 
 void enqueueSensorAlarmEmail(const String &subject, const String &body) {

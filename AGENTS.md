@@ -93,8 +93,11 @@ same five surfaces, in this order, and the full checklist in
 2. **One data path, one sink**: day CSV `/<sys>/<sys>_<TAG>_DD-MM-YYYY.csv` through the shared
    writer (USB → SD → LittleFS mirror, `_PENDING` before the clock, 1 MB floor). Never a
    private file writer.
-3. **RX buffer**: every reading in the shared `[<device>] <label>: <value> <unit>` line, so
-   recipients and alerts see it from the first poll.
+3. **RX buffer**: every reading in the shared `[<device>] <label>: <value> <unit>` line,
+   injected through `snifferInjectLine()` (text/PLC lines) or `injectDataToRXBuffer()`
+   (sensors); both hand the line to `rxRecipientIngest()`, so recipients and alerts see it
+   from the first poll and the alert leaves inside the 5 s window. Alerts read that line and
+   never write the CSV: one sink, one append.
 4. **Own chart source**: id + `_<TAG>_` path + keys `<tag>_<id>_<label>` (≤15 chars), meta
    recovered from the file when RAM is empty, `/api/<src>-chart-*`, a boolean in
    `/api/chart-caps`, and one row in `CHSRC` + one `<select>` on `/sensor-charts`.

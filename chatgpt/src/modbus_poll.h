@@ -13,10 +13,11 @@
 // source: e.g. "RS232", "LPT", "MODBUS" — determines the SD subfolder.
 typedef void (*ModbusSdWriteFn)(const char* source, const char* line, size_t len, unsigned long timestamp);
 
-// Callback for injecting a logged line into the web RX ring buffer (bufferDados).
+// Callback for injecting a logged line into the shared RX buffer.
 // Called from the polling task (Core 0) after every successful register read when logToSd=true.
-// Signature matches snifferInjectLine(const char* line, size_t len).
-typedef void (*ModbusRxInjectFn)(const char* line, size_t len);
+// srcTag is "MODBUS"/"S7"/"OMRON"; the handler is snifferInjectLine(line,len) (ring + rules).
+// The poll task must not do email/String work: the handler only parks the line.
+typedef void (*ModbusRxInjectFn)(const char* srcTag, const char* line, size_t len);
 
 // Set the callbacks used by the polling task.
 // sdWrite:   SD/PSRAM pipeline (optional, may be nullptr to skip SD logging).
@@ -50,7 +51,7 @@ void modbusPollRequestImmediate(uint8_t deviceIndex);
 #else // ENABLE_MODBUS==0 — stubs
 
 typedef void (*ModbusSdWriteFn)(bool, const char*, size_t, unsigned long);
-typedef void (*ModbusRxInjectFn)(const char*, size_t);
+typedef void (*ModbusRxInjectFn)(const char*, const char*, size_t);
 static inline void modbusPollSetCallbacks(ModbusSdWriteFn /*sdWrite*/, ModbusRxInjectFn /*rxInject*/ = nullptr) {}
 static inline void modbusPollBegin(void*, uint8_t) {}
 static inline bool s7PollWriteValue(uint8_t, uint16_t, uint16_t, uint8_t* = nullptr) { return false; }

@@ -2470,6 +2470,84 @@ static void addDataToSdcardBufferTimestamped(const String &source, const String 
 #endif
 } // End of addDataToSdcardBufferTimestamped
 
+// ── Recipient rules on the RX ring (Modbus / S7 / Omron / TDK) ───────────────
+// The RS232/LPT payload matches inline in addDataToSdcardBuffer* (unchanged). Lines that
+// reach the RX ring through snifferInjectLine() — the PLC polls and TDK — had no matcher,
+// so a PLC reading never alerted. They park here (poll task: no String/email work off the
+// main loop) and the loop matches them and closes the 5 s window.
+static const int      RX_ALERT_SLOTS = 4;
+static char           s_rxAlertLine[RX_ALERT_SLOTS][512];
+static char           s_rxAlertTag[RX_ALERT_SLOTS][12];
+static volatile int   s_rxAlertHead = 0, s_rxAlertTail = 0;   // single producer / single consumer
+
+// shortcut: lines longer than 511 bytes are truncated for matching (>20 registers per device), widen if a rule needs the tail.
+void rxRecipientIngest(const char* source, const char* line, size_t len) {
+    if (!line || len == 0) return;
+    const int head = s_rxAlertHead, next = (head + 1) % RX_ALERT_SLOTS;
+    if (next == s_rxAlertTail) return;                 // ring full: drop, never block the poll
+    const size_t n = (len < 511) ? len : 511;
+    memcpy(s_rxAlertLine[head], line, n);
+    s_rxAlertLine[head][n] = '\0';
+    snprintf(s_rxAlertTag[head], sizeof(s_rxAlertTag[0]), "%s", source ? source : "RX");
+    s_rxAlertHead = next;
+}
+
+void rxRecipientWindowTick() {
+    while (s_rxAlertTail != s_rxAlertHead) {
+        const int i = s_rxAlertTail;
+        const String data(s_rxAlertLine[i]);
+        const String tag(s_rxAlertTag[i]);
+        s_rxAlertTail = (i + 1) % RX_ALERT_SLOTS;
+
+        String rules;
+        if (!configManager.getSdcardEnabled() || !configManager.getSdcardEmailSend() ||
+            !hasRecipientMatchStreaming(data, rules) || !isEmailConfiguredAndWifiConnected()) continue;
+
+        String row = String("[") + tag + "] " + data;
+        if (configManager.getEmailIncludeTimestamp()) {
+            const time_t nowTs = time(nullptr);
+            if (nowTs > 100000) {
+                struct tm ti;
+                localtime_r(&nowTs, &ti);
+                char ts[24];
+                strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &ti);
+                row = String(ts) + "\t" + row;
+            }
+        }
+        if (!streamingEmailPending) {
+            streamingEmailPending = true;
+            firstMatchTimestamp = millis();
+            streamingMatchedRulesAccum = rules;
+            streamingBufferClear();
+            streamingBufferAppend(row);
+        } else {
+            appendRulesToAccum(rules, streamingMatchedRulesAccum);
+            if (streamingEmailBuffer.size() + row.length() + 1 <= MAX_STREAMING_BUFFER_SIZE) {
+                streamingBufferAppend("\n");
+                streamingBufferAppend(row);
+            }
+        }
+        sendVirtualMessage(buildMessage("STREAMING: RX line matched (rules='%.60s')",
+                                        streamingMatchedRulesAccum.c_str()), INFO);
+    }
+
+    if (!streamingEmailPending) return;
+    if ((millis() - firstMatchTimestamp) < 5000) return;
+    if (streamingEmailBuffer.empty()) {
+        streamingEmailPending = false;
+        firstMatchTimestamp = 0;
+        return;
+    }
+    sendVirtualMessage(buildMessage("STREAMING: window closed (rules='%.60s'), sending",
+                                    streamingMatchedRulesAccum.c_str()), INFO);
+    enqueueStreamingEmail(streamingBufferToString(), streamingMatchedRulesAccum);
+    streamingMatchedRulesAccum = "";
+    streamingBufferClear();
+    streamingEmailPending = false;
+    firstMatchTimestamp = 0;
+    processEmailQueue();
+}
+
 // Optimized version: accepts const char* directly to avoid temporary String allocation on internal heap
 // This function copies data directly to PSRAM buffer via TimestampedData(ts, char*, len, seq) constructor
 static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, size_t dataLen, unsigned long timestamp) {

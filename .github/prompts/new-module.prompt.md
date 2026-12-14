@@ -5,6 +5,12 @@ description: Step-by-step checklist for adding a new runtime module (src/ extrac
 
 # New Module Checklist
 
+> **RX → rules:** every incoming reading must enter the RX buffer through the shared funnel
+> (`snifferInjectLine()` for text/PLC lines, `injectDataToRXBuffer()` for sensors); both hand
+> the line to `rxRecipientIngest()` and the alert leaves inside the 5 s window. **One CSV
+> writer** — the alert path reads the RX line and never writes the data file. Numeric rule
+> names follow the RX text (`DM100: 150`, not `key, value`).
+
 ## Step 1 — Identify scope
 - Single responsibility? Which functions move here? Dependencies in/out?
 
