@@ -98,6 +98,8 @@ static const IpgLaserCommandInfo kCommandCatalog[] = {
 static InternalLogEntry* s_logEntries = nullptr;
 static uint8_t s_logStart = 0;
 static uint8_t s_logCount = 0;
+static char s_injectLine[220] = {0};   // pending line for loop_impl to inject
+static volatile bool s_injectPending = false;
 static bool s_captureActive = false;
 static uint32_t s_captureDeadlineMs = 0;
 static uint32_t s_lastRxMs = 0;
@@ -192,9 +194,10 @@ static void flushRxLineBuffer() {
     pushLogEntry("RX", s_rxLineBuffer);
     ipgAppendCsvRow(String(s_rxLineBuffer));
     // The laser's answers must reach the shared RX buffer (and its recipient rules),
-    // like every other module; the CSV above is the only data file written.
-    extern void injectDataToRXBuffer(const String& data, const String& source, bool resetInactivity);
-    injectDataToRXBuffer(String(s_rxLineBuffer), F("IPG"), false);
+    // like every other module; loop_impl collects the line (same hand-off as TDK) and
+    // the CSV above stays the only data file written.
+    snprintf(s_injectLine, sizeof(s_injectLine), "%s", s_rxLineBuffer);
+    s_injectPending = true;
     s_lastRxMs = millis();
     clearRxLineBuffer();
 }
@@ -248,6 +251,13 @@ void ipgLaserOnRxByte(char byteValue) {
 
     s_rxLineBuffer[s_rxLineLength++] = byteValue;
     s_rxLineBuffer[s_rxLineLength] = '\0';
+}
+
+bool ipgLaserTakeInjectLine(char* out, size_t maxLen) {
+    if (!s_injectPending || !out || maxLen == 0) return false;
+    snprintf(out, maxLen, "%s", s_injectLine);
+    s_injectPending = false;
+    return true;
 }
 
 bool ipgLaserSendCommand(const String& command, const String& templateName) {

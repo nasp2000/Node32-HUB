@@ -112,6 +112,16 @@ void loop() {
         }
     }
 #endif
+
+#if ENABLE_IPG_LASER == 1
+    // The laser's RX lines reach the shared RX buffer (and its recipient rules) like TDK's.
+    {
+        char ipgLine[220];
+        if (ipgLaserTakeInjectLine(ipgLine, sizeof(ipgLine))) {
+            snifferInjectLine(ipgLine, strlen(ipgLine));
+        }
+    }
+#endif
     
     // ⚙️ DIAGNOSTIC: Loop heartbeat with configurable interval and detailed 5-line status
     static unsigned long lastHeartbeat = 0;

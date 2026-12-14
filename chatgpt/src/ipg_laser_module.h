@@ -32,6 +32,8 @@ void ipgLaserBegin();
 void ipgLaserUpdate();
 void ipgLaserOnRxByte(char byteValue);
 bool ipgLaserSendCommand(const String& command, const String& templateName);
+// Pending RX line for loop_impl to inject into the shared RX buffer (rules included).
+bool ipgLaserTakeInjectLine(char* out, size_t maxLen);
 void ipgLaserClearLog();
 IpgLaserStatus ipgLaserGetStatus();
 uint16_t ipgLaserCopyLog(IpgLaserLogEntry* entries, uint16_t maxEntries);
