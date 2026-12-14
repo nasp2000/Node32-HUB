@@ -704,7 +704,10 @@ void manageEmailSending() {
                 // 🔍 PRE-SCAN: Check for matched recipients in the current buffer
                 String tempSearchContent;
                 bool useAttach = configManager.getEmailAttachTxt();
-                if (useAttach && emailRawDataCache.length()) {
+                // A stream/alert email already carries the matched rule: scan ITS content.
+                // The raw cache belongs to the RS232/LPT buffer and made an alert look
+                // unmatched, which then fell through to the no-recipient abort.
+                if (useAttach && emailRawDataCache.length() && emailMatchedRulesToFinalize.length() == 0) {
                     tempSearchContent = emailRawDataCache;
                 } else {
                     tempSearchContent = emailContentToSend;
@@ -1177,7 +1180,10 @@ void manageEmailSending() {
             //  For final matching, prefer raw data again if the .txt attachment is active
             {
                 bool useAttach = configManager.getEmailAttachTxt(); //  Flag attach
-                String src = (useAttach && emailRawDataCache.length()) ? emailRawDataCache : emailContentToSend; //  Escolhe fonte
+                // Same rule as the pre-scan: a matched stream email is resolved against its
+                // own body, never against the RS232/LPT raw cache.
+                String src = (useAttach && emailRawDataCache.length() && emailMatchedRulesToFinalize.length() == 0)
+                                 ? emailRawDataCache : emailContentToSend; //  Escolhe fonte
                 searchContent = src; //  Copia
                 searchContent.toLowerCase(); //  Lowercase
             }
