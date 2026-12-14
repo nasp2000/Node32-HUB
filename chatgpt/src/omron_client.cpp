@@ -68,12 +68,13 @@ bool recvAll(int fd, uint8_t* buf, size_t len, uint32_t timeoutMs) {
 
 // Reads one FINS/TCP message: 16-byte header + payload of `length` bytes.
 bool recvMessage(int fd, uint8_t* out, size_t cap, size_t* msgLen, uint32_t timeoutMs) {
-    if (!recvAll(fd, out, 16, timeoutMs)) return false;
+    // "FINS" + length, depois `length` bytes (command+error+node+payload).
+    if (!recvAll(fd, out, 8, timeoutMs)) return false;
     if (memcmp(out, "FINS", 4) != 0) return false;
     const uint32_t len = be32(out + 4);
-    if (len < 8 || 16 + len > cap) return false;
-    if (!recvAll(fd, out + 16, len, timeoutMs)) return false;
-    *msgLen = 16 + len;
+    if (len < 12 || 8 + len > cap) return false;
+    if (!recvAll(fd, out + 8, len, timeoutMs)) return false;
+    *msgLen = 8 + len;
     return true;
 }
 
@@ -82,40 +83,44 @@ bool recvMessage(int fd, uint8_t* out, size_t cap, size_t* msgLen, uint32_t time
 // para os parsers de TCP serem reaproveitados.
 bool sendUdpFrame(int fd, const uint8_t* frame, size_t len, uint32_t timeoutMs,
                   uint8_t* out, size_t cap, size_t* outLen) {
-    if (!sendAll(fd, frame + 16, len - 16, timeoutMs)) return false;
+    if (!sendAll(fd, frame + 20, len - 20, timeoutMs)) return false;
     fd_set r; FD_ZERO(&r); FD_SET(fd, &r);
     struct timeval tv { (long)(timeoutMs / 1000), (long)((timeoutMs % 1000) * 1000) };
     if (select(fd + 1, &r, nullptr, nullptr, &tv) <= 0) return false;
     uint8_t in[256];
     const int got = (int)::recv(fd, in, sizeof(in), 0);
-    if (got < 14 || (size_t)got + 16 > cap) return false;
-    memset(out, 0, 16);
+    if (got < 14 || (size_t)got + 20 > cap) return false;
+    memset(out, 0, 20);
     memcpy(out, "FINS", 4);
-    memcpy(out + 16, in, (size_t)got);
-    *outLen = 16 + (size_t)got;
+    put_be32(out + 4, (uint32_t)(12 + got));
+    memcpy(out + 20, in, (size_t)got);
+    *outLen = 20 + (size_t)got;
     return true;
 }
 
 } // namespace
 
 size_t omronBuildNodeRequest(uint8_t* out, size_t cap, uint8_t clientNode) {
-    if (cap < 16 + 8) return 0;
+    if (cap < 20) return 0;
     memcpy(out, "FINS", 4);
-    put_be32(out + 4, 8);                       // command + error + node
+    put_be32(out + 4, 12);                      // command + error + node
     put_be32(out + 8, (uint32_t)kFinsCmdNodeAdd << 24);
-    put_be32(out + 12, (uint32_t)clientNode);   // our node wish (0 = let the PLC decide)
-    return 16 + 8;
+    put_be32(out + 12, 0);                      // error
+    put_be32(out + 16, (uint32_t)clientNode);   // 0 = let the PLC assign
+    return 20;
 }
 
 size_t omronBuildReadFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t word,
                            uint16_t count, uint8_t plcNode, uint8_t ourNode, uint8_t sid) {
     // FINS frame: 10 header bytes + 2 (MRC/SRC) + 2 area + 3 address + 2 count
     const size_t finsLen = 10 + 2 + 7;
-    if (cap < 16 + finsLen) return 0;
+    if (cap < 20 + finsLen) return 0;
     memcpy(out, "FINS", 4);
-    put_be32(out + 4, (uint32_t)(4 + finsLen)); // command(4) + FINS frame
+    put_be32(out + 4, (uint32_t)(12 + finsLen));   // error(4) + node(4) + frame
     put_be32(out + 8, (uint32_t)kFinsCmdFrame << 24);
-    uint8_t* f = out + 16;
+    put_be32(out + 12, 0);                          // error
+    put_be32(out + 16, 0);                          // node (por omissão)
+    uint8_t* f = out + 20;
     f[0] = kIcfCommand;      // ICF
     f[1] = 0x00;             // RSV
     f[2] = 0x02;             // GCT (gateway count)
@@ -135,7 +140,7 @@ size_t omronBuildReadFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t wor
     f[16] = 0x00;                           // bit (word access)
     f[17] = (uint8_t)((count >> 8) & 0xFF);
     f[18] = (uint8_t)(count & 0xFF);
-    return 16 + finsLen;
+    return 20 + finsLen;
 }
 
 size_t omronBuildWriteFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t word,
@@ -143,11 +148,13 @@ size_t omronBuildWriteFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t wo
                             uint8_t plcNode, uint8_t ourNode, uint8_t sid) {
     if (!words || count == 0 || count > OMRON_MAX_WORDS) return 0;
     const size_t finsLen = 10 + 2 + 7 + (size_t)count * 2;
-    if (cap < 16 + finsLen) return 0;
+    if (cap < 20 + finsLen) return 0;
     memcpy(out, "FINS", 4);
-    put_be32(out + 4, (uint32_t)(4 + finsLen));
+    put_be32(out + 4, (uint32_t)(12 + finsLen));
     put_be32(out + 8, (uint32_t)kFinsCmdFrame << 24);
-    uint8_t* f = out + 16;
+    put_be32(out + 12, 0);
+    put_be32(out + 16, 0);
+    uint8_t* f = out + 20;
     f[0] = kIcfCommand; f[1] = 0x00; f[2] = 0x02;
     f[3] = 0x00; f[4] = plcNode; f[5] = 0x00;
     f[6] = 0x00; f[7] = ourNode; f[8] = 0x00; f[9] = sid;
@@ -159,15 +166,15 @@ size_t omronBuildWriteFrame(uint8_t* out, size_t cap, uint16_t area, uint16_t wo
         f[19 + i * 2]     = (uint8_t)(words[i] >> 8);
         f[19 + i * 2 + 1] = (uint8_t)(words[i] & 0xFF);
     }
-    return 16 + finsLen;
+    return 20 + finsLen;
 }
 
 bool omronParseWriteResponse(const uint8_t* frame, size_t len, uint16_t* endCode) {
     if (endCode) *endCode = 0xFFFF;
-    if (len < 16 + 14 || memcmp(frame, "FINS", 4) != 0) return false;
+    if (len < 20 + 14 || memcmp(frame, "FINS", 4) != 0) return false;
     const uint32_t cmdErr = be32(frame + 12);
     if (cmdErr != 0) { if (endCode) *endCode = (uint16_t)(cmdErr & 0xFFFF); return false; }
-    const uint8_t* f = frame + 16;
+    const uint8_t* f = frame + 20;
     if (f[10] != kMrcMemArea || f[11] != kSrcWrite) return false;
     const uint16_t code = (uint16_t)((f[12] << 8) | f[13]);
     if (endCode) *endCode = code;
@@ -176,19 +183,19 @@ bool omronParseWriteResponse(const uint8_t* frame, size_t len, uint16_t* endCode
 
 bool omronParseReadResponse(const uint8_t* frame, size_t len, uint16_t* outWords,
                             uint16_t count, uint16_t* endCode) {
-    if (len < 16 + 14 || !outWords) return false;
+    if (len < 20 + 14 || !outWords) return false;
     if (memcmp(frame, "FINS", 4) != 0) return false;
     const uint32_t payload = be32(frame + 4);
-    if (payload < 4 + 14 || 16 + payload > len) return false;
+    if (payload < 12 + 14 || 8 + payload > len) return false;
     const uint32_t cmdErr = be32(frame + 12);
     if (cmdErr != 0) { if (endCode) *endCode = (uint16_t)(cmdErr & 0xFFFF); return false; }
-    const uint8_t* f = frame + 16;
+    const uint8_t* f = frame + 20;
     // Frame: 10 header + MRC + SRC + end code (2) + data
     if (f[10] != kMrcMemArea || f[11] != kSrcRead) return false;
     const uint16_t code = (uint16_t)((f[12] << 8) | f[13]);   // MRES big endian
     if (endCode) *endCode = code;
     if (code != 0x0000) return false;
-    const size_t dataAt = 16 + 14;
+    const size_t dataAt = 20 + 14;
     if (dataAt + (size_t)count * 2 > len) return false;
     for (uint16_t i = 0; i < count; ++i) {
         outWords[i] = (uint16_t)((frame[dataAt + i * 2] << 8) | frame[dataAt + i * 2 + 1]);
@@ -235,7 +242,7 @@ bool omronConnect(OmronClient& c, const char* host, uint16_t port, uint8_t node,
     if (!recvMessage(fd, buf, sizeof(buf), &got, c.timeoutMs)) { omronClose(c); return false; }
     const uint32_t err = be32(buf + 12);
     if (err != 0) { omronClose(c); return false; }
-    c.ourNode = be32(buf + 16) & 0xFF;      // node the PLC assigned to us
+    c.ourNode = be32(buf + 16) & 0xFF;      // nó que o PLC nos atribuiu
     if (c.plcNode == 0) c.plcNode = buf[17]; // not implied; caller passes it
     c.sid = 0;
     return true;
