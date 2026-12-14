@@ -726,7 +726,10 @@ void manageEmailSending() {
             // If SD=YES, Email=YES - CHECK FOR MATCHED RECIPIENTS
             //  CRITICAL FIX: Only bypass to background task if there are recipients!
             //  If there are no recipients, continue with normal email (no sender filter)
-            if (sdEnabled && emailSdEnabled) {
+            // A stream/alert email already carries the matched rule(s): send it straight
+            // (the pre-scan below delegates to a background rescan, which re-decides the
+            // match with the slot already reserved and then ignores the job).
+            if (emailMatchedRulesToFinalize.length() == 0 && sdEnabled && emailSdEnabled) {
                 // 🔍 PRE-SCAN: Check for matched recipients in the current buffer
                 String tempSearchContent;
                 bool useAttach = configManager.getEmailAttachTxt();
