@@ -11,9 +11,6 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
 /* core.css turns every <button> into a full-width pill (width:100%,
    max-width:420px, padding 12/32, min-height 48, radius 9999 — all
    !important). This page is a dense editor: its small controls stay small.
-.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
-.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
-.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
    Scoped to .mb-compact so nothing else on the page changes (T48-14). */
 .mb-compact {
   width: auto !important; max-width: none !important; margin: 0 !important;
@@ -31,16 +28,14 @@ const char PAGE_MODBUS_RTU[] PROGMEM = R"HTML(
    <div id='secRtuConfig' style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
     <h2 data-sec='rtuConfig' style='margin-top:0;color:#60a5fa' data-i18n='mbGlobalTitle'>🔌 Global Configuration</h2>
     <div style='display:flex;flex-wrap:wrap;gap:20px;margin-bottom:16px'>
-     <div style='display:flex;align-items:center;gap:10px'>
-      <span style='font-weight:bold' data-i18n='mbT42'>Modbus ativo (global)</span>
-      <input type='checkbox' id='mb_enabled' style='display:none'>
-      <button type='button' class='mb-state off' id='mb_enabled_btn' data-cb='mb_enabled' title='Enable or disable Modbus globally' data-i18n-title='modbusTipSlaveId'></button>
-     </div>
-    <div style='display:flex;align-items:center;gap:10px'>
-     <span style='font-weight:bold'>RTU</span>
-     <input type='checkbox' id='mb_rtu_en' style='display:none'>
-     <button type='button' class='mb-state off' id='mb_rtu_en_btn' data-cb='mb_rtu_en' title='Enable RTU mode using UART1 on GPIO40 (TX) / GPIO41 (RX). Incompatible with DB25 and Sniffer.'></button>
-    </div>
+     <label style='display:flex;align-items:center;gap:8px;font-weight:bold;cursor:pointer' title='Enable or disable Modbus globally' data-i18n-title='modbusTipSlaveId'>
+      <input type='checkbox' id='mb_enabled'>
+      <span data-i18n='mbT42'>Modbus ativo (global)</span>
+     </label>
+     <label style='display:flex;align-items:center;gap:8px;cursor:pointer' title='Enable RTU mode using UART1 on GPIO40 (TX) / GPIO41 (RX). Incompatible with DB25 and Sniffer.'>
+      <input type='checkbox' id='mb_rtu_en'>
+      <span>RTU</span>
+     </label>
    </div>
    <div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-items:end'>
     <label style='display:flex;flex-direction:column;gap:4px;font-size:13px' title='Serial baud rate. Must match the slave device. Common: 9600 or 19200.'>
@@ -313,13 +308,15 @@ function mbCollectForm(){
  return out;
 }
 
+// Only Modbus devices belong to this editor/live view: protocol 1 (S7) and 2 (Omron)
+// are edited and shown on their own pages.
+function mbOwnDev(d){var p=(d&&d.protocol)|0;return p!==1&&p!==2;}
 function mbApplyCfg(cfg){
  _mbFull=cfg;
- // S7 (protocol 1) tem página própria: fica fora deste editor.
- _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !d.isTcp && (d.protocol|0)!==1;})};
+ // S7 (1) e Omron (2) têm página própria: ficam fora deste editor.
+ _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !d.isTcp && mbOwnDev(d);})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_rtu_en').checked=!!cfg.rtu_enabled;
- mbBindStates();
  document.getElementById('mb_baud').value=(cfg.rtu_baud||9600).toString();
  document.getElementById('mb_parity').value=cfg.rtu_parity||'N';
  document.getElementById('mb_stop').value=(cfg.rtu_stop_bits||1).toString();
@@ -328,39 +325,12 @@ function mbApplyCfg(cfg){
 }
 
 
-// Module on/off: the pill button mirrors its (hidden) checkbox and saves on click,
-// the same control /s7 and /omron use.
-function mbStateSync(){
- var bs=document.querySelectorAll('.mb-state');
- for(var i=0;i<bs.length;i++){
-  var b=bs[i],cb=document.getElementById(b.getAttribute('data-cb'));
-  if(!cb)continue;
-  b.className='mb-state '+(cb.checked?'on':'off');
-  b.textContent=(typeof _t==='function')?_t(cb.checked?'mbStateOn':'mbStateOff',''):(cb.checked?'ACTIVE':'INACTIVE');
- }
-}
-function mbBindStates(){
- var bs=document.querySelectorAll('.mb-state');
- for(var i=0;i<bs.length;i++){
-  var b=bs[i];
-  if(b.getAttribute('data-bound'))continue;
-  b.setAttribute('data-bound','1');
-  b.onclick=function(){
-   var cb=document.getElementById(this.getAttribute('data-cb'));
-   if(!cb)return;
-   cb.checked=!cb.checked;
-   mbStateSync();
-   if(typeof mbSave==='function')mbSave();
-  };
- }
- mbStateSync();
-}
 
 function mbSave(){
  var btn=document.getElementById('mb_save');disableBtn(btn);showLoading();
  var data=mbCollectForm();
- // Os S7 não são mostrados aqui, mas a gravação substitui a lista toda: repõem-se.
- var _s7=((_mbFull&&_mbFull.devices)||[]).filter(function(d){return (d.protocol|0)===1;});
+ // S7 e Omron não são mostrados aqui, mas a gravação substitui a lista toda: repõem-se.
+ var _s7=((_mbFull&&_mbFull.devices)||[]).filter(function(d){return !mbOwnDev(d);});
  data.devices=(data.devices||[]).concat(_s7);
  fetch('/api/modbus/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  .then(function(r){return r.json();})
@@ -467,9 +437,6 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
 /* core.css turns every <button> into a full-width pill (width:100%,
    max-width:420px, padding 12/32, min-height 48, radius 9999 — all
    !important). This page is a dense editor: its small controls stay small.
-.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
-.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
-.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
    Scoped to .mb-compact so nothing else on the page changes (T48-14). */
 .mb-compact {
   width: auto !important; max-width: none !important; margin: 0 !important;
@@ -488,16 +455,14 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
    <!-- Global TCP toggle -->
    <div id='secTcpConfig' style='border:2px solid #0891b2;border-radius:8px;padding:18px;background:#0f172a;margin-top:16px'>
     <h2 style='margin:0 0 14px 0;color:#67e8f9' data-sec='tcpConfig' data-i18n='mbT75'>&#128187; Global Configuration</h2>
-    <div style='display:flex;align-items:center;gap:10px;margin-bottom:8px'>
+    <label style='display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px' title='Enable Modbus globally' data-i18n-title='modbusTipSlaveId'>
+     <input type='checkbox' id='mb_enabled' style='width:16px;height:16px;accent-color:#0891b2'>
      <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT42'>Modbus ativo (global)</span>
-     <input type='checkbox' id='mb_enabled' style='display:none'>
-     <button type='button' class='mb-state off' id='mb_enabled_btn' data-cb='mb_enabled' title='Enable Modbus globally' data-i18n-title='modbusTipSlaveId'></button>
-    </div>
-    <div style='display:flex;align-items:center;gap:10px'>
+    </label>
+    <label style='display:flex;align-items:center;gap:10px;cursor:pointer' title='Enable Modbus TCP mode' data-i18n-title='modbusTipTcpIp'>
+     <input type='checkbox' id='mb_tcp_en' style='width:16px;height:16px;accent-color:#0891b2'>
      <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT41'>Modbus TCP ativo</span>
-     <input type='checkbox' id='mb_tcp_en' style='display:none'>
-     <button type='button' class='mb-state off' id='mb_tcp_en_btn' data-cb='mb_tcp_en' title='Enable Modbus TCP mode' data-i18n-title='modbusTipTcpIp'></button>
-    </div>
+    </label>
    </div>
 
   <!-- Register columns legend -->
@@ -792,50 +757,24 @@ function mbCollectForm(){
  return out;
 }
 
+// Only Modbus devices belong to this editor (S7=1, Omron=2 have their own page).
+function mbOwnDev(d){var p=(d&&d.protocol)|0;return p!==1&&p!==2;}
 function mbApplyCfg(cfg){
  _mbFull=cfg;
- // S7 (protocol 1) tem página própria: fica fora deste editor.
- _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !!d.isTcp && (d.protocol|0)!==1;})};
+ // S7 (1) e Omron (2) têm página própria: ficam fora deste editor.
+ _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !!d.isTcp && mbOwnDev(d);})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_tcp_en').checked=!!cfg.tcp_enabled;
- mbBindStates();
  mbRefreshAll();
 }
 
 
-// Module on/off: the pill button mirrors its (hidden) checkbox and saves on click,
-// the same control /s7 and /omron use.
-function mbStateSync(){
- var bs=document.querySelectorAll('.mb-state');
- for(var i=0;i<bs.length;i++){
-  var b=bs[i],cb=document.getElementById(b.getAttribute('data-cb'));
-  if(!cb)continue;
-  b.className='mb-state '+(cb.checked?'on':'off');
-  b.textContent=(typeof _t==='function')?_t(cb.checked?'mbStateOn':'mbStateOff',''):(cb.checked?'ACTIVE':'INACTIVE');
- }
-}
-function mbBindStates(){
- var bs=document.querySelectorAll('.mb-state');
- for(var i=0;i<bs.length;i++){
-  var b=bs[i];
-  if(b.getAttribute('data-bound'))continue;
-  b.setAttribute('data-bound','1');
-  b.onclick=function(){
-   var cb=document.getElementById(this.getAttribute('data-cb'));
-   if(!cb)return;
-   cb.checked=!cb.checked;
-   mbStateSync();
-   if(typeof mbSave==='function')mbSave();
-  };
- }
- mbStateSync();
-}
 
 function mbSave(){
  var btn=document.getElementById('mb_save');disableBtn(btn);showLoading();
  var data=mbCollectForm();
- // Os S7 não são mostrados aqui, mas a gravação substitui a lista toda: repõem-se.
- var _s7=((_mbFull&&_mbFull.devices)||[]).filter(function(d){return (d.protocol|0)===1;});
+ // S7 e Omron não são mostrados aqui, mas a gravação substitui a lista toda: repõem-se.
+ var _s7=((_mbFull&&_mbFull.devices)||[]).filter(function(d){return !mbOwnDev(d);});
  data.devices=(data.devices||[]).concat(_s7);
  fetch('/api/modbus/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  .then(function(r){return r.json();})
@@ -1018,8 +957,11 @@ function mbRenderLive(devs){
  }).join('');
 }
 
+// S7/Omron are shown on their own live tabs, not here.
+function mbOwnDev(d){var p=(d&&d.protocol)|0;return p!==1&&p!==2;}
 function mbFetchLive(){
   fetch('/api/modbus/live',{cache:'no-store'}).then(function(r){return r.json();}).then(function(devs){
+  devs=(devs||[]).filter(mbOwnDev);   // S7/Omron have their own live tabs
   document.getElementById('mb_live_data').innerHTML=mbRenderLive(devs);
   document.getElementById('mb_live_status').textContent='Actualizado: '+new Date().toLocaleTimeString();
   // Keep write selects populated with latest device list

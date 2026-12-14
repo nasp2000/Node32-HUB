@@ -467,6 +467,8 @@ void handleModbusLiveGet(HttpRequest& req, HttpResponse& res) {
         buf += d.name;
         buf += "\",\"enabled\":";
         buf += d.enabled ? "true" : "false";
+        buf += ",\"protocol\":";
+        buf += (unsigned)d.protocol;
         buf += ",\"s7Err\":";
         buf += (unsigned)d.s7Err;
         buf += ",\"s7Code\":";

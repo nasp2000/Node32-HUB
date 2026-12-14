@@ -1,15 +1,21 @@
-// usb_msc_storage.cpp — USB pen (TinyUSB MSC host + FATFS) as a day-file sink.
+// usb_msc_storage.cpp — USB pen (Mass Storage) as a day-file sink.
 //
-// Compiled only with ENABLE_USB_MSC_STORAGE==1 (default 0). It piggybacks on the
-// existing TinyUSB host task (ENABLE_USB_HOST), so it adds no second host stack:
-//   * `tuh_msc_mount_cb` / `tuh_msc_umount_cb` are called by TinyUSB on hot-plug;
-//   * the pen is exposed through FATFS at `/usb` with a custom diskio driver;
-//   * it adds no task of its own: zero extra stack, only the USB DMA stays internal.
+// Compiled only when ENABLE_USB_MSC_STORAGE==1 (default 0), so when no pack
+// enables it the firmware carries zero code and zero RAM for it.
 //
-// Sink order used by the writers: USB pen (mounted) → SD card → LittleFS.
+// Two host backends:
+//  * Native IDF usb_host (ESP32-P4, USB_HOST_NATIVE_AVAILABLE==1): the pen shares the
+//    host stack usb_host_manager already runs (CH334 hub, HS). usb_host_manager calls
+//    usbMscNativeAttach()/usbMscNativeDetach() on connect/disconnect; this file owns
+//    the BOT/SCSI transport (CBW/CSW, INQUIRY, READ CAPACITY, READ/WRITE(10),
+//    SYNCHRONIZE CACHE) and registers the FATFS diskio on drive 1.
+//  * TinyUSB host (S3 etc.): tuh_msc_* callbacks, as before.
 //
-// NOTE: this file is not compiled by any pack today (flag 0). The first build
-// that enables it must be validated on the bench (mount/unmount, append, yank).
+// Heap: FATFS work area + file buffers live in PSRAM (CONFIG_FATFS_ALLOC_PREFER_EXTRAM,
+// LFN heap); only two 512-byte DMA bounce transfers stay in internal RAM (~1.2 KB).
+//
+// Sink order for data files: USB pen (mounted) → SD card → LittleFS mirror.
+// One sink at a time, same rule as the rest of the firmware.
 
 #include "usb_msc_storage.h"
 
@@ -17,18 +23,15 @@
 #if ENABLE_USB_MSC_STORAGE==1
 
 #if ENABLE_USB_HOST!=1
-#error "ENABLE_USB_MSC_STORAGE requires ENABLE_USB_HOST=1 (it reuses the TinyUSB host task)"
+#error "ENABLE_USB_MSC_STORAGE requires ENABLE_USB_HOST=1"
 #endif
 
-#include "tusb.h"
+#include "usb_host_manager.h"
+#include "commands.h"
 #include "ff.h"
 #include "diskio.h"
 #include "esp_vfs_fat.h"
 #include "diskio_impl.h"   // ff_diskio_register (FATFS private API used by IDF)
-
-#if !defined(CFG_TUH_MSC) || CFG_TUH_MSC==0
-#error "This TinyUSB build has no host MSC class (CFG_TUH_MSC=0)"
-#endif
 
 #include <sys/stat.h>
 #include <cerrno>
@@ -36,50 +39,18 @@
 #define USB_MSC_MOUNT      "/usb"
 #define USB_MSC_MAX_FILES  2
 #define USB_MSC_TIMEOUT_MS 2000
+#define USB_MSC_SECTOR     512
 
-static volatile uint8_t s_devAddr = 0xFF;
 static volatile bool    s_mounted = false;
 static FATFS*           s_fs = nullptr;
 static bool             s_diskio = false;
 
-// ---- FATFS diskio over TinyUSB MSC -----------------------------------------
-static DSTATUS _msc_status(BYTE /*pdrv*/) {
-    return s_mounted ? 0 : (STA_NOINIT | STA_NODISK);
-}
-
-static DSTATUS _msc_init(BYTE /*pdrv*/) {
-    return _msc_status(0);
-}
-
-static DRESULT _msc_read(BYTE /*pdrv*/, BYTE* buff, DWORD sector, UINT count) {
-    if (!s_mounted || s_devAddr == 0xFF) return RES_NOTRDY;
-    return tuh_msc_read10(s_devAddr, 0, buff, sector, (uint16_t)count, USB_MSC_TIMEOUT_MS)
-               ? RES_OK : RES_ERROR;
-}
-
-static DRESULT _msc_write(BYTE /*pdrv*/, const BYTE* buff, DWORD sector, UINT count) {
-    if (!s_mounted || s_devAddr == 0xFF) return RES_NOTRDY;
-    return tuh_msc_write10(s_devAddr, 0, buff, sector, (uint16_t)count, USB_MSC_TIMEOUT_MS)
-               ? RES_OK : RES_ERROR;
-}
-
-static DRESULT _msc_ioctl(BYTE /*pdrv*/, BYTE cmd, void* buff) {
-    switch (cmd) {
-        case CTRL_SYNC: return RES_OK;
-        case GET_SECTOR_COUNT:
-            if (!s_mounted) return RES_NOTRDY;
-            *(DWORD*)buff = tuh_msc_get_block_count(s_devAddr, 0);
-            return RES_OK;
-        case GET_SECTOR_SIZE:
-            if (!s_mounted) return RES_NOTRDY;
-            *(WORD*)buff = (WORD)tuh_msc_get_block_size(s_devAddr, 0);
-            return RES_OK;
-        case GET_BLOCK_SIZE:
-            *(DWORD*)buff = 1;
-            return RES_OK;
-        default: return RES_PARERR;
-    }
-}
+// Forward declarations of the diskio callbacks (each backend implements them).
+static DSTATUS _msc_status(BYTE pdrv);
+static DSTATUS _msc_init(BYTE pdrv);
+static DRESULT _msc_read(BYTE pdrv, BYTE* buff, DWORD sector, UINT count);
+static DRESULT _msc_write(BYTE pdrv, const BYTE* buff, DWORD sector, UINT count);
+static DRESULT _msc_ioctl(BYTE pdrv, BYTE cmd, void* buff);
 
 static ff_diskio_impl_t s_impl = {
     .init = _msc_init, .status = _msc_status,
@@ -105,10 +76,315 @@ static bool _mount() {
 
 static void _unmount() {
     if (s_fs) f_mount(nullptr, USB_MSC_MOUNT, 0);   // flush + release
-    sendVirtualMessage(F("USB pen removed"), INFO);
 }
 
-// ---- TinyUSB callbacks (called by the host task in usb_host_manager) -------
+#if USB_HOST_NATIVE_AVAILABLE == 1
+
+// ---- Native IDF usb_host backend: BOT + SCSI over the bulk pair ----------------
+#include <usb/usb_host.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <freertos/semphr.h>
+
+static usb_device_handle_t s_dev = nullptr;
+static usb_host_client_handle_t s_client = nullptr;
+static uint8_t  s_iface = 0;
+static uint8_t  s_ep_in = 0;
+static uint8_t  s_ep_out = 0;
+static uint32_t s_blocks = 0;
+static uint32_t s_tag = 1;
+static usb_transfer_t*   s_xin = nullptr;
+static usb_transfer_t*   s_xout = nullptr;
+static SemaphoreHandle_t s_xsem = nullptr;
+static volatile usb_transfer_status_t s_xstatus = USB_TRANSFER_STATUS_COMPLETED;
+
+struct __attribute__((packed)) BotCbw {
+    uint32_t sig;      // 0x43425355
+    uint32_t tag;
+    uint32_t len;      // expected data-transfer length
+    uint8_t  flags;    // 0x80 = device -> host
+    uint8_t  lun;
+    uint8_t  cdb_len;
+    uint8_t  cdb[16];
+};
+struct __attribute__((packed)) BotCsw {
+    uint32_t sig;      // 0x53425355
+    uint32_t tag;
+    uint32_t residue;
+    uint8_t  status;   // 0 = passed
+};
+
+static void mscXferCb(usb_transfer_t* t) {
+    if (!t) return;
+    s_xstatus = t->status;
+    if (s_xsem) xSemaphoreGive(s_xsem);
+    (void)t;
+}
+
+// One bulk transfer on the direction implied by ep. tx copies into the DMA bounce
+// buffer before submit; rx copies out after completion. Buffers <= USB_MSC_SECTOR.
+static bool mscBulk(uint8_t ep, const void* tx, void* rx, uint32_t len) {
+    if (!s_dev || !s_xsem || len == 0 || len > USB_MSC_SECTOR) return false;
+    usb_transfer_t* x = (ep & 0x80u) ? s_xin : s_xout;
+    if (!x || !x->data_buffer) return false;
+    if (tx) memcpy(x->data_buffer, tx, len);
+    (void)xSemaphoreTake(s_xsem, 0);
+    x->device_handle = s_dev;
+    x->bEndpointAddress = ep;
+    x->num_bytes = (int)len;
+    x->timeout_ms = USB_MSC_TIMEOUT_MS;
+    x->callback = mscXferCb;
+    x->context = nullptr;
+    if (usb_host_transfer_submit(x) != ESP_OK) return false;
+    if (xSemaphoreTake(s_xsem, pdMS_TO_TICKS(USB_MSC_TIMEOUT_MS + 500)) != pdTRUE) return false;
+    if (s_xstatus != USB_TRANSFER_STATUS_COMPLETED) return false;
+    if (rx) {
+        const int got = x->actual_num_bytes;
+        if (got < (int)len) return false;   // short read = failed block
+        memcpy(rx, x->data_buffer, len);
+    }
+    return true;
+}
+
+// Bulk-Only Transport command: CBW -> optional data -> CSW.
+static bool mscBot(const uint8_t* cdb, uint8_t cdb_len, bool in, void* data, uint32_t len) {
+    BotCbw cbw;
+    memset(&cbw, 0, sizeof(cbw));
+    cbw.sig = 0x43425355u;
+    cbw.tag = s_tag++;
+    cbw.len = len;
+    cbw.flags = in ? 0x80u : 0x00u;
+    cbw.lun = 0;
+    cbw.cdb_len = cdb_len;
+    memcpy(cbw.cdb, cdb, cdb_len);
+    if (!mscBulk(s_ep_out, &cbw, nullptr, (uint32_t)sizeof(cbw))) return false;
+    if (len > 0) {
+        if (in) { if (!mscBulk(s_ep_in, nullptr, data, len)) return false; }
+        else    { if (!mscBulk(s_ep_out, data, nullptr, len)) return false; }
+    }
+    BotCsw csw;
+    memset(&csw, 0, sizeof(csw));
+    if (!mscBulk(s_ep_in, nullptr, &csw, (uint32_t)sizeof(csw))) return false;
+    return csw.sig == 0x53425355u && csw.tag == cbw.tag && csw.status == 0;
+}
+
+static bool mscTur() {
+    const uint8_t cdb[6] = { 0x00, 0, 0, 0, 0, 0 };
+    return mscBot(cdb, 6, false, nullptr, 0);
+}
+
+static bool mscInquiry(char* vendor, size_t vcap, char* product, size_t pcap) {
+    uint8_t buf[36] = {0};
+    const uint8_t cdb[6] = { 0x12, 0, 0, 0, (uint8_t)sizeof(buf), 0 };
+    if (!mscBot(cdb, 6, true, buf, (uint32_t)sizeof(buf))) return false;
+    if (vendor && vcap) {
+        size_t n = 8; while (n > 0 && buf[8 + n - 1] == ' ') n--;
+        size_t m = n < vcap - 1 ? n : vcap - 1;
+        memcpy(vendor, buf + 8, m); vendor[m] = 0;
+    }
+    if (product && pcap) {
+        size_t n = 16; while (n > 0 && buf[16 + n - 1] == ' ') n--;
+        size_t m = n < pcap - 1 ? n : pcap - 1;
+        memcpy(product, buf + 16, m); product[m] = 0;
+    }
+    return true;
+}
+
+static bool mscReadCapacity(uint32_t* blocks, uint16_t* bytes_per_block) {
+    uint8_t buf[8] = {0};
+    const uint8_t cdb[10] = { 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    if (!mscBot(cdb, 10, true, buf, (uint32_t)sizeof(buf))) return false;
+    *blocks = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | buf[3];
+    if (*blocks != 0xFFFFFFFFu) (*blocks)++;
+    *bytes_per_block = (uint16_t)(((uint16_t)buf[4] << 8) | buf[5]);
+    return true;
+}
+
+static bool mscReadSector(uint32_t lba, uint8_t* dst) {
+    const uint8_t cdb[10] = {
+        0x28, 0,
+        (uint8_t)(lba >> 24), (uint8_t)(lba >> 16), (uint8_t)(lba >> 8), (uint8_t)lba,
+        0, 0, 1, 0 };
+    return mscBot(cdb, 10, true, dst, USB_MSC_SECTOR);
+}
+
+static bool mscWriteSector(uint32_t lba, const uint8_t* src) {
+    const uint8_t cdb[10] = {
+        0x2A, 0,
+        (uint8_t)(lba >> 24), (uint8_t)(lba >> 16), (uint8_t)(lba >> 8), (uint8_t)lba,
+        0, 0, 1, 0 };
+    return mscBot(cdb, 10, false, (void*)src, USB_MSC_SECTOR);
+}
+
+static bool mscSyncCache() {
+    const uint8_t cdb[10] = { 0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    return mscBot(cdb, 10, false, nullptr, 0);
+}
+
+static void mscNativeRelease(bool closeDevice) {
+    if (!s_dev) return;
+    if (s_xin)  { (void)usb_host_transfer_free(s_xin);  s_xin = nullptr; }
+    if (s_xout) { (void)usb_host_transfer_free(s_xout); s_xout = nullptr; }
+    if (s_client) (void)usb_host_interface_release(s_client, s_dev, s_iface);
+    if (closeDevice && s_client) (void)usb_host_device_close(s_client, s_dev);
+    s_dev = nullptr;
+    s_client = nullptr;
+    s_iface = 0; s_ep_in = 0; s_ep_out = 0; s_blocks = 0;
+}
+
+// ---- Backend hooks called by usb_host_manager ------------------------------
+bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint8_t iface_alt,
+                        uint8_t in_ep, uint8_t out_ep, void* client_hdl) {
+    if (s_dev || s_mounted || !dev_hdl || !client_hdl) return false;
+    s_dev = (usb_device_handle_t)dev_hdl;
+    s_client = (usb_host_client_handle_t)client_hdl;
+    s_iface = iface_num; s_ep_in = in_ep; s_ep_out = out_ep; s_blocks = 0;
+    s_tag = 1;
+
+    if (usb_host_interface_claim(s_client, s_dev, iface_num, iface_alt) != ESP_OK) {
+        sendVirtualMessage(F("USB pen: interface claim failed"), WARN);
+        s_dev = nullptr; s_client = nullptr;
+        return false;
+    }
+    if (!s_xsem) s_xsem = xSemaphoreCreateBinary();
+    if (!s_xsem ||
+        usb_host_transfer_alloc(USB_MSC_SECTOR, 0, &s_xin) != ESP_OK || !s_xin ||
+        usb_host_transfer_alloc(USB_MSC_SECTOR, 0, &s_xout) != ESP_OK || !s_xout) {
+        sendVirtualMessage(F("USB pen: transfer alloc failed"), WARN);
+        mscNativeRelease(false);
+        return false;
+    }
+
+    // A pen needs a moment after enumeration before it answers SCSI.
+    bool ready = false;
+    for (int i = 0; i < 15 && !ready; ++i) {
+        ready = mscTur();
+        if (!ready) vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (!ready) {
+        sendVirtualMessage(F("USB pen: no SCSI answer (not ready)"), WARN);
+        mscNativeRelease(false);
+        return false;
+    }
+    char vendor[12] = {0}, product[20] = {0};
+    mscInquiry(vendor, sizeof(vendor), product, sizeof(product));
+    uint16_t bsize = 0;
+    if (!mscReadCapacity(&s_blocks, &bsize) || bsize != USB_MSC_SECTOR) {
+        sendVirtualMessage(String(F("USB pen: unsupported block size ")) + String((unsigned)bsize) +
+                           F(" (FAT32 512 only)"), WARN);
+        mscNativeRelease(false);
+        return false;
+    }
+
+    s_mounted = true;
+    const bool ok = _mount();
+    if (!ok) s_mounted = false;
+    char msg[120];
+    if (ok) {
+        snprintf(msg, sizeof(msg), "USB pen mounted at %s (%s %s, %u MB, addr=%u, %u.%u)",
+                 USB_MSC_MOUNT, vendor, product,
+                 (unsigned)((uint64_t)s_blocks * USB_MSC_SECTOR / (1024u * 1024u)),
+                 (unsigned)dev_addr, (unsigned)in_ep, (unsigned)out_ep);
+    } else {
+        snprintf(msg, sizeof(msg), "USB pen detected (%s %s) but FAT32 mount failed", vendor, product);
+    }
+    sendVirtualMessage(String(msg), ok ? INFO : WARN);
+    return true;
+}
+
+void usbMscNativeDetach(void* dev_hdl) {
+    if (!s_dev || (void*)s_dev != dev_hdl) return;
+    if (s_mounted) {
+        _unmount();
+        s_mounted = false;
+        sendVirtualMessage(F("USB pen removed"), INFO);
+    }
+    // DEV_GONE: the device is already gone; release the interface and close the handle.
+    mscNativeRelease(true);
+}
+
+// ---- FATFS diskio (native backend) -----------------------------------------
+static DSTATUS _msc_status(BYTE /*pdrv*/) {
+    return (s_mounted && s_dev) ? 0 : (STA_NOINIT | STA_NODISK);
+}
+static DSTATUS _msc_init(BYTE /*pdrv*/) { return _msc_status(0); }
+
+static DRESULT _msc_read(BYTE /*pdrv*/, BYTE* buff, DWORD sector, UINT count) {
+    if (!s_mounted || !s_dev) return RES_NOTRDY;
+    for (UINT i = 0; i < count; ++i) {
+        if (!mscReadSector(sector + i, buff + (size_t)i * USB_MSC_SECTOR)) return RES_ERROR;
+    }
+    return RES_OK;
+}
+static DRESULT _msc_write(BYTE /*pdrv*/, const BYTE* buff, DWORD sector, UINT count) {
+    if (!s_mounted || !s_dev) return RES_NOTRDY;
+    for (UINT i = 0; i < count; ++i) {
+        if (!mscWriteSector(sector + i, buff + (size_t)i * USB_MSC_SECTOR)) return RES_ERROR;
+    }
+    return RES_OK;
+}
+static DRESULT _msc_ioctl(BYTE /*pdrv*/, BYTE cmd, void* buff) {
+    switch (cmd) {
+        case CTRL_SYNC:
+            if (!s_mounted || !s_dev) return RES_NOTRDY;
+            return mscSyncCache() ? RES_OK : RES_ERROR;
+        case GET_SECTOR_COUNT:
+            if (!s_mounted) return RES_NOTRDY;
+            *(DWORD*)buff = (DWORD)s_blocks;
+            return RES_OK;
+        case GET_SECTOR_SIZE:
+            if (!s_mounted) return RES_NOTRDY;
+            *(WORD*)buff = USB_MSC_SECTOR;
+            return RES_OK;
+        case GET_BLOCK_SIZE:
+            *(DWORD*)buff = 1;
+            return RES_OK;
+        default: return RES_PARERR;
+    }
+}
+
+#else // TinyUSB host backend (S3 and boards without the IDF host library)
+
+#include "tusb.h"
+
+#if !defined(CFG_TUH_MSC) || CFG_TUH_MSC==0
+#error "This TinyUSB build has no host MSC class (CFG_TUH_MSC=0)"
+#endif
+
+static volatile uint8_t s_devAddr = 0xFF;
+
+static DSTATUS _msc_status(BYTE /*pdrv*/) {
+    return s_mounted ? 0 : (STA_NOINIT | STA_NODISK);
+}
+static DSTATUS _msc_init(BYTE /*pdrv*/) { return _msc_status(0); }
+static DRESULT _msc_read(BYTE /*pdrv*/, BYTE* buff, DWORD sector, UINT count) {
+    if (!s_mounted || s_devAddr == 0xFF) return RES_NOTRDY;
+    return tuh_msc_read10(s_devAddr, 0, buff, sector, (uint16_t)count, USB_MSC_TIMEOUT_MS)
+               ? RES_OK : RES_ERROR;
+}
+static DRESULT _msc_write(BYTE /*pdrv*/, const BYTE* buff, DWORD sector, UINT count) {
+    if (!s_mounted || s_devAddr == 0xFF) return RES_NOTRDY;
+    return tuh_msc_write10(s_devAddr, 0, buff, sector, (uint16_t)count, USB_MSC_TIMEOUT_MS)
+               ? RES_OK : RES_ERROR;
+}
+static DRESULT _msc_ioctl(BYTE /*pdrv*/, BYTE cmd, void* buff) {
+    switch (cmd) {
+        case CTRL_SYNC: return RES_OK;
+        case GET_SECTOR_COUNT:
+            if (!s_mounted) return RES_NOTRDY;
+            *(DWORD*)buff = tuh_msc_get_block_count(s_devAddr, 0);
+            return RES_OK;
+        case GET_SECTOR_SIZE:
+            if (!s_mounted) return RES_NOTRDY;
+            *(WORD*)buff = (WORD)tuh_msc_get_block_size(s_devAddr, 0);
+            return RES_OK;
+        case GET_BLOCK_SIZE:
+            *(DWORD*)buff = 1;
+            return RES_OK;
+        default: return RES_PARERR;
+    }
+}
+
 extern "C" void tuh_msc_mount_cb(uint8_t dev_addr) {
     s_devAddr = dev_addr;
     s_mounted = true;
@@ -121,12 +397,14 @@ extern "C" void tuh_msc_umount_cb(uint8_t dev_addr) {
     _unmount();
     s_mounted = false;
     s_devAddr = 0xFF;
+    sendVirtualMessage(F("USB pen removed"), INFO);
 }
+
+#endif // USB_HOST_NATIVE_AVAILABLE
 
 // ---- Public API ------------------------------------------------------------
 bool usbMscBegin() {
-    // The TinyUSB host task is started by usb_host_manager (ENABLE_USB_HOST).
-    // Nothing to start here; mount happens on the next hot-plug callback.
+    // The host task is started by usb_host_manager; mount happens on hot-plug.
     return true;
 }
 
@@ -155,6 +433,6 @@ bool usbMscAppendFile(const char* relPath, const String& data) {
     return ok;
 }
 
-void usbMscPoll() {}   // the TinyUSB host task already pumps tuh_task()
+void usbMscPoll() {}   // the host task already pumps the events
 
 #endif // ENABLE_USB_MSC_STORAGE==1

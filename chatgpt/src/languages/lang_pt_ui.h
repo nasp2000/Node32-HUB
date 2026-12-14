@@ -3073,6 +3073,8 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "mbStateOn": "🟢 ACTIVO",
   "mbStateOff": "🔴 INACTIVO",
   "mbWhyTitle": "ℹ️ Se não liga",
+  "s7AllActive": "S7 activo (todos os PLCs)",
+  "plcTest": "Testar",
   "mbWhyExpand": "(clique para abrir)",
   "mbWhy1": "TCP 502: o PLC/gateway tem de aceitar ligação desta board; alguns só aceitam masters conhecidos (adiciona este IP).",
   "mbWhy2": "Unit/Slave id: em TCP normalmente é ignorado, em RTU tem de ser o endereço do escravo (1..247).",

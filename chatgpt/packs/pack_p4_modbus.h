@@ -78,6 +78,15 @@
 #undef ENABLE_TELNET
 #define ENABLE_TELNET 0
 
+// --- USB pen on the Type-A port (CH334F hub, port 0) ---
+// Host on the native IDF usb_host stack (PHY1/Type-A); the pen is a FAT32 day-file sink
+// and shares the host stack usb_host_manager already runs. MSC transport in
+// usb_msc_storage.cpp (native BOT/SCSI), stacks of the host tasks in PSRAM.
+#undef ENABLE_USB_HOST
+#define ENABLE_USB_HOST 1
+#undef ENABLE_USB_MSC_STORAGE
+#define ENABLE_USB_MSC_STORAGE 1
+
 // --- Build guard: this pack only exists for the ESP32-P4 board profile ---
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
 #error "PACK_P4_MODBUS is fixed to TARGET_BOARD_P4 (ESP32-P4 only)."

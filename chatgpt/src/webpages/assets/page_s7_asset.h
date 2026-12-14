@@ -32,9 +32,6 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 .s7 th{font-size:11px!important;color:#60a5fa;padding:4px;text-align:left;font-weight:600;border:none}
 .s7 td{padding:3px 4px;text-align:left;border:none}
 .s7 td.w30{width:70px}.s7 td.w40{width:90px}.s7 td.w20{width:50px}.s7 td.w25{width:60px}
-.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
-.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
-.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
 .s7 .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #334155;color:#94a3b8}
 .s7 .badge.on{color:#86efac;border-color:#166534;background:#052e16}
 .s7 .badge.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
@@ -51,7 +48,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 <div id='plcs'></div>
 <div class='row' style='margin-top:6px'>
 <button class='s7-compact' id='add' type='button' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;cursor:pointer;font-size:13px' title="Add an S7 PLC (max 4 per board)">+ Add PLC</button>
-<button class='mb-state off' id='s7Toggle' type='button' title='Turn every S7 PLC on or off in one click'></button>
+<label style='display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px' title='Turn every S7 PLC on or off in one click'><input type='checkbox' id='s7All'><span data-i18n='s7AllActive'>S7 active (all PLCs)</span></label>
 <button class='s7-compact' id='save' type='button' style='padding:10px 22px;background:#0e7490;color:white;border:none;cursor:pointer;font-size:14px;font-weight:bold' title="Save every PLC shown on this page">Save all</button>
 <span id='s7msg' class='muted'></span>
 </div>
@@ -79,13 +76,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 var CFG=null, LIVE=null, TYPES=['WORD','INT','DWORD','DINT','REAL'];   // = UINT16/INT16/UINT32/INT32/FLOAT32
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function s7SyncToggle(){
- var b=el('s7Toggle'); if(!b) return;
- var any=s7list().some(function(d){return d.enabled;});
- b.className='mb-state '+(any?'on':'off');
- b.textContent=(typeof _t==='function')?_t(any?'mbStateOn':'mbStateOff',''):(any?'ACTIVE':'INACTIVE');
- b.title=(typeof _t==='function')?_t('mbWhyTitle',''):'';
-}
+function s7SyncToggle(){var b=el('s7All');if(!b)return;var l=s7list();b.checked=l.length>0&&l.some(function(d){return d.enabled;});}
 function s7list(){return (CFG&&CFG.devices?CFG.devices.filter(function(d){return Number(d.protocol||0)===1;}):[]);}
 function regRow(di,ri,r){return '<tr>'
  +'<td><input type="number" min="0" max="65535" value="'+(r.addr||0)+'" style="width:70px" data-k="addr" title="Word index in the DB (DBW n); byte offset = n*2"></td>'
@@ -101,6 +92,8 @@ function plcCard(d,di){
  return '<section class="plc" data-di="'+di+'"><header><h4>PLC '+(di+1)+'</h4>'
   +'<span class="badge '+(d.enabled?'on':'off')+'">'+(d.enabled?'enabled':'disabled')+'</span>'
   +'<label class="badge" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-k="enabled"'+(d.enabled?' checked':'')+' title="Poll this PLC over S7comm"> enable</label>'
+  +'<button class="s7-compact" type="button" data-test="'+di+'" style="background:#0e7490;color:white;border:none;cursor:pointer" title="Test connection with the values above (S7 connect + PDU)">'+(typeof _t==='function'?_t('plcTest','Test'):'Test')+'</button>'
+  +'<span id="s7t_'+di+'" class="muted" style="font-size:12px"></span>'
   +'<button class="s7-compact" type="button" data-delplc="'+di+'" style="background:#7f1d1d;color:white;border:none;cursor:pointer" title="Remove PLC">Remove</button></header>'
   +'<div class="grid">'
    +'<label class="f">Host<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.10" inputmode="decimal" title="PLC IP on the machine network (Ethernet or WiFi)"></label>'
@@ -128,7 +121,7 @@ function s7Preset(sel,di){
   var rack=card.querySelector('[data-k="s7Rack"]'), slot=card.querySelector('[data-k="s7Slot"]');
   if(rack) rack.value=p[0]; if(slot) slot.value=p[1];
 }
-function render(){var l=s7list();el('plcs').innerHTML = l.length ? l.map(plcCard).join('') : '<p class="muted">No PLC yet — use “+ Add PLC”.</p>';s7SyncToggle();}
+function render(){var l=s7list();el('plcs').innerHTML = l.length ? l.map(plcCard).join('') : '<p class="muted">No PLC yet — use “+ Add PLC”.</p>';s7SyncToggle();el('plcs').querySelectorAll('.plc [data-k="enabled"]').forEach(function(cb){cb.onchange=function(){saveAll();};});}
 function s7Write(di){
   var w=el('wr_w_'+di), v=el('wr_v_'+di), st=el('wr_s_'+di);
   if(!w||!v) return;
@@ -205,14 +198,14 @@ document.addEventListener('click',function(ev){
  if(t.getAttribute('data-del')!=null){var p=t.getAttribute('data-del').split(':');var dd=s7list()[Number(p[0])];
    if(dd&&dd.regs)dd.regs.splice(Number(p[1]),1);render();return;}
  if(t.getAttribute('data-apply')!=null){saveAll();return;}
+ if(t.getAttribute('data-test')!=null){var ti=Number(t.getAttribute('data-test'));var c=document.querySelector('.plc[data-di="'+ti+'"]');var st=el('s7t_'+ti);if(!c)return;
+  var gv=function(k){var f=c.querySelector('[data-k="'+k+'"]');return f?f.value:'';};
+  if(st)st.textContent='...';
+  fetch('/api/s7/test',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'host='+encodeURIComponent(gv('tcpHost'))+'&port='+encodeURIComponent(gv('tcpPort'))+'&rack='+encodeURIComponent(gv('s7Rack'))+'&slot='+encodeURIComponent(gv('s7Slot'))})
+   .then(function(r){return r.json();}).then(function(d){if(st)st.textContent=d.success?('OK PDU '+(d.pdu||'?')):('\u2717 '+(d.error||'fail'));})
+   .catch(function(e){if(st)st.textContent='\u2717 '+e;});return;}
 });
-el('s7Toggle').onclick=function(){
-  var l=s7list(); if(!l.length){el('s7msg').textContent='No S7 PLC configured.';return;}
-  var turnOn=!l.some(function(d){return d.enabled;});
-  l.forEach(function(d){d.enabled=turnOn;});
-  s7SyncToggle();
-  saveAll();
-};
+el('s7All').onchange=function(){var l=s7list();var on=this.checked;l.forEach(function(d){d.enabled=on;});document.querySelectorAll('.plc [data-k="enabled"]').forEach(function(cb){cb.checked=on;});saveAll();};
 el('add').onclick=function(){var l=s7list();if(l.length>=4){el('s7msg').textContent='Maximum 4 PLCs.';el('s7msg').className='err';return;}
  l.push({slaveId:7+l.length,name:'S7 '+(l.length+1),enabled:true,isTcp:true,protocol:1,tcpHost:'',tcpPort:102,s7Rack:0,s7Slot:1,s7Db:1,pollMs:60000,retries:1,timeoutMs:3000,regs:[]});
  CFG.devices=(CFG.devices||[]).filter(function(d){return Number(d.protocol||0)!==1;}).concat(l);render();};

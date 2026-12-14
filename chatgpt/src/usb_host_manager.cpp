@@ -6,6 +6,7 @@
 // On device disconnect: marks slot as free.
 
 #include "usb_host_manager.h"
+#include <esp_heap_caps.h>
 #include "rtc_boot_report.h"
 #include "grbl_sender.h"
 #if ENABLE_GRBL == 1
@@ -991,6 +992,18 @@ static void onDeviceConnect(uint8_t devAddr) {
         return;
     }
 
+#if ENABLE_USB_MSC_STORAGE == 1
+    // USB pen (MSC BOT): hand the open device to usb_msc_storage before the CDC gate.
+    if (iface_class == 0x08u && iface_subclass == 0x06u && iface_protocol == 0x50u) {
+        if (usbMscNativeAttach((void*)dev_hdl, devAddr, iface_num, iface_alt, in_ep, out_ep,
+                               (void*)s_clientHandle)) {
+            directLogPrintf("[USB-MSC] pen addr=%u handled by MSC driver\n", (unsigned)devAddr);
+            return;
+        }
+        directLogPrintf("[USB-MSC] pen addr=%u attach failed — left free\n", (unsigned)devAddr);
+    }
+#endif
+
     // Class gate: a bulk IN+OUT pair alone does NOT mean CDC. Mass Storage
     // (0x08, e.g. USB pen drives), printers (0x07) and others also use bulk
     // endpoints — claiming them as RS232 creates phantom serial slots (the
@@ -1194,6 +1207,9 @@ static void usbClientEventCallback(const usb_host_client_event_msg_t* event_msg,
     case USB_HOST_CLIENT_EVENT_DEV_GONE:
         s_diag.dev_gone_events++;
         directLogPrintf("[USB-HOST] DEV_GONE hdl=%p\n", event_msg->dev_gone.dev_hdl);
+#if ENABLE_USB_MSC_STORAGE == 1
+        usbMscNativeDetach((void*)event_msg->dev_gone.dev_hdl);
+#endif
         onDeviceDisconnect(event_msg->dev_gone.dev_hdl);
         break;
     default:
@@ -1577,6 +1593,29 @@ static bool usbHostEnumFilterLog(const usb_device_desc_t *dev_desc, uint8_t *bCo
 }
 #endif
 
+#if defined(CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM) && CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM == 1
+// The USB host tasks are idle most of the time; put their stacks in PSRAM (with the
+// FreeRTOS external-memory option on) so the USB host costs ~12 KB less internal DRAM.
+// Falls back to an internal stack if PSRAM allocation fails.
+static TaskHandle_t createUsbTaskPsram(TaskFunction_t fn, const char* name, uint32_t stackBytes,
+                                       UBaseType_t prio, BaseType_t core) {
+    StackType_t* stk = (StackType_t*)heap_caps_malloc(stackBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    TaskHandle_t h = nullptr;
+    if (stk) {
+        static StaticTask_t s_tcb[4];
+        static int s_tcbIdx = 0;
+        if (s_tcbIdx < 4) {
+            h = xTaskCreateStaticPinnedToCore(fn, name, stackBytes / sizeof(StackType_t), nullptr,
+                                              prio, stk, &s_tcb[s_tcbIdx], core);
+            if (h) { s_tcbIdx++; return h; }
+        }
+        free(stk);
+    }
+    xTaskCreatePinnedToCore(fn, name, stackBytes, nullptr, prio, &h, core);
+    return h;
+}
+#endif
+
 void usbHostBegin() {
     if (s_running) return;
     usbHostBeginStageMark("enter");
@@ -1903,7 +1942,12 @@ void usbHostBegin() {
     // Both host tasks on core 1 with the Arduino loop: on the S3 core 0 belongs to
     // Wi-Fi, and a starved daemon means no USB events at all (tens of seconds of
     // silence on the GRBL link). The P4 has no radio there and runs the same code.
+#if defined(CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM) && CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM == 1
+    s_daemonTask = createUsbTaskPsram(daemonTask, "usb_daemon", 6144, 19, 1);
+    if (s_daemonTask == nullptr) {
+#else
     if (xTaskCreatePinnedToCore(daemonTask, "usb_daemon", 6144, nullptr, 19, &s_daemonTask, 1) != pdPASS) {
+#endif
         s_lastError = "daemon_task_create_failed";
         directLogPrintf("[USB-HOST] daemon task create failed\n");
         usbHostStop();
@@ -1912,7 +1956,12 @@ void usbHostBegin() {
     // Core 1, next to the Arduino loop: on the S3 core 0 is busy with Wi-Fi/BT,
     // and a starved client task is a starved RX (whole seconds of silence). Same
     // code on the P4, where core 0 has no radio.
+#if defined(CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM) && CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM == 1
+    s_clientTask = createUsbTaskPsram(clientTask, "usb_client", 6144, 18, 1);
+    if (s_clientTask == nullptr) {
+#else
     if (xTaskCreatePinnedToCore(clientTask, "usb_client", 6144, nullptr, 18, &s_clientTask, 1) != pdPASS) {
+#endif
         s_lastError = "client_task_create_failed";
         directLogPrintf("[USB-HOST] client task create failed\n");
         usbHostStop();

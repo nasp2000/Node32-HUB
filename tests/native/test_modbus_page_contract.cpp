@@ -56,12 +56,25 @@ TEST_CASE("the live page keeps the charts link and drops the RTU cross-link") {
     CHECK(!has(page, "href='/modbus-rtu'"));
 }
 
-TEST_CASE("the module switches are pill buttons over hidden checkboxes") {
+TEST_CASE("the module switches are plain checkboxes") {
     const std::string page = tcpPage();
-    CHECK(has(page, "class='mb-state off' id='mb_enabled_btn'"));
-    CHECK(has(page, "class='mb-state off' id='mb_tcp_en_btn'"));
-    CHECK(has(page, "id='mb_enabled' style='display:none'"));
-    CHECK(has(page, "function mbBindStates()"));
+    CHECK(has(page, "id='mb_enabled'"));
+    CHECK(has(page, "id='mb_tcp_en'"));
+    CHECK(!has(page, "mb-state"));
+    CHECK(!has(page, "mbBindStates"));
+}
+
+TEST_CASE("S7 and Omron devices stay out of the Modbus editor and survive a save") {
+    const std::string page = tcpPage();
+    CHECK(has(page, "function mbOwnDev(d){var p=(d&&d.protocol)|0;return p!==1&&p!==2;}"));
+    CHECK(has(page, "return !!d.isTcp && mbOwnDev(d)"));
+    CHECK(has(page, "filter(function(d){return !mbOwnDev(d);})"));
+}
+
+TEST_CASE("the live page hides S7 and Omron devices") {
+    const std::string live = std::string(PAGE_MODBUS_LIVE);
+    CHECK(has(live, "devs=(devs||[]).filter(mbOwnDev)"));
+    CHECK(has(live, "function mbOwnDev(d)"));
 }
 
 TEST_CASE("the TCP page carries the collapsed connection hint") {

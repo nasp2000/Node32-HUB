@@ -101,6 +101,16 @@ ids (`secTcpConfig`, `secTcpDevices`, `secTcpScan`) and the injected script buil
 ids — the earlier version looked the section up by its `h2` text and got a parent without the section
 class, so the bar never rendered.
 
+**Module switches** are plain checkboxes (Modbus active / TCP active / RTU active), same as the
+enable checkboxes on `/s7` and `/omron`; the "all" checkbox on those pages toggles every PLC.
+
+**Only Modbus devices live here.** S7 (protocol 1) and Omron (protocol 2) are filtered out of the
+RTU/TCP editors and of `/modbus-live` (`mbOwnDev`), and both are re-appended untouched on save —
+each protocol has its own page.
+
+**Links**: only the Charts link (`/sensor-charts`) stays at the top. **Hint**: the collapsed
+"If it won't connect / Se não liga" block explains TCP 502, unit id, RTU wiring and FC/address.
+
 ---
 
 ## 4. Inputs (RTU page)

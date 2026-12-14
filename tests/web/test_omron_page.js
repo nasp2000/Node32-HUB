@@ -1,8 +1,8 @@
-// /omron page — tabs, per-PLC enable toggle and the page-level enable/disable button.
+// /omron page — tabs, per-PLC enable checkbox, page-level "all" checkbox and the
+// connection test button.
 //
-// The state badge on each card is the per-PLC control (one click flips that PLC and
-// saves); the toolbar button flips every Omron PLC at once. Both go through
-// POST /api/modbus/config, so the suite asserts the posted document, not the DOM only.
+// All three go through the network (POST /api/modbus/config or /api/omron/test), so
+// the suite asserts the posted bodies, not only the DOM.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -39,6 +39,7 @@ function load(devices) {
                 devices: devices.concat([{ slaveId: 1, name: 'Sim', enabled: true, isTcp: true,
                                            protocol: 0, tcpHost: '192.168.1.6', tcpPort: 502, regs: [] }]) };
   const posted = [];
+  const tests = [];
   const vc = new VirtualConsole();
   const errors = [];
   vc.on('jsdomError', e => errors.push(String((e && e.message) || e)));
@@ -62,20 +63,22 @@ function load(devices) {
         }
         if (url.indexOf('/api/modbus/live') === 0)
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+        if (url.indexOf('/api/omron/test') === 0) {
+          tests.push(o && o.body ? String(o.body) : '');
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ success: true, node: 6, read: true, code: 0 }) });
+        }
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
       };
     }
   });
-  return { dom: dom, d: dom.window.document, posted: posted, errors: errors };
+  return { dom: dom, d: dom.window.document, posted: posted, tests: tests, errors: errors };
 }
 
-function tick() { return new Promise(r => setTimeout(r, 12)); }
-function omronOf(doc) {
-  return doc.devices.filter(x => (x.protocol | 0) === 2);
-}
+function tick() { return new Promise(r => setTimeout(r, 15)); }
+function omronOf(doc) { return doc.devices.filter(x => (x.protocol | 0) === 2); }
 
 (async function run() {
-  // 1. two Omron PLCs: one tab bar, two cards, one toggle button each.
+  // 1. two Omron PLCs
   {
     const h = load([plc('Omron 1', true), plc('Omron 2', false)]);
     await tick();
@@ -83,33 +86,50 @@ function omronOf(doc) {
       is(h.d.querySelectorAll('.omron-tab-bar .omron-tab-btn').length, 2, 'tab count');
       is(h.errors.length, 0, 'script errors: ' + h.errors.join(' | '));
     });
-    const first = h.d.querySelector('[data-toggleplc="0"]');
-    ok(first, 'toggle button for PLC 1');
-    first.click();
+    const card = h.d.querySelectorAll('.plc')[0];
+    const cb = card.querySelector('input[data-k="enabled"]');
+    ok(cb, 'per-PLC enable checkbox');
+    test('card: the enabled box is a checkbox, not a button', () => {
+      is(h.d.querySelectorAll('[data-toggleplc]').length, 0, 'no toggle button');
+      is(cb.checked, true, 'PLC 1 checked');
+    });
+    cb.click();
     await tick();
-    test('per-PLC toggle posts the flipped PLC only', () => {
+    test('per-PLC checkbox posts the flipped PLC only', () => {
       is(h.posted.length, 1, 'one save');
       const posted = omronOf(h.posted[0]);
       is(posted[0].enabled, false, 'PLC 1 off');
       is(posted[1].enabled, false, 'PLC 2 untouched');
       is(h.posted[0].devices.filter(x => (x.protocol | 0) === 0).length, 1, 'Modbus device kept');
     });
-    test('toolbar turns every PLC on when one is off', () => {
-      h.d.getElementById('omToggle').click();
-    });
+    const all = h.d.getElementById('omAll');
+    ok(all, 'all-PLCs checkbox');
+    all.checked = true;
+    all.dispatchEvent(new h.dom.window.Event('change'));
     await tick();
-    test('toolbar posted all-on', () => {
+    test('"all" checkbox turns every Omron PLC on', () => {
       is(h.posted.length, 2, 'second save');
-      const posted = omronOf(h.posted[1]);
-      ok(posted.every(x => x.enabled === true), 'all enabled');
+      ok(omronOf(h.posted[1]).every(x => x.enabled === true), 'all enabled');
+    });
+    const tb = h.d.querySelector('[data-testplc="0"]');
+    ok(tb, 'test button');
+    tb.click();
+    await tick();
+    test('test button calls /api/omron/test with the card values', () => {
+      is(h.tests.length, 1, 'one test');
+      ok(h.tests[0].indexOf('host=192.168.1.6') >= 0, 'host: ' + h.tests[0]);
+      ok(h.tests[0].indexOf('port=9600') >= 0, 'port: ' + h.tests[0]);
+      ok(h.d.getElementById('omt_0').textContent.indexOf('OK') >= 0, 'result: ' + h.d.getElementById('omt_0').textContent);
     });
   }
 
-  // 2. no Omron PLC: the toolbar button explains instead of saving.
+  // 2. no Omron PLC: the "all" checkbox explains instead of saving.
   {
     const h = load([]);
     await tick();
-    h.d.getElementById('omToggle').click();
+    const all = h.d.getElementById('omAll');
+    all.checked = true;
+    all.dispatchEvent(new h.dom.window.Event('change'));
     await tick();
     test('no PLC: message, no save', () => {
       is(h.posted.length, 0, 'no POST');

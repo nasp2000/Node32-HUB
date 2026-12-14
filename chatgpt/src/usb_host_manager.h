@@ -86,6 +86,16 @@ struct UsbCdcDevice {
   #define USB_HOST_MAX_CDC_DEVICES 1
 #endif
 
+// ── USB pen (MSC) hooks — implemented in usb_msc_storage.cpp ─────────────────
+// The native host stack hands over a Mass Storage interface (class 8 / subclass 6 /
+// protocol 0x50) right after usb_host_device_open(). Return true = the MSC driver owns
+// the open device from here (claims the interface, closes it on disconnect). Return
+// false = the device is left untouched and the manager closes it as usual.
+// void* keeps this header free of IDF usb types (usb_device_handle_t / client handle).
+bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint8_t iface_alt,
+                        uint8_t in_ep, uint8_t out_ep, void* client_hdl);
+void usbMscNativeDetach(void* dev_hdl);
+
 // Default CDC line coding applied when a device connects.
 // The user can change baud/format at runtime via the web page.
 #define USB_HOST_DEFAULT_BAUD     115200

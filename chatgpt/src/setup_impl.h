@@ -433,6 +433,9 @@ void setup(){ // setup function added (missing caused undefined reference at lin
 #else
     usbHostBegin(); // Start USB Host stack and CDC-ACM class driver
 #endif
+#if ENABLE_USB_MSC_STORAGE==1
+    usbMscBegin();   // pen mounts on hot-plug (host task); flag off = no code
+#endif
 #endif
 #if ENABLE_GRBL == 1
     grblSenderInit(); // Initialise GRBL character-counting flow-control sender
@@ -442,9 +445,6 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     // on the first FTP page visit, so any reboot silently killed automatic
     // uploads until someone opened /ftp. Idempotent; the 30 s tick runs a
     // cycle only when enabled + auto_upload + interval elapsed + network up.
-#if ENABLE_USB_MSC_STORAGE==1
-    usbMscBegin();   // pen mounts on hot-plug (TinyUSB host task); flag off = no code
-#endif
     ftpClientInit();
 #endif
     heapTraceMark("modules");   // usb/grbl/ftp + the small per-module begins above

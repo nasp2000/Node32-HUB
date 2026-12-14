@@ -7,6 +7,8 @@
 #include "../http_abstraction.h"
 #include "../handlers_unified/modbus_handler.h"
 #include "../../modbus_poll.h"        // s7PollWriteValue / omronPollWriteValue
+#include "../../s7_client.h"
+#include "../../omron_client.h"
 #include "../renderers/modbus_renderer.h"
 #include "../renderers/page_render_common.h"
 #include "../assets/page_modbus_asset.h"
@@ -296,6 +298,33 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
 #endif // ENABLE_S7_CLIENT
 
 #if ENABLE_OMRON_CLIENT==1
+    // Teste de ligação S7 com os campos do formulário (não precisa de estar gravado):
+    // /api/s7/test?host=..&port=102&rack=0&slot=1
+    server.on("/api/s7/test", HTTP_POST, [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+#if ENABLE_S7_CLIENT==1
+        if (!request->hasParam("host") || request->getParam("host")->value().length() == 0) {
+            request->send(400, "application/json", "{\"success\":false,\"error\":\"host required\"}");
+            return;
+        }
+        const String host = request->getParam("host")->value();
+        const uint16_t port = request->hasParam("port") ? (uint16_t)request->getParam("port")->value().toInt() : 102;
+        const uint8_t rack = request->hasParam("rack") ? (uint8_t)request->getParam("rack")->value().toInt() : 0;
+        const uint8_t slot = request->hasParam("slot") ? (uint8_t)request->getParam("slot")->value().toInt() : 1;
+        S7Client c;
+        char js[128];
+        if (s7Connect(c, host.c_str(), port ? port : 102, rack, slot, 3000)) {
+            snprintf(js, sizeof(js), "{\"success\":true,\"pdu\":%u}", (unsigned)c.pduLength);
+            s7Close(c);
+        } else {
+            snprintf(js, sizeof(js), "{\"success\":false,\"error\":\"no S7 answer (IP, port, rack or slot)\"}");
+        }
+        request->send(200, "application/json", js);
+#else
+        request->send(404, "application/json", "{\"success\":false,\"error\":\"S7 not compiled\"}");
+#endif
+    });
+
     // Escrita FINS por query: /api/omron/write?dev=0&word=100&value=1234
     server.on("/api/omron/write", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
@@ -311,6 +340,36 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
         char js[96];
         snprintf(js, sizeof(js), "{\"success\":%s,\"code\":%u}", ok ? "true" : "false", (unsigned)code);
         request->send(200, "application/json", js);
+    });
+
+    // Teste de ligação FINS com os campos do formulário (não precisa de estar gravado):
+    // /api/omron/test?host=..&port=9600&node=0&udp=0|1 -> handshake + leitura de DM0
+    server.on("/api/omron/test", HTTP_POST, [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+#if ENABLE_OMRON_CLIENT==1
+        if (!request->hasParam("host") || request->getParam("host")->value().length() == 0) {
+            request->send(400, "application/json", "{\"success\":false,\"error\":\"host required\"}");
+            return;
+        }
+        const String host = request->getParam("host")->value();
+        const uint16_t port = request->hasParam("port") ? (uint16_t)request->getParam("port")->value().toInt() : 9600;
+        const uint8_t node = request->hasParam("node") ? (uint8_t)request->getParam("node")->value().toInt() : 0;
+        const bool udp = request->hasParam("udp") && request->getParam("udp")->value() == "1";
+        OmronClient c;
+        char js[160];
+        if (omronConnect(c, host.c_str(), port ? port : 9600, node, 3000, udp)) {
+            uint16_t w = 0, code = 0;
+            const bool rd = omronReadWords(c, OMRON_AREA_DM, 0, 1, &w, &code);
+            snprintf(js, sizeof(js), "{\"success\":true,\"node\":%u,\"read\":%s,\"code\":%u}",
+                     (unsigned)c.plcNode, rd ? "true" : "false", (unsigned)code);
+            omronClose(c);
+        } else {
+            snprintf(js, sizeof(js), "{\"success\":false,\"error\":\"no FINS answer (IP, port or node)\"}");
+        }
+        request->send(200, "application/json", js);
+#else
+        request->send(404, "application/json", "{\"success\":false,\"error\":\"Omron not compiled\"}");
+#endif
     });
 
     // Omron FINS/TCP page: /omron (fragmento + buildPageFrame, stream como o /s7)

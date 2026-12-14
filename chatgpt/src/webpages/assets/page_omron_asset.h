@@ -33,9 +33,6 @@ static const char PAGE_OMRON_HTML[] PROGMEM = R"OMHTML(<div class='page omron'><
 .omron table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
 .omron th{font-size:11px!important;color:#60a5fa;padding:4px;text-align:left;font-weight:600;border:none}
 .omron td{padding:3px 4px;text-align:left;border:none}
-.mb-state{width:auto!important;max-width:none!important;min-height:0!important;padding:7px 16px!important;margin:0!important;border-radius:999px!important;font-size:12px!important;font-weight:700!important;cursor:pointer;border:1px solid #334155;background:#0b1220;color:#94a3b8}
-.mb-state.on{color:#86efac;border-color:#166534;background:#052e16}
-.mb-state.off{color:#fca5a5;border-color:#7f1d1d;background:#2a0a0a}
 .omron .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #334155;color:#94a3b8;background:transparent;cursor:pointer}
 .omron .badge.on{color:#86efac;border-color:#166534;background:#052e16}
 .omron .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -80,6 +77,7 @@ var OM_S = {
      impTitle:'\u24D8 Import symbols (Name;Word;Type;Unit)',impHint:'One register per line: Name;Word;Type;Unit (Type = WORD/INT/DWORD/DINT/REAL/BOOL)',impPh:'MotorSpeed;100;INT;rpm',
      impGo:'Import into PLC',impPlc:'Target PLC',impDone:'registers added:',
      enableAll:'Activate all',disableAll:'Deactivate all',tToggle:'Turn every Omron PLC on or off in one click',
+     allActive:'Omron active (all PLCs)',test:'Test',tTest:'Test connection with these values (FINS node handshake)',
      write:'Write',tWordW:'Word (DM address) to write',tValW:'16-bit value to write',tSend:'Write it to the PLC (FINS Memory Area Write)',ok:'OK',fail:'failed',
      whyNoLink:'no link - FINS on port 9600, node number, PLC on this network',whyEnd:'PLC answered end code 0x'},
  pt:{home:'In\u00EDcio',charts:'Gr\u00E1ficos',live:'Live',title:'\uD83D\uDCE1 PLCs Omron',
@@ -105,6 +103,7 @@ var OM_S = {
      impTitle:'\u24D8 Importar s\u00EDmbolos (Nome;Palavra;Tipo;Unidade)',impHint:'Um registo por linha: Nome;Palavra;Tipo;Unidade (Tipo = WORD/INT/DWORD/DINT/REAL/BOOL)',impPh:'VelocidadeMotor;100;INT;rpm',
      impGo:'Importar para o PLC',impPlc:'PLC destino',impDone:'registos adicionados:',
      enableAll:'Activar todos',disableAll:'Desactivar todos',tToggle:'Liga ou desliga todos os PLCs Omron de uma vez',
+     allActive:'Omron activo (todos os PLCs)',test:'Testar',tTest:'Testa a ligação com estes valores (handshake FINS)',
      write:'Escrever',tWordW:'Palavra (endere\u00E7o DM) a escrever',tValW:'Valor 16-bit a escrever',tSend:'Escreve no PLC (FINS Memory Area Write)',ok:'OK',fail:'falhou',
      whyNoLink:'sem liga\u00E7\u00E3o - FINS na porta 9600, n\u00F3, PLC nesta rede',whyEnd:'o PLC respondeu end code 0x'}
 };
@@ -120,7 +119,7 @@ function om(k){var d=OM_PT?OM_S.pt:OM_S.en;return (d[k]!==undefined)?d[k]:(OM_S.
  <div class='row' style='margin-bottom:10px'>
   <button class='om-compact' id='add' type='button' style='padding:7px 16px;background:#1d4ed8;color:white;border:none;cursor:pointer;font-size:13px' title=''>+ Add PLC</button>
   <button class='om-compact' id='save' type='button' style='padding:10px 22px;background:#0e7490;color:white;border:none;cursor:pointer;font-size:14px;font-weight:bold' title=''>Save all</button>
-  <button class='mb-state off' id='omToggle' type='button' title=''></button>
+  <label style='display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px' title=''><input type='checkbox' id='omAll'><span id='omAllLbl'></span></label>
   <span id='omMsg'></span>
  </div>
  <details id='omImport' style='border:1px solid #0e7490;border-radius:8px;background:#0c1e35;margin:10px 0;padding:0'>
@@ -192,10 +191,8 @@ function applyText(){
   el('omH2a').textContent=om('sec1'); el('omH2b').textContent=om('sec2');
   el('add').textContent=om('add'); el('add').title=om('tAdd');
   el('save').textContent=om('saveAll'); el('save').title=om('tSave');
-  var any=omronList().some(function(d){return d.enabled;});
-  el('omToggle').className = 'mb-state ' + (any ? 'on' : 'off');
-  el('omToggle').textContent = (typeof _t === 'function') ? _t(any ? 'mbStateOn' : 'mbStateOff', '') : (any ? 'ACTIVE' : 'INACTIVE');
-  el('omToggle').title = om('tToggle');
+  el('omAllLbl').textContent = om('allActive');
+  el('omAll').title = om('tToggle');
   el('omLegendSum').innerHTML=om('legend')+' <span style="color:#94a3b8;font-weight:normal;font-size:12px">'+om('expand')+'</span>';
   el('omLegendUl').innerHTML=['l1','l2','l3','l4','l5'].map(function(k){return '<li>'+om(k)+'</li>';}).join('');
   applyImportText();
@@ -205,7 +202,10 @@ function rowHtml(d,di){
   var regs=(d.regs||[]).map(function(r,ri){return regRow(di,ri,r);}).join('');
   return '<div class="plc" data-di="'+di+'">'
    +'<header><h4>'+om('plc')+' '+(di+1)+'</h4>'
-   +'<button class="badge '+(d.enabled?'on':'')+'" type="button" data-toggleplc="'+di+'" title="'+esc(om('tEnable'))+'">'+(d.enabled?om('enabled'):om('disabled'))+'</button>'
+   +'<span class="badge '+(d.enabled?'on':'')+'">'+(d.enabled?om('enabled'):om('disabled'))+'</span>'
+   +'<label class="badge" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-k="enabled"'+(d.enabled?' checked':'')+' title="'+esc(om('tEnable'))+'"> '+om('enable')+'</label>'
+   +'<button class="om-compact" type="button" data-testplc="'+di+'" style="background:#0e7490;color:white;border:none;cursor:pointer" title="'+esc(om('tTest'))+'">'+om('test')+'</button>'
+   +'<span id="omt_'+di+'" class="muted" style="font-size:12px"></span>'
    +'<button class="om-compact" type="button" data-delplc="'+di+'" style="background:#7f1d1d;color:white;border:none;cursor:pointer" title="'+esc(om('tRemove'))+'">'+om('remove')+'</button></header>'
    +'<div class="grid">'
    +'<label class="f">'+om('host')+'<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.20" title="'+esc(om('tHost'))+'"></label>'
@@ -239,7 +239,18 @@ function regRow(di,ri,r){
 function render(){
   var l=omronList();
   el('plcs').innerHTML = l.length ? l.map(function(d,i){return rowHtml(d,i);}).join('') : '<p class="muted">'+om('noPlc')+'</p>';
-  el('plcs').querySelectorAll('[data-toggleplc]').forEach(function(b){b.onclick=function(){var i=Number(b.getAttribute('data-toggleplc'));var l=omronList();if(!l[i])return;l[i].enabled=!l[i].enabled;save();};});
+  var allCb=el('omAll'); if(allCb) allCb.checked=l.some(function(d){return d.enabled;});
+  el('plcs').querySelectorAll('[data-testplc]').forEach(function(b){b.onclick=function(){
+    var i=Number(b.getAttribute('data-testplc')); var card=b.closest('.plc'); var st=el('omt_'+i); if(!card)return;
+    var gv=function(k){var f=card.querySelector('.grid [data-k="'+k+'"]'); return f?f.value:'';};
+    var udp=card.querySelector('.grid [data-k="omronUdp"]'); var hasUdp=!!(udp&&udp.checked);
+    if(st)st.textContent='...';
+    fetch('/api/omron/test',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'host='+encodeURIComponent(gv('tcpHost'))+'&port='+encodeURIComponent(gv('tcpPort'))+'&node='+encodeURIComponent(gv('omronNode'))+(hasUdp?'&udp=1':'')})
+     .then(function(r){return r.json();})
+     .then(function(d2){if(st)st.textContent=d2.success?('OK node '+d2.node):('\u2717 '+esc(d2.error||'fail'));})
+     .catch(function(e){if(st)st.textContent='\u2717 '+e;});
+  };});
+  el('plcs').querySelectorAll('.plc [data-k="enabled"]').forEach(function(cb){cb.onchange=function(){save();};});
   el('plcs').querySelectorAll('[data-delplc]').forEach(function(b){b.onclick=function(){delPlc(Number(b.getAttribute('data-delplc')));};});
   el('plcs').querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){var p=b.getAttribute('data-del').split(':');delReg(Number(p[0]),Number(p[1]));};});
   el('plcs').querySelectorAll('[data-addreg]').forEach(function(b){b.onclick=function(){addReg(Number(b.getAttribute('data-addreg')));};});
@@ -249,6 +260,7 @@ function collect(){
   var l=omronList();
   el('plcs').querySelectorAll('.plc').forEach(function(card,i){
     var d=l[i]; if(!d) return;
+    var ec=card.querySelector('[data-k="enabled"]'); if(ec) d.enabled=!!ec.checked;
     card.querySelectorAll('.grid [data-k]').forEach(function(f){
       var k=f.getAttribute('data-k');
       if(k==='pollMin'){d.pollMs=Math.max(1,Number(f.value))*60000;return;}
@@ -375,10 +387,10 @@ function omTabs(){
   wrap.insertBefore(bar,boxes[0]); show(0);
 }
 applyText();
-el('omToggle').onclick=function(){
-  var l=omronList(); if(!l.length){ el('omMsg').textContent=om('noPlc'); return; }
-  var turnOn=!l.some(function(d){return d.enabled;});
-  l.forEach(function(d){d.enabled=turnOn;});
+el('omAll').onchange=function(){
+  var l=omronList(); if(!l.length){ el('omMsg').textContent=om('noPlc'); this.checked=false; return; }
+  var on=this.checked; l.forEach(function(d){d.enabled=on;});
+  document.querySelectorAll('.plc [data-k="enabled"]').forEach(function(cb){cb.checked=on;});
   save();
 };
 el('add').onclick=addPlc;

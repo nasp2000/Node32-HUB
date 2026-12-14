@@ -56,10 +56,11 @@ Serial Host Link is explicitly **out of scope** (UART belongs to the RS-232 modu
 
 Reuse `/s7`'s compact metrics, tooltips on every control, i18n EN+PT, impeccable 0 findings.
 
-**Enable/disable:** each PLC card's state badge is the control — one click flips that PLC
-between *activado* and *desactivado* and saves. The toolbar button does the same for every
-Omron PLC at once (*Activar todos* / *Desactivar todos*), so a PLC can be parked without
-deleting its registers.
+**Enable/disable:** each PLC card has an *enable* checkbox (ticking it saves; same format as
+`/s7`). The toolbar checkbox *Omron active (all PLCs)* flips every Omron PLC at once, so a PLC
+can be parked without deleting its registers. Each card has a **Test** button
+(`POST /api/omron/test?host&port&node[&udp=1]`) that runs the FINS handshake and reads DM0 with
+the values in the form (no save needed) and shows `OK node <n>` or the error.
 
 ## 5. Simulator (`Others/Simulator/Simulator.ino`)
 
