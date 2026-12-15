@@ -553,6 +553,7 @@ static void taskInitFlash(void *param){
             // loadConfig() in setup() tried to read LittleFS before mount, so it used defaults.
             // This call picks up the actual saved config from LittleFS (including system_name).
             configManager.loadFromLittleFS();
+            configManager.ensureAllFieldsExist();
         }
 
         // Sync all global variables with the freshly updated ConfigManager values.

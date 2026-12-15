@@ -1556,6 +1556,7 @@ static void clientTask(void* /*arg*/) {
         if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
             directLogPrintf("[USB-HOST] client_handle_events error: %s\n", esp_err_to_name(err));
         }
+        if (!s_running) break;
 
         const TickType_t now = xTaskGetTickCount();
         if ((now - lastScanTick) >= pdMS_TO_TICKS(500)) {
@@ -2077,8 +2078,15 @@ void usbHostStop() {
     }
     (void)usb_host_lib_unblock();
 
-    if (wasRunning) {
-        vTaskDelay(pdMS_TO_TICKS(120));
+    // Both pump tasks must be gone before this task drains events or uninstalls
+    // the host: IDF allows one usb_host_lib_handle_events caller and the host
+    // object is freed by uninstall (a late call dereferences a null pointer).
+    for (int i = 0; i < 100 && (s_daemonTask || s_clientTask); i++) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    if (wasRunning && (s_daemonTask || s_clientTask)) {
+        directLogPrintf("[USB-HOST] stop: tasks still alive (daemon=%p client=%p)\n",
+                        (void*)s_daemonTask, (void*)s_clientTask);
     }
 
     for (int i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
