@@ -129,6 +129,8 @@ static uint8_t  s_ep_in = 0;
 static uint8_t  s_ep_out = 0;
 static bool     s_claimed = false;
 static uint32_t s_blocks = 0;
+static uint32_t s_part_lba = 0;
+static uint32_t s_part_sectors = 0;
 static uint32_t s_tag = 1;
 static usb_transfer_t*   s_xin = nullptr;
 static usb_transfer_t*   s_xout = nullptr;
@@ -286,7 +288,7 @@ static void mscNativeRelease(bool closeDevice) {
     s_dev = nullptr;
     s_client = nullptr;
     s_claimed = false;
-    s_iface = 0; s_ep_in = 0; s_ep_out = 0; s_blocks = 0;
+    s_iface = 0; s_ep_in = 0; s_ep_out = 0; s_blocks = 0; s_part_lba = 0; s_part_sectors = 0;
 }
 
 static void mscDoAttach() {
@@ -331,6 +333,86 @@ static void mscDoAttach() {
                            F(" (FAT32 512 only)"), WARN);
         mscNativeRelease(true);
         return;
+    }
+
+    // Picks the first data partition when the pen uses GPT/MBR; FatFs in this
+    // build has FF_LBA64=0 so it cannot follow a GPT protective MBR itself.
+    s_part_lba = 0;
+    s_part_sectors = s_blocks;
+    {
+        auto le32 = [](const uint8_t* p) -> uint32_t {
+            return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+        };
+        auto le64 = [&](const uint8_t* p) -> uint64_t {
+            return (uint64_t)le32(p) | ((uint64_t)le32(p + 4) << 32);
+        };
+        auto isFatVbr = [](const uint8_t* b) -> bool { return b[0] == 0xEB || b[0] == 0xE9 || b[0] == 0xE8; };
+        uint8_t sec[USB_MSC_SECTOR];
+        if (mscReadSector(0, sec)) {
+            if (!isFatVbr(sec) && sec[510] == 0x55 && sec[511] == 0xAA) {
+                bool found = false;
+                if (sec[446 + 4] == 0xEE) {   // GPT protective MBR
+                    uint8_t hdr[USB_MSC_SECTOR];
+                    if (mscReadSector(1, hdr) && memcmp(hdr, "EFI PART", 8) == 0) {
+                        const uint64_t entLba = le64(hdr + 72);
+                        const uint32_t numEnt = le32(hdr + 80);
+                        const uint32_t entSz  = le32(hdr + 84);
+                        if (entSz >= 128 && entSz <= 512 && numEnt > 0 && numEnt <= 128) {
+                            static const uint8_t msBasic[16] = {
+                                0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,
+                                0x87,0xC0,0x68,0xB6,0xB7,0x26,0x99,0xC7
+                            };
+                            uint32_t fbLba = 0, fbEnd = 0;
+                            const uint32_t lim = numEnt > 32 ? 32 : numEnt;
+                            for (uint32_t i = 0; i < lim && !found; ++i) {
+                                const uint64_t off = (uint64_t)i * entSz;
+                                const uint64_t secNo = entLba + off / USB_MSC_SECTOR;
+                                const uint32_t inSec = (uint32_t)(off % USB_MSC_SECTOR);
+                                if (secNo > 0xFFFFFFFFULL || inSec + 128 > USB_MSC_SECTOR) continue;
+                                if (!mscReadSector((uint32_t)secNo, hdr)) continue;
+                                uint8_t* e = hdr + inSec;
+                                bool zero = true;
+                                for (int k = 0; k < 16; ++k) if (e[k]) { zero = false; break; }
+                                if (zero) continue;
+                                const uint64_t first = le64(e + 32);
+                                const uint64_t last  = le64(e + 40);
+                                if (first == 0 || last < first || first >= s_blocks) continue;
+                                if (last >= s_blocks) last = s_blocks - 1; // clamp to capacity
+                                if (!fbLba) { fbLba = (uint32_t)first; fbEnd = (uint32_t)last; }
+                                if (memcmp(e, msBasic, 16) == 0) {
+                                    s_part_lba = (uint32_t)first;
+                                    s_part_sectors = (uint32_t)(last - first + 1);
+                                    found = true;
+                                }
+                            }
+                            if (!found && fbLba) {
+                                s_part_lba = fbLba;
+                                s_part_sectors = fbEnd - fbLba + 1;
+                                found = true;
+                            }
+                        }
+                    }
+                }
+                if (!found) {
+                    for (int p = 0; p < 4; ++p) {
+                        uint8_t* e = sec + 446 + p * 16;
+                        const uint8_t type = e[4];
+                        const uint32_t first = le32(e + 8);
+                        const uint32_t count = le32(e + 12);
+                        if (type != 0 && type != 0xEE && first > 0 && count > 0 && first < s_blocks) {
+                            s_part_lba = first;
+                            s_part_sectors = count;
+                            if ((uint64_t)first + count > s_blocks) s_part_sectors = s_blocks - first;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (s_part_lba) {
+            sendVirtualMessage(String(F("USB pen: partition start=")) + String((unsigned long)s_part_lba) +
+                               F(" sectors=") + String((unsigned long)s_part_sectors), INFO);
+        }
     }
 
     s_mounted = true;
@@ -424,7 +506,7 @@ static DSTATUS _msc_init(BYTE /*pdrv*/) { return _msc_status(0); }
 static DRESULT _msc_read(BYTE /*pdrv*/, BYTE* buff, DWORD sector, UINT count) {
     if (!s_mounted || !s_dev) return RES_NOTRDY;
     for (UINT i = 0; i < count; ++i) {
-        if (!mscReadSector(sector + i, buff + (size_t)i * USB_MSC_SECTOR)) {
+        if (!mscReadSector(sector + i + s_part_lba, buff + (size_t)i * USB_MSC_SECTOR)) {
             if (!s_readWarned) {
                 s_readWarned = true;
                 sendVirtualMessage(String(F("USB pen: read failed at lba ")) + String((unsigned long)(sector + i)), WARN);
@@ -437,7 +519,7 @@ static DRESULT _msc_read(BYTE /*pdrv*/, BYTE* buff, DWORD sector, UINT count) {
 static DRESULT _msc_write(BYTE /*pdrv*/, const BYTE* buff, DWORD sector, UINT count) {
     if (!s_mounted || !s_dev) return RES_NOTRDY;
     for (UINT i = 0; i < count; ++i) {
-        if (!mscWriteSector(sector + i, buff + (size_t)i * USB_MSC_SECTOR)) return RES_ERROR;
+        if (!mscWriteSector(sector + i + s_part_lba, buff + (size_t)i * USB_MSC_SECTOR)) return RES_ERROR;
     }
     return RES_OK;
 }
@@ -448,7 +530,7 @@ static DRESULT _msc_ioctl(BYTE /*pdrv*/, BYTE cmd, void* buff) {
             return mscSyncCache() ? RES_OK : RES_ERROR;
         case GET_SECTOR_COUNT:
             if (!s_mounted) return RES_NOTRDY;
-            *(DWORD*)buff = (DWORD)s_blocks;
+            *(DWORD*)buff = (DWORD)(s_part_sectors ? s_part_sectors : s_blocks);
             return RES_OK;
         case GET_SECTOR_SIZE:
             if (!s_mounted) return RES_NOTRDY;
