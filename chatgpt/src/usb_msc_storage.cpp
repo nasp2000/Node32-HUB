@@ -50,6 +50,7 @@ static volatile bool    s_mounted = false;
 static volatile bool    s_firstWriteLogged = false;
 static FATFS*           s_fs = nullptr;
 static bool             s_diskio = false;
+static bool mscReadSector(uint32_t lba, uint8_t* dst);
 
 // Forward declarations of the diskio callbacks (each backend implements them).
 static DSTATUS _msc_status(BYTE pdrv);
