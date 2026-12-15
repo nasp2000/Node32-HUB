@@ -1,4 +1,8 @@
-# FTP Upload — `/ftp`
+# FTP Upload
+
+Local source supports **USB:/** (USB pen, when mounted) alongside SD:/, PSRAM:/ and LFS:/;
+the USB folders appear in `/api/ftp-folders` and the source dropdown when mounted. FTP
+uploads from `FTP_FS_USB` use the same `fs::FS` VFS wrapper and remove-after-upload path. — `/ftp`
 
 > Reference for the **FTP client configuration page**: plain-FTP (PASV) connection
 > settings with login/password or anonymous, plus the automatic folder monitor

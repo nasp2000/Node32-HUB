@@ -40,7 +40,7 @@ const char PAGE_FTP[] PROGMEM = R"HTML(
 </div>
 <div class='section'>
 <h3 data-i18n='ftpLocalLbl'>Local folder</h3>
-<div class='section-desc' data-i18n='ftpLocalDesc'>Source folder on SD, PSRAM VFS or internal flash (LittleFS)</div>
+<div class='section-desc' data-i18n='ftpLocalDesc'>Source folder on SD, PSRAM VFS, USB pen or internal flash (LittleFS)</div>
 <select id='ftp_local_dir' name='ftp_local_dir' title='Local folder' data-i18n-title='ftpTipLocal' style='width:100%;padding:10px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px'>
 <option value=''>Loading...</option>
 </select>
@@ -331,7 +331,7 @@ function ftpLoadFolders(want) {
     .then(function(r) { return r.json(); })
     .then(function(arr) {
       if (!Array.isArray(arr) || !arr.length) return;
-      var groups = { 'SD:/':'SD card', 'PSRAM:/':'PSRAM VFS', 'LFS:/':'Internal flash (LittleFS)' };
+      var groups = { 'USB:/':'USB Pen', 'SD:/':'SD card', 'PSRAM:/':'PSRAM VFS', 'LFS:/':'Internal flash (LittleFS)' };
       sel.innerHTML = '';
       var seenGroup = {};
       var selected = false;

@@ -142,6 +142,11 @@ request->send(503, "text/html; charset=UTF-8",
         // Determine which storage to list based on the requested value and available backends.
         // Order everywhere (default + selector): SD card, Flash (LittleFS), PSRAM.
         auto resolveDefaultStorageType = []() -> String {
+#if ENABLE_USB_MSC_STORAGE==1
+            if (usbMscFileSystem() != nullptr) {
+                return "usb";   // active sink (first writer priority)
+            }
+#endif
 #if ENABLE_SDCARD==1
             if (sdcardIsMounted()) {
                 return "sd";
@@ -486,6 +491,11 @@ request->send(503, "text/html; charset=UTF-8",
         res->print(F("<div style='margin-bottom:10px;padding:8px;background:#0a1929;border:1px solid #3b82f6;border-radius:6px'>"));
         res->print(F("<label style='font-size:13px;color:#94a3b8;margin-right:8px' data-i18n='filesStorageLabel'>&#128190; Storage:</label>"));
         res->print(F("<select id='storage-select' onchange='switchStorage()' style='padding:4px 8px;border:1px solid #3b82f6;border-radius:4px;background:#0f172a;color:#e0e7ff;font-size:12px;cursor:pointer'>"));
+        if (usbReadyForSelector) {
+            res->print(F("<option value='usb'"));
+            if(storageType == "usb") res->print(F(" selected"));
+            res->print(F(">&#128190; USB Pen</option>"));
+        }
 #if ENABLE_SDCARD==1
         if (sdcardIsMounted()) {
             res->print(F("<option value='sd'"));
@@ -500,11 +510,6 @@ request->send(503, "text/html; charset=UTF-8",
     if(!flashReadyForSelector) res->print(F(" (not mounted)"));
         res->print(F("</option>"));
 #endif
-        if (usbReadyForSelector) {
-            res->print(F("<option value='usb'"));
-            if(storageType == "usb") res->print(F(" selected"));
-            res->print(F(">&#128190; USB Pen</option>"));
-        }
         if (psramFound() || psramVFSIsEnabled()) {
             res->print(F("<option value='psram'"));
             if(storageType == "psram") res->print(F(" selected"));

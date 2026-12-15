@@ -759,6 +759,7 @@ function initSdcardPage(){
         var line=(j.storage_mode||'SD Card')+' | '+(window._t?window._t('sdStatusMounted','Mounted'):'Mounted')+'='+(j.mounted?(window._t?window._t('opYes','Yes'):'Yes'):(window._t?window._t('opNo','No'):'No'));
         if(j.mounted)line+=' | Total='+fmtMB(j.total_bytes)+' | '+(window._t?window._t('sdStatusUsed','Used'):'Used')+'='+fmtMB(j.used_bytes);
         if(j.flash_total_bytes)line+=' | '+(window._t?window._t('sdStatusFlash','Flash'):'Flash')+'='+fmtMB(j.flash_used_bytes)+'/'+fmtMB(j.flash_total_bytes);
+        if(typeof j.usb_pen_mounted==='boolean'){var ul=(window._t?window._t('sdStatusUsbPen','USB Pen'):'USB Pen')+' | '+(window._t?window._t('sdStatusMounted','Mounted'):'Mounted')+'='+(j.usb_pen_mounted?(window._t?window._t('opYes','Yes'):'Yes'):(window._t?window._t('opNo','No'):'No'));if(j.usb_pen_mounted)ul+=' | Total='+fmtMB(j.usb_pen_total_bytes)+' | '+(window._t?window._t('sdStatusUsed','Used'):'Used')+'='+fmtMB(j.usb_pen_used_bytes)+' | '+(window._t?window._t('sdStatusFree','Free'):'Free')+'='+fmtMB(j.usb_pen_free_bytes);line+=' | '+ul;}
         info.textContent=line;
     }
     function load(){fetch('/api/sd-status',{cache:'no-store'}).then(r=>r.json()).then(render).catch(()=>{if(info)info.textContent=(window._t?window._t('sdStatusFailure','SD status failed'):'SD status failed');});}

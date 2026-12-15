@@ -13,6 +13,7 @@
 #include "psram_vfs.h"
 #include "psram_helpers.h"
 #include "littlefs_manager.h"
+#include "usb_msc_storage.h"
 #include "diag_trace.h"     // RTC-RAM breadcrumbs (survive a WDT reset)
 #include <WiFiClient.h>
 #include <esp_task_wdt.h>   // feed IDLE0's watchdog during long transfers (see ftpWdtFeed)
@@ -233,12 +234,13 @@ FtpLocalFs ftpParseLocalRef(const char* ref, const char*& outPath) {
     if (ref && strncmp(ref, "SD:", 3) == 0) { outPath = ref[3] ? ref + 3 : "/"; return FTP_FS_SD; }
     if (ref && strncmp(ref, "PSRAM:", 6) == 0) { outPath = ref[6] ? ref + 6 : "/"; return FTP_FS_PSRAM; }
     if (ref && strncmp(ref, "LFS:", 4) == 0) { outPath = ref[4] ? ref + 4 : "/"; return FTP_FS_LFS; }
+    if (ref && strncmp(ref, "USB:", 4) == 0) { outPath = ref[4] ? ref + 4 : "/"; return FTP_FS_USB; }
     outPath = (ref && *ref) ? ref : "/";
     return FTP_FS_AUTO;
 }
 
-FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive) {
-    if (fs == FTP_FS_AUTO) return sdActive ? FTP_FS_SD : FTP_FS_PSRAM;
+FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive, bool usbActive) {
+    if (fs == FTP_FS_AUTO) { if (usbActive) return FTP_FS_USB; return sdActive ? FTP_FS_SD : FTP_FS_PSRAM; }
     return fs;
 }
 
@@ -247,10 +249,11 @@ FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive) {
 // pack with no card, or "LFS:" where LittleFS did not mount. Fall back to the
 // board's own storage (AUTO: SD when active, otherwise LittleFS + the PSRAM hot
 // tier) instead of disabling FTP; both directions must keep working.
-FtpLocalFs ftpNormalizeLocalFs(FtpLocalFs asked, bool sdActive, bool lfsActive, bool psramActive) {
+FtpLocalFs ftpNormalizeLocalFs(FtpLocalFs asked, bool sdActive, bool lfsActive, bool psramActive, bool usbActive = false) {
     if (asked == FTP_FS_SD    && !sdActive)    return FTP_FS_AUTO;
     if (asked == FTP_FS_LFS   && !lfsActive)   return FTP_FS_AUTO;
     if (asked == FTP_FS_PSRAM && !psramActive) return FTP_FS_AUTO;
+    if (asked == FTP_FS_USB   && !usbActive)   return FTP_FS_AUTO;
     return asked;
 }
 
@@ -263,6 +266,7 @@ bool ftpIsProtectedUploadPath(const char* path) {
     if (strncmp(p, "SD:", 3) == 0) p += 3;
     else if (strncmp(p, "LFS:", 4) == 0) p += 4;
     else if (strncmp(p, "PSRAM:", 6) == 0) p += 6;
+    else if (strncmp(p, "USB:", 4) == 0) p += 4;
     if (*p == '\0') return false;
     // Exact "/config" or anything underneath it (trailing slashes tolerated).
     if (strcmp(p, "/config") == 0) return true;
@@ -833,6 +837,53 @@ static void ftpLfsScan(const String& dirPath, const String& relPrefix, const cha
 #endif
 }
 
+static void ftpUsbScan(const String& dirPath, const String& relPrefix, const char* filter,
+                       std::vector<FtpCandidate, PsramAllocatorStd<FtpCandidate>>& out) {
+    if (out.size() >= FTP_MAX_PENDING) return;
+#if ENABLE_USB_MSC_STORAGE==1
+    fs::FS* ufs = usbMscFileSystem();
+    if (!ufs) return;
+    std::vector<String, PsramAllocatorStd<String>> subDirs;
+    File d = ufs->open(dirPath);
+    if (d && d.isDirectory()) {
+        File f = d.openNextFile();
+        while (f) {
+            if (f.isDirectory()) {
+                String sub = dirPath;
+                if (!sub.endsWith("/")) sub += "/";
+                sub += ftpBaseName(String(f.name()));
+                if (ftpIsProtectedUploadPath(sub.c_str())) { f.close(); f = d.openNextFile(); continue; }
+                subDirs.push_back(sub);
+            } else {
+                String full = String(f.name());
+                if (ftpIsProtectedUploadPath(full.c_str())) { f.close(); f = d.openNextFile(); continue; }
+                String base = ftpBaseName(full);
+                size_t sz = f.size();
+                if (sz > 0 && ftpMatchFilter(full.c_str(), filter)) {
+                    FtpCandidate c;
+                    c.fs = FTP_FS_USB;
+                    c.relPath = relPrefix.isEmpty() ? base : relPrefix + "/" + base;
+                    c.readPath = dirPath.endsWith("/") ? dirPath + base : dirPath + "/" + base;
+                    c.size = sz;
+                    out.push_back(c);
+                }
+            }
+            f.close();
+            f = d.openNextFile();
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+    }
+    if (d) d.close();
+    for (size_t i = 0; i < subDirs.size() && out.size() < FTP_MAX_PENDING; i++) {
+        String base = ftpBaseName(subDirs[i]);
+        String subRel = relPrefix.isEmpty() ? base : relPrefix + "/" + base;
+        ftpUsbScan(subDirs[i], subRel, filter, out);
+    }
+#else
+    (void)dirPath; (void)relPrefix; (void)filter;
+#endif
+}
+
 static void ftpPsramScan(const String& folder, const char* filter,
                          std::vector<FtpCandidate, PsramAllocatorStd<FtpCandidate>>& out) {
     if (!psramVFSIsEnabled()) return;
@@ -865,7 +916,8 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
     const bool sdActive = sdcardShouldUseSD();
     const bool lfsActive = littlefsBegin() && littlefsMounted();
     const bool psramActive = psramVFSIsEnabled();
-    FtpLocalFs asked = ftpNormalizeLocalFs(parsed, sdActive, lfsActive, psramActive);
+    const bool usbActive = (usbMscFileSystem() != nullptr);
+    FtpLocalFs asked = ftpNormalizeLocalFs(parsed, sdActive, lfsActive, psramActive, usbActive);
     if (asked != parsed) {
         static bool warnedFallback = false;
         if (!warnedFallback) {
@@ -881,8 +933,8 @@ static void ftpListCandidates(std::vector<FtpCandidate, PsramAllocatorStd<FtpCan
         sendVirtualMessage(String(F("FTP: refusing protected path (never uploaded): ")) + path, WARN, false, true);
         return;
     }
-    FtpLocalFs fs = ftpResolveLocalFs(asked, sdActive);
-    if (fs == FTP_FS_SD) ftpSdScan(path, "", filter, out);
+    FtpLocalFs fs = ftpResolveLocalFs(asked, sdActive, usbActive);
+    if (fs == FTP_FS_USB) ftpUsbScan(path, "", filter, out);
     else if (asked == FTP_FS_AUTO && !sdActive) {
         // Parity without SD: LittleFS mirrors (durable tier — the same content
         // SD would hold) PLUS the PSRAM hot tier (unflushed windows, blobs),
@@ -1204,6 +1256,15 @@ bool ftpUploadFileImpl(FtpLocalFs fs, const String& localPath, const String& rem
         sdMutexUnlock();
     }
 #endif
+#if ENABLE_USB_MSC_STORAGE==1
+    if (!useSd && !usePsram && fs == FTP_FS_USB) {
+        fs::FS* ufs = usbMscFileSystem();
+        if (ufs) {
+            f = ufs->open(localPath, FILE_READ);
+            if (f && !f.isDirectory()) fileSize = f.size();
+        }
+    }
+#endif
 #if ENABLE_FILESYSTEM==1
     if (!useSd && !usePsram && fs == FTP_FS_LFS) {
         // Open+size only, same rule as the SD path: the stream re-locks per
@@ -1287,6 +1348,11 @@ bool ftpUploadFileImpl(FtpLocalFs fs, const String& localPath, const String& rem
 #if ENABLE_FILESYSTEM==1
                             if (littlefsBegin()) getLittleFS().remove(localPath);
 #endif
+                        } else if (fs == FTP_FS_USB) {
+#if ENABLE_USB_MSC_STORAGE==1
+                            fs::FS* ufs = usbMscFileSystem();
+                            if (ufs) ufs->remove(localPath);
+#endif
                         }
                         // PSRAM VFS has per-file remove only via folder cleanup; kept local.
                     } else detail += " (size mismatch, kept local)";
@@ -1303,7 +1369,7 @@ bool ftpUploadFileImpl(FtpLocalFs fs, const String& localPath, const String& rem
     s_status.lastTime = millis();
     s_status.lastCode = ok ? 226 : 500;
     if (ok) s_status.okCount++; else s_status.failCount++;
-    strncpy(s_status.activeSource, useSd ? "SD" : (usePsram ? "PSRAM" : "LFS"), sizeof(s_status.activeSource) - 1);
+    strncpy(s_status.activeSource, useSd ? "SD" : (usePsram ? "PSRAM" : (fs == FTP_FS_USB ? "USB" : "LFS")), sizeof(s_status.activeSource) - 1);
     // Durable history for the page (survives the reboot that used to erase it).
     ftpStatusStoreRecord(remoteName.c_str(), (uint32_t)fileSize, ok, detail.c_str());
     ftpUnlock();
@@ -1336,13 +1402,13 @@ static int ftpRunCycle(String& detail) {
     // the lock held so a rotation cannot interleave mid-listing (HISTORIC #57).
     const char* pathP = nullptr;
     FtpLocalFs fs = ftpParseLocalRef(localRef.c_str(), pathP);
-    fs = ftpResolveLocalFs(fs, sdcardShouldUseSD());
+    fs = ftpResolveLocalFs(fs, sdcardShouldUseSD(), usbMscFileSystem() != nullptr);
 #if ENABLE_FILESYSTEM==1
     bool touchesFlash = false;
     {
         const char* lpP = nullptr;
         FtpLocalFs askedFs = ftpParseLocalRef(localRef.c_str(), lpP);
-        touchesFlash = (fs == FTP_FS_LFS) || (askedFs == FTP_FS_AUTO && !sdcardShouldUseSD());
+        touchesFlash = (fs == FTP_FS_LFS) || (askedFs == FTP_FS_AUTO && !sdcardShouldUseSD() && usbMscFileSystem() == nullptr);
     }
 #endif
     std::vector<FtpCandidate, PsramAllocatorStd<FtpCandidate>> cands;

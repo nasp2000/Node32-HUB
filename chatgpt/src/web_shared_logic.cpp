@@ -10,7 +10,8 @@
 #include "usb_host_manager.h"
 #include "littlefs_manager.h"
 #include "sd_status_flags.h"   // /api/sd-status "disabled" (BACKLOG SD-4)
-#include "sdcard.h"         // sdMutexGetSnapshot (SD mutex owner in /api/sd-status)
+#include "sdcard.h"
+#include "usb_msc_storage.h"         // sdMutexGetSnapshot (SD mutex owner in /api/sd-status)
 #include <esp_task_wdt.h>   // feed the task WDT inside the long monitor JSON loops (async_tcp)
 
 bool sharedWebBufferDadosLock(TickType_t timeoutTicks, bool& didLockOut) {
@@ -499,6 +500,27 @@ String sharedWebBuildSdStatusJson() {
         sharedWebAppendUInt64(json, littlefsTotalBytes());
         json += F(",\"flash_used_bytes\":");
         sharedWebAppendUInt64(json, littlefsUsedBytes());
+    }
+#endif
+#if ENABLE_USB_MSC_STORAGE==1
+    {
+        const bool usbMounted = (usbMscFileSystem() != nullptr);
+        json += F(",\"usb_pen_enabled\":");
+        json += configManager.getUsbPenEnabled() ? F("true") : F("false");
+        json += F(",\"usb_pen_mounted\":");
+        json += usbMounted ? F("true") : F("false");
+        if (usbMounted) {
+            uint64_t usbTotal = 0, usbFree = 0;
+            if (usbMscSpace(usbTotal, usbFree)) {
+                uint64_t usbUsed = (usbTotal > usbFree) ? (usbTotal - usbFree) : 0;
+                json += F(",\"usb_pen_total_bytes\":");
+                sharedWebAppendUInt64(json, usbTotal);
+                json += F(",\"usb_pen_used_bytes\":");
+                sharedWebAppendUInt64(json, usbUsed);
+                json += F(",\"usb_pen_free_bytes\":");
+                sharedWebAppendUInt64(json, usbFree);
+            }
+        }
     }
 #endif
     json += '}';

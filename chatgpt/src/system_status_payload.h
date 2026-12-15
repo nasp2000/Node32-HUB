@@ -27,6 +27,7 @@
 #include "psram_vfs.h"
 #include "sd_diagnostics.h"
 #include "sdcard.h"
+#include "usb_msc_storage.h"
 #include "structures.h"
 
 #if ENABLE_UNIKON==1
@@ -503,6 +504,25 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
     out["sd_structured"] = configManager.getSdcardStructured();
     out["sd_format"] = configManager.getSdcardFormat();
     out["sd_max_size_mb"] = configManager.getSdcardMaxSize();
+
+#if ENABLE_USB_MSC_STORAGE==1
+    out["feature_usb_msc_storage"] = true;
+    out["usb_pen_enabled"] = configManager.getUsbPenEnabled();
+    const bool usbPenMounted = (usbMscFileSystem() != nullptr);
+    out["usb_pen_mounted"] = usbPenMounted;
+    out["usb_pen_active"] = usbPenMounted;   // first sink of the data writers
+    out["usb_pen_format"] = "FAT32";
+    if (usbPenMounted) {
+        uint64_t usbTotal = 0, usbFree = 0;
+        if (usbMscSpace(usbTotal, usbFree)) {
+            uint64_t usbUsed = (usbTotal > usbFree) ? (usbTotal - usbFree) : 0;
+            out["usb_pen_total_mb"] = (int)(usbTotal / (1024ULL * 1024ULL));
+            out["usb_pen_used_mb"] = (int)(usbUsed / (1024ULL * 1024ULL));
+            out["usb_pen_free_mb"] = (int)(usbFree / (1024ULL * 1024ULL));
+            out["usb_pen_usage_pct"] = (usbTotal > 0) ? (int)((usbUsed * 100ULL) / usbTotal) : 0;
+        }
+    }
+#endif
 
     out["storage_mode"] = getStorageModeString();
     out["storage_volatile"] = (currentStorageMode == STORAGE_MODE_PSRAM);

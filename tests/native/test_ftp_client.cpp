@@ -193,7 +193,7 @@ bool ftpIsConnectFailure(const char* detail) {
 
 // Mirrors the FS-prefix local reference parsing introduced with the
 // SD:/PSRAM:/LFS:/ local folder drop-down (see ftp_client.h).
-enum { FTP_FS_SD = 0, FTP_FS_PSRAM = 1, FTP_FS_LFS = 2, FTP_FS_AUTO = 3 };
+enum { FTP_FS_SD = 0, FTP_FS_PSRAM = 1, FTP_FS_LFS = 2, FTP_FS_AUTO = 3, FTP_FS_USB = 4 };
 
 const char* ftpLocalFsPrefix(const char* ref, const char*& outRest) {
     if (!ref) return nullptr;
@@ -211,6 +211,7 @@ bool ftpIsProtectedUploadPath(const char* path) {
     if (strncmp(p, "SD:", 3) == 0) p += 3;
     else if (strncmp(p, "LFS:", 4) == 0) p += 4;
     else if (strncmp(p, "PSRAM:", 6) == 0) p += 6;
+    else if (strncmp(p, "USB:", 4) == 0) p += 4;
     if (*p == '\0') return false;
     if (strcmp(p, "/config") == 0) return true;
     if (strncmp(p, "/config/", 8) == 0) return true;
@@ -223,10 +224,11 @@ bool ftpIsProtectedUploadPath(const char* path) {
 // Mirrors ftpNormalizeLocalFs() in ftp_client.cpp: a prefix naming a backend
 // this board cannot use must not silence the upload — and the fallback has to
 // work in both directions (SD-only board, LittleFS-only board, PSRAM-only).
-int ftpNormalizeLocalFs(int asked, bool sdActive, bool lfsActive, bool psramActive) {
+int ftpNormalizeLocalFs(int asked, bool sdActive, bool lfsActive, bool psramActive, bool usbActive = false) {
     if (asked == FTP_FS_SD    && !sdActive)    return FTP_FS_AUTO;
     if (asked == FTP_FS_LFS   && !lfsActive)   return FTP_FS_AUTO;
     if (asked == FTP_FS_PSRAM && !psramActive) return FTP_FS_AUTO;
+    if (asked == FTP_FS_USB   && !usbActive)   return FTP_FS_AUTO;
     return asked;
 }
 
@@ -516,4 +518,11 @@ TEST_CASE("protected upload path: /config never leaves the device") {
     // Look-alikes are NOT protected (prefix match would over-block).
     CHECK(ftpIsProtectedUploadPath("/configx") == false);
     CHECK(ftpIsProtectedUploadPath("/configuration") == false);
+}
+
+TEST_CASE("USB pen FTP source prefix and fallback") {
+    CHECK(ftpIsProtectedUploadPath("USB:/config/system.json"));
+    CHECK(!ftpIsProtectedUploadPath("USB:/Modbus-TCP/day.csv"));
+    CHECK(ftpNormalizeLocalFs(FTP_FS_USB, true, true, true, true) == FTP_FS_USB);
+    CHECK(ftpNormalizeLocalFs(FTP_FS_USB, true, true, true, false) == FTP_FS_AUTO);
 }

@@ -1,4 +1,9 @@
-# Status — `/status`
+# Status
+
+When the firmware reports `feature_usb_msc_storage` (`ENABLE_USB_MSC_STORAGE=1`), the
+System tab includes a **USB PEN** module section (Enabled / Mounted / Space / Free / Format)
+populated from `usb_pen_enabled`, `usb_pen_mounted`, `usb_pen_total_mb`, `usb_pen_used_mb`,
+`usb_pen_free_mb` and `usb_pen_usage_pct` in `/api/status` — generic across packs. — `/status`
 
 > One-stop reference for the **Status / system overview page**: purpose, layout, every
 > button, client logic, API endpoint and the firmware-side status payload. Written for both

@@ -14,9 +14,10 @@
 
 Browse, filter, select, download, delete, rename, create and upload files across **four
 storage backends**: microSD card, internal Flash (LittleFS), PSRAM virtual filesystem and
-(optionally, when mounted) a **USB Pen** (`storage=usb`). The USB option appears in the
-storage selector only while `/usb` is mounted; it is exposed through a VFS wrapper around
-the FAT32 mount, so the same fs::FS actions and download path apply.
+(optionally, when mounted) a **USB Pen** (`storage=usb`). The USB option appears first in the
+storage selector only while `/usb` is mounted and is the **default storage** when mounted
+(active sink priority: USB pen → SD → LittleFS/PSRAM); it uses a VFS wrapper around the
+FAT32 mount, so the same fs::FS actions and download path apply.
 Server-rendered table (pagination 10/page, sortable by name or date), keyboard shortcuts,
 context menu and multi-select deletion.
 

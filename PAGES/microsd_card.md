@@ -21,7 +21,9 @@ touches `/config`) or **PSRAM** (volatile, temporary only — G-code, buffers). 
 interval, on/off switch, file format, email report, auto-cleanup (always active: only
 threshold % + keep days), optional USB-pen support (`#sd_usb_pen` — shown only when
 `/api/sdcard-config` reports `usb_pen_enabled`; off frees heap by stopping the USB host,
-on remounts `/usb`), and mount/unmount/refresh of the card. The page is **always
+on remounts `/usb`), the default status line shows **USB Pen | Mounted=Yes | Total/Used/Free**
+when `/api/sd-status` reports `usb_pen_mounted` (managed generically by auto.js), and
+mount/unmount/refresh of the card. The page is **always
 available** — on SD-less boards it doubles as the Flash/PSRAM storage status/config page.
 Whether the SD backend exists at all is a **build decision of the board profile**
 (`ENABLE_SDCARD`), not a page setting: the N16R8 builds (RAMBOX, RS232, ENVIRONMENT,

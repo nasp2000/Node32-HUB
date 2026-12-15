@@ -217,3 +217,12 @@ TEST_CASE("Storage tab carries the optional USB pen support toggle") {
     CHECK(html.find("data-i18n='sdUsbPen'") != std::string::npos);
     CHECK(html.find("data-i18n-title='sdTipUsbPen'") != std::string::npos);
 }
+
+TEST_CASE("Status and Storage surfaces render the USB pen when reported") {
+    const std::string st = readSrc("webpages/renderers/status_page_renderer.cpp");
+    CHECK(st.find("statusSecUsbPen") != std::string::npos);
+    CHECK(st.find("usb_pen_mounted") != std::string::npos);
+    const std::string aj = readSrc("webpages/auto_js.h");
+    CHECK(aj.find("sdStatusUsbPen") != std::string::npos);
+    CHECK(aj.find("usb_pen_mounted") != std::string::npos);
+}

@@ -10,6 +10,7 @@
 #include "../../structures.h"
 #include "../../psram_vfs.h"
 #include "../../littlefs_manager.h"
+#include "../../usb_msc_storage.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -19,6 +20,26 @@ void handleFtpFoldersGet(HttpRequest& req, HttpResponse& res) {
     JsonArray arr = doc.to<JsonArray>();
     // Each filesystem contributes its root + primary (1-level) folders, prefixed
     // so the UI can group by source and the engine can resolve the filesystem.
+#if ENABLE_USB_MSC_STORAGE==1
+    if (fs::FS* ufs = usbMscFileSystem()) {
+        arr.add("USB:/");
+        File root = ufs->open("/");
+        if (root && root.isDirectory()) {
+            File entry = root.openNextFile();
+            while (entry) {
+                if (entry.isDirectory()) {
+                    String nm = String(entry.name());
+                    if (!nm.startsWith("/")) nm = "/" + nm;
+                    arr.add("USB:" + nm);
+                }
+                entry.close();
+                entry = root.openNextFile();
+                vTaskDelay(pdMS_TO_TICKS(1));
+            }
+        }
+        if (root) root.close();
+    }
+#endif
 #if ENABLE_SDCARD==1
     if (sdcardIsMounted()) {
         arr.add("SD:/");

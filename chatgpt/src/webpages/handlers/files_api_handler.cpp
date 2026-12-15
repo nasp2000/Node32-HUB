@@ -88,6 +88,9 @@ String resolveStorageType(AsyncWebServerRequest* request) {
         return storageType;
     }
 
+#if ENABLE_USB_MSC_STORAGE==1
+    if (usbMscFileSystem() != nullptr) return "usb";
+#endif
 #if ENABLE_SDCARD==1
     if (sdcardIsMounted()) {
         return "sd";

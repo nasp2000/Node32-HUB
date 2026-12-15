@@ -29,9 +29,9 @@
 #define FTP_MAX_UPLOAD_BYTES (200UL * 1024UL * 1024UL)
 
 // Local source selector. Values of the `ftp_local_dir` config field carry a
-// filesystem prefix: "SD:/logs", "PSRAM:/", "LFS:/logs". FTP_FS_AUTO is a
-// legacy bare path (e.g. "/logs") resolved at runtime by ftpResolveLocalFs.
-enum FtpLocalFs { FTP_FS_SD = 0, FTP_FS_PSRAM, FTP_FS_LFS, FTP_FS_AUTO };
+// filesystem prefix: "SD:/logs", "PSRAM:/", "LFS:/logs", "USB:/logs". FTP_FS_AUTO
+// is a legacy bare path (e.g. "/logs") resolved at runtime by ftpResolveLocalFs.
+enum FtpLocalFs { FTP_FS_SD = 0, FTP_FS_PSRAM, FTP_FS_LFS, FTP_FS_AUTO, FTP_FS_USB };
 
 // The PSU daily CSV carries the system first, then the module:
 // "<sys>_TDK_DD-MM-YYYY.csv" (or the capture "<sys>_RS232_..."). The legacy
@@ -61,6 +61,7 @@ inline bool ftpIsTdkCsvName(const char* relPath) {
 //   "SD:/logs"       -> FTP_FS_SD, outPath "/logs"
 //   "PSRAM:/"        -> FTP_FS_PSRAM, outPath "/"
 //   "LFS:/config"    -> FTP_FS_LFS, outPath "/config"
+//   "USB:/logs"      -> FTP_FS_USB, outPath "/logs"
 //   "/logs" (legacy) -> FTP_FS_AUTO, outPath "/logs"
 // outPath points inside ref (no copy) — valid while ref is alive.
 FtpLocalFs ftpParseLocalRef(const char* ref, const char*& outPath);
@@ -70,7 +71,7 @@ FtpLocalFs ftpParseLocalRef(const char* ref, const char*& outPath);
 // NOTE: AUTO without SD resolves to PSRAM (hot tier) here; ftpListCandidates
 // additionally merges the LittleFS mirrors (durable tier) so no-SD uploads
 // cover the same content SD would hold. See the parity rule below.
-FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive);
+FtpLocalFs ftpResolveLocalFs(FtpLocalFs fs, bool sdActive, bool usbActive = false);
 
 // /config (all of LittleFS /config, any backend) is NEVER uploaded: it holds
 // system configuration (passwords live in NVS, but nothing in /config may
