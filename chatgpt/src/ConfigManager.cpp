@@ -1909,6 +1909,14 @@ bool ConfigManager::verifySave() {
 
 bool ConfigManager::loadConfig() {
     Serial.println(F("CFG: Loading from dual-storage (NVS + LittleFS)..."));
+    // The ConfigManager global is constructed before PSRAM / enough internal heap may exist.
+    // A section pool that failed to allocate then has capacity 0 and silently drops every
+    // write (cfg saved as {} on disk, devices wiped). Repair any zero pool now that the
+    // runtime is up, before defaults or the loader touch the documents.
+    if (config.capacity() == 0)    config    = SpiRamJsonDocument(24576);
+    if (recipDoc.capacity() == 0)  recipDoc  = SpiRamJsonDocument(8192);
+    if (schedDoc.capacity() == 0)  schedDoc  = SpiRamJsonDocument(ENABLE_SCHEDULER == 1 ? 8192 : 256);
+    if (modbusDoc.capacity() == 0) modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
     initDefaults();
     uint8_t nvsSectionsLoaded = 0;
 
