@@ -375,7 +375,7 @@ static void mscDoAttach() {
                                 for (int k = 0; k < 16; ++k) if (e[k]) { zero = false; break; }
                                 if (zero) continue;
                                 const uint64_t first = le64(e + 32);
-                                const uint64_t last  = le64(e + 40);
+                                uint64_t last  = le64(e + 40);
                                 if (first == 0 || last < first || first >= s_blocks) continue;
                                 if (last >= s_blocks) last = s_blocks - 1; // clamp to capacity
                                 if (!fbLba) { fbLba = (uint32_t)first; fbEnd = (uint32_t)last; }
