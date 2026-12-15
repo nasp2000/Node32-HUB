@@ -42,6 +42,7 @@
 #define USB_MSC_SECTOR     512
 
 static volatile bool    s_mounted = false;
+static volatile bool    s_firstWriteLogged = false;
 static FATFS*           s_fs = nullptr;
 static bool             s_diskio = false;
 
@@ -505,6 +506,10 @@ bool usbMscAppendFile(const char* relPath, const String& data) {
     const bool ok = (n == 0) || (fwrite(data.c_str(), 1, n, f) == n);
     fflush(f);      // make the append durable before we close (safe to yank)
     fclose(f);      // closes the file, keeps the volume mounted
+    if (ok && !s_firstWriteLogged) {
+        s_firstWriteLogged = true;
+        sendVirtualMessage(String(F("USB pen: first file write OK -> ")) + full, INFO);
+    }
     return ok;
 }
 

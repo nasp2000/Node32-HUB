@@ -118,7 +118,11 @@ void modbusCsvAppendRows(const String& rows, const char* source) {
     // SD card → LittleFS mirror. Same rule as TDK/IPG/proximity.
 #if ENABLE_USB_MSC_STORAGE==1
     if (usbMscReady()) {
-        usbMscAppendFile(rel.c_str(), rows);
+        static bool s_usbWarned = false;
+        if (!usbMscAppendFile(rel.c_str(), rows) && !s_usbWarned) {
+            s_usbWarned = true;
+            sendVirtualMessage(String(F("USB pen: CSV write failed: ")) + rel, WARN);
+        }
         return;
     }
 #endif
