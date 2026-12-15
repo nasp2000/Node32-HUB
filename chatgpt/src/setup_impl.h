@@ -431,10 +431,18 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     // S3 CNC: host stays down here — page visit brings it up on demand.
     // Revert: delete this guard to restore host-at-boot.
 #else
-    usbHostBegin(); // Start USB Host stack and CDC-ACM class driver
+    bool usbPenBootEnabled = true;
+#if ENABLE_USB_MSC_STORAGE==1
+    usbPenBootEnabled = configManager.getSection("modbus")["usb_pen_enabled"] | true;
+#endif
+    if (usbPenBootEnabled) usbHostBegin(); // Start USB Host stack and CDC-ACM class driver
 #endif
 #if ENABLE_USB_MSC_STORAGE==1
-    usbMscBegin();   // pen mounts on hot-plug (host task); flag off = no code
+    if (usbPenBootEnabled) {
+        usbMscBegin();   // pen mounts on hot-plug (host task); flag off = no code
+    } else {
+        sendVirtualMessage(F("USB pen support disabled in config (USB host not started)"), INFO);
+    }
 #endif
 #endif
 #if ENABLE_GRBL == 1

@@ -58,6 +58,8 @@ static ff_diskio_impl_t s_impl = {
     .read = _msc_read, .write = _msc_write, .ioctl = _msc_ioctl,
 };
 
+static void mscLogHeap(const char* what);
+
 static bool _mount() {
     if (!s_mounted) return false;
     if (!s_diskio) {
@@ -116,8 +118,10 @@ static volatile bool s_req_pending = false;
 static volatile bool s_req_detach = false;
 static void* s_detach_hdl = nullptr;
 static SemaphoreHandle_t s_evt = nullptr;
+static SemaphoreHandle_t s_busy = nullptr;
 static TaskHandle_t s_worker = nullptr;
 static StaticTask_t s_worker_tcb;
+static volatile bool s_enabled = true;
 
 struct __attribute__((packed)) BotCbw {
     uint32_t sig;      // 0x43425355
@@ -331,6 +335,7 @@ static void mscDoDetach(void* hdl) {
 static void mscWorkerTask(void* /*arg*/) {
     for (;;) {
         xSemaphoreTake(s_evt, portMAX_DELAY);
+        if (s_busy) xSemaphoreTake(s_busy, portMAX_DELAY);
         if (s_req_detach) {
             void* h = s_detach_hdl;
             s_detach_hdl = nullptr;
@@ -342,13 +347,15 @@ static void mscWorkerTask(void* /*arg*/) {
             s_req_pending = false;
             mscDoAttach();
         }
+        if (s_busy) xSemaphoreGive(s_busy);
     }
 }
 
 static void mscEnsureWorker() {
     if (s_worker) return;
     if (!s_evt) s_evt = xSemaphoreCreateBinary();
-    if (!s_evt) return;
+    if (!s_busy) s_busy = xSemaphoreCreateMutex();
+    if (!s_evt || !s_busy) return;
     StackType_t* stk = (StackType_t*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (stk) {
         s_worker = xTaskCreateStaticPinnedToCore(mscWorkerTask, "usb_msc", 4096 / sizeof(StackType_t),
@@ -360,7 +367,7 @@ static void mscEnsureWorker() {
 // ---- Backend hooks called by usb_host_manager (event context: must not block) ----
 bool usbMscNativeAttach(void* dev_hdl, uint8_t dev_addr, uint8_t iface_num, uint8_t iface_alt,
                         uint8_t in_ep, uint8_t out_ep, void* client_hdl) {
-    if (!dev_hdl || !client_hdl) return false;
+    if (!s_enabled || !dev_hdl || !client_hdl) return false;
     if (s_dev || s_req_pending) return false;     // one pen at a time
     s_req.dev_hdl = dev_hdl; s_req.client_hdl = client_hdl;
     s_req.dev_addr = dev_addr; s_req.iface_num = iface_num; s_req.iface_alt = iface_alt;
@@ -486,9 +493,53 @@ bool usbMscBegin() {
     return true;
 }
 
-bool usbMscReady() { return s_mounted && s_fs != nullptr; }
+bool usbMscReady() { return s_enabled && s_mounted && s_fs != nullptr; }
 
 const char* usbMscMountPoint() { return USB_MSC_MOUNT; }
+
+bool usbMscIsEnabled() { return s_enabled; }
+
+static void mscLogHeap(const char* what) {
+    char buf[160];
+    snprintf(buf, sizeof(buf), "%s | heap free=%u min=%u | PSRAM free=%u/%u",
+             what, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+             (unsigned)ESP.getFreePsram(), (unsigned)ESP.getPsramSize());
+    sendVirtualMessage(String(buf), INFO);
+}
+
+void usbMscSetEnabled(bool enabled) {
+#if USB_HOST_NATIVE_AVAILABLE == 1
+    if (enabled) {
+        s_enabled = true;
+        mscEnsureWorker();
+        if (usbHostIsRunning()) {
+            mscLogHeap("USB pen support enabled (host already running)");
+        } else if (!usbHostBeginInProgress()) {
+            usbHostBeginAsync();
+            mscLogHeap("USB pen support enabled (starting USB host)");
+        }
+        return;
+    }
+    if (!s_enabled && !usbHostIsRunning() && !s_dev && !s_mounted) return;
+    s_enabled = false;
+    if (s_busy) xSemaphoreTake(s_busy, portMAX_DELAY);
+    s_req_pending = false;
+    s_req_detach = false;
+    s_detach_hdl = nullptr;
+    if (s_mounted) { _unmount(); s_mounted = false; }
+    mscNativeRelease(true);
+    s_req.dev_hdl = nullptr;
+    s_req.client_hdl = nullptr;
+    if (s_busy) xSemaphoreGive(s_busy);
+    if (s_evt) xSemaphoreTake(s_evt, 0);
+    usbHostCancelPendingBegin();
+    if (usbHostIsRunning()) usbHostStop();
+    mscLogHeap("USB pen support disabled (USB host stopped)");
+#else
+    s_enabled = enabled;
+    mscLogHeap(enabled ? "USB pen support enabled" : "USB pen support disabled");
+#endif
+}
 
 bool usbMscAppendFile(const char* relPath, const String& data) {
     if (!usbMscReady() || !relPath || !relPath[0]) return false;

@@ -38,6 +38,11 @@ bool usbMscAppendFile(const char* relPath, const String& data);
 // No-op: the TinyUSB host task pumps the driver.
 void usbMscPoll();
 
+// Runtime support toggle: false unmounts the pen, releases MSC and stops the
+// USB host (frees internal heap); true restarts the host and mounts on hot-plug.
+void usbMscSetEnabled(bool enabled);
+bool usbMscIsEnabled();
+
 #else
 
 static inline bool usbMscBegin() { return false; }
@@ -45,5 +50,7 @@ static inline bool usbMscReady() { return false; }
 static inline const char* usbMscMountPoint() { return nullptr; }
 static inline bool usbMscAppendFile(const char*, const String&) { return false; }
 static inline void usbMscPoll() {}
+static inline void usbMscSetEnabled(bool) {}
+static inline bool usbMscIsEnabled() { return false; }
 
 #endif

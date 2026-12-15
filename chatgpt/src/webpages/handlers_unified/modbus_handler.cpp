@@ -22,6 +22,9 @@
 #include "../../modbus_tcp.h"
 #include "../../commands.h"
 #include "../../modbus_scan_api.h"
+#if ENABLE_USB_MSC_STORAGE==1
+#include "../../usb_msc_storage.h"
+#endif
 
 #include "../../psram_helpers.h"
 // ---- RTU Bus Scan state (module-static, not on heap) ----------------
@@ -255,6 +258,9 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
         || incoming.containsKey("rtu_stop_bits")
         || incoming.containsKey("rtu_de_pin")
         || incoming.containsKey("slave_id")
+#if ENABLE_USB_MSC_STORAGE==1
+        || incoming.containsKey("usb_pen_enabled")
+#endif
         || incoming.containsKey("devices");
     if (!hasFields) {
         res.send(400, "application/json", "{\"success\":false,\"error\":\"Missing Modbus config fields\"}");
@@ -282,6 +288,11 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
             }
         }
     }
+#if ENABLE_USB_MSC_STORAGE==1
+    const bool prevUsbPen = configManager.getSection("modbus")["usb_pen_enabled"] | true;
+    const bool newUsbPen  = incoming.containsKey("usb_pen_enabled")
+                              ? (incoming["usb_pen_enabled"] | prevUsbPen) : prevUsbPen;
+#endif
     // Build the new section in a FRESH document, validate it, and only then
     // swap it in: a failure never leaves a half-written config behind.
     SpiRamJsonDocument outDoc(MODBUS_SECTION_POOL_BYTES + 16384);   // rebuilt copy, plus headroom for add()
@@ -296,6 +307,9 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     mbCfg["rtu_stop_bits"] = incoming["rtu_stop_bits"] | (uint8_t)1;
     mbCfg["rtu_de_pin"]    = incoming["rtu_de_pin"]    | (int8_t)-1;
     mbCfg["slave_id"]      = incoming["slave_id"]      | (uint8_t)1;
+#if ENABLE_USB_MSC_STORAGE==1
+    mbCfg["usb_pen_enabled"] = newUsbPen;
+#endif
     mbCfg.remove("devices");
     JsonArray newDevs = mbCfg.createNestedArray("devices");
     if (incoming.containsKey("devices") && incoming["devices"].is<JsonArray>()) {
@@ -400,6 +414,9 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
         return;
     }
     modbusLoadDevicesFromConfig();
+#if ENABLE_USB_MSC_STORAGE==1
+    if (newUsbPen != prevUsbPen) usbMscSetEnabled(newUsbPen);
+#endif
     bool mbEn    = mbCfg["enabled"]    | false;
     bool mbRtuEn = mbCfg["rtu_enabled"] | false;
     if (mbEn && mbRtuEn) {

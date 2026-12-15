@@ -276,6 +276,9 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     modbusDoc["modbus"]["rtu_de_pin"]   = -1; // -1 = auto-direction TTL module
     modbusDoc["modbus"]["slave_id"]     = 1;
     modbusDoc["modbus"]["devices"].to<JsonArray>(); // empty array; populated via web UI
+#if ENABLE_USB_MSC_STORAGE==1
+    modbusDoc["modbus"]["usb_pen_enabled"] = true;
+#endif
 #endif // ENABLE_MODBUS==1
 
 }
@@ -709,6 +712,9 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!modbusDoc["modbus"].containsKey("rtu_de_pin"))    modbusDoc["modbus"]["rtu_de_pin"]    = -1;
     if (!modbusDoc["modbus"].containsKey("slave_id"))      modbusDoc["modbus"]["slave_id"]      = 1;
     if (!modbusDoc["modbus"].containsKey("devices"))       modbusDoc["modbus"]["devices"].to<JsonArray>();
+#if ENABLE_USB_MSC_STORAGE==1
+    if (!modbusDoc["modbus"].containsKey("usb_pen_enabled")) modbusDoc["modbus"]["usb_pen_enabled"] = true;
+#endif
 #endif // ENABLE_MODBUS==1
 
 }

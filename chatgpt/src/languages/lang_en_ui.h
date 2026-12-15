@@ -1938,6 +1938,8 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "modbusTipS7Db": "S7: data block (DB) holding the registers",
   "modbusTipSaveRtu": "Save RTU configuration",
   "modbusTipSaveTcp": "Save TCP configuration",
+
+  "modbusTipUsbPen": "USB pen support (off frees heap; on remounts /usb)",
   "modbusTipScanRtu": "Scan RTU bus for devices",
   "modbusTipScanTcp": "Scan TCP subnet for devices",
   "modbusTipPollNow": "Force immediate poll",
@@ -3082,6 +3084,8 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "mbWhy4": "A register shows a failure: check FC (3 holding / 4 input) and the address (0-based here).",
   "mbT77": "📈 Modbus — Live Data",
   "mbT78": "📡 Communicates over the network (WiFi or Ethernet).",
+
+  "mbUsbPen": "USB pen support",
   "mbT79": "📡 TCP Devices",
   "mbT80": "📡 TCP Scan — Detect Slaves on the Network",
   "mbT81": "🔍 RTU Scan — Detect Slaves",
