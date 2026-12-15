@@ -87,12 +87,18 @@ static bool _mount() {
     }
     FRESULT fr = f_mount(s_fs, "1:", 1);
     if (fr != FR_OK) {
-        char mb[128];
         const bool rawOk = mscReadSector(0, s_fs->win);
         uint8_t* w = s_fs->win;
-        snprintf(mb, sizeof(mb), "USB pen: f_mount failed (FR=%d) raw=%d sec0=%02X%02X%02X%02X sig=%02X%02X",
-                 (int)fr, rawOk ? 1 : 0, w[0], w[1], w[2], w[3], w[510], w[511]);
-        sendVirtualMessage(String(mb), WARN);
+        char hx[220];
+        int pos = 0;
+        for (int i = 0; i < 96 && pos < (int)sizeof(hx) - 4; i++) pos += snprintf(hx + pos, sizeof(hx) - pos, "%02X", w[i]);
+        hx[pos] = 0;
+        sendVirtualMessage(String(F("USB pen: f_mount failed FR=")) + String((int)fr) +
+                           F(" raw=") + String(rawOk ? 1 : 0) + F(" sec0=") + String(hx), WARN);
+        pos = 0;
+        for (int i = 0x1BE; i < 0x1FE && pos < (int)sizeof(hx) - 4; i++) pos += snprintf(hx + pos, sizeof(hx) - pos, "%02X", w[i]);
+        hx[pos] = 0;
+        sendVirtualMessage(String(F("USB pen: sector0 pt=")) + String(hx), WARN);
         return false;
     }
     return true;
