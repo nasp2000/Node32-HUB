@@ -165,6 +165,27 @@ static uint16_t ch340CalcDivisor(unsigned long baud) {
 #include <soc/interrupts.h>
 #endif
 
+#if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 0)
+#ifndef USB_HOST_NATIVE_PERIPHERAL_MAP
+// Default to OTG20 HS only (BIT0 = 1U) — matches what ESP-IDF uses when peripheral_map is not
+// set explicitly (zero-init). Reference projects that work on P4 (e.g. usbip-esp32p4) all
+// leave peripheral_map = 0 / 1U. Setting it to 3 (HS+FS simultaneously) causes the HS
+// controller's PCSTS to stay 0 even when a device is present.
+// Override with -DUSB_HOST_NATIVE_PERIPHERAL_MAP=3 in build flags to enable both controllers.
+#define USB_HOST_NATIVE_PERIPHERAL_MAP 1U
+#endif
+#else
+#ifndef USB_HOST_NATIVE_PERIPHERAL_MAP
+#define USB_HOST_NATIVE_PERIPHERAL_MAP 0U
+#endif
+#endif
+
+// Test knob for P4 dual-controller experiments (EN-20260905-FSDUAL). Defined by the pack
+// (pack_p4_cnc.h / pack_p4_usb_server.h); fallback = native map keeps other builds unchanged.
+#ifndef USB_HOST_P4_DUAL_TEST_MAP
+#define USB_HOST_P4_DUAL_TEST_MAP USB_HOST_NATIVE_PERIPHERAL_MAP
+#endif
+
 // Direct HPRT0 PPWR toggle for P4, bypassing the HCD API when event_pending
 // prevents usb_host_lib_set_root_port_power() from succeeding.
 // Toggles both HS (UTMI, external Type-A) and FS (FSLS, GPIO26/27) ports
@@ -293,27 +314,6 @@ static usb_host_client_handle_t s_clientHandle = nullptr;
 #define CDC_IN_XFER_SIZE   1024
 #define CDC_OUT_XFER_SIZE   512
 #define CDC_CTRL_XFER_SIZE (sizeof(usb_setup_packet_t) + 16)
-
-#if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 0)
-#ifndef USB_HOST_NATIVE_PERIPHERAL_MAP
-// Default to OTG20 HS only (BIT0 = 1U) — matches what ESP-IDF uses when peripheral_map is not
-// set explicitly (zero-init). Reference projects that work on P4 (e.g. usbip-esp32p4) all
-// leave peripheral_map = 0 / 1U. Setting it to 3 (HS+FS simultaneously) causes the HS
-// controller's PCSTS to stay 0 even when a device is present.
-// Override with -DUSB_HOST_NATIVE_PERIPHERAL_MAP=3 in build flags to enable both controllers.
-#define USB_HOST_NATIVE_PERIPHERAL_MAP 1U
-#endif
-#else
-#ifndef USB_HOST_NATIVE_PERIPHERAL_MAP
-#define USB_HOST_NATIVE_PERIPHERAL_MAP 0U
-#endif
-#endif
-
-// Test knob for P4 dual-controller experiments (EN-20260905-FSDUAL). Defined by the pack
-// (pack_p4_cnc.h / pack_p4_usb_server.h); fallback = native map keeps other builds unchanged.
-#ifndef USB_HOST_P4_DUAL_TEST_MAP
-#define USB_HOST_P4_DUAL_TEST_MAP USB_HOST_NATIVE_PERIPHERAL_MAP
-#endif
 
 #if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 1)
 #ifndef USB_HOST_P4_PHY_ROUTE_DEFAULT

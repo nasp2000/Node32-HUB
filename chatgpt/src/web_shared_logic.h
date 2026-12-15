@@ -83,6 +83,7 @@ struct SharedSdcardConfigInput {
     bool autoCleanup = true;
     int cleanupThreshold = 70;
     int keepDays = 0; // 0 = infinity (keep until the % threshold)
+    bool usbPenEnabled = true;
 };
 
 struct SharedUsbServerConfigInput {

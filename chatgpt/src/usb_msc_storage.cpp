@@ -22,6 +22,11 @@
 #include "feature_flags.h"
 #if ENABLE_USB_MSC_STORAGE==1
 
+#include <FS.h>
+#if __has_include(<vfs_api.h>)
+#include <vfs_api.h>
+#endif
+
 #if ENABLE_USB_HOST!=1
 #error "ENABLE_USB_MSC_STORAGE requires ENABLE_USB_HOST=1"
 #endif
@@ -499,6 +504,28 @@ bool usbMscReady() { return s_enabled && s_mounted && s_fs != nullptr; }
 const char* usbMscMountPoint() { return USB_MSC_MOUNT; }
 
 bool usbMscIsEnabled() { return s_enabled; }
+
+fs::FS* usbMscFileSystem() {
+    if (!usbMscReady()) return nullptr;
+    static fs::FS* s_usbFs = nullptr;
+    if (!s_usbFs) {
+        fs::FSImplPtr impl(new VFSImpl());
+        impl->mountpoint(USB_MSC_MOUNT);
+        s_usbFs = new fs::FS(impl);
+    }
+    return s_usbFs;
+}
+
+bool usbMscSpace(uint64_t& totalBytes, uint64_t& freeBytes) {
+    if (!usbMscReady() || !s_fs) return false;
+    DWORD nclst = 0;
+    FATFS* fs = nullptr;
+    if (f_getfree(USB_MSC_MOUNT, &nclst, &fs) != FR_OK || !fs) return false;
+    const uint64_t cluster = (uint64_t)fs->csize * USB_MSC_SECTOR;
+    totalBytes = (uint64_t)(fs->n_fatent > 2 ? fs->n_fatent - 2 : 0) * cluster;
+    freeBytes  = (uint64_t)nclst * cluster;
+    return true;
+}
 
 static void mscLogHeap(const char* what) {
     char buf[160];

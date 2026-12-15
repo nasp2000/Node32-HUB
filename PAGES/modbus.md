@@ -104,10 +104,6 @@ class, so the bar never rendered.
 **Module switches** are plain checkboxes (Modbus active / TCP active / RTU active), same as the
 enable checkboxes on `/s7` and `/omron`; the "all" checkbox on those pages toggles every PLC.
 
-**USB-pen support** (`#mb_usb_pen_row` / `#mb_usb_pen`) is shown on `/modbus-tcp` only when
-`GET /api/modbus/config` returns `usb_pen_enabled` (compiled with `ENABLE_USB_MSC_STORAGE=1`).
-Off unmounts `/usb`, releases MSC and stops the USB host (frees internal heap); on restarts the
-host and remounts on hot-plug. Saving writes it through the same `POST /api/modbus/config`.
 
 **Only Modbus devices live here.** S7 (protocol 1) and Omron (protocol 2) are filtered out of the
 RTU/TCP editors and of `/modbus-live` (`mbOwnDev`), and both are re-appended untouched on save —
@@ -131,8 +127,7 @@ each protocol has its own page.
 | Scan range | scan form | optional start/end slave addresses for the bus scan |
 
 TCP page adds: `tcp_ip`, `tcp_port`, `unit_id`, register `type` (**strings**) +
-register `order` (**strings**) — see HIGH finding in §11; `mb_usb_pen` (USB-pen support,
-visible only when the firmware reports `usb_pen_enabled`).
+register `order` (**strings**) — see HIGH finding in §11.
 
 ---
 
@@ -189,8 +184,8 @@ commands see an S7 register exactly like a Modbus one**. Frames live in PSRAM
 
 | Endpoint | Method | Handler | Purpose / shape |
 |---|---|---|---|
-| `/api/modbus/config` | GET | `modbus_handler.cpp` (`handleModbusConfigGet`) | full section incl. devices/registers arrays and `usb_pen_enabled` when USB pen is compiled |
-| `/api/modbus/config` | POST | `handleModbusConfigPost` (registry `web_routes_modbus.cpp:102-107`) | replaces section; saves stem `modbus`. **No server-side device-count validation** (see findings); register `type` coerced via `r["type"] \| (uint8_t)0` (`modbus_handler.cpp:271-272`). `usb_pen_enabled` is preserved when the payload omits it; a change calls `usbMscSetEnabled()` (stops/starts USB host and logs heap) |
+| `/api/modbus/config` | GET | `modbus_handler.cpp` (`handleModbusConfigGet`) | full section incl. devices/registers arrays |
+| `/api/modbus/config` | POST | `handleModbusConfigPost` (registry `web_routes_modbus.cpp:102-107`) | replaces section; saves stem `modbus`. **No server-side device-count validation** (see findings); register `type` coerced via `r["type"] \| (uint8_t)0` (`modbus_handler.cpp:271-272`) |
 | `/api/modbus/scan-rtu` | POST | wrapper `web_routes_modbus.cpp:14-91` | starts background scan task (core 0, stack 4096/6144) |
 | `/api/modbus/scan-status` | GET | registry | `{running,progress,found:[{slave,count,best_fn,…}]}` capped `MB_SCAN_MAX_FOUND=32` |
 | `/api/modbus/scan-stop` | POST | registry | aborts scan task |
@@ -209,7 +204,7 @@ the cap (`modbus_runtime.cpp:32,52`).
 
 | Data | Where |
 |---|---|
-| Whole `modbus` section (global + devices/registers + `usb_pen_enabled`) | LittleFS `/config/modbus.json` (stem `MODBUS`) via `saveSection("modbus")`; default `usb_pen_enabled=true` when `ENABLE_USB_MSC_STORAGE=1` |
+| Whole `modbus` section (global + devices/registers) | LittleFS `/config/modbus.json` (stem `MODBUS`) via `saveSection("modbus")` |
 | Runtime cache | rebuilt from section at boot / after save (`modbus_runtime.*`) |
 | Logged readings (`Log` tick per register) | `/{sys}/{sys}_MODBUS_DD-MM-YYYY.csv` on USB pen `/usb` when mounted, else SD, else LittleFS mirror `/data<path>` — written by `modbus_csv.cpp` |
 | Chart (`/sensor-charts`) | `/{sys}/{sys}_MODBUS_DD-MM-YYYY.chart` (`_mbChartAddLine`, unchanged) |
@@ -346,15 +341,6 @@ fallbacks are PT as well — EN-fallback rule violated throughout (see findings)
 
 ---
 
-### USB-pen support toggle (2026-12-15)
-
-- `#mb_usb_pen` on `/modbus-tcp` maps to `modbus.usb_pen_enabled` (default `true`).
-- Off: `usbMscSetEnabled(false)` unmounts `/usb`, releases MSC, stops the USB host
-  (heap freed, logged with free/min/PSRAM); Modbus CSV falls back to SD/LittleFS.
-- On: restarts the USB host, pen re-enumerates and mounts at `/usb`; CSV returns to the pen.
-- Startup honours the saved value before `usbHostBegin()`; other Modbus pages preserve the key.
-
----
 
 ## 12. Source map
 

@@ -19,6 +19,7 @@
 #include "../../priority_manager.h"
 #include "../../psram_vfs.h"
 #include "../../sd_security.h"
+#include "../../usb_msc_storage.h"
 #include "../../sdcard.h"
 #include "../../structures.h"
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
@@ -80,6 +81,9 @@ String resolveStorageType(AsyncWebServerRequest* request) {
     if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) {
         storageSupported = true;
     }
+#if ENABLE_USB_MSC_STORAGE==1
+    if (storageType == "usb") storageSupported = true;
+#endif
     if (storageSupported) {
         return storageType;
     }
@@ -110,6 +114,13 @@ fs::FS* getFileSystem(AsyncWebServerRequest* request, bool& usesFlash, bool& mou
         mounted = psramVFSIsEnabled();
         return nullptr;
     }
+#if ENABLE_USB_MSC_STORAGE==1
+    if (storageType == "usb") {
+        fs::FS* usbFs = usbMscFileSystem();
+        mounted = (usbFs != nullptr);
+        return usbFs;
+    }
+#endif
 
     if (usesFlash) {
 #if ENABLE_FILESYSTEM==1
@@ -236,7 +247,7 @@ void registerFilesApiRoutes(AsyncWebServer& server, const WebRouteContext& conte
         }
 
         bool mutexAcquired = false;
-        if (!usesFlash) {
+        if (!usesFlash && storageType == "sd") {
             taskYIELD();
             vTaskDelay(pdMS_TO_TICKS(5));
 
@@ -384,7 +395,8 @@ void registerFilesApiRoutes(AsyncWebServer& server, const WebRouteContext& conte
             (void)total;
             if (!context.ensureBasicAuth(request)) return;
 
-            if (resolveStorageType(request) == "psram") {
+            String deleteStorageType = resolveStorageType(request);
+            if (deleteStorageType == "psram") {
                 request->send(501, "application/json", String("{\"success\":false,\"error\":\"") + L(activeLang->apiErrPsramUnsupported) + "\"}");
                 return;
             }
@@ -412,7 +424,7 @@ void registerFilesApiRoutes(AsyncWebServer& server, const WebRouteContext& conte
             // Serialise SD access with the loop-task scan and other SD consumers
             // (same mutex). Flash/LittleFS needs no SD lock.
             bool sdLocked = false;
-            if (!usesFlash) {
+            if (!usesFlash && deleteStorageType == "sd") {
                 if (!acquireSDAccess("delete-multiple", 8000UL)) {
                     request->send(503, "application/json", "{\"success\":false,\"error\":\"sd_busy\"}");
                     return;

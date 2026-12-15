@@ -13,6 +13,14 @@ const char PAGE_STORAGE_SETTINGS[] PROGMEM = R"STORAGE(
           <div id='sd_msg' class='desc' style='margin-top:10px;text-align:center;font-size:12px' role='status' aria-live='polite'></div>
         </div>
 
+        <div id='sd_usb_pen_row' style='display:none;border:2px solid #3b82f6;border-radius:8px;padding:16px 20px;background:#0f172a;margin-top:16px;text-align:left'>
+          <label style='display:flex;align-items:center;gap:10px;cursor:pointer' title='USB pen support (off frees heap, on remounts /usb)' data-i18n-title='sdTipUsbPen'>
+            <input type='checkbox' id='sd_usb_pen' style='width:16px;height:16px;accent-color:#3b82f6'>
+            <span style='font-size:14px;color:#e2e8f0;font-weight:600' data-i18n='sdUsbPen'>Suporte USB-pen</span>
+          </label>
+          <div style='font-size:12px;color:#94a3b8;margin-top:8px' data-i18n='sdUsbPenHint'>USB pen files appear in the File Explorer as USB Pen storage. Turning support off frees heap and unmounts /usb.</div>
+        </div>
+
         <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
           <h2 style='margin-top:0;font-size:18px;color:#60a5fa;text-align:left' data-i18n='sdSavingTitle'>&#9881;&#65039; Save received data (microSD / Flash / PSRAM):</h2>
 

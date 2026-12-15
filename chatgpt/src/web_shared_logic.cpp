@@ -530,6 +530,10 @@ String sharedWebBuildSdcardConfigJson() {
     json += String(configManager.getSdCleanupThreshold());
     json += F(",\"keep_days\":");
     json += String(configManager.getSdKeepDays());
+#if ENABLE_USB_MSC_STORAGE==1
+    json += F(",\"usb_pen_enabled\":");
+    json += configManager.getUsbPenEnabled() ? F("true") : F("false");
+#endif
     json += F("}");
     return json;
 }
@@ -571,6 +575,9 @@ bool sharedWebApplySdcardConfig(const SharedSdcardConfigInput& input, String& re
     configManager.setSdAutoCleanup(input.autoCleanup);
     configManager.setSdCleanupThreshold(input.cleanupThreshold);
     configManager.setSdKeepDays(input.keepDays);
+#if ENABLE_USB_MSC_STORAGE==1
+    configManager.setUsbPenEnabled(input.usbPenEnabled);
+#endif
     configManager.markDirtyAndScheduleSave();
     responseBody = F("{\"status\":\"ok\",\"msg\":\"Config saved\"}");
     return true;

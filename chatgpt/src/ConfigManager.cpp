@@ -205,6 +205,9 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     _cache_sd_cleanup_threshold = 80;
     config["sdcard"]["keep_days"] = 0;
     _cache_sd_keep_days = 0;
+#if ENABLE_USB_MSC_STORAGE==1
+    config["sdcard"]["usb_pen_enabled"] = true;
+#endif
     config["ethernet"]["mode"] = "dhcp";
     config["ethernet"]["ip"] = "";
     config["ethernet"]["gw"] = "";
@@ -276,9 +279,6 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     modbusDoc["modbus"]["rtu_de_pin"]   = -1; // -1 = auto-direction TTL module
     modbusDoc["modbus"]["slave_id"]     = 1;
     modbusDoc["modbus"]["devices"].to<JsonArray>(); // empty array; populated via web UI
-#if ENABLE_USB_MSC_STORAGE==1
-    modbusDoc["modbus"]["usb_pen_enabled"] = true;
-#endif
 #endif // ENABLE_MODBUS==1
 
 }
@@ -618,6 +618,9 @@ void ConfigManager::ensureAllFieldsExist() {
         config["sdcard"]["cleanup_v2"] = true;
     }
     if (!config["sdcard"].containsKey("keep_days")) config["sdcard"]["keep_days"] = 0;
+#if ENABLE_USB_MSC_STORAGE==1
+    if (!config["sdcard"].containsKey("usb_pen_enabled")) config["sdcard"]["usb_pen_enabled"] = true;
+#endif
 
     // One-time migration (2026-12-01): the day-email CSV standard is the table
     // shape (`timestamp,<columns>` + timestamped rows), the same as the OEE and
@@ -712,9 +715,6 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!modbusDoc["modbus"].containsKey("rtu_de_pin"))    modbusDoc["modbus"]["rtu_de_pin"]    = -1;
     if (!modbusDoc["modbus"].containsKey("slave_id"))      modbusDoc["modbus"]["slave_id"]      = 1;
     if (!modbusDoc["modbus"].containsKey("devices"))       modbusDoc["modbus"]["devices"].to<JsonArray>();
-#if ENABLE_USB_MSC_STORAGE==1
-    if (!modbusDoc["modbus"].containsKey("usb_pen_enabled")) modbusDoc["modbus"]["usb_pen_enabled"] = true;
-#endif
 #endif // ENABLE_MODBUS==1
 
 }

@@ -19,7 +19,9 @@ Configure how received data is saved: **microSD** (persistent when mounted),
 **Flash LittleFS** (persistent fallback when no SD card, quota + auto-cleanup, never
 touches `/config`) or **PSRAM** (volatile, temporary only — G-code, buffers). Buffer write
 interval, on/off switch, file format, email report, auto-cleanup (always active: only
-threshold % + keep days), and mount/unmount/refresh of the card. The page is **always
+threshold % + keep days), optional USB-pen support (`#sd_usb_pen` — shown only when
+`/api/sdcard-config` reports `usb_pen_enabled`; off frees heap by stopping the USB host,
+on remounts `/usb`), and mount/unmount/refresh of the card. The page is **always
 available** — on SD-less boards it doubles as the Flash/PSRAM storage status/config page.
 Whether the SD backend exists at all is a **build decision of the board profile**
 (`ENABLE_SDCARD`), not a page setting: the N16R8 builds (RAMBOX, RS232, ENVIRONMENT,
@@ -97,6 +99,7 @@ All inputs are `<select>` elements (no text/number fields on this page).
 | Auto Cleanup | _(removed — always active)_ | — | `auto_cleanup` forced `true` | always on |
 | Clean when > | `sd_cleanup_threshold` | `50,60,70,80,85,90,95` % | `cleanup_threshold` | `80` |
 | Keep (days) | `sd_keep_days` | `∞(0),30,90,180,360` | `keep_days` | `∞ (0)` |
+| USB pen support | `sd_usb_pen` (`#sd_usb_pen_row`) | checkbox; shown only when `usb_pen_enabled` is in GET JSON (`ENABLE_USB_MSC_STORAGE=1`) | `usb_pen_enabled` | `Yes` (`true`) |
 
 Server accepts exactly what the UI offers: `flush_interval ∈ {10m,30m,60m}`;
 `format ∈ {txt,csv,bin}`; `max_size_mb 1..32` (see findings — max_size is

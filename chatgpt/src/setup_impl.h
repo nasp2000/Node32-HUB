@@ -433,7 +433,7 @@ void setup(){ // setup function added (missing caused undefined reference at lin
 #else
     bool usbPenBootEnabled = true;
 #if ENABLE_USB_MSC_STORAGE==1
-    usbPenBootEnabled = configManager.getSection("modbus")["usb_pen_enabled"] | true;
+    usbPenBootEnabled = configManager.getUsbPenEnabled();
 #endif
     if (usbPenBootEnabled) usbHostBegin(); // Start USB Host stack and CDC-ACM class driver
 #endif

@@ -1733,6 +1733,11 @@ public:
     bool getSdcardEnabled() { 
         return _cache_sdcard_enabled; // ⚡ Retorna cache (seguro/rápido)
     }
+    bool getUsbPenEnabled() {
+        if (!config.containsKey("sdcard") || !config["sdcard"].containsKey("usb_pen_enabled")) return true;
+        return config["sdcard"]["usb_pen_enabled"].as<bool>();
+    }
+    void setUsbPenEnabled(bool value) { config["sdcard"]["usb_pen_enabled"] = value; markDirtyAndScheduleSave(); }
     void setSdcardEnabled(bool value) { 
         config["sdcard"]["enabled"] = value; 
         _cache_sdcard_enabled = value; // ⚡ Atualiza cache

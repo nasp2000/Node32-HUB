@@ -12,8 +12,11 @@
 
 ## 1. Objective
 
-Browse, filter, select, download, delete, rename, create and upload files across **three
-storage backends**: microSD card, internal Flash (LittleFS) and PSRAM virtual filesystem.
+Browse, filter, select, download, delete, rename, create and upload files across **four
+storage backends**: microSD card, internal Flash (LittleFS), PSRAM virtual filesystem and
+(optionally, when mounted) a **USB Pen** (`storage=usb`). The USB option appears in the
+storage selector only while `/usb` is mounted; it is exposed through a VFS wrapper around
+the FAT32 mount, so the same fs::FS actions and download path apply.
 Server-rendered table (pagination 10/page, sortable by name or date), keyboard shortcuts,
 context menu and multi-select deletion.
 
@@ -23,8 +26,8 @@ context menu and multi-select deletion.
 
 | Item | Value |
 |---|---|
-| Page URL | `GET /files?storage=sd\|flash\|psram&path=…&sort=name\|date&p=…` |
-| Feature flag | `ENABLE_PAGE_FILES` (page route) — storage backends gated by `ENABLE_SDCARD`, `ENABLE_FILESYSTEM`, PSRAM VFS |
+| Page URL | `GET /files?storage=sd\|flash\|psram\|usb&path=…&sort=name\|date&p=…` |
+| Feature flag | `ENABLE_PAGE_FILES` (page route) — storage backends gated by `ENABLE_SDCARD`, `ENABLE_FILESYSTEM`, PSRAM VFS, and USB Pen by `ENABLE_USB_MSC_STORAGE` |
 | WiFi server | `web_routes_storage.cpp:78` → `registerFilesPageRoute` (`handlers/files_page_handler.cpp:96`) |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:199` → `ethernetStreamFilesPage` |
 | Home entry | Home page "🗂 Files" button |
@@ -125,7 +128,7 @@ Injected as inline `<script>` by the handler:
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/sd/download?storage&path` | GET | stream file as download (SD/PSRAM/Flash), 2 s guard client-side |
+| `/api/sd/download?storage&path` | GET | stream file as download (SD/PSRAM/Flash/USB), 2 s guard client-side |
 | `/api/sd/delete-multiple` | POST | JSON `{files:[…]}` bulk delete (body accumulator) |
 | `/api/sd/create-file` | POST | form `cwd,name,storage` → create empty file |
 | `/api/sd/create-dir` | POST | form `cwd,name,storage` → mkdir; returns `{status:ok}` / `{status:error,msg}` JSON (no redirect) |
@@ -143,7 +146,7 @@ Routes registered under `ENABLE_PAGE_FILES` in `web_routes_storage.cpp:72-79` + 
 The page stores **no config** — it only reads/writes files on the active storage. Directory
 listing caps at **1200 entries/request** (truncation banner shown). Pagination is
 server-side (10 rows/page, `p` param). Storage stats come live from `sdcardTotalBytes()`,
-`psramVFSGetUsedBytes()`, `littlefsTotalBytes()` depending on backend.
+`psramVFSGetUsedBytes()`, `littlefsTotalBytes()` or `usbMscSpace()` for the USB pen.
 
 ---
 

@@ -6,6 +6,9 @@
 #endif
 #include "../../web_shared_logic.h"
 #include "../../sd_diagnostics.h"
+#if ENABLE_USB_MSC_STORAGE==1
+#include "../../usb_msc_storage.h"
+#endif
 #include "../../sdcard.h"
 #include "../../ConfigManager.h"
 #include "../../structures.h"
@@ -198,6 +201,11 @@ void handleSdcardConfigSavePost(HttpRequest& req, HttpResponse& res) {
     input.autoCleanup = true; // Autoclean is always active (no UI toggle).
     input.cleanupThreshold = configManager.getSdCleanupThreshold();
     input.keepDays = configManager.getSdKeepDays();
+#if ENABLE_USB_MSC_STORAGE==1
+    const bool prevUsbPen = configManager.getUsbPenEnabled();
+    input.usbPenEnabled = prevUsbPen;
+    if (hasFormKey(req.body, "usb_pen_enabled")) input.usbPenEnabled = formHasTruthyValue(req.body, "usb_pen_enabled");
+#endif
 
     // Override only the fields present in the POST body.
     String v;
@@ -223,6 +231,9 @@ void handleSdcardConfigSavePost(HttpRequest& req, HttpResponse& res) {
     String responseBody;
     bool ok = sharedWebApplySdcardConfig(input, responseBody);
     if (ok) ok = configManager.saveSection("sdcard");
+#if ENABLE_USB_MSC_STORAGE==1
+    if (ok && input.usbPenEnabled != prevUsbPen) usbMscSetEnabled(input.usbPenEnabled);
+#endif
     res.send(ok ? 200 : 400, "application/json", responseBody);
 #else
     (void)req;

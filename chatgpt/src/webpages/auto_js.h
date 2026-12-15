@@ -732,6 +732,9 @@ function initSdcardPage(){
     var formatSelect=document.getElementById('sd_format');
     var emailSelect=document.getElementById('sd_email');
     var saveBtn=document.getElementById('sd_save');
+    var usbPenChk=document.getElementById('sd_usb_pen');
+    var usbPenRow=document.getElementById('sd_usb_pen_row');
+    var usbPenSupported=false;
     var isPsramMode=false; // Track storage mode
     // Fields the page UI does not expose. Loaded from GET /api/sdcard-config and
     // re-sent on save so they are never reset to defaults (see BACKLOG SD-1).
@@ -773,6 +776,9 @@ function initSdcardPage(){
                 if(activeSelect) activeSelect.value=j.enabled?'1':'0';
                 if(formatSelect) formatSelect.value=j.format||'csv';
                 if(emailSelect) emailSelect.value=j.email_send?'1':'0';
+                usbPenSupported=(typeof j.usb_pen_enabled==='boolean');
+                if(usbPenRow) usbPenRow.style.display=usbPenSupported?'block':'none';
+                if(usbPenChk && usbPenSupported) usbPenChk.checked=!!j.usb_pen_enabled;
                 // Preserve the UI-invisible fields so the next save does not wipe them.
                 if(typeof j.structured==='boolean') sdExtra.structured=j.structured;
                 if(typeof j.email_from_sd==='boolean') sdExtra.email_from_sd=j.email_from_sd;
@@ -816,6 +822,7 @@ function initSdcardPage(){
         if (activeSelect) fd.append('enabled',activeSelect.value);
         if (formatSelect) fd.append('format',formatSelect.value);
         if (emailSelect)  fd.append('email_send',emailSelect.value);
+        if (usbPenSupported && usbPenChk) fd.append('usb_pen_enabled', usbPenChk.checked ? '1' : '0');
 
         var ctSel=document.getElementById('sd_cleanup_threshold');
         var kdSel=document.getElementById('sd_keep_days');

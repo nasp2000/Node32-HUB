@@ -19,6 +19,8 @@
 #include <Arduino.h>
 #include "feature_flags.h"
 
+namespace fs { class FS; }
+
 #if ENABLE_USB_MSC_STORAGE==1
 
 // Kept for symmetry with other storage backends: the TinyUSB host task is
@@ -43,6 +45,12 @@ void usbMscPoll();
 void usbMscSetEnabled(bool enabled);
 bool usbMscIsEnabled();
 
+// VFS filesystem view for the /files explorer (nullptr when not mounted).
+fs::FS* usbMscFileSystem();
+
+// Total/free bytes of the mounted FAT32 pen (false when not mounted).
+bool usbMscSpace(uint64_t& totalBytes, uint64_t& freeBytes);
+
 #else
 
 static inline bool usbMscBegin() { return false; }
@@ -52,5 +60,7 @@ static inline bool usbMscAppendFile(const char*, const String&) { return false; 
 static inline void usbMscPoll() {}
 static inline void usbMscSetEnabled(bool) {}
 static inline bool usbMscIsEnabled() { return false; }
+static inline fs::FS* usbMscFileSystem() { return nullptr; }
+static inline bool usbMscSpace(uint64_t&, uint64_t&) { return false; }
 
 #endif

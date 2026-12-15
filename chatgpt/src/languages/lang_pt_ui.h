@@ -1939,7 +1939,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "modbusTipSaveRtu": "Guardar configuração RTU",
   "modbusTipSaveTcp": "Guardar configuração TCP",
 
-  "modbusTipUsbPen": "Suporte USB-pen (desligado liberta heap; ligado volta a montar /usb)",
+  "sdTipUsbPen": "Suporte USB-pen (desligado liberta heap; ligado volta a montar /usb)",
   "modbusTipScanRtu": "Procurar dispositivos no barramento RTU",
   "modbusTipScanTcp": "Procurar dispositivos na sub-rede TCP",
   "modbusTipPollNow": "Forçar polling imediato",
@@ -3085,7 +3085,8 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "mbT77": "📈 Modbus — Dados Live",
   "mbT78": "📡 Comunica via rede (WiFi ou Ethernet).",
 
-  "mbUsbPen": "Suporte USB-pen",
+  "sdUsbPen": "Suporte USB-pen",
+  "sdUsbPenHint": "Os ficheiros da pen USB aparecem no Explorador como armazenamento USB Pen. Desligar liberta heap e desmonta /usb.",
   "mbT79": "📡 TCP Devices",
   "mbT80": "📡 TCP Scan — Detect Slaves on the Network",
   "mbT81": "🔍 RTU Scan — Detect Slaves",

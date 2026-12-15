@@ -16,6 +16,7 @@
 #include "../../feature_flags.h"
 #include "../../structures.h"
 #include "../../sd_security.h"
+#include "../../usb_msc_storage.h"
 #include "../../sdcard.h"
 #include "../../psram_vfs.h"
 #include "../../littlefs_manager.h"
@@ -174,15 +175,19 @@ request->send(503, "text/html; charset=UTF-8",
         if (storageType == "flash") storageSupported = true;
     #endif
         if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) storageSupported = true;
+#if ENABLE_USB_MSC_STORAGE==1
+        if (storageType == "usb") storageSupported = true;
+#endif
         if (!storageSupported) {
             storageType = resolveDefaultStorageType();
         }
         bool usesFlashForListing = (storageType == "flash");
         bool usesPsramForListing = (storageType == "psram");
+        bool usesUsbForListing = (storageType == "usb");
 
         // Acquire the SD mutex only when listing from the SD card.
 #if ENABLE_SDCARD==1
-        if (!usesFlashForListing && !usesPsramForListing) {
+        if (!usesFlashForListing && !usesPsramForListing && !usesUsbForListing) {
             // Yield before the mutex to let async_tcp + mutex interaction settle.
             taskYIELD();
             vTaskDelay(pdMS_TO_TICKS(5));
@@ -270,12 +275,24 @@ request->send(503, "text/html; charset=UTF-8",
         // Determine the active filesystem and read storage stats.
         bool usesFlash = (storageType == "flash");
         bool usesPsram = (storageType == "psram");
+        bool usesUsb = (storageType == "usb");
         bool mounted = false;
         uint64_t tot = 0ULL;
         uint64_t used = 0ULL;
         uint64_t free = 0ULL;
         fs::FS* activeFS = nullptr;
 
+#if ENABLE_USB_MSC_STORAGE==1
+        if(usesUsb){
+            activeFS = usbMscFileSystem();
+            mounted = (activeFS != nullptr);
+            if(mounted){
+                uint64_t usbFree = 0;
+                if(usbMscSpace(tot, usbFree)) free = usbFree;
+                used = (tot > free) ? (tot - free) : 0ULL;
+            }
+        } else
+#endif
         if(usesPsram){
             mounted = psramVFSIsEnabled();
             if(mounted){
@@ -324,11 +341,15 @@ request->send(503, "text/html; charset=UTF-8",
         res->print(F("<h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='filesSpacePsram'>&#129504; PSRAM Virtual Space</h2>"));
     } else if(usesFlash){
         res->print(F("<h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='filesSpaceFlash'>&#9889; Internal Flash Space</h2>"));
+    } else if(usesUsb){
+        res->print(F("<h2 style='margin-top:0;font-size:18px;color:#60a5fa'>&#128190; USB Pen Space</h2>"));
     } else {
         res->print(F("<h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='filesSpaceSD'>&#128190; SD Card Space</h2>"));
     }
         if(!mounted){
-            if(usesFlash){
+            if(usesUsb){
+                res->print(F("<div style='padding:12px;background:#7f1d1d;border-left:4px solid #dc2626;border-radius:4px;color:#fecaca'>&#10060; USB pen not mounted</div>"));
+            } else if(usesFlash){
 #if ENABLE_FILESYSTEM==1
                 res->print(F("<div style='padding:12px;background:#7f1d1d;border-left:4px solid #dc2626;border-radius:4px;color:#fecaca' data-i18n='filesFlashNotMounted'>&#9888;&#65039; Flash not mounted</div>"));
 #else
@@ -455,6 +476,8 @@ request->send(503, "text/html; charset=UTF-8",
 #if ENABLE_SDCARD==1
     showStorageSelector = showStorageSelector || sdcardIsMounted();
 #endif
+    bool usbReadyForSelector = (usbMscFileSystem() != nullptr);
+    showStorageSelector = showStorageSelector || usbReadyForSelector;
 #if ENABLE_FILESYSTEM==1
     bool flashReadyForSelector = littlefsBegin() && littlefsMounted();
     showStorageSelector = showStorageSelector || flashReadyForSelector;
@@ -477,6 +500,11 @@ request->send(503, "text/html; charset=UTF-8",
     if(!flashReadyForSelector) res->print(F(" (not mounted)"));
         res->print(F("</option>"));
 #endif
+        if (usbReadyForSelector) {
+            res->print(F("<option value='usb'"));
+            if(storageType == "usb") res->print(F(" selected"));
+            res->print(F(">&#128190; USB Pen</option>"));
+        }
         if (psramFound() || psramVFSIsEnabled()) {
             res->print(F("<option value='psram'"));
             if(storageType == "psram") res->print(F(" selected"));

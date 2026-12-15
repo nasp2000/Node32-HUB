@@ -463,10 +463,6 @@ const char PAGE_MODBUS_TCP[] PROGMEM = R"HTML(
      <input type='checkbox' id='mb_tcp_en' style='width:16px;height:16px;accent-color:#0891b2'>
      <span style='font-size:14px;color:#e2e8f0' data-i18n='mbT41'>Modbus TCP ativo</span>
     </label>
-    <label id='mb_usb_pen_row' style='display:none;align-items:center;gap:10px;cursor:pointer;margin-top:8px' title='USB pen support (off frees heap, on remounts /usb)' data-i18n-title='modbusTipUsbPen'>
-     <input type='checkbox' id='mb_usb_pen' style='width:16px;height:16px;accent-color:#0891b2'>
-     <span style='font-size:14px;color:#e2e8f0' data-i18n='mbUsbPen'>Suporte USB-pen</span>
-    </label>
    </div>
 
   <!-- Register columns legend -->
@@ -725,8 +721,6 @@ function mbCollectForm(){
   slave_id:(_mbFull?(_mbFull.slave_id||1):1),
   devices:[]
  };
- var upRow=document.getElementById('mb_usb_pen_row');
- if(upRow&&upRow.style.display!=='none')out.usb_pen_enabled=_gc('mb_usb_pen');
  (_mbCfg.devices||[]).forEach(function(d,di){
   var nd={
    slaveId:parseInt(_gv('d_'+di+'_sid'))||1, name:_gv('d_'+di+'_name')||'TCP',
@@ -771,11 +765,6 @@ function mbApplyCfg(cfg){
  _mbCfg={devices:(cfg.devices||[]).filter(function(d){return !!d.isTcp && mbOwnDev(d);})};
  document.getElementById('mb_enabled').checked=!!cfg.enabled;
  document.getElementById('mb_tcp_en').checked=!!cfg.tcp_enabled;
- var up=document.getElementById('mb_usb_pen');
- var upRow=document.getElementById('mb_usb_pen_row');
- var upSup=typeof cfg.usb_pen_enabled!=='undefined';
- if(upRow)upRow.style.display=upSup?'flex':'none';
- if(up)up.checked=upSup?!!cfg.usb_pen_enabled:false;
  mbRefreshAll();
 }
 

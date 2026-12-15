@@ -209,3 +209,11 @@ TEST_CASE("SD-4: /api/sd-status reports disabled for no backend or saving off") 
     CHECK(sdStatusDisabled(false, false));
     CHECK_FALSE(sdStatusDisabled(true, true));   // normal: mounted/missing card handled by "mounted"
 }
+
+TEST_CASE("Storage tab carries the optional USB pen support toggle") {
+    const std::string html = body();
+    CHECK(html.find("id='sd_usb_pen_row'") != std::string::npos);
+    CHECK(html.find("id='sd_usb_pen'") != std::string::npos);
+    CHECK(html.find("data-i18n='sdUsbPen'") != std::string::npos);
+    CHECK(html.find("data-i18n-title='sdTipUsbPen'") != std::string::npos);
+}

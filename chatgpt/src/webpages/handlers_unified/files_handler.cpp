@@ -16,6 +16,7 @@
 #include "../../psram_vfs.h"
 #include "../../sd_security.h"
 #include "../../sdcard.h"
+#include "../../usb_msc_storage.h"
 
 extern ConfigManager configManager;
 extern volatile StorageMode currentStorageMode;
@@ -59,6 +60,9 @@ String resolveStorageType(const HttpRequest& req) {
     if (storageType == "flash") storageSupported = true;
 #endif
     if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) storageSupported = true;
+#if ENABLE_USB_MSC_STORAGE==1
+    if (storageType == "usb") storageSupported = true;
+#endif
     if (storageSupported) return storageType;
 #if ENABLE_SDCARD==1
     if (sdcardIsMounted()) return "sd";
@@ -87,6 +91,13 @@ FsResult getFileSystem(const HttpRequest& req) {
         r.mounted = psramVFSIsEnabled();
         return r;
     }
+#if ENABLE_USB_MSC_STORAGE==1
+    if (storageType == "usb") {
+        r.fs = usbMscFileSystem();
+        r.mounted = (r.fs != nullptr);
+        return r;
+    }
+#endif
     if (r.usesFlash) {
 #if ENABLE_FILESYSTEM==1
         r.mounted = littlefsMounted();
@@ -193,7 +204,7 @@ void handleSdCreateFilePost(HttpRequest& req, HttpResponse& res) {
         }
         return;
     }
-    String url = String("/files?path=") + cwd + "&storage=" + (fsr.usesFlash ? "flash" : "sd");
+    String url = String("/files?path=") + cwd + "&storage=" + st;
     res.redirect(url);
 }
 
@@ -299,7 +310,7 @@ void handleSdRenamePost(HttpRequest& req, HttpResponse& res) {
         res.sendJson(F("{\"success\":true}"));
         return;
     }
-    String url = String("/files?path=") + cwd + "&storage=" + (fsr.usesFlash ? "flash" : "sd");
+    String url = String("/files?path=") + cwd + "&storage=" + st;
     res.redirect(url);
 }
 
