@@ -19,6 +19,7 @@
 #include "sdcard.h"
 #include "storage_paths.h"
 #include "usb_msc_storage.h"   // optional USB pen sink (flag off = no code)
+#include "log.h"               // WARN level for the one-shot pen write warning
 
 extern ConfigManager configManager;
 
