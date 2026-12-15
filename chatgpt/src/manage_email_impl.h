@@ -1438,8 +1438,14 @@ void manageEmailSending() {
                 // Debug notes
                 sendVirtualMessage(String(F("EMAIL: sending with .txt attachment enabled; file: ")) + fileName, DEBUG);
             } else {
-                //  Comportamento antigo: corpo cont?m os dados
-                mainMessage.text.body(emailContentToSend.c_str());
+                //  Rule/alert email: body only, never an attachment; include the footer.
+                if (emailMatchedRulesToFinalize.length() > 0) {
+                    String mainRuleBody = emailContentToSend + buildEmailSignature();
+                    mainMessage.text.body(mainRuleBody.c_str());
+                } else {
+                    //  Old behavior: body holds the data
+                    mainMessage.text.body(emailContentToSend.c_str());
+                }
             }
 
             String debugContentLength = String(F("DEBUG_EMAIL: Main email content (length: "));
@@ -1608,10 +1614,11 @@ void manageEmailSending() {
                 // valStr has format "L 020.94" (opLabel space numericValue); extract only the numeric part.
                 // Only use capturedNum if it contains at least one digit (guard against stray '-' or '.').
                 String subjectInd;
+                String capturedNum;
                 {
                     String valStr = std::get<2>(rec);
                     int spIdx = valStr.indexOf(' ');
-                    String capturedNum = (spIdx >= 0) ? valStr.substring(spIdx + 1) : valStr;
+                    capturedNum = (spIdx >= 0) ? valStr.substring(spIdx + 1) : valStr;
                     capturedNum.trim();
                     bool hasDigit = false;
                     for (int _i = 0; _i < (int)capturedNum.length(); _i++) {
@@ -1628,41 +1635,22 @@ void manageEmailSending() {
                 sendVirtualMessage(String(F("[DEBUG_EMAIL] individual subject='")) + subjectInd + String(F("' for recipient='")) + std::get<0>(rec) + String(F("'")), DEBUG);
                 individualMessage.headers.add(rfc822_subject, subjectInd.c_str());
 
-            // Configurar Body
-                // ? Para o teste, for?ar corpo sem anexo (ignorar flag anexo)
-                bool _testForceBodyOnlyInd = emailTestForceBodyOnlyOnce;
-                if (!_testForceBodyOnlyInd && configManager.getEmailAttachTxt()) {
-                    //  Individual email with .txt attachment; body shows fixed line + rule summary (same as subject).
-                    String forcedBodyStr = L(activeLang->emailDataAttached) + String(F("\n")) + subjectInd;
-                    
-                    const char *forcedBody = forcedBodyStr.c_str(); //  Dynamic body
-                    String fileName = buildAttachmentFilename(); //  Dynamic time_date.txt name
-                    String contentType; //  MIME type
-                    //  Prefer the TABULATED cache; fallback to RAW; last resort: move body to RAW cache without duplicating
-                    const String* attachDataPtr = nullptr; //  Pointer to avoid copies
-                    if (emailTablesDataCache.length()) {
-                        attachDataPtr = &emailTablesDataCache; // Tables
-                    } else if (emailRawDataCache.length()) {
-                        attachDataPtr = &emailRawDataCache; // Existing raw
-                    } else {
-                        //  Move current body to raw cache for reuse in remaining individual sends
-                        emailRawDataCache = emailContentToSend; //  Copy to raw cache
-                        emailContentToSend = String();          //  Free body
-                        attachDataPtr = &emailRawDataCache;     //  Becomes the source
-                    }
-                    emailContentToSend = String(); //  Free body capacity before building MIME
-                    emailContentToSend.reserve(attachDataPtr->length() + 256); //  Approximate reserve
-                    buildMultipartMixedPlainText(String(forcedBody), fileName, *attachDataPtr, contentType, emailContentToSend); //  MIME in reused buffer
-                    individualMessage.headers.addCustom("Content-Type", contentType.c_str()); //  Set multipart Content-Type
-                    individualMessage.headers.addCustom("MIME-Version", "1.0"); //  MIME-Version header
-                    individualMessage.headers.addCustom("Content-Transfer-Encoding", "8bit"); //  Avoid global re-encoding
-                    individualMessage.text.body(emailContentToSend.c_str()); //  Complete MIME body
-                    //  No extra temporary buffer; attachDataPtr points to a live String
-                    sendVirtualMessage(String(F("EMAIL: individual sending with .txt attachment; file: ")) + fileName, DEBUG); // Log
-                } else {
-                //  Old behavior: body holds the data
-                    individualMessage.text.body(emailContentToSend.c_str());
+                // Rule/alert email: body only, never an attachment. The matched line,
+                // rule fields and footer travel inline in the body.
+                String ruleSourceLine = emailContentToSend;
+                if (ruleSourceLine.indexOf("Content-Type: multipart") >= 0) {
+                    ruleSourceLine = emailRawDataCache.length() ? emailRawDataCache : emailTablesDataCache;
                 }
+                String individualBody = buildEmailInfoTable(
+                    "",
+                    std::get<0>(rec),
+                    getLabelForRule(std::get<0>(rec)),
+                    capturedNum,
+                    getFreqLabelForRule(std::get<0>(rec)),
+                    ruleSourceLine,
+                    capturedNum,
+                    String());
+                individualMessage.text.body(individualBody.c_str());
 
                 String debugContentInd = String(F("DEBUG_EMAIL: Conteudo do email individual (length: "));
                 debugContentInd += String(emailContentToSend.length());
@@ -1675,7 +1663,7 @@ void manageEmailSending() {
                 bodyPreviewInd += std::get<0>(rec);
                 bodyPreviewInd += String(F("' (primeiros 200 chars):"));
                 sendVirtualMessage(bodyPreviewInd, DEBUG); // Also for DEBUG
-                sendVirtualMessage(emailContentToSend.substring(0, min((int)emailContentToSend.length(), 200)), DEBUG); // Also for DEBUG
+                sendVirtualMessage(individualBody.substring(0, min((int)individualBody.length(), 200)), DEBUG); // Also for DEBUG
 
                 String heapBeforeSendInd = String(F("Heap livre (antes de smtp.send - individual): "));
                 heapBeforeSendInd += String(ESP.getFreeHeap());

@@ -215,6 +215,10 @@ Validation style: server is lenient (clamps/truncates, unknown op → `I`); erro
   `min..max`, exact formats; numeric rules evaluated on extracted numbers; `P` = presence
   watchdog (alert if keyword absent for N s); `C`/`Cw` counters; `Hy` hysteresis
   (fire ≥ high, re-arm < low); `V` variation (delta vs previous value).
+- **Rule/alert email format** — body-only inline, never an attachment: the matched
+  line, rule operator/value, frequency and the standard device footer
+  (`buildEmailInfoTable` → `buildEmailSignature`) travel in the message body. Same
+  format in the SD/RAM queues and in the direct state-machine individual recipients.
 - **Frequency throttling** — per-slot timestamp array guarded by `recipientThrottleMutex`
   (`chatgpt_includes.h:27`); min interval floor `180 s`; `getRecipientSlotFrequency()`
   reads `freq`; `resetRecipientThrottleSlot(idx)` clears on save and is also called by
