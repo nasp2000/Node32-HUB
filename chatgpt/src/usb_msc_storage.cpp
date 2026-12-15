@@ -318,6 +318,7 @@ static void mscDoAttach() {
         snprintf(msg, sizeof(msg), "USB pen detected (%s %s) but FAT32 mount failed", vendor, product);
     }
     sendVirtualMessage(String(msg), ok ? INFO : WARN);
+    if (ok) mscLogHeap("USB pen ready (heap after mount)");
 }
 
 static void mscDoDetach(void* hdl) {
@@ -515,6 +516,7 @@ void usbMscSetEnabled(bool enabled) {
         if (usbHostIsRunning()) {
             mscLogHeap("USB pen support enabled (host already running)");
         } else if (!usbHostBeginInProgress()) {
+            usbHostClearBeginCancelled();
             usbHostBeginAsync();
             mscLogHeap("USB pen support enabled (starting USB host)");
         }
@@ -562,6 +564,21 @@ bool usbMscAppendFile(const char* relPath, const String& data) {
     if (ok && !s_firstWriteLogged) {
         s_firstWriteLogged = true;
         sendVirtualMessage(String(F("USB pen: first file write OK -> ")) + full, INFO);
+        char probe[128] = {0};
+        size_t got = 0;
+        FILE* rf = fopen(full, "r");
+        if (rf) {
+            got = fread(probe, 1, sizeof(probe) - 1, rf);
+            fclose(rf);
+        }
+        if (got > 0) {
+            for (size_t i = 0; i < got; i++) {
+                if (probe[i] == '\r' || probe[i] == '\n') { probe[i] = 0; break; }
+            }
+            sendVirtualMessage(String(F("USB pen: CSV read-back OK -> ")) + probe, INFO);
+        } else {
+            sendVirtualMessage(F("USB pen: CSV read-back FAILED"), WARN);
+        }
     }
     return ok;
 }
