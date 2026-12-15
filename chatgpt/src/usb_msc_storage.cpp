@@ -302,6 +302,7 @@ static void mscDoAttach() {
     }
 
     s_mounted = true;
+    s_firstWriteLogged = false;
     const bool ok = _mount();
     if (!ok) s_mounted = false;
     char msg[120];
@@ -462,6 +463,7 @@ static DRESULT _msc_ioctl(BYTE /*pdrv*/, BYTE cmd, void* buff) {
 extern "C" void tuh_msc_mount_cb(uint8_t dev_addr) {
     s_devAddr = dev_addr;
     s_mounted = true;
+    s_firstWriteLogged = false;
     const bool ok = _mount();
     sendVirtualMessage(ok ? F("USB pen mounted at /usb") : F("USB pen detected but mount failed"), ok ? INFO : WARN);
 }
