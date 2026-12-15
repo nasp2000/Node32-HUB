@@ -73,17 +73,21 @@ static bool _mount() {
         s_diskio = true;
     }
     if (!s_fs) {
-        if (esp_vfs_fat_register(USB_MSC_MOUNT, "", USB_MSC_MAX_FILES, &s_fs) != ESP_OK || !s_fs) {
+        esp_vfs_fat_conf_t conf = {};
+        conf.base_path = USB_MSC_MOUNT;
+        conf.fat_drive = "1:";   // logical drive 1 = physical pdrv 1 (SD_MMC owns 0)
+        conf.max_files = USB_MSC_MAX_FILES;
+        if (esp_vfs_fat_register_cfg(&conf, &s_fs) != ESP_OK || !s_fs) {
             s_fs = nullptr;
             return false;
         }
     }
-    if (f_mount(s_fs, USB_MSC_MOUNT, 1) != FR_OK) return false;
+    if (f_mount(s_fs, "1:", 1) != FR_OK) return false;
     return true;
 }
 
 static void _unmount() {
-    if (s_fs) f_mount(nullptr, USB_MSC_MOUNT, 0);   // flush + release
+    if (s_fs) f_mount(nullptr, "1:", 0);   // flush + release
 }
 
 #if USB_HOST_NATIVE_AVAILABLE == 1
@@ -520,7 +524,7 @@ bool usbMscSpace(uint64_t& totalBytes, uint64_t& freeBytes) {
     if (!usbMscReady() || !s_fs) return false;
     DWORD nclst = 0;
     FATFS* fs = nullptr;
-    if (f_getfree(USB_MSC_MOUNT, &nclst, &fs) != FR_OK || !fs) return false;
+    if (f_getfree("1:", &nclst, &fs) != FR_OK || !fs) return false;
     const uint64_t cluster = (uint64_t)fs->csize * USB_MSC_SECTOR;
     totalBytes = (uint64_t)(fs->n_fatent > 2 ? fs->n_fatent - 2 : 0) * cluster;
     freeBytes  = (uint64_t)nclst * cluster;

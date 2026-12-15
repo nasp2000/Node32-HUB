@@ -885,6 +885,9 @@ function initSdcardPage(){
     document.addEventListener('visibilitychange',function(){document.hidden?_stopSdPoll():_startSdPoll();});
     _startSdPoll();
 }
+document.addEventListener('DOMContentLoaded', function(){
+    if(document.getElementById('sd_info')) initSdcardPage();
+});
 
 // Apply active language translations to all [data-i18n] and [data-i18n-html] elements.
 // data-i18n uses textContent (safe); data-i18n-html uses innerHTML (only for our own PROGMEM strings).
