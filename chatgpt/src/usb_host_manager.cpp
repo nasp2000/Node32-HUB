@@ -161,6 +161,8 @@ static uint16_t ch340CalcDivisor(unsigned long baud) {
 #include <soc/usb_dwc_struct.h>
 #define USB_HOST_HPRT0_AVAILABLE 1
 #endif
+#include <esp_rom_sys.h>
+#include <soc/interrupts.h>
 #endif
 
 // Direct HPRT0 PPWR toggle for P4, bypassing the HCD API when event_pending
@@ -194,12 +196,18 @@ static void dwcHprtSetPower(bool on) {
     dwcHprtSetPortPower(&USB_DWC_FS.hprt_reg.val, on);
 #endif
 }
-static void dwcSetGlobalInterrupt(bool on) {
+static void dwcDisableHostIrq() {
+    // Mux the DWC interrupt source to the unconnected line on both cores before
+    // usb_host_uninstall() frees p_hub_driver_obj: IDF calls hub_uninstall()
+    // before hcd_port_deinit() disables the ISR, and a port ISR sneaking into
+    // that window dereferences the freed hub object (load access fault).
 #if (USB_HOST_P4_DUAL_TEST_MAP & 1U)
-    USB_DWC_HS.gahbcfg_reg.glbllntrmsk = on ? 1U : 0U;
+    esp_rom_route_intr_matrix(0, ETS_USB_OTG_INTR_SOURCE, 6);
+    esp_rom_route_intr_matrix(1, ETS_USB_OTG_INTR_SOURCE, 6);
 #endif
 #if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 1) && (USB_HOST_P4_DUAL_TEST_MAP & 2U)
-    USB_DWC_FS.gahbcfg_reg.glbllntrmsk = on ? 1U : 0U;
+    esp_rom_route_intr_matrix(0, ETS_USB_OTG11_CH0_INTR_SOURCE, 6);
+    esp_rom_route_intr_matrix(1, ETS_USB_OTG11_CH0_INTR_SOURCE, 6);
 #endif
 }
 #endif
@@ -1847,9 +1855,6 @@ void usbHostBegin() {
     usbHostBeginStageMark("install_pre");
     esp_err_t err = usb_host_install(&host_cfg);
     usbHostBeginStageMark("install_ok");
-#if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USB_HOST_HPRT0_AVAILABLE)
-    dwcSetGlobalInterrupt(true);
-#endif
     if (err != ESP_OK) {
         s_lastError = String("usb_host_install_failed:") + esp_err_to_name(err);
         directLogPrintf("[USB-HOST] usb_host_install failed: %s\n", esp_err_to_name(err));
@@ -2082,16 +2087,6 @@ const char* usbHostLastError() {
 
 void usbHostStop() {
     const bool wasRunning = s_running;
-#if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USB_HOST_HPRT0_AVAILABLE)
-    if (wasRunning) {
-        // P4: cut VBUS and let the still-running pump tasks consume the
-        // disconnect event before uninstall; otherwise the DWC ISR can call
-        // the HCD event callback after the host object is freed (null ptr).
-        directLogPrintf("[USB-HOST] stop: root port off\n");
-        dwcHprtSetPower(false);
-        vTaskDelay(pdMS_TO_TICKS(300));
-    }
-#endif
     s_running = false;
 
     if (s_clientHandle) {
@@ -2155,7 +2150,7 @@ void usbHostStop() {
 
     // Retry uninstall with event draining between attempts.
 #if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USB_HOST_HPRT0_AVAILABLE)
-    dwcSetGlobalInterrupt(false);
+    dwcDisableHostIrq();
 #endif
     {
         esp_err_t uninst_err = ESP_FAIL;
@@ -2169,9 +2164,6 @@ void usbHostStop() {
         }
         if (uninst_err != ESP_OK) {
             directLogPrintf("[USB-HOST] uninstall FAILED after retries: %s\n", esp_err_to_name(uninst_err));
-#if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USB_HOST_HPRT0_AVAILABLE)
-            dwcSetGlobalInterrupt(true);
-#endif
         }
     }
 
