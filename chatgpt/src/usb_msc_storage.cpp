@@ -218,7 +218,9 @@ static bool mscReadCapacity(uint32_t* blocks, uint16_t* bytes_per_block) {
     if (!mscBot(cdb, 10, true, buf, (uint32_t)sizeof(buf))) return false;
     *blocks = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | buf[3];
     if (*blocks != 0xFFFFFFFFu) (*blocks)++;
-    *bytes_per_block = (uint16_t)(((uint16_t)buf[4] << 8) | buf[5]);
+    // Block length is the full big-endian u32 at bytes 4..7 (512 = 00 00 02 00).
+    const uint32_t bl = ((uint32_t)buf[4] << 24) | ((uint32_t)buf[5] << 16) | ((uint32_t)buf[6] << 8) | buf[7];
+    *bytes_per_block = (uint16_t)(bl > 0xFFFFu ? 0 : bl);
     return true;
 }
 
