@@ -169,7 +169,7 @@ R"GRBL(
         drawPreview();
 
         var lastSegsLen = 0;
-        var lastDrawPct = -1;
+        var midDrawDone = false;
 
         parseToolpath3dAsync(src, function(progress, intermediate) {
           if (jobId !== state.preview.parseJobId) return false;
@@ -181,10 +181,10 @@ R"GRBL(
             state.preview.hasPath = (intermediate.points && intermediate.points.length > 1) || (intermediate.segments && intermediate.segments.length > 0);
             state.preview.maxLine = lastLineNo(intermediate.segments);
             updateScrubControls();
-            // Re-rendering the whole path on every chunk is O(N^2) for large
-            // files; only redraw when progress moves ~5% (and on completion).
-            if ((progress - lastDrawPct) >= 5 || progress >= 100) {
-              lastDrawPct = progress;
+            // One optional mid-parse redraw at ~50% (start + mid + final <= 3)
+            // so large files do not repaint the whole path ~20 times.
+            if (!midDrawDone && progress >= 50 && progress < 100) {
+              midDrawDone = true;
               drawPreview();
             }
           }
@@ -251,7 +251,7 @@ R"GRBL(
 
         updatePreviewInfo();
         updateScrubControls();
-        drawPreview();
+        if (mode !== 'auto') drawPreview();
       }
 
       function resetPreviewView() {

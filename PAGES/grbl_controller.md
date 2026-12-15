@@ -134,7 +134,9 @@ Keyboard jog + "focus to interact" behaviour wired in `grbl_init.h`.
   (`grbl_parser_worker.h`) split G-code into segments; `grbl_2d_controls.h` orchestrates
   build → light preview → scrub/sim; `grbl_2d_render.h` draws top/iso/side (job-aware);
   `grbl_contour.h` produces light contours + wireframe; `grbl_light.h` applies light
-  preview / from-bounds / from-wireframe.
+  preview / from-bounds / from-wireframe. Auto parse redraws at most 3 times (start, one
+  optional ~50% pass, completion); strided-out lines are dropped before point objects are
+  allocated (`appendLinear`).
 - **Frame run / macros**: `frameRun` + macro execution in `grbl_light.h`. The
   trace is `M5, G90, G21`, move to the first corner **with the tool off**, then
   `M3 S<power>` - **5 % of `spindle_max_rpm`** (1000 -> `S50`) - trace the box,

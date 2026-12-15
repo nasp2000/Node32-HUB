@@ -100,11 +100,19 @@ function run() {
       is(h.progressCalls.length, 51, 'mock drives 51 progress calls');
       is(h.state.preview.segments.length, 51, 'segments state updated on every chunk');
       is(h.state.preview.maxLine, 51, 'maxLine follows last segment');
-      // Without throttling drawPreview would run ~51+2 times; throttling keeps
-      // it far lower while still drawing during parse and at completion.
-      ok(h.drawCalls() < 40, 'drawPreview throttled (called ' + h.drawCalls() + ' times)');
-      ok(h.drawCalls() >= 3, 'still redraws during parse and at completion (called ' + h.drawCalls() + ' times)');
+      // One optional mid-parse redraw: start + mid + final <= 3 even with
+      // 51 progress calls (previously ~21 redraws).
+      ok(h.drawCalls() <= 3, 'drawPreview capped at 3 during parse (called ' + h.drawCalls() + ' times)');
+      is(h.drawCalls(), 3, 'start + one mid-parse + final draw');
     }));
+  });
+
+  test('appendLinear performs stride drop before allocating point objects', function () {
+    var src = extractFunctionSource('grbl_parser_3d.h', 'appendLinear');
+    var dropIdx = src.indexOf('return;');
+    var allocIdx = src.indexOf('var prev = {');
+    ok(dropIdx > 0, 'appendLinear has stride early return');
+    ok(allocIdx > dropIdx, 'point objects allocated only after stride drop');
   });
 
   test('_startParse completes cleanly: busy cleared, progress 100, final redraw', function () {

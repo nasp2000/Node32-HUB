@@ -67,15 +67,15 @@ R"GRBL(
           return Math.max(lo, Math.min(hi, val));
         }
 
-        function appendLinear(prev, next, rapid, arcFlag, lineNo, execNo, cutType) {
+        function appendLinear(px, py, pz, nx, ny, nz, rapid, arcFlag, lineNo, execNo, cutType) {
           // Track the true bounds even for strided-out points so the fit/pan
           // math uses the real min/max of the whole toolpath.
-          if (next.x < bMinX) bMinX = next.x;
-          if (next.x > bMaxX) bMaxX = next.x;
-          if (next.y < bMinY) bMinY = next.y;
-          if (next.y > bMaxY) bMaxY = next.y;
-          if (next.z < bMinZ) bMinZ = next.z;
-          if (next.z > bMaxZ) bMaxZ = next.z;
+          if (nx < bMinX) bMinX = nx;
+          if (nx > bMaxX) bMaxX = nx;
+          if (ny < bMinY) bMinY = ny;
+          if (ny > bMaxY) bMaxY = ny;
+          if (nz < bMinZ) bMinZ = nz;
+          if (nz > bMaxZ) bMaxZ = nz;
           // Dense fill (engrave strokes and raster rapid returns) is
           // downsampled; cut outlines stay intact for the preview. Each fill
           // kind keeps its own counter so the stride cannot line up with an
@@ -84,6 +84,8 @@ R"GRBL(
             if (rapid) { tickRapid++; if ((tickRapid % stride) !== 0) return; }
             else if (cutType === 'engrave') { tickEngrave++; if ((tickEngrave % stride) !== 0) return; }
           }
+          var prev = { x: px, y: py, z: pz };
+          var next = { x: nx, y: ny, z: nz };
           pts.push(next);
           segs.push({ a: prev, b: next, rapid: rapid, arc: !!arcFlag, lineNo: lineNo || 0, execNo: execNo || lineNo || 0, cutType: (cutType || ''), toolOn: !!toolOn });
           segsSinceYield++;
@@ -92,17 +94,17 @@ R"GRBL(
           }
         }
 
-        function buildArcSegmentsXY(prev, next, cx, cy, cw, forceFullCircle, lineNo, execNo, cutType) {
-          var dx0 = prev.x - cx;
-          var dy0 = prev.y - cy;
+        function buildArcSegmentsXY(px, py, pz, nx, ny, nz, cx, cy, cw, forceFullCircle, lineNo, execNo, cutType) {
+          var dx0 = px - cx;
+          var dy0 = py - cy;
           var radius = Math.sqrt(dx0 * dx0 + dy0 * dy0);
           if (!isFinite(radius) || radius < 0.000001) {
-            appendLinear(prev, next, false, false, lineNo, execNo, cutType);
+            appendLinear(px, py, pz, nx, ny, nz, false, false, lineNo, execNo, cutType);
             return;
           }
 
-          var a0 = Math.atan2(prev.y - cy, prev.x - cx);
-          var a1 = Math.atan2(next.y - cy, next.x - cx);
+          var a0 = Math.atan2(py - cy, px - cx);
+          var a1 = Math.atan2(ny - cy, nx - cx);
           var delta = a1 - a0;
           if (forceFullCircle) {
             delta = cw ? (-Math.PI * 2) : (Math.PI * 2);
@@ -116,7 +118,7 @@ R"GRBL(
 
           if (!isFinite(delta) || Math.abs(delta) < 0.0000001) {
             if (!forceFullCircle) {
-              appendLinear(prev, next, false, false, lineNo, execNo, cutType);
+              appendLinear(px, py, pz, nx, ny, nz, false, false, lineNo, execNo, cutType);
               return;
             }
           }
@@ -137,7 +139,7 @@ R"GRBL(
           var qualityCap = state.preview.arcQuality === 'high' ? 2200 : (state.preview.arcQuality === 'low' ? 720 : 1300);
           var n = clamp(Math.max(6, nByAngle, nByLength), 6, qualityCap);
 
-          var last = { x: prev.x, y: prev.y, z: prev.z };
+          var lastX = px, lastY = py, lastZ = pz;
           var k;
           for (k = 1; k <= n; k++) {
             if (pts.length >= maxPoints) {
@@ -146,19 +148,17 @@ R"GRBL(
             }
             var t = k / n;
             var a = a0 + (delta * t);
-            var np = {
-              x: cx + Math.cos(a) * radius,
-              y: cy + Math.sin(a) * radius,
-              z: prev.z + (next.z - prev.z) * t
-            };
-            appendLinear(last, np, false, true, lineNo, execNo, cutType);
-            last = np;
+            var npx = cx + Math.cos(a) * radius;
+            var npy = cy + Math.sin(a) * radius;
+            var npz = pz + (nz - pz) * t;
+            appendLinear(lastX, lastY, lastZ, npx, npy, npz, false, true, lineNo, execNo, cutType);
+            lastX = npx; lastY = npy; lastZ = npz;
           }
         }
 
-        function chooseArcCenterFromR(prev, next, rVal, cw) {
-          var dx = next.x - prev.x;
-          var dy = next.y - prev.y;
+        function chooseArcCenterFromR(px, py, nx, ny, rVal, cw) {
+          var dx = nx - px;
+          var dy = ny - py;
           var chord = Math.sqrt(dx * dx + dy * dy);
           if (!isFinite(chord) || chord < 0.000001) return null;
 
@@ -167,8 +167,8 @@ R"GRBL(
           var h2 = (rAbs * rAbs) - ((chord * chord) / 4);
           if (h2 < 0) h2 = 0;
           var h = Math.sqrt(h2);
-          var mx = (prev.x + next.x) * 0.5;
-          var my = (prev.y + next.y) * 0.5;
+          var mx = (px + nx) * 0.5;
+          var my = (py + ny) * 0.5;
           var ux = -dy / chord;
           var uy = dx / chord;
 
@@ -178,8 +178,8 @@ R"GRBL(
           ];
 
           function getSweep(c) {
-            var a0 = Math.atan2(prev.y - c.cy, prev.x - c.cx);
-            var a1 = Math.atan2(next.y - c.cy, next.x - c.cx);
+            var a0 = Math.atan2(py - c.cy, px - c.cx);
+            var a1 = Math.atan2(ny - c.cy, nx - c.cx);
             var d = a1 - a0;
             if (cw) {
               if (d >= 0) d -= (Math.PI * 2);
@@ -279,7 +279,7 @@ R"GRBL(
             }
           }
 
-          var prev = { x: x, y: y, z: z };
+          var prevX = x, prevY = y, prevZ = z;
 
           var nx = (upper.indexOf('X') >= 0) ? extractAxisInMm(upper, 'X') : null;
           var ny = (upper.indexOf('Y') >= 0) ? extractAxisInMm(upper, 'Y') : null;
@@ -305,10 +305,10 @@ R"GRBL(
           if (!hasAxisMove && !isFullCircleCmd) continue;
           var sourceLineNo = i;
 
-          var next = { x: x, y: y, z: z };
+          var nextX = x, nextY = y, nextZ = z;
           var segCutType = motionMode === 0 ? '' : (currentCutType || (toolOn ? 'cut' : 'engrave'));
           if (motionMode === 0 || motionMode === 1) {
-            appendLinear(prev, next, motionMode === 0, false, sourceLineNo, execNo, segCutType);
+            appendLinear(prevX, prevY, prevZ, nextX, nextY, nextZ, motionMode === 0, false, sourceLineNo, execNo, segCutType);
           } else if (isArcMotionXY) {
             var cw = motionMode === 2;
             var center = null;
@@ -316,20 +316,20 @@ R"GRBL(
               var iVal = (ni !== null) ? ni : 0;
               var jVal = (nj !== null) ? nj : 0;
               center = {
-                cx: arcCenterAbsolute ? iVal : (prev.x + iVal),
-                cy: arcCenterAbsolute ? jVal : (prev.y + jVal)
+                cx: arcCenterAbsolute ? iVal : (prevX + iVal),
+                cy: arcCenterAbsolute ? jVal : (prevY + jVal)
               };
             } else if (nr !== null) {
-              center = chooseArcCenterFromR(prev, next, nr, cw);
+              center = chooseArcCenterFromR(prevX, prevY, nextX, nextY, nr, cw);
             }
 
             if (center && isFinite(center.cx) && isFinite(center.cy)) {
-              buildArcSegmentsXY(prev, next, center.cx, center.cy, cw, isFullCircleCmd, sourceLineNo, execNo, segCutType);
+              buildArcSegmentsXY(prevX, prevY, prevZ, nextX, nextY, nextZ, center.cx, center.cy, cw, isFullCircleCmd, sourceLineNo, execNo, segCutType);
             } else {
-              appendLinear(prev, next, false, false, sourceLineNo, execNo, segCutType);
+              appendLinear(prevX, prevY, prevZ, nextX, nextY, nextZ, false, false, sourceLineNo, execNo, segCutType);
             }
           } else {
-            appendLinear(prev, next, false, false, sourceLineNo, execNo, segCutType);
+            appendLinear(prevX, prevY, prevZ, nextX, nextY, nextZ, false, false, sourceLineNo, execNo, segCutType);
           }
 
           if (pts.length > maxPoints) {
