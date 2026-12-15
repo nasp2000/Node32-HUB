@@ -1437,6 +1437,9 @@ SpiRamJsonDocument smtpEmailDoc(4096);
                 modbusDoc[kv.key()] = kv.value();
             }
         }
+        Serial.printf("CFG: modbus merge cap=%u used=%u devs=%u\n",
+                      (unsigned)modbusDoc.capacity(), (unsigned)modbusDoc.memoryUsage(),
+                      (unsigned)modbusDoc["modbus"]["devices"].size());
 
         if (accessDoc.is<JsonObject>() && accessDoc.as<JsonObject>().size() > 0) {
         if (accessDoc.containsKey("web") && accessDoc["web"].is<JsonObject>()) {
