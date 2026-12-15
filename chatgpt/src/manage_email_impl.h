@@ -1399,7 +1399,8 @@ void manageEmailSending() {
             // Configurar Body
             // For the test, force a body without attachment (ignore attachment flag in this send)
             // A rule/alert email is the information itself: body only, never the day attachment.
-            bool _testForceBodyOnly = emailTestForceBodyOnlyOnce || emailMatchedRulesToFinalize.length() > 0;
+            const bool _ruleAlertMain = (emailMatchedRulesToFinalize.length() > 0) || !foundRecipientsForEmail.empty();
+            bool _testForceBodyOnly = emailTestForceBodyOnlyOnce || _ruleAlertMain;
             if (!_testForceBodyOnly && configManager.getEmailAttachTxt()) {
                 //  Quando ativo, corpo ? fixo e dados v?o em anexo .txt
                 String forcedBodyStr = L(activeLang->emailDataAttached);
@@ -1439,7 +1440,7 @@ void manageEmailSending() {
                 sendVirtualMessage(String(F("EMAIL: sending with .txt attachment enabled; file: ")) + fileName, DEBUG);
             } else {
                 //  Rule/alert email: body only, never an attachment; include the footer.
-                if (emailMatchedRulesToFinalize.length() > 0) {
+                if (_ruleAlertMain) {
                     String mainRuleBody = emailContentToSend + buildEmailSignature();
                     mainMessage.text.body(mainRuleBody.c_str());
                 } else {
