@@ -295,9 +295,7 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
         context.decrementActiveHtmlSessions();
         context.logServed(request, "/s7", 0, false);
     });
-#endif // ENABLE_S7_CLIENT
 
-#if ENABLE_OMRON_CLIENT==1
     // Teste de ligação S7 com os campos do formulário (não precisa de estar gravado):
     // /api/s7/test?host=..&port=102&rack=0&slot=1
     server.on("/api/s7/test", HTTP_POST, [&context](AsyncWebServerRequest* request) {
@@ -324,8 +322,9 @@ wrap.insertBefore(bar,boxes[0]);show(0);})();</script>)S7TABS";
         request->send(404, "application/json", "{\"success\":false,\"error\":\"S7 not compiled\"}");
 #endif
     });
+#endif // ENABLE_S7_CLIENT
 
-    // Escrita FINS por query: /api/omron/write?dev=0&word=100&value=1234
+#if ENABLE_OMRON_CLIENT==1
     server.on("/api/omron/write", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (!request->hasParam("dev") || !request->hasParam("word") || !request->hasParam("value")) {

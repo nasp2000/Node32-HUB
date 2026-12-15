@@ -245,7 +245,7 @@ function render(){
     var gv=function(k){var f=card.querySelector('.grid [data-k="'+k+'"]'); return f?f.value:'';};
     var udp=card.querySelector('.grid [data-k="omronUdp"]'); var hasUdp=!!(udp&&udp.checked);
     if(st)st.textContent='...';
-    fetch('/api/omron/test',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'host='+encodeURIComponent(gv('tcpHost'))+'&port='+encodeURIComponent(gv('tcpPort'))+'&node='+encodeURIComponent(gv('omronNode'))+(hasUdp?'&udp=1':'')})
+    fetch('/api/omron/test?host='+encodeURIComponent(gv('tcpHost'))+'&port='+encodeURIComponent(gv('tcpPort'))+'&node='+encodeURIComponent(gv('omronNode'))+(hasUdp?'&udp=1':''),{method:'POST'})
      .then(function(r){return r.json();})
      .then(function(d2){if(st)st.textContent=d2.success?('OK node '+d2.node):('\u2717 '+esc(d2.error||'fail'));})
      .catch(function(e){if(st)st.textContent='\u2717 '+e;});

@@ -19,7 +19,8 @@ Configure how received data is saved: **microSD** (persistent when mounted),
 **Flash LittleFS** (persistent fallback when no SD card, quota + auto-cleanup, never
 touches `/config`) or **PSRAM** (volatile, temporary only — G-code, buffers). Buffer write
 interval, on/off switch, file format, email report, auto-cleanup (always active: only
-threshold % + keep days), optional USB-pen support (`#sd_usb_pen` — shown only when
+threshold % + keep days, applied to SD, mounted USB pen and LittleFS with the same policy),
+optional USB-pen support (`#sd_usb_pen` — shown only when
 `/api/sdcard-config` reports `usb_pen_enabled`; off frees heap by stopping the USB host,
 on remounts `/usb`), the default status line shows **USB Pen | Mounted=Yes | Total/Used/Free**
 when `/api/sd-status` reports `usb_pen_mounted` (managed generically by auto.js), and

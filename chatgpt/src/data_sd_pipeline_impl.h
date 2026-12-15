@@ -11,6 +11,8 @@
 #include "chart_mirror_guard.h" // RS232 .chart mirror cadence (SD-8)
 #include "rs232_capture_policy.h" // ONE .csv per port when a module owns it
 #include "rs232_modules.h" // Rs232ModuleId/rs232ModulesActive/rs232ModuleFileTag used below (include order is not guaranteed by chatgpt.ino: P4_MODBUS pulled this file before setup_impl.h)
+#include "usb_msc_storage.h" // optional USB pen sink + space for auto-cleanup
+#include <FS.h>
 // QUEUE PROCESSOR TASK - Runs independently every 5s
 // GARANTEE: Emails in queue are ALWAYS processed, even without RS232/LPT data
 // ============================================================================
@@ -2833,21 +2835,52 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
 } // End of addDataToSdcardBufferTimestampedRaw
 
 #if ENABLE_SDCARD==1
-// Checks SD usage and deletes the oldest dated source folder when usage exceeds the configured
-// cleanup threshold. Rate-limited to once per 6 hours to avoid excessive SD I/O.
-// Autoclean is always active (no UI toggle). Only runs when the SD card is mounted
-// (Flash fallback has its own flashAutoCleanupIfNeeded()).
-static void sdAutoCleanupIfNeeded() {
-    // Autoclean is always active (no UI toggle) — same policy for SD and Flash.
-    if (!sdcardIsMounted()) return;
+static bool storageDeleteFolderRecursive(fs::FS& storageFs, const String& folderPath) {
+    if (folderPath.length() == 0 || folderPath.indexOf("..") >= 0) return false;
+    File dir = storageFs.open(folderPath.c_str());
+    if (!dir || !dir.isDirectory()) {
+        if (dir) { dir.close(); vTaskDelay(pdMS_TO_TICKS(10)); }
+        return false;
+    }
+    File entry = dir.openNextFile();
+    while (entry) {
+        String entryName = String(entry.name());
+        int slash = entryName.lastIndexOf('/');
+        if (slash >= 0) entryName = entryName.substring(slash + 1);
+        String entryPath = folderPath;
+        if (!entryPath.endsWith("/")) entryPath += "/";
+        entryPath += entryName;
+        if (entry.isDirectory()) {
+            entry.close();
+            vTaskDelay(pdMS_TO_TICKS(10));
+            if (!storageDeleteFolderRecursive(storageFs, entryPath)) {
+                dir.close();
+                vTaskDelay(pdMS_TO_TICKS(10));
+                return false;
+            }
+        } else {
+            entry.close();
+            vTaskDelay(pdMS_TO_TICKS(10));
+            if (!storageFs.remove(entryPath.c_str())) {
+                dir.close();
+                vTaskDelay(pdMS_TO_TICKS(10));
+                return false;
+            }
+        }
+        entry = dir.openNextFile();
+    }
+    dir.close();
+    vTaskDelay(pdMS_TO_TICKS(10));
+    return storageFs.rmdir(folderPath.c_str());
+}
 
-    static unsigned long lastCleanupMs = 0;
+// Deletes the oldest dated entry when usage exceeds the configured threshold
+// (or the file-count guard). Rate-limited to once per 6 hours, one entry per run.
+static void storageAutoCleanupIfNeeded(fs::FS& storageFs, uint64_t total, uint64_t used,
+                                       const char* tag, unsigned long& lastCleanupMs) {
     unsigned long nowMs = millis();
     if (lastCleanupMs != 0 && (nowMs - lastCleanupMs) < 21600000UL) return; // max once per 6 hours
 
-    uint64_t total = sdcardTotalBytes();
-    if (total == 0) return;
-    uint64_t used = sdcardUsedBytes();
     int threshold = configManager.getSdCleanupThreshold(); // percent
     // Two tiers sharing this threshold:
     //   HARD (usage > threshold): delete the oldest entry, whatever its age.
@@ -2860,7 +2893,7 @@ static void sdAutoCleanupIfNeeded() {
     String sdcardBase = configManager.getSdcardName();
     if (sdcardBase.isEmpty()) sdcardBase = "SD_LOG";
     String parentPath = String("/") + sdcardBase;
-    if (!SD_MMC.exists(parentPath.c_str())) {
+    if (!storageFs.exists(parentPath.c_str())) {
         lastCleanupMs = nowMs;
         return;
     }
@@ -2876,7 +2909,7 @@ static void sdAutoCleanupIfNeeded() {
     };
     std::vector<DateFolder> candidates;
 
-    File root = SD_MMC.open(parentPath.c_str());
+    File root = storageFs.open(parentPath.c_str());
     if (root && root.isDirectory()) {
         File entry = root.openNextFile();
         while (entry) {
@@ -2940,8 +2973,8 @@ static void sdAutoCleanupIfNeeded() {
     const char* extraRoots[] = { "/CAM", "/logs", "/DEBUG", "/GRBL_JOBS", "/sensor_history" };
     for (int r = 0; r < 5; r++) {
         const char* rootPath = extraRoots[r];
-        if (!SD_MMC.exists(rootPath)) continue;
-        File rr = SD_MMC.open(rootPath);
+        if (!storageFs.exists(rootPath)) continue;
+        File rr = storageFs.open(rootPath);
         if (!rr || !rr.isDirectory()) { if (rr) rr.close(); continue; }
         File ee = rr.openNextFile();
         while (ee) {
@@ -2995,31 +3028,52 @@ static void sdAutoCleanupIfNeeded() {
         }
         // HARD tier: oldest goes whatever its age. SOFT tier: only past keep_days.
         if (!hardDelete && !sd_layout::cleanupDeleteAllowed(ageDays, keepDays)) continue;
-        if (df.isDir ? sdcardDeleteFolderRecursive(df.path) : SD_MMC.remove(df.path.c_str())) {
+        if (df.isDir ? storageDeleteFolderRecursive(storageFs, df.path) : storageFs.remove(df.path.c_str())) {
 #if ENABLE_FTP_CLIENT==1
             // Drop only_new journal entries for the deleted file/dir so a recreated
             // same-name+size file can be uploaded again (and the journal doesn't keep
             // dead entries forever).
             extern void ftpForgetSentPath(const char* path);
-            ftpForgetSentPath(df.path.c_str());
+            String ftpPath = String(strcmp(tag, "SD") == 0 ? "" : "USB:") + df.path;
+            ftpForgetSentPath(ftpPath.c_str());
 #endif
             if (overThreshold) {
-                sendVirtualMessage(buildMessage("🗑️ SD Auto-cleanup: deleted %s (usage >%d%%)",
-                                                  df.path.c_str(), threshold), INFO);
+                sendVirtualMessage(buildMessage("🗑️ %s Auto-cleanup: deleted %s (usage >%d%%)",
+                                                  tag, df.path.c_str(), threshold), INFO);
             } else if (overCount) {
-                sendVirtualMessage(buildMessage("🗑️ SD Auto-cleanup: deleted %s (file-count limit)",
-                                                  df.path.c_str()), INFO);
+                sendVirtualMessage(buildMessage("🗑️ %s Auto-cleanup: deleted %s (file-count limit)",
+                                                  tag, df.path.c_str()), INFO);
             } else {
-                sendVirtualMessage(buildMessage("🗑️ SD Auto-cleanup: deleted %s (older than %dd)",
-                                                  df.path.c_str(), keepDays), INFO);
+                sendVirtualMessage(buildMessage("🗑️ %s Auto-cleanup: deleted %s (older than %dd)",
+                                                  tag, df.path.c_str(), keepDays), INFO);
             }
         }
         break; // delete one folder per call, re-check on next invocation
     }
     lastCleanupMs = nowMs;
 }
-#endif
 
+// Autoclean is always active (no UI toggle) — same policy for SD, USB pen and Flash.
+static void sdAutoCleanupIfNeeded() {
+    if (!sdcardIsMounted()) return;
+    uint64_t total = sdcardTotalBytes();
+    if (total == 0) return;
+    static unsigned long lastCleanupMs = 0;
+    storageAutoCleanupIfNeeded(SD_MMC, total, sdcardUsedBytes(), "SD", lastCleanupMs);
+}
+
+static void usbAutoCleanupIfNeeded() {
+#if ENABLE_USB_MSC_STORAGE==1
+    fs::FS* usbFs = usbMscFileSystem();
+    if (!usbFs) return;
+    uint64_t total = 0, freeBytes = 0;
+    if (!usbMscSpace(total, freeBytes) || total == 0) return;
+    uint64_t used = (total > freeBytes) ? (total - freeBytes) : 0;
+    static unsigned long lastCleanupMs = 0;
+    storageAutoCleanupIfNeeded(*usbFs, total, used, "USB pen", lastCleanupMs);
+#endif
+}
+#endif
 #include "flash_fallback_cleanup.h"
 
 // Smart flush logic - flush after configured interval + first reception pause
@@ -3191,6 +3245,7 @@ static void flushSdcardBuffers() {
     }
 
     sdAutoCleanupIfNeeded();
+    usbAutoCleanupIfNeeded();
 #endif
     flashAutoCleanupIfNeeded(); // no-op stub when FILESYSTEM is disabled
 }

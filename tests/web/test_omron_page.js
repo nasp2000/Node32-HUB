@@ -64,7 +64,7 @@ function load(devices) {
         if (url.indexOf('/api/modbus/live') === 0)
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
         if (url.indexOf('/api/omron/test') === 0) {
-          tests.push(o && o.body ? String(o.body) : '');
+          tests.push(url);
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ success: true, node: 6, read: true, code: 0 }) });
         }
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });

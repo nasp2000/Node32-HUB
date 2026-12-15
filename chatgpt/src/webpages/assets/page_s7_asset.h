@@ -98,7 +98,7 @@ function plcCard(d,di){
   +'<div class="grid">'
    +'<label class="f">Host<input type="text" maxlength="63" value="'+esc(d.tcpHost)+'" data-k="tcpHost" placeholder="192.168.1.10" inputmode="decimal" title="PLC IP on the machine network (Ethernet or WiFi)"></label>'
    +'<label class="f">Port<input type="number" min="1" max="65535" value="'+(d.tcpPort||102)+'" data-k="tcpPort" title="S7comm port (ISO-on-TCP, default 102)"></label>'
-   +'<label class="f">Família<select onchange="s7Preset(this,'+di+')" title="Perfil do CPU: ajusta Rack/Slot"><option value="">--</option><option value="0,1">S7-1200 / 1500</option><option value="0,2">S7-300 / LOGO!</option><option value="0,3">S7-400</option></select></label>'
+   +'<label class="f">Família<select onchange="s7Preset(this,'+di+')" title="Perfil do CPU: ajusta Rack/Slot"><option value="">--</option><option value="0,1"'+(Number(d.s7Rack||0)===0&&Number(d.s7Slot==null?1:d.s7Slot)===1?' selected':'')+'>S7-1200 / 1500</option><option value="0,2"'+(Number(d.s7Rack||0)===0&&Number(d.s7Slot==null?1:d.s7Slot)===2?' selected':'')+'>S7-300 / LOGO!</option><option value="0,3"'+(Number(d.s7Rack||0)===0&&Number(d.s7Slot==null?1:d.s7Slot)===3?' selected':'')+'>S7-400</option></select></label>'
    +'<label class="f">Rack<input type="number" min="0" max="7" value="'+(d.s7Rack||0)+'" data-k="s7Rack" title="TSAP rack (S7-1200/1500: 0)"></label>'
    +'<label class="f">Slot<input type="number" min="0" max="31" value="'+(d.s7Slot==null?1:d.s7Slot)+'" data-k="s7Slot" title="TSAP slot (S7-1200/1500: 1, S7-300: 2, S7-400: 3)"></label>'
    +'<label class="f">DB<input type="number" min="1" max="65535" value="'+(d.s7Db||1)+'" data-k="s7Db" title="Data block with the registers (must be non-optimised)"></label>'
@@ -201,7 +201,7 @@ document.addEventListener('click',function(ev){
  if(t.getAttribute('data-test')!=null){var ti=Number(t.getAttribute('data-test'));var c=document.querySelector('.plc[data-di="'+ti+'"]');var st=el('s7t_'+ti);if(!c)return;
   var gv=function(k){var f=c.querySelector('[data-k="'+k+'"]');return f?f.value:'';};
   if(st)st.textContent='...';
-  fetch('/api/s7/test',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'host='+encodeURIComponent(gv('tcpHost'))+'&port='+encodeURIComponent(gv('tcpPort'))+'&rack='+encodeURIComponent(gv('s7Rack'))+'&slot='+encodeURIComponent(gv('s7Slot'))})
+  fetch('/api/s7/test?host='+encodeURIComponent(gv('tcpHost'))+'&port='+encodeURIComponent(gv('tcpPort'))+'&rack='+encodeURIComponent(gv('s7Rack'))+'&slot='+encodeURIComponent(gv('s7Slot')),{method:'POST'})
    .then(function(r){return r.json();}).then(function(d){if(st)st.textContent=d.success?('OK PDU '+(d.pdu||'?')):('\u2717 '+(d.error||'fail'));})
    .catch(function(e){if(st)st.textContent='\u2717 '+e;});return;}
 });
