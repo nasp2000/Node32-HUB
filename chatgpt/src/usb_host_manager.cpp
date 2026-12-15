@@ -1013,6 +1013,7 @@ static void onDeviceConnect(uint8_t devAddr) {
     if (iface_class == 0x08u && iface_subclass == 0x06u && iface_protocol == 0x50u) {
         if (usbMscNativeAttach((void*)dev_hdl, devAddr, iface_num, iface_alt, in_ep, out_ep,
                                (void*)s_clientHandle)) {
+            addNonCdcAddr(devAddr);   // MSC owns it; keep the scan loop from re-opening it
             directLogPrintf("[USB-MSC] pen addr=%u handled by MSC driver\n", (unsigned)devAddr);
             return;
         }

@@ -77,12 +77,20 @@ static bool _mount() {
         conf.base_path = USB_MSC_MOUNT;
         conf.fat_drive = "1:";   // logical drive 1 = physical pdrv 1 (SD_MMC owns 0)
         conf.max_files = USB_MSC_MAX_FILES;
-        if (esp_vfs_fat_register_cfg(&conf, &s_fs) != ESP_OK || !s_fs) {
+        esp_err_t regErr = esp_vfs_fat_register_cfg(&conf, &s_fs);
+        if (regErr != ESP_OK || !s_fs) {
+            sendVirtualMessage(String(F("USB pen: VFS register failed: ")) + esp_err_to_name(regErr), WARN);
             s_fs = nullptr;
             return false;
         }
     }
-    if (f_mount(s_fs, "1:", 1) != FR_OK) return false;
+    FRESULT fr = f_mount(s_fs, "1:", 1);
+    if (fr != FR_OK) {
+        char mb[64];
+        snprintf(mb, sizeof(mb), "USB pen: f_mount failed (FR=%d blocks=%u)", (int)fr, (unsigned)s_blocks);
+        sendVirtualMessage(String(mb), WARN);
+        return false;
+    }
     return true;
 }
 
@@ -131,6 +139,7 @@ static SemaphoreHandle_t s_busy = nullptr;
 static TaskHandle_t s_worker = nullptr;
 static StaticTask_t s_worker_tcb;
 static volatile bool s_enabled = true;
+static volatile bool s_readWarned = false;
 
 struct __attribute__((packed)) BotCbw {
     uint32_t sig;      // 0x43425355
@@ -316,6 +325,7 @@ static void mscDoAttach() {
 
     s_mounted = true;
     s_firstWriteLogged = false;
+    s_readWarned = false;
     const bool ok = _mount();
     if (!ok) s_mounted = false;
     char msg[120];
@@ -404,7 +414,13 @@ static DSTATUS _msc_init(BYTE /*pdrv*/) { return _msc_status(0); }
 static DRESULT _msc_read(BYTE /*pdrv*/, BYTE* buff, DWORD sector, UINT count) {
     if (!s_mounted || !s_dev) return RES_NOTRDY;
     for (UINT i = 0; i < count; ++i) {
-        if (!mscReadSector(sector + i, buff + (size_t)i * USB_MSC_SECTOR)) return RES_ERROR;
+        if (!mscReadSector(sector + i, buff + (size_t)i * USB_MSC_SECTOR)) {
+            if (!s_readWarned) {
+                s_readWarned = true;
+                sendVirtualMessage(String(F("USB pen: read failed at lba ")) + String((unsigned long)(sector + i)), WARN);
+            }
+            return RES_ERROR;
+        }
     }
     return RES_OK;
 }
