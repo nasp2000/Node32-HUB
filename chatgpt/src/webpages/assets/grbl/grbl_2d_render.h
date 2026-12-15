@@ -1,5 +1,6 @@
 R"GRBL(
       var _drawPreviewRafId = 0;
+      var _segLayerCache = { key: '', segs: null, canvas: null, ctx: null, first: null, last: null };
 
       function drawPreview() {
         if (_drawPreviewRafId) return;
@@ -442,6 +443,63 @@ R"GRBL(
         ctx.restore();
       }
 
+      function _segLayerKey(view, w, h, dpr, pv, segs, bounds) {
+        return [
+          view, w, h, dpr, segs.length,
+          pv.scale || 0, pv.fitScale || 0, pv.panX || 0, pv.panY || 0,
+          pv.currentLine || 0, pv.scrubEnabled ? 1 : 0, pv.scrubLine || 0,
+          pv.showRapid !== false ? 1 : 0, pv.showCut !== false ? 1 : 0, pv.showEngrave !== false ? 1 : 0,
+          (state && state.workspaceText) ? state.workspaceText.length : 0,
+          bounds ? bounds.minX : 0, bounds ? bounds.maxX : 0,
+          bounds ? bounds.minY : 0, bounds ? bounds.maxY : 0,
+          bounds ? bounds.minZ : 0, bounds ? bounds.maxZ : 0
+        ].join('|');
+      }
+
+      function _drawSegmentsCached(ctx, w, h, dpr, pv, segs, mapFn, view, bounds) {
+        if (!segs || !segs.length) return;
+        var key = _segLayerKey(view, w, h, dpr, pv, segs, bounds);
+        var cache = _segLayerCache;
+        if (cache.key === key && cache.segs === segs &&
+            cache.first === segs[0] && cache.last === segs[segs.length - 1] &&
+            cache.canvas && cache.ctx && typeof ctx.drawImage === 'function') {
+          ctx.drawImage(cache.canvas, 0, 0, w, h);
+          return;
+        }
+        if (typeof document === 'undefined' || !document.createElement ||
+            typeof ctx.drawImage !== 'function') {
+          _drawSegments(ctx, _playheadSegs(segs), dpr, mapFn);
+          return;
+        }
+        if (!cache.canvas) {
+          var off = document.createElement('canvas');
+          if (!off || typeof off.getContext !== 'function') {
+            _drawSegments(ctx, _playheadSegs(segs), dpr, mapFn);
+            return;
+          }
+          var offCtx = off.getContext('2d');
+          if (!offCtx) {
+            _drawSegments(ctx, _playheadSegs(segs), dpr, mapFn);
+            return;
+          }
+          cache.canvas = off;
+          cache.ctx = offCtx;
+        }
+        var c = cache.canvas, octx = cache.ctx;
+        var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+        if (c.width !== pw) c.width = pw;
+        if (c.height !== ph) c.height = ph;
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.clearRect(0, 0, pw, ph);
+        octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        _drawSegments(octx, _playheadSegs(segs), dpr, mapFn);
+        cache.key = key;
+        cache.segs = segs;
+        cache.first = segs[0];
+        cache.last = segs[segs.length - 1];
+        ctx.drawImage(c, 0, 0, w, h);
+      }
+
       function _drawTopView(ctx, w, h, dpr, pv) {
         var bounds = _computeBounds(pv);
         var tf = _computeTopTransformPx(w, h, pv);
@@ -535,7 +593,7 @@ R"GRBL(
         if (segs && segs.length > 0) {
           var dimSel = pv.contourSelectEnabled === true;
           if (dimSel) { ctx.save(); ctx.globalAlpha = 0.22; }
-          _drawSegments(ctx, _playheadSegs(segs), dpr, topMap);
+          _drawSegmentsCached(ctx, w, h, dpr, pv, segs, topMap, 'top', bounds);
           if (dimSel) ctx.restore();
         }
         _drawContourOverlay(ctx, dpr, pv, topMap);
@@ -624,7 +682,7 @@ R"GRBL(
         if (segs && segs.length > 0) {
           var dimSelIso = pv.contourSelectEnabled === true;
           if (dimSelIso) { ctx.save(); ctx.globalAlpha = 0.22; }
-          _drawSegments(ctx, _playheadSegs(segs), dpr, isoMap);
+          _drawSegmentsCached(ctx, w, h, dpr, pv, segs, isoMap, 'iso', bounds);
           if (dimSelIso) ctx.restore();
         }
         _drawContourOverlay(ctx, dpr, pv, isoMap);
@@ -665,7 +723,7 @@ R"GRBL(
         }
 
         var lp = pv.lightPreview, mode = pv.previewMode || 'auto', segs = pv.segments;
-        if (segs && segs.length > 0) _drawSegments(ctx, _playheadSegs(segs), dpr, sideMap);
+        if (segs && segs.length > 0) _drawSegmentsCached(ctx, w, h, dpr, pv, segs, sideMap, 'side', bounds);
 
         var oxp = mx(0), oyp = my(0);
         ctx.strokeStyle = '#dc2626'; ctx.lineWidth = Math.max(1.2, dpr);

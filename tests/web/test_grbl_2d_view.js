@@ -470,6 +470,97 @@ function run() {
     });
   }
 
+  // ====== _drawSegmentsCached bitmap cache ======
+  {
+    function makeCacheHarness() {
+      var counts = { drawSegs: 0, drawImage: 0, playhead: 0, offClears: 0, canvases: 0 };
+      var offCtx = {
+        setTransform: function () {},
+        clearRect: function () { counts.offClears++; }
+      };
+      var doc = {
+        createElement: function (tag) {
+          if (tag !== 'canvas') throw new Error('unexpected element ' + tag);
+          counts.canvases++;
+          return { width: 0, height: 0, getContext: function () { return offCtx; } };
+        }
+      };
+      var cache = { key: '', segs: null, canvas: null, ctx: null, first: null, last: null };
+      var st = { workspaceText: '' };
+      var segKey = sandboxFrom('grbl_2d_render.h', '_segLayerKey', { state: st });
+      var cached = sandboxFrom('grbl_2d_render.h', '_drawSegmentsCached', {
+        _segLayerKey: segKey,
+        _segLayerCache: cache,
+        _drawSegments: function () { counts.drawSegs++; },
+        _playheadSegs: function (s) { counts.playhead++; return s; },
+        state: st,
+        document: doc
+      });
+      var ctx = { drawImage: function () { counts.drawImage++; } };
+      return { cached: cached, counts: counts, cache: cache, ctx: ctx, st: st };
+    }
+    function makeCacheSegs(n) {
+      var segs = [];
+      for (var i = 0; i < n; i++) {
+        segs.push({ a: { x: i, y: 0, z: 0 }, b: { x: i + 1, y: 1, z: 0 },
+          rapid: false, cutType: 'cut', lineNo: i + 1, execNo: i + 1 });
+      }
+      return segs;
+    }
+    function makeCachePv() {
+      return { scale: 1, fitScale: 1, panX: 0, panY: 0,
+        currentLine: 0, scrubEnabled: false, scrubLine: 0,
+        showRapid: true, showCut: true, showEngrave: true };
+    }
+    var cBounds = { minX: 0, maxX: 50, minY: 0, maxY: 10, minZ: 0, maxZ: 0 };
+
+    test('_drawSegmentsCached reuses the bitmap on unchanged redraws', function () {
+      var h = makeCacheHarness();
+      var segs = makeCacheSegs(100), pv = makeCachePv();
+      h.cached(h.ctx, 300, 200, 1, pv, segs, function (x, y) { return { x: x, y: y }; }, 'top', cBounds);
+      h.cached(h.ctx, 300, 200, 1, pv, segs, function (x, y) { return { x: x, y: y }; }, 'top', cBounds);
+      is(h.counts.drawSegs, 1, 'segments rendered once');
+      is(h.counts.drawImage, 2, 'cached bitmap blitted on both draws');
+      is(h.counts.playhead, 1, 'scrub filtering skipped on cache hit');
+      is(h.counts.offClears, 1);
+    });
+
+    test('_drawSegmentsCached invalidates on transform/filter/job/segments changes', function () {
+      var h = makeCacheHarness();
+      var segs = makeCacheSegs(100), pv = makeCachePv();
+      var map = function (x, y) { return { x: x, y: y }; };
+      h.cached(h.ctx, 300, 200, 1, pv, segs, map, 'top', cBounds);
+      pv.panX = 5;
+      h.cached(h.ctx, 300, 200, 1, pv, segs, map, 'top', cBounds);
+      is(h.counts.drawSegs, 2, 'pan invalidates');
+      pv.showCut = false;
+      h.cached(h.ctx, 300, 200, 1, pv, segs, map, 'top', cBounds);
+      is(h.counts.drawSegs, 3, 'filter toggle invalidates');
+      pv.showCut = true;
+      pv.currentLine = 42;
+      h.cached(h.ctx, 300, 200, 1, pv, segs, map, 'top', cBounds);
+      is(h.counts.drawSegs, 4, 'job currentLine invalidates');
+      pv.currentLine = 0;
+      segs.push({ a: { x: 1, y: 1, z: 0 }, b: { x: 2, y: 2, z: 0 }, rapid: false, cutType: 'cut', lineNo: 99, execNo: 99 });
+      h.cached(h.ctx, 300, 200, 1, pv, segs, map, 'top', cBounds);
+      is(h.counts.drawSegs, 5, 'segments length change invalidates');
+      segs = segs.slice();
+      h.cached(h.ctx, 300, 200, 1, pv, segs, map, 'top', cBounds);
+      is(h.counts.drawSegs, 6, 'new segments array identity invalidates');
+      is(h.counts.canvases, 1, 'offscreen canvas reused across invalidations');
+    });
+
+    test('_drawSegmentsCached falls back to direct draw without drawImage', function () {
+      var h = makeCacheHarness();
+      var segs = makeCacheSegs(5), pv = makeCachePv();
+      var plainCtx = {};
+      h.cached(plainCtx, 300, 200, 1, pv, segs, function (x, y) { return { x: x, y: y }; }, 'top', cBounds);
+      h.cached(plainCtx, 300, 200, 1, pv, segs, function (x, y) { return { x: x, y: y }; }, 'top', cBounds);
+      is(h.counts.drawSegs, 2, 'direct path renders each time (no cache dependency)');
+      is(h.counts.drawImage, 0);
+    });
+  }
+
   var total = passed + failed;
   console.log('\n  Results: ' + passed + '/' + total + ' passed, ' + failed + ' failed\n');
   process.exit(failed > 0 ? 1 : 0);

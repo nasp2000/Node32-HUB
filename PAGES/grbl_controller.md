@@ -132,7 +132,10 @@ Keyboard jog + "focus to interact" behaviour wired in `grbl_init.h`.
   near `GRBL_STREAM_PSRAM_MAX_BYTES` still runs (once).
 - **Parsing**: inline async parser (`grbl_parser_3d.h`) + Web Worker parser
   (`grbl_parser_worker.h`) split G-code into segments; `grbl_2d_controls.h` orchestrates
-  build → light preview → scrub/sim; `grbl_2d_render.h` draws top/iso/side (job-aware);
+  build → light preview → scrub/sim; `grbl_2d_render.h` draws top/iso/side (job-aware) and
+  caches the filtered/transformed segment layer as an offscreen bitmap keyed by view,
+  filters, job line and segment array/length (reused on unchanged redraws; falls back to
+  direct draw when canvas/drawImage is unavailable);
   `grbl_contour.h` produces light contours + wireframe; `grbl_light.h` applies light
   preview / from-bounds / from-wireframe. Auto parse redraws at most 3 times (start, one
   optional ~50% pass, completion); strided-out lines are dropped before point objects are
