@@ -87,7 +87,7 @@ static bool _mount() {
     FRESULT fr = f_mount(s_fs, "1:", 1);
     if (fr != FR_OK) {
         char mb[64];
-        snprintf(mb, sizeof(mb), "USB pen: f_mount failed (FR=%d blocks=%u)", (int)fr, (unsigned)s_blocks);
+        snprintf(mb, sizeof(mb), "USB pen: f_mount failed (FR=%d)", (int)fr);
         sendVirtualMessage(String(mb), WARN);
         return false;
     }
