@@ -124,7 +124,9 @@ TEST_CASE("ring copies frames in order, pops FIFO, drops new frames when full") 
     CHECK(netSnifferRingPeek(&ring, &ptr, &len, &ms));
     CHECK(len == 4u);
     CHECK(ms == 10u);
-    CHECK(ptr != nullptr && ptr[0] == 1u && ptr[3] == 4u);
+    CHECK(ptr != nullptr);
+    CHECK(ptr[0] == 1u);
+    CHECK(ptr[3] == 4u);
 
     // Oversize frame is also dropped and counted without entering the ring.
     uint8_t big[9] = {0};
@@ -147,7 +149,8 @@ TEST_CASE("ring copies frames in order, pops FIFO, drops new frames when full") 
     CHECK(netSnifferRingPeek(&ring, &ptr, &len, &ms));
     CHECK(len == 3u);
     CHECK(ms == 60u);
-    CHECK(ptr[0] == 5u && ptr[2] == 7u);
+    CHECK(ptr[0] == 5u);
+    CHECK(ptr[2] == 7u);
     CHECK(netSnifferRingPop(&ring));
     CHECK_FALSE(netSnifferRingPop(&ring));
     CHECK_FALSE(netSnifferRingPeek(&ring, &ptr, &len, &ms));
@@ -209,6 +212,7 @@ TEST_CASE("hook: tap reads pbuf, previous input runs after and its result is ret
     CHECK(netSnifferRingPeek(&ring, &ptr, &len, &ms));
     CHECK(len == original.size());
     CHECK(ms == 123u);
-    CHECK(ptr != nullptr && memcmp(ptr, original.data(), len) == 0);
+    CHECK(ptr != nullptr);
+    CHECK(memcmp(ptr, original.data(), len) == 0);
     CHECK(sameBytes(frame, original));
 }
