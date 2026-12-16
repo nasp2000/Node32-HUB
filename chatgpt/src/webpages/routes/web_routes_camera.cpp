@@ -11,6 +11,7 @@
 #include "../../feature_flags.h"
 #include "../../camera_manager.h"
 #include "../../camera_stream_policy.h"  // CAM_MAX_MJPEG_CLIENTS + admission
+#include "../../camera_stream_wire.h"    // contiguous header+JPEG+CRLF framing
 #include "../../camera_record.h"
 #include "../../psram_helpers.h"
 #include "../../direct_log.h"
@@ -27,18 +28,16 @@ extern void webLocalPageHeartbeat(AsyncWebServerRequest* request);
 #if ENABLE_CAMERA==1
 
 // ── MJPEG streaming state machine ────────────────────────────────
-// Phase progression: 0=wait_frame → 1=header → 2=jpeg_data → 3=trailer → 0
+// 0=wait/frame ready, 1=sending one contiguous header+JPEG+CRLF part
 struct MjpegStreamState {
     int     phase    = 0;
-    size_t  offset   = 0;
     size_t  frameLen = 0;
     const uint8_t* frameBuf = nullptr;  // pinned pointer into a ring slot (zero copy)
     bool    pinned   = false;           // frameBuf held via cameraStreamFramePin()
     CamStreamPin pin;              // slot/gen this viewer pinned (CAM-76 ring)
     uint32_t lastGen = 0;          // newest generation this viewer already sent
     uint32_t lastSendMs = 0;       // last frame fully pushed (P5a duplicate pacing)
-    char    hdr[96];              // stack-built header: zero heap churn per frame
-    size_t  hdrLen    = 0;
+    CamMjpegWire wire;             // header/JPEG/CRLF part (no heap churn)
 
     ~MjpegStreamState() { if (pinned) cameraStreamFrameUnpin(pin.slot); }
 };
@@ -110,35 +109,20 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
             }
             cameraDiagResendInc();
         }
-        s->hdrLen = snprintf(s->hdr, sizeof(s->hdr),
-            "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
-            (unsigned)s->frameLen);
-        s->phase = 1; s->offset = 0;
+        // One contiguous part: header + JPEG + CRLF. Previously header and
+        // trailer were separate phases, forcing two extra tiny chunked writes
+        // per frame through AsyncTCP (P2 Wi-Fi fps triage).
+        camMjpegWireBegin(&s->wire, s->frameLen);
+        s->phase = 1;
     }
-    if (s->phase == 1) {
-        size_t rem = (s->hdrLen > s->offset) ? (s->hdrLen - s->offset) : 0;
-        size_t n = (rem < maxLen) ? rem : maxLen;
-        if (n > 0) memcpy(buf, s->hdr + s->offset, n);
-        s->offset += n;
-        if (s->offset >= s->hdrLen) { s->phase = 2; s->offset = 0; }
-        if (n > 0) { s_lastMjpegByteMs = millis(); return n; }
-        return RESPONSE_TRY_AGAIN;
-    }
-    if (s->phase == 2) {
-        size_t rem = s->frameLen - s->offset;
-        size_t n = (rem < maxLen) ? rem : maxLen;
-        if (n > 0) memcpy(buf, s->frameBuf + s->offset, n);
-        s->offset += n;
-        if (s->offset >= s->frameLen) { s->phase = 3; s->offset = 0; }
-        if (n > 0) { s_lastMjpegByteMs = millis(); return n; }
-        return RESPONSE_TRY_AGAIN;
-    }
-    if (s->phase == 3) {
-        buf[0] = '\r'; buf[1] = '\n';
-        s->phase = 0; s->offset = 0;
-        s->lastSendMs = millis();   // P5a: one frame fully pushed
+    const size_t n = camMjpegWireFill(&s->wire, s->frameBuf, s->frameLen, buf, maxLen);
+    if (n > 0) {
         s_lastMjpegByteMs = millis();
-        return 2;
+        if (camMjpegWireDone(&s->wire, s->frameLen)) {
+            s->phase = 0;
+            s->lastSendMs = millis();   // P5a: one frame fully pushed
+        }
+        return n;
     }
     return RESPONSE_TRY_AGAIN;
 }

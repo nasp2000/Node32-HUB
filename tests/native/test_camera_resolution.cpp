@@ -237,6 +237,27 @@ TEST_CASE("xclk: documented steps pass, every other value falls back to 10") {
     CHECK(CAM_XCLK_DEFAULT_MHZ <= CAM_XCLK_MAX_MHZ);
 }
 
+TEST_CASE("xclk: init fallback walks 20 -> 16 -> 10 and stops at the floor") {
+    CHECK(cameraXclkFallback(20) == 16);
+    CHECK(cameraXclkFallback(16) == 10);
+    CHECK(cameraXclkFallback(10) == 0);
+    // Invalid values clamp to the safe default first, so they never step up.
+    CHECK(cameraXclkFallback(0) == 0);
+    CHECK(cameraXclkFallback(255) == 0);
+    // Documented chain stays inside the accepted set and ends at 10 MHz.
+    uint8_t cur = 20;
+    int steps = 0;
+    while (cur) {
+        CHECK((cur == 20 || cur == 16 || cur == 10));
+        cur = cameraXclkFallback(cur);
+        steps++;
+    }
+    CHECK(steps == 3);
+    CHECK(cameraXclkFallback(10) == 0);
+    // The default preference is untouched by the fallback helper.
+    CHECK(CAM_XCLK_DEFAULT_MHZ == 10);
+}
+
 TEST_CASE("xclk: Hz conversion is exact MHz and never zero") {
     CHECK(cameraXclkHz(10) == 10000000UL);
     CHECK(cameraXclkHz(16) == 16000000UL);
