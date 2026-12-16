@@ -173,6 +173,29 @@ static inline uint32_t netSnifferStoreAge(NetSnifferStore* store, uint32_t nowMs
     return removed;
 }
 
+// Filtered/paginated snapshot of active entries in table order.
+static inline uint32_t netSnifferStoreQuery(const NetSnifferStore* store,
+                                            uint8_t protocolFilter,
+                                            uint32_t offset, uint32_t limit,
+                                            NetSnifferValueEntry* out,
+                                            uint32_t maxOut, uint32_t* totalOut) {
+    if (totalOut) *totalOut = 0u;
+    if (!store || !store->entries || store->capacity == 0u) return 0u;
+    uint32_t total = 0u;
+    uint32_t written = 0u;
+    for (uint32_t i = 0u; i < store->capacity; ++i) {
+        const NetSnifferValueEntry* e = &store->entries[i];
+        if (!e->used) continue;
+        if (protocolFilter != 0u && e->key.protocol != protocolFilter) continue;
+        if (out && total >= offset && written < limit && written < maxOut) {
+            out[written++] = *e;
+        }
+        total++;
+    }
+    if (totalOut) *totalOut = total;
+    return written;
+}
+
 // Runtime wrapper (PSRAM value pool + short critical section) in net_sniffer_store.cpp.
 bool netSnifferStoreRuntimeBegin();
 void netSnifferStoreRuntimeEnd();
@@ -181,3 +204,6 @@ void netSnifferStoreRuntimeObserve(const NetSnifferObservation* obs);
 void netSnifferStoreRuntimeAge(uint32_t nowMs);
 uint32_t netSnifferStoreRuntimeCount();
 uint32_t netSnifferStoreRuntimeSnapshot(NetSnifferValueEntry* out, uint32_t maxEntries);
+uint32_t netSnifferStoreRuntimeQuery(uint8_t protocolFilter, uint32_t offset,
+                                     uint32_t limit, NetSnifferValueEntry* out,
+                                     uint32_t maxOut, uint32_t* totalOut);

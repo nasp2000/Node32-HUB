@@ -172,6 +172,7 @@ const LangStrings LANG_PT PROGMEM = {
     /* pageTitleEcra      */ "🖥️ Espelho do ecrã",
     /* pageTitleNetworksOther*/ "🌐 Outras Redes",
     /* pageTitleAmbient     */ "🌡️ Sensor Ambiental",
+    /* pageTitleNetSniffer  */ "📡 Sniffer de Rede",
 
     // --- API messages surfaced in the browser (JSON responses) ---
     /* apiTouch7NoMemory  */ "sem memória",    /* apiErrOtaBegin          */ "Falha ao iniciar Update.begin | Update.error=",
@@ -413,6 +414,7 @@ const LangStrings LANG_EN PROGMEM = {
     /* pageTitleEcra      */ "🖥️ Screen Mirror",
     /* pageTitleNetworksOther*/ "🌐 Other Networks",
     /* pageTitleAmbient     */ "🌡️ Environment Sensor",
+    /* pageTitleNetSniffer  */ "📡 Network Sniffer",
 
     // --- API messages surfaced in the browser (JSON responses) ---
     /* apiTouch7NoMemory  */ "out of memory",    /* apiErrOtaBegin          */ "Update.begin failed | Update.error=",

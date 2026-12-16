@@ -774,6 +774,18 @@ TEST_CASE("Store: last value/count/timestamps, LRU eviction and expiry") {
     CHECK(entries[0].value == 30u);
     CHECK(entries[1].key.address == 101u);
 
+    // Paginated/filtered query (API snapshot contract).
+    NetSnifferValueEntry page[1];
+    uint32_t total = 0u;
+    CHECK(netSnifferStoreQuery(&store, 1u, 0u, 1u, page, 1u, &total) == 1u);
+    CHECK(total == 2u);
+    CHECK(page[0].key.address == 102u);
+    CHECK(netSnifferStoreQuery(&store, 1u, 1u, 1u, page, 1u, &total) == 1u);
+    CHECK(total == 2u);
+    CHECK(page[0].key.address == 101u);
+    CHECK(netSnifferStoreQuery(&store, 2u, 0u, 1u, page, 1u, &total) == 0u);
+    CHECK(total == 0u);
+
     uint32_t removed = netSnifferStoreAge(&store, 300u + NET_SNIFFER_STORE_TTL_MS,
                                           NET_SNIFFER_STORE_TTL_MS);
     CHECK(removed == 2u);

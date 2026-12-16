@@ -1,11 +1,80 @@
 #include "../../feature_flags.h"
 #if ENABLE_NET_SNIFFER==1
-// net_sniffer_handler.cpp — read-only GET /api/net-sniffer/status snapshot.
-// Never mutates configuration or runtime state.
+// net_sniffer_handler.cpp — read-only GET snapshots:
+//   /api/net-sniffer/status
+//   /api/net-sniffer/values?protocol=&offset=&limit=
+// Never mutates configuration or runtime state; no raw payload/credentials.
 
 #include "net_sniffer_handler.h"
 #include "../../net_sniffer.h"
+#include "../../net_sniffer_store.h"
 #include <stdio.h>
+#include <stdlib.h>
+
+#define NET_SNIFFER_VALUES_DEFAULT_LIMIT 10u
+#define NET_SNIFFER_VALUES_MAX_LIMIT     16u
+#define NET_SNIFFER_VALUES_BUF_SIZE      4000u
+
+static String netSnifferQueryParam(const String& query, const char* key) {
+    size_t klen = strlen(key);
+    int start = 0;
+    int qlen = (int)query.length();
+    while (start < qlen) {
+        int amp = query.indexOf('&', start);
+        if (amp < 0) amp = qlen;
+        String seg = query.substring(start, amp);
+        int eq = seg.indexOf('=');
+        String k = (eq >= 0) ? seg.substring(0, eq) : seg;
+        if (k.length() == klen && k == key) {
+            return (eq >= 0) ? seg.substring(eq + 1) : String("");
+        }
+        start = amp + 1;
+    }
+    return String("");
+}
+
+static bool netSnifferParseProtocol(const String& raw, uint8_t* out) {
+    String v = raw;
+    v.trim();
+    v.toLowerCase();
+    if (v.length() == 0u || v == "0" || v == "all" || v == "any") {
+        *out = 0u;
+        return true;
+    }
+    if (v == "1" || v == "modbus" || v == "modbus_tcp" || v == "modbus-tcp") {
+        *out = NET_SNIFFER_PROTO_MODBUS_TCP;
+        return true;
+    }
+    if (v == "2" || v == "s7" || v == "s7comm") {
+        *out = NET_SNIFFER_PROTO_S7COMM;
+        return true;
+    }
+    if (v == "3" || v == "fins") {
+        *out = NET_SNIFFER_PROTO_FINS;
+        return true;
+    }
+    return false;
+}
+
+static uint32_t netSnifferParseOffset(const String& raw) {
+    if (raw.length() == 0u) return 0u;
+    long v = strtol(raw.c_str(), nullptr, 10);
+    return (v > 0) ? (uint32_t)v : 0u;
+}
+
+static uint32_t netSnifferParseLimit(const String& raw) {
+    if (raw.length() == 0u) return NET_SNIFFER_VALUES_DEFAULT_LIMIT;
+    long v = strtol(raw.c_str(), nullptr, 10);
+    if (v < 1) return 1u;
+    if (v > (long)NET_SNIFFER_VALUES_MAX_LIMIT) return NET_SNIFFER_VALUES_MAX_LIMIT;
+    return (uint32_t)v;
+}
+
+static void netSnifferFormatIp(uint32_t ip, char* out, size_t cap) {
+    snprintf(out, cap, "%u.%u.%u.%u",
+             (unsigned)((ip >> 24) & 0xFFu), (unsigned)((ip >> 16) & 0xFFu),
+             (unsigned)((ip >> 8) & 0xFFu), (unsigned)(ip & 0xFFu));
+}
 
 void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
@@ -43,6 +112,77 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         res.code = 500;
         res.contentType = F("application/json");
         res.body = F("{\"error\":\"status snapshot too large\"}");
+        return;
+    }
+    res.sendJson(String(buf));
+}
+
+void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
+    uint8_t protocol = 0u;
+    if (!netSnifferParseProtocol(netSnifferQueryParam(req.query, "protocol"),
+                                 &protocol)) {
+        res.code = 400;
+        res.contentType = F("application/json");
+        res.body = F("{\"error\":\"invalid protocol\"}");
+        return;
+    }
+    uint32_t offset = netSnifferParseOffset(netSnifferQueryParam(req.query, "offset"));
+    uint32_t limit = netSnifferParseLimit(netSnifferQueryParam(req.query, "limit"));
+
+    NetSnifferValueEntry entries[NET_SNIFFER_VALUES_MAX_LIMIT];
+    uint32_t total = 0u;
+    uint32_t count = netSnifferStoreRuntimeQuery(
+        protocol, offset, limit, entries, NET_SNIFFER_VALUES_MAX_LIMIT, &total);
+
+    char buf[NET_SNIFFER_VALUES_BUF_SIZE];
+    int n = snprintf(
+        buf, sizeof(buf),
+        "{\"protocol\":%u,\"offset\":%lu,\"limit\":%lu,\"total\":%lu,"
+        "\"count\":%lu,\"values\":[",
+        (unsigned)protocol, (unsigned long)offset, (unsigned long)limit,
+        (unsigned long)total, (unsigned long)count);
+    if (n < 0 || (size_t)n >= sizeof(buf)) {
+        res.code = 500;
+        res.contentType = F("application/json");
+        res.body = F("{\"error\":\"values snapshot too large\"}");
+        return;
+    }
+    size_t pos = (size_t)n;
+    bool overflow = false;
+    for (uint32_t i = 0u; i < count && i < NET_SNIFFER_VALUES_MAX_LIMIT; ++i) {
+        const NetSnifferValueEntry& e = entries[i];
+        char ip[16];
+        netSnifferFormatIp(e.key.peerIp, ip, sizeof(ip));
+        int w = snprintf(
+            buf + pos, sizeof(buf) - pos,
+            "%s{\"p\":%u,\"k\":%u,\"ip\":\"%s\",\"pp\":%u,\"u\":%u,\"f\":%u,"
+            "\"a\":%u,\"db\":%u,\"o\":%lu,\"ad\":%u,\"v\":%u,\"v32\":%lu,"
+            "\"dl\":%u,\"q\":%u,\"c\":%lu,\"t0\":%lu,\"t1\":%lu,\"e\":%u,\"ec\":%u}",
+            (i == 0u) ? "" : ",",
+            (unsigned)e.key.protocol, (unsigned)e.key.kind, ip,
+            (unsigned)e.key.peerPort, (unsigned)e.key.unitId,
+            (unsigned)e.key.functionCode, (unsigned)e.key.area,
+            (unsigned)e.key.dbNumber, (unsigned long)e.key.offset,
+            (unsigned)e.key.address, (unsigned)e.value,
+            (unsigned long)e.value32, (unsigned)e.dataLength,
+            (unsigned)e.quality, (unsigned long)e.count,
+            (unsigned long)e.firstMs, (unsigned long)e.lastMs,
+            (unsigned)e.exceptionCode, (unsigned)e.errorClass);
+        if (w < 0 || (size_t)w >= sizeof(buf) - pos) {
+            overflow = true;
+            break;
+        }
+        pos += (size_t)w;
+    }
+    if (!overflow) {
+        int tail = snprintf(buf + pos, sizeof(buf) - pos, "]}");
+        if (tail < 0 || (size_t)tail >= sizeof(buf) - pos) overflow = true;
+        else pos += (size_t)tail;
+    }
+    if (overflow) {
+        res.code = 500;
+        res.contentType = F("application/json");
+        res.body = F("{\"error\":\"values snapshot too large\"}");
         return;
     }
     res.sendJson(String(buf));

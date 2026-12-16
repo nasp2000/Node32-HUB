@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width,initial-scale=1'>
+  <title>Network Sniffer (Test)</title>
+</head>
+<body>
+<main class='page net-sniffer'><div class='wrap'>
+<style>
+.net-sniffer .section-box{margin:18px 0 0 0;padding:16px;background:#0f172a;border:2px solid #1e40af;border-radius:8px}
+.net-sniffer .section-title{margin:0 0 12px 0;font-size:18px;color:#60a5fa}
+.net-sniffer .hint{margin:0 0 12px 0;font-size:13px;color:#94a3b8;line-height:1.5}
+.net-sniffer .status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.net-sniffer .status-item{background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 10px;font-size:13px;color:#e2e8f0}
+.net-sniffer .status-label{display:block;font-size:12px;color:#94a3b8;margin-bottom:2px}
+.net-sniffer .status-value{font-family:monospace;color:#f8fafc;word-break:break-word}
+.net-sniffer .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.net-sniffer .toolbar label{font-size:13px;color:#cbd5e1}
+.net-sniffer .table-wrap{overflow-x:auto;border:1px solid #334155;border-radius:6px;padding:8px}
+.net-sniffer table{width:100%;min-width:980px;border-collapse:collapse;font-size:12px}
+.net-sniffer th,.net-sniffer td{padding:7px 8px;border-bottom:1px solid #1e293b;text-align:left;vertical-align:top}
+.net-sniffer th{background:#1e293b;color:#cbd5e1;font-weight:600;white-space:nowrap}
+.net-sniffer td{color:#e2e8f0}
+.net-sniffer .mono{font-family:monospace}
+.net-sniffer .badge{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700}
+.net-sniffer .q-ok{background:#065f46;color:#d1fae5}
+.net-sniffer .q-partial{background:#78350f;color:#fde68a}
+.net-sniffer .q-desync{background:#7f1d1d;color:#fecaca}
+.net-sniffer .pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:13px;color:#cbd5e1}
+.net-sniffer .msg{margin-left:4px;font-size:12px;color:#fde68a}
+.net-sniffer button:disabled{opacity:.5;cursor:not-allowed}
+</style>
+<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='snifferTipHome'>&#127968; Home</a></div>
+<h1 data-i18n='snifferPageTitle'>&#128225; Passive Network Sniffer</h1>
+<p class='hint' data-i18n='snifferPageDesc'>Read-only snapshot of observed network values. No raw payload, credentials or configuration changes.</p>
+
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferStatusTitle'>&#128202; Capture Status</h2>
+  <div class='status-grid'>
+    <div class='status-item'><span class='status-label' data-i18n='snifferReadyLbl'>Ready</span><span class='status-value' id='snifferReady'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferWorkerLbl'>Worker</span><span class='status-value' id='snifferWorker'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferPromiscLbl'>Promiscuous</span><span class='status-value' id='snifferPromisc'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferParseVersionLbl'>Parse version</span><span class='status-value' id='snifferParseVersion'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferQueueLbl'>Queue depth / capacity</span><span class='status-value' id='snifferQueue'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferDropsLbl'>Queue drops</span><span class='status-value' id='snifferDrops'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferFramesLbl'>Worker frames / bytes</span><span class='status-value' id='snifferWorkerFrames'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferFlowsLbl'>Flows active / capacity</span><span class='status-value' id='snifferFlows'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferLastRefreshLbl'>Last refresh</span><span class='status-value' id='snifferLastRefresh'>--</span></div>
+  </div>
+  <div class='pager'><span id='snifferStatusMsg' class='msg' role='status'></span></div>
+</div>
+
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferValuesTitle'>&#128203; Observed Values</h2>
+  <div class='toolbar'>
+    <label for='snifferProtocol' data-i18n='snifferFilterProtocol'>Protocol</label>
+    <select id='snifferProtocol' title='Filter observed values by protocol' data-i18n-title='snifferTipProtocol'>
+      <option value='0' data-i18n='snifferProtoAll'>All</option>
+      <option value='1' data-i18n='snifferProtoModbus'>Modbus TCP</option>
+      <option value='2' data-i18n='snifferProtoS7'>S7comm</option>
+      <option value='3' data-i18n='snifferProtoFins'>FINS (detect only)</option>
+    </select>
+    <button type='button' id='snifferRefresh' class='btn' title='Reload status and observed values' data-i18n-title='snifferTipRefresh' data-i18n='snifferBtnRefresh'>&#128260; Refresh</button>
+    <span id='snifferMsg' class='msg' role='status'></span>
+  </div>
+  <div class='table-wrap'>
+    <table>
+      <thead><tr>
+        <th data-i18n='snifferThProtocol'>Protocol</th>
+        <th data-i18n='snifferThPeer'>Peer</th>
+        <th data-i18n='snifferThKind'>Kind</th>
+        <th data-i18n='snifferThUnitFc'>Unit / FC</th>
+        <th data-i18n='snifferThAreaDb'>Area / DB</th>
+        <th data-i18n='snifferThAddress'>Address / Offset</th>
+        <th data-i18n='snifferThValue'>Value</th>
+        <th data-i18n='snifferThQuality'>Quality</th>
+        <th data-i18n='snifferThCount'>Count</th>
+        <th data-i18n='snifferThLastSeen'>Last seen</th>
+      </tr></thead>
+      <tbody id='snifferBody'><tr><td colspan='10' data-i18n='snifferLoading'>Loading...</td></tr></tbody>
+    </table>
+  </div>
+  <div class='pager'>
+    <button type='button' id='snifferPrev' class='btn' title='Previous page' data-i18n-title='snifferTipPrev' data-i18n='snifferBtnPrev' disabled>&#11013; Previous</button>
+    <span id='snifferPageInfo'>0 / 0</span>
+    <button type='button' id='snifferNext' class='btn' title='Next page' data-i18n-title='snifferTipNext' data-i18n='snifferBtnNext' disabled>Next &#10145;</button>
+  </div>
+</div>
+</div></main>
+
+<script>
+// ===== MOCK API LAYER =====
+(function() {
+  window.fetch = function(url, opts) {
+    var u = typeof url === 'string' ? url : (url && url.url ? url.url : '');
+    var MOCKS = typeof window.__MOCK_API__ !== 'undefined' ? window.__MOCK_API__ : {};
+    if (opts && opts.method && opts.method !== 'GET') {
+      window.__postBodies = window.__postBodies || [];
+      window.__postBodies.push({ url: u, method: opts.method, body: opts.body || '' });
+    }
+    var mock = MOCKS[u];
+    if (!mock) {
+      for (var k in MOCKS) {
+        if (u.indexOf(k) >= 0) { mock = MOCKS[k]; break; }
+      }
+    }
+    if (typeof mock === 'function') mock = mock();
+    return Promise.resolve({
+      ok: true, status: 200,
+      json: function() { return Promise.resolve(mock || {}); },
+      text: function() { return Promise.resolve(JSON.stringify(mock || {})); }
+    });
+  };
+  window.customAlert = function(m) { console.log('[mock] customAlert:', m); };
+  window.customConfirm = function(m, cb) { if (cb) cb(true); };
+  window.showLoading = function() {};
+  window.hideLoading = function() {};
+  window.disableBtn = function(b) { if (b) { b.disabled = true; } };
+  window.enableBtn = function(b) { if (b) { b.disabled = false; } };
+  window.showSavedCard = function() {};
+  // Feature flags used by some pages (default: off)
+  window._rs232Enabled = false;
+  window._modbusEnabled = false;
+  window.__test__ = {};  // ensure window.__test__ exists even on non-IIFE pages
+})();
+</script>
+
+<script>
+var SNIFFER_PAGE_SIZE = 10;
+var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0 };
+
+function snifferT(k, fb) {
+  try {
+    if (typeof window._t === 'function') return window._t(k, fb);
+    var raw = localStorage.getItem('ui_lang_cache');
+    if (raw) {
+      var p = JSON.parse(raw);
+      if (p && p[k] !== undefined) return p[k];
+    }
+  } catch (e) {}
+  return fb !== undefined ? fb : k;
+}
+
+function snifferSet(id, txt) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = txt;
+}
+
+function snifferHex(v, width) {
+  var n = ((Number(v) || 0) >>> 0);
+  var s = n.toString(16).toUpperCase();
+  while (s.length < width) s = '0' + s;
+  return '0x' + s;
+}
+
+function snifferProtoLabel(p) {
+  if (p === 1) return snifferT('snifferProtoModbus', 'Modbus TCP');
+  if (p === 2) return snifferT('snifferProtoS7', 'S7comm');
+  if (p === 3) return snifferT('snifferProtoFins', 'FINS');
+  return snifferT('snifferProtoUnknown', 'Unknown');
+}
+
+function snifferKindLabel(k) {
+  switch (k) {
+    case 1: return snifferT('snifferKindReadCoils', 'Read coils');
+    case 2: return snifferT('snifferKindReadDiscrete', 'Read discrete inputs');
+    case 3: return snifferT('snifferKindReadHolding', 'Read holding registers');
+    case 4: return snifferT('snifferKindReadInput', 'Read input registers');
+    case 5: return snifferT('snifferKindWriteCoil', 'Write single coil');
+    case 6: return snifferT('snifferKindWriteRegister', 'Write single register');
+    case 15: return snifferT('snifferKindWriteCoils', 'Write multiple coils');
+    case 16: return snifferT('snifferKindWriteRegisters', 'Write multiple registers');
+    case 0x40: return snifferT('snifferKindS7Setup', 'S7 Setup Communication');
+    case 0x41: return snifferT('snifferKindS7Read', 'S7 Read Var');
+    case 0x42: return snifferT('snifferKindS7Write', 'S7 Write Var');
+    case 0x43: return snifferT('snifferKindS7Error', 'S7 error');
+    case 0x80: return snifferT('snifferKindException', 'Modbus exception');
+    default: return '#' + String(k);
+  }
+}
+
+function snifferQualityLabel(q) {
+  if (q === 0) return snifferT('snifferQualityOk', 'OK');
+  if (q === 1) return snifferT('snifferQualityPartial', 'Partial');
+  return snifferT('snifferQualityDesync', 'Desynced');
+}
+
+function snifferYesNo(v) {
+  return v ? snifferT('snifferYes', 'Yes') : snifferT('snifferNo', 'No');
+}
+
+function snifferRenderStatus(d) {
+  if (!d) return;
+  var cap = d.capture || {};
+  var wrk = d.worker || {};
+  var fl = d.flows || {};
+  snifferSet('snifferReady', snifferYesNo(d.ready));
+  snifferSet('snifferWorker', snifferYesNo(d.worker_running));
+  snifferSet('snifferPromisc', snifferYesNo(d.promiscuous));
+  snifferSet('snifferParseVersion', String(d.parse_version || 0));
+  snifferSet('snifferQueue', String(cap.queue_depth || 0) + ' / ' + String(d.queue_capacity || 0));
+  snifferSet('snifferDrops', String(cap.queue_drops || 0));
+  snifferSet('snifferWorkerFrames', String(wrk.frames_processed || 0) + ' / ' + String(wrk.bytes_processed || 0) + ' B');
+  snifferSet('snifferFlows', String(fl.active || 0) + ' / ' + String(fl.capacity || 0) + ' (' + String(fl.created || 0) + ' created, ' + String(fl.expired || 0) + ' expired)');
+  var now = new Date();
+  snifferSet('snifferLastRefresh', now.toTimeString().substring(0, 8));
+  snifferSet('snifferStatusMsg', '');
+}
+
+function snifferValueText(v) {
+  var p = v.p || 0;
+  var dl = v.dl || 0;
+  var v32 = ((v.v32 || 0) >>> 0);
+  var val = (v.v || 0);
+  if (p === 2 || dl > 2 || v32 > 65535) {
+    var width = v32 > 65535 ? 8 : 4;
+    return snifferHex(v32, width) + ' (' + String(v32) + ')';
+  }
+  return String(val) + ' (' + snifferHex(val, 4) + ')';
+}
+
+function snifferAreaText(v) {
+  var a = v.a || 0;
+  var db = v.db || 0;
+  if (!a && !db) return '\u2014';
+  return (a ? snifferHex(a, 2) : '\u2014') + ' / DB' + String(db);
+}
+
+function snifferAddressText(v) {
+  if ((v.p || 0) === 2) {
+    var off = ((v.o || 0) >>> 0);
+    return snifferHex(off, 4) + ' (' + String(off) + ')';
+  }
+  var ad = (v.ad || 0);
+  return String(ad) + ' (' + snifferHex(ad, 4) + ')';
+}
+
+function snifferAddCell(tr, text, cls) {
+  var td = document.createElement('td');
+  if (cls) td.className = cls;
+  td.textContent = text;
+  tr.appendChild(td);
+  return td;
+}
+
+function snifferRenderValues(d) {
+  var body = document.getElementById('snifferBody');
+  if (!body) return;
+  while (body.firstChild) body.removeChild(body.firstChild);
+  var vals = (d && d.values) || [];
+  snifferState.total = (d && d.total) || 0;
+  snifferState.offset = (d && d.offset) || 0;
+  snifferState.limit = (d && d.limit) || SNIFFER_PAGE_SIZE;
+  snifferState.shown = vals.length;
+  if (!vals.length) {
+    var empty = document.createElement('tr');
+    var td = document.createElement('td');
+    td.colSpan = 10;
+    td.textContent = snifferT('snifferNoValues', 'No observed values yet.');
+    empty.appendChild(td);
+    body.appendChild(empty);
+  } else {
+    for (var i = 0; i < vals.length; ++i) {
+      var v = vals[i] || {};
+      var tr = document.createElement('tr');
+      snifferAddCell(tr, snifferProtoLabel(v.p || 0), '');
+      snifferAddCell(tr, String(v.ip || '') + ':' + String(v.pp || 0), 'mono');
+      snifferAddCell(tr, snifferKindLabel(v.k || 0), '');
+      snifferAddCell(tr, String(v.u || 0) + ' / ' + snifferHex(v.f || 0, 2), 'mono');
+      snifferAddCell(tr, snifferAreaText(v), 'mono');
+      snifferAddCell(tr, snifferAddressText(v), 'mono');
+      snifferAddCell(tr, snifferValueText(v), 'mono');
+      var qtd = document.createElement('td');
+      var q = (v.q === undefined) ? 0 : v.q;
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + (q === 0 ? 'q-ok' : (q === 1 ? 'q-partial' : 'q-desync'));
+      badge.textContent = snifferQualityLabel(q);
+      qtd.appendChild(badge);
+      tr.appendChild(qtd);
+      snifferAddCell(tr, String(v.c || 0), 'mono');
+      snifferAddCell(tr, String(v.t1 || 0) + ' ms', 'mono');
+      body.appendChild(tr);
+    }
+  }
+  var info = document.getElementById('snifferPageInfo');
+  if (info) {
+    if (snifferState.total > 0) {
+      var from = snifferState.offset + 1;
+      var to = snifferState.offset + snifferState.shown;
+      info.textContent = String(from) + '\u2013' + String(to) + ' / ' + String(snifferState.total);
+    } else {
+      info.textContent = '0 / 0';
+    }
+  }
+  var prev = document.getElementById('snifferPrev');
+  var next = document.getElementById('snifferNext');
+  if (prev) prev.disabled = snifferState.offset <= 0;
+  if (next) next.disabled = (snifferState.shown === 0) || (snifferState.offset + snifferState.shown >= snifferState.total);
+}
+
+function snifferLoadStatus() {
+  fetch('/api/net-sniffer/status', { cache: 'no-store' })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (!d || d.ready === undefined) throw new Error('bad status');
+      snifferRenderStatus(d);
+    })
+    .catch(function() {
+      snifferSet('snifferStatusMsg', snifferT('snifferStatusError', 'Failed to load capture status.'));
+    });
+}
+
+function snifferLoadValues() {
+  snifferSet('snifferMsg', snifferT('snifferLoading', 'Loading...'));
+  var url = '/api/net-sniffer/values?protocol=' + String(snifferState.protocol) +
+            '&offset=' + String(snifferState.offset) +
+            '&limit=' + String(snifferState.limit);
+  fetch(url, { cache: 'no-store' })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (!d || !d.values) throw new Error('bad values');
+      snifferSet('snifferMsg', '');
+      snifferRenderValues(d);
+    })
+    .catch(function() {
+      snifferSet('snifferMsg', snifferT('snifferValuesError', 'Failed to load observed values.'));
+    });
+}
+
+function snifferRefresh() {
+  snifferLoadStatus();
+  snifferLoadValues();
+}
+
+function snifferOnProtocolChange() {
+  var sel = document.getElementById('snifferProtocol');
+  snifferState.protocol = parseInt(sel ? sel.value : '0', 10) || 0;
+  snifferState.offset = 0;
+  snifferLoadValues();
+}
+
+function snifferPrev() {
+  if (snifferState.offset <= 0) return;
+  snifferState.offset = (snifferState.offset > snifferState.limit)
+      ? (snifferState.offset - snifferState.limit) : 0;
+  snifferLoadValues();
+}
+
+function snifferNext() {
+  if (snifferState.offset + snifferState.limit >= snifferState.total) return;
+  snifferState.offset += snifferState.limit;
+  snifferLoadValues();
+}
+
+function snifferInit() {
+  var sel = document.getElementById('snifferProtocol');
+  if (sel) sel.addEventListener('change', snifferOnProtocolChange);
+  var refresh = document.getElementById('snifferRefresh');
+  if (refresh) refresh.addEventListener('click', snifferRefresh);
+  var prev = document.getElementById('snifferPrev');
+  if (prev) prev.addEventListener('click', snifferPrev);
+  var next = document.getElementById('snifferNext');
+  if (next) next.addEventListener('click', snifferNext);
+  snifferRefresh();
+}
+
+window.addEventListener('load', snifferInit);
+</script>
+
+<script>
+
+// ===== TEST HOOKS (standalone — no IIFE found) =====
+// Preserve hooks the page already installed (e.g. page_ecra_asset sets
+// window.__test__.* at the end of its script); only fill missing ones below.
+window.__test__ = window.__test__ || {};
+// Spy mechanism
+window.__spy__ = {};
+window.__spy__.calls = {};
+window.__spy__.reset = function() { window.__spy__.calls = {}; };
+window.__spy__.wrap = function(name, fn) {
+  return function() {
+    window.__spy__.calls[name] = window.__spy__.calls[name] || [];
+    window.__spy__.calls[name].push(Array.prototype.slice.call(arguments));
+    return fn.apply(this, arguments);
+  };
+};
+// Wrap key functions for spying
+if (typeof postSend !== 'undefined') postSend = window.__spy__.wrap('postSend', postSend);
+if (typeof showAlert !== 'undefined') showAlert = window.__spy__.wrap('showAlert', showAlert);
+// Helper: reset IIFE-local state vars (P, C, SH, RP used by radio page)
+window.__test__._reset = function(p, c, sh, rp) {
+  try { if (p !== undefined) { var _a=p; P.length=0; for(var _i=0;_i<_a.length;_i++)P.push(_a[_i]); } } catch(e) {}
+  try { if (c !== undefined) C = c; } catch(e) {}
+  try { if (sh !== undefined) SH = sh; } catch(e) {}
+  try { if (rp !== undefined) RP = rp; } catch(e) {}
+};
+// Expose functions via eval (runs in outer IIFE scope)
+var _testNames = [
+  // Recipients page
+  'rt','rowHTML','addRow','updateNameHint','saveSlot','saveDontCopy','preload',
+  'removeRow',
+  'switchTab',
+  // Proximity page (status + config + shifts)
+  'render','renderCfg','fetchData','resetCh','resetAll','_lockOutFields',
+  'renderShiftSlots','loadShiftCfg','loadShiftdayEmails','saveAll','loadCfg',
+  '_applyVisFilter','onVisChChange','applyTemplate',
+  // Commands page
+  'esc','readLangCache','t','templateOptions','unitSelect','daysSelect',
+  'tplSelect','addRow','attachRow','saveSlot','attachSaveAll','rowHTML','removeRow',
+  // DateTime Commands page
+  'e','t','to','r','addRow','attachRow','init','lt','ls','la','tt','ss','attachSaveAll','rm',
+  // Sidebar / dock
+  'renderWidgetSidebar','moveWidgetUp','moveWidgetDown','moveWidgetToSide',
+  'toggleWidgetVis','applyTheme','readUiPrefs','saveUiPrefs','saveDockLayout',
+  'restoreDockLayout','saveWidgetPrefs','restoreWidgetPrefs','initLeftPanel',
+  'byId','qsa','localStorage','state',
+  // Utility
+  'fmtEta','fmtLagMs','fmtGcodeNum','normalizeZStepValue',
+  'setXyStepFromPreset','syncMainStepFromSelectors','updateXyStepButtons',
+  'sanitizeFileName','formatFileSize','ensureAllowedUploadPath',
+  'recentErrorMeta','clamp',
+  // Jog
+  'runJog','runJogXY','runJogXYCenter','quickUnlock','quickHome','quickZeroWcs','quickReset','quickStatus',
+  // Job
+  'startFileStream','pauseStream','resumeStream','cancelStream',
+  'sendManualCommand','applyPollInterval','applyUsbLineCoding',
+  'postActionOnce','postAction','refreshStatus','saveMacros',
+  // Frame
+  'runFrameFromPreview','updateFrameInfo',
+  'getPreviewFrameBounds','setCommandMode',
+  // Override (scoped inside bindEvents)
+  // 'sendOverrideFeed','sendOverrideSpin','applyOverrides','stepOverride',
+  // Probe
+  'runAutoProbeZZero',
+  // Macros
+  'defaultMacros','getMacroEntry','runMacro','loadMacrosToForm','saveMacrosFromForm',
+  // Console
+  'ingestConsoleEvents','logLine','clearConsole','toggleConsoleFullscreen',
+  // Workspace / DRO
+  'extractDroFromStatus','renderDro','fmtDro','hasValidDroValue',
+  'parseNumber3','parsePosTriplet','firstNumber3',
+  // USB / Connection
+  'selectedSlot','normalizeUsbSlots','renderSlots',
+  'syncSelectedUsbBaud','ensureUsbBaudOption','usbBaudPrefId',
+  'getPreferredUsbBaud','savePreferredUsbBaud',
+  // SD Card
+  'sdFileNameFromPath','sdParentDir','formatSdSize','normalizeSdEntry',
+  'isPreviewSizeBlocked','isPreviewAutoRenderHeavy',
+  // PSRAM
+  'refreshPsramFileStatus',
+  // Preview utilities (pure functions)
+  'extractAxisValue','extractAxisInMm','appendLinear',
+  'quickWireframe','applyWireframePreview',
+  'parseToolpath3dAsync',
+  // Critical confirm
+  'runWithCriticalConfirm','requireAxesAtZero',
+  // Render
+  'renderStatus','applyRuntimeControls','applyStatusSnapshot',
+  // Job helpers
+  'getSegmentExecNo','getActiveExecNo',
+  // Light preview (inner functions may not resolve)
+  'simplifyPolylineLight',
+  // Contour selection (GRBL light preview)
+  'filterContoursPreserveCoords',
+  'buildLightPreview','buildLightPieceContoursFromGcode',
+  'buildPieceContoursFromSegments','_syncContoursFromSegments',
+  '_toggleContourSelect','_undoContourToggle','_updateContourSelectInfo',
+  '_navContourHighlight','_spaceToggleHighlighted',
+  '_handleCanvasContourClick','_screenToMachine','_minDistToContour','_computeTopTransformPx',
+  '_distToSegment','_pointInPolygon','_lightPreviewScalePx',
+  'renderPreviewFromText','_computeBounds','_drawTopView','_drawIsoView',
+  'applyLightPreviewFromText','applyLightPreviewFromBounds','_keepDerivedContours',
+  '_drawPreviewNow','_drawContourOverlay','_drawCrosshair',
+  'bindPreviewInteractions',
+  // MQ135 sensor page
+  't','uiLocale','trendArrow','aqiInfo','pickReadableTextColor',
+  'applySensorValueTheme','mqTone','showStatus',
+  // Sensor config page
+  'updateStatistics',
+  // HX711 page
+  'UNIT_LABELS','t','uiLocale','updateDisplay','showStatus','performTare',
+  // INA226 page
+  't','uiLocale','updateDisplay','showStatus',
+  // Sound page
+  't','uiLocale','updateDisplay','showStatus',
+  // MAX31865 page
+  't','uiLocale','updateDisplay','showStatus',
+  // Sensor charts page
+  'numericSeries','hasSeriesData','calcTrend','metricColor',
+  'calcDew','calcHeat','calcAlt','fmtVal',
+  'isRS232Metric','isModbusMetric','isProximityMetric',
+  'getMetricMeta','getData','seriesValues','pickData',
+  'updateMaxVisibleOptions','setPointStrideAutoValue',
+  'mkOpts','fmtTs','trim','mkGradient','registerChartPlugins',
+  'mkChart','updChart','saveAllCharts',
+  'getY2Key','yPad','yPadNeg','hasNeg',
+  'setChartCenterBadge','updStats','setStatRow','calcSt','calcAdv',
+  'getMetricAdapter','metricPointCount','showSts','setTheme',
+  'fetchChartJson','waitChartRetry','isRetryableChartStatus',
+  'TH','currentTheme',
+  'prodDayBoundary','prodDayDates','dayBoundaryTs','ensureDayBoundary',
+  'dayProdData','_dayBoundary','_dayBoundaryLoading',
+  'loadRS232Data','loadModbusData','loadProximityData','loadData','syncPresetRange',
+  'T','AP','APJ','BN','sw','onSearch','addPlay','playToggle',
+  'radioStop','radioNext','radioPrev','playUrl','updUI','setVol',
+  'togSh','togRp','loadFav','addFav','favPlay','favDel',
+  'touchActivity','IDLE_T','NAV_DEF','NAV_N','NAV_OFF','NAV_ICON','NAV_LABEL','PNL_ALL',
+  'syncQ','rQ','rmQ','savePl','loadPls','loadPl','delPl','loadQ','loadSt','fh',
+  'isSup','chkSup','loadResume','renderResume','saveResume','resumeToggle','resumeTargetToggle','RESUME_A','RESUME_F',
+];
+_testNames.forEach(function(n) {
+  try { window.__test__[n] = eval(n); } catch(e) { window.__test__[n] = null; }
+});
+
+</script>
+
+<script>
+(function() {
+  for (var k in window.__test__) {
+    if (window.__test__[k] === null || typeof window.__test__[k] === 'undefined') {
+      try { window.__test__[k] = eval(k); } catch(e) {}
+    }
+  }
+})();
+</script>
+
+</body>
+</html>

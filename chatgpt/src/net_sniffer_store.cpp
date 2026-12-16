@@ -76,4 +76,15 @@ uint32_t netSnifferStoreRuntimeSnapshot(NetSnifferValueEntry* out, uint32_t maxE
     portEXIT_CRITICAL(&s_mux);
     return written;
 }
+
+uint32_t netSnifferStoreRuntimeQuery(uint8_t protocolFilter, uint32_t offset,
+                                     uint32_t limit, NetSnifferValueEntry* out,
+                                     uint32_t maxOut, uint32_t* totalOut) {
+    uint32_t written = 0u;
+    portENTER_CRITICAL(&s_mux);
+    written = netSnifferStoreQuery(&s_store, protocolFilter, offset, limit, out,
+                                   maxOut, totalOut);
+    portEXIT_CRITICAL(&s_mux);
+    return written;
+}
 #endif // ENABLE_NET_SNIFFER==1
