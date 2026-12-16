@@ -103,6 +103,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 | 2026-12-16 | Snapshot body must stay < 4 KB with pagination | default limit 10, max 16, compact JSON keys, 4000-byte buffer guard; tested rows/pagination in jsdom |
 | 2026-12-16 | FINS parser intentionally absent | `net_sniffer_fins.h` returns unsupported; page still lists FINS filter with no invented values |
 | 2026-12-16 | `impeccable detect` on desktop harness | 0 findings after adding table-wrap inset |
+| 2026-12-16 | Phase 6: hostile lengths/flood could stall or grow buffers | Bounded rings/flow/store and resync counters proven by native flood/LRU/truncation tests; no send sockets by static contract; hardware bench remains pending |
 
 ## 12. Source map
 - `chatgpt/src/net_sniffer.h/.cpp` — public API, worker, parser/store wiring,
@@ -122,7 +123,45 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   paginated values JSON.
 - `chatgpt/src/webpages/routes/web_routes_sniffer.cpp` — API + page route
   registration.
-- `tests/native/test_net_sniffer.cpp` — phases 1–3 fixtures + store query test.
+- `tests/native/test_net_sniffer.cpp` — phases 1–3 fixtures, store query test and
+  Phase 6 load/flood/truncation/invalid-length/LRU eviction tests.
+- `tests/native/test_net_sniffer_contract.cpp` — static Phase 6 contract: no send
+  sockets/TX APIs, pbuf hook read-only + previous-input result, GET-only
+  routes/handlers.
 - `tests/web/test_net_sniffer.js` + `tests/web/pages/net_sniffer.html` — jsdom
   render/pagination/filter/refresh/read-only/i18n tests.
 - `PAGES/desktop/net_sniffer.png` — 1440 px harness screenshot (smoke capture).
+
+## 13. Phase 6 verification (software-only)
+- Native load/flood tests (`test_net_sniffer`, CI job `native`):
+  - ring flood of 500 frames on 4 slots: exactly 4 accepted, 496 drops counted,
+    after draining the queue accepts again; 100 oversize frames drop/count and
+    leave queued frames intact.
+  - TCP flow flood/LRU: 4-flow table touched to prove LRU (not just oldest
+    created), fifth flow evicts the untouched LRU (expired +1), 200 new flows
+    keep `active` capped at 4 and count every eviction.
+  - store flood: 2000 observations into 8 entries keep active bounded, count
+    evictions and expire all entries by TTL.
+  - invalid MBAP lengths (0, 255) and 512-byte garbage resync with no invented
+    observations, then split valid request/response still parses; direct
+    malformed frame length increments `framesMalformed`.
+  - invalid TPKT lengths (6, 1025, bad version), 512-byte garbage and 200
+    malformed S7 PDUs count/resynchronize without observations; a truncated
+    Setup TPKT buffers without values until the rest arrives, then completes.
+- Static contract (`test_net_sniffer_contract`, same `native` job):
+  - all module sources contain no send-socket/TX API tokens or network client
+    headers (no `WiFiClient`/`EthernetClient`/`sendto`/`connect`/`write`/socket
+    include, no `esp_eth_transmit`/`esp_netif_transmit`).
+  - `ethernetCountRx` still increments `_ethRxFrames`, taps via
+    `netSnifferTapThenPrev` and returns `_ethPrevInput(p, n)` unchanged; it never
+    writes pbuf fields and never frees/refs the pbuf; `netSnifferTapFrame` takes
+    `const uint8_t*`.
+  - routes/handlers are GET-only (`/api/net-sniffer/status`,
+    `/api/net-sniffer/values`, page `/net-sniffer`), with no POST/config save,
+    Serial/virtual log or mutation path.
+- Regression: full CI matrix (including P4_MODBUS build, native host/jsdom, static
+  and Analyze) must be green on the Phase 6 commit; no merge/OTA performed.
+- **Still pending (hardware/bench, Phase 0):** real promiscuous-mode handle,
+  switch mirror traffic, sustained pps/drop/latency measurement under flood and
+  Ethernet reinit regression. Software tests above do not replace that bench
+  proof.

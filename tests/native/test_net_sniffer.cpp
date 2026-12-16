@@ -1366,3 +1366,288 @@ TEST_CASE("FINS detection: port 9600 or FINS magic header returns unsupported") 
     CHECK(netSnifferProtoProbe(&s7Tuple) == NET_SNIFFER_PROTO_S7COMM);
     CHECK(netSnifferProtoProbe(&mbTuple) == NET_SNIFFER_PROTO_MODBUS_TCP);
 }
+
+
+// ---------------------------------------------------------------------------
+// Phase 6: load/flood, invalid lengths, LRU eviction and truncation bounds.
+// ---------------------------------------------------------------------------
+
+TEST_CASE("Flood: ring drops count every overflow and resumes after drain") {
+    NetSnifferRing ring;
+    NetSnifferRingSlot slots[4];
+    netSnifferRingInit(&ring, slots, 4u, 16u);
+    uint32_t accepted = 0u;
+    for (uint32_t i = 0u; i < 500u; ++i) {
+        uint8_t payload[2];
+        payload[0] = (uint8_t)(i & 0xFFu);
+        payload[1] = (uint8_t)((i >> 8) & 0xFFu);
+        if (netSnifferRingPush(&ring, payload, sizeof(payload), i)) accepted++;
+    }
+    CHECK(accepted == 4u);
+    CHECK(ring.drops.load() == 496u);
+    CHECK(netSnifferRingDepth(&ring) == 4u);
+    for (uint32_t i = 0u; i < 4u; ++i) {
+        const uint8_t* ptr = nullptr;
+        size_t len = 0u;
+        uint32_t ms = 0u;
+        CHECK(netSnifferRingPeek(&ring, &ptr, &len, &ms));
+        REQUIRE(ptr != nullptr);
+        CHECK(len == 2u);
+        CHECK(ms == i);
+        CHECK(ptr[0] == (uint8_t)i);
+        CHECK(netSnifferRingPop(&ring));
+    }
+    CHECK(netSnifferRingDepth(&ring) == 0u);
+
+    // Queue still accepts after the flood/drain; oversize frames keep dropping.
+    uint8_t ok[2] = {0x5Au, 0xA5u};
+    CHECK(netSnifferRingPush(&ring, ok, sizeof(ok), 9000u));
+    CHECK(ring.drops.load() == 496u);
+    uint8_t oversize[17] = {0u};
+    for (uint32_t i = 0u; i < 100u; ++i) {
+        CHECK_FALSE(netSnifferRingPush(&ring, oversize, sizeof(oversize), 9100u + i));
+    }
+    CHECK(ring.drops.load() == 596u);
+    CHECK(netSnifferRingDepth(&ring) == 1u);
+    const uint8_t* ptr = nullptr;
+    size_t len = 0u;
+    uint32_t ms = 0u;
+    CHECK(netSnifferRingPeek(&ring, &ptr, &len, &ms));
+    REQUIRE(ptr != nullptr);
+    CHECK(ptr[0] == 0x5Au);
+    CHECK(netSnifferRingPop(&ring));
+    CHECK(netSnifferRingDepth(&ring) == 0u);
+}
+
+TEST_CASE("Flood: TCP flow table caps at capacity, evicts LRU and keeps serving") {
+    NetSnifferTcpFlow flows[4];
+    NetSnifferTcpTable table;
+    netSnifferTcpTableInit(&table, flows, 4u);
+    ChunkCollector col;
+    const uint32_t serverIp = 0xC0A80114u;
+    const uint16_t serverPort = 502u;
+
+    for (uint32_t i = 0u; i < 4u; ++i) {
+        uint32_t clientIp = 0x0A000001u + i;
+        std::vector<uint8_t> syn = makeTcpFrame(clientIp, serverIp,
+                                                (uint16_t)(40000u + i), serverPort,
+                                                100u, NET_SNIFFER_TCP_FLAG_SYN,
+                                                nullptr, 0u);
+        CHECK(netSnifferTcpFeedFrame(&table, syn.data(), syn.size(),
+                                     1000u + i * 10u, collectTcpChunk,
+                                     collectTcpReset, &col));
+    }
+    CHECK(table.active == 4u);
+    CHECK(table.created == 4u);
+    CHECK(table.expired == 0u);
+
+    // Touch flow 0 so it becomes the most recently used; flow 1 is now LRU.
+    std::vector<uint8_t> touch0 = makeTcpFrame(0x0A000001u, serverIp, 40000u,
+                                               serverPort, 200u,
+                                               NET_SNIFFER_TCP_FLAG_SYN,
+                                               nullptr, 0u);
+    CHECK(netSnifferTcpFeedFrame(&table, touch0.data(), touch0.size(), 2000u,
+                                 collectTcpChunk, collectTcpReset, &col));
+    CHECK(table.active == 4u);
+    CHECK(table.created == 4u);
+    CHECK(table.expired == 0u);
+
+    std::vector<uint8_t> fifth = makeTcpFrame(0x0A000010u, serverIp, 40010u,
+                                              serverPort, 300u,
+                                              NET_SNIFFER_TCP_FLAG_SYN,
+                                              nullptr, 0u);
+    CHECK(netSnifferTcpFeedFrame(&table, fifth.data(), fifth.size(), 2010u,
+                                 collectTcpChunk, collectTcpReset, &col));
+    CHECK(table.active == 4u);
+    CHECK(table.created == 5u);
+    CHECK(table.expired == 1u);
+
+    NetSnifferTcpSegment seg;
+    uint8_t dir = 0u;
+    std::vector<uint8_t> syn1 = makeTcpFrame(0x0A000002u, serverIp, 40001u,
+                                             serverPort, 100u,
+                                             NET_SNIFFER_TCP_FLAG_SYN,
+                                             nullptr, 0u);
+    REQUIRE(netSnifferTcpParseFrame(syn1.data(), syn1.size(), &seg));
+    CHECK(netSnifferTcpSeenFlowSlot(flows, 4u, &seg, &dir) == -1);
+    std::vector<uint8_t> syn0 = makeTcpFrame(0x0A000001u, serverIp, 40000u,
+                                             serverPort, 100u,
+                                             NET_SNIFFER_TCP_FLAG_SYN,
+                                             nullptr, 0u);
+    REQUIRE(netSnifferTcpParseFrame(syn0.data(), syn0.size(), &seg));
+    CHECK(netSnifferTcpSeenFlowSlot(flows, 4u, &seg, &dir) >= 0);
+
+    // Sustained new-flow flood: active stays capped and every eviction counts.
+    for (uint32_t k = 0u; k < 200u; ++k) {
+        uint32_t clientIp = 0x0A001000u + k;
+        std::vector<uint8_t> syn = makeTcpFrame(clientIp, serverIp,
+                                                (uint16_t)(41000u + (k % 1000u)),
+                                                serverPort, 400u + k,
+                                                NET_SNIFFER_TCP_FLAG_SYN,
+                                                nullptr, 0u);
+        CHECK(netSnifferTcpFeedFrame(&table, syn.data(), syn.size(),
+                                     3000u + k, collectTcpChunk,
+                                     collectTcpReset, &col));
+    }
+    CHECK(table.active == 4u);
+    CHECK(table.created == 205u);
+    CHECK(table.expired == 201u);
+    uint32_t usedSlots = 0u;
+    for (uint32_t i = 0u; i < 4u; ++i) {
+        if (flows[i].used) usedSlots++;
+    }
+    CHECK(usedSlots == 4u);
+}
+
+TEST_CASE("Flood: store LRU eviction/expiry bounded under many observations") {
+    NetSnifferValueEntry entries[8];
+    NetSnifferStore store;
+    netSnifferStoreInit(&store, entries, 8u);
+    NetSnifferObservation obs;
+    memset(&obs, 0, sizeof(obs));
+    obs.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    obs.peerIp = 0xC0A80114u;
+    obs.peerPort = 502u;
+    obs.unitId = 1u;
+    obs.functionCode = 3u;
+    obs.kind = NET_SNIFFER_OBS_READ_HOLDING_REGISTERS;
+    obs.quality = NET_SNIFFER_QUALITY_OK;
+    for (uint32_t i = 0u; i < 2000u; ++i) {
+        obs.address = (uint16_t)(i % 12u);
+        obs.kind = ((i & 1u) == 0u) ? NET_SNIFFER_OBS_READ_HOLDING_REGISTERS
+                                    : NET_SNIFFER_OBS_WRITE_SINGLE_REGISTER;
+        obs.value = (uint16_t)i;
+        obs.value32 = i;
+        obs.ms = 1000u + i;
+        CHECK(netSnifferStoreObserveEntry(&store, &obs));
+    }
+    CHECK(store.active == 8u);
+    CHECK(store.updates == 2000u);
+    CHECK(store.evictions > 0u);
+    uint32_t removed = netSnifferStoreAge(&store, 1000u + 1999u + NET_SNIFFER_STORE_TTL_MS,
+                                          NET_SNIFFER_STORE_TTL_MS);
+    CHECK(removed == 8u);
+    CHECK(store.active == 0u);
+    CHECK(store.expires == 8u);
+}
+
+TEST_CASE("Flood: invalid MBAP lengths/garbage resync and valid traffic continues") {
+    NetSnifferModbusCtx ctx;
+    netSnifferModbusCtxInit(&ctx);
+    ObsCollector col;
+    const uint32_t cIp = 0xC0A8010Au;
+    const uint32_t sIp = 0xC0A80114u;
+    NetSnifferTuple reqTuple = {cIp, sIp, 50000u, 502u};
+    NetSnifferTuple respTuple = {sIp, cIp, 502u, 50000u};
+
+    std::vector<uint8_t> garbage(512u, 0xAAu);
+    netSnifferModbusFeed(&ctx, &reqTuple, 0u, garbage.data(), garbage.size(), 4000u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(ctx.resyncSkips >= 500u);
+    CHECK(ctx.dir[0].len <= NET_SNIFFER_MODBUS_FRAME_MAX);
+
+    // MBAP length 0 (< unit+fc) and 255 (> 6+254 byte frame cap) are rejected.
+    std::vector<uint8_t> badLen0 = {0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x01u};
+    std::vector<uint8_t> badLenBig = {0x00u, 0x02u, 0x00u, 0x00u, 0x00u, 0xFFu, 0x01u};
+    netSnifferModbusFeed(&ctx, &reqTuple, 0u, badLen0.data(), badLen0.size(), 4010u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferModbusFeed(&ctx, &reqTuple, 0u, badLenBig.data(), badLenBig.size(), 4020u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(ctx.resyncSkips >= 510u);
+
+    // After the garbage/length floods a valid split request+response still parses.
+    std::vector<uint8_t> reqPdu = {0x03u, 0x00u, 0x64u, 0x00u, 0x02u};
+    std::vector<uint8_t> respPdu = {0x03u, 0x04u, 0x00u, 0x63u, 0x00u, 0x64u};
+    std::vector<uint8_t> req = makeMbapFrame(90u, 1u, reqPdu);
+    std::vector<uint8_t> resp = makeMbapFrame(90u, 1u, respPdu);
+    netSnifferModbusFeed(&ctx, &reqTuple, 0u, req.data(), 3u, 4100u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferModbusFeed(&ctx, &reqTuple, 0u, req.data() + 3u, 4u, 4100u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferModbusFeed(&ctx, &reqTuple, 0u, req.data() + 7u, req.size() - 7u, 4100u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferModbusFeed(&ctx, &respTuple, 1u, resp.data(), 6u, 4110u,
+                         NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferModbusFeed(&ctx, &respTuple, 1u, resp.data() + 6u, resp.size() - 6u,
+                         4110u, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 2u);
+    CHECK(col.obs[0].address == 100u);
+    CHECK(col.obs[0].value == 0x0063u);
+    CHECK(col.obs[1].address == 101u);
+    CHECK(col.obs[1].value == 0x0064u);
+
+    // Direct malformed handleFrame lengths count and emit no values.
+    NetSnifferModbusCtx malformedCtx;
+    netSnifferModbusCtxInit(&malformedCtx);
+    ObsCollector malformedCol;
+    uint8_t badFrame[10] = {0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x01u,
+                            0x03u, 0x00u, 0x00u};
+    netSnifferModbusHandleFrame(&malformedCtx, &reqTuple, 0u,
+                                NET_SNIFFER_QUALITY_OK, 4200u, badFrame,
+                                sizeof(badFrame), collectObs, &malformedCol);
+    CHECK(malformedCol.count == 0u);
+    CHECK(malformedCtx.framesMalformed == 1u);
+}
+
+TEST_CASE("Flood: invalid TPKT lengths/garbage resync and S7 continues") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    ObsCollector col;
+    const uint32_t cIp = 0xC0A8010Au;
+    const uint32_t sIp = 0xC0A80114u;
+    NetSnifferTuple reqTuple = {cIp, sIp, 50000u, 102u};
+    NetSnifferTuple respTuple = {sIp, cIp, 102u, 50000u};
+
+    std::vector<uint8_t> garbage(512u, 0x55u);
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, garbage.data(), garbage.size(), 5000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(ctx.resyncSkips >= 500u);
+    CHECK(ctx.dir[0].len <= NET_SNIFFER_S7_FRAME_MAX);
+
+    std::vector<uint8_t> badVer = {0x02u, 0x00u, 0x00u, 0x20u, 0x02u, 0xF0u, 0x80u};
+    std::vector<uint8_t> badSmall = {0x03u, 0x00u, 0x00u, 0x06u, 0x02u, 0xF0u, 0x80u};
+    std::vector<uint8_t> badBig = {0x03u, 0x00u, 0x04u, 0x01u, 0x02u, 0xF0u, 0x80u};
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, badVer.data(), badVer.size(), 5010u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, badSmall.data(), badSmall.size(), 5011u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, badBig.data(), badBig.size(), 5012u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(ctx.resyncSkips >= 510u);
+
+    // Many malformed S7 PDUs inside valid TPKT envelopes count and emit nothing.
+    std::vector<uint8_t> badS7;
+    badS7.push_back(0x99u);
+    for (uint32_t i = 0u; i < 9u; ++i) badS7.push_back(0x00u);
+    std::vector<uint8_t> badS7Tpkt = makeS7Tpkt(badS7);
+    for (uint32_t i = 0u; i < 200u; ++i) {
+        netSnifferS7Feed(&ctx, &reqTuple, 0u, badS7Tpkt.data(), badS7Tpkt.size(),
+                         5100u + i, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    }
+    CHECK(col.count == 0u);
+    CHECK(ctx.framesMalformed >= 200u);
+
+    // Truncated TPKT prefix is buffered without values; remaining bytes complete it.
+    std::vector<uint8_t> setupParam = makeS7SetupParam(480u);
+    std::vector<uint8_t> setupJob = makeS7Tpkt(makeS7Job(50u, setupParam,
+                                                         std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, setupJob.data(), setupJob.size() / 2u,
+                     5200u, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(netSnifferS7FindPending(&ctx, 50u) == -1);
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, setupJob.data() + setupJob.size() / 2u,
+                     setupJob.size() - setupJob.size() / 2u, 5200u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(netSnifferS7FindPending(&ctx, 50u) >= 0);
+    std::vector<uint8_t> setupAck = makeS7Tpkt(makeS7AckData(50u, setupParam,
+                                                             std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, setupAck.data(), setupAck.size(), 5210u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 1u);
+    CHECK(col.obs[0].kind == NET_SNIFFER_OBS_S7_SETUP);
+    CHECK(col.obs[0].value32 == 480u);
+}
