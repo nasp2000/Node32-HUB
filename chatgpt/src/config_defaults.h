@@ -156,6 +156,9 @@
 #ifndef ENABLE_SNIFFER
   #define ENABLE_SNIFFER            0
 #endif
+#ifndef ENABLE_NET_SNIFFER
+  #define ENABLE_NET_SNIFFER        0   // passive Ethernet sniffer (P4 RMII mirror port)
+#endif
 
 // --- Ethernet ---
 #ifndef ENABLE_ETHERNET

@@ -1,0 +1,268 @@
+// /net-sniffer page — read-only status/values render, filtering and pagination.
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const HTML = path.join(__dirname, 'pages', 'net_sniffer.html');
+const ASSET = path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'assets',
+                        'page_net_sniffer_asset.h');
+const EN_UI = path.join(__dirname, '..', '..', 'chatgpt', 'src', 'languages', 'lang_en_ui.h');
+const PT_UI = path.join(__dirname, '..', '..', 'chatgpt', 'src', 'languages', 'lang_pt_ui.h');
+
+let passed = 0;
+let failed = 0;
+function assert(c, m) {
+  if (c) passed++;
+  else { failed++; console.log('  FAIL:', m); }
+}
+function assertEq(a, e, m) {
+  if (a === e) passed++;
+  else { failed++; console.log('  FAIL:', m, 'exp:', JSON.stringify(e), 'got:', JSON.stringify(a)); }
+}
+function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+function makeEntry(i, protocol) {
+  var s7 = protocol === 2;
+  return {
+    p: protocol,
+    k: s7 ? 0x41 : 3,
+    ip: '192.168.1.20',
+    pp: s7 ? 102 : 502,
+    u: 1,
+    f: s7 ? 4 : 3,
+    a: s7 ? 0x84 : 0,
+    db: s7 ? 1 : 0,
+    o: s7 ? 4 : 0,
+    ad: 100 + i,
+    v: 10 + i,
+    v32: s7 ? 0x12345678 : 0,
+    dl: s7 ? 4 : 2,
+    q: s7 ? 1 : 0,
+    c: 1 + (i % 3),
+    t0: 1000 + i,
+    t1: 2000 + i,
+    e: 0,
+    ec: 0
+  };
+}
+
+function makeStatus(version) {
+  return {
+    ready: true,
+    worker_running: true,
+    promiscuous: false,
+    parse_version: version,
+    queue_capacity: 64,
+    capture: {
+      frames_seen: 120, frames_ipv4_tcp: 90, frames_unsupported: 30,
+      frames_queued: 80, bytes_queued: 54000, queue_drops: 1, queue_depth: 3
+    },
+    worker: { frames_processed: 79, bytes_processed: 53000 },
+    flows: { active: 2, capacity: 64, created: 3, expired: 1 }
+  };
+}
+
+function makePage(protocol, offset, limit, total) {
+  var values = [];
+  var count = Math.max(0, Math.min(limit, total - offset));
+  for (var i = 0; i < count; ++i) {
+    var idx = offset + i;
+    var p = (protocol !== 0) ? protocol : (idx === 1 ? 2 : 1);
+    values.push(makeEntry(idx, p));
+  }
+  return {
+    protocol: protocol,
+    offset: offset,
+    limit: limit,
+    total: total,
+    count: values.length,
+    values: values
+  };
+}
+
+function seedMocks() {
+  var mocks = {};
+  mocks['/api/net-sniffer/status'] = makeStatus(2);
+  mocks['/api/net-sniffer/values?protocol=0&offset=0&limit=10'] = makePage(0, 0, 10, 23);
+  mocks['/api/net-sniffer/values?protocol=0&offset=10&limit=10'] = makePage(0, 10, 10, 23);
+  mocks['/api/net-sniffer/values?protocol=0&offset=20&limit=10'] = makePage(0, 20, 10, 23);
+  mocks['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] = makePage(2, 0, 10, 1);
+  return mocks;
+}
+
+function loadPage(seed) {
+  const vc = new VirtualConsole();
+  const errors = [];
+  vc.on('jsdomError', function (e) { errors.push(String((e && e.message) || e)); });
+  const html = fs.readFileSync(HTML, 'utf8');
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'http://localhost/net-sniffer',
+    pretendToBeVisual: true,
+    virtualConsole: vc,
+    beforeParse: function (w) {
+      w.__MOCK_API__ = seed;
+    }
+  });
+  return { dom: dom, win: dom.window, doc: dom.window.document, errors: errors };
+}
+
+function rows(doc) {
+  return doc.querySelectorAll('#snifferBody tr');
+}
+
+function text(doc, id) {
+  var el = doc.getElementById(id);
+  return el ? el.textContent : '';
+}
+
+(async function run() {
+  console.log('\n=== /net-sniffer Page Tests ===\n');
+
+  var env = loadPage(seedMocks());
+  await wait(120);
+  var doc = env.doc;
+  var win = env.win;
+
+  assertEq(env.errors.length, 0, 'no jsdom script errors');
+  assert(!!doc.querySelector('.page.net-sniffer'), 'page shell .page.net-sniffer exists');
+  assert(!!doc.querySelector('.page.net-sniffer > .wrap'), 'page has .wrap shell');
+  assert(doc.querySelector('a.btn[href="/"]'), 'Home link first in shell');
+  assert(doc.querySelectorAll('form').length === 0, 'read-only page has no form');
+  assert(doc.querySelectorAll('input,textarea').length === 0, 'read-only page has no editable input');
+  assertEq(typeof win.snifferLoadValues, 'function', 'page functions are reachable');
+
+  // Initial load: status + first page of values.
+  assertEq(text(doc, 'snifferReady'), 'Yes', 'status ready');
+  assertEq(text(doc, 'snifferWorker'), 'Yes', 'status worker running');
+  assertEq(text(doc, 'snifferPromisc'), 'No', 'status promiscuous false');
+  assertEq(text(doc, 'snifferParseVersion'), '2', 'parse version 2');
+  assertEq(text(doc, 'snifferQueue'), '3 / 64', 'queue depth / capacity');
+  assertEq(text(doc, 'snifferDrops'), '1', 'queue drops');
+  assertEq(text(doc, 'snifferWorkerFrames'), '79 / 53000 B', 'worker counters');
+  assertEq(text(doc, 'snifferFlows'), '2 / 64 (3 created, 1 expired)', 'flow state');
+  assert(text(doc, 'snifferLastRefresh') !== '--', 'last refresh filled');
+
+  assertEq(rows(doc).length, 10, 'first page renders 10 rows');
+  var row0 = rows(doc)[0].textContent;
+  assert(row0.indexOf('Modbus TCP') >= 0, 'row0 protocol');
+  assert(row0.indexOf('192.168.1.20:502') >= 0, 'row0 peer');
+  assert(row0.indexOf('Read holding registers') >= 0, 'row0 kind');
+  assert(row0.indexOf('1 / 0x03') >= 0, 'row0 unit/fc');
+  assert(row0.indexOf('100 (0x0064)') >= 0, 'row0 address');
+  assert(row0.indexOf('10 (0x000A)') >= 0, 'row0 value');
+  assert(row0.indexOf('OK') >= 0, 'row0 quality OK');
+
+  var row1 = rows(doc)[1].textContent;
+  assert(row1.indexOf('S7comm') >= 0, 'row1 S7 protocol');
+  assert(row1.indexOf('192.168.1.20:102') >= 0, 'row1 S7 peer');
+  assert(row1.indexOf('S7 Read Var') >= 0, 'row1 S7 kind');
+  assert(row1.indexOf('0x84 / DB1') >= 0, 'row1 area/db');
+  assert(row1.indexOf('0x0004 (4)') >= 0, 'row1 S7 offset');
+  assert(row1.indexOf('0x12345678 (305419896)') >= 0, 'row1 S7 value32');
+  assert(row1.indexOf('Partial') >= 0, 'row1 partial quality');
+
+  assertEq(text(doc, 'snifferPageInfo'), '1\u201310 / 23', 'page 1 info');
+  assertEq(doc.getElementById('snifferPrev').disabled, true, 'prev disabled on page 1');
+  assertEq(doc.getElementById('snifferNext').disabled, false, 'next enabled on page 1');
+
+  // Next page -> 11..20.
+  doc.getElementById('snifferNext').click();
+  await wait(40);
+  assertEq(win.snifferState.offset, 10, 'next sets offset 10');
+  assertEq(rows(doc).length, 10, 'page 2 has 10 rows');
+  assertEq(text(doc, 'snifferPageInfo'), '11\u201320 / 23', 'page 2 info');
+  assertEq(doc.getElementById('snifferPrev').disabled, false, 'prev enabled on page 2');
+  assertEq(doc.getElementById('snifferNext').disabled, false, 'next enabled on page 2');
+  assert(rows(doc)[0].textContent.indexOf('110 (0x006E)') >= 0, 'page 2 starts at 110');
+
+  // Last page -> 3 rows, next disabled.
+  doc.getElementById('snifferNext').click();
+  await wait(40);
+  assertEq(win.snifferState.offset, 20, 'next sets offset 20');
+  assertEq(rows(doc).length, 3, 'last page has 3 rows');
+  assertEq(text(doc, 'snifferPageInfo'), '21\u201323 / 23', 'page 3 info');
+  assertEq(doc.getElementById('snifferNext').disabled, true, 'next disabled on last page');
+  assertEq(doc.getElementById('snifferPrev').disabled, false, 'prev enabled on last page');
+
+  // Previous page goes back to 10..20.
+  doc.getElementById('snifferPrev').click();
+  await wait(40);
+  assertEq(win.snifferState.offset, 10, 'prev sets offset 10');
+  assertEq(rows(doc).length, 10, 'prev restores 10 rows');
+
+  // Protocol filter resets offset and renders only matching rows.
+  var sel = doc.getElementById('snifferProtocol');
+  sel.value = '2';
+  sel.dispatchEvent(new win.Event('change'));
+  await wait(40);
+  assertEq(win.snifferState.protocol, 2, 'filter protocol S7');
+  assertEq(win.snifferState.offset, 0, 'filter resets offset');
+  assertEq(rows(doc).length, 1, 'S7 filter renders 1 row');
+  assertEq(text(doc, 'snifferPageInfo'), '1\u20131 / 1', 'filter pagination info');
+  assertEq(doc.getElementById('snifferPrev').disabled, true, 'prev disabled with 1 result');
+  assertEq(doc.getElementById('snifferNext').disabled, true, 'next disabled with 1 result');
+  assert(rows(doc)[0].textContent.indexOf('S7 Read Var') >= 0, 'filtered row is S7');
+
+  // Manual refresh reloads status and values (still GET only).
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2);
+  win.__MOCK_API__['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] = makePage(2, 0, 10, 2);
+  doc.getElementById('snifferRefresh').click();
+  await wait(40);
+  assertEq(rows(doc).length, 2, 'refresh re-fetches filtered values');
+  assertEq(text(doc, 'snifferPageInfo'), '1\u20132 / 2', 'refresh updates pagination info');
+
+  // Read-only contract: no non-GET fetch was issued.
+  var posts = win.__postBodies || [];
+  assertEq(posts.length, 0, 'page performs no POST/write requests');
+
+  // Empty result renders a visible empty state.
+  win.__MOCK_API__['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] =
+      { protocol: 2, offset: 0, limit: 10, total: 0, count: 0, values: [] };
+  win.snifferLoadValues();
+  await wait(40);
+  assertEq(rows(doc).length, 1, 'empty result is one placeholder row');
+  assert(rows(doc)[0].textContent.indexOf('No observed values yet.') >= 0, 'empty state text');
+  assertEq(doc.getElementById('snifferNext').disabled, true, 'next disabled when empty');
+
+  // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
+  var asset = fs.readFileSync(ASSET, 'utf8');
+  function dict(src) {
+    var o = {}, m, re = /"([^"]+)":\s*"((?:[^"\\]|\\.)*)"/g;
+    while ((m = re.exec(src))) o[m[1]] = m[2];
+    return o;
+  }
+  var en = dict(fs.readFileSync(EN_UI, 'utf8'));
+  var pt = dict(fs.readFileSync(PT_UI, 'utf8'));
+  var keys = {}, mm, re2 = /data-i18n(?:-title)?='([^']+)'/g;
+  while ((mm = re2.exec(asset))) keys[mm[1]] = 1;
+  re2 = /snifferT\('([^']+)'/g;
+  while ((mm = re2.exec(asset))) keys[mm[1]] = 1;
+  var allowSame = {
+    snifferProtoModbus: 1, snifferProtoS7: 1, snifferQualityOk: 1,
+    snifferKindS7Setup: 1, snifferKindS7Read: 1, snifferKindS7Write: 1
+  };
+  var names = Object.keys(keys).sort();
+  var missing = 0;
+  var identical = 0;
+  for (var i = 0; i < names.length; ++i) {
+    var k = names[i];
+    if (!(k in en) || !(k in pt)) {
+      console.log('  FAIL: i18n key missing:', k);
+      missing++;
+    } else if (en[k] === pt[k] && !allowSame[k]) {
+      console.log('  FAIL: i18n key identical EN==PT:', k);
+      identical++;
+    }
+  }
+  assert(missing === 0, 'all ' + names.length + ' net-sniffer i18n keys exist in EN+PT');
+  assert(identical === 0, 'all non-technical keys are translated EN!=PT');
+
+  env.dom.window.close();
+  console.log('\nResults: ' + passed + '/' + (passed + failed) + ' passed, ' + failed + ' failed\n');
+  if (failed > 0) process.exit(1);
+})().catch(function (e) {
+  console.log('  FAIL: unhandled:', e && e.stack ? e.stack : e);
+  process.exit(1);
+});

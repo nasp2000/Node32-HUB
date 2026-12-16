@@ -541,6 +541,18 @@ CAN_SEED = r"""
 </script>
 """
 
+NET_SNIFFER_SEED = r"""
+<script>
+(function () {
+  // GET /api/net-sniffer/status + paginated /api/net-sniffer/values.
+  window.__MOCK_API__ = {
+    '/api/net-sniffer/status': {"ready": true, "worker_running": true, "promiscuous": false, "parse_version": 2, "queue_capacity": 64, "capture": {"frames_seen": 18422, "frames_ipv4_tcp": 15210, "frames_unsupported": 3212, "frames_queued": 14980, "bytes_queued": 8421700, "queue_drops": 4, "queue_depth": 3}, "worker": {"frames_processed": 14976, "bytes_processed": 8415100}, "flows": {"active": 2, "capacity": 64, "created": 5, "expired": 3}},
+    '/api/net-sniffer/values?protocol=0&offset=0&limit=10': {"protocol": 0, "offset": 0, "limit": 10, "total": 23, "count": 10, "values": [{"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 100, "v": 10, "v32": 0, "dl": 2, "q": 0, "c": 14, "t0": 1750000000000, "t1": 1750000000250, "e": 0, "ec": 0}, {"p": 2, "k": 65, "ip": "192.168.1.20", "pp": 102, "u": 1, "f": 4, "a": 132, "db": 1, "o": 4, "ad": 101, "v": 11, "v32": 305419896, "dl": 4, "q": 1, "c": 3, "t0": 1750000001000, "t1": 1750000001250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 102, "v": 12, "v32": 0, "dl": 2, "q": 0, "c": 12, "t0": 1750000002000, "t1": 1750000002250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 103, "v": 13, "v32": 0, "dl": 2, "q": 0, "c": 3, "t0": 1750000003000, "t1": 1750000003250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 104, "v": 14, "v32": 0, "dl": 2, "q": 0, "c": 9, "t0": 1750000004000, "t1": 1750000004250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 105, "v": 15, "v32": 0, "dl": 2, "q": 0, "c": 3, "t0": 1750000005000, "t1": 1750000005250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 106, "v": 16, "v32": 0, "dl": 2, "q": 0, "c": 21, "t0": 1750000006000, "t1": 1750000006250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 107, "v": 17, "v32": 0, "dl": 2, "q": 0, "c": 3, "t0": 1750000007000, "t1": 1750000007250, "e": 0, "ec": 0}, {"p": 1, "k": 3, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 108, "v": 18, "v32": 0, "dl": 2, "q": 2, "c": 1, "t0": 1750000008000, "t1": 1750000008250, "e": 0, "ec": 0}, {"p": 1, "k": 128, "ip": "192.168.1.20", "pp": 502, "u": 1, "f": 3, "a": 0, "db": 0, "o": 0, "ad": 109, "v": 19, "v32": 0, "dl": 2, "q": 0, "c": 1, "t0": 1750000009000, "t1": 1750000009250, "e": 2, "ec": 0}]}
+  };
+})();
+</script>
+"""
+
 UDA1334A_SEED = r"""
 <script>
 (function () {
@@ -1135,6 +1147,7 @@ PAGES = {
     'falas': ('page_falas_asset.h', FALAS_SEED, 'fragment'),
     'ecra': ('page_ecra_asset.h', ECRA_SEED, 'fragment'),
     'usb_server': ('page_usb_server_asset.cpp', USB_SERVER_SEED, 'fragment'),
+    'net_sniffer': ('page_net_sniffer_asset.h', NET_SNIFFER_SEED, 'fragment'),
     # /recipients is 7 fragments assembled by recipients_page_renderer.cpp (the day-command
     # emails are injected between them, empty on a fresh board = the same output here).
     'recipients': ('page_recipients_asset.cpp', RECIPIENTS_SEED, 'recipients'),
@@ -1222,6 +1235,8 @@ FRAGMENT_TITLES = {
     'ecra': '🖥️ Screen Mirror',
     # Hardcoded in usb_server_page_renderer.cpp:8 ("\xF0\x9F\xA7\xA9 USB Server").
     'usb_server': '🧩 USB Server',
+    # L(activeLang->pageTitleNetSniffer): EN value from lang_active.cpp.
+    'net_sniffer': '📡 Network Sniffer',
 }
 
 RAW = re.compile(r'R"([A-Za-z0-9]+)\((.*)\)\1"', re.S)

@@ -1,0 +1,167 @@
+# `/net-sniffer` — Passive network sniffer (Phase 4: read-only page)
+
+## 1. Objective
+Passive observer of mirrored Ethernet traffic (Modbus TCP and S7comm over TCP;
+FINS detection only), exposed as a read-only desktop page. Phases 1–3 built the
+flag, capture hook in the existing Ethernet input chain, PSRAM ring, worker,
+IPv4/TCP filter, passive TCP flow/reassembly layer, Modbus TCP and S7comm
+decoders, FINS detection stub, bounded PSRAM value store and API endpoints.
+Phase 4 adds the `/net-sniffer` page, the paginated values API and the web tests.
+No configuration writes, raw payload, credentials or CSV sink exist on this page.
+
+## 2. Access / routing
+- Page: `GET /net-sniffer` — registered via `registerPageGet()` in
+  `web_routes_sniffer.cpp`, under Basic auth (`ensureBasicAuth`), HTML client
+  check, ETag cache (`FIRMWARE_BUILD`) and `ENABLE_NET_SNIFFER == 1` only.
+- API: `GET /api/net-sniffer/status` and `GET /api/net-sniffer/values` share the
+  same feature guard and registry (WiFi + Ethernet).
+- Flag: `ENABLE_NET_SNIFFER` defaults to `0` (`config_defaults.h`); enabled only in
+  `pack_p4_modbus.h`. Validator requires `ENABLE_ETHERNET == 1` and
+  `TARGET_BOARD_P4 == 1`.
+- Static page, manual refresh only (no background polling, no `auto.js` writes).
+
+## 3. Layout
+- Shell: `<main class='page net-sniffer'><div class='wrap'>`, Home button first,
+  `h1` + short read-only description, two `.section-box` cards.
+- **Capture Status** card: grid of counters (`ready`, `worker_running`,
+  `promiscuous`, `parse_version`, queue depth/capacity, queue drops, worker
+  frames/bytes, flows active/capacity, last refresh time).
+- **Observed Values** card: protocol filter select, manual Refresh button, status
+  message, responsive horizontal-scroll table (Protocol, Peer, Kind, Unit/FC,
+  Area/DB, Address/Offset, Value, Quality, Count, Last seen) and Previous/Next
+  pagination with `from–to / total` indicator. Table cells are built with
+  `textContent`; server strings are never injected as HTML.
+- Page-local CSS keeps body/table text ≥ 12 px, labels ≥ 12 px and contrast on
+  the dark surface; `impeccable detect` on the harness page reports 0 findings.
+
+## 4. Inputs
+- Protocol filter `<select id='snifferProtocol'>`: All (0), Modbus TCP (1),
+  S7comm (2), FINS detect-only (3). No editable text or config inputs.
+
+## 5. Buttons
+- Home link (`/`, first child), Refresh (`GET status + GET values`), Previous and
+  Next page buttons (disabled at bounds). Refresh/prev/next use GET only; no form
+  and no POST anywhere on the page.
+
+## 6. Client logic
+- On `window.load`: bind filter/refresh/pager and load status + first values page.
+- `snifferLoadStatus()` fetches `/api/net-sniffer/status` and fills the status
+  grid; failures show a scoped message without clearing values.
+- `snifferLoadValues()` fetches
+  `/api/net-sniffer/values?protocol=<p>&offset=<o>&limit=10`, renders rows (hex
+  + decimal address/value, area/DB, quality badge with `q-ok`/`q-partial`/
+  `q-desync`), updates `from–to / total` and disables Previous/Next at bounds.
+- Changing the protocol filter resets offset to 0 and reloads; pagination moves
+  by fixed page size 10; empty results render the i18n empty row.
+- Dynamic labels use the standard page-local `snifferT(key, fallback)` helper with
+  `data-i18n`/`data-i18n-title` attributes for static strings.
+
+## 7. Server API
+- `GET /api/net-sniffer/status` (read-only, unchanged contract): `ready`,
+  `worker_running`, `promiscuous` (`false`), `parse_version` (2), `queue_capacity`
+  (64), capture counters, worker counters and flow state.
+- `GET /api/net-sniffer/values?protocol=&offset=&limit=` (Phase 4):
+  - `protocol`: empty/`0`/`all`/`any` = all; `1`/`modbus`/`modbus_tcp`;
+    `2`/`s7`/`s7comm`; `3`/`fins`. Unknown value → HTTP 400
+    `{"error":"invalid protocol"}`.
+  - `offset`: unsigned offset, default 0, negative clamps to 0.
+  - `limit`: default 10, clamped to 1..16.
+  - Response JSON: `protocol`, `offset`, `limit`, `total` (matching entries),
+    `count` (returned entries) and `values[]` with compact keys:
+    `p` protocol, `k` observation kind, `ip`/`pp` peer IP/port, `u` unit,
+    `f` function code, `a` area, `db` DB number, `o` byte offset, `ad` address,
+    `v` value, `v32` 32-bit value, `dl` data length, `q` quality, `c` count,
+    `t0`/`t1` first/last ms, `e` exception code, `ec` error class.
+  - Snapshot is copied under the store's short critical section and bounded:
+    max 16 entries with a 4000-byte buffer; no raw payload, credentials, MACs or
+    configuration values are returned and the body stays < 4 KB.
+
+## 8. Persistence
+None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
+`NetSnifferStore` until TTL expiry/reboot.
+
+## 9. Runtime engine
+- Capture hook in `ethernet.cpp` (`ethernetCountRx`): reads the lwIP pbuf before
+  lwIP and always returns the previous input result unchanged.
+- SPSC PSRAM ring (64 slots × 2048 B) drops new frames on overflow; worker drains
+  the ring, feeds passive TCP flows, probes Modbus/S7/FINS by port+prefix and
+  stores normalized observations in `NetSnifferStore` (1024 entries, LRU/TTL).
+- FINS is detection-only (port 9600 or `"FINS"` magic) and returns unsupported;
+  no promiscuous-mode installation yet (Phase 0 hardware gate separate/pending).
+
+## 10. i18n keys
+- English + Portuguese keys for the page live in `lang_en_ui.h` / `lang_pt_ui.h`;
+  firmware shell title uses `activeLang->pageTitleNetSniffer` (PT/EN in
+  `lang_active.cpp`). Keys cover status labels, table headers, filter options,
+  kind labels, quality badges, buttons and error/loading states; technical terms
+  (protocol names, S7 operation names) are intentionally identical in both packs.
+
+## 11. Review findings
+| Date | Finding | Disposition |
+|---|---|---|
+| 2026-12-16 | Read-only page must never carry raw payload/credentials or writes | API returns only compact numeric/value metadata; page has no form/POST; web test asserts zero POST bodies |
+| 2026-12-16 | Snapshot body must stay < 4 KB with pagination | default limit 10, max 16, compact JSON keys, 4000-byte buffer guard; tested rows/pagination in jsdom |
+| 2026-12-16 | FINS parser intentionally absent | `net_sniffer_fins.h` returns unsupported; page still lists FINS filter with no invented values |
+| 2026-12-16 | `impeccable detect` on desktop harness | 0 findings after adding table-wrap inset |
+| 2026-12-16 | Phase 6: hostile lengths/flood could stall or grow buffers | Bounded rings/flow/store and resync counters proven by native flood/LRU/truncation tests; no send sockets by static contract; hardware bench remains pending |
+
+## 12. Source map
+- `chatgpt/src/net_sniffer.h/.cpp` — public API, worker, parser/store wiring,
+  snapshot.
+- `chatgpt/src/net_sniffer_capture.h/.cpp` — hook contract, IPv4/TCP filter, ring,
+  capture counters.
+- `chatgpt/src/net_sniffer_proto.h` — parser contract and normalized observation.
+- `chatgpt/src/net_sniffer_tcp.h/.cpp` — passive TCP header/flow/reassembly/quality.
+- `chatgpt/src/net_sniffer_modbus_tcp.h/.cpp` — MBAP framing, PDU decode/correlation.
+- `chatgpt/src/net_sniffer_s7.h/.cpp` — TPKT/COTP/S7 decode, items and correlation.
+- `chatgpt/src/net_sniffer_fins.h` — FINS detection-only stub (unsupported).
+- `chatgpt/src/net_sniffer_store.h/.cpp` — bounded PSRAM observed-value table and
+  filtered/paginated query.
+- `chatgpt/src/webpages/assets/page_net_sniffer_asset.h` — read-only page asset.
+- `chatgpt/src/webpages/renderers/net_sniffer_page_renderer.h/.cpp` — shell wrapper.
+- `chatgpt/src/webpages/handlers_unified/net_sniffer_handler.h/.cpp` — status and
+  paginated values JSON.
+- `chatgpt/src/webpages/routes/web_routes_sniffer.cpp` — API + page route
+  registration.
+- `tests/native/test_net_sniffer.cpp` — phases 1–3 fixtures, store query test and
+  Phase 6 load/flood/truncation/invalid-length/LRU eviction tests.
+- `tests/native/test_net_sniffer_contract.cpp` — static Phase 6 contract: no send
+  sockets/TX APIs, pbuf hook read-only + previous-input result, GET-only
+  routes/handlers.
+- `tests/web/test_net_sniffer.js` + `tests/web/pages/net_sniffer.html` — jsdom
+  render/pagination/filter/refresh/read-only/i18n tests.
+- `PAGES/desktop/net_sniffer.png` — 1440 px harness screenshot (smoke capture).
+
+## 13. Phase 6 verification (software-only)
+- Native load/flood tests (`test_net_sniffer`, CI job `native`):
+  - ring flood of 500 frames on 4 slots: exactly 4 accepted, 496 drops counted,
+    after draining the queue accepts again; 100 oversize frames drop/count and
+    leave queued frames intact.
+  - TCP flow flood/LRU: 4-flow table touched to prove LRU (not just oldest
+    created), fifth flow evicts the untouched LRU (expired +1), 200 new flows
+    keep `active` capped at 4 and count every eviction.
+  - store flood: 2000 observations into 8 entries keep active bounded, count
+    evictions and expire all entries by TTL.
+  - invalid MBAP lengths (0, 255) and 512-byte garbage resync with no invented
+    observations, then split valid request/response still parses; direct
+    malformed frame length increments `framesMalformed`.
+  - invalid TPKT lengths (6, 1025, bad version), 512-byte garbage and 200
+    malformed S7 PDUs count/resynchronize without observations; a truncated
+    Setup TPKT buffers without values until the rest arrives, then completes.
+- Static contract (`test_net_sniffer_contract`, same `native` job):
+  - all module sources contain no send-socket/TX API tokens or network client
+    headers (no `WiFiClient`/`EthernetClient`/`sendto`/`connect`/`write`/socket
+    include, no `esp_eth_transmit`/`esp_netif_transmit`).
+  - `ethernetCountRx` still increments `_ethRxFrames`, taps via
+    `netSnifferTapThenPrev` and returns `_ethPrevInput(p, n)` unchanged; it never
+    writes pbuf fields and never frees/refs the pbuf; `netSnifferTapFrame` takes
+    `const uint8_t*`.
+  - routes/handlers are GET-only (`/api/net-sniffer/status`,
+    `/api/net-sniffer/values`, page `/net-sniffer`), with no POST/config save,
+    Serial/virtual log or mutation path.
+- Regression: full CI matrix (including P4_MODBUS build, native host/jsdom, static
+  and Analyze) must be green on the Phase 6 commit; no merge/OTA performed.
+- **Still pending (hardware/bench, Phase 0):** real promiscuous-mode handle,
+  switch mirror traffic, sustained pps/drop/latency measurement under flood and
+  Ethernet reinit regression. Software tests above do not replace that bench
+  proof.

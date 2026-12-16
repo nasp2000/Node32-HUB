@@ -1,0 +1,231 @@
+// test_net_sniffer_contract.cpp — Phase 6 static contract for the passive
+// sniffer module: no send sockets/TX APIs, capture hook only reads the pbuf and
+// returns the original input result, and the HTTP routes/handlers are GET-only.
+//
+// The wording is neutral: this is a read-only observer module, never a client
+// or server on the captured traffic.
+
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#ifndef SRC_DIR_PATH
+#define SRC_DIR_PATH "../../chatgpt/src"
+#endif
+
+namespace {
+
+std::string readSrc(const char* rel) {
+    std::string path = std::string(SRC_DIR_PATH) + "/" + rel;
+    FILE* f = fopen(path.c_str(), "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << path);
+    std::string out;
+    char buf[8192];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+
+std::string stripComments(const std::string& in) {
+    std::string out;
+    out.reserve(in.size());
+    bool line = false;
+    bool block = false;
+    bool str = false;
+    bool chr = false;
+    for (size_t i = 0; i < in.size(); ++i) {
+        char c = in[i];
+        char next = (i + 1u < in.size()) ? in[i + 1u] : '\0';
+        if (line) {
+            if (c == '\n') {
+                line = false;
+                out.push_back(c);
+            }
+            continue;
+        }
+        if (block) {
+            if (c == '*' && next == '/') {
+                block = false;
+                ++i;
+            } else if (c == '\n') {
+                out.push_back(c);
+            }
+            continue;
+        }
+        if (str) {
+            out.push_back(c);
+            if (c == '\\' && next != '\0') {
+                out.push_back(next);
+                ++i;
+            } else if (c == '"') {
+                str = false;
+            }
+            continue;
+        }
+        if (chr) {
+            out.push_back(c);
+            if (c == '\\' && next != '\0') {
+                out.push_back(next);
+                ++i;
+            } else if (c == '\'') {
+                chr = false;
+            }
+            continue;
+        }
+        if (c == '/' && next == '/') {
+            line = true;
+            ++i;
+            continue;
+        }
+        if (c == '/' && next == '*') {
+            block = true;
+            ++i;
+            continue;
+        }
+        if (c == '"') {
+            str = true;
+            out.push_back(c);
+            continue;
+        }
+        if (c == '\'') {
+            chr = true;
+            out.push_back(c);
+            continue;
+        }
+        out.push_back(c);
+    }
+    return out;
+}
+
+std::string functionBody(const std::string& code, const std::string& marker) {
+    size_t pos = code.find(marker);
+    REQUIRE_MESSAGE(pos != std::string::npos, "missing marker " << marker);
+    size_t open = code.find('{', pos);
+    REQUIRE(open != std::string::npos);
+    int depth = 0;
+    bool str = false;
+    bool chr = false;
+    for (size_t i = open; i < code.size(); ++i) {
+        char c = code[i];
+        if (str) {
+            if (c == '\\') {
+                ++i;
+            } else if (c == '"') {
+                str = false;
+            }
+            continue;
+        }
+        if (chr) {
+            if (c == '\\') {
+                ++i;
+            } else if (c == '\'') {
+                chr = false;
+            }
+            continue;
+        }
+        if (c == '"') {
+            str = true;
+            continue;
+        }
+        if (c == '\'') {
+            chr = true;
+            continue;
+        }
+        if (c == '{') depth++;
+        if (c == '}') {
+            depth--;
+            if (depth == 0) return code.substr(open, i - open + 1u);
+        }
+    }
+    return std::string();
+}
+
+} // namespace
+
+TEST_CASE("sniffer module has no send sockets or transmit APIs") {
+    const char* files[] = {
+        "net_sniffer.h",
+        "net_sniffer.cpp",
+        "net_sniffer_capture.h",
+        "net_sniffer_capture.cpp",
+        "net_sniffer_proto.h",
+        "net_sniffer_tcp.h",
+        "net_sniffer_tcp.cpp",
+        "net_sniffer_modbus_tcp.h",
+        "net_sniffer_modbus_tcp.cpp",
+        "net_sniffer_s7.h",
+        "net_sniffer_s7.cpp",
+        "net_sniffer_fins.h",
+        "net_sniffer_store.h",
+        "net_sniffer_store.cpp"
+    };
+    const char* forbidden[] = {
+        "WiFiClient", "EthernetClient", "WiFiServer", "EthernetServer",
+        "AsyncClient", "AsyncWebServer", "ESPAsyncWebServer",
+        "WiFi.h", "ETH.h", "lwip/sockets", "sys/socket", "netdb.h", "netinet/",
+        "socket(", "connect(", "send(", "sendto(", "recv(", "recvfrom(",
+        "write(", "esp_eth_transmit", "esp_netif_transmit"
+    };
+    for (size_t fi = 0u; fi < sizeof(files) / sizeof(files[0]); ++fi) {
+        const std::string code = stripComments(readSrc(files[fi]));
+        for (size_t ti = 0u; ti < sizeof(forbidden) / sizeof(forbidden[0]); ++ti) {
+            CHECK_MESSAGE(code.find(forbidden[ti]) == std::string::npos,
+                          files[fi] << " contains forbidden token " << forbidden[ti]);
+        }
+    }
+}
+
+TEST_CASE("capture hook only reads pbuf and returns the original input result") {
+    const std::string eth = stripComments(readSrc("ethernet.cpp"));
+    const std::string body = functionBody(eth, "static err_t ethernetCountRx(");
+    CHECK(body.find("_ethRxFrames = _ethRxFrames + 1u;") != std::string::npos);
+    CHECK(body.find("netSnifferTapThenPrev") != std::string::npos);
+    CHECK(body.find("netSnifferTapFrame(") != std::string::npos);
+    CHECK(body.find("_ethPrevInput(p, n)") != std::string::npos);
+    CHECK(body.find("p->payload =") == std::string::npos);
+    CHECK(body.find("p->len =") == std::string::npos);
+    CHECK(body.find("p->next =") == std::string::npos);
+    CHECK(body.find("pbuf_free(") == std::string::npos);
+    CHECK(body.find("pbuf_ref(") == std::string::npos);
+    CHECK(body.find("memcpy(p") == std::string::npos);
+    CHECK(body.find("memset(p") == std::string::npos);
+    CHECK(body.find("send(") == std::string::npos);
+    CHECK(body.find("write(") == std::string::npos);
+    CHECK(body.find("connect(") == std::string::npos);
+    CHECK(body.find("socket(") == std::string::npos);
+
+    const std::string captureH = stripComments(readSrc("net_sniffer_capture.h"));
+    CHECK(captureH.find("void netSnifferTapFrame(const uint8_t* data") !=
+          std::string::npos);
+    const std::string helper = functionBody(captureH, "netSnifferTapThenPrev(");
+    const size_t tap = helper.find("tap();");
+    const size_t prev = helper.find("return prevInput();");
+    REQUIRE(tap != std::string::npos);
+    REQUIRE(prev != std::string::npos);
+    CHECK(tap < prev);
+}
+
+TEST_CASE("sniffer routes/handlers expose GET-only read-only snapshots") {
+    const std::string routes = stripComments(
+        readSrc("webpages/routes/web_routes_sniffer.cpp"));
+    CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/status\"") !=
+          std::string::npos);
+    CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/values\"") !=
+          std::string::npos);
+    CHECK(routes.find("registerPageGet(\"/net-sniffer\"") != std::string::npos);
+    CHECK(routes.find("POST") == std::string::npos);
+    CHECK(routes.find("HTTP_POST") == std::string::npos);
+
+    const std::string handler = stripComments(
+        readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(handler.find("POST") == std::string::npos);
+    CHECK(handler.find("configManager") == std::string::npos);
+    CHECK(handler.find("save") == std::string::npos);
+    CHECK(handler.find("write") == std::string::npos);
+    CHECK(handler.find("sendVirtualMessage") == std::string::npos);
+    CHECK(handler.find("Serial.") == std::string::npos);
+}

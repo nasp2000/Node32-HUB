@@ -23,6 +23,9 @@
 #include "routes/web_routes_commands.h"
 #endif
 #include "routes/web_routes_modbus.h"
+#if ENABLE_NET_SNIFFER == 1
+#include "routes/web_routes_sniffer.h"
+#endif
 #include "routes/web_routes_access.h"
 #if ENABLE_PROXIMITY==1
 #include "routes/web_routes_proximity.h"
@@ -100,6 +103,9 @@ inline void setupWebServer(AsyncWebServer& server) {
 #endif
     registerOtaRoutes(server, routeContext);
     registerModbusRoutes(server, routeContext);
+#if ENABLE_NET_SNIFFER == 1
+    registerNetSnifferRoutes(server, routeContext);
+#endif
     registerAccessRoutes(server, routeContext);
 #if ENABLE_PROXIMITY==1
     registerProximityRoutes(server, routeContext);
