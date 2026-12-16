@@ -4,6 +4,8 @@
 #include "../../chatgpt/src/net_sniffer_proto.h"
 #include "../../chatgpt/src/net_sniffer_tcp.h"
 #include "../../chatgpt/src/net_sniffer_modbus_tcp.h"
+#include "../../chatgpt/src/net_sniffer_s7.h"
+#include "../../chatgpt/src/net_sniffer_fins.h"
 #include "../../chatgpt/src/net_sniffer_store.h"
 
 #include <string.h>
@@ -892,4 +894,463 @@ TEST_CASE("End-to-end TCP+Modbus+store fixture: request/response/retransmission"
     CHECK(entries[idx100].firstMs == 1020u);
     CHECK(entries[idx100].lastMs == 2030u);
     CHECK(entries[idx101].value == 21u);
+}
+
+
+// ---------------------------------------------------------------------------
+// Phase 3 fixtures: inline TPKT/COTP/S7 frames + FINS detection.
+// ---------------------------------------------------------------------------
+
+static void pushBe16(std::vector<uint8_t>& v, uint16_t val) {
+    v.push_back((uint8_t)((val >> 8) & 0xFFu));
+    v.push_back((uint8_t)(val & 0xFFu));
+}
+
+static std::vector<uint8_t> makeS7Tpkt(const std::vector<uint8_t>& s7Pdu,
+                                       uint8_t cotpType = 0xF0u,
+                                       uint8_t eot = 0x80u) {
+    std::vector<uint8_t> f;
+    uint16_t total = (uint16_t)(4u + 3u + s7Pdu.size());
+    f.push_back(0x03u);
+    f.push_back(0x00u);
+    pushBe16(f, total);
+    if (cotpType == 0xF0u) {
+        f.push_back(0x02u);
+        f.push_back(0xF0u);
+        f.push_back(eot);
+    } else {
+        f.push_back(0x11u);
+        f.push_back(cotpType);
+        f.push_back(0x00u);
+    }
+    f.insert(f.end(), s7Pdu.begin(), s7Pdu.end());
+    return f;
+}
+
+static std::vector<uint8_t> makeS7Job(uint16_t pduRef,
+                                      const std::vector<uint8_t>& param,
+                                      const std::vector<uint8_t>& data) {
+    std::vector<uint8_t> pdu;
+    pdu.push_back(0x32u);
+    pdu.push_back(0x01u);
+    pdu.push_back(0x00u);
+    pdu.push_back(0x00u);
+    pushBe16(pdu, pduRef);
+    pushBe16(pdu, (uint16_t)param.size());
+    pushBe16(pdu, (uint16_t)data.size());
+    pdu.insert(pdu.end(), param.begin(), param.end());
+    pdu.insert(pdu.end(), data.begin(), data.end());
+    return pdu;
+}
+
+static std::vector<uint8_t> makeS7AckData(uint16_t pduRef,
+                                          const std::vector<uint8_t>& param,
+                                          const std::vector<uint8_t>& data,
+                                          uint8_t errorClass = 0u,
+                                          uint8_t errorCode = 0u) {
+    std::vector<uint8_t> pdu;
+    pdu.push_back(0x32u);
+    pdu.push_back(0x03u);
+    pdu.push_back(0x00u);
+    pdu.push_back(0x00u);
+    pushBe16(pdu, pduRef);
+    pushBe16(pdu, (uint16_t)param.size());
+    pushBe16(pdu, (uint16_t)data.size());
+    pdu.push_back(errorClass);
+    pdu.push_back(errorCode);
+    pdu.insert(pdu.end(), param.begin(), param.end());
+    pdu.insert(pdu.end(), data.begin(), data.end());
+    return pdu;
+}
+
+static std::vector<uint8_t> makeS7SetupParam(uint16_t pduLength) {
+    std::vector<uint8_t> p;
+    p.push_back(0xF0u);
+    p.push_back(0x00u);
+    p.push_back(0x00u);
+    p.push_back(0x01u);
+    p.push_back(0x00u);
+    p.push_back(0x01u);
+    pushBe16(p, pduLength);
+    return p;
+}
+
+static std::vector<uint8_t> makeS7VarSpec(uint8_t area, uint16_t db,
+                                          uint32_t byteOffset, uint8_t transport,
+                                          uint16_t length) {
+    std::vector<uint8_t> spec;
+    spec.push_back(0x12u);
+    spec.push_back(0x0Au);
+    spec.push_back(0x10u);
+    spec.push_back(transport);
+    pushBe16(spec, length);
+    pushBe16(spec, db);
+    spec.push_back(area);
+    uint32_t bits = byteOffset * 8u;
+    spec.push_back((uint8_t)((bits >> 16) & 0xFFu));
+    spec.push_back((uint8_t)((bits >> 8) & 0xFFu));
+    spec.push_back((uint8_t)(bits & 0xFFu));
+    return spec;
+}
+
+static std::vector<uint8_t> makeS7ReadParam(const std::vector<std::vector<uint8_t> >& specs) {
+    std::vector<uint8_t> p;
+    p.push_back(0x04u);
+    p.push_back((uint8_t)specs.size());
+    for (size_t i = 0; i < specs.size(); ++i) {
+        p.insert(p.end(), specs[i].begin(), specs[i].end());
+    }
+    return p;
+}
+
+static std::vector<uint8_t> makeS7WriteParam(const std::vector<std::vector<uint8_t> >& specs) {
+    std::vector<uint8_t> p;
+    p.push_back(0x05u);
+    p.push_back((uint8_t)specs.size());
+    for (size_t i = 0; i < specs.size(); ++i) {
+        p.insert(p.end(), specs[i].begin(), specs[i].end());
+    }
+    return p;
+}
+
+static void appendS7DataItem(std::vector<uint8_t>& data, uint8_t transport,
+                             uint16_t bitsOrBytes, const std::vector<uint8_t>& payload,
+                             uint8_t reserved = 0x00u) {
+    data.push_back(reserved);
+    data.push_back(transport);
+    pushBe16(data, bitsOrBytes);
+    data.insert(data.end(), payload.begin(), payload.end());
+}
+
+TEST_CASE("S7: COTP CR/CC skip, Setup Communication split TCP and correlation") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    ObsCollector col;
+    const uint32_t cIp = 0xC0A8010Au;
+    const uint32_t sIp = 0xC0A80114u;
+    NetSnifferTuple reqTuple = {cIp, sIp, 50000u, 102u};
+    NetSnifferTuple respTuple = {sIp, cIp, 102u, 50000u};
+
+    // COTP Connection Request (TPKT + CR): valid, consumed without S7 values.
+    std::vector<uint8_t> cr = {0x03u, 0x00u, 0x00u, 0x16u, 0x11u, 0xE0u, 0x00u,
+                               0x00u, 0x00u, 0x01u, 0x00u, 0xC1u, 0x02u, 0x01u,
+                               0x00u, 0xC2u, 0x02u, 0x01u, 0x01u, 0xC0u, 0x01u,
+                               0x0Au};
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, cr.data(), cr.size(), 1000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(ctx.cotpFrames == 1u);
+
+    std::vector<uint8_t> setupParam = makeS7SetupParam(480u);
+    std::vector<uint8_t> setupJob = makeS7Tpkt(makeS7Job(0u, setupParam, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, setupJob.data(), 5u, 1010u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, setupJob.data() + 5u, setupJob.size() - 5u,
+                     1010u, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    CHECK(netSnifferS7FindPending(&ctx, 0u) >= 0);
+
+    std::vector<uint8_t> setupAck = makeS7Tpkt(makeS7AckData(0u, setupParam,
+                                                             std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, setupAck.data(), 3u, 1020u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    netSnifferS7Feed(&ctx, &respTuple, 1u, setupAck.data() + 3u, setupAck.size() - 3u,
+                     1020u, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 1u);
+    CHECK(col.obs[0].protocol == NET_SNIFFER_PROTO_S7COMM);
+    CHECK(col.obs[0].kind == NET_SNIFFER_OBS_S7_SETUP);
+    CHECK(col.obs[0].functionCode == 0xF0u);
+    CHECK(col.obs[0].transactionId == 0u);
+    CHECK(col.obs[0].value32 == 480u);
+    CHECK(col.obs[0].value == 480u);
+    CHECK(col.obs[0].quality == NET_SNIFFER_QUALITY_OK);
+    CHECK(col.obs[0].correlated == 1u);
+    CHECK(col.obs[0].peerIp == sIp);
+    CHECK(col.obs[0].peerPort == 102u);
+    CHECK(col.obs[0].ms == 1020u);
+    CHECK(ctx.setupFrames == 1u);
+    CHECK(netSnifferS7FindPending(&ctx, 0u) == -1);
+}
+
+TEST_CASE("S7: Read Var multiple items, split TCP, resync partial and truncated") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    ObsCollector col;
+    const uint32_t cIp = 0xC0A8010Au;
+    const uint32_t sIp = 0xC0A80114u;
+    NetSnifferTuple reqTuple = {cIp, sIp, 50000u, 102u};
+    NetSnifferTuple respTuple = {sIp, cIp, 102u, 50000u};
+
+    std::vector<std::vector<uint8_t> > specs;
+    specs.push_back(makeS7VarSpec(0x84u, 1u, 4u, 0x04u, 2u));
+    specs.push_back(makeS7VarSpec(0x84u, 2u, 8u, 0x04u, 1u));
+    std::vector<uint8_t> reqParam = makeS7ReadParam(specs);
+    std::vector<uint8_t> reqFrame = makeS7Tpkt(makeS7Job(2u, reqParam, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, reqFrame.data(), 9u, 2000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, reqFrame.data() + 9u, reqFrame.size() - 9u,
+                     2000u, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+
+    std::vector<uint8_t> respData;
+    std::vector<uint8_t> payload0 = {0x12u, 0x34u, 0x56u, 0x78u};
+    appendS7DataItem(respData, 0x04u, 0x0020u, payload0, 0xFFu);
+    std::vector<uint8_t> payload1 = {0xABu, 0xCDu};
+    appendS7DataItem(respData, 0x04u, 0x0010u, payload1, 0xFFu);
+    std::vector<uint8_t> respParam = {0x04u, 0x02u};
+    std::vector<uint8_t> respFrame = makeS7Tpkt(makeS7AckData(2u, respParam, respData));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, respFrame.data(), 12u, 2010u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 0u);
+    netSnifferS7Feed(&ctx, &respTuple, 1u, respFrame.data() + 12u,
+                     respFrame.size() - 12u, 2010u, NET_SNIFFER_QUALITY_OK, 0u,
+                     collectObs, &col);
+    REQUIRE(col.count == 2u);
+    CHECK(col.obs[0].kind == NET_SNIFFER_OBS_S7_READ_VAR);
+    CHECK(col.obs[0].functionCode == 0x04u);
+    CHECK(col.obs[0].transactionId == 2u);
+    CHECK(col.obs[0].itemIndex == 0u);
+    CHECK(col.obs[0].itemCount == 2u);
+    CHECK(col.obs[0].area == 0x84u);
+    CHECK(col.obs[0].dbNumber == 1u);
+    CHECK(col.obs[0].offset == 4u);
+    CHECK(col.obs[0].address == 4u);
+    CHECK(col.obs[0].dataLength == 4u);
+    CHECK(col.obs[0].value32 == 0x12345678u);
+    CHECK(col.obs[0].value == 0x5678u);
+    CHECK(col.obs[0].correlated == 1u);
+    CHECK(col.obs[0].quality == NET_SNIFFER_QUALITY_OK);
+    CHECK(col.obs[0].peerIp == sIp);
+    CHECK(col.obs[0].peerPort == 102u);
+    CHECK(col.obs[0].ms == 2010u);
+    CHECK(col.obs[1].dbNumber == 2u);
+    CHECK(col.obs[1].offset == 8u);
+    CHECK(col.obs[1].dataLength == 2u);
+    CHECK(col.obs[1].value32 == 0xABCDu);
+    CHECK(col.obs[1].value == 0xABCDu);
+
+    // Observed S7 keys carry area/DB/offset into the PSRAM-backed store logic.
+    NetSnifferValueEntry storeEntries[4];
+    NetSnifferStore store;
+    netSnifferStoreInit(&store, storeEntries, 4u);
+    CHECK(netSnifferStoreObserveEntry(&store, &col.obs[0]));
+    CHECK(netSnifferStoreObserveEntry(&store, &col.obs[1]));
+    CHECK(store.active == 2u);
+    CHECK(storeEntries[0].key.protocol == NET_SNIFFER_PROTO_S7COMM);
+    CHECK(storeEntries[0].key.area == 0x84u);
+    CHECK(storeEntries[0].key.dbNumber == 1u);
+    CHECK(storeEntries[0].key.offset == 4u);
+    CHECK(storeEntries[0].value32 == 0x12345678u);
+
+    // Resync after garbage before a valid response: partial quality, no fake value.
+    std::vector<uint8_t> req3Param = makeS7ReadParam(
+        std::vector<std::vector<uint8_t> >(1u, makeS7VarSpec(0x84u, 1u, 0u, 0x04u, 1u)));
+    std::vector<uint8_t> req3 = makeS7Tpkt(makeS7Job(3u, req3Param, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, req3.data(), req3.size(), 2100u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    std::vector<uint8_t> resp3Data;
+    std::vector<uint8_t> payload3 = {0x00u, 0xFFu};
+    appendS7DataItem(resp3Data, 0x04u, 0x0010u, payload3, 0xFFu);
+    std::vector<uint8_t> resp3Param = {0x04u, 0x01u};
+    std::vector<uint8_t> resp3 = makeS7Tpkt(makeS7AckData(3u, resp3Param, resp3Data));
+    std::vector<uint8_t> garbage;
+    garbage.push_back(0xAAu);
+    garbage.push_back(0xBBu);
+    garbage.push_back(0xCCu);
+    garbage.insert(garbage.end(), resp3.begin(), resp3.end());
+    std::vector<uint8_t> garbageOriginal = garbage;
+    netSnifferS7Feed(&ctx, &respTuple, 1u, garbage.data(), garbage.size(), 2110u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(sameBytes(garbage, garbageOriginal));
+    uint32_t obsAfterGarbage = col.count;
+    REQUIRE(obsAfterGarbage == 3u);
+    CHECK(ctx.resyncSkips == 3u);
+    CHECK(col.obs[2].kind == NET_SNIFFER_OBS_S7_READ_VAR);
+    CHECK(col.obs[2].value32 == 0x00FFu);
+    CHECK(col.obs[2].quality == NET_SNIFFER_QUALITY_PARTIAL);
+    CHECK(col.obs[2].correlated == 1u);
+
+    // Truncated TPKT response prefix stays buffered without emitting values.
+    std::vector<uint8_t> req4Param = makeS7ReadParam(
+        std::vector<std::vector<uint8_t> >(1u, makeS7VarSpec(0x84u, 1u, 2u, 0x04u, 1u)));
+    std::vector<uint8_t> req4 = makeS7Tpkt(makeS7Job(4u, req4Param, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, req4.data(), req4.size(), 2200u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    std::vector<uint8_t> resp4Data;
+    std::vector<uint8_t> payload4 = {0x7Au, 0xBCu};
+    appendS7DataItem(resp4Data, 0x04u, 0x0010u, payload4, 0xFFu);
+    std::vector<uint8_t> resp4Param = {0x04u, 0x01u};
+    std::vector<uint8_t> resp4 = makeS7Tpkt(makeS7AckData(4u, resp4Param, resp4Data));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, resp4.data(), 8u, 2210u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 3u);
+    netSnifferS7Feed(&ctx, &respTuple, 1u, resp4.data() + 8u, resp4.size() - 8u,
+                     2210u, NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 4u);
+    CHECK(col.obs[3].offset == 2u);
+    CHECK(col.obs[3].value32 == 0x7ABCu);
+    CHECK(col.obs[3].quality == NET_SNIFFER_QUALITY_OK);
+}
+
+TEST_CASE("S7: Write Var multiple items, Ack success/error, item/header errors and malformed") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    ObsCollector col;
+    const uint32_t cIp = 0xC0A8010Au;
+    const uint32_t sIp = 0xC0A80114u;
+    NetSnifferTuple reqTuple = {cIp, sIp, 50000u, 102u};
+    NetSnifferTuple respTuple = {sIp, cIp, 102u, 50000u};
+
+    std::vector<std::vector<uint8_t> > specs;
+    specs.push_back(makeS7VarSpec(0x84u, 1u, 0u, 0x04u, 2u));
+    specs.push_back(makeS7VarSpec(0x84u, 2u, 10u, 0x04u, 1u));
+    std::vector<uint8_t> writeParam = makeS7WriteParam(specs);
+    std::vector<uint8_t> writeData;
+    std::vector<uint8_t> w0 = {0x11u, 0x22u, 0x33u, 0x44u};
+    appendS7DataItem(writeData, 0x04u, 0x0020u, w0, 0x00u);
+    std::vector<uint8_t> w1 = {0xAAu, 0xBBu};
+    appendS7DataItem(writeData, 0x04u, 0x0010u, w1, 0x00u);
+    std::vector<uint8_t> writeJob = makeS7Tpkt(makeS7Job(10u, writeParam, writeData));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, writeJob.data(), writeJob.size(), 3000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 2u);
+    CHECK(col.obs[0].kind == NET_SNIFFER_OBS_S7_WRITE_VAR);
+    CHECK(col.obs[0].functionCode == 0x05u);
+    CHECK(col.obs[0].dbNumber == 1u);
+    CHECK(col.obs[0].area == 0x84u);
+    CHECK(col.obs[0].offset == 0u);
+    CHECK(col.obs[0].value32 == 0x11223344u);
+    CHECK(col.obs[0].itemIndex == 0u);
+    CHECK(col.obs[0].itemCount == 2u);
+    CHECK(col.obs[1].dbNumber == 2u);
+    CHECK(col.obs[1].offset == 10u);
+    CHECK(col.obs[1].value32 == 0xAABBu);
+    CHECK(col.obs[1].itemIndex == 1u);
+
+    std::vector<uint8_t> writeAckParam = {0x05u, 0x02u};
+    std::vector<uint8_t> writeAckData = {0xFFu, 0xFFu};
+    std::vector<uint8_t> writeAck = makeS7Tpkt(makeS7AckData(10u, writeAckParam, writeAckData));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, writeAck.data(), writeAck.size(), 3010u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 2u);
+    CHECK(netSnifferS7FindPending(&ctx, 10u) == -1);
+
+    // Write Ack item error.
+    std::vector<std::vector<uint8_t> > specOne;
+    specOne.push_back(makeS7VarSpec(0x84u, 1u, 2u, 0x04u, 1u));
+    std::vector<uint8_t> writeParam2 = makeS7WriteParam(specOne);
+    std::vector<uint8_t> writeData2;
+    std::vector<uint8_t> w2 = {0x55u, 0x66u};
+    appendS7DataItem(writeData2, 0x04u, 0x0010u, w2, 0x00u);
+    std::vector<uint8_t> writeJob2 = makeS7Tpkt(makeS7Job(11u, writeParam2, writeData2));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, writeJob2.data(), writeJob2.size(), 3100u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 3u);
+    std::vector<uint8_t> writeAckParam2 = {0x05u, 0x01u};
+    std::vector<uint8_t> writeAckData2 = {0x05u};
+    std::vector<uint8_t> writeAck2 = makeS7Tpkt(makeS7AckData(11u, writeAckParam2, writeAckData2));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, writeAck2.data(), writeAck2.size(), 3110u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 4u);
+    CHECK(col.obs[3].kind == NET_SNIFFER_OBS_S7_ERROR);
+    CHECK(col.obs[3].exceptionCode == 0x05u);
+    CHECK(col.obs[3].functionCode == 0x05u);
+    CHECK(col.obs[3].dbNumber == 1u);
+    CHECK(col.obs[3].offset == 2u);
+    CHECK(col.obs[3].itemIndex == 0u);
+    CHECK(col.obs[3].correlated == 1u);
+
+    // Read Ack one item error + one success.
+    std::vector<uint8_t> readParam = makeS7ReadParam(specs);
+    std::vector<uint8_t> readJob = makeS7Tpkt(makeS7Job(12u, readParam, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, readJob.data(), readJob.size(), 3200u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    std::vector<uint8_t> readRespData;
+    std::vector<uint8_t> errHeader = {0x0Au, 0x00u, 0x00u, 0x00u};
+    readRespData.insert(readRespData.end(), errHeader.begin(), errHeader.end());
+    std::vector<uint8_t> okPayload = {0x00u, 0x7Bu};
+    appendS7DataItem(readRespData, 0x04u, 0x0010u, okPayload, 0xFFu);
+    std::vector<uint8_t> readRespParam = {0x04u, 0x02u};
+    std::vector<uint8_t> readResp = makeS7Tpkt(makeS7AckData(12u, readRespParam, readRespData));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, readResp.data(), readResp.size(), 3210u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 6u);
+    CHECK(col.obs[4].kind == NET_SNIFFER_OBS_S7_ERROR);
+    CHECK(col.obs[4].exceptionCode == 0x0Au);
+    CHECK(col.obs[4].itemIndex == 0u);
+    CHECK(col.obs[4].dbNumber == 1u);
+    CHECK(col.obs[4].offset == 0u);
+    CHECK(col.obs[4].correlated == 1u);
+    CHECK(col.obs[5].kind == NET_SNIFFER_OBS_S7_READ_VAR);
+    CHECK(col.obs[5].itemIndex == 1u);
+    CHECK(col.obs[5].dbNumber == 2u);
+    CHECK(col.obs[5].offset == 10u);
+    CHECK(col.obs[5].value32 == 0x007Bu);
+
+    // Header error class/code: one error per pending item, no invented value.
+    std::vector<uint8_t> setupPendingJob = makeS7Tpkt(makeS7Job(13u, std::vector<uint8_t>{0xF0u,0x00u,0x00u,0x01u,0x00u,0x01u,0x01u,0xE0u}, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, setupPendingJob.data(), setupPendingJob.size(), 3300u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    std::vector<uint8_t> hdrErr = makeS7Tpkt(makeS7AckData(13u, std::vector<uint8_t>(), std::vector<uint8_t>(), 0x81u, 0x04u));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, hdrErr.data(), hdrErr.size(), 3310u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    REQUIRE(col.count == 7u);
+    CHECK(col.obs[6].kind == NET_SNIFFER_OBS_S7_ERROR);
+    CHECK(col.obs[6].errorClass == 0x81u);
+    CHECK(col.obs[6].exceptionCode == 0x04u);
+    CHECK(col.obs[6].functionCode == 0xF0u);
+    CHECK(col.obs[6].correlated == 1u);
+
+    // Malformed response data length: no fake value, malformed counter rises.
+    std::vector<uint8_t> readJob2 = makeS7Tpkt(makeS7Job(14u, readParam, std::vector<uint8_t>()));
+    netSnifferS7Feed(&ctx, &reqTuple, 0u, readJob2.data(), readJob2.size(), 3400u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    uint32_t malformedBefore = ctx.framesMalformed;
+    std::vector<uint8_t> badRespData;
+    std::vector<uint8_t> shortPayload = {0x12u, 0x34u};
+    appendS7DataItem(badRespData, 0x04u, 0x0020u, shortPayload, 0xFFu);
+    std::vector<uint8_t> badResp = makeS7Tpkt(makeS7AckData(14u, readRespParam, badRespData));
+    netSnifferS7Feed(&ctx, &respTuple, 1u, badResp.data(), badResp.size(), 3410u,
+                     NET_SNIFFER_QUALITY_OK, 0u, collectObs, &col);
+    CHECK(col.count == 7u);
+    CHECK(ctx.framesMalformed == malformedBefore + 1u);
+}
+
+TEST_CASE("FINS detection: port 9600 or FINS magic header returns unsupported") {
+    NetSnifferTuple finsTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 9600u};
+    NetSnifferFinsDetection p = netSnifferFinsProbe(&finsTuple, nullptr, 0u);
+    CHECK(p.detected == 1u);
+    CHECK(p.unsupported == 1u);
+    CHECK(p.matchedPort == 1u);
+    CHECK(p.matchedHeader == 0u);
+    CHECK(netSnifferFinsFeed(&finsTuple, nullptr, 0u) == NET_SNIFFER_FINS_UNSUPPORTED);
+    CHECK(netSnifferProtoProbe(&finsTuple) == NET_SNIFFER_PROTO_FINS);
+
+    NetSnifferTuple otherTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 50001u};
+    std::vector<uint8_t> finsBytes = asciiBytes("FINS");
+    finsBytes.push_back(0x00u);
+    finsBytes.push_back(0x00u);
+    NetSnifferFinsDetection h = netSnifferFinsProbe(&otherTuple, finsBytes.data(),
+                                                    finsBytes.size());
+    CHECK(h.detected == 1u);
+    CHECK(h.unsupported == 1u);
+    CHECK(h.matchedPort == 0u);
+    CHECK(h.matchedHeader == 1u);
+    CHECK(netSnifferFinsFeed(&otherTuple, finsBytes.data(), finsBytes.size()) ==
+          NET_SNIFFER_FINS_UNSUPPORTED);
+    CHECK(netSnifferProtoProbePrefix(&otherTuple, finsBytes.data(), finsBytes.size()) ==
+          NET_SNIFFER_PROTO_FINS);
+
+    NetSnifferFinsDetection none = netSnifferFinsProbe(&otherTuple, finsBytes.data(), 3u);
+    CHECK(none.detected == 0u);
+    CHECK(none.unsupported == 0u);
+    CHECK(netSnifferFinsFeed(&otherTuple, finsBytes.data(), 3u) == NET_SNIFFER_FINS_NONE);
+    CHECK(netSnifferProtoProbePrefix(&otherTuple, finsBytes.data(), 3u) ==
+          NET_SNIFFER_PROTO_UNKNOWN);
+
+    NetSnifferTuple s7Tuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 102u};
+    NetSnifferTuple mbTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 502u};
+    CHECK(netSnifferProtoProbe(&s7Tuple) == NET_SNIFFER_PROTO_S7COMM);
+    CHECK(netSnifferProtoProbe(&mbTuple) == NET_SNIFFER_PROTO_MODBUS_TCP);
 }

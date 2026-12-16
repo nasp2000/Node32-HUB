@@ -1,16 +1,20 @@
 #pragma once
 // net_sniffer_proto.h — parser contract and normalized observation types.
-// Phase 2: Modbus TCP over passive Ethernet/TCP capture. Parsers are pure
+// Phase 3: Modbus TCP + S7comm (+ FINS detection-only). Parsers are pure
 // functions over complete application frames; no sockets and no network state.
 
 #include <stddef.h>
 #include <stdint.h>
 
 #define NET_SNIFFER_MODBUS_PORT 502u
+#define NET_SNIFFER_S7_PORT     102u
+#define NET_SNIFFER_FINS_PORT   9600u
 
 enum NetSnifferProtocol : uint8_t {
-    NET_SNIFFER_PROTO_UNKNOWN   = 0,
-    NET_SNIFFER_PROTO_MODBUS_TCP = 1
+    NET_SNIFFER_PROTO_UNKNOWN    = 0,
+    NET_SNIFFER_PROTO_MODBUS_TCP = 1,
+    NET_SNIFFER_PROTO_S7COMM     = 2,
+    NET_SNIFFER_PROTO_FINS       = 3
 };
 
 enum NetSnifferQuality : uint8_t {
@@ -29,6 +33,10 @@ enum NetSnifferObsKind : uint8_t {
     NET_SNIFFER_OBS_WRITE_SINGLE_REGISTER   = 6,
     NET_SNIFFER_OBS_WRITE_MULTIPLE_COILS    = 15,
     NET_SNIFFER_OBS_WRITE_MULTIPLE_REGISTERS = 16,
+    NET_SNIFFER_OBS_S7_SETUP                = 0x40,
+    NET_SNIFFER_OBS_S7_READ_VAR             = 0x41,
+    NET_SNIFFER_OBS_S7_WRITE_VAR            = 0x42,
+    NET_SNIFFER_OBS_S7_ERROR                = 0x43,
     NET_SNIFFER_OBS_EXCEPTION               = 0x80
 };
 
@@ -42,23 +50,38 @@ struct NetSnifferTuple {
 struct NetSnifferObservation {
     uint32_t peerIp;
     uint32_t ms;
+    uint32_t offset;        // S7 byte offset in the area/DB
+    uint32_t value32;       // up to 4-byte S7 value (big-endian assembled)
     uint16_t peerPort;
-    uint16_t transactionId;
-    uint16_t address;
-    uint16_t value;         // normalized word/coil bit/exception code
+    uint16_t transactionId; // Modbus transaction id / S7 PDU reference
+    uint16_t address;       // Modbus address or S7 low 16 bits of offset
+    uint16_t value;         // normalized word/coil bit/exception or error code
+    uint16_t dbNumber;      // S7 DB number (0 for M/I/Q)
+    uint16_t dataLength;    // byte length of value/chunk
     uint8_t  protocol;
     uint8_t  quality;
     uint8_t  unitId;
     uint8_t  functionCode;
     uint8_t  kind;
     uint8_t  exceptionCode;
+    uint8_t  errorClass;    // S7 header error class (0 otherwise)
+    uint8_t  area;          // S7 area (0x81..0x87)
+    uint8_t  transportSize; // S7 transport size
+    uint8_t  itemIndex;
+    uint8_t  itemCount;
     uint8_t  correlated;
 };
 
-typedef void (*NetSnifferModbusObsCb)(void* user, const NetSnifferObservation* obs);
+typedef void (*NetSnifferObsCb)(void* user, const NetSnifferObservation* obs);
+typedef NetSnifferObsCb NetSnifferModbusObsCb;
 
 static inline uint8_t netSnifferQualityWorst(uint8_t a, uint8_t b) {
     return a >= b ? a : b;
+}
+
+static inline bool netSnifferProtoIsServicePort(uint16_t port) {
+    return port == NET_SNIFFER_MODBUS_PORT || port == NET_SNIFFER_S7_PORT ||
+           port == NET_SNIFFER_FINS_PORT;
 }
 
 static inline uint8_t netSnifferProtoProbe(const NetSnifferTuple* tuple) {
@@ -67,14 +90,34 @@ static inline uint8_t netSnifferProtoProbe(const NetSnifferTuple* tuple) {
         tuple->dstPort == NET_SNIFFER_MODBUS_PORT) {
         return NET_SNIFFER_PROTO_MODBUS_TCP;
     }
+    if (tuple->srcPort == NET_SNIFFER_S7_PORT ||
+        tuple->dstPort == NET_SNIFFER_S7_PORT) {
+        return NET_SNIFFER_PROTO_S7COMM;
+    }
+    if (tuple->srcPort == NET_SNIFFER_FINS_PORT ||
+        tuple->dstPort == NET_SNIFFER_FINS_PORT) {
+        return NET_SNIFFER_PROTO_FINS;
+    }
     return NET_SNIFFER_PROTO_UNKNOWN;
 }
 
-// Server side of the tuple (the endpoint with the protocol's service port).
+static inline uint8_t netSnifferProtoProbePrefix(const NetSnifferTuple* tuple,
+                                                 const uint8_t* prefix,
+                                                 size_t prefixLen) {
+    if (prefix && prefixLen >= 4u) {
+        if (prefix[0] == (uint8_t)'F' && prefix[1] == (uint8_t)'I' &&
+            prefix[2] == (uint8_t)'N' && prefix[3] == (uint8_t)'S') {
+            return NET_SNIFFER_PROTO_FINS;
+        }
+    }
+    return netSnifferProtoProbe(tuple);
+}
+
+// Server side of the tuple (the endpoint with a known service port).
 static inline uint32_t netSnifferProtoPeerIp(const NetSnifferTuple* tuple) {
     if (!tuple) return 0u;
-    if (tuple->srcPort == NET_SNIFFER_MODBUS_PORT &&
-        tuple->dstPort != NET_SNIFFER_MODBUS_PORT) {
+    if (netSnifferProtoIsServicePort(tuple->srcPort) &&
+        !netSnifferProtoIsServicePort(tuple->dstPort)) {
         return tuple->srcIp;
     }
     return tuple->dstIp;
@@ -82,10 +125,10 @@ static inline uint32_t netSnifferProtoPeerIp(const NetSnifferTuple* tuple) {
 
 static inline uint16_t netSnifferProtoPeerPort(const NetSnifferTuple* tuple) {
     if (!tuple) return 0u;
-    if (tuple->srcPort == NET_SNIFFER_MODBUS_PORT &&
-        tuple->dstPort != NET_SNIFFER_MODBUS_PORT) {
+    if (netSnifferProtoIsServicePort(tuple->srcPort) &&
+        !netSnifferProtoIsServicePort(tuple->dstPort)) {
         return tuple->srcPort;
     }
-    if (tuple->dstPort == NET_SNIFFER_MODBUS_PORT) return tuple->dstPort;
+    if (netSnifferProtoIsServicePort(tuple->dstPort)) return tuple->dstPort;
     return tuple->dstPort;
 }

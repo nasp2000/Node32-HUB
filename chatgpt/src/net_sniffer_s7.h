@@ -1,0 +1,701 @@
+#pragma once
+// net_sniffer_s7.h — passive S7comm (ISO-on-TCP port 102) decoder.
+// TPKT/COTP framing, Setup Communication, Read Var/Write Var, Ack-Data,
+// multiple items with area/DB/bit-offset/size, per-item and header errors,
+// correlation by PDU reference and TPKT reassembly across TCP chunks.
+// Pure, host-testable inline logic (tests/native/test_net_sniffer.cpp).
+// The PSRAM context pool runtime wrapper lives in net_sniffer_s7.cpp.
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "net_sniffer_proto.h"
+
+#define NET_SNIFFER_S7_FRAME_MAX       1024u
+#define NET_SNIFFER_S7_PENDING_MAX      8u
+#define NET_SNIFFER_S7_ITEMS_MAX        8u
+
+#define NET_SNIFFER_S7_PROTO_ID         0x32u
+#define NET_SNIFFER_S7_ROSCTR_JOB       0x01u
+#define NET_SNIFFER_S7_ROSCTR_ACK       0x02u
+#define NET_SNIFFER_S7_ROSCTR_ACK_DATA  0x03u
+#define NET_SNIFFER_S7_ROSCTR_USERDATA  0x07u
+#define NET_SNIFFER_S7_FUNC_SETUP       0xF0u
+#define NET_SNIFFER_S7_FUNC_READ_VAR    0x04u
+#define NET_SNIFFER_S7_FUNC_WRITE_VAR   0x05u
+
+struct NetSnifferS7Item {
+    uint32_t byteOffset;
+    uint16_t dbNumber;
+    uint16_t length;        // element count in the request
+    uint8_t  area;
+    uint8_t  transportSize;
+    uint8_t  bitOffset;
+    uint8_t  reserved;
+};
+
+struct NetSnifferS7Pending {
+    uint32_t ms;
+    uint16_t pduRef;
+    uint8_t  used;
+    uint8_t  functionCode;
+    uint8_t  itemCount;
+    uint8_t  reserved;
+    NetSnifferS7Item items[NET_SNIFFER_S7_ITEMS_MAX];
+};
+
+struct NetSnifferS7Dir {
+    uint8_t  buf[NET_SNIFFER_S7_FRAME_MAX];
+    uint16_t len;
+    uint8_t  forcePartial;
+};
+
+struct NetSnifferS7Ctx {
+    NetSnifferS7Pending pending[NET_SNIFFER_S7_PENDING_MAX];
+    NetSnifferS7Dir dir[2];     // 0 = to server (Job), 1 = from server (Ack-Data)
+    uint32_t framesOk;
+    uint32_t framesMalformed;
+    uint32_t framesUnsupported;
+    uint32_t resyncSkips;
+    uint32_t unmatched;
+    uint32_t observations;
+    uint32_t cotpFrames;
+    uint32_t setupFrames;
+};
+
+static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+static inline void netSnifferS7CtxInit(NetSnifferS7Ctx* ctx) {
+    if (ctx) memset(ctx, 0, sizeof(*ctx));
+}
+
+static inline bool netSnifferS7IsFromServer(const NetSnifferTuple* tuple,
+                                             uint8_t flowDirection) {
+    if (!tuple) return (flowDirection & 1u) != 0u;
+    if (tuple->srcPort == NET_SNIFFER_S7_PORT &&
+        tuple->dstPort != NET_SNIFFER_S7_PORT) {
+        return true;
+    }
+    if (tuple->dstPort == NET_SNIFFER_S7_PORT &&
+        tuple->srcPort != NET_SNIFFER_S7_PORT) {
+        return false;
+    }
+    return (flowDirection & 1u) != 0u;
+}
+
+static inline uint32_t netSnifferS7RequestBytes(uint8_t transportSize,
+                                                 uint16_t length) {
+    if (length == 0u) return 0u;
+    switch (transportSize) {
+        case 0x01u: return (uint32_t)((length + 7u) / 8u);   // BIT
+        case 0x02u:                                          // BYTE
+        case 0x03u: return (uint32_t)length;                 // CHAR
+        case 0x04u:                                          // WORD
+        case 0x05u: return (uint32_t)length * 2u;            // INT
+        case 0x06u:                                          // DWORD
+        case 0x07u:                                          // DINT
+        case 0x08u: return (uint32_t)length * 4u;            // REAL
+        default: return 0u;
+    }
+}
+
+// Size of a data-item payload as encoded by its transport size/length field.
+// 0x03/0x04/0x05/0x07 encode the length in bits; 0x09 is a byte count.
+static inline uint32_t netSnifferS7DataBytes(uint8_t transportSize,
+                                              uint16_t lengthField) {
+    switch (transportSize) {
+        case 0x03u:   // BIT
+        case 0x04u:   // BYTE/WORD/DWORD
+        case 0x05u:   // INT
+        case 0x07u:   // REAL
+            return (uint32_t)((lengthField + 7u) / 8u);
+        case 0x09u:   // OCTET STRING
+            return (uint32_t)lengthField;
+        default:
+            return 0u;
+    }
+}
+
+static inline int netSnifferS7FindPending(const NetSnifferS7Ctx* ctx,
+                                           uint16_t pduRef) {
+    for (uint32_t i = 0u; i < NET_SNIFFER_S7_PENDING_MAX; ++i) {
+        const NetSnifferS7Pending* p = &ctx->pending[i];
+        if (p->used && p->pduRef == pduRef) return (int)i;
+    }
+    return -1;
+}
+
+static inline void netSnifferS7RemovePending(NetSnifferS7Ctx* ctx, int idx) {
+    if (idx >= 0 && idx < (int)NET_SNIFFER_S7_PENDING_MAX) {
+        ctx->pending[idx].used = 0u;
+    }
+}
+
+static inline void netSnifferS7StorePending(NetSnifferS7Ctx* ctx,
+                                             const NetSnifferS7Pending* pending) {
+    int found = netSnifferS7FindPending(ctx, pending->pduRef);
+    uint32_t idx = 0u;
+    if (found >= 0) {
+        idx = (uint32_t)found;
+    } else {
+        int freeIdx = -1;
+        uint32_t oldestIdx = 0u;
+        uint32_t oldestAge = 0u;
+        for (uint32_t i = 0u; i < NET_SNIFFER_S7_PENDING_MAX; ++i) {
+            if (!ctx->pending[i].used) {
+                freeIdx = (int)i;
+                break;
+            }
+            uint32_t age = (uint32_t)(pending->ms - ctx->pending[i].ms);
+            if (i == 0u || age > oldestAge) {
+                oldestAge = age;
+                oldestIdx = i;
+            }
+        }
+        idx = freeIdx >= 0 ? (uint32_t)freeIdx : oldestIdx;
+    }
+    ctx->pending[idx] = *pending;
+    ctx->pending[idx].used = 1u;
+}
+
+static inline void netSnifferS7EmitObservation(NetSnifferS7Ctx* ctx,
+                                                NetSnifferObsCb cb, void* user,
+                                                const NetSnifferTuple* tuple,
+                                                uint8_t quality, uint32_t ms,
+                                                uint16_t pduRef, uint8_t functionCode,
+                                                uint8_t kind, uint8_t itemIndex,
+                                                uint8_t itemCount, uint8_t area,
+                                                uint16_t dbNumber, uint8_t transportSize,
+                                                uint32_t offset, uint16_t dataLength,
+                                                uint32_t value32, uint8_t exceptionCode,
+                                                uint8_t errorClass, uint8_t correlated) {
+    if (!cb) {
+        ctx->observations++;
+        return;
+    }
+    NetSnifferObservation obs;
+    memset(&obs, 0, sizeof(obs));
+    obs.peerIp = netSnifferProtoPeerIp(tuple);
+    obs.peerPort = netSnifferProtoPeerPort(tuple);
+    obs.ms = ms;
+    obs.protocol = NET_SNIFFER_PROTO_S7COMM;
+    obs.quality = quality;
+    obs.transactionId = pduRef;
+    obs.functionCode = functionCode;
+    obs.kind = kind;
+    obs.itemIndex = itemIndex;
+    obs.itemCount = itemCount;
+    obs.area = area;
+    obs.dbNumber = dbNumber;
+    obs.transportSize = transportSize;
+    obs.offset = offset;
+    obs.address = (uint16_t)(offset & 0xFFFFu);
+    obs.dataLength = dataLength;
+    obs.value32 = value32;
+    obs.value = (uint16_t)(value32 & 0xFFFFu);
+    obs.exceptionCode = exceptionCode;
+    obs.errorClass = errorClass;
+    obs.correlated = correlated;
+    ctx->observations++;
+    cb(user, &obs);
+}
+
+static inline void netSnifferS7EmitError(NetSnifferS7Ctx* ctx, NetSnifferObsCb cb,
+                                         void* user, const NetSnifferTuple* tuple,
+                                         uint8_t quality, uint32_t ms, uint16_t pduRef,
+                                         uint8_t functionCode, uint8_t itemIndex,
+                                         uint8_t itemCount, uint8_t area,
+                                         uint16_t dbNumber, uint8_t transportSize,
+                                         uint32_t offset, uint8_t exceptionCode,
+                                         uint8_t errorClass, uint8_t correlated) {
+    netSnifferS7EmitObservation(ctx, cb, user, tuple, quality, ms, pduRef,
+                                functionCode, NET_SNIFFER_OBS_S7_ERROR, itemIndex,
+                                itemCount, area, dbNumber, transportSize, offset, 0u,
+                                (uint32_t)exceptionCode, exceptionCode, errorClass,
+                                correlated);
+}
+
+static inline void netSnifferS7EmitValueBytes(NetSnifferS7Ctx* ctx, NetSnifferObsCb cb,
+                                              void* user, const NetSnifferTuple* tuple,
+                                              uint8_t quality, uint32_t ms,
+                                              uint16_t pduRef, uint8_t functionCode,
+                                              uint8_t kind, uint8_t itemIndex,
+                                              uint8_t itemCount, uint8_t area,
+                                              uint16_t dbNumber, uint8_t transportSize,
+                                              uint32_t baseOffset,
+                                              const uint8_t* bytes, size_t len,
+                                              uint8_t correlated) {
+    uint32_t at = 0u;
+    while (at < len) {
+        size_t chunk = len - at;
+        if (chunk > 4u) chunk = 4u;
+        uint32_t value = 0u;
+        for (size_t j = 0u; j < chunk; ++j) {
+            value = (value << 8) | (uint32_t)bytes[at + j];
+        }
+        netSnifferS7EmitObservation(ctx, cb, user, tuple, quality, ms, pduRef,
+                                    functionCode, kind, itemIndex, itemCount, area,
+                                    dbNumber, transportSize, baseOffset + at,
+                                    (uint16_t)chunk, value, 0u, 0u, correlated);
+        at += (uint32_t)chunk;
+    }
+}
+
+static inline bool netSnifferS7ParseVarSpec(const uint8_t* spec,
+                                            NetSnifferS7Item* out) {
+    memset(out, 0, sizeof(*out));
+    if (spec[0] != 0x12u || spec[1] != 0x0Au || spec[2] != 0x10u) return false;
+    uint8_t transport = spec[3];
+    uint16_t length = netSnifferS7Be16(spec + 4);
+    uint16_t db = netSnifferS7Be16(spec + 6);
+    uint8_t area = spec[8];
+    uint32_t bits = ((uint32_t)spec[9] << 16) | ((uint32_t)spec[10] << 8) |
+                    (uint32_t)spec[11];
+    if (netSnifferS7RequestBytes(transport, length) == 0u) return false;
+    out->byteOffset = bits >> 3;
+    out->bitOffset = (uint8_t)(bits & 7u);
+    out->length = length;
+    out->dbNumber = db;
+    out->area = area;
+    out->transportSize = transport;
+    return true;
+}
+
+static inline void netSnifferS7HandleHeaderError(NetSnifferS7Ctx* ctx,
+                                                 const NetSnifferTuple* tuple,
+                                                 uint8_t quality, uint32_t ms,
+                                                 uint16_t pduRef, uint8_t errorClass,
+                                                 uint8_t errorCode,
+                                                 NetSnifferObsCb cb, void* user) {
+    int idx = netSnifferS7FindPending(ctx, pduRef);
+    if (idx >= 0) {
+        NetSnifferS7Pending pending = ctx->pending[idx];
+        netSnifferS7RemovePending(ctx, idx);
+        if (pending.itemCount > 0u) {
+            for (uint8_t i = 0u; i < pending.itemCount; ++i) {
+                const NetSnifferS7Item& it = pending.items[i];
+                netSnifferS7EmitError(ctx, cb, user, tuple, quality, ms, pduRef,
+                                      pending.functionCode, i, pending.itemCount,
+                                      it.area, it.dbNumber, it.transportSize,
+                                      it.byteOffset, errorCode, errorClass, 1u);
+            }
+        } else {
+            netSnifferS7EmitError(ctx, cb, user, tuple, quality, ms, pduRef,
+                                  pending.functionCode, 0u, 0u, 0u, 0u, 0u,
+                                  0u, errorCode, errorClass, 1u);
+        }
+        ctx->framesOk++;
+        return;
+    }
+    netSnifferS7EmitError(ctx, cb, user, tuple, quality, ms, pduRef, 0u, 0u, 0u,
+                          0u, 0u, 0u, 0u, errorCode, errorClass, 0u);
+    ctx->framesOk++;
+}
+
+static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
+                                         const NetSnifferTuple* tuple,
+                                         uint8_t quality, uint32_t ms,
+                                         uint16_t pduRef, const uint8_t* param,
+                                         size_t paramLen, const uint8_t* data,
+                                         size_t dataLen, NetSnifferObsCb cb,
+                                         void* user) {
+    if (paramLen < 1u) {
+        ctx->framesMalformed++;
+        return;
+    }
+    uint8_t functionCode = param[0];
+    if (functionCode == NET_SNIFFER_S7_FUNC_SETUP) {
+        if (paramLen != 8u || dataLen != 0u) {
+            ctx->framesMalformed++;
+            return;
+        }
+        NetSnifferS7Pending pending;
+        memset(&pending, 0, sizeof(pending));
+        pending.ms = ms;
+        pending.pduRef = pduRef;
+        pending.used = 1u;
+        pending.functionCode = functionCode;
+        pending.itemCount = 0u;
+        netSnifferS7StorePending(ctx, &pending);
+        ctx->framesOk++;
+        return;
+    }
+    if (functionCode != NET_SNIFFER_S7_FUNC_READ_VAR &&
+        functionCode != NET_SNIFFER_S7_FUNC_WRITE_VAR) {
+        ctx->framesUnsupported++;
+        return;
+    }
+    if (paramLen < 2u) {
+        ctx->framesMalformed++;
+        return;
+    }
+    uint8_t itemCount = param[1];
+    if (itemCount == 0u || itemCount > NET_SNIFFER_S7_ITEMS_MAX) {
+        ctx->framesMalformed++;
+        return;
+    }
+    if (paramLen != (size_t)(2u + (size_t)itemCount * 12u)) {
+        ctx->framesMalformed++;
+        return;
+    }
+    NetSnifferS7Pending pending;
+    memset(&pending, 0, sizeof(pending));
+    pending.ms = ms;
+    pending.pduRef = pduRef;
+    pending.functionCode = functionCode;
+    pending.itemCount = itemCount;
+    for (uint8_t i = 0u; i < itemCount; ++i) {
+        if (!netSnifferS7ParseVarSpec(param + 2u + (size_t)i * 12u,
+                                      &pending.items[i])) {
+            ctx->framesMalformed++;
+            return;
+        }
+    }
+
+    if (functionCode == NET_SNIFFER_S7_FUNC_READ_VAR) {
+        if (dataLen != 0u) {
+            ctx->framesMalformed++;
+            return;
+        }
+        netSnifferS7StorePending(ctx, &pending);
+        ctx->framesOk++;
+        return;
+    }
+
+    // Write Var Job: parameter specs followed by data items
+    // [0x00, transportSize, length2, payload...] (odd payload padded to even).
+    const uint8_t* itemData[NET_SNIFFER_S7_ITEMS_MAX];
+    size_t itemBytes[NET_SNIFFER_S7_ITEMS_MAX];
+    memset(itemData, 0, sizeof(itemData));
+    memset(itemBytes, 0, sizeof(itemBytes));
+    size_t at = 0u;
+    for (uint8_t i = 0u; i < itemCount; ++i) {
+        if (at + 4u > dataLen) {
+            ctx->framesMalformed++;
+            return;
+        }
+        if (data[at] != 0x00u) {
+            ctx->framesMalformed++;
+            return;
+        }
+        uint8_t ts = data[at + 1u];
+        uint16_t lengthField = netSnifferS7Be16(data + at + 2u);
+        uint32_t bytes = netSnifferS7DataBytes(ts, lengthField);
+        uint32_t expected = netSnifferS7RequestBytes(
+            pending.items[i].transportSize, pending.items[i].length);
+        if (bytes == 0u || bytes != expected ||
+            at + 4u + (size_t)bytes > dataLen) {
+            ctx->framesMalformed++;
+            return;
+        }
+        itemData[i] = data + at + 4u;
+        itemBytes[i] = (size_t)bytes;
+        at += 4u + (size_t)bytes;
+        if ((bytes & 1u) != 0u && at < dataLen) at++;
+    }
+    if (at != dataLen) {
+        ctx->framesMalformed++;
+        return;
+    }
+    netSnifferS7StorePending(ctx, &pending);
+    for (uint8_t i = 0u; i < itemCount; ++i) {
+        const NetSnifferS7Item& it = pending.items[i];
+        netSnifferS7EmitValueBytes(ctx, cb, user, tuple, quality, ms, pduRef,
+                                   functionCode, NET_SNIFFER_OBS_S7_WRITE_VAR, i,
+                                   itemCount, it.area, it.dbNumber, it.transportSize,
+                                   it.byteOffset, itemData[i], itemBytes[i], 1u);
+    }
+    ctx->framesOk++;
+}
+
+static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
+                                             const NetSnifferTuple* tuple,
+                                             uint8_t quality, uint32_t ms,
+                                             uint16_t pduRef, uint8_t errorClass,
+                                             uint8_t errorCode, const uint8_t* param,
+                                             size_t paramLen, const uint8_t* data,
+                                             size_t dataLen, NetSnifferObsCb cb,
+                                             void* user) {
+    if (errorClass != 0u || errorCode != 0u) {
+        netSnifferS7HandleHeaderError(ctx, tuple, quality, ms, pduRef, errorClass,
+                                      errorCode, cb, user);
+        return;
+    }
+    int idx = netSnifferS7FindPending(ctx, pduRef);
+    if (idx < 0) {
+        ctx->unmatched++;
+        return;
+    }
+    NetSnifferS7Pending pending = ctx->pending[idx];
+    netSnifferS7RemovePending(ctx, idx);
+    if (paramLen < 1u || param[0] != pending.functionCode) {
+        ctx->framesMalformed++;
+        return;
+    }
+
+    if (pending.functionCode == NET_SNIFFER_S7_FUNC_SETUP) {
+        if (paramLen != 8u || dataLen != 0u) {
+            ctx->framesMalformed++;
+            return;
+        }
+        uint16_t negotiatedPdu = netSnifferS7Be16(param + 6u);
+        netSnifferS7EmitObservation(ctx, cb, user, tuple, quality, ms, pduRef,
+                                    pending.functionCode, NET_SNIFFER_OBS_S7_SETUP,
+                                    0u, 0u, 0u, 0u, 0u, 0u, 0u,
+                                    (uint32_t)negotiatedPdu, 0u, 0u, 1u);
+        ctx->setupFrames++;
+        ctx->framesOk++;
+        return;
+    }
+
+    if (pending.functionCode == NET_SNIFFER_S7_FUNC_READ_VAR) {
+        if (paramLen != 2u || param[1] != pending.itemCount) {
+            ctx->framesMalformed++;
+            return;
+        }
+        size_t at = 0u;
+        for (uint8_t i = 0u; i < pending.itemCount; ++i) {
+            if (at + 4u > dataLen) {
+                ctx->framesMalformed++;
+                return;
+            }
+            uint8_t code = data[at];
+            uint8_t ts = data[at + 1u];
+            uint16_t lengthField = netSnifferS7Be16(data + at + 2u);
+            at += 4u;
+            const NetSnifferS7Item& it = pending.items[i];
+            uint32_t bytes = netSnifferS7DataBytes(ts, lengthField);
+            if (code != 0xFFu) {
+                if (bytes > 0u) {
+                    if (at + (size_t)bytes > dataLen) {
+                        ctx->framesMalformed++;
+                        return;
+                    }
+                    at += (size_t)bytes;
+                    if ((bytes & 1u) != 0u && at < dataLen) at++;
+                }
+                netSnifferS7EmitError(ctx, cb, user, tuple, quality, ms, pduRef,
+                                      pending.functionCode, i, pending.itemCount,
+                                      it.area, it.dbNumber, it.transportSize,
+                                      it.byteOffset, code, 0u, 1u);
+                continue;
+            }
+            uint32_t expected = netSnifferS7RequestBytes(it.transportSize, it.length);
+            if (bytes == 0u || bytes != expected ||
+                at + (size_t)bytes > dataLen) {
+                ctx->framesMalformed++;
+                return;
+            }
+            netSnifferS7EmitValueBytes(ctx, cb, user, tuple, quality, ms, pduRef,
+                                       pending.functionCode,
+                                       NET_SNIFFER_OBS_S7_READ_VAR, i,
+                                       pending.itemCount, it.area, it.dbNumber, ts,
+                                       it.byteOffset, data + at, (size_t)bytes, 1u);
+            at += (size_t)bytes;
+            if ((bytes & 1u) != 0u && at < dataLen) at++;
+        }
+        if (at != dataLen) ctx->framesMalformed++;
+        ctx->framesOk++;
+        return;
+    }
+
+    if (pending.functionCode == NET_SNIFFER_S7_FUNC_WRITE_VAR) {
+        if (paramLen != 2u || param[1] != pending.itemCount ||
+            dataLen != pending.itemCount) {
+            ctx->framesMalformed++;
+            return;
+        }
+        for (uint8_t i = 0u; i < pending.itemCount; ++i) {
+            uint8_t code = data[i];
+            if (code == 0xFFu) continue;
+            const NetSnifferS7Item& it = pending.items[i];
+            netSnifferS7EmitError(ctx, cb, user, tuple, quality, ms, pduRef,
+                                  pending.functionCode, i, pending.itemCount,
+                                  it.area, it.dbNumber, it.transportSize,
+                                  it.byteOffset, code, 0u, 1u);
+        }
+        ctx->framesOk++;
+        return;
+    }
+
+    ctx->framesUnsupported++;
+}
+
+static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
+                                            const NetSnifferTuple* tuple,
+                                            uint8_t quality, uint32_t ms,
+                                            const uint8_t* frame, size_t frameLen,
+                                            NetSnifferObsCb cb, void* user) {
+    if (!ctx || !tuple || !frame || frameLen < 7u ||
+        frameLen > NET_SNIFFER_S7_FRAME_MAX) {
+        return;
+    }
+    if (frame[0] != 0x03u || frame[1] != 0x00u) {
+        ctx->framesMalformed++;
+        return;
+    }
+    uint8_t cotpType = frame[5];
+    if (cotpType == 0xE0u || cotpType == 0xD0u) {
+        ctx->cotpFrames++;
+        ctx->framesOk++;
+        return;
+    }
+    if (cotpType != 0xF0u || frame[4] != 0x02u) {
+        ctx->framesMalformed++;
+        return;
+    }
+    if (frame[6] != 0x80u) {
+        ctx->framesUnsupported++;   // COTP segmentation (EOT=0) not decoded yet
+        return;
+    }
+    const uint8_t* pdu = frame + 7;
+    size_t pduLen = frameLen - 7u;
+    if (pduLen < 10u || pdu[0] != NET_SNIFFER_S7_PROTO_ID) {
+        ctx->framesMalformed++;
+        return;
+    }
+    uint8_t rosctr = pdu[1];
+    if (rosctr == NET_SNIFFER_S7_ROSCTR_USERDATA) {
+        ctx->framesUnsupported++;
+        return;
+    }
+    if (rosctr != NET_SNIFFER_S7_ROSCTR_JOB &&
+        rosctr != NET_SNIFFER_S7_ROSCTR_ACK &&
+        rosctr != NET_SNIFFER_S7_ROSCTR_ACK_DATA) {
+        ctx->framesUnsupported++;
+        return;
+    }
+    if (rosctr == NET_SNIFFER_S7_ROSCTR_ACK) {
+        ctx->framesUnsupported++;
+        return;
+    }
+    size_t headerLen = (rosctr == NET_SNIFFER_S7_ROSCTR_ACK_DATA) ? 12u : 10u;
+    if (pduLen < headerLen) {
+        ctx->framesMalformed++;
+        return;
+    }
+    uint16_t pduRef = netSnifferS7Be16(pdu + 4);
+    uint16_t paramLen = netSnifferS7Be16(pdu + 6);
+    uint16_t dataLen = netSnifferS7Be16(pdu + 8);
+    if ((size_t)headerLen + (size_t)paramLen + (size_t)dataLen != pduLen) {
+        ctx->framesMalformed++;
+        return;
+    }
+    const uint8_t* param = pdu + headerLen;
+    const uint8_t* data = param + paramLen;
+    if (rosctr == NET_SNIFFER_S7_ROSCTR_JOB) {
+        netSnifferS7HandleJob(ctx, tuple, quality, ms, pduRef, param, paramLen,
+                              data, dataLen, cb, user);
+        return;
+    }
+    uint8_t errorClass = pdu[10];
+    uint8_t errorCode = pdu[11];
+    netSnifferS7HandleAckData(ctx, tuple, quality, ms, pduRef, errorClass, errorCode,
+                              param, paramLen, data, dataLen, cb, user);
+}
+
+static inline bool netSnifferS7TpktPrefix4(const uint8_t* buf) {
+    return buf[0] == 0x03u && buf[1] == 0x00u;
+}
+
+static inline bool netSnifferS7TpktHeader7(const uint8_t* buf) {
+    if (!netSnifferS7TpktPrefix4(buf)) return false;
+    uint16_t frameLen = netSnifferS7Be16(buf + 2);
+    if (frameLen < 7u || frameLen > NET_SNIFFER_S7_FRAME_MAX) return false;
+    uint8_t cotpType = buf[5];
+    if (cotpType == 0xF0u) {
+        if (buf[4] != 0x02u) return false;
+        if (buf[6] != 0x80u && buf[6] != 0x00u) return false;
+        if (frameLen < 7u + 10u) return false;
+    } else if (cotpType == 0xE0u || cotpType == 0xD0u) {
+        // COTP CR/CC: only TPKT length sanity applies.
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static inline void netSnifferS7Feed(NetSnifferS7Ctx* ctx,
+                                    const NetSnifferTuple* tuple,
+                                    uint8_t flowDirection, const uint8_t* data,
+                                    size_t len, uint32_t ms, uint8_t quality,
+                                    uint8_t discontinuity,
+                                    NetSnifferObsCb cb, void* user) {
+    if (!ctx || !tuple || !data || len == 0u) return;
+    uint8_t fromServer = netSnifferS7IsFromServer(tuple, flowDirection) ? 1u : 0u;
+    NetSnifferS7Dir* dir = &ctx->dir[fromServer ? 1 : 0];
+
+    if (discontinuity || quality != NET_SNIFFER_QUALITY_OK) {
+        if (discontinuity && dir->len > 0u) dir->len = 0u;
+        dir->forcePartial = 1u;
+    }
+
+    while (len > 0u) {
+        if (dir->len < 4u) {
+            size_t need = 4u - dir->len;
+            size_t take = len < need ? len : need;
+            memcpy(dir->buf + dir->len, data, take);
+            dir->len = (uint16_t)(dir->len + take);
+            data += take;
+            len -= take;
+            if (dir->len < 4u) break;
+        }
+        if (!netSnifferS7TpktPrefix4(dir->buf)) {
+            memmove(dir->buf, dir->buf + 1, (size_t)dir->len - 1u);
+            dir->len--;
+            dir->forcePartial = 1u;
+            ctx->resyncSkips++;
+            continue;
+        }
+        if (dir->len < 7u) {
+            size_t need = 7u - dir->len;
+            size_t take = len < need ? len : need;
+            memcpy(dir->buf + dir->len, data, take);
+            dir->len = (uint16_t)(dir->len + take);
+            data += take;
+            len -= take;
+            if (dir->len < 7u) break;
+        }
+        if (!netSnifferS7TpktHeader7(dir->buf)) {
+            memmove(dir->buf, dir->buf + 1, (size_t)dir->len - 1u);
+            dir->len--;
+            dir->forcePartial = 1u;
+            ctx->resyncSkips++;
+            continue;
+        }
+        uint16_t frameLen = netSnifferS7Be16(dir->buf + 2);
+        if (dir->len < frameLen) {
+            size_t need = (size_t)frameLen - dir->len;
+            size_t take = len < need ? len : need;
+            memcpy(dir->buf + dir->len, data, take);
+            dir->len = (uint16_t)(dir->len + take);
+            data += take;
+            len -= take;
+            if (dir->len < frameLen) break;
+        }
+        uint8_t frameQuality = dir->forcePartial ? NET_SNIFFER_QUALITY_PARTIAL
+                                                 : NET_SNIFFER_QUALITY_OK;
+        frameQuality = netSnifferQualityWorst(frameQuality, quality);
+        netSnifferS7HandleFrame(ctx, tuple, frameQuality, ms, dir->buf, frameLen,
+                                cb, user);
+        if (dir->len > frameLen) {
+            memmove(dir->buf, dir->buf + frameLen, (size_t)dir->len - frameLen);
+        }
+        dir->len = (uint16_t)(dir->len - frameLen);
+        dir->forcePartial = 0u;
+    }
+}
+
+// Runtime wrapper (PSRAM parser-context pool) implemented in net_sniffer_s7.cpp.
+bool netSnifferS7RuntimeBegin();
+void netSnifferS7RuntimeEnd();
+void netSnifferS7RuntimeReset();
+void netSnifferS7RuntimeResetSlot(uint32_t slot);
+void netSnifferS7RuntimeFeed(uint32_t slot, const NetSnifferTuple* tuple,
+                              uint8_t flowDirection, const uint8_t* data,
+                              size_t len, uint32_t ms, uint8_t quality,
+                              uint8_t discontinuity, NetSnifferObsCb cb,
+                              void* user);

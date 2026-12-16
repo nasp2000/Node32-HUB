@@ -14,23 +14,29 @@
 
 struct NetSnifferStoreKey {
     uint32_t peerIp;
+    uint32_t offset;
     uint16_t peerPort;
     uint16_t address;
+    uint16_t dbNumber;
     uint8_t  protocol;
     uint8_t  unitId;
     uint8_t  functionCode;
     uint8_t  kind;
+    uint8_t  area;
 };
 
 struct NetSnifferValueEntry {
     NetSnifferStoreKey key;
+    uint32_t value32;
     uint16_t value;
+    uint16_t dataLength;
     uint32_t count;
     uint32_t firstMs;
     uint32_t lastMs;
     uint8_t  used;
     uint8_t  quality;
     uint8_t  exceptionCode;
+    uint8_t  errorClass;
 };
 
 struct NetSnifferStore {
@@ -45,9 +51,10 @@ struct NetSnifferStore {
 static inline bool netSnifferStoreKeyEquals(const NetSnifferStoreKey* a,
                                              const NetSnifferStoreKey* b) {
     return a->peerIp == b->peerIp && a->peerPort == b->peerPort &&
-           a->address == b->address && a->protocol == b->protocol &&
+           a->offset == b->offset && a->address == b->address &&
+           a->dbNumber == b->dbNumber && a->protocol == b->protocol &&
            a->unitId == b->unitId && a->functionCode == b->functionCode &&
-           a->kind == b->kind;
+           a->kind == b->kind && a->area == b->area;
 }
 
 static inline void netSnifferStoreInit(NetSnifferStore* store,
@@ -79,10 +86,13 @@ static inline void netSnifferStoreKeyFromObs(const NetSnifferObservation* obs,
     key->peerIp = obs->peerIp;
     key->peerPort = obs->peerPort;
     key->address = obs->address;
+    key->offset = obs->offset;
+    key->dbNumber = obs->dbNumber;
     key->protocol = obs->protocol;
     key->unitId = obs->unitId;
     key->functionCode = obs->functionCode;
     key->kind = obs->kind;
+    key->area = obs->area;
 }
 
 static inline bool netSnifferStoreObserveEntry(NetSnifferStore* store,
@@ -97,8 +107,11 @@ static inline bool netSnifferStoreObserveEntry(NetSnifferStore* store,
         if (!e->used) continue;
         if (!netSnifferStoreKeyEquals(&e->key, &key)) continue;
         e->value = obs->value;
+        e->value32 = obs->value32;
+        e->dataLength = obs->dataLength;
         e->quality = obs->quality;
         e->exceptionCode = obs->exceptionCode;
+        e->errorClass = obs->errorClass;
         e->lastMs = obs->ms;
         e->count++;
         store->updates++;
@@ -131,8 +144,11 @@ static inline bool netSnifferStoreObserveEntry(NetSnifferStore* store,
     e->used = 1u;
     e->key = key;
     e->value = obs->value;
+    e->value32 = obs->value32;
+    e->dataLength = obs->dataLength;
     e->quality = obs->quality;
     e->exceptionCode = obs->exceptionCode;
+    e->errorClass = obs->errorClass;
     e->count = 1u;
     e->firstMs = obs->ms;
     e->lastMs = obs->ms;
