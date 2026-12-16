@@ -524,7 +524,7 @@ test_camera_p4_perf$(BIN_EXT): test_camera_p4_perf.cpp
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ test_camera_p4_perf.cpp
 
 # --- camera_stream_policy: viewer cap + pump decisions, production header (pure) ---
-test_camera_stream_policy$(BIN_EXT): test_camera_stream_policy.cpp $(SRC_DIR)/camera_stream_policy.h
+test_camera_stream_policy$(BIN_EXT): test_camera_stream_policy.cpp $(SRC_DIR)/camera_stream_policy.h $(SRC_DIR)/camera_stream_slots.h $(SRC_DIR)/camera_stream_wire.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ test_camera_stream_policy.cpp
 
 # --- camera_stream_slots: MJPEG slot ring selection, production header (pure) ---

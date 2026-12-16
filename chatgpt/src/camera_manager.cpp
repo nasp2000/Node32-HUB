@@ -674,12 +674,13 @@ bool cameraBegin() {
     hw.pin_reset    = CAM_PIN_RESET;
     // Sensor XCLK (P1): a persisted choice of 10 (default) / 16 / 20 MHz.
     // 10 MHz stays the default because the silent dual-core freeze that pinned
-    // this value was correlated with 20 MHz + Wi-Fi STA (CAM-40); the clamp and
-    // the Hz conversion live in camera_resolution.h so the API, the driver and
-    // the native test share one policy. This is the only place the driver is
-    // told the clock — changing it live is not possible (the DVP timing is
-    // built inside esp_camera_init), hence "next camera start".
-    const uint8_t xclkMhz = cameraXclkClampMhz((int)s_config.xclk_mhz);
+    // this value was correlated with 20 MHz + Wi-Fi STA (CAM-40); the clamp,
+    // the Hz conversion and the 20->16->10 init fallback live in
+    // camera_resolution.h so the API, the driver and the native test share one
+    // policy. This is the only place the driver is told the clock — changing it
+    // live is not possible (the DVP timing is built inside esp_camera_init),
+    // hence "next camera start".
+    uint8_t xclkMhz = cameraXclkClampMhz((int)s_config.xclk_mhz);
     hw.xclk_freq_hz = cameraXclkHz(xclkMhz);
     framesize_t requestedFs = clampFrameSize(s_config.framesize);
 
@@ -758,35 +759,53 @@ bool cameraBegin() {
 
     esp_err_t err = ESP_FAIL;
     framesize_t usedFs = requestedFs;
-    for (size_t i = 0; i < sizeof(tryList)/sizeof(tryList[0]); i++) {
-        framesize_t fs = tryList[i];
-        bool duplicate = false;
-        for (size_t j = 0; j < i; j++) {
-            if (tryList[j] == fs) { duplicate = true; break; }
+    bool haveCamera = false;
+    while (!haveCamera) {
+        for (size_t i = 0; i < sizeof(tryList)/sizeof(tryList[0]); i++) {
+            framesize_t fs = tryList[i];
+            bool duplicate = false;
+            for (size_t j = 0; j < i; j++) {
+                if (tryList[j] == fs) { duplicate = true; break; }
+            }
+            if (duplicate) continue;
+
+            hw.frame_size = fs;
+            hw.fb_count = computeFbCount(fs);
+            hw.jpeg_quality = computeJpegQuality(fs, s_config.quality);
+            err = esp_camera_init(&hw);
+            if (err == ESP_OK) {
+                usedFs = fs;
+                haveCamera = true;
+                break;
+            }
+
+            esp_camera_deinit();
+            // Settle: let the driver task and queues fully release before the
+            // next attempt — immediate re-init on a half-torn-down driver is the
+            // same cam_task queue smash as a double init.
+            vTaskDelay(pdMS_TO_TICKS(200));
+
+            char msg[96];
+            snprintf(msg, sizeof(msg), "[CAM] Init fail fs=%d xclk=%u err=0x%x — trying lower resolution",
+                     (int)fs, (unsigned)xclkMhz, (int)err);
+            camLog(msg);
         }
-        if (duplicate) continue;
 
-        hw.frame_size = fs;
-        hw.fb_count = computeFbCount(fs);
-        hw.jpeg_quality = computeJpegQuality(fs, s_config.quality);
-        err = esp_camera_init(&hw);
-        if (err == ESP_OK) {
-            usedFs = fs;
-            break;
-        }
+        if (haveCamera) break;
 
-        esp_camera_deinit();
-        // Settle: let the driver task and queues fully release before the
-        // next attempt — immediate re-init on a half-torn-down driver is the
-        // same cam_task queue smash as a double init.
-        vTaskDelay(pdMS_TO_TICKS(200));
-
+        // A clock the sensor rejects fails every framesize above identically;
+        // walk down the documented XCLK steps before giving up on the camera.
+        const uint8_t lowerXclk = cameraXclkFallback(xclkMhz);
+        if (!lowerXclk) break;
         char msg[96];
-        snprintf(msg, sizeof(msg), "[CAM] Init fail fs=%d err=0x%x — trying lower resolution", (int)fs, (int)err);
+        snprintf(msg, sizeof(msg), "[CAM] XCLK %uMHz init failed — falling back to %uMHz",
+                 (unsigned)xclkMhz, (unsigned)lowerXclk);
         camLog(msg);
+        xclkMhz = lowerXclk;
+        hw.xclk_freq_hz = cameraXclkHz(xclkMhz);
     }
 
-    if (err != ESP_OK) {
+    if (!haveCamera) {
         char msg[72];
         snprintf(msg, sizeof(msg), "[CAM] Init failed after fallback chain (err=0x%x)", (int)err);
         camLog(msg);
@@ -801,6 +820,15 @@ bool cameraBegin() {
         cameraConfigSave(s_config);
         char msg[88];
         snprintf(msg, sizeof(msg), "[CAM] Fallback applied: framesize %d -> %d", (int)initFs, (int)usedFs);
+        camLog(msg);
+    }
+    if (xclkMhz != cameraXclkClampMhz((int)s_config.xclk_mhz)) {
+        const uint8_t requestedXclk = cameraXclkClampMhz((int)s_config.xclk_mhz);
+        s_config.xclk_mhz = xclkMhz;
+        cameraConfigSave(s_config);
+        char msg[88];
+        snprintf(msg, sizeof(msg), "[CAM] Fallback applied: xclk %uMHz -> %uMHz",
+                 (unsigned)requestedXclk, (unsigned)xclkMhz);
         camLog(msg);
     }
 

@@ -224,6 +224,16 @@ static inline uint32_t cameraXclkHz(uint8_t mhz) {
     return (uint32_t)cameraXclkClampMhz((int)mhz) * 1000000UL;
 }
 
+// Next lower documented step after a failed esp_camera_init (0 = chain end).
+// 20 -> 16 -> 10: a board that cannot init at 20 keeps streaming at the middle
+// step or the safe default instead of failing camera start outright.
+static inline uint8_t cameraXclkFallback(uint8_t mhz) {
+    const uint8_t clamped = cameraXclkClampMhz((int)mhz);
+    if (clamped > 16) return 16;
+    if (clamped > 10) return 10;
+    return 0;
+}
+
 // --- DMA frame buffers (P2, docs/esp32-cam-mjpeg2sd-analise.md §4) ----------
 // esp_camera keeps N decoded buffers in a queue; with CAMERA_GRAB_LATEST the
 // consumer always gets the newest one. One buffer means fb_get() *is* the

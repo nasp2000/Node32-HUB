@@ -7,6 +7,10 @@
 // pump must run for a recording with no viewer.
 #include "../../chatgpt/src/camera_stream_policy.h"
 #include "../../chatgpt/src/camera_stream_slots.h"  // ring size vs cap
+#include "../../chatgpt/src/camera_stream_wire.h"   // MJPEG part framing (P2)
+#include <algorithm>
+#include <string>
+#include <vector>
 
 TEST_CASE("viewer admission: two viewers, the 3rd gets 503 (P6)") {
     CHECK(CAM_MAX_MJPEG_CLIENTS == 2);
@@ -214,6 +218,79 @@ TEST_CASE("fb budget: latest only when viewers + latest + DMA fit in fb_count") 
     CHECK_FALSE(camFbKeepLatest(2, 1));
     // The ref table must be able to hold the mailboxes plus the latest.
     CHECK(CAM_FB_REF_SLOTS >= CAM_MAX_MJPEG_CLIENTS + 2);
+}
+
+// --- P2: MJPEG wire framing (header+JPEG+CRLF in one contiguous stream) ---
+static std::vector<uint8_t> drainWire(CamMjpegWire* w, const std::vector<uint8_t>& frame,
+                                      size_t maxLen, int* calls = nullptr) {
+    std::vector<uint8_t> out;
+    uint8_t buf[4096];
+    int n;
+    int count = 0;
+    do {
+        n = (int)camMjpegWireFill(w, frame.empty() ? nullptr : frame.data(),
+                                  frame.size(), buf, maxLen);
+        if (n > 0) out.insert(out.end(), buf, buf + n);
+        count++;
+    } while (n > 0 && count < 100000);
+    if (calls) *calls = count - 1;
+    return out;
+}
+
+TEST_CASE("mjpeg wire: header+jpeg+CRLF emitted as one contiguous part") {
+    std::vector<uint8_t> frame(300);
+    for (size_t i = 0; i < frame.size(); i++) frame[i] = (uint8_t)(i * 7 + 3);
+    CamMjpegWire w;
+    camMjpegWireBegin(&w, frame.size());
+    std::vector<uint8_t> out;
+    uint8_t buf[1024];
+    size_t n = camMjpegWireFill(&w, frame.data(), frame.size(), buf, sizeof(buf));
+    out.insert(out.end(), buf, buf + n);
+    CHECK(camMjpegWireDone(&w, frame.size()));
+    CHECK(n == w.hdrLen + frame.size() + 2);   // one fill = one chunk
+    CHECK(camMjpegWireFill(&w, frame.data(), frame.size(), buf, sizeof(buf)) == 0);
+
+    const std::string hdr((const char*)out.data(), w.hdrLen);
+    CHECK(hdr == "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 300\r\n\r\n");
+    CHECK(std::equal(frame.begin(), frame.end(), out.begin() + w.hdrLen));
+    CHECK(out[out.size() - 2] == '\r');
+    CHECK(out[out.size() - 1] == '\n');
+}
+
+TEST_CASE("mjpeg wire: split boundaries and tiny chunks do not lose bytes") {
+    std::vector<uint8_t> frame(257);
+    for (size_t i = 0; i < frame.size(); i++) frame[i] = (uint8_t)(255 - i);
+    CamMjpegWire w;
+    camMjpegWireBegin(&w, frame.size());
+    const size_t total = w.hdrLen + frame.size() + 2;
+
+    // maxLen=1 forces every header/JPEG/trailer boundary to be crossed.
+    std::vector<uint8_t> one = drainWire(&w, frame, 1);
+    CHECK(one.size() == total);
+    const std::string hdr((const char*)one.data(), w.hdrLen);
+    CHECK(hdr.find("Content-Length: 257\r\n") != std::string::npos);
+    CHECK(std::equal(frame.begin(), frame.end(), one.begin() + w.hdrLen));
+    CHECK(one[one.size() - 2] == '\r');
+    CHECK(one[one.size() - 1] == '\n');
+
+    // maxLen=64 splits mid-header, mid-JPEG and mid-CRLF; same exact bytes.
+    camMjpegWireBegin(&w, frame.size());
+    int calls = 0;
+    std::vector<uint8_t> chunks = drainWire(&w, frame, 64, &calls);
+    CHECK(chunks == one);
+    CHECK(calls > 1);
+    CHECK(calls == (int)((total + 63) / 64));  // one fill per maxLen slice
+
+    // Reusing the struct starts a fresh part (next frame in the stream).
+    camMjpegWireBegin(&w, 0);
+    std::vector<uint8_t> empty = drainWire(&w, std::vector<uint8_t>(), 16);
+    CHECK(empty.size() == w.hdrLen + 2);
+    CHECK(empty[empty.size() - 2] == '\r');
+    CHECK(empty[empty.size() - 1] == '\n');
+    // Zero-length output buffer / already-done part is a no-op.
+    camMjpegWireBegin(&w, 5);
+    CHECK(camMjpegWireFill(&w, frame.data(), 5, nullptr, 10) == 0);
+    CHECK(camMjpegWireFill(&w, frame.data(), 5, (uint8_t*)empty.data(), 0) == 0);
 }
 
 // --- P10: capture-interval p95 (tail, not the mean) -----------------------
