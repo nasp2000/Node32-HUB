@@ -50,7 +50,7 @@
   <div class="product-body" id="main">
     <div>
 <h2 id="hardware">Hardware and pinout</h2>
-      <p>This pack runs on an <b>ESP32-S3-CAM</b> board: the camera connector and the microSD slot are on the board, so there is nothing to wire. The camera pins are routed on the PCB (silkscreen <code>CAM_*</code>) and the card uses the board's own SDMMC lines. Both are fixed in <code>board_pins.h</code> and are not something you connect.</p>
+      <p>This pack runs on an <b>ESP32-S3-CAM</b> board: the camera connector and the microSD slot are on the board, so there is nothing to wire.</p>
 
       <h3>Bill of materials</h3>
       <table class="opts">
@@ -61,15 +61,7 @@
         <tr><td data-label="Item">USB-C data cable</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">flashing and power; a charge-only cable will not work</td></tr>
       </table>
 
-            <h3>Pinout, already wired on the board</h3>
-      <table class="opts">
-        <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
-        <tr><td data-label="Signal">Camera DVP bus (XCLK, VSYNC, HREF, PCLK, Y2–Y9, SIOD, SIOC)</td><td data-label="GPIO"><code>4–18</code></td><td data-label="Connector or note">routed on the PCB to the 24-pin connector, silkscreen <code>CAM_*</code></td></tr>
-        <tr><td data-label="Signal">microSD clock</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">SDMMC 1-bit, board slot</td></tr>
-        <tr><td data-label="Signal">microSD command / data</td><td data-label="GPIO"><code>38 / 40</code></td><td data-label="Connector or note">CMD / D0</td></tr>
-        <tr><td data-label="Signal">Status LED</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">on-board WS2812, not a PWM lamp output</td></tr>
-      </table>
-
+            
       <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Camera and card pins are fixed on the board and listed in <code>board_pins.h</code> (TARGET_BOARD_S3_CAM). Every board, tab by tab: <a href="../../pinout.html">PINOUT.html</a>.</p>
 
       <h3 id="assembly">Assembly, in order</h3>

@@ -67,18 +67,6 @@
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Input CH0 … CH7</td><td data-label="GPIO"><code>4 · 5 · 6 · 7 · 8 · 9 · 10 · 11</code></td><td data-label="Connector or note">Waveshare DI terminals, isolated</td></tr>
         <tr><td data-label="Signal">Relays DO1 … DO8</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">TCA9554 expander at 0x20 on I²C, not direct GPIO</td></tr>
-        <tr><td data-label="Signal">W5500 SPI MOSI</td><td data-label="GPIO"><code>13</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
-        <tr><td data-label="Signal">W5500 MISO</td><td data-label="GPIO"><code>14</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
-        <tr><td data-label="Signal">W5500 SCLK</td><td data-label="GPIO"><code>15</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
-        <tr><td data-label="Signal">W5500 CS</td><td data-label="GPIO"><code>16</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
-        <tr><td data-label="Signal">W5500 RST</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
-        <tr><td data-label="Signal">W5500 INT</td><td data-label="GPIO"><code>12</code></td><td data-label="Connector or note">Ethernet controller</td></tr>
-        <tr><td data-label="Signal">I²C SDA / SCL</td><td data-label="GPIO"><code>42 / 41</code></td><td data-label="Connector or note">RTC DS3231 (0x68) and TCA9554 (0x20)</td></tr>
-        <tr><td data-label="Signal">SD clock</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">SD_SCLK, on-board slot</td></tr>
-        <tr><td data-label="Signal">SD command</td><td data-label="GPIO"><code>47</code></td><td data-label="Connector or note">SD_MOSI / CMD</td></tr>
-        <tr><td data-label="Signal">SD data 0</td><td data-label="GPIO"><code>45</code></td><td data-label="Connector or note">SD_MISO / D0</td></tr>
-        <tr><td data-label="Signal">SD data 3</td><td data-label="GPIO"><code>21</code></td><td data-label="Connector or note">SD_DAT3, held high</td></tr>
-        <tr><td data-label="Signal">Buzzer</td><td data-label="GPIO"><code>46</code></td><td data-label="Connector or note">on-board active buzzer</td></tr>
       </table>
       <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">Pins cross-checked against <a href="../../pinout.html">PINOUT.html</a> (Waveshare 8DI8DO tab) and <code>board_pins.h</code>.</p>
 
@@ -87,7 +75,7 @@
         <li>Mount the board in the cabinet and connect the Ethernet cable (PoE) or the supply.</li>
         <li>Wire each sensor to an isolated input: CH0 to CH7 are GPIO 4, 5, 6, 7, 8, 9, 10, 11.</li>
         <li>Wire the relays from the board's DO terminals; they sit behind the TCA9554 expander, not on GPIO.</li>
-        <li>Insert the microSD card, open the board's address and log in as <code>root</code> / <code>root</code>.</li>
+        <li>Insert the microSD card and open the board's address; there is no login until you set one at <code>/access</code>.</li>
         <li>Set the channel mode, the multiplier/divider for your part, then the shift window and targets.</li>
       </ol>
 

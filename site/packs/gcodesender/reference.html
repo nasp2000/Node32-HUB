@@ -50,7 +50,7 @@
   <div class="product-body" id="main">
     <div>
 <h2 id="hardware">Hardware and pinout</h2>
-      <p>Nothing is wired on the GPIO side: the controller is reached over USB, on either board. The pins below are the storage, debug and expansion buses.</p>
+      <p>Nothing is wired on the GPIO side: the controller is reached over USB, on either board. The controller link is the only connection.</p>
 
       <h3>ESP32-P4: bill of materials</h3>
       <table class="opts">
@@ -66,14 +66,6 @@
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>—</code></td><td data-label="Connector or note">USB-CDC on hub port 0 (the only working port), CH340/CH341</td></tr>
-        <tr><td data-label="Signal">SD CLK</td><td data-label="GPIO"><code>43</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
-        <tr><td data-label="Signal">SD CMD</td><td data-label="GPIO"><code>44</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
-        <tr><td data-label="Signal">SD D0</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
-        <tr><td data-label="Signal">SD D1</td><td data-label="GPIO"><code>40</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
-        <tr><td data-label="Signal">SD D2</td><td data-label="GPIO"><code>41</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
-        <tr><td data-label="Signal">SD D3</td><td data-label="GPIO"><code>42</code></td><td data-label="Connector or note">SDMMC 4-bit</td></tr>
-        <tr><td data-label="Signal">I²C header (SH1.0)</td><td data-label="GPIO"><code>7 / 8</code></td><td data-label="Connector or note">SDA / SCL, shared expansion</td></tr>
-        <tr><td data-label="Signal">C6 SDIO bus</td><td data-label="GPIO"><code>14–19</code></td><td data-label="Connector or note">reserved for the Wi-Fi co-processor; do not reuse</td></tr>
       </table>
 
       <h3>ESP32-S3: bill of materials</h3>
@@ -83,17 +75,12 @@
         <tr><td data-label="Item">OTG adapter (USB-C to Type-A)</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">the controller plugs into the board's own USB port</td></tr>
         <tr><td data-label="Item">GRBL controller with a CH340 or CP2102 bridge</td><td data-label="Qty" style="white-space:nowrap">1</td><td data-label="Notes">same controllers as the P4</td></tr>
         <tr><td data-label="Item">microSD card</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">CAM board only; on a devkit the library lives in PSRAM and is lost on reboot</td></tr>
-        <tr><td data-label="Item">USB-UART adapter</td><td data-label="Qty" style="white-space:nowrap">0–1</td><td data-label="Notes">for the serial console on UART0, since USB belongs to the host</td></tr>
       </table>
 
       <h3>ESP32-S3: pinout</h3>
       <table class="opts">
         <tr><th>Signal</th><th>GPIO</th><th>Connector or note</th></tr>
         <tr><td data-label="Signal">Controller link</td><td data-label="GPIO"><code>19 / 20</code></td><td data-label="Connector or note">native USB D-/D+ in OTG host mode, controller on an adapter</td></tr>
-        <tr><td data-label="Signal">SD clock</td><td data-label="GPIO"><code>39</code></td><td data-label="Connector or note">SDMMC 1-bit, CAM board</td></tr>
-        <tr><td data-label="Signal">SD command / data</td><td data-label="GPIO"><code>38 / 40</code></td><td data-label="Connector or note">CMD / D0, CAM board</td></tr>
-        <tr><td data-label="Signal">Debug console</td><td data-label="GPIO"><code>43 / 44</code></td><td data-label="Connector or note">UART0 TXD / RXD at 115200, USB-UART adapter</td></tr>
-        <tr><td data-label="Signal">Status LED</td><td data-label="GPIO"><code>48</code></td><td data-label="Connector or note">on-board WS2812 (CAM board)</td></tr>
       </table>
 
       <p style="margin:12px 0 0;color:var(--ink-3);font-size:.86rem">The S3 pins are in <a href="../../pinout.html">PINOUT.html</a> under the S3 CNC tab; the P4 has no tab there yet and comes from <code>board_pins.h</code> (TARGET_BOARD_P4).</p>
@@ -114,7 +101,6 @@
         <li>Join <code>NODE32-HUB</code> and set Wi-Fi.</li>
         <li>Put the controller on the OTG adapter; the host starts at boot and enumerates it.</li>
         <li>Open <code>/grbl-controller</code>, upload a file, jog to the origin and run a dry job with the spindle off.</li>
-        <li>If the console is needed, connect a USB-UART adapter to GPIO43/44 at 115200.</li>
       </ol>
 
       <h2 id="link">1. The USB link</h2>
