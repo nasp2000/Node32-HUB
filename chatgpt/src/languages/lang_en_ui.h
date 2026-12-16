@@ -2047,6 +2047,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "camTipPresetSensor": "Sensor preset (q12, keeps the current size, frame rate first)",
   "camTipPresetSafe": "Safe preset (tested stable on this hardware)",
   "camTipPresetEco": "Economy preset (QVGA, 8 fps, high compression - lowest CPU/bandwidth)",
+  "camTipProfile": "Stream profile - Standard keeps your settings; High FPS applies QQVGA 160x120, q14, 15 fps and XCLK16 (restart camera to apply XCLK)",
   "camTipResolution": "Camera resolution",
   "camTipQuality": "Image quality (lower=better)",
   "camTipFps": "Frames per second",
