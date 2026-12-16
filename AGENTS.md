@@ -277,6 +277,7 @@ at, not when the code compiles.
 4. **Full suite only on request**: `cd tests/web && node run_all.js` (node lives at `~/.local/bin/node` — absent from non-login PATH, use full path or `bash -lc`).
 5. **Update the page doc** in `PAGES/` if the change touched a web page (see "Page docs").
 6. **Log the work**: investigations, fixes, discoveries, decisions and HW findings go into `HISTORIC/<pack>/HISTORICO.md` (short entry, same session — see "Pack history" below).
+7. **NO pull requests unless the owner asks**: close the work with commit + push to the main branch. Never open a PR on your own initiative (`gh pr create` is blocked by the guard without `TAREFAS_PR_OK=1`).
 
 ## Agent artifacts layout (MANDATORY — no exceptions)
 To keep the repo root clean, every agent-produced artifact goes in a dedicated folder. Never leave files in the repo root.
