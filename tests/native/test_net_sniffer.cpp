@@ -706,7 +706,7 @@ TEST_CASE("Modbus TCP malformed/truncated/resync: no invented values, partial qu
     CHECK(col.obs[0].correlated == 1u);
 
     // Truncated response prefix stays buffered until the rest arrives.
-    netSnifferModbusCtx ctx2;
+    NetSnifferModbusCtx ctx2;
     netSnifferModbusCtxInit(&ctx2);
     ObsCollector col2;
     std::vector<uint8_t> req3 = makeMbapFrame(50u, 1u, reqPdu);
