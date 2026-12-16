@@ -213,6 +213,7 @@ static void camFbPublish(camera_fb_t* fb, uint32_t nowMs) {
     if (!fb) return;
     camera_fb_t* ret1 = nullptr;
     camera_fb_t* ret2 = nullptr;
+    camera_fb_t* ret3 = nullptr;
     bool handed = false;
     int slot = -1;
 
@@ -223,25 +224,50 @@ static void camFbPublish(camera_fb_t* fb, uint32_t nowMs) {
         s_cacheGen++;
         const uint32_t gen = s_cacheGen;
 
-        // 1) Photo cache ("latest", one-shot readers). Kept only when the
-        // buffer budget allows it: viewers + latest + one DMA buffer must fit in
-        // fb_count, otherwise the driver runs out of buffers and fb_get()
-        // starves (P6: camFbKeepLatest()).
+        // 1) Photo cache ("latest", one-shot readers). Kept when buffer budget
+        // allows it (viewers + latest + 1 DMA <= fb_count). Also used as pin()
+        // fallback when a mailbox handoff is missed (P1 T5). On S3 with
+        // fb_count==3/viewers==1 this is false — so the mailbox replace below
+        // is the critical stall fix, and pin() falls back to latest only when
+        // it was actually kept.
         const bool keepLatest = camFbKeepLatest(s_activeFbCount, CAM_MAX_MJPEG_CLIENTS);
         if (keepLatest) camFbRefRetain(&s_fbRefs, slot);
-        const int oldLatest = s_latestSlot;
+        int oldLatest = s_latestSlot;
         s_latestSlot = keepLatest ? slot : -1;
 
-        // 2) One mailbox per viewer, filled only while empty (MJPEG2SD rule) —
-        // a slow viewer drops frames instead of pinning the pump, and cannot
-        // starve the other viewer (its own mailbox is independent).
+            // 2) One mailbox per viewer. Fill when empty; when full, REPLACE with the
+        // newer frame so a slow/stuck viewer never blocks progress (it gets the
+        // latest on next pin, not a stale frame). This also breaks the S3 stall
+        // where mailbox stayed full, publish kept dropping, and delivery froze
+        // (P0/P1 T5: streamFrames stuck, fbHeld=2, capture healthy). The publish
+        // ref makes the new slot safe to retain even if we release the old one.
         for (int m = 0; m < CAM_MAX_MJPEG_CLIENTS; m++) {
-            if (s_mailboxSlot[m] < 0) {
+            const int oldMb = s_mailboxSlot[m];
+            if (oldMb < 0) {
                 camFbRefRetain(&s_fbRefs, slot);
                 s_mailboxSlot[m] = slot;
                 s_mailboxGen[m] = gen;
                 handed = true;
+            } else if (oldMb == slot) {
+                s_mailboxGen[m] = gen;   // same slot: just refresh gen
+                handed = true;
+            } else if (oldMb != oldLatest) {
+                // Replace stale/undrained mailbox frame with the newer one.
+                // Real S3 stall case: keepLatest is false => oldLatest == -1, so the
+                // mailbox fills then drops forever while the viewer is mid-send.
+                // Replacing keeps the newest frame pending and guarantees progress.
+                camFbRefRetain(&s_fbRefs, slot);
+                s_mailboxSlot[m] = slot;
+                s_mailboxGen[m] = gen;
+                handed = true;
+                camera_fb_t* r = camFbReleaseLocked(oldMb);
+                if (r) {
+                    if (!ret2) ret2 = r; else if (!ret1) ret1 = r; else ret3 = r;
+                }
             }
+            // oldMb == oldLatest: same slot carries latest+mailbox refs; skip
+            // replace to avoid double-release. One-cycle staleness at most, and
+            // this case only occurs when keepLatest is true.
         }
 
         s_streamCacheValid = true;
@@ -258,6 +284,7 @@ static void camFbPublish(camera_fb_t* fb, uint32_t nowMs) {
     if (slot < 0) esp_camera_fb_return(fb);   // table full: drop, never leak
     if (ret1) esp_camera_fb_return(ret1);
     if (ret2) esp_camera_fb_return(ret2);
+    if (ret3) esp_camera_fb_return(ret3);
     if (handed) { s_diagPubOk++; xSemaphoreGive(s_frameSema); }
     else s_diagPubDrop++;
 }
@@ -1838,6 +1865,21 @@ const uint8_t* cameraStreamFramePin(CamStreamPin* pin, uint32_t afterGen) {
             ptr = s_fbPtr[slot]->buf;
             pin->slot = (uint8_t)slot;
             pin->gen  = s_mailboxGen[m];
+            pin->len  = s_fbPtr[slot]->len;
+        }
+    }
+    // Fallback (P1 T5): if mailbox was missed/emptied but a newer frame was
+    // published, serve "latest" so delivery never freezes (the S3 stall showed
+    // capture healthy + mailbox not delivering). Only when latest is strictly
+    // newer than afterGen to avoid re-sending the same frame as "new".
+    if (!ptr) {
+        const int slot = s_latestSlot;
+        if (slot >= 0 && camFbRefValid(&s_fbRefs, slot) && s_fbPtr[slot] &&
+            s_fbPtr[slot]->len > 0 && s_cacheGen > afterGen &&
+            camFbRefRetain(&s_fbRefs, slot) > 0) {
+            ptr = s_fbPtr[slot]->buf;
+            pin->slot = (uint8_t)slot;
+            pin->gen  = s_cacheGen;
             pin->len  = s_fbPtr[slot]->len;
         }
     }

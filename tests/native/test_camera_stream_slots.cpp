@@ -191,3 +191,80 @@ TEST_CASE("S3 mailbox model: slow viewer does not block continuous publish") {
     CHECK(mailbox == -1);
     CHECK(camFbRefHeld(&t) == 0); // no leaked frame/buffer
 }
+
+// P1 T5 (real stall): when the viewer is mid-send (holds pinned frame) the
+// mailbox fills with one frame and further publishes used to DROP (mailbox
+// full) — so the viewer, after finishing, took one stale frame then the next
+// publish had to refill; under the real 2-task timing this produced the
+// observed freeze (streamFrames stuck, fbHeld=2, capture healthy). The fix
+// REPLACES the mailbox frame with the newer one. This models the interleaved
+// publish/pin sequence of the real S3 path.
+TEST_CASE("S3 mailbox replace: slow viewer mid-send does not stall delivery") {
+    int mailbox = -1;
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    int published = 0;   // frames made available to viewer (filled or replaced)
+    int delivered = 0;
+    int latestSlot = -1;
+
+    auto publish = [&]() {
+        int slot = camFbRefInsert(&t);           // ref=1 (publish own)
+        REQUIRE(slot >= 0);
+        // (keepLatest false as on real S3: fbCount=3, viewers=1 => 3 >= 2+1 false)
+        const int oldMb = mailbox;
+        if (oldMb < 0) {
+            camFbRefRetain(&t, slot);            // mailbox ref
+            mailbox = slot;
+        } else {
+            // REPLACE: retain new, swap, release old mailbox ref
+            camFbRefRetain(&t, slot);
+            mailbox = slot;
+            camFbRefRelease(&t, oldMb);
+        }
+        // publish drops own ref
+        camFbRefRelease(&t, slot);
+        latestSlot = slot;
+        published++;
+        return true;
+    };
+    auto viewer_take = [&]() {
+        if (mailbox < 0) return false;
+        int slot = mailbox;
+        mailbox = -1;                              // pin takes mailbox ref
+        int left = camFbRefRelease(&t, slot);      // viewer done
+        CHECK(left == 0);
+        delivered++;
+        return true;
+    };
+
+    // Frame 1: publish then viewer pins it (takes mailbox ref, holds while sending).
+    publish();
+    REQUIRE(mailbox >= 0);
+    int pinned = mailbox; mailbox = -1;           // viewer pins (mid-send)
+
+    // While viewer is mid-send holding `pinned`, 5 publishes arrive. Old code:
+    // mailbox fills once then DROPs the rest -> only 1 frame pending, and the
+    // handoff can stall. Replace keeps the newest pending.
+    for (int i = 0; i < 5; i++) publish();
+    CHECK(mailbox >= 0);                           // mailbox holds newest
+    CHECK(camFbRefHeld(&t) == 2);                  // pinned + mailbox newest
+
+    // Viewer finishes sending pinned frame, then takes mailbox.
+    CHECK(camFbRefRelease(&t, pinned) == 0);       // unpin old
+    REQUIRE(viewer_take());                        // takes newest
+    CHECK(delivered == 1);
+
+    // Repeat: hold one pinned frame while bursts of publishes arrive.
+    for (int round = 0; round < 20; round++) {
+        publish();
+        REQUIRE(mailbox >= 0);
+        pinned = mailbox; mailbox = -1;            // viewer pins
+        for (int i = 0; i < 3; i++) publish();    // burst while mid-send
+        REQUIRE(mailbox >= 0);                     // never loses the pending frame
+        CHECK(camFbRefRelease(&t, pinned) == 0);   // viewer done with old
+        REQUIRE(viewer_take());                    // always makes progress
+    }
+    CHECK(delivered == 21);
+    CHECK(mailbox == -1);
+    CHECK(camFbRefHeld(&t) == 0);                  // no leaked frame
+}
