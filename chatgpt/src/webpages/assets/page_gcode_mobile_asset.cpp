@@ -424,7 +424,7 @@ const char PAGE_GCODE_MOBILE_TAIL[] PROGMEM = R"GMOBILETAIL(  <div class="msg" i
   var STEPS = 5;
   var STEP_SEND = 1, STEP_PREVIEW = 2, STEP_PLAY = 3, STEP_JOG = 4, STEP_SYS = 5;
   var FRAME_POWER_PCT = 5;
-  var FRAME_FEED = 1200;
+  var FRAME_FEED = 2000;
   var JOG_FEED = 1000;                  // XY jog feed (mm/min)
   var JOG_FEED_Z = 300;                 // Z jog feed, deliberately slower
   var MEASURE_TIMEOUT_MS = 45000;       // frame-bbox on a big SD file takes ~20 s

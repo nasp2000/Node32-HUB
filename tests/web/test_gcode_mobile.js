@@ -410,7 +410,7 @@ async function run() {
       ok(/^M3 S/.test(cmds[4]), 'tool on only after the corner');
       is(cmds[9], 'M5', 'tool off at end of trace');
       is(cmds[10], 'M5', 'tool off again before the return move');
-      ok(/^G90 G21 G1 X5\.000 Y10\.000 F1200$/.test(cmds[11]), 'centre return after trace: ' + cmds[11]);
+      ok(/^G90 G21 G1 X5\.000 Y10\.000 F2000$/.test(cmds[11]), 'centre return after trace: ' + cmds[11]);
       ok(doc.getElementById('gmMsg').textContent.indexOf('Outline done') >= 0, 'done message');
     });
 
@@ -434,7 +434,7 @@ async function run() {
 
     await test('frame parks the tool back at the CENTRE, tool off, at the end', function () {
       var cmds = cmdsSent(win);
-      is(cmds[cmds.length - 1], 'G90 G21 G1 X5.000 Y10.000 F1200', 'centre of the box');
+      is(cmds[cmds.length - 1], 'G90 G21 G1 X5.000 Y10.000 F2000', 'centre of the box');
       is(cmds[cmds.length - 2], 'M5', 'tool off before the return');
     });
 

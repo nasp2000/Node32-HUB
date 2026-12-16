@@ -100,7 +100,7 @@ The SD list and the Log scroll **inside** their box; everything else is fixed.
 | **USE** (SD) | confirms the SD file and asks the controller for its bounds (`frame-bbox`) |
 | **SEND** (Phone) | `POST /api/grbl/upload-gcode-stream` (SD) or `/api/grbl/psram-upload` (PSRAM) |
 | Preview `↻` | streams `/api/grbl/read-gcode-text` and rebuilds the toolpath |
-| **FRAME** (on Preview) | outline at **5 % of the controller's `spindle_max_rpm`** (1000 → `S50`), F1200, tool off on the way to the corner, a tool-off `M5` at the end of the trace and then a separate tool-off move back to the **centre** once the trace reaches IDLE |
+| **FRAME** (on Preview) | outline at **5 % of the controller's `spindle_max_rpm`** (1000 → `S50`), F2000, tool off on the way to the corner, a tool-off `M5` at the end of the trace and then a separate tool-off move back to the **centre** once the trace reaches IDLE |
 | **START** | `/api/grbl/stream?path=` (SD job) or `/api/grbl/psram-stream`; refused while alarmed |
 | **PAUSE / RESUME / STOP** | `/api/grbl/pause` `/resume` `/cancel`. RESUME after a board-side link pause (`rx_stall`) also sends cycle start (`~`), because that pause feeds the machine hold |
 | **UNLOCK / RESUME JOB** (alarm) | `$X` · `/api/grbl/resume-alarm` (`confirm=1`) |
@@ -228,7 +228,7 @@ Environment, Node32-OEE, etc.
 | 3 | Old page had no SD list and no preview | fixed |
 | 4 | `frame-bbox` on a 9.8 MB file takes ~21 s on the ESP32 → indeterminate bar, 45 s timeout, Play does not depend on it | by design |
 | 5 | Preview capped at 40 000 points / 25 s and flagged `partial` | by design |
-| 6 | Frame runs at a fixed 5 % of `spindle_max_rpm` / F1200, starts from the corner with the tool off and returns to the centre; jog feeds fixed (1000 XY / 300 Z) | by design |
+| 6 | Frame runs at a fixed 5 % of `spindle_max_rpm` / F2000, starts from the corner with the tool off and returns to the centre; jog feeds fixed (1000 XY / 300 Z) | by design |
 | 7 | SD upload buffers the file in PSRAM on the controller (48 MB cap); the phone guards at 48 MB | by design |
 | 8 | Frame was merged into Preview (a button), so the wizard is 5 screens | fixed |
 | 9 | OTA/restart confirmed with a dialog; HOME/ZERO/RESET/0,0 with two taps; taps are never swallowed (only a drag > 14 px cancels) | fixed |
