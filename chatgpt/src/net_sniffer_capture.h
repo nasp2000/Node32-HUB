@@ -15,7 +15,7 @@
 #define NET_SNIFFER_RING_SLOTS        64u
 #define NET_SNIFFER_FRAME_MAX_BYTES   2048u
 #define NET_SNIFFER_FLOW_CAPACITY     64u
-#define NET_SNIFFER_PARSE_VERSION     0u   // Phase 1: no parsers yet
+#define NET_SNIFFER_PARSE_VERSION     1u   // Phase 2: passive TCP + Modbus TCP
 
 struct NetSnifferRingSlot {
     uint32_t ms;

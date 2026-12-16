@@ -1,5 +1,5 @@
 #pragma once
-// net_sniffer.h — public API for the passive network sniffer (Phase 1 skeleton).
+// net_sniffer.h — public API for the passive network sniffer (Phase 2: TCP + Modbus TCP).
 // Compiled only when ENABLE_NET_SNIFFER==1; inline stubs otherwise.
 
 #include <stdint.h>

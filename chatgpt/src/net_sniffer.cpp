@@ -1,26 +1,22 @@
 #include "feature_flags.h"
 #if ENABLE_NET_SNIFFER==1
-// net_sniffer.cpp — module state, PSRAM flow table (empty in Phase 1),
-// worker task and read-only snapshot for /api/net-sniffer/status.
+// net_sniffer.cpp — module state, TCP flow pool, Modbus TCP parser wiring,
+// PSRAM value store, worker task and read-only status snapshot.
 
 #include "net_sniffer.h"
+#include "net_sniffer_proto.h"
+#include "net_sniffer_tcp.h"
+#include "net_sniffer_modbus_tcp.h"
+#include "net_sniffer_store.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <string.h>
 
-struct NetSnifferFlowEntry {
-    uint32_t srcIp;
-    uint32_t dstIp;
-    uint16_t srcPort;
-    uint16_t dstPort;
-    uint32_t lastMs;
-    uint8_t  used;
-    uint8_t  quality;
-};
+static_assert(NET_SNIFFER_TCP_FLOW_CAPACITY == NET_SNIFFER_FLOW_CAPACITY,
+              "TCP flow table and status capacity must match");
 
-static NetSnifferFlowEntry* s_flows = nullptr;
 static std::atomic<bool> s_ready(false);
 static std::atomic<bool> s_workerStop(false);
 static std::atomic<bool> s_workerRunning(false);
@@ -31,23 +27,63 @@ static std::atomic<uint32_t> s_flowsCreated(0);
 static std::atomic<uint32_t> s_flowsExpired(0);
 static TaskHandle_t s_workerTask = nullptr;
 
+static void netSnifferOnObservation(void* user, const NetSnifferObservation* obs) {
+    (void)user;
+    if (obs) netSnifferStoreRuntimeObserve(obs);
+}
+
+static void netSnifferOnSlotReset(void* user, uint32_t slot) {
+    (void)user;
+    netSnifferModbusRuntimeResetSlot(slot);
+}
+
+static void netSnifferOnTcpChunk(void* user, uint32_t slot,
+                                 const NetSnifferTcpChunk* chunk) {
+    (void)user;
+    if (!chunk) return;
+    if (netSnifferProtoProbe(&chunk->tuple) != NET_SNIFFER_PROTO_MODBUS_TCP) return;
+    netSnifferModbusRuntimeFeed(slot, &chunk->tuple, chunk->direction,
+                                 chunk->data, chunk->len, chunk->ms,
+                                 chunk->quality, chunk->discontinuity,
+                                 netSnifferOnObservation, nullptr);
+}
+
+static void netSnifferSyncFlowStats() {
+    NetSnifferTcpTable* table = netSnifferTcpRuntimeTable();
+    if (!table) return;
+    s_flowCount.store(table->active, std::memory_order_relaxed);
+    s_flowsCreated.store(table->created, std::memory_order_relaxed);
+    s_flowsExpired.store(table->expired, std::memory_order_relaxed);
+}
+
 static void netSnifferWorkerTask(void* param) {
     (void)param;
+    uint32_t lastAgeMs = 0u;
+    bool agedOnce = false;
     while (!s_workerStop.load(std::memory_order_acquire)) {
         bool processed = false;
         const uint8_t* data = nullptr;
         size_t len = 0;
         uint32_t ms = 0;
         while (netSnifferCapturePeek(&data, &len, &ms)) {
-            (void)data;
-            (void)ms;
-            // Phase 1 skeleton: worker drains the ring and counts frames.
-            // TCP reassembly/parsers land in Phase 2.
             s_framesProcessed.fetch_add(1u, std::memory_order_relaxed);
             s_bytesProcessed.fetch_add((uint32_t)len, std::memory_order_relaxed);
+            netSnifferTcpRuntimeFeedFrame(data, len, ms, netSnifferOnTcpChunk,
+                                          netSnifferOnSlotReset, nullptr);
             netSnifferCapturePop();
             processed = true;
             if (s_workerStop.load(std::memory_order_acquire)) break;
+        }
+        netSnifferSyncFlowStats();
+
+        uint32_t nowMs = (uint32_t)millis();
+        if (!agedOnce || (uint32_t)(nowMs - lastAgeMs) >= 1000u) {
+            agedOnce = true;
+            lastAgeMs = nowMs;
+            netSnifferTcpRuntimeAge(nowMs, NET_SNIFFER_TCP_TIMEOUT_MS,
+                                    netSnifferOnSlotReset, nullptr);
+            netSnifferStoreRuntimeAge(nowMs);
+            netSnifferSyncFlowStats();
         }
         vTaskDelay(processed ? pdMS_TO_TICKS(1) : pdMS_TO_TICKS(10));
     }
@@ -57,19 +93,26 @@ static void netSnifferWorkerTask(void* param) {
 
 bool netSnifferBegin() {
     if (s_ready.load(std::memory_order_acquire)) return true;
-    if (!s_flows) {
-        s_flows = (NetSnifferFlowEntry*)heap_caps_calloc(
-            NET_SNIFFER_FLOW_CAPACITY, sizeof(NetSnifferFlowEntry),
-            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        if (!s_flows) return false;
+    if (!netSnifferTcpRuntimeBegin()) return false;
+    if (!netSnifferModbusRuntimeBegin()) {
+        netSnifferTcpRuntimeEnd();
+        return false;
     }
-    if (!netSnifferCaptureBegin()) return false;
+    if (!netSnifferStoreRuntimeBegin()) {
+        netSnifferModbusRuntimeEnd();
+        netSnifferTcpRuntimeEnd();
+        return false;
+    }
+    if (!netSnifferCaptureBegin()) {
+        netSnifferStoreRuntimeEnd();
+        netSnifferModbusRuntimeEnd();
+        netSnifferTcpRuntimeEnd();
+        return false;
+    }
 
     s_framesProcessed.store(0u, std::memory_order_relaxed);
     s_bytesProcessed.store(0u, std::memory_order_relaxed);
-    s_flowCount.store(0u, std::memory_order_relaxed);
-    s_flowsCreated.store(0u, std::memory_order_relaxed);
-    s_flowsExpired.store(0u, std::memory_order_relaxed);
+    netSnifferSyncFlowStats();
     s_workerStop.store(false, std::memory_order_release);
     s_workerRunning.store(true, std::memory_order_release);
     BaseType_t ok = xTaskCreatePinnedToCore(netSnifferWorkerTask, "net_sniffer",
@@ -78,6 +121,9 @@ bool netSnifferBegin() {
         s_workerRunning.store(false, std::memory_order_release);
         s_workerTask = nullptr;
         netSnifferCaptureEnd();
+        netSnifferStoreRuntimeEnd();
+        netSnifferModbusRuntimeEnd();
+        netSnifferTcpRuntimeEnd();
         return false;
     }
     s_ready.store(true, std::memory_order_release);
@@ -94,10 +140,9 @@ void netSnifferStop() {
     s_workerTask = nullptr;
     s_ready.store(false, std::memory_order_release);
     netSnifferCaptureEnd();
-    if (s_flows) {
-        heap_caps_free(s_flows);
-        s_flows = nullptr;
-    }
+    netSnifferStoreRuntimeEnd();
+    netSnifferModbusRuntimeEnd();
+    netSnifferTcpRuntimeEnd();
     s_flowCount.store(0u, std::memory_order_relaxed);
     s_flowsCreated.store(0u, std::memory_order_relaxed);
     s_flowsExpired.store(0u, std::memory_order_relaxed);
@@ -120,7 +165,7 @@ bool netSnifferSnapshot(NetSnifferStatus* out) {
     out->worker.framesProcessed = s_framesProcessed.load(std::memory_order_relaxed);
     out->worker.bytesProcessed = s_bytesProcessed.load(std::memory_order_relaxed);
     out->flows.active = s_flowCount.load(std::memory_order_relaxed);
-    out->flows.capacity = NET_SNIFFER_FLOW_CAPACITY;
+    out->flows.capacity = NET_SNIFFER_TCP_FLOW_CAPACITY;
     out->flows.created = s_flowsCreated.load(std::memory_order_relaxed);
     out->flows.expired = s_flowsExpired.load(std::memory_order_relaxed);
     return ready;
@@ -130,11 +175,9 @@ void netSnifferReset() {
     netSnifferCaptureResetStats();
     s_framesProcessed.store(0u, std::memory_order_relaxed);
     s_bytesProcessed.store(0u, std::memory_order_relaxed);
-    if (s_flows) {
-        memset(s_flows, 0, NET_SNIFFER_FLOW_CAPACITY * sizeof(NetSnifferFlowEntry));
-    }
-    s_flowCount.store(0u, std::memory_order_relaxed);
-    s_flowsCreated.store(0u, std::memory_order_relaxed);
-    s_flowsExpired.store(0u, std::memory_order_relaxed);
+    netSnifferTcpRuntimeReset();
+    netSnifferModbusRuntimeReset();
+    netSnifferStoreRuntimeReset();
+    netSnifferSyncFlowStats();
 }
 #endif // ENABLE_NET_SNIFFER==1
