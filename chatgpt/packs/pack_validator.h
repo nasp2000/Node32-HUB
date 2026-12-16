@@ -37,6 +37,16 @@
   #endif
 #endif
 
+// Passive network sniffer requires the P4 RMII Ethernet path.
+#if defined(ENABLE_NET_SNIFFER) && ENABLE_NET_SNIFFER==1
+  #if !defined(ENABLE_ETHERNET) || ENABLE_ETHERNET!=1
+  #error "PACK ERROR: ENABLE_NET_SNIFFER=1 requires ENABLE_ETHERNET=1."
+  #endif
+  #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
+  #error "PACK ERROR: ENABLE_NET_SNIFFER=1 requires TARGET_BOARD_P4=1."
+  #endif
+#endif
+
 // Modbus sub-protocols require the Modbus core.
 #if defined(ENABLE_MODBUS_RTU) && ENABLE_MODBUS_RTU==1
   #if !defined(ENABLE_MODBUS) || ENABLE_MODBUS==0

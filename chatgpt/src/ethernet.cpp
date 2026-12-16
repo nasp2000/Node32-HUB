@@ -41,6 +41,9 @@
 #include "sensors/sensor_mq135_config.h"
 #include "sensors/sensor_mq135.h"
 #include "feature_flags.h"
+#if ENABLE_NET_SNIFFER==1
+#include "net_sniffer_capture.h"
+#endif
 #if ENABLE_HX711==1
 #include "sensors/sensor_hx711_config.h"
 #endif
@@ -234,7 +237,19 @@ static err_t (*_ethPrevLinkOutput)(struct netif*, struct pbuf*) = nullptr;
 
 static err_t ethernetCountRx(struct pbuf* p, struct netif* n) {
     _ethRxFrames = _ethRxFrames + 1u;
+#if ENABLE_NET_SNIFFER==1
+    return netSnifferTapThenPrev(
+        [p]() {
+            netSnifferTapFrame(p ? (const uint8_t*)p->payload : nullptr,
+                               p ? (size_t)p->len : (size_t)0,
+                               (uint32_t)millis());
+        },
+        [p, n]() -> err_t {
+            return _ethPrevInput ? _ethPrevInput(p, n) : ERR_OK;
+        });
+#else
     return _ethPrevInput ? _ethPrevInput(p, n) : ERR_OK;
+#endif
 }
 static err_t ethernetCountTx(struct netif* n, struct pbuf* p) {
     _ethTxFrames = _ethTxFrames + 1u;

@@ -34,6 +34,10 @@
 #undef ENABLE_ETHERNET
 #define ENABLE_ETHERNET 1
 
+// --- Passive network sniffer skeleton (T6 Fase 1) ---
+#undef ENABLE_NET_SNIFFER
+#define ENABLE_NET_SNIFFER 1
+
 // --- RS232: no transceiver on this pack, and the module is not compiled in.
 //     ENABLE_RS232 0 keeps its Home button, /rs232 route and UART2 out of the
 //     binary (P4 CNC / CAM do the same). Task stacks must not land in the P4

@@ -12,6 +12,9 @@ static void bootLogDrainQueue();
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
 #include "weekly_rollup.h"   // once-a-day Modbus/TDK/Amada/IPG weekly files
 #include "webpages/handlers_unified/ws_camera.h"  // P9: /ws/cam status push (no-op off flag)
+#if ENABLE_NET_SNIFFER==1
+#include "net_sniffer.h"
+#endif
 #include "p4_clock.h"        // P6: one clock read per hot pass / opt-in bench
 #if SCREEN_TYPE == 3
 #include "touch7_log.h" // T7LOG heartbeat (loop alive proof on UART0)
@@ -79,6 +82,12 @@ void loop() {
     // 🔄 ASYNC SCHEDULER: Process pending non-blocking tasks (ESPHome-style)
     asyncScheduler.update();
 
+#if ENABLE_NET_SNIFFER==1
+    {
+        static bool s_netSnifferTried = false;
+        if (!s_netSnifferTried) s_netSnifferTried = netSnifferBegin();
+    }
+#endif
 #if ENABLE_BUZZER == 1
     buzzerLoop(); // Advance active beep pattern (non-blocking)
 #endif

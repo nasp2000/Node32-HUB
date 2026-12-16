@@ -42,6 +42,7 @@ TEST_CASE("all ENABLE_* defaults are numeric 0 or 1") {
     CHECK(isZeroOrOne(ENABLE_HELP_TEXTS));
     CHECK(isZeroOrOne(ENABLE_RS232_XONXOFF));
     CHECK(isZeroOrOne(ENABLE_SNIFFER));
+    CHECK(isZeroOrOne(ENABLE_NET_SNIFFER));
     CHECK(isZeroOrOne(ENABLE_ETHERNET));
     CHECK(isZeroOrOne(ENABLE_ETHERNET_W5500));
     CHECK(isZeroOrOne(ENABLE_AHT20_BMP280));
@@ -114,6 +115,7 @@ TEST_CASE("hardware-dependent modules are off by default (must opt-in)") {
     CHECK(ENABLE_ASYNC_WEBSOCKET == 0);
     CHECK(ENABLE_DB25 == 0);
     CHECK(ENABLE_SNIFFER == 0);
+    CHECK(ENABLE_NET_SNIFFER == 0);
     CHECK(ENABLE_MQ135 == 0);
     CHECK(ENABLE_HX711 == 0);
     CHECK(ENABLE_INA226 == 0);
