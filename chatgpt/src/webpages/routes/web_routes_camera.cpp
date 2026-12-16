@@ -108,6 +108,7 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
                                  now - s->lastSendMs, period)) {
                 return RESPONSE_TRY_AGAIN;
             }
+            cameraDiagResendInc();
         }
         s->hdrLen = snprintf(s->hdr, sizeof(s->hdr),
             "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",

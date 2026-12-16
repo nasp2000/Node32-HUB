@@ -140,3 +140,54 @@ TEST_CASE("fb refs: reset drops every slot and starts from zero") {
     CHECK(camFbRefInsert(&t) == 0);
     CHECK(camFbRefHeld(&t) == 1);
 }
+
+
+// P0 diag (T5): model the S3 mailbox invariant with the refcount primitives.
+// "Publish continuous + viewer slow" must not freeze delivery: publish fills the
+// mailbox only when empty; viewer taking the mailbox frees it so the next
+// publish lands. A slow viewer drops intermediate frames but never blocks
+// progress (no stall).
+TEST_CASE("S3 mailbox model: slow viewer does not block continuous publish") {
+    // Minimal mailbox state: -1 empty, else holds a slot index.
+    int mailbox = -1;
+    CamFbRefTable t;
+    camFbRefReset(&t);
+    int published = 0;
+    int delivered = 0;
+
+    auto publish = [&](int /*frameNo*/) {
+        if (mailbox >= 0) return false;          // mailbox full: drop (real S3 code)
+        int slot = camFbRefInsert(&t);           // ref=1 (publish's own)
+        REQUIRE(slot >= 0);
+        // mailbox takes a ref (real: camFbRefRetain before handing to mailbox)
+        camFbRefRetain(&t, slot);                 // ref=2
+        mailbox = slot;
+        // publish drops its own ref (real: camFbReleaseLocked after handoff)
+        camFbRefRelease(&t, slot);                // ref=1 (mailbox owns it)
+        published++;
+        return true;
+    };
+    auto viewer_take = [&]() {
+        if (mailbox < 0) return false;
+        int slot = mailbox;
+        mailbox = -1;                              // pin takes the mailbox ref
+        int left = camFbRefRelease(&t, slot);      // viewer done -> ref 0
+        CHECK(left == 0);                          // last ref -> back to driver
+        delivered++;
+        return true;
+    };
+
+    // 30 frames produced; viewer only consumes every 5th opportunity: must keep
+    // progressing (no deadlock/stall) and never leak refs.
+    for (int i = 0; i < 30; i++) {
+        publish(i);                                // may drop if mailbox full
+        if (i % 5 == 0) viewer_take();             // slow viewer
+    }
+    // drain
+    viewer_take();
+
+    CHECK(published >= 6);    // at least the frames the viewer could take
+    CHECK(delivered == published);
+    CHECK(mailbox == -1);
+    CHECK(camFbRefHeld(&t) == 0); // no leaked frame/buffer
+}

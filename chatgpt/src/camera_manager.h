@@ -152,6 +152,14 @@ uint32_t cameraStreamLastPublishMs();
 // and the driver will starve. Always 0 on P4 (it keeps the ring).
 uint8_t cameraFbHeldNow();
 
+// P0 diag (T5): stream delivery counters (monotonic per session, reset on start).
+// pubOk = frame published to a viewer mailbox/slot; pubDrop = no slot/mailbox;
+// pinOk = viewer pinned a new frame; pinEmpty = pin found nothing; resend =
+// filler re-sent held frame (keepalive/producer stopped).
+void cameraDiagStats(uint32_t* pubOk, uint32_t* pubDrop, uint32_t* pinOk,
+                     uint32_t* pinEmpty, uint32_t* resend);
+void cameraDiagResendInc();
+
 // Monotonic MJPEG frames served in the current stream session (0 after stop).
 // Diagnostics: proves frames actually flow (curl: read twice, must increase).
 uint32_t cameraStreamFramesSentTotal();

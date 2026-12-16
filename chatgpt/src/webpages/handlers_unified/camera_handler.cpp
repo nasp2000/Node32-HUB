@@ -154,6 +154,16 @@ String cameraBuildStatusJson() {
     // P4 (refcount): driver buffers held right now. 0 idle, 1-3 while streaming
     // (latest + viewer); a rising number means a leaked reference.
     doc["fbHeld"] = (int)cameraFbHeldNow();
+    // P0 diag (T5): delivery counters to localise "freeze after seconds" (no logic change).
+    {
+        uint32_t pubOk=0, pubDrop=0, pinOk=0, pinEmpty=0, resend=0;
+        cameraDiagStats(&pubOk, &pubDrop, &pinOk, &pinEmpty, &resend);
+        doc["pubOk"] = pubOk;
+        doc["pubDrop"] = pubDrop;
+        doc["pinOk"] = pinOk;
+        doc["pinEmpty"] = pinEmpty;
+        doc["resend"] = resend;
+    }
     // P10: instrumentation with the same names the reference build publishes.
     // `fbNull` (P2) stays for compatibility; `fbNullCount` is the canonical name.
     doc["fbNullCount"] = cameraFbNullCount();

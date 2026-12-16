@@ -125,6 +125,15 @@ static uint32_t  s_lastH264PumpMs = 0;
 // staging pump is feeding, the recorder must not run a second capture.
 static volatile uint32_t s_lastPumpFeedMs = 0;
 
+// P0 diag (T5): delivery counters to prove "freeze = publish not reaching
+// viewer" vs "viewer not pinning". Monotonic per stream session (reset on
+// start). Diagnostic only — no logic change.
+static volatile uint32_t s_diagPubOk    = 0;
+static volatile uint32_t s_diagPubDrop  = 0;
+static volatile uint32_t s_diagPinOk    = 0;
+static volatile uint32_t s_diagPinEmpty = 0;
+static volatile uint32_t s_diagResend   = 0;
+
 // Binary semaphore — posted by cameraLoop() after each cache update.
 // Stream consumers (MJPEG viewers, recorder, vision) sleep until a new frame arrives.
 static SemaphoreHandle_t s_frameSema = nullptr;
@@ -249,7 +258,8 @@ static void camFbPublish(camera_fb_t* fb, uint32_t nowMs) {
     if (slot < 0) esp_camera_fb_return(fb);   // table full: drop, never leak
     if (ret1) esp_camera_fb_return(ret1);
     if (ret2) esp_camera_fb_return(ret2);
-    if (handed) xSemaphoreGive(s_frameSema);
+    if (handed) { s_diagPubOk++; xSemaphoreGive(s_frameSema); }
+    else s_diagPubDrop++;
 }
 
 // Release everything held (session stop / camera stop): every frame goes back
@@ -1163,12 +1173,15 @@ static void cameraPumpTick(uint32_t nowMs) {
                     }
                     xSemaphoreGive(s_streamCacheMux);
                     if (published) {
+                        s_diagPubOk++;
                         // Notify stream consumers: a new frame is ready in the cache.
                         // Using a binary semaphore: give (post) even if already given — the
                         // next consumer take will succeed. This works because binary semaphores
                         // in FreeRTOS queue a maximum of one notification; excess gives are
                         // no-ops, which is fine — the consumer only needs the latest frame.
                         xSemaphoreGive(s_frameSema);
+                    } else {
+                        s_diagPubDrop++;
                     }
                 }
                 // P4 staging buffer is reused, not freed (see above).
@@ -1333,6 +1346,17 @@ uint8_t cameraFbHeldNow() {
 #endif
 }
 
+// P0 diag (T5): counters read by /api/camera/status (and resend inc from route).
+void cameraDiagResendInc() { s_diagResend++; }
+void cameraDiagStats(uint32_t* pubOk, uint32_t* pubDrop, uint32_t* pinOk,
+                     uint32_t* pinEmpty, uint32_t* resend) {
+    if (pubOk) *pubOk = s_diagPubOk;
+    if (pubDrop) *pubDrop = s_diagPubDrop;
+    if (pinOk) *pinOk = s_diagPinOk;
+    if (pinEmpty) *pinEmpty = s_diagPinEmpty;
+    if (resend) *resend = s_diagResend;
+}
+
 // Heartbeat for the recorder's idle pump: millis() of the last frame the
 // staging pump handed to the MJPEG recorder (0 = never). cameraRecordTick()
 // only captures on its own when this is stale, so a running staging pump is
@@ -1430,6 +1454,7 @@ bool cameraStreamStart() {
     s_publishCursor = -1;
     s_lastStreamCaptureMs = 0;
     camPumpJitterReset(&s_pumpJitter);  // P3: fresh cadence window per session
+    s_diagPubOk = 0; s_diagPubDrop = 0; s_diagPinOk = 0; s_diagPinEmpty = 0; s_diagResend = 0;
     return true;
 }
 
@@ -1830,6 +1855,7 @@ const uint8_t* cameraStreamFramePin(CamStreamPin* pin, uint32_t afterGen) {
     }
     xSemaphoreGive(s_streamCacheMux);
 #endif
+    if (ptr) s_diagPinOk++; else s_diagPinEmpty++;
     return ptr;
 }
 
