@@ -359,6 +359,14 @@ jobs:
               exit 1
             fi
             echo ">>> release $TAG exists — replacing asset and notes"
+            # the build names carry a timestamp, so an overwrite would stack a second set
+            keep="$(basename "$ZIP") $(basename "$BUNDLE") $(basename "$SUMS")"
+            gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | while read -r asset; do
+              case " $keep " in
+                *" $asset "*) ;;
+                *) gh release delete-asset "$TAG" "$asset" --repo "$REPO" -y || true ;;
+              esac
+            done
             gh release upload "$TAG" "$ZIP" "$BUNDLE" "$SUMS" --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release_notes.md
           else
