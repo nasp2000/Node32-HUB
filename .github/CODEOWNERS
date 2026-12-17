@@ -1,0 +1,12 @@
+# Default owner for every path — keep reviews on the project owner.
+* @nasp2000
+
+# Per-area owners (reference for agents: who owns what).
+/chatgpt/packs/ @nasp2000
+/chatgpt/src/ @nasp2000
+/chatgpt/scripts/ @nasp2000
+/tests/ @nasp2000
+/site/ @nasp2000
+/PAGES/ @nasp2000
+/.github/ @nasp2000
+PINOUT.html @nasp2000
