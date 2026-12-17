@@ -41,7 +41,7 @@ String modbusCsvPathNow(const char* source) {
     return sd_layout::dayDataFile(sys, source ? source : "MODBUS", String(day), "csv");
 }
 
-bool modbusCsvAppendSd(const String& rel, const String& rows) {
+bool modbusCsvAppendSd(const String& rel, const String& rows, const char* header) {
 #if ENABLE_SDCARD==1
     if (!sdMutexLock(pdMS_TO_TICKS(1500))) return false;
     // The direct writers bypass the SD pipeline that creates /<sys>.
@@ -54,7 +54,7 @@ bool modbusCsvAppendSd(const String& rel, const String& rows) {
     const bool isNew = !SD_MMC.exists(rel.c_str());
     File f = SD_MMC.open(rel.c_str(), isNew ? FILE_WRITE : FILE_APPEND);
     if (!f) { sdMutexUnlock(); return false; }
-    if (f.size() == 0) f.println(MODBUS_CSV_HEADER);
+    if (f.size() == 0) f.println(header ? header : MODBUS_CSV_HEADER);
     f.print(rows);
     f.close();
     sdMutexUnlock();
@@ -65,7 +65,7 @@ bool modbusCsvAppendSd(const String& rel, const String& rows) {
 #endif
 }
 
-bool modbusCsvAppendFlash(const String& rel, const String& rows) {
+bool modbusCsvAppendFlash(const String& rel, const String& rows, const char* header) {
 #if ENABLE_FILESYSTEM==1
     if (!littlefsBegin() || !littlefsMounted()) return false;
     if (littlefsFreeBytes() < (1024ULL * 1024ULL)) return false;   // /config reserve
@@ -83,7 +83,7 @@ bool modbusCsvAppendFlash(const String& rel, const String& rows) {
     }
     File f = LittleFS.open(path.c_str(), FILE_APPEND);
     if (!f) { lfsMutexUnlock(); return false; }
-    if (f.size() == 0) f.println(MODBUS_CSV_HEADER);
+    if (f.size() == 0) f.println(header ? header : MODBUS_CSV_HEADER);
     f.print(rows);
     f.close();
     lfsMutexUnlock();
@@ -94,7 +94,13 @@ bool modbusCsvAppendFlash(const String& rel, const String& rows) {
 #endif
 }
 
+static uint32_t s_modbusCsvWrites = 0;
+
+static void modbusCsvCountWrite() { s_modbusCsvWrites++; }
+
 } // namespace
+
+uint32_t modbusCsvWriteCount() { return s_modbusCsvWrites; }
 
 const char* modbusCsvTypeName(uint8_t dataType) {
     switch (dataType) {
@@ -107,7 +113,7 @@ const char* modbusCsvTypeName(uint8_t dataType) {
     }
 }
 
-void modbusCsvAppendRows(const String& rows, const char* source) {
+void modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const char* header) {
     if (rows.isEmpty()) return;
     // Same clock rule as every other day-file writer: no valid clock (NTP or a
     // battery RTC applied at boot) means no file — never a 1970 name.
@@ -120,7 +126,9 @@ void modbusCsvAppendRows(const String& rows, const char* source) {
 #if ENABLE_USB_MSC_STORAGE==1
     if (usbMscReady()) {
         static bool s_usbWarned = false;
-        if (!usbMscAppendFile(rel.c_str(), rows) && !s_usbWarned) {
+        if (usbMscAppendFile(rel.c_str(), rows)) {
+            modbusCsvCountWrite();
+        } else if (!s_usbWarned) {
             s_usbWarned = true;
             sendVirtualMessage(String(F("USB pen: CSV write failed: ")) + rel, WARN);
         }
@@ -128,10 +136,14 @@ void modbusCsvAppendRows(const String& rows, const char* source) {
     }
 #endif
     if (sdcardShouldUseSD()) {
-        modbusCsvAppendSd(rel, rows);
+        if (modbusCsvAppendSd(rel, rows, header)) modbusCsvCountWrite();
         return;
     }
-    modbusCsvAppendFlash(rel, rows);
+    if (modbusCsvAppendFlash(rel, rows, header)) modbusCsvCountWrite();
 }
 
+
+void modbusCsvAppendRows(const String& rows, const char* source) {
+    modbusCsvAppendRowsWithHeader(rows, source, MODBUS_CSV_HEADER);
+}
 #endif // ENABLE_MODBUS==1

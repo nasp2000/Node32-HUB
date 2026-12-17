@@ -30,7 +30,7 @@ function plc(rack, slot) {
            regs: [{ addr: 0, type: 0, label: 'Word 0', unit: '', scale: 1, log: true }] };
 }
 
-function load(devices) {
+function load(devices, live) {
   const cfg = { enabled: true, devices: devices };
   const tests = [];
   const vc = new VirtualConsole();
@@ -48,7 +48,7 @@ function load(devices) {
         if (url.indexOf('/api/modbus/config') === 0)
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(cfg))) });
         if (url.indexOf('/api/modbus/live') === 0)
-          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(live || []) });
         if (url.indexOf('/api/s7/test') === 0) {
           tests.push(url);
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ success: true, pdu: 240 }) });
@@ -93,6 +93,23 @@ function tick() { return new Promise(r => setTimeout(r, 15)); }
       const card = h.d.querySelector('.plc');
       const sel = card.querySelector('select:not([data-k="type"])');
       is(sel.value, '0,2', 'selected preset');
+    });
+  }
+  {
+    const live = [{ name: 'S7 Sim', protocol: 1, enabled: true, s7Err: 0, s7Code: 0,
+      pollCount: 7, errorCount: 0,
+      regs: [{ label: 'Word 0', unit: '', val: 4660, ok: true },
+             { label: 'Temp', unit: 'C', val: 12.5, ok: true }] }];
+    const h = load([plc(0, 1)], live);
+    await tick(); await tick();
+    test('Live values renders the PLC registers and write controls', () => {
+      is(h.errors.length, 0, 'script errors: ' + h.errors.join(' | '));
+      const liveEl = h.d.getElementById('live');
+      ok(liveEl.textContent.indexOf('Word 0') >= 0, 'register label: ' + liveEl.textContent);
+      ok(liveEl.textContent.indexOf('4660.000') >= 0, 'register value: ' + liveEl.textContent);
+      ok(liveEl.textContent.indexOf('12.500') >= 0, 'second register: ' + liveEl.textContent);
+      ok(h.d.getElementById('wr_w_0'), 'write word input');
+      ok(h.d.getElementById('wr_v_0'), 'write value input');
     });
   }
   console.log('\nResults: ' + passed + '/' + (passed + failed) + ' passed, ' + failed + ' failed');

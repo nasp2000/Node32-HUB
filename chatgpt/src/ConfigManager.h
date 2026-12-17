@@ -78,6 +78,7 @@ private:
     SpiRamJsonDocument recipDoc;         // recipients_slots + numeric_rules → /config/recipients.json — in PSRAM
     SpiRamJsonDocument schedDoc;         // sched_cmd + sched_dt + counters  → /config/sched.json — in PSRAM
     SpiRamJsonDocument modbusDoc;        // modbus section (devices array can be large) → /config/modbus.json — in PSRAM
+    SpiRamJsonDocument snifferDoc;       // net-sniffer options/rules → /config/sniffer.json — in PSRAM
 
     const unsigned long SAVE_DELAY = 1200; // Wait at least 1.2s after the last change before persisting
     const uint32_t SAVE_LOOP_PROTECTION_THRESHOLD = 100; // Max saves per minute (alarm threshold)
@@ -302,7 +303,8 @@ public:
         config(24576),      // 24KB pool (16KB filled in real use: alerts import then lost slots; PSRAM plentiful)
         recipDoc(8192),     // recipients_slots (user-typed names + emails arrays) + numeric_rules, 2x worst case
         schedDoc(ENABLE_SCHEDULER == 1 ? 8192 : 256),   // 8KB if scheduler active (SCHED_DT_SLOT_MAX dt slots + sched_cmd slots + last_run_day anchors: 16 full dt slots measure ~5.9KB); 256B otherwise
-        modbusDoc(ENABLE_MODBUS == 1 ? 32768 : 256)     // 32KB if modbus active: 4 devices x 32 registers x all fields (~25KB) must fit with margin; 256B otherwise
+        modbusDoc(ENABLE_MODBUS == 1 ? 32768 : 256),    // 32KB if modbus active: 4 devices x 32 registers x all fields (~25KB) must fit with margin; 256B otherwise
+        snifferDoc(16384)                               // sniffer CSV toggles + match rules (max 32)
     { initDefaults(); }
 
     // Returns a mutable reference to a top-level section of the config document.
@@ -311,6 +313,7 @@ public:
     // "modbus" is routed to modbusDoc to keep the large devices array out of the core pool.
     JsonVariant getSection(const char* key) {
         if (strcmp(key, "modbus") == 0) return modbusDoc["modbus"];
+        if (strcmp(key, "sniffer") == 0) return snifferDoc["sniffer"];
         return config[key];
     }
     
@@ -345,6 +348,7 @@ public:
         STEM_DO,
         STEM_FTP,
         STEM_TDKLAMBDA,
+        STEM_SNIFFER,
         STEM_COUNT
     };
     uint32_t stemHash[STEM_COUNT] = {0};
@@ -747,6 +751,13 @@ public:
         modbusDoc = SpiRamJsonDocument(ENABLE_MODBUS == 1 ? 32768 : 256);
         return deserializeJson(modbusDoc, json) == DeserializationError::Ok &&
                modbusDoc["modbus"].is<JsonObject>();
+    }
+
+    // Replace /config/sniffer.json from serialized JSON (fresh pool per save).
+    bool replaceSnifferSectionJson(const String& json) {
+        snifferDoc = SpiRamJsonDocument(16384);
+        return deserializeJson(snifferDoc, json) == DeserializationError::Ok &&
+               snifferDoc["sniffer"].is<JsonObject>();
     }
 
     bool saveSection(const char* stem);

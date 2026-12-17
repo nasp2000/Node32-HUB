@@ -161,7 +161,10 @@ TEST_CASE("sniffer module has no send sockets or transmit APIs") {
         "net_sniffer_s7.cpp",
         "net_sniffer_fins.h",
         "net_sniffer_store.h",
-        "net_sniffer_store.cpp"
+        "net_sniffer_store.cpp",
+        "net_sniffer_match.h",
+        "net_sniffer_integration.h",
+        "net_sniffer_integration.cpp"
     };
     const char* forbidden[] = {
         "WiFiClient", "EthernetClient", "WiFiServer", "EthernetServer",
@@ -209,23 +212,89 @@ TEST_CASE("capture hook only reads pbuf and returns the original input result") 
     CHECK(tap < prev);
 }
 
-TEST_CASE("sniffer routes/handlers expose GET-only read-only snapshots") {
+TEST_CASE("sniffer snapshots stay GET; explicit POST enables/disables runtime only") {
     const std::string routes = stripComments(
         readSrc("webpages/routes/web_routes_sniffer.cpp"));
     CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/status\"") !=
           std::string::npos);
     CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/values\"") !=
           std::string::npos);
+    CHECK(routes.find("registerApiRoute(\"POST\", \"/api/net-sniffer/enable\"") !=
+          std::string::npos);
     CHECK(routes.find("registerPageGet(\"/net-sniffer\"") != std::string::npos);
-    CHECK(routes.find("POST") == std::string::npos);
     CHECK(routes.find("HTTP_POST") == std::string::npos);
 
     const std::string handler = stripComments(
         readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
-    CHECK(handler.find("POST") == std::string::npos);
-    CHECK(handler.find("configManager") == std::string::npos);
-    CHECK(handler.find("save") == std::string::npos);
-    CHECK(handler.find("write") == std::string::npos);
+    CHECK(handler.find("POST\", \"/api/net-sniffer/enable") == std::string::npos); // route file owns path
+    CHECK(handler.find("handleNetSnifferEnablePost") != std::string::npos);
+    CHECK(handler.find("netSnifferSetEnabled(enable)") != std::string::npos);
+    CHECK(handler.find("handleNetSnifferConfigGet") != std::string::npos);
+    CHECK(handler.find("handleNetSnifferConfigPost") != std::string::npos);
+    CHECK(handler.find("replaceSnifferSectionJson") != std::string::npos);
+    CHECK(handler.find("saveSection(\"sniffer\")") != std::string::npos);
+    CHECK(handler.find("netSnifferIntegrationReloadConfig") != std::string::npos);
+    CHECK(handler.find("write(") == std::string::npos);
     CHECK(handler.find("sendVirtualMessage") == std::string::npos);
     CHECK(handler.find("Serial.") == std::string::npos);
+    CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/config\"") != std::string::npos);
+    CHECK(routes.find("registerApiRoute(\"POST\", \"/api/net-sniffer/config\"") != std::string::npos);
+
+    const std::string api = stripComments(readSrc("net_sniffer.cpp"));
+    CHECK(api.find("bool netSnifferSetEnabled(bool enable)") != std::string::npos);
+    CHECK(api.find("netSnifferStop();") != std::string::npos);
+    CHECK(api.find("return netSnifferBegin();") != std::string::npos);
+}
+
+
+TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX lines") {
+    const std::string integ = stripComments(
+        readSrc("net_sniffer_integration.cpp"));
+    CHECK(integ.find("modbusCsvAppendRowsWithHeader(String(row), \"SNIFFER\"") != std::string::npos);
+    CHECK(integ.find("modbusCsvAppendRows(String(row), \"MODBUS\")") != std::string::npos);
+    CHECK(integ.find("netSnifferRuleMatches(&r, obs)") != std::string::npos);
+    CHECK(integ.find("netSnifferIntegrationReloadConfig") != std::string::npos);
+    CHECK(integ.find("modbusCsvWriteCount") == std::string::npos); // direct count lives in modbus_csv
+    CHECK(integ.find("injectFn(line, len)") != std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_PROTO_FINS) return") != std::string::npos);
+
+    const std::string cfg = stripComments(readSrc("rs232_config_impl.h"));
+    CHECK(cfg.find("netSnifferIntegrationSetRxInject") != std::string::npos);
+    CHECK(cfg.find("snifferInjectLine(line, len)") != std::string::npos);
+    CHECK(cfg.find("netSnifferSetIntegrationCallbacks(netSnifferCsvLogObservation") !=
+          std::string::npos);
+    CHECK(cfg.find("netSnifferRxInjectObservation") != std::string::npos);
+
+    const std::string csvH = stripComments(readSrc("modbus_csv.h"));
+    CHECK(csvH.find("uint32_t modbusCsvWriteCount();") != std::string::npos);
+    const std::string csvCpp = stripComments(readSrc("modbus_csv.cpp"));
+    CHECK(csvCpp.find("modbusCsvCountWrite();") != std::string::npos);
+    CHECK(csvCpp.find("uint32_t modbusCsvWriteCount()") != std::string::npos);
+
+    const std::string handler = stripComments(
+        readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(handler.find("modbusCsvWriteCount()") != std::string::npos);
+    CHECK(handler.find("netSnifferRxInjects()") != std::string::npos);
+}
+
+TEST_CASE("P4_MODBUS home Modules section links the sniffer page") {
+    const std::string home = stripComments(readSrc("webpages/renderers/home_page_renderer.h"));
+    const size_t packPos = home.find("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack");
+    CHECK(packPos != std::string::npos);
+    const size_t linkPos = home.find("href='/net-sniffer'", packPos);
+    CHECK(linkPos != std::string::npos);
+    CHECK(linkPos > packPos);
+    CHECK(home.rfind("#if ENABLE_NET_SNIFFER==1", linkPos) > packPos);
+}
+
+TEST_CASE("ConfigManager persists sniffer options/rules in own file") {
+    const std::string cmH = stripComments(readSrc("ConfigManager.h"));
+    const std::string cmCpp = stripComments(readSrc("ConfigManager.cpp"));
+    CHECK(cmH.find("SpiRamJsonDocument snifferDoc") != std::string::npos);
+    CHECK(cmH.find("replaceSnifferSectionJson") != std::string::npos);
+    CHECK(cmCpp.find("saveStem(STEM_SNIFFER, stemPath(\"sniffer\")") != std::string::npos);
+    CHECK(cmCpp.find("parseJsonFile(snifferPath, snifferFileDoc") != std::string::npos);
+    CHECK(cmCpp.find("writeJsonAtomic(stemPath(\"sniffer\")") != std::string::npos);
+    CHECK(cmCpp.find("snifferDoc[\"sniffer\"][\"raw_csv\"]") != std::string::npos);
+    CHECK(cmCpp.find("snifferDoc[\"sniffer\"][\"daily_csv\"]") != std::string::npos);
 }

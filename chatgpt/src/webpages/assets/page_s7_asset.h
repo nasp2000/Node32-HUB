@@ -148,15 +148,16 @@ function s7Why(lv){
 }
 function renderLive(){
  var l=s7list(); if(!LIVE){el('live').textContent='No live data.';return;}
- var html=l.map(function(d){
+ var html=l.map(function(d,di){
   var lv=(LIVE||[]).filter(function(x){return x.name===d.name;})[0];
   if(!lv) return '<p class="muted">'+esc(d.name)+': no data yet.</p>';
-  +'<div class="row" style="margin:6px 0 8px"><span class="muted" style="font-size:12px">Write</span>'
-  +'<input type="number" min="0" max="65535" placeholder="word" id="wr_w_'+di+'" style="width:80px" title="Palavra (índice DBW) a escrever">'
-  +'<input type="number" min="0" max="65535" placeholder="value" id="wr_v_'+di+'" style="width:90px" title="Valor 16-bit a escrever">'
-  +'<button class="s7-compact" type="button" onclick="s7Write('+di+')" style="background:#0e7490;color:white;border:none;cursor:pointer" title="Escreve a palavra no PLC (Write Var)">Escrever</button>'
-  +'<span id="wr_s_'+di+'" class="muted" style="font-size:12px"></span></div>'
-  return '<div style="margin:0 0 12px"><b>'+esc(d.name)+'</b> <span class="muted">polls '+lv.pollCount+' · errors '+lv.errorCount+'</span>'+s7Why(lv)+'<table><tbody>'
+  return '<div style="margin:0 0 12px"><b>'+esc(d.name)+'</b> <span class="muted">polls '+lv.pollCount+' · errors '+lv.errorCount+'</span>'+s7Why(lv)
+   +'<div class="row" style="margin:6px 0 8px"><span class="muted" style="font-size:12px">Write</span>'
+   +'<input type="number" min="0" max="65535" placeholder="word" id="wr_w_'+di+'" style="width:80px" title="Palavra (índice DBW) a escrever">'
+   +'<input type="number" min="0" max="65535" placeholder="value" id="wr_v_'+di+'" style="width:90px" title="Valor 16-bit a escrever">'
+   +'<button class="s7-compact" type="button" onclick="s7Write('+di+')" style="background:#0e7490;color:white;border:none;cursor:pointer" title="Escreve a palavra no PLC (Write Var)">Escrever</button>'
+   +'<span id="wr_s_'+di+'" class="muted" style="font-size:12px"></span></div>'
+   +'<table><tbody>'
    +(lv.regs||[]).map(function(r){return '<tr><td>'+esc(r.label)+'</td><td class="'+(r.ok?'ok':'err')+'">'+Number(r.val).toFixed(3)+'</td><td class="muted">'+esc(r.unit||'')+'</td></tr>';}).join('')
    +'</tbody></table></div>';}).join('');
  el('live').innerHTML = html || '<p class="muted">No S7 PLC configured.</p>';}

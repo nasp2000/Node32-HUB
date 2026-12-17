@@ -4,6 +4,10 @@
 #include "heap_trace.h"
 #include "diag_trace.h"
 #include "littlefs_manager.h" // littlefsBegin() — no-SD crash-log fallback
+#if ENABLE_NET_SNIFFER==1
+#include "net_sniffer.h"
+#include "net_sniffer_integration.h"
+#endif
 
 #if ENABLE_RS232==1
 // Function to update baudrate by index.
@@ -199,6 +203,17 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             // This block runs for any Modbus-enabled config regardless of RTU/TCP mode;
             // S7 PLCs also live in this section, so an enabled S7 device starts the
             // task even when the Modbus master switch is off.
+#if ENABLE_NET_SNIFFER==1
+            // Passive sniffer observations reuse the same standard sinks even
+            // when no Modbus poll device is configured: day CSV
+            // (modbusCsvAppendRows, source MODBUS) and RX buffer + recipient/
+            // alert rules (snifferInjectLine).
+            netSnifferIntegrationSetRxInject([](const char* line, size_t len) {
+                snifferInjectLine(line, len);
+            });
+            netSnifferSetIntegrationCallbacks(netSnifferCsvLogObservation,
+                                              netSnifferRxInjectObservation);
+#endif
             uint8_t devCount = modbusLoadDevicesFromConfig();
             if (devCount > 0 && (mbEn || modbusAnyEnabledS7())) {
                 // Wrapper: every poll line goes into the RX ring (the "Receção de Dados"

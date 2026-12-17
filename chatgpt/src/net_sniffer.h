@@ -31,11 +31,22 @@ struct NetSnifferStatus {
 };
 
 #if ENABLE_NET_SNIFFER==1
+struct NetSnifferObservation; // fwd (net_sniffer_proto.h)
+typedef void (*NetSnifferCsvFn)(const NetSnifferObservation* obs);
+typedef void (*NetSnifferRxFn)(const NetSnifferObservation* obs);
+
 bool netSnifferBegin();
 void netSnifferStop();
 bool netSnifferIsReady();
 bool netSnifferSnapshot(NetSnifferStatus* out);
 void netSnifferReset();
+// Runtime enable/disable (starts/stops capture + worker; not persisted).
+bool netSnifferSetEnabled(bool enable);
+// Optional pack integration: log observed values to the module day CSV and
+// inject RX lines for recipient/alert rules. nullptr disables a sink.
+void netSnifferSetIntegrationCallbacks(NetSnifferCsvFn csvFn, NetSnifferRxFn rxFn);
+void netSnifferNoteRxInject();
+uint32_t netSnifferRxInjects();
 #else
 static inline bool netSnifferBegin() { return false; }
 static inline void netSnifferStop() {}
@@ -45,4 +56,8 @@ static inline bool netSnifferSnapshot(NetSnifferStatus* out) {
     return false;
 }
 static inline void netSnifferReset() {}
+static inline bool netSnifferSetEnabled(bool) { return false; }
+static inline void netSnifferSetIntegrationCallbacks(void (*)(const void*), void (*)(const void*)) {}
+static inline void netSnifferNoteRxInject() {}
+static inline uint32_t netSnifferRxInjects() { return 0; }
 #endif

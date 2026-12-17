@@ -1,4 +1,4 @@
-// /net-sniffer page — read-only status/values render, filtering and pagination.
+// /net-sniffer page — status/values, pagination, runtime toggle and CSV/match config.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -47,13 +47,18 @@ function makeEntry(i, protocol) {
   };
 }
 
-function makeStatus(version) {
+function makeStatus(version, ready) {
+  if (ready === undefined) ready = true;
   return {
-    ready: true,
-    worker_running: true,
+    ready: ready,
+    worker_running: ready,
     promiscuous: false,
     parse_version: version,
     queue_capacity: 64,
+    free_heap: 234567,
+    min_free_heap: 198765,
+    csv_writes: 12,
+    rx_injects: 12,
     capture: {
       frames_seen: 120, frames_ipv4_tcp: 90, frames_unsupported: 30,
       frames_queued: 80, bytes_queued: 54000, queue_drops: 1, queue_depth: 3
@@ -129,8 +134,9 @@ function text(doc, id) {
   assert(!!doc.querySelector('.page.net-sniffer'), 'page shell .page.net-sniffer exists');
   assert(!!doc.querySelector('.page.net-sniffer > .wrap'), 'page has .wrap shell');
   assert(doc.querySelector('a.btn[href="/"]'), 'Home link first in shell');
-  assert(doc.querySelectorAll('form').length === 0, 'read-only page has no form');
-  assert(doc.querySelectorAll('input,textarea').length === 0, 'read-only page has no editable input');
+  assert(doc.querySelectorAll('form').length === 0, 'page has no form');
+  assert(doc.getElementById('snifferRawCsv') && doc.getElementById('snifferDailyCsv'), 'CSV toggles present');
+  assert(doc.querySelectorAll('#snifferRulesBody input').length === 0, 'no rule inputs before loading rules');
   assertEq(typeof win.snifferLoadValues, 'function', 'page functions are reachable');
 
   // Initial load: status + first page of values.
@@ -142,6 +148,9 @@ function text(doc, id) {
   assertEq(text(doc, 'snifferDrops'), '1', 'queue drops');
   assertEq(text(doc, 'snifferWorkerFrames'), '79 / 53000 B', 'worker counters');
   assertEq(text(doc, 'snifferFlows'), '2 / 64 (3 created, 1 expired)', 'flow state');
+  assertEq(doc.getElementById('snifferHeap'), null, 'heap info removed from page');
+  assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
+  assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state shows deactivate');
   assert(text(doc, 'snifferLastRefresh') !== '--', 'last refresh filled');
 
   assertEq(rows(doc).length, 10, 'first page renders 10 rows');
@@ -213,9 +222,31 @@ function text(doc, id) {
   assertEq(rows(doc).length, 2, 'refresh re-fetches filtered values');
   assertEq(text(doc, 'snifferPageInfo'), '1\u20132 / 2', 'refresh updates pagination info');
 
-  // Read-only contract: no non-GET fetch was issued.
+  // Read-only values until the explicit toggle is clicked: no POST yet.
   var posts = win.__postBodies || [];
-  assertEq(posts.length, 0, 'page performs no POST/write requests');
+  assertEq(posts.length, 0, 'no POST before toggle');
+
+  // Enable/disable button POSTs runtime state and reloads status.
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2, false);
+  win.__MOCK_API__['/api/net-sniffer/enable'] = { success: true, enabled: false };
+  win.__MOCK_API__['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] =
+      { protocol: 2, offset: 0, limit: 10, total: 0, count: 0, values: [] };
+  doc.getElementById('snifferEnable').click();
+  await wait(60);
+  posts = win.__postBodies || [];
+  assertEq(posts.length, 1, 'toggle issues one POST');
+  assertEq(posts[0].method, 'POST', 'toggle method');
+  assertEq(posts[0].body, 'enabled=0', 'deactivate body');
+  assertEq(text(doc, 'snifferReady'), 'No', 'status reflects stopped');
+  assertEq(text(doc, 'snifferEnable'), 'Activate sniffer', 'disabled state shows activate');
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2, true);
+  win.__MOCK_API__['/api/net-sniffer/enable'] = { success: true, enabled: true };
+  doc.getElementById('snifferEnable').click();
+  await wait(60);
+  posts = win.__postBodies || [];
+  assertEq(posts.length, 2, 'second toggle issues POST');
+  assertEq(posts[1].body, 'enabled=1', 'activate body');
+  assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state restored');
 
   // Empty result renders a visible empty state.
   win.__MOCK_API__['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] =
@@ -225,6 +256,80 @@ function text(doc, id) {
   assertEq(rows(doc).length, 1, 'empty result is one placeholder row');
   assert(rows(doc)[0].textContent.indexOf('No observed values yet.') >= 0, 'empty state text');
   assertEq(doc.getElementById('snifferNext').disabled, true, 'next disabled when empty');
+
+  // Tabs + CSV logging toggles + match rule rows (add/remove/save).
+  assertEq(doc.querySelectorAll('.sniffer-tab').length, 4, 'four tabs');
+  assertEq(doc.querySelectorAll('.sniffer-panel').length, 4, 'four panels');
+  win.snifferShowTab('rules');
+  assert(doc.getElementById('snifferTabRules').classList.contains('active'), 'rules tab active');
+  assert(!doc.getElementById('snifferTabStatus').classList.contains('active'), 'status tab hidden');
+  win.__postBodies = [];
+  win.__MOCK_API__['/api/net-sniffer/config'] = {
+    success: true, raw_csv: true, daily_csv: false,
+    rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
+  };
+  win.snifferLoadConfig();
+  await wait(50);
+  assertEq(doc.getElementById('snifferRawCsv').checked, true, 'raw_csv loaded');
+  assertEq(doc.getElementById('snifferDailyCsv').checked, false, 'daily_csv loaded');
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 1, 'one rule row loaded');
+  var label1 = doc.querySelector('#snifferRulesBody tr [data-k="label"]');
+  assertEq(label1.value, 'temp', 'rule label loaded');
+  doc.getElementById('snifferAddRule').click();
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 2, 'add rule row');
+  var row2 = doc.querySelectorAll('#snifferRulesBody tr')[1];
+  row2.querySelector('[data-k="protocol"]').value = '1';
+  row2.querySelector('[data-k="addr"]').value = '100';
+  row2.querySelector('[data-k="label"]').value = 'pressure';
+  row2.querySelector('[data-k="unit"]').value = 'bar';
+  row2.querySelector('[data-k="scale"]').value = '2';
+  row2.querySelector('[data-k="bias"]').value = '1.5';
+  doc.querySelector('#snifferRulesBody tr button').click();
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 1, 'remove rule row');
+  doc.getElementById('snifferSaveRules').click();
+  await wait(60);
+  var cfgPosts = (win.__postBodies || []).filter(function(p) { return p.url === '/api/net-sniffer/config'; });
+  assertEq(cfgPosts.length, 1, 'config save POST');
+  var saved = JSON.parse(cfgPosts[0].body);
+  assertEq(saved.raw_csv, true, 'saved raw_csv');
+  assertEq(saved.daily_csv, false, 'saved daily_csv');
+  assertEq(saved.rules.length, 1, 'saved rules length');
+  assertEq(saved.rules[0].protocol, 1, 'saved protocol');
+  assertEq(saved.rules[0].addr, 100, 'saved addr');
+  assertEq(saved.rules[0].label, 'pressure', 'saved label');
+  assertEq(saved.rules[0].unit, 'bar', 'saved unit');
+  assertEq(saved.rules[0].scale, 2, 'saved scale');
+  assertEq(saved.rules[0].bias, 1.5, 'saved bias');
+
+  // Backup export and load-from-file parsing (wrapped / raw / invalid).
+  assert(doc.getElementById('snifferBackupCfg'), 'backup button present');
+  assert(doc.getElementById('snifferLoadCfg'), 'load button present');
+  assert(doc.getElementById('snifferLoadFile').type === 'file', 'hidden file input');
+  var exported = JSON.parse(win.snifferExportConfig());
+  assert(exported.sniffer && Array.isArray(exported.sniffer.rules), 'export has sniffer.rules');
+  var parsedWrap = win.snifferParseConfigText(JSON.stringify({ sniffer: {
+    raw_csv: true, daily_csv: false,
+    rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
+  } }));
+  assertEq(parsedWrap.raw_csv, true, 'parse wrapped raw_csv');
+  assertEq(parsedWrap.daily_csv, false, 'parse wrapped daily_csv');
+  assertEq(parsedWrap.rules.length, 1, 'parse wrapped rules');
+  assertEq(parsedWrap.rules[0].label, 'temp', 'parse wrapped rule label');
+  assertEq(parsedWrap.rules[0].scale, 0.1, 'parse wrapped rule scale');
+  var parsedFlat = win.snifferParseConfigText(JSON.stringify({ raw_csv: false, daily_csv: true, rules: [] }));
+  assertEq(parsedFlat.rules.length, 0, 'parse flat empty rules');
+  assertEq(win.snifferParseConfigText('not json'), null, 'invalid json rejected');
+  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 9, label: 'x' }] })), null,
+      'invalid protocol rejected');
+  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: '' }] })), null,
+      'empty label rejected');
+  var many32 = [];
+  for (var ri = 0; ri < 32; ++ri) many32.push({ protocol: 2, db: 14000, addr: ri, label: 'r' + ri, unit: 'C', scale: 0.1, bias: 0 });
+  var parsed32 = win.snifferParseConfigText(JSON.stringify({ rules: many32 }));
+  assert(parsed32 && parsed32.rules.length === 32, '32 rules accepted');
+  var many33 = many32.concat([{ protocol: 2, db: 14000, addr: 32, label: 'r32' }]);
+  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: many33 })), null, '33 rules rejected');
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length <= 32, true, 'rule row table bounds');
 
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');
