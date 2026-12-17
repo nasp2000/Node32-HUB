@@ -20,13 +20,13 @@ bool cameraConfigLoad(CameraConfig& cfg) {
     File f = LittleFS.open(CAM_CFG_PATH, "r");
     if (!f) return false;
 
-    // PSRAM doc sized for the full schema: the page's 34 keys + the 13-key
-    // "motion" object (P1 added xclk_mhz). ArduinoJson v6 needs ~16 B/pair
-    // (~800 B total plus the copied label string); the old 896 B overflowed
-    // silently once lamp/auto_mode/cooldown/lamp_auto/total_events were added —
-    // save wrote truncated JSON, load failed parse, every boot fell back to
-    // defaults (CAM-39).
-    SpiRamJsonDocument doc(1536);
+    // PSRAM doc sized for the full schema: the page's 35 keys + the 13-key
+    // "motion" object (P1 added xclk_mhz, P2 item4 added stream_profile).
+    // ArduinoJson v6 needs ~16 B/pair; the old 896 B overflowed silently once
+    // lamp/auto_mode/cooldown/lamp_auto/total_events were added — save wrote
+    // truncated JSON, load failed parse, every boot fell back to defaults
+    // (CAM-39). 1664 B keeps headroom for the extra key.
+    SpiRamJsonDocument doc(1664);
     DeserializationError err = deserializeJson(doc, f);
     f.close();
     if (err != DeserializationError::Ok) return false;
@@ -58,6 +58,11 @@ bool cameraConfigLoad(CameraConfig& cfg) {
     // P1: the sensor clock is a closed set (10/16/20); a stale or crafted value
     // resolves to the default instead of clocking the sensor at an odd rate.
     cfg.xclk_mhz       = cameraXclkClampMhz((int)(doc["xclk_mhz"] | (int)cfg.xclk_mhz));
+    {
+        const int sp = doc["stream_profile"] | (int)cfg.stream_profile;
+        cfg.stream_profile = cameraStreamProfileValid(sp)
+            ? (uint8_t)sp : (uint8_t)CAM_STREAM_PROFILE_STANDARD;
+    }
     cfg.source         = doc["source"]         | cfg.source;
     cfg.p4_res_w       = doc["p4_res_w"]       | cfg.p4_res_w;
     cfg.p4_res_h       = doc["p4_res_h"]       | cfg.p4_res_h;
@@ -96,7 +101,7 @@ bool cameraConfigSave(const CameraConfig& cfg) {
     if (!littlefsBegin()) return false;
 
     // Allocate JSON doc in PSRAM (see capacity note in Load above).
-    SpiRamJsonDocument doc(1536);
+    SpiRamJsonDocument doc(1664);
     doc["framesize"]   = (uint8_t)cfg.framesize;
     doc["quality"]     = cfg.quality;
     doc["fps"]         = cfg.fps;
@@ -121,6 +126,7 @@ bool cameraConfigSave(const CameraConfig& cfg) {
     doc["auto_mode"]      = cfg.auto_mode;
     doc["lamp"]           = cfg.lamp;
     doc["xclk_mhz"]       = cfg.xclk_mhz;
+    doc["stream_profile"] = cfg.stream_profile;
     doc["source"]         = cfg.source;
     doc["p4_res_w"]       = cfg.p4_res_w;
     doc["p4_res_h"]       = cfg.p4_res_h;

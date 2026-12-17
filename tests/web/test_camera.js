@@ -224,6 +224,7 @@ var POLL_MS = 5000;
 // Options above the detected sensor max are disabled (never offered); if the
 // current selection sits above the max it is clamped to the highest allowed.
 var RES_OPTIONS = [
+  { v: 1,  label: '160x120'   },   // QQVGA (P2 item4 high-fps profile)
   { v: 6,  label: '320x240'   },
   { v: 10, label: '640x480'   },
   { v: 11, label: '800x600'   },
@@ -627,7 +628,7 @@ function run() {
   // Framework framesize enum -> option value. OV3660 tops at QXGA(19); OV5640 at 5MP(24).
   function maxResOptionFor(pids) { return RES_OPTIONS.map(function(o){return o.v;}).filter(function(v){return pids.indexOf(v) >= 0;}).pop(); }
   test('resolution options map to framework enum values', function() {
-    is(RES_OPTIONS.map(function(o){return o.v;}).join(','), '6,10,11,12,13,14,15,16,19,24');
+    is(RES_OPTIONS.map(function(o){return o.v;}).join(','), '1,6,10,11,12,13,14,15,16,19,24');
   });
   test('OV3660 capped at QXGA(19), never offered 5MP(24)', function() {
     is(maxResOptionFor([6,10,11,12,13,14,15,16,19]), 19);
@@ -762,6 +763,32 @@ function run() {
   test('fmtAec2: missing element (stale cached page) yields 0, no throw', function() {
     is(fmtAec2(null), 0);
     is(fmtAec2(undefined), 0);
+  });
+
+  console.log('  --- high-fps stream profile (P2 item4) ---');
+  test('page has explicit Stream profile selector with Standard/High FPS', function() {
+    var asset = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'assets', 'page_camera_asset.cpp'), 'utf8');
+    ok(asset.indexOf("id='selProfile'") >= 0, 'selProfile select present');
+    ok(asset.indexOf("onchange='profileCfg()'") >= 0, 'profileCfg handler wired');
+    ok(asset.indexOf("<option value='0'>Standard</option>") >= 0, 'standard default option');
+    ok(asset.indexOf("<option value='1'>High FPS (160x120)</option>") >= 0, 'high-fps explicit option');
+    ok(asset.indexOf("data-i18n-title='camTipProfile'") >= 0, 'profile tooltip key present');
+  });
+  test('profileCfg posts stream_profile and reloads config; manual edits clear preset', function() {
+    var asset = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'assets', 'page_camera_asset.cpp'), 'utf8');
+    ok(asset.indexOf("body:'stream_profile='+p.value") >= 0, 'posts stream_profile form field');
+    ok(asset.indexOf('function profileCfg()') >= 0, 'profileCfg defined');
+    ok(asset.indexOf("loadCfg();") >= 0, 'profileCfg refreshes controls');
+    ok(asset.indexOf("$('selProfile').value='0'") >= 0, 'manual cfg/preset clears profile selector');
+  });
+  test('handler + pure preset expose the profile and shared bundle', function() {
+    var h = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'handlers_unified', 'camera_handler.cpp'), 'utf8');
+    ok(h.indexOf('doc["streamProfile"]') >= 0, 'GET exposes streamProfile');
+    ok(h.indexOf('doc["streamProfileName"]') >= 0, 'GET exposes streamProfileName');
+    ok(h.indexOf('val("stream_profile")') >= 0, 'POST parses stream_profile');
+    ok(h.indexOf('cameraStreamProfilePreset(cfg.stream_profile)') >= 0, 'handler uses shared preset');
+    var p = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'camera_stream_profile.h'), 'utf8');
+    ok(p.indexOf('return {1, 14, 15, 16, 160, 120}') >= 0, 'high_fps preset = QQVGA/q14/15fps/XCLK16');
   });
 
   console.log('  --- poll interval ---');

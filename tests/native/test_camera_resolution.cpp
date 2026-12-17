@@ -7,6 +7,7 @@
 // Compiles the PRODUCTION units directly (no Arduino dependency):
 // camera_resolution.h is pure C/C++ (header table + parser decl).
 #include "../../chatgpt/src/camera_resolution.h"
+#include "../../chatgpt/src/camera_stream_profile.h"
 #include "../../chatgpt/src/camera_resolution.cpp"
 
 TEST_CASE("parse: valid WxH strings") {
@@ -235,6 +236,34 @@ TEST_CASE("xclk: documented steps pass, every other value falls back to 10") {
     CHECK(CAM_XCLK_DEFAULT_MHZ == 10);
     CHECK(CAM_XCLK_MIN_MHZ <= CAM_XCLK_DEFAULT_MHZ);
     CHECK(CAM_XCLK_DEFAULT_MHZ <= CAM_XCLK_MAX_MHZ);
+}
+
+TEST_CASE("stream profile: standard is inert/default, high_fps pads both P2 limits") {
+    CHECK(CAM_STREAM_PROFILE_STANDARD == 0);
+    CHECK(CAM_STREAM_PROFILE_HIGH_FPS == 1);
+    CHECK(cameraStreamProfileValid(0) == 1);
+    CHECK(cameraStreamProfileValid(1) == 1);
+    CHECK(cameraStreamProfileValid(2) == 0);
+    CHECK(cameraStreamProfileValid(-1) == 0);
+    CHECK(std::string(cameraStreamProfileName(0)) == "standard");
+    CHECK(std::string(cameraStreamProfileName(1)) == "high_fps");
+    CHECK(std::string(cameraStreamProfileName(9)) == "standard");
+
+    // Standard returns neutral zeros: callers must not overwrite stored fields.
+    CamStreamProfilePreset stdp = cameraStreamProfilePreset(CAM_STREAM_PROFILE_STANDARD);
+    CHECK(stdp.framesize == 0); CHECK(stdp.quality == 0);
+    CHECK(stdp.fps == 0); CHECK(stdp.xclk_mhz == 0);
+
+    // High FPS: QQVGA 160x120 (host framesize enum 1), q14, 15 fps, XCLK16.
+    CamStreamProfilePreset hp = cameraStreamProfilePreset(CAM_STREAM_PROFILE_HIGH_FPS);
+    CHECK(hp.framesize == 1);
+    CHECK(hp.quality == 14);
+    CHECK(hp.fps == 15);
+    CHECK(hp.xclk_mhz == 16);
+    CHECK(hp.width == 160); CHECK(hp.height == 120);
+    CHECK(cameraStreamProfilePreset(9).framesize == 0);  // invalid -> standard
+    // XCLK16 is an accepted documented step; fps is under the low-res ceiling.
+    CHECK(cameraXclkClampMhz(hp.xclk_mhz) == 16);
 }
 
 TEST_CASE("xclk: init fallback walks 20 -> 16 -> 10 and stops at the floor") {

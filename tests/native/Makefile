@@ -552,7 +552,7 @@ test_camera_psram_ring$(BIN_EXT): test_camera_psram_ring.cpp $(SRC_DIR)/camera_p
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ test_camera_psram_ring.cpp
 
 # --- camera_resolution: compiles the production parser + mode table (pure C, no Arduino deps) ---
-test_camera_resolution$(BIN_EXT): test_camera_resolution.cpp $(SRC_DIR)/camera_resolution.h $(SRC_DIR)/camera_resolution.cpp
+test_camera_resolution$(BIN_EXT): test_camera_resolution.cpp $(SRC_DIR)/camera_resolution.h $(SRC_DIR)/camera_stream_profile.h $(SRC_DIR)/camera_resolution.cpp
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_camera_resolution.cpp
 
 # --- camera_sensor: compiles production header (PID -> name/max framesize) ---
@@ -560,7 +560,7 @@ test_camera_sensor$(BIN_EXT): test_camera_sensor.cpp $(SRC_DIR)/camera_sensor_ma
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_camera_sensor.cpp
 
 # --- camera_api: standalone reimpl of /api/camera/config POST pipeline ---
-test_camera_api$(BIN_EXT): test_camera_api.cpp
+test_camera_api$(BIN_EXT): test_camera_api.cpp $(SRC_DIR)/camera_stream_profile.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ test_camera_api.cpp
 
 # --- camera_motion: standalone reimpl of motion integration guards ---

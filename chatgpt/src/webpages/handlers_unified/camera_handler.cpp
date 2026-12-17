@@ -12,6 +12,7 @@ void storNoteSdWrite(uint64_t bytes);
 #include "../../camera_record.h"
 #include "../../camera_motion.h"
 #include "../../camera_stream_policy.h"  // P10: camPumpPeriodMs (frame budget)
+#include "../../camera_stream_profile.h"  // P2 item4: explicit high-fps profile preset
 #include "../../camera_p4_h264.h"  // Fase 1: codec/bitrate clamps (pure header)
 #include "../../camera_p4_h264_enc.h"  // Fase 1: HW availability (stub off-P4)
 #include "../../camera_p4_vision.h"  // Fase 5: vision clamps (pure header)
@@ -340,8 +341,8 @@ void handleCameraSnapshotGet(HttpRequest& req, HttpResponse& res) {
 void handleCameraConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     CameraConfig cfg = cameraGetConfig();
-    // Fase 5: 1536 B PSRAM (was 1024) — vision keys + motion object headroom.
-    SpiRamJsonDocument doc(1536);
+    // Fase 5: 1664 B PSRAM (was 1536) — streamProfile keys + motion headroom.
+    SpiRamJsonDocument doc(1664);
     doc["framesize"]   = (int)cfg.framesize;
     doc["quality"]     = cfg.quality;
     doc["fps"]         = cfg.fps;              // stored preference: 0 = auto (P7)
@@ -376,6 +377,9 @@ void handleCameraConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["xclkAvail"]      = true;
     doc["xclkActive"]     = cameraXclkActiveMhz();
 #endif
+    // P2 item4: explicit stream profile selector + its bundle name.
+    doc["streamProfile"]     = cfg.stream_profile;
+    doc["streamProfileName"] = cameraStreamProfileName(cfg.stream_profile);
     doc["source"]         = cfg.source;
     // Fase 1 (Tarefa 5, CAM_P4 only): codec select + bitrate; h264Avail tells
     // the Rec tab whether the Codec block applies (P4 MIPI + HW encoder).
@@ -489,6 +493,27 @@ void handleCameraConfigPost(HttpRequest& req, HttpResponse& res) {
     CameraConfig cfg = cameraGetConfig();
     bool changed = false;
 
+    // P2 item4: high-fps streaming profile (S3/Cam-M). Selecting it applies the
+    // shared preset bundle (QQVGA/q14/15fps/XCLK16) atomically; explicit
+    // framesize/quality/fps/xclk fields later in the same body override it and
+    // return the profile to standard so the stored label never lies.
+#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
+    if (val("stream_profile").length()) {
+        const int sp = intval("stream_profile", (int)cfg.stream_profile);
+        if (cameraStreamProfileValid(sp)) {
+            cfg.stream_profile = (uint8_t)sp;
+            if (cfg.stream_profile == CAM_STREAM_PROFILE_HIGH_FPS) {
+                const CamStreamProfilePreset pr = cameraStreamProfilePreset(cfg.stream_profile);
+                cfg.framesize = (framesize_t)pr.framesize;
+                cfg.quality   = pr.quality;
+                cfg.fps       = pr.fps;
+                cfg.xclk_mhz  = pr.xclk_mhz;
+            }
+            changed = true;
+        }
+    }
+#endif
+
     if (val("framesize").length())  { int fs = intval("framesize", cfg.framesize); if (fs >= 0 && fs <= (int)FRAMESIZE_5MP) { cfg.framesize = (framesize_t)fs; changed = true; } }
     if (val("quality").length())    { cfg.quality = (uint8_t)clampI(intval("quality", cfg.quality), 0, 63); changed = true; }
     // P7: fps 0 = auto (follow the mode). 1-30 stays an explicit choice.
@@ -505,6 +530,13 @@ void handleCameraConfigPost(HttpRequest& req, HttpResponse& res) {
     // at an unknown rate. Applies on the next camera start (see
     // cameraApplyConfig) and is a persisted no-op on P4.
     if (val("xclk").length())           { cfg.xclk_mhz = cameraXclkClampMhz(intval("xclk", cfg.xclk_mhz)); changed = true; }
+    // A manual tweak of a profile-owned field turns the selection into standard
+    // (custom values), unless the body only selected a profile.
+    if ((val("framesize").length() || val("quality").length() || val("fps").length() || val("xclk").length()) &&
+        cfg.stream_profile != CAM_STREAM_PROFILE_STANDARD) {
+        cfg.stream_profile = CAM_STREAM_PROFILE_STANDARD;
+        changed = true;
+    }
     if (val("source").length())         { cfg.source = (uint8_t)clampI(intval("source", cfg.source), 0, 1); changed = true; }
     // Fase 1 (Tarefa 5): codec select (MJPEG default; H.264 opt-in, P4-only)
     // + bitrate 1000–8000 kbps. Off-P4 any H.264 ask folds to MJPEG.

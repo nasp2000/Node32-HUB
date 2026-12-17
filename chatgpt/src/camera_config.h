@@ -14,6 +14,7 @@
 #endif
 #include "camera_motion.h"  // MotionConfig
 #include "camera_resolution.h"  // CAM_XCLK_* (sensor clock policy, pure)
+#include "camera_stream_profile.h"  // explicit high-fps profile preset (pure)
 
 #define CAM_CFG_PATH      "/config/camera.json"
 #define CAM_CFG_TMP_PATH  "/config/camera.json.tmp"
@@ -55,6 +56,10 @@ struct CameraConfig {
     // timing); /api/camera/status reports the live value in `xclkActive`.
     // Ignored on P4 (MIPI/UVC carry their own clock; status says xclkAvail=false).
     uint8_t     xclk_mhz;
+    // P2 item4: explicit stream profile. 0=standard (default; stored fields
+    // unchanged), 1=high_fps (bundle: QQVGA/q14/15fps/XCLK16). Any manual edit
+    // of framesize/quality/fps/xclk returns the profile to standard.
+    uint8_t     stream_profile;
     uint8_t     source;          // Capture source: 0=native (DVP/S3, CSI/P4), 1=USB UVC (P4 only, ignored on S3)
     uint16_t    p4_res_w;        // P4 MIPI override width (0=auto: framesize dims, lenient)
     uint16_t    p4_res_h;        // P4 MIPI override height (0=auto)
@@ -104,6 +109,7 @@ inline CameraConfig cameraConfigDefaults() {
     c.auto_mode      = 0;
     c.lamp           = 0;
     c.xclk_mhz       = CAM_XCLK_DEFAULT_MHZ;
+    c.stream_profile = CAM_STREAM_PROFILE_STANDARD;
     c.source         = 0;
     c.p4_res_w       = 0;
     c.p4_res_h       = 0;

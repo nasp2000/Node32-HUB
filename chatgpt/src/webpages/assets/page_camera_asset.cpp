@@ -645,7 +645,8 @@ body{
         <button class='bp' id='bPrSafe' onclick='preset("safe",this)' title='Safe preset (tested stable on this hardware)' data-i18n-title='camTipPresetSafe'>Safe</button>
         <button class='bp' id='bPrEco' onclick='preset("eco",this)' title='Economy preset (QVGA, 8 fps, high compression — lowest CPU/bandwidth)' data-i18n-title='camTipPresetEco'>&#127811; Eco</button>
       </div>
-      <div class='rw'><label>Resolution</label><select id='selFr' onchange='cfg()' title='Camera resolution' data-i18n-title='camTipResolution'><option value='6'>320x240</option><option value='10'>640x480</option><option value='11'>800x600</option><option value='12'>1024x768</option><option value='13'>1280x720</option><option value='14'>1280x1024</option><option value='15'>1600x1200</option><option value='16'>1920x1080</option><option value='19'>2048x1536</option><option value='24'>2592x1944</option></select></div>
+      <div class='rw' id='rwProfile'><label>Stream profile</label><select id='selProfile' onchange='profileCfg()' title='Stream profile — Standard keeps your settings; High FPS applies QQVGA, q14, 15 fps and XCLK16 (restart the camera to apply XCLK)' data-i18n-title='camTipProfile'><option value='0'>Standard</option><option value='1'>High FPS (160x120)</option></select></div>
+      <div class='rw'><label>Resolution</label><select id='selFr' onchange='cfg()' title='Camera resolution' data-i18n-title='camTipResolution'><option value='1'>160x120</option><option value='6'>320x240</option><option value='10'>640x480</option><option value='11'>800x600</option><option value='12'>1024x768</option><option value='13'>1280x720</option><option value='14'>1280x1024</option><option value='15'>1600x1200</option><option value='16'>1920x1080</option><option value='19'>2048x1536</option><option value='24'>2592x1944</option></select></div>
       <div class='rw'><label>Quality</label><input type='range' id='slQ' min='4' max='63' value='20' oninput='cfg()' title='Image quality (lower=better)' data-i18n-title='camTipQuality'><span class='v' id='vQ'>20</span></div>
       <div class='rw'><label>FPS</label><input type='range' id='selFps' min='0' max='30' value='12' oninput='cfg()' title='Frames per second - 0 = auto (sensor rate for the mode)' data-i18n-title='camTipFps'><span class='v' id='vFps'>12</span></div>
       <div class='rw'><label>Gain ceiling</label><select id='slGc' onchange='cfg()' title='AGC gain ceiling' data-i18n-title='camTipGainCeil'><option value='0'>2x</option><option value='1'>4x</option><option value='2'>8x</option><option value='3'>16x</option><option value='4'>32x</option><option value='5'>64x</option><option value='6'>128x</option></select></div>
@@ -1015,6 +1016,7 @@ function upd(d){
   // pushes per-sensor values (OV5647 WxH modes vs USB quality/fps only).
   CurModel=(d&&d.model)||'';
   CurIsP4=!!(p4model||(d&&d.p4src)||LastResList);
+  if($('rwProfile'))$('rwProfile').style.display=CurIsP4?'none':'';
   if(d&&d.fpsMax!==undefined)CurFpsMax=d.fpsMax;
   applyPresetTitles();
   // Fase 3 (Tarefa 5): 5MP stills-only note — live geometry wider than the
@@ -1091,8 +1093,19 @@ function pCfg(b){
   if(T)clearTimeout(T);
   T=setTimeout(function(){fetch('/api/camera/config',{method:'POST',body:b,headers:{'Content-Type':'application/x-www-form-urlencoded'}}).then(function(r){return r.json()}).then(function(d){if(!d.success)customAlert('Config failed')})},400)
 }
+function profileCfg(){
+  var p=$('selProfile');if(!p)return;
+  fetch('/api/camera/config',{method:'POST',body:'stream_profile='+p.value,headers:{'Content-Type':'application/x-www-form-urlencoded'}})
+    .then(function(r){return r.json()}).then(function(d){
+      if(!d.success){customAlert(d.message||'Config failed');return}
+      loadCfg();
+    }).catch(function(){customAlert('Failed')})
+}
 function cfg(){
   var q=$('slQ').value,br=$('slBr').value,ct=$('slCt').value,sa=$('slSa').value;
+  // A manual resolution/quality/fps edit leaves the named profile (the backend
+  // also resets it to standard, keeping the selector honest).
+  if($('selProfile'))$('selProfile').value='0';
   if($('vQ'))$('vQ').textContent=q;if($('vBr'))$('vBr').textContent=br;if($('vCt'))$('vCt').textContent=ct;if($('vSa'))$('vSa').textContent=sa;
   if($('vFps'))$('vFps').textContent=fpsLabel($('selFps').value,LastEffFps);if($('vAeL'))$('vAeL').textContent=$('slAeL').value;
   var ag=$('slAgcG').value;if($('vAgcG'))$('vAgcG').textContent=(parseInt(ag)+1)+'x';
@@ -1311,6 +1324,7 @@ function preset(n,el){
   if($('chkAWB'))$('chkAWB').checked=c.awb;if($('chkAEC'))$('chkAEC').checked=c.aec;if($('chkAGC'))$('chkAGC').checked=c.agc;
   document.querySelectorAll('.btns .bp').forEach(function(e){e.classList.remove('on')});
   if(el)el.classList.add('on');
+  if($('selProfile'))$('selProfile').value='0';
   pCfg((c.fr?'framesize='+c.fr+'&':'')+'quality='+c.q+'&fps='+fsv+'&brightness='+c.br+'&contrast='+c.ct+'&saturation='+c.sa+'&awb='+c.awb+'&aec='+c.aec+'&agc='+c.agc+'&gainceiling='+c.gc)
 }
 function loadCfg(){
@@ -1360,6 +1374,7 @@ function loadCfg(){
       if($('slRoiH')){$('slRoiH').value=c.motion.roi_h||0;if($('vRoiH'))$('vRoiH').textContent=c.motion.roi_h||0}
     }
     if($('selAuto')&&c.auto_mode!==undefined)$('selAuto').value=c.auto_mode;
+    if($('selProfile')&&c.streamProfile!==undefined)$('selProfile').value=c.streamProfile;
     if($('selSrc')&&c.source!==undefined)$('selSrc').value=c.source;
     if($('selCodec')&&c.rec_codec!==undefined)$('selCodec').value=c.rec_codec;
     if($('slH264Br')&&c.h264_bitrate!==undefined)$('slH264Br').value=Math.round(c.h264_bitrate/1000);

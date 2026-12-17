@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <functional>
+#include "../../chatgpt/src/camera_stream_profile.h"  // P2 item4 shared preset
 
 // Standalone reimpl of the /api/camera/config POST pipeline from
 // camera_handler.cpp (handleCameraConfigPost): form + JSON parsing,
@@ -107,6 +108,7 @@ struct ApiCfg {
     int mot_roi_x = 0, mot_roi_y = 0, mot_roi_w = 0, mot_roi_h = 0;
     int lamp = 0;
     int xclk = 10;   // P1: sensor XCLK MHz (10 default / 16 / 20)
+    int stream_profile = 0;  // P2 item4: 0=standard (default), 1=high_fps
     int source = 0;  // 0=native, 1=USB UVC (P4 only, ignored on S3)
 };
 
@@ -117,6 +119,23 @@ struct ApiCfg {
 static bool applyConfigPostImpl(const std::function<std::string(const std::string&)>& val, ApiCfg& c,
                                 bool smtpAvailable = true) {
     bool changed = false;
+    // P2 item4: high-fps profile applies the shared bundle first; explicit
+    // framesize/quality/fps/xclk fields later in the body override it and the
+    // end-of-parser rule returns the profile label to standard.
+    if (!val("stream_profile").empty()) {
+        int sp = atoi(val("stream_profile").c_str());
+        if (cameraStreamProfileValid(sp)) {
+            c.stream_profile = sp;
+            if (c.stream_profile == CAM_STREAM_PROFILE_HIGH_FPS) {
+                CamStreamProfilePreset pr = cameraStreamProfilePreset((uint8_t)c.stream_profile);
+                c.framesize = pr.framesize;
+                c.quality = pr.quality;
+                c.fps = pr.fps;
+                c.xclk = pr.xclk_mhz;
+            }
+            changed = true;
+        }
+    }
     if (!val("framesize").empty()) {
         int fs = atoi(val("framesize").c_str());
         if (fs >= 0 && fs <= 24) { c.framesize = fs; changed = true; }
@@ -161,6 +180,11 @@ static bool applyConfigPostImpl(const std::function<std::string(const std::strin
     if (!val("xclk").empty()) {
         int v = atoi(val("xclk").c_str());
         c.xclk = (v == 16 || v == 20) ? v : 10;
+        changed = true;
+    }
+    if ((!val("framesize").empty() || !val("quality").empty() || !val("fps").empty() || !val("xclk").empty()) &&
+        c.stream_profile != CAM_STREAM_PROFILE_STANDARD) {
+        c.stream_profile = CAM_STREAM_PROFILE_STANDARD;
         changed = true;
     }
     if (!val("source").empty())         { c.source = clampI(atoi(val("source").c_str()), 0, 1); changed = true; }
@@ -425,4 +449,47 @@ TEST_CASE("xclk: out-of-range and zero never wrap (0 = auto -> 10)") {
     ApiCfg d;
     CHECK(applyConfigPost("xclk=abc", d) == true);
     CHECK(d.xclk == 10);
+}
+
+// --- P2 item4: explicit high-fps streaming profile -------------------------
+TEST_CASE("stream_profile: form + JSON select high_fps bundle atomically") {
+    ApiCfg c;
+    CHECK(c.stream_profile == 0);           // default standard
+    CHECK(applyConfigPost("stream_profile=1", c) == true);
+    CHECK(c.stream_profile == 1);
+    CHECK(c.framesize == 1);                // QQVGA 160x120
+    CHECK(c.quality == 14);
+    CHECK(c.fps == 15);
+    CHECK(c.xclk == 16);
+
+    ApiCfg j;
+    CHECK(applyConfigPostJson("{\"stream_profile\":1}", j) == true);
+    CHECK(j.stream_profile == 1);
+    CHECK(j.framesize == 1); CHECK(j.quality == 14);
+    CHECK(j.fps == 15); CHECK(j.xclk == 16);
+}
+
+TEST_CASE("stream_profile: standard leaves fields, manual edits break the preset") {
+    ApiCfg c;
+    CHECK(applyConfigPost("stream_profile=1", c) == true);
+    // Back to standard: fields keep their values (manual/legacy config wins).
+    CHECK(applyConfigPost("stream_profile=0", c) == true);
+    CHECK(c.stream_profile == 0);
+    CHECK(c.framesize == 1); CHECK(c.quality == 14);
+    CHECK(c.fps == 15); CHECK(c.xclk == 16);
+    // Re-select high_fps then tweak one owned field -> standard(custom).
+    CHECK(applyConfigPost("stream_profile=1", c) == true);
+    CHECK(applyConfigPost("quality=20", c) == true);
+    CHECK(c.stream_profile == 0);
+    CHECK(c.quality == 20);
+    CHECK(c.framesize == 1);                // other preset fields stay
+    // Explicit override in the same body wins and does not leave the label fast.
+    ApiCfg d;
+    CHECK(applyConfigPost("stream_profile=1&framesize=10", d) == true);
+    CHECK(d.stream_profile == 0);
+    CHECK(d.framesize == 10);
+    // Out-of-range profile is ignored (no silent change to another value).
+    ApiCfg e;
+    CHECK(applyConfigPost("stream_profile=9", e) == false);
+    CHECK(e.stream_profile == 0);
 }
