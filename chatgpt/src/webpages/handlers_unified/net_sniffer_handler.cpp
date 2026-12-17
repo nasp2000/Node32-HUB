@@ -235,6 +235,7 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
             out["peer"] = peer ? peer : "";
             out["unit_id"] = (uint8_t)(r["unit_id"] | 0);
             out["area"] = (uint8_t)(r["area"] | 0);
+            out["addr_word"] = (r["addr_word"] | false);
             out["label"] = (const char*)(r["label"] | "");
             out["unit"] = (const char*)(r["unit"] | "");
             out["scale"] = (float)(r["scale"] | 1.0);
@@ -308,13 +309,16 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
                 res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid area\"}"));
                 return;
             }
+            const bool addrWord = (r["addr_word"] | false);
+            const bool isModbus = (proto == NET_SNIFFER_PROTO_MODBUS_TCP);
             JsonObject rule = rules.createNestedObject();
             rule["protocol"] = proto;
-            rule["db"] = (uint16_t)(r["db"] | 0);
+            rule["db"] = isModbus ? 0 : (uint16_t)(r["db"] | 0);
             rule["addr"] = (uint32_t)(r["addr"] | 0);
             rule["peer"] = (peerText && peerText[0]) ? peerText : "";
             rule["unit_id"] = (uint8_t)unitId;
-            rule["area"] = (uint8_t)area;
+            rule["area"] = isModbus ? 0 : (uint8_t)area;
+            rule["addr_word"] = isModbus ? false : addrWord;
             rule["label"] = safeLabel;
             rule["unit"] = safeUnit;
             rule["scale"] = (float)(r["scale"] | 1.0);
@@ -343,6 +347,20 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
         if (!newEnabled) (void)netSnifferCsvFlushNow();
     }
     res.sendJson(F("{\"success\":true}"));
+}
+
+void handleNetSnifferHitsGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    uint32_t hits[NET_SNIFFER_MATCH_RULES_MAX] = {};
+    const uint8_t n = netSnifferRuleHits(hits, NET_SNIFFER_MATCH_RULES_MAX);
+    char buf[512];
+    int pos = snprintf(buf, sizeof(buf), "{\"count\":%u,\"hits\":[", (unsigned)n);
+    for (uint8_t i = 0u; i < n && pos > 0 && (size_t)pos + 20u < sizeof(buf); ++i) {
+        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "%s%lu",
+                        i ? "," : "", (unsigned long)hits[i]);
+    }
+    snprintf(buf + pos, sizeof(buf) - (size_t)pos, "]}");
+    res.sendJson(String(buf));
 }
 
 void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {

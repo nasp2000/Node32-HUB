@@ -1740,6 +1740,21 @@ TEST_CASE("Match rules select by protocol/address and scale, never by value") {
     sn.area = 0x84u;
     sn.value = 500u; sn.value32 = 500u;
     CHECK(netSnifferRuleMatches(&s7, &sn));
+
+    // S7 offset unit: word index addr*2 vs raw byte offset.
+    NetSnifferMatchRule s7w = s7;
+    s7w.addr = 2u;
+    s7w.addrWord = 1u;
+    sn.offset = 4u;
+    CHECK(netSnifferRuleMatches(&s7w, &sn));
+    sn.offset = 2u;
+    CHECK_FALSE(netSnifferRuleMatches(&s7w, &sn));
+    s7w.addrWord = 0u;
+    CHECK(netSnifferRuleMatches(&s7w, &sn));
+    s7w.addr = 2u;
+    s7w.addrWord = 0u;
+    sn.offset = 2u;
+    CHECK(netSnifferRuleMatches(&s7w, &sn));
     CHECK(netSnifferParseIpv4("") == 0u);
     CHECK(netSnifferParseIpv4("bad") == 0u);
     CHECK(netSnifferParseIpv4("10.0.0.1") == 0x0A000001u);

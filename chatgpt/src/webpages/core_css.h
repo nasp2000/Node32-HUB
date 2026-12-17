@@ -25,24 +25,24 @@ label,label strong,strong{font-size:14px!important}
 .note,.desc,.section-desc,small{font-size:11px!important}
 .page.home h1{font-size:19px !important}
 @media (min-width:768px){h1{font-size:24px!important}h2{font-size:18px!important}h3{font-size:16px!important}.page,.wrap,body,button,td,th{font-size:14px!important}label,label strong,strong{font-size:15px!important}.note,.desc,.section-desc,small{font-size:12px!important}.page.home h1{font-size:21px!important}}
-.btn,button,a.btn{background:#1e66c7;color:#ffffff;border:2px solid #20a3b9;border-radius:8px !important;padding:5px 12px !important;cursor:pointer;text-decoration:none;display:inline-block;margin:0;font-size:12px !important;text-align:center;line-height:1.2;min-height:30px;width:auto;max-width:none;overflow:hidden;transition:all 0.2s ease}
+.btn,button,a.btn{background:#1e66c7;color:#ffffff;border:2px solid #20a3b9;border-radius:8px !important;padding:5px 12px !important;cursor:pointer;text-decoration:none;display:inline-block;margin:0;font-size:12px !important;text-align:center;line-height:1.2;min-height:30px !important;width:auto;max-width:none;overflow:hidden;transition:all 0.2s ease}
 .btn[href='/'],.menu .btn{background:#0d4a8a;border-color:#0d4a8a}
 .btn:hover,button:hover{background:#0e7490;border-color:#e6f1ff;color:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .btn:focus-visible,button:focus-visible{outline:2px solid #9fd0ff;outline-offset:2px}
 .btn:active,button:active{transform:translateY(1px)}
 /* tabs: same TDK look globally */
-[class*="tab-bar"],.sniffer-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0 0}
-[class*="tab-btn"],.sniffer-tab{flex:1 1 0;min-width:0;width:auto!important;max-width:none!important;margin:0!important;border:2px solid #1e40af!important;border-radius:8px!important;background:#0f172a!important;color:#93c5fd!important;padding:8px 10px!important;font-size:13px!important;min-height:32px!important;cursor:pointer;transition:all .2s ease;text-align:center;white-space:nowrap;display:inline-block}
-[class*="tab-btn"].active,.sniffer-tab.active{background:#1d4ed8!important;color:#ffffff!important;border-color:#3b82f6!important;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
-@media(max-width:480px){[class*="tab-btn"],.sniffer-tab{min-width:72px;padding:7px 6px!important;font-size:12px!important}}
+[class*="tab-bar"],[class*="-tabs"]{display:flex!important;flex-wrap:wrap!important;gap:6px!important;margin:14px 0 0 0!important;grid-template-columns:none!important}
+[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;margin:0!important;border:2px solid #1e40af!important;border-radius:8px!important;background:#0f172a!important;color:#93c5fd!important;padding:8px 10px!important;font-size:13px!important;min-height:32px!important;height:auto!important;cursor:pointer;transition:all .2s ease!important;text-align:center!important;white-space:nowrap!important;display:inline-block!important;align-items:center!important;justify-content:center!important;line-height:1.25!important}
+[class*="tab-btn"].active,button[class*="-tab"].active,.sniffer-tab.active{background:#1d4ed8!important;color:#ffffff!important;border-color:#3b82f6!important;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset!important}
+@media(max-width:480px){[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{min-width:72px!important;padding:7px 6px!important;font-size:12px!important}}
 @media (min-width:768px){.btn,button,a.btn{padding:5px 12px!important;font-size:12px!important;min-height:30px!important}}
 .btn-danger{background:#cd5c5c;border-color:#b22222}
-input,select,textarea{background:#0b3069;color:#dbeafe;border:1px solid #1e66c7;border-radius:6px;padding:4px 8px;width:100%;font-size:13px!important;min-height:28px;transition:all 0.2s ease}
+input,select,textarea{background:#0b3069;color:#dbeafe;border:1px solid #1e66c7;border-radius:8px!important;padding:4px 8px!important;width:100%;font-size:13px!important;min-height:30px!important;transition:all 0.2s ease}
 input:focus,select:focus{border-color:#20a3b9;outline:0;background:#060d28}
 input:hover,select:hover,textarea:hover{border-color:#20a3b9;background:#0a2547}
-@media (min-width:768px){input,select,textarea{min-height:30px;padding:4px 8px;font-size:13px!important}}
+@media (min-width:768px){input,select,textarea{min-height:30px!important;padding:4px 8px!important;font-size:13px!important}}
 @media (min-width:768px){#rec_body input,#rec_body select,#sched_dt_body input,#sched_dt_body select,#sched_cmd_body input,#sched_cmd_body select{min-height:28px!important;height:auto!important;padding:3px 6px!important;font-size:13px!important}}
-input[type=checkbox],input[type=radio]{width:16px;height:16px;min-height:0!important;padding:0!important;margin:0;cursor:pointer;accent-color:#3b82f6;vertical-align:middle;flex:0 0 auto}
+input[type=checkbox],input[type=radio]{width:16px!important;height:16px!important;min-height:0!important;padding:0!important;margin:0;cursor:pointer;accent-color:#3b82f6;vertical-align:middle;flex:0 0 auto;border-radius:4px!important}
 input[type=file]{padding:3px 6px!important;min-height:30px!important}
 label{display:block;margin:8px 0 4px;color:#dbeafe}
 .desc,.note,.section-desc{opacity:.9;margin:4px 0;color:#dbeafe}
@@ -179,3 +179,8 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 @media (min-width:768px){.bottom-nav{display:none}}
 @media (max-width:767px){body{padding-bottom:64px}}
 )CSS";
+/* Home page stays intact: original large pill buttons, not the compact page style */
+.page.home .btn,.page.home button,.page.home a.btn{background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;border-radius:9999px!important;padding:8px 24px!important;cursor:pointer;text-decoration:none;display:block!important;margin:6px auto!important;font-size:16px!important;text-align:center;line-height:16px;min-height:40px!important;width:100%!important;max-width:420px!important;overflow:hidden!important;transition:all 0.2s ease}
+.page.home .home-section .btn{width:100%!important;max-width:420px!important;margin:6px auto!important;display:block!important}
+@media (min-width:768px){.page.home .btn,.page.home button,.page.home a.btn{padding:12px 32px!important;font-size:15px!important;min-height:48px!important;max-width:420px!important}}
+@media (max-width:480px){.page.home .btn,.page.home button,.page.home a.btn{font-size:15px!important;min-height:44px!important;padding:12px 20px!important;max-width:360px!important}}

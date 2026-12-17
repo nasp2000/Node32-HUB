@@ -289,3 +289,29 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `ENABLE_NET_SNIFFER==1` (256 B otherwise); `sniffer.json` load/save/addPage
   are compiled only for the sniffer flag. PSRAM budget adds 32 KB CSV buffers
   to the existing ~636 KB capture/store pools.
+
+
+## 18. Audit fixes round 1-5 (2026-12-17)
+
+- **Day rollover:** each PSRAM buffer keeps its own `DD-MM-YYYY` day (`activeDay`/
+  `pendingDay`); a new-day observation flushes the old-day buffer first, and
+  `modbusCsvAppendRowsForDay` routes the flush to the exact day file even after
+  midnight.
+- **Rule priority + hit counters:** rules are ordered (Move up/down buttons; first
+  match wins). Integration counts hits per active rule (`RuleSet::hits`); new
+  `GET /api/net-sniffer/hits` + Rules tab Hits column/Refresh button shows them;
+  reload/reset starts at zero.
+- **S7 offset unit:** new `addr_word` field/select (`Bytes` / `Words`); when
+  `Words`, S7 matching compares `obs->offset == addr * 2` (DBW → byte offset).
+  Modbus ignores both DB/Area/offset unit.
+- **Buffer under burst:** PSRAM double buffers raised to 32 KB each (4 × 32 KB =
+  128 KB PSRAM); full/flush failures retain pending buffer, retry after 30 s,
+  drop counter only when active + pending cannot accept. Flush still follows
+  `sdcard.flush_interval`, reboot, disable, config save and day change.
+- **Protocol-aware rule UI/API:** Modbus rows disable DB, S7 Area and S7 Unit;
+  S7 rows disable Unit ID; server normalizes Modbus `db=0`, `area=0`,
+  `addr_word=false` and S7 `unit_id=0`.
+- **Global UI:** `core.css` now carries the TDK-style compact button/tab/input/
+  checkbox definitions for every page; explicit preserved exceptions: Home page
+  (original pill/menu buttons) and radio/Harmonica player (`#app` controls).
+  Net-sniffer page retains its compact TDK look; screenshot refreshed.

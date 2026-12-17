@@ -252,8 +252,11 @@ TEST_CASE("sniffer snapshots stay GET; explicit POST enables/disables runtime on
 TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX lines") {
     const std::string integ = stripComments(
         readSrc("net_sniffer_integration.cpp"));
-    CHECK(integ.find("modbusCsvAppendRowsWithHeader(String(buf), \"SNIFFER\", SNIFFER_RAW_HEADER)") != std::string::npos);
-    CHECK(integ.find("modbusCsvAppendRows(String(buf), \"MODBUS\")") != std::string::npos);
+    CHECK(integ.find("modbusCsvAppendRowsForDay(String(buf), \"SNIFFER\", SNIFFER_RAW_HEADER, day)") != std::string::npos);
+    CHECK(integ.find("modbusCsvAppendRowsForDay(String(buf), \"MODBUS\", nullptr, day)") != std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_CSV_BUF_CAP = 32768u") != std::string::npos);
+    CHECK(integ.find("snifferDayFromTs") != std::string::npos);
+    CHECK(integ.find("netSnifferRuleHits") != std::string::npos);
     CHECK(integ.find("netSnifferRuleMatches(&rules[i], obs)") != std::string::npos);
     CHECK(integ.find("netSnifferIntegrationReloadConfig") != std::string::npos);
     CHECK(integ.find("MALLOC_CAP_SPIRAM") != std::string::npos);
@@ -283,6 +286,9 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
     CHECK(handler.find("netSnifferCsvRawLines()") != std::string::npos);
     CHECK(handler.find("netSnifferCsvDailyLines()") != std::string::npos);
     CHECK(handler.find("netSnifferCsvBufferedBytes()") != std::string::npos);
+    CHECK(handler.find("handleNetSnifferHitsGet") != std::string::npos);
+    CHECK(handler.find("netSnifferRuleHits") != std::string::npos);
+    CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/hits\"") != std::string::npos);
 }
 
 TEST_CASE("P4_MODBUS home Modules section links the sniffer page") {

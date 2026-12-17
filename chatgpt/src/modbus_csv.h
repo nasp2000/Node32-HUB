@@ -16,6 +16,11 @@ bool modbusCsvAppendRows(const String& rows, const char* source = "MODBUS");
 // Same standard sink with a caller-supplied first-line header (e.g. SNIFFER raw CSV).
 bool modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const char* header);
 
+// Same, with an explicit day file name "DD-MM-YYYY" (used by buffered writers
+// flushing lines after midnight); nullptr/empty uses the current local day.
+bool modbusCsvAppendRowsForDay(const String& rows, const char* source, const char* header,
+                               const char* dayOverride);
+
 // "UINT16"/"INT16"/"UINT32"/"INT32"/"FLOAT32"/"BIT" for the CSV "type" column.
 const char* modbusCsvTypeName(uint8_t dataType);
 
@@ -26,6 +31,7 @@ uint32_t modbusCsvWriteCount();
 
 static inline bool modbusCsvAppendRows(const String&, const char* = "MODBUS") { return false; }
 static inline bool modbusCsvAppendRowsWithHeader(const String&, const char*, const char*) { return false; }
+static inline bool modbusCsvAppendRowsForDay(const String&, const char*, const char*, const char*) { return false; }
 static inline const char* modbusCsvTypeName(uint8_t) { return ""; }
 static inline uint32_t modbusCsvWriteCount() { return 0; }
 

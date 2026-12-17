@@ -42,6 +42,8 @@ uint32_t netSnifferCsvBufferedBytes();
 uint32_t netSnifferCsvDroppedLines();
 bool netSnifferCsvLastOk();
 uint32_t netSnifferCsvLastFlushMs();
+// Per-rule match counters (order matches active rule array); returns copied count.
+uint8_t netSnifferRuleHits(uint32_t* out, uint8_t maxCount);
 
 // Build a compact RX line and hand it to the registered injector, so
 // recipients/alerts see passively observed values too.

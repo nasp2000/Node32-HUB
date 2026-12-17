@@ -58,6 +58,7 @@ struct RuleSet {
     bool rawCsv;
     bool dailyCsv;
     uint8_t count;
+    uint32_t hits[NET_SNIFFER_MATCH_RULES_MAX];
     NetSnifferMatchRule rules[NET_SNIFFER_MATCH_RULES_MAX];
 };
 static RuleSet s_ruleSets[2];
@@ -70,7 +71,7 @@ static SemaphoreHandle_t s_reloadMutex = nullptr;
 static const char SNIFFER_RAW_HEADER[] =
     "timestamp,peer_ip,protocol,peer_port,kind,function_code,unit_id,area,db,offset,address,"
     "data_len,value,value32,quality,correlated,error_class";
-static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 8192u;
+static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 32768u;
 
 struct CsvStream {
     char* active;
@@ -83,6 +84,8 @@ struct CsvStream {
     uint32_t flushedLines;
     uint32_t dropped;
     bool flushing;
+    char activeDay[12];
+    char pendingDay[12];
 };
 static CsvStream s_rawStream;
 static CsvStream s_dailyStream;
@@ -100,6 +103,15 @@ static bool formatTimestamp(char* out, size_t cap) {
              ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday,
              ti.tm_hour, ti.tm_min, ti.tm_sec);
     return true;
+}
+
+static void snifferDayFromTs(const char* ts, char* day) {
+    // ts = "YYYY-MM-DD HH:MM:SS" -> day = "DD-MM-YYYY"
+    if (!ts || !day) { if (day) day[0] = '\0'; return; }
+    day[0] = ts[8]; day[1] = ts[9]; day[2] = '-';
+    day[3] = ts[5]; day[4] = ts[6]; day[5] = '-';
+    day[6] = ts[0]; day[7] = ts[1]; day[8] = ts[2]; day[9] = ts[3];
+    day[10] = '\0';
 }
 
 static const char* protoTag(uint8_t proto) {
@@ -148,25 +160,29 @@ static bool csvFlushPending(CsvStream& s, bool raw) {
     if (s.pendingLen == 0u && s.activeLen > 0u) {
         char* t = s.active; s.active = s.pending; s.pending = t;
         s.pendingLen = s.activeLen; s.pendingLines = s.activeLines;
-        s.activeLen = 0u; s.activeLines = 0u;
+        memcpy(s.pendingDay, s.activeDay, sizeof(s.pendingDay));
+        s.activeLen = 0u; s.activeLines = 0u; s.activeDay[0] = '\0';
         s.active[0] = '\0';
     }
     if (s.pendingLen == 0u) { portEXIT_CRITICAL(&s_csvMux); return true; }
     s.flushing = true;
     const size_t len = s.pendingLen;
     const uint32_t lines = s.pendingLines;
+    char day[12];
+    memcpy(day, s.pendingDay, sizeof(day));
     s.pending[len] = '\0';
     char* buf = s.pending;
     portEXIT_CRITICAL(&s_csvMux);
 
     const bool ok = raw
-        ? modbusCsvAppendRowsWithHeader(String(buf), "SNIFFER", SNIFFER_RAW_HEADER)
-        : modbusCsvAppendRows(String(buf), "MODBUS");
+        ? modbusCsvAppendRowsForDay(String(buf), "SNIFFER", SNIFFER_RAW_HEADER, day)
+        : modbusCsvAppendRowsForDay(String(buf), "MODBUS", nullptr, day);
 
     portENTER_CRITICAL(&s_csvMux);
     s.flushing = false;
     if (ok) {
-        s.pendingLen = 0u; s.pendingLines = 0u; s.pending[0] = '\0';
+        s.pendingLen = 0u; s.pendingLines = 0u; s.pendingDay[0] = '\0';
+        s.pending[0] = '\0';
         s.flushedLines += lines;
     }
     s_lastFlushOk = ok;
@@ -175,12 +191,12 @@ static bool csvFlushPending(CsvStream& s, bool raw) {
     return ok;
 }
 
-static void csvEnqueue(CsvStream& s, const char* line, size_t len, bool raw) {
+static void csvEnqueue(CsvStream& s, const char* line, size_t len, bool raw, const char* day) {
     if (!line || len == 0u) return;
     if (!ensureStream(s)) {
         const bool ok = raw
-            ? modbusCsvAppendRowsWithHeader(String(line), "SNIFFER", SNIFFER_RAW_HEADER)
-            : modbusCsvAppendRows(String(line), "MODBUS");
+            ? modbusCsvAppendRowsForDay(String(line), "SNIFFER", SNIFFER_RAW_HEADER, day)
+            : modbusCsvAppendRowsForDay(String(line), "MODBUS", nullptr, day);
         portENTER_CRITICAL(&s_csvMux);
         s.totalLines++;
         if (ok) s.flushedLines++; else s.dropped++;
@@ -196,17 +212,38 @@ static void csvEnqueue(CsvStream& s, const char* line, size_t len, bool raw) {
         return;
     }
     bool needFlush = false;
+    const char* useDay = (day && day[0]) ? day : "";
     portENTER_CRITICAL(&s_csvMux);
+    // Never mix two days in one day file: flush the old-day active buffer first.
+    if (s.activeLen > 0u && strncmp(s.activeDay, useDay, 10) != 0) {
+        if (s.pendingLen == 0u) {
+            char* t = s.active; s.active = s.pending; s.pending = t;
+            s.pendingLen = s.activeLen; s.pendingLines = s.activeLines;
+            memcpy(s.pendingDay, s.activeDay, sizeof(s.pendingDay));
+            s.activeLen = 0u; s.activeLines = 0u; s.activeDay[0] = '\0';
+            s.active[0] = '\0';
+            needFlush = true;
+        } else {
+            s.dropped++;
+            portEXIT_CRITICAL(&s_csvMux);
+            return;
+        }
+    }
     if (s.activeLen + len > NET_SNIFFER_CSV_BUF_CAP) {
         if (s.pendingLen == 0u) {
             char* t = s.active; s.active = s.pending; s.pending = t;
             s.pendingLen = s.activeLen; s.pendingLines = s.activeLines;
-            s.activeLen = 0u; s.activeLines = 0u;
+            memcpy(s.pendingDay, s.activeDay, sizeof(s.pendingDay));
+            s.activeLen = 0u; s.activeLines = 0u; s.activeDay[0] = '\0';
             s.active[0] = '\0';
             needFlush = true;
         }
     }
     if (s.activeLen + len <= NET_SNIFFER_CSV_BUF_CAP) {
+        if (s.activeLen == 0u) {
+            strncpy(s.activeDay, useDay, 10);
+            s.activeDay[10] = '\0';
+        }
         memcpy(s.active + s.activeLen, line, len);
         s.activeLen += len;
         s.active[s.activeLen] = '\0';
@@ -219,18 +256,15 @@ static void csvEnqueue(CsvStream& s, const char* line, size_t len, bool raw) {
     if (needFlush) (void)csvFlushPending(s, raw);
 }
 
-static bool findMatch(const NetSnifferMatchRule* rules, uint8_t count,
-                      const NetSnifferObservation* obs, NetSnifferMatchRule* out) {
+static int findMatchIndex(const NetSnifferMatchRule* rules, uint8_t count,
+                          const NetSnifferObservation* obs) {
     for (uint8_t i = 0u; i < count; ++i) {
-        if (netSnifferRuleMatches(&rules[i], obs)) {
-            if (out) *out = rules[i];
-            return true;
-        }
+        if (netSnifferRuleMatches(&rules[i], obs)) return (int)i;
     }
-    return false;
+    return -1;
 }
 
-static void appendRawLine(const NetSnifferObservation* obs, const char* ts) {
+static void appendRawLine(const NetSnifferObservation* obs, const char* ts, const char* day) {
     char ip[16];
     formatIp(obs->peerIp, ip, sizeof(ip));
     char row[384];
@@ -247,11 +281,11 @@ static void appendRawLine(const NetSnifferObservation* obs, const char* ts) {
     if (n <= 0) return;
     size_t len = (size_t)n;
     if (len >= sizeof(row)) len = sizeof(row) - 1u;
-    csvEnqueue(s_rawStream, row, len, true);
+    csvEnqueue(s_rawStream, row, len, true, day);
 }
 
 static void appendDailyLine(const NetSnifferObservation* obs, const char* ts,
-                            const NetSnifferMatchRule& r) {
+                            const NetSnifferMatchRule& r, const char* day) {
     char ip[16];
     formatIp(obs->peerIp, ip, sizeof(ip));
     char dev[48];
@@ -271,7 +305,7 @@ static void appendDailyLine(const NetSnifferObservation* obs, const char* ts,
     if (n <= 0) return;
     size_t len = (size_t)n;
     if (len >= sizeof(row)) len = sizeof(row) - 1u;
-    csvEnqueue(s_dailyStream, row, len, false);
+    csvEnqueue(s_dailyStream, row, len, false, day);
 }
 #endif // ENABLE_MODBUS==1
 
@@ -303,6 +337,7 @@ void netSnifferIntegrationReloadConfig() {
     dst.rawCsv = false;
     dst.dailyCsv = true;
     dst.count = 0u;
+    memset(dst.hits, 0, sizeof(dst.hits));
 
     JsonVariant sec = configManager.getSection("sniffer");
     if (sec.is<JsonObject>()) {
@@ -325,6 +360,7 @@ void netSnifferIntegrationReloadConfig() {
                 rule.peerIp = netSnifferParseIpv4((const char*)(r["peer"] | ""));
                 rule.unitId = (uint8_t)(r["unit_id"] | 0);
                 rule.area = (uint8_t)(r["area"] | 0);
+                rule.addrWord = (r["addr_word"] | false) ? 1u : 0u;
                 const char* label = r["label"] | "";
                 const char* unit = r["unit"] | "";
                 char safeLabel[24], safeUnit[12];
@@ -367,28 +403,44 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
     portENTER_CRITICAL(&s_cfgMux);
     loaded = s_cfgLoaded;
     if (loaded) {
-        const RuleSet& rs = s_ruleSets[s_activeSet];
+        RuleSet& rs = s_ruleSets[s_activeSet];
         raw = rs.rawCsv;
         daily = rs.dailyCsv;
-        if (daily) hasMatch = findMatch(rs.rules, rs.count, obs, &matched);
+        if (daily) {
+            const int mi = findMatchIndex(rs.rules, rs.count, obs);
+            if (mi >= 0) {
+                matched = rs.rules[mi];
+                rs.hits[mi]++;
+                hasMatch = true;
+            }
+        }
     }
     portEXIT_CRITICAL(&s_cfgMux);
     if (!loaded) {
         netSnifferIntegrationReloadConfig();
         portENTER_CRITICAL(&s_cfgMux);
-        const RuleSet& rs = s_ruleSets[s_activeSet];
+        RuleSet& rs = s_ruleSets[s_activeSet];
         raw = s_cfgLoaded && rs.rawCsv;
         daily = s_cfgLoaded && rs.dailyCsv;
-        hasMatch = daily && findMatch(rs.rules, rs.count, obs, &matched);
+        if (daily) {
+            const int mi = findMatchIndex(rs.rules, rs.count, obs);
+            if (mi >= 0) {
+                matched = rs.rules[mi];
+                rs.hits[mi]++;
+                hasMatch = true;
+            }
+        }
         portEXIT_CRITICAL(&s_cfgMux);
     }
     if (!raw && !daily) return;
 
     char ts[24];
     if (!formatTimestamp(ts, sizeof(ts))) return;
+    char day[12];
+    snifferDayFromTs(ts, day);
 
-    if (raw) appendRawLine(obs, ts);
-    if (daily && hasMatch) appendDailyLine(obs, ts, matched);
+    if (raw) appendRawLine(obs, ts, day);
+    if (daily && hasMatch) appendDailyLine(obs, ts, matched, day);
 #else
     (void)obs;
 #endif
@@ -399,6 +451,18 @@ void netSnifferCsvLoop() {
     if (!s_cfgLoaded) netSnifferIntegrationReloadConfig();
     const uint32_t now = (uint32_t)millis();
     if (s_lastScheduledFlushMs == 0u) { s_lastScheduledFlushMs = now; return; }
+    // Retry a failed pending write sooner (30 s) instead of waiting a full interval.
+    bool retry = false;
+    portENTER_CRITICAL(&s_csvMux);
+    if (!s_lastFlushOk && s_lastFlushMs != 0u &&
+        (s_rawStream.pendingLen > 0u || s_dailyStream.pendingLen > 0u) &&
+        (uint32_t)(now - s_lastFlushMs) >= 30000u) retry = true;
+    portEXIT_CRITICAL(&s_csvMux);
+    if (retry) {
+        (void)csvFlushPending(s_rawStream, true);
+        (void)csvFlushPending(s_dailyStream, false);
+        return;
+    }
     if ((uint32_t)(now - s_lastScheduledFlushMs) < csvFlushIntervalMs()) return;
     s_lastScheduledFlushMs = now;
     (void)csvFlushPending(s_rawStream, true);
@@ -480,6 +544,21 @@ uint32_t netSnifferCsvLastFlushMs() {
     portEXIT_CRITICAL(&s_csvMux);
     return v;
 #else
+    return 0u;
+#endif
+}
+
+uint8_t netSnifferRuleHits(uint32_t* out, uint8_t maxCount) {
+#if ENABLE_MODBUS==1
+    if (!out) return 0u;
+    portENTER_CRITICAL(&s_cfgMux);
+    const RuleSet& rs = s_ruleSets[s_activeSet];
+    const uint8_t n = (rs.count < maxCount) ? rs.count : maxCount;
+    for (uint8_t i = 0u; i < n; ++i) out[i] = rs.hits[i];
+    portEXIT_CRITICAL(&s_cfgMux);
+    return n;
+#else
+    (void)out; (void)maxCount;
     return 0u;
 #endif
 }
