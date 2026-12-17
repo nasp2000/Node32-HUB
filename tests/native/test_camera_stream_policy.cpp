@@ -204,6 +204,41 @@ TEST_CASE("filler: pace on the producer's real cadence, not the configured fps")
     CHECK(camFillerResend(0, 5, 0));
 }
 
+// CAM-110: a frame small enough for one chunk leaves no bytes in flight. The
+// filler must wait for the next publish instead of returning TRY_AGAIN, because
+// a chunked response is only re-driven while an ACK credit is available.
+TEST_CASE("filler: one-fill frame waits for the next publish, paced duplicates stay") {
+    const uint32_t period = camPumpPeriodMs(15);  // high_fps: 66 ms
+    // Just after a send the pacing gate refuses a duplicate - the exact case
+    // that used to burn the last credit and freeze a QQVGA/q14 stream.
+    CHECK_FALSE(camFillerResend(10, 20, period));
+    const uint32_t wait = camFillerKeepaliveWaitMs(period, 20);
+    CHECK(wait == period - 20);
+    CHECK(wait > 0);
+    CHECK(wait <= period);                         // bounded AsyncTCP task block
+    CHECK(camFillerKeepaliveWaitMs(period, period) == 0);      // duplicate due
+    CHECK(camFillerKeepaliveWaitMs(period, period + 5) == 0);  // never underflow
+    CHECK(camFillerKeepaliveWaitMs(0, 5) == 0);                // degenerate input
+}
+
+TEST_CASE("filler: high-fps JPEG fits one fill, SVGA does not") {
+    uint8_t out[1460] = {};  // one TCP MSS-sized chunked fill
+
+    uint8_t small[1300] = {};  // QQVGA/q14 ~1.3 KB (high_fps on the .10)
+    CamMjpegWire smallWire;
+    camMjpegWireBegin(&smallWire, sizeof(small));
+    const size_t smallN = camMjpegWireFill(&smallWire, small, sizeof(small), out, sizeof(out));
+    CHECK(smallN > 0);
+    CHECK(camMjpegWireDone(&smallWire, sizeof(small)));  // no bytes in flight
+
+    uint8_t big[17600] = {};  // SVGA/q10 ~17.6 KB (standard, measured)
+    CamMjpegWire bigWire;
+    camMjpegWireBegin(&bigWire, sizeof(big));
+    const size_t bigN = camMjpegWireFill(&bigWire, big, sizeof(big), out, sizeof(out));
+    CHECK(bigN == sizeof(out));
+    CHECK_FALSE(camMjpegWireDone(&bigWire, sizeof(big)));  // ACKs keep driving
+}
+
 // --- P6: frame budget per viewer ------------------------------------------
 TEST_CASE("fb budget: latest only when viewers + latest + DMA fit in fb_count") {
     // <= 800x600: P2 opens 4 buffers -> 2 viewers + latest + DMA = 4, fits.
