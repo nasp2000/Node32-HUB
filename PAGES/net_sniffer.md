@@ -313,5 +313,6 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `addr_word=false` and S7 `unit_id=0`.
 - **Global UI:** `core.css` now carries the TDK-style compact button/tab/input/
   checkbox definitions for every page; explicit preserved exceptions: Home page
-  (original pill/menu buttons) and radio/Harmonica player (`#app` controls).
+  (original pill/menu buttons), GcodeSender (`.page.grbl-controller`) and radio/Harmonica
+  player (`#app` controls).
   Net-sniffer page retains its compact TDK look; screenshot refreshed.
