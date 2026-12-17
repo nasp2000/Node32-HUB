@@ -206,7 +206,7 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
 
 void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    SpiRamJsonDocument doc(2048);
+    SpiRamJsonDocument doc(8192);
     JsonVariant sec = configManager.getSection("sniffer");
     doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
     doc["daily_csv"] = (sec.is<JsonObject>()) ? (sec["daily_csv"] | true) : true;
@@ -231,12 +231,12 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
 }
 
 void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
-    SpiRamJsonDocument in(3072);
+    SpiRamJsonDocument in(8192);
     if (deserializeJson(in, req.body) != DeserializationError::Ok || !in.is<JsonObject>()) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid json\"}"));
         return;
     }
-    SpiRamJsonDocument out(3072);
+    SpiRamJsonDocument out(8192);
     JsonObject sec = out.createNestedObject("sniffer");
     sec["raw_csv"] = in["raw_csv"] | false;
     sec["daily_csv"] = in["daily_csv"] | true;
@@ -286,7 +286,7 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     }
     String json;
     serializeJson(out, json);
-    if (json.length() > 4096u) {
+    if (json.length() > 8192u) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"config too large\"}"));
         return;
     }

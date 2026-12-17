@@ -214,7 +214,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `/{sys}/{sys}_MODBUS_DD-MM-YYYY.csv` used by the daily report
   (`modbusCsvAppendRows`), with `label`, scaled `value`, `unit`, `scale` and
   `bias`; unmatched observations are not appended.
-- **Match rules:** persisted array `rules` (max 16) edited row-by-row on the
+- **Match rules:** persisted array `rules` (max 32) edited row-by-row on the
   Match rules tab (Add rule / Remove / Save). Fields: `protocol` (1 Modbus TCP,
   2 S7comm), `db` (S7 DB; ignored for Modbus), `addr` (Modbus register or S7
   byte offset), `label`, `unit`, `scale`, `bias` (`scaled = raw * scale + bias`).
@@ -224,7 +224,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `0.1` -> raw 140 writes `temp,14.000,C` to the daily CSV. Pure host-testable
   logic lives in `chatgpt/src/net_sniffer_match.h` (native test included).
 - **API:** `GET /api/net-sniffer/config` returns `{raw_csv, daily_csv, rules}`
-  (read-only); `POST /api/net-sniffer/config` validates (<=16 rules, protocol
+  (read-only); `POST /api/net-sniffer/config` validates (<=32 rules, protocol
   1/2, non-empty label, CSV-safe label/unit, <=4 KB), replaces `/config/sniffer.json`
   via `ConfigManager::replaceSnifferSectionJson`, saves the section and reloads
   the integration cache. Invalid JSON/rules -> 400; save failure -> 500.
@@ -244,7 +244,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **Load:** `Load from file` (`snifferLoadCfg` + hidden `snifferLoadFile` input
   accepting `.json,application/json`) reads a saved backup with `FileReader`,
   accepts either the wrapped `{sniffer:{...}}` or flat `{raw_csv,daily_csv,rules}`
-  shape, validates <=16 rules, protocol 1/2 and non-empty labels, fills the
+  shape, validates <=32 rules, protocol 1/2 and non-empty labels, fills the
   checkboxes/rule rows, then auto-saves through `POST /api/net-sniffer/config`
   (`snifferLoaded` message). Invalid JSON/rejected rules show `snifferLoadError`.
 - Helpers are exposed on the page (`snifferExportConfig`, `snifferParseConfigText`)

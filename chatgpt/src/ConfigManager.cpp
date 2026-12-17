@@ -1103,7 +1103,7 @@ bool ConfigManager::saveToLittleFS() {
     if (config.containsKey("tdklambda") && config["tdklambda"].is<JsonObject>())
         saveStem(STEM_TDKLAMBDA, stemPath("tdklambda"), config["tdklambda"].as<JsonVariantConst>(), "tdklambda", 4096);
     // --- sniffer.json (own file: CSV toggles + match rules) ---
-    saveStem(STEM_SNIFFER, stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 4096);
+    saveStem(STEM_SNIFFER, stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 8192);
     // --- ftp.json (own file, password masked, real value in NVS cfg_ftp_pwd) ---
     if (config.containsKey("ftp") && config["ftp"].is<JsonObject>()) {
         SpiRamJsonDocument f(4096);
@@ -1326,7 +1326,7 @@ bool ConfigManager::loadFromLittleFS() {
         SpiRamJsonDocument recipientsDoc(4096);
         SpiRamJsonDocument schedFileDoc(5120);
         SpiRamJsonDocument modbusFileDoc(MODBUS_SECTION_POOL_BYTES);
-        SpiRamJsonDocument snifferFileDoc(8192);
+        SpiRamJsonDocument snifferFileDoc(16384);
         SpiRamJsonDocument accessDoc(8192);
         SpiRamJsonDocument systemPageDoc(8192);
         SpiRamJsonDocument usbServerDoc(4096);
@@ -1337,7 +1337,7 @@ bool ConfigManager::loadFromLittleFS() {
         if (!parseJsonFile(schedPath, schedFileDoc, false, "schedule")) return false;
         if (!parseJsonFile(modbusPath, modbusFileDoc, false, "modbus")) return false;
         if (parseJsonFile(snifferPath, snifferFileDoc, false, "sniffer") && snifferFileDoc["sniffer"].is<JsonObject>()) {
-            snifferDoc = SpiRamJsonDocument(8192);
+            snifferDoc = SpiRamJsonDocument(16384);
             snifferDoc["sniffer"] = snifferFileDoc["sniffer"];
         }
         sendVirtualMessage(String(F("CFG: modbus section loaded, ")) +
@@ -2363,7 +2363,7 @@ bool ConfigManager::saveSection(const char* stem) {
         addPage("system", 4096); addPage("usb_server", 4096); addPage("smtp_email", 4096); addPage("alerts", 4096);
         addPage("telnet", 4096); addPage("ethernet", 4096); addPage("sdcard", 4096);
         addPage("debug", 4096); addPage("access_point", 4096); addPage("wifi_hybrid", 4096); addPage("do", 4096);
-        addPage("ftp", 4096); addPage("tdklambda", 4096); addPage("sniffer", 4096);
+        addPage("ftp", 4096); addPage("tdklambda", 4096); addPage("sniffer", 8192);
         addPage("sensor_config", 4096); addPage("sensor_mq135", 4096); addPage("sensor_hx711", 4096);
         addPage("sensor_ina226", 4096); addPage("sensor_sound", 4096); addPage("sensor_max31865", 4096);
         addPage("sensor_proximity", 4096); addPage("sensor_prox_counters", 4096);
@@ -2463,7 +2463,7 @@ bool ConfigManager::saveSection(const char* stem) {
         if (config.containsKey("tdklambda") && config["tdklambda"].is<JsonObject>())
             ok = writeJsonAtomic(stemPath("tdklambda"), config["tdklambda"].as<JsonVariantConst>(), "tdklambda", 4096);
     } else if (strcmp(stem, "sniffer") == 0) {
-        ok = writeJsonAtomic(stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 4096);
+        ok = writeJsonAtomic(stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 8192);
     } else if (strcmp(stem, "system") == 0) {
         SpiRamJsonDocument sysDoc(8192);
         JsonObject root = sysDoc.to<JsonObject>();

@@ -1660,6 +1660,7 @@ TEST_CASE("Flood: invalid TPKT lengths/garbage resync and S7 continues") {
 // ---------------------------------------------------------------------------
 
 TEST_CASE("Match rules select by protocol/address and scale, never by value") {
+    CHECK(NET_SNIFFER_MATCH_RULES_MAX == 32u);
     NetSnifferMatchRule s7 = {};
     s7.protocol = NET_SNIFFER_PROTO_S7COMM;
     s7.db = 14000u;

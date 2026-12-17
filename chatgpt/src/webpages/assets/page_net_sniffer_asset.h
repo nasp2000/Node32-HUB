@@ -553,8 +553,8 @@ function snifferCollectConfig() {
 
 function snifferSaveConfig(msgId) {
   var cfg = snifferCollectConfig();
-  if (cfg.rules.length > 16) {
-    snifferSetMsg(msgId, snifferT('snifferTooManyRules', 'Maximum 16 rules.'), false);
+  if (cfg.rules.length > 32) {
+    snifferSetMsg(msgId, snifferT('snifferTooManyRules', 'Maximum 32 rules.'), false);
     return;
   }
   snifferSetMsg(msgId, snifferT('snifferLoading', 'Loading...'), true);
@@ -580,7 +580,7 @@ function snifferParseConfigText(text) {
     var raw = JSON.parse(String(text || ''));
     var cfg = (raw && raw.sniffer) ? raw.sniffer : raw;
     if (!cfg || typeof cfg !== 'object' || !Array.isArray(cfg.rules)) return null;
-    if (cfg.rules.length > 16) return null;
+    if (cfg.rules.length > 32) return null;
     var rules = [];
     for (var i = 0; i < cfg.rules.length; ++i) {
       var r = cfg.rules[i];
@@ -643,8 +643,8 @@ function snifferInitConfig() {
   if (add) add.addEventListener('click', function() {
     var body = document.getElementById('snifferRulesBody');
     if (!body) return;
-    if (body.querySelectorAll('tr').length >= 16) {
-      snifferSetMsg('snifferRulesMsg', snifferT('snifferTooManyRules', 'Maximum 16 rules.'), false);
+    if (body.querySelectorAll('tr').length >= 32) {
+      snifferSetMsg('snifferRulesMsg', snifferT('snifferTooManyRules', 'Maximum 32 rules.'), false);
       return;
     }
     body.appendChild(snifferRuleRow({ protocol: 2, db: 0, addr: 0, label: '', unit: '', scale: 1, bias: 0 }));

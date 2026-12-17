@@ -323,6 +323,13 @@ function text(doc, id) {
       'invalid protocol rejected');
   assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: '' }] })), null,
       'empty label rejected');
+  var many32 = [];
+  for (var ri = 0; ri < 32; ++ri) many32.push({ protocol: 2, db: 14000, addr: ri, label: 'r' + ri, unit: 'C', scale: 0.1, bias: 0 });
+  var parsed32 = win.snifferParseConfigText(JSON.stringify({ rules: many32 }));
+  assert(parsed32 && parsed32.rules.length === 32, '32 rules accepted');
+  var many33 = many32.concat([{ protocol: 2, db: 14000, addr: 32, label: 'r32' }]);
+  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: many33 })), null, '33 rules rejected');
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length <= 32, true, 'rule row table bounds');
 
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');

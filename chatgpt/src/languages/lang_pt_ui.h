@@ -3841,7 +3841,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "snifferBtnAddRule": "➕ Adicionar regra",
   "snifferTipSaveRules": "Guardar todas as regras de match",
   "snifferCfgError": "Falha ao carregar a configuração.",
-  "snifferTooManyRules": "Máximo 16 regras.",
+  "snifferTooManyRules": "Máximo 32 regras.",
   "snifferSaved": "Guardado.",
   "snifferSaveError": "Falha ao guardar a configuração.",
   "snifferPageDesc": "Vista passiva dos valores observados e opções de gravação CSV. Sem payload bruto nem credenciais.",

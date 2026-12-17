@@ -3841,7 +3841,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "snifferBtnAddRule": "➕ Add rule",
   "snifferTipSaveRules": "Save all match rules",
   "snifferCfgError": "Failed to load configuration.",
-  "snifferTooManyRules": "Maximum 16 rules.",
+  "snifferTooManyRules": "Maximum 32 rules.",
   "snifferSaved": "Saved.",
   "snifferSaveError": "Failed to save configuration.",
   "snifferPageDesc": "Passive snapshot of observed network values and CSV logging settings. No raw payload or credentials.",

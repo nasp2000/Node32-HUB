@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include "net_sniffer_proto.h"
 
-#define NET_SNIFFER_MATCH_RULES_MAX 16u
+#define NET_SNIFFER_MATCH_RULES_MAX 32u
 
 struct NetSnifferMatchRule {
     uint8_t  protocol;       // NET_SNIFFER_PROTO_MODBUS_TCP or NET_SNIFFER_PROTO_S7COMM
