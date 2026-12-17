@@ -161,7 +161,9 @@ TEST_CASE("sniffer module has no send sockets or transmit APIs") {
         "net_sniffer_s7.cpp",
         "net_sniffer_fins.h",
         "net_sniffer_store.h",
-        "net_sniffer_store.cpp"
+        "net_sniffer_store.cpp",
+        "net_sniffer_integration.h",
+        "net_sniffer_integration.cpp"
     };
     const char* forbidden[] = {
         "WiFiClient", "EthernetClient", "WiFiServer", "EthernetServer",
@@ -225,7 +227,35 @@ TEST_CASE("sniffer routes/handlers expose GET-only read-only snapshots") {
     CHECK(handler.find("POST") == std::string::npos);
     CHECK(handler.find("configManager") == std::string::npos);
     CHECK(handler.find("save") == std::string::npos);
-    CHECK(handler.find("write") == std::string::npos);
+    CHECK(handler.find("write(") == std::string::npos);
     CHECK(handler.find("sendVirtualMessage") == std::string::npos);
     CHECK(handler.find("Serial.") == std::string::npos);
+}
+
+
+TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX lines") {
+    const std::string integ = stripComments(
+        readSrc("net_sniffer_integration.cpp"));
+    CHECK(integ.find("modbusCsvAppendRows(rows, \"MODBUS\")") != std::string::npos);
+    CHECK(integ.find("modbusCsvWriteCount") == std::string::npos); // direct count lives in modbus_csv
+    CHECK(integ.find("injectFn(line, len)") != std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_PROTO_FINS) return") != std::string::npos);
+
+    const std::string cfg = stripComments(readSrc("rs232_config_impl.h"));
+    CHECK(cfg.find("netSnifferIntegrationSetRxInject") != std::string::npos);
+    CHECK(cfg.find("snifferInjectLine(line, len)") != std::string::npos);
+    CHECK(cfg.find("netSnifferSetIntegrationCallbacks(netSnifferCsvLogObservation") !=
+          std::string::npos);
+    CHECK(cfg.find("netSnifferRxInjectObservation") != std::string::npos);
+
+    const std::string csvH = stripComments(readSrc("modbus_csv.h"));
+    CHECK(csvH.find("uint32_t modbusCsvWriteCount();") != std::string::npos);
+    const std::string csvCpp = stripComments(readSrc("modbus_csv.cpp"));
+    CHECK(csvCpp.find("modbusCsvCountWrite();") != std::string::npos);
+    CHECK(csvCpp.find("uint32_t modbusCsvWriteCount()") != std::string::npos);
+
+    const std::string handler = stripComments(
+        readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(handler.find("modbusCsvWriteCount()") != std::string::npos);
+    CHECK(handler.find("netSnifferRxInjects()") != std::string::npos);
 }

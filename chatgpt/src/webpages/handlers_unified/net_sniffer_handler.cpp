@@ -8,6 +8,7 @@
 #include "net_sniffer_handler.h"
 #include "../../net_sniffer.h"
 #include "../../net_sniffer_store.h"
+#include "../../modbus_csv.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -80,11 +81,15 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     NetSnifferStatus st;
     netSnifferSnapshot(&st);
-    char buf[640];
+    const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
+    const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
+    char buf[768];
     int n = snprintf(
         buf, sizeof(buf),
         "{\"ready\":%s,\"worker_running\":%s,\"promiscuous\":%s,"
         "\"parse_version\":%lu,\"queue_capacity\":%lu,"
+        "\"free_heap\":%lu,\"min_free_heap\":%lu,"
+        "\"csv_writes\":%lu,\"rx_injects\":%lu,"
         "\"capture\":{\"frames_seen\":%lu,\"frames_ipv4_tcp\":%lu,"
         "\"frames_unsupported\":%lu,\"frames_queued\":%lu,"
         "\"bytes_queued\":%lu,\"queue_drops\":%lu,\"queue_depth\":%lu},"
@@ -95,6 +100,10 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         st.promiscuous ? "true" : "false",
         (unsigned long)st.parseVersion,
         (unsigned long)st.queueCapacity,
+        (unsigned long)freeHeap,
+        (unsigned long)minHeap,
+        (unsigned long)modbusCsvWriteCount(),
+        (unsigned long)netSnifferRxInjects(),
         (unsigned long)st.capture.framesSeen,
         (unsigned long)st.capture.framesIpv4Tcp,
         (unsigned long)st.capture.framesUnsupported,

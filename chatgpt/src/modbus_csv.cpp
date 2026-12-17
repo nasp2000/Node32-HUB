@@ -94,7 +94,13 @@ bool modbusCsvAppendFlash(const String& rel, const String& rows) {
 #endif
 }
 
+static uint32_t s_modbusCsvWrites = 0;
+
+static void modbusCsvCountWrite() { s_modbusCsvWrites++; }
+
 } // namespace
+
+uint32_t modbusCsvWriteCount() { return s_modbusCsvWrites; }
 
 const char* modbusCsvTypeName(uint8_t dataType) {
     switch (dataType) {
@@ -120,7 +126,9 @@ void modbusCsvAppendRows(const String& rows, const char* source) {
 #if ENABLE_USB_MSC_STORAGE==1
     if (usbMscReady()) {
         static bool s_usbWarned = false;
-        if (!usbMscAppendFile(rel.c_str(), rows) && !s_usbWarned) {
+        if (usbMscAppendFile(rel.c_str(), rows)) {
+            modbusCsvCountWrite();
+        } else if (!s_usbWarned) {
             s_usbWarned = true;
             sendVirtualMessage(String(F("USB pen: CSV write failed: ")) + rel, WARN);
         }
@@ -128,10 +136,10 @@ void modbusCsvAppendRows(const String& rows, const char* source) {
     }
 #endif
     if (sdcardShouldUseSD()) {
-        modbusCsvAppendSd(rel, rows);
+        if (modbusCsvAppendSd(rel, rows)) modbusCsvCountWrite();
         return;
     }
-    modbusCsvAppendFlash(rel, rows);
+    if (modbusCsvAppendFlash(rel, rows)) modbusCsvCountWrite();
 }
 
 #endif // ENABLE_MODBUS==1

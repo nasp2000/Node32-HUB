@@ -165,3 +165,30 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   switch mirror traffic, sustained pps/drop/latency measurement under flood and
   Ethernet reinit regression. Software tests above do not replace that bench
   proof.
+
+
+## 14. Pack Modbus-TCP integration (UID 385)
+- **Observed values -> standard CSV:** `netSnifferIntegrationSetRxInject()` and
+  `netSnifferSetIntegrationCallbacks()` are registered at boot in
+  `applyRS232Config()` before device-count checks. Each non-FINS observation
+  calls `modbusCsvAppendRows(rows, "MODBUS")` with the same 13-column layout
+  (`timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok`)
+  as `modbus_poll.cpp`, so it lands in `/{sys}/{sys}_MODBUS_DD-MM-YYYY.csv`
+  through the shared SD/LittleFS/USB sink. `modbusCsvWriteCount()` increments
+  only after a successful append/copy.
+- **Observed values -> RX/recipient rules:** each non-FINS observation also
+  builds a compact `[SNIFF ...]` line and calls `snifferInjectLine(line, len)`
+  (buffer + `rxRecipientIngest`), counted by `netSnifferRxInjects()`.
+- **Read-only diagnostics:** `/api/net-sniffer/status` exposes `free_heap`,
+  `min_free_heap`, `csv_writes` and `rx_injects`; the page shows them in the
+  Capture Status card. Static PSRAM budget (struct sizes): ring 131 584 B +
+  TCP flows 219 392 B + Modbus ctx 51 456 B + S7 ctx 188 928 B + store
+  45 056 B = **636 416 B (~621.5 KiB)** plus 4 KiB worker stack. Live readings
+  are taken from the board API; bench/OTA measurement remains pending.
+- **Ethernet/MAC behaviour:** the module is compile-time (`ENABLE_NET_SNIFFER`,
+  `pack_p4_modbus`). Enabling/disabling requires flashing/reboot, not a runtime
+  toggle; there is no config endpoint and no MAC/netif reconfiguration. The
+  lwIP input wrapper is installed idempotently at Ethernet begin and re-applied
+  after every netif reinit; it only reads pbuf copies and returns
+  `_ethPrevInput(p, n)`. No promiscuous mode is installed yet (Phase 0).
+  See `docs/net-sniffer-integracao-modbus-tcp.md` for the full report.

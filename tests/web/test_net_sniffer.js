@@ -54,6 +54,10 @@ function makeStatus(version) {
     promiscuous: false,
     parse_version: version,
     queue_capacity: 64,
+    free_heap: 234567,
+    min_free_heap: 198765,
+    csv_writes: 12,
+    rx_injects: 12,
     capture: {
       frames_seen: 120, frames_ipv4_tcp: 90, frames_unsupported: 30,
       frames_queued: 80, bytes_queued: 54000, queue_drops: 1, queue_depth: 3
@@ -142,6 +146,8 @@ function text(doc, id) {
   assertEq(text(doc, 'snifferDrops'), '1', 'queue drops');
   assertEq(text(doc, 'snifferWorkerFrames'), '79 / 53000 B', 'worker counters');
   assertEq(text(doc, 'snifferFlows'), '2 / 64 (3 created, 1 expired)', 'flow state');
+  assertEq(text(doc, 'snifferHeap'), '234567 / 198765 B', 'free / min heap');
+  assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
   assert(text(doc, 'snifferLastRefresh') !== '--', 'last refresh filled');
 
   assertEq(rows(doc).length, 10, 'first page renders 10 rows');

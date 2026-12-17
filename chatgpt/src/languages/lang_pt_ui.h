@@ -3802,6 +3802,8 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "snifferFramesLbl": "Tramas / bytes da tarefa",
   "snifferFlowsLbl": "Fluxos ativos / capacidade",
   "snifferLastRefreshLbl": "Última atualização",
+  "snifferHeapLbl": "Heap livre / mín",
+  "snifferCsvLbl": "Escritas CSV / injeções RX",
   "snifferValuesTitle": "📋 Valores Observados",
   "snifferFilterProtocol": "Protocolo",
   "snifferTipProtocol": "Filtrar valores observados por protocolo",

@@ -16,9 +16,13 @@ void modbusCsvAppendRows(const String& rows, const char* source = "MODBUS");
 // "UINT16"/"INT16"/"UINT32"/"INT32"/"FLOAT32"/"BIT" for the CSV "type" column.
 const char* modbusCsvTypeName(uint8_t dataType);
 
+// Number of successful CSV appends (any sink). Used by read-only diagnostics.
+uint32_t modbusCsvWriteCount();
+
 #else
 
 static inline void modbusCsvAppendRows(const String&, const char* = "MODBUS") {}
 static inline const char* modbusCsvTypeName(uint8_t) { return ""; }
+static inline uint32_t modbusCsvWriteCount() { return 0; }
 
 #endif

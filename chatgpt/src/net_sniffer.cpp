@@ -27,11 +27,27 @@ static std::atomic<uint32_t> s_bytesProcessed(0);
 static std::atomic<uint32_t> s_flowCount(0);
 static std::atomic<uint32_t> s_flowsCreated(0);
 static std::atomic<uint32_t> s_flowsExpired(0);
+static std::atomic<uint32_t> s_rxInjects(0);
+static NetSnifferCsvFn s_csvFn = nullptr;
+static NetSnifferRxFn s_rxFn = nullptr;
 static TaskHandle_t s_workerTask = nullptr;
 
 static void netSnifferOnObservation(void* user, const NetSnifferObservation* obs) {
     (void)user;
-    if (obs) netSnifferStoreRuntimeObserve(obs);
+    if (!obs) return;
+    netSnifferStoreRuntimeObserve(obs);
+    // Optional integration (set by rs232_config_impl when poll/RX pipeline is
+    // ready): write the standard day CSV and inject a RX line for recipient
+    // rules. Both callbacks are no-ops when not configured.
+    NetSnifferCsvFn csvFn = s_csvFn;
+    NetSnifferRxFn rxFn = s_rxFn;
+    if (csvFn) csvFn(obs);
+    if (rxFn) rxFn(obs);
+}
+
+void netSnifferSetIntegrationCallbacks(NetSnifferCsvFn csvFn, NetSnifferRxFn rxFn) {
+    s_csvFn = csvFn;
+    s_rxFn = rxFn;
 }
 
 static void netSnifferOnSlotReset(void* user, uint32_t slot) {
@@ -198,10 +214,19 @@ void netSnifferReset() {
     netSnifferCaptureResetStats();
     s_framesProcessed.store(0u, std::memory_order_relaxed);
     s_bytesProcessed.store(0u, std::memory_order_relaxed);
+    s_rxInjects.store(0u, std::memory_order_relaxed);
     netSnifferTcpRuntimeReset();
     netSnifferModbusRuntimeReset();
     netSnifferS7RuntimeReset();
     netSnifferStoreRuntimeReset();
     netSnifferSyncFlowStats();
+}
+
+void netSnifferNoteRxInject() {
+    s_rxInjects.fetch_add(1u, std::memory_order_relaxed);
+}
+
+uint32_t netSnifferRxInjects() {
+    return s_rxInjects.load(std::memory_order_relaxed);
 }
 #endif // ENABLE_NET_SNIFFER==1

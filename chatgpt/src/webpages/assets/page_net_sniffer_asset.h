@@ -47,6 +47,8 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <div class='status-item'><span class='status-label' data-i18n='snifferFramesLbl'>Worker frames / bytes</span><span class='status-value' id='snifferWorkerFrames'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferFlowsLbl'>Flows active / capacity</span><span class='status-value' id='snifferFlows'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferLastRefreshLbl'>Last refresh</span><span class='status-value' id='snifferLastRefresh'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferHeapLbl'>Free heap / min</span><span class='status-value' id='snifferHeap'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='snifferCsvLbl'>CSV writes / RX injects</span><span class='status-value' id='snifferCsv'>--</span></div>
   </div>
   <div class='pager'><span id='snifferStatusMsg' class='msg' role='status'></span></div>
 </div>
@@ -167,6 +169,8 @@ function snifferRenderStatus(d) {
   snifferSet('snifferFlows', String(fl.active || 0) + ' / ' + String(fl.capacity || 0) + ' (' + String(fl.created || 0) + ' created, ' + String(fl.expired || 0) + ' expired)');
   var now = new Date();
   snifferSet('snifferLastRefresh', now.toTimeString().substring(0, 8));
+  snifferSet('snifferHeap', String(d.free_heap || 0) + ' / ' + String(d.min_free_heap || 0) + ' B');
+  snifferSet('snifferCsv', String(d.csv_writes || 0) + ' / ' + String(d.rx_injects || 0));
   snifferSet('snifferStatusMsg', '');
 }
 
