@@ -154,6 +154,9 @@
   <div class='pager'>
     <button type='button' id='snifferAddRule' class='btn' title='Add a new match rule row' data-i18n-title='snifferTipAddRule' data-i18n='snifferBtnAddRule'>&#10133; Add rule</button>
     <button type='button' id='snifferSaveRules' class='btn' title='Save all match rules' data-i18n-title='snifferTipSaveRules' data-i18n='snifferBtnSave'>&#128190; Save</button>
+    <button type='button' id='snifferBackupCfg' class='btn' title='Download the current rules and CSV options as a JSON backup' data-i18n-title='snifferTipBackup' data-i18n='snifferBtnBackup'>&#11015; Backup</button>
+    <button type='button' id='snifferLoadCfg' class='btn' title='Load rules and CSV options from a saved JSON backup file' data-i18n-title='snifferTipLoad' data-i18n='snifferBtnLoad'>&#11014; Load</button>
+    <input type='file' id='snifferLoadFile' accept='.json,application/json' style='display:none'>
     <span id='snifferRulesMsg' class='msg' role='status'></span>
   </div>
 </div>
@@ -606,6 +609,73 @@ function snifferSaveConfig(msgId) {
   });
 }
 
+function snifferExportConfig() {
+  return JSON.stringify({ sniffer: snifferCollectConfig() }, null, 2);
+}
+
+function snifferParseConfigText(text) {
+  try {
+    var raw = JSON.parse(String(text || ''));
+    var cfg = (raw && raw.sniffer) ? raw.sniffer : raw;
+    if (!cfg || typeof cfg !== 'object' || !Array.isArray(cfg.rules)) return null;
+    if (cfg.rules.length > 16) return null;
+    var rules = [];
+    for (var i = 0; i < cfg.rules.length; ++i) {
+      var r = cfg.rules[i];
+      if (!r || typeof r !== 'object') return null;
+      var proto = Number(r.protocol);
+      if (proto !== 1 && proto !== 2) return null;
+      var label = String(r.label === undefined ? '' : r.label).trim();
+      if (!label) return null;
+      var num = function(v, fb) { var n = Number(v); return isNaN(n) ? fb : n; };
+      rules.push({
+        protocol: proto,
+        db: Math.max(0, Math.round(num(r.db, 0))),
+        addr: Math.max(0, Math.round(num(r.addr, 0))),
+        label: label,
+        unit: String(r.unit === undefined ? '' : r.unit).trim(),
+        scale: num(r.scale, 1),
+        bias: num(r.bias, 0)
+      });
+    }
+    return {
+      raw_csv: !!cfg.raw_csv,
+      daily_csv: cfg.daily_csv !== false,
+      rules: rules
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function snifferBackupConfig() {
+  var a = document.createElement('a');
+  a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(snifferExportConfig());
+  a.download = 'net_sniffer_config.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  snifferSetMsg('snifferRulesMsg', snifferT('snifferBackupOk', 'Backup downloaded.'), true);
+}
+
+function snifferHandleLoadFile(ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function() {
+    var cfg = snifferParseConfigText(fr.result);
+    if (!cfg) {
+      snifferSetMsg('snifferRulesMsg', snifferT('snifferLoadError', 'Invalid configuration file.'), false);
+    } else {
+      snifferRenderConfig(cfg);
+      snifferSaveConfig('snifferRulesMsg');
+      snifferSetMsg('snifferRulesMsg', snifferT('snifferLoaded', 'Configuration loaded and saved.'), true);
+    }
+    ev.target.value = '';
+  };
+  fr.readAsText(f);
+}
+
 function snifferInitConfig() {
   var add = document.getElementById('snifferAddRule');
   if (add) add.addEventListener('click', function() {
@@ -621,6 +691,12 @@ function snifferInitConfig() {
   if (saveLog) saveLog.addEventListener('click', function() { snifferSaveConfig('snifferCfgMsg'); });
   var saveRules = document.getElementById('snifferSaveRules');
   if (saveRules) saveRules.addEventListener('click', function() { snifferSaveConfig('snifferRulesMsg'); });
+  var backup = document.getElementById('snifferBackupCfg');
+  if (backup) backup.addEventListener('click', snifferBackupConfig);
+  var loadBtn = document.getElementById('snifferLoadCfg');
+  var loadFile = document.getElementById('snifferLoadFile');
+  if (loadBtn && loadFile) loadBtn.addEventListener('click', function() { loadFile.click(); });
+  if (loadFile) loadFile.addEventListener('change', snifferHandleLoadFile);
 }
 
 window.addEventListener('load', snifferInit);

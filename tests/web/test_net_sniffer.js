@@ -301,6 +301,29 @@ function text(doc, id) {
   assertEq(saved.rules[0].scale, 2, 'saved scale');
   assertEq(saved.rules[0].bias, 1.5, 'saved bias');
 
+  // Backup export and load-from-file parsing (wrapped / raw / invalid).
+  assert(doc.getElementById('snifferBackupCfg'), 'backup button present');
+  assert(doc.getElementById('snifferLoadCfg'), 'load button present');
+  assert(doc.getElementById('snifferLoadFile').type === 'file', 'hidden file input');
+  var exported = JSON.parse(win.snifferExportConfig());
+  assert(exported.sniffer && Array.isArray(exported.sniffer.rules), 'export has sniffer.rules');
+  var parsedWrap = win.snifferParseConfigText(JSON.stringify({ sniffer: {
+    raw_csv: true, daily_csv: false,
+    rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
+  } }));
+  assertEq(parsedWrap.raw_csv, true, 'parse wrapped raw_csv');
+  assertEq(parsedWrap.daily_csv, false, 'parse wrapped daily_csv');
+  assertEq(parsedWrap.rules.length, 1, 'parse wrapped rules');
+  assertEq(parsedWrap.rules[0].label, 'temp', 'parse wrapped rule label');
+  assertEq(parsedWrap.rules[0].scale, 0.1, 'parse wrapped rule scale');
+  var parsedFlat = win.snifferParseConfigText(JSON.stringify({ raw_csv: false, daily_csv: true, rules: [] }));
+  assertEq(parsedFlat.rules.length, 0, 'parse flat empty rules');
+  assertEq(win.snifferParseConfigText('not json'), null, 'invalid json rejected');
+  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 9, label: 'x' }] })), null,
+      'invalid protocol rejected');
+  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: '' }] })), null,
+      'empty label rejected');
+
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');
   function dict(src) {

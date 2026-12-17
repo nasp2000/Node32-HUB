@@ -233,3 +233,22 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `rules=[]`; boot loads it and `ensureAllFieldsExist` backfills old boards.
 - **Page:** heap rows remain removed; the `Activate/Deactivate sniffer` runtime
   toggle still lives on the Status tab.
+
+
+## 16. Backup and restore of sniffer config (2026-12-17)
+
+- **Backup:** the Match rules tab has `Backup` (`snifferBackupCfg`): exports the
+  current CSV toggles + rule rows as JSON `{ "sniffer": { raw_csv, daily_csv, rules } }`
+  to `net_sniffer_config.json` via a client-side data-URI download (same shape as
+  `/config/sniffer.json`). No server endpoint needed.
+- **Load:** `Load from file` (`snifferLoadCfg` + hidden `snifferLoadFile` input
+  accepting `.json,application/json`) reads a saved backup with `FileReader`,
+  accepts either the wrapped `{sniffer:{...}}` or flat `{raw_csv,daily_csv,rules}`
+  shape, validates <=16 rules, protocol 1/2 and non-empty labels, fills the
+  checkboxes/rule rows, then auto-saves through `POST /api/net-sniffer/config`
+  (`snifferLoaded` message). Invalid JSON/rejected rules show `snifferLoadError`.
+- Helpers are exposed on the page (`snifferExportConfig`, `snifferParseConfigText`)
+  and covered by `tests/web/test_net_sniffer.js` (wrapped/flat/invalid fixtures);
+  all new labels/tooltips have EN + PT keys (`snifferBtnBackup`, `snifferTipBackup`,
+  `snifferBtnLoad`, `snifferTipLoad`, `snifferBackupOk`, `snifferLoadError`,
+  `snifferLoaded`).
