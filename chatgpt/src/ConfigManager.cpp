@@ -280,12 +280,15 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     modbusDoc["modbus"]["slave_id"]     = 1;
     modbusDoc["modbus"]["devices"].to<JsonArray>(); // empty array; populated via web UI
 #endif // ENABLE_MODBUS==1
+#if ENABLE_NET_SNIFFER==1
     // Network sniffer options/matches (own file /config/sniffer.json)
     if (!snifferDoc.containsKey("sniffer") || !snifferDoc["sniffer"].is<JsonObject>())
         snifferDoc["sniffer"].to<JsonObject>();
+    if (!snifferDoc["sniffer"].containsKey("enabled"))   snifferDoc["sniffer"]["enabled"]   = true;
     if (!snifferDoc["sniffer"].containsKey("raw_csv"))   snifferDoc["sniffer"]["raw_csv"]   = false;
     if (!snifferDoc["sniffer"].containsKey("daily_csv")) snifferDoc["sniffer"]["daily_csv"] = true;
     if (!snifferDoc["sniffer"].containsKey("rules"))     snifferDoc["sniffer"]["rules"].to<JsonArray>();
+#endif
 }
 
 void ConfigManager::ensureAllFieldsExist() {
@@ -721,11 +724,14 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!modbusDoc["modbus"].containsKey("slave_id"))      modbusDoc["modbus"]["slave_id"]      = 1;
     if (!modbusDoc["modbus"].containsKey("devices"))       modbusDoc["modbus"]["devices"].to<JsonArray>();
 #endif // ENABLE_MODBUS==1
+#if ENABLE_NET_SNIFFER==1
     if (!snifferDoc.containsKey("sniffer") || !snifferDoc["sniffer"].is<JsonObject>())
         snifferDoc["sniffer"].to<JsonObject>();
+    if (!snifferDoc["sniffer"].containsKey("enabled"))   snifferDoc["sniffer"]["enabled"]   = true;
     if (!snifferDoc["sniffer"].containsKey("raw_csv"))   snifferDoc["sniffer"]["raw_csv"]   = false;
     if (!snifferDoc["sniffer"].containsKey("daily_csv")) snifferDoc["sniffer"]["daily_csv"] = true;
     if (!snifferDoc["sniffer"].containsKey("rules"))     snifferDoc["sniffer"]["rules"].to<JsonArray>();
+#endif
 
 }
 
@@ -1102,8 +1108,10 @@ bool ConfigManager::saveToLittleFS() {
     // --- tdklambda.json (own file: the page's saved choices) ---
     if (config.containsKey("tdklambda") && config["tdklambda"].is<JsonObject>())
         saveStem(STEM_TDKLAMBDA, stemPath("tdklambda"), config["tdklambda"].as<JsonVariantConst>(), "tdklambda", 4096);
-    // --- sniffer.json (own file: CSV toggles + match rules) ---
+#if ENABLE_NET_SNIFFER==1
+    // --- sniffer.json (own file: CSV toggles + match rules + persisted enabled) ---
     saveStem(STEM_SNIFFER, stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 8192);
+#endif
     // --- ftp.json (own file, password masked, real value in NVS cfg_ftp_pwd) ---
     if (config.containsKey("ftp") && config["ftp"].is<JsonObject>()) {
         SpiRamJsonDocument f(4096);
@@ -1316,7 +1324,9 @@ bool ConfigManager::loadFromLittleFS() {
         String recipientsPath = stemPath("recipients");
         String schedPath = stemPath("schedule");
         String modbusPath = stemPath("modbus");
+#if ENABLE_NET_SNIFFER==1
         String snifferPath = stemPath("sniffer");
+#endif
         String accessPath = stemPath("access");
         String systemPagePath = stemPath("system");
         String usbServerPath = stemPath("usb_server");
@@ -1326,7 +1336,9 @@ bool ConfigManager::loadFromLittleFS() {
         SpiRamJsonDocument recipientsDoc(4096);
         SpiRamJsonDocument schedFileDoc(5120);
         SpiRamJsonDocument modbusFileDoc(MODBUS_SECTION_POOL_BYTES);
+#if ENABLE_NET_SNIFFER==1
         SpiRamJsonDocument snifferFileDoc(16384);
+#endif
         SpiRamJsonDocument accessDoc(8192);
         SpiRamJsonDocument systemPageDoc(8192);
         SpiRamJsonDocument usbServerDoc(4096);
@@ -1336,10 +1348,12 @@ bool ConfigManager::loadFromLittleFS() {
         if (!parseJsonFile(recipientsPath, recipientsDoc, false, "recipients")) return false;
         if (!parseJsonFile(schedPath, schedFileDoc, false, "schedule")) return false;
         if (!parseJsonFile(modbusPath, modbusFileDoc, false, "modbus")) return false;
+#if ENABLE_NET_SNIFFER==1
         if (parseJsonFile(snifferPath, snifferFileDoc, false, "sniffer") && snifferFileDoc["sniffer"].is<JsonObject>()) {
             snifferDoc = SpiRamJsonDocument(16384);
             snifferDoc["sniffer"] = snifferFileDoc["sniffer"];
         }
+#endif
         sendVirtualMessage(String(F("CFG: modbus section loaded, ")) +
                            String((unsigned)modbusFileDoc["modbus"]["devices"].size()) + F(" device(s)"), 0, true, true);
         if (!parseJsonFile(accessPath, accessDoc, false, "access")) return false;
@@ -2363,7 +2377,10 @@ bool ConfigManager::saveSection(const char* stem) {
         addPage("system", 4096); addPage("usb_server", 4096); addPage("smtp_email", 4096); addPage("alerts", 4096);
         addPage("telnet", 4096); addPage("ethernet", 4096); addPage("sdcard", 4096);
         addPage("debug", 4096); addPage("access_point", 4096); addPage("wifi_hybrid", 4096); addPage("do", 4096);
-        addPage("ftp", 4096); addPage("tdklambda", 4096); addPage("sniffer", 8192);
+        addPage("ftp", 4096); addPage("tdklambda", 4096);
+#if ENABLE_NET_SNIFFER==1
+        addPage("sniffer", 8192);
+#endif
         addPage("sensor_config", 4096); addPage("sensor_mq135", 4096); addPage("sensor_hx711", 4096);
         addPage("sensor_ina226", 4096); addPage("sensor_sound", 4096); addPage("sensor_max31865", 4096);
         addPage("sensor_proximity", 4096); addPage("sensor_prox_counters", 4096);
@@ -2462,9 +2479,13 @@ bool ConfigManager::saveSection(const char* stem) {
     } else if (strcmp(stem, "tdklambda") == 0) {
         if (config.containsKey("tdklambda") && config["tdklambda"].is<JsonObject>())
             ok = writeJsonAtomic(stemPath("tdklambda"), config["tdklambda"].as<JsonVariantConst>(), "tdklambda", 4096);
-    } else if (strcmp(stem, "sniffer") == 0) {
+    }
+#if ENABLE_NET_SNIFFER==1
+    else if (strcmp(stem, "sniffer") == 0) {
         ok = writeJsonAtomic(stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 8192);
-    } else if (strcmp(stem, "system") == 0) {
+    }
+#endif
+    else if (strcmp(stem, "system") == 0) {
         SpiRamJsonDocument sysDoc(8192);
         JsonObject root = sysDoc.to<JsonObject>();
         if (config.containsKey("printer") && config["printer"].is<JsonObject>()) root["printer"] = config["printer"].as<JsonObject>();

@@ -1636,6 +1636,11 @@ void safeReboot(const char* reason = "UNKNOWN") {
     extern bool tdkLambdaCsvFlushNow();
     (void)tdkLambdaCsvFlushNow();
 #endif
+#if ENABLE_NET_SNIFFER == 1
+    // Same pre-reboot guarantee for the PSRAM-buffered sniffer CSVs.
+    extern bool netSnifferCsvFlushNow();
+    (void)netSnifferCsvFlushNow();
+#endif
 
     // 2. Flush sensor history to SD (or PSRAM if SD absent) and save sensor config to LittleFS
     #if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) || ENABLE_MQ135==1

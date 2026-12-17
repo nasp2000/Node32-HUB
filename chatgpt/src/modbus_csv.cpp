@@ -113,12 +113,12 @@ const char* modbusCsvTypeName(uint8_t dataType) {
     }
 }
 
-void modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const char* header) {
-    if (rows.isEmpty()) return;
+bool modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const char* header) {
+    if (rows.isEmpty()) return false;
     // Same clock rule as every other day-file writer: no valid clock (NTP or a
     // battery RTC applied at boot) means no file — never a 1970 name.
     const time_t now = time(nullptr);
-    if (!sd_layout::clockReady(now)) return;
+    if (!sd_layout::clockReady(now)) return false;
 
     const String rel = modbusCsvPathNow(source);
     // One sink at a time: USB pen (if the pack enables it and it is mounted) →
@@ -128,22 +128,27 @@ void modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const
         static bool s_usbWarned = false;
         if (usbMscAppendFile(rel.c_str(), rows)) {
             modbusCsvCountWrite();
-        } else if (!s_usbWarned) {
+            return true;
+        }
+        if (!s_usbWarned) {
             s_usbWarned = true;
             sendVirtualMessage(String(F("USB pen: CSV write failed: ")) + rel, WARN);
         }
-        return;
+        return false;
     }
 #endif
     if (sdcardShouldUseSD()) {
-        if (modbusCsvAppendSd(rel, rows, header)) modbusCsvCountWrite();
-        return;
+        const bool ok = modbusCsvAppendSd(rel, rows, header);
+        if (ok) modbusCsvCountWrite();
+        return ok;
     }
-    if (modbusCsvAppendFlash(rel, rows, header)) modbusCsvCountWrite();
+    const bool ok = modbusCsvAppendFlash(rel, rows, header);
+    if (ok) modbusCsvCountWrite();
+    return ok;
 }
 
 
-void modbusCsvAppendRows(const String& rows, const char* source) {
-    modbusCsvAppendRowsWithHeader(rows, source, MODBUS_CSV_HEADER);
+bool modbusCsvAppendRows(const String& rows, const char* source) {
+    return modbusCsvAppendRowsWithHeader(rows, source, MODBUS_CSV_HEADER);
 }
 #endif // ENABLE_MODBUS==1

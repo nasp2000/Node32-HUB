@@ -213,6 +213,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             });
             netSnifferSetIntegrationCallbacks(netSnifferCsvLogObservation,
                                               netSnifferRxInjectObservation);
+            netSnifferIntegrationReloadConfig();
 #endif
             uint8_t devCount = modbusLoadDevicesFromConfig();
             if (devCount > 0 && (mbEn || modbusAnyEnabledS7())) {

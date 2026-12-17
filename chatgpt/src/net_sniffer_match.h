@@ -12,11 +12,41 @@ struct NetSnifferMatchRule {
     uint8_t  protocol;       // NET_SNIFFER_PROTO_MODBUS_TCP or NET_SNIFFER_PROTO_S7COMM
     uint16_t db;             // S7 DB number (ignored for Modbus TCP)
     uint32_t addr;           // Modbus register address / S7 byte offset
+    uint32_t peerIp;         // optional peer IPv4 (host value; 0 = any)
+    uint8_t  unitId;         // optional unit id (0 = any)
+    uint8_t  area;           // optional S7 area (0 = any; 0x81..0x84)
     char     label[24];
     char     unit[12];
     float    scale;
     float    bias;
 };
+
+// Parse dotted IPv4 text to host value (same order as NetSnifferObservation::peerIp).
+// Empty text or invalid input returns 0 (wildcard for the optional peer field).
+static inline uint32_t netSnifferParseIpv4(const char* text) {
+    if (!text || !*text) return 0u;
+    uint32_t parts[4] = {0u, 0u, 0u, 0u};
+    uint8_t count = 0u;
+    uint32_t cur = 0u;
+    uint8_t digits = 0u;
+    for (const char* p = text; ; ++p) {
+        const char c = *p;
+        if (c >= '0' && c <= '9') {
+            if (++digits > 3u) return 0u;
+            cur = cur * 10u + (uint32_t)(c - '0');
+            if (cur > 255u) return 0u;
+        } else if (c == '.' || c == '\0') {
+            if (digits == 0u || count >= 4u) return 0u;
+            parts[count++] = cur;
+            cur = 0u; digits = 0u;
+            if (c == '\0') break;
+        } else {
+            return 0u;
+        }
+    }
+    if (count != 4u) return 0u;
+    return (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3];
+}
 
 static inline bool netSnifferObsIsValue(const NetSnifferObservation* obs) {
     if (!obs) return false;
@@ -36,10 +66,14 @@ static inline bool netSnifferRuleMatches(const NetSnifferMatchRule* rule,
                                          const NetSnifferObservation* obs) {
     if (!rule || !obs || !netSnifferObsIsValue(obs)) return false;
     if (rule->protocol != obs->protocol) return false;
+    if (rule->peerIp != 0u && obs->peerIp != rule->peerIp) return false;
+    if (rule->unitId != 0u && obs->unitId != rule->unitId) return false;
     if (obs->protocol == NET_SNIFFER_PROTO_MODBUS_TCP)
         return (uint32_t)obs->address == rule->addr;
-    if (obs->protocol == NET_SNIFFER_PROTO_S7COMM)
+    if (obs->protocol == NET_SNIFFER_PROTO_S7COMM) {
+        if (rule->area != 0u && obs->area != rule->area) return false;
         return (uint32_t)obs->dbNumber == rule->db && obs->offset == rule->addr;
+    }
     return false;
 }
 

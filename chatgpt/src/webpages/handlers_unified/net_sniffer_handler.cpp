@@ -90,13 +90,17 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     netSnifferSnapshot(&st);
     const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
     const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
-    char buf[768];
+    char buf[1024];
     int n = snprintf(
         buf, sizeof(buf),
         "{\"ready\":%s,\"worker_running\":%s,\"promiscuous\":%s,"
+        "\"enabled\":%s,"
         "\"parse_version\":%lu,\"queue_capacity\":%lu,"
         "\"free_heap\":%lu,\"min_free_heap\":%lu,"
         "\"csv_writes\":%lu,\"rx_injects\":%lu,"
+        "\"csv_raw_lines\":%lu,\"csv_daily_lines\":%lu,"
+        "\"csv_buffered\":%lu,\"csv_dropped\":%lu,"
+        "\"csv_last_ok\":%s,\"csv_last_ms\":%lu,"
         "\"capture\":{\"frames_seen\":%lu,\"frames_ipv4_tcp\":%lu,"
         "\"frames_unsupported\":%lu,\"frames_queued\":%lu,"
         "\"bytes_queued\":%lu,\"queue_drops\":%lu,\"queue_depth\":%lu},"
@@ -105,12 +109,19 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         st.ready ? "true" : "false",
         st.workerRunning ? "true" : "false",
         st.promiscuous ? "true" : "false",
+        netSnifferIntegrationEnabled() ? "true" : "false",
         (unsigned long)st.parseVersion,
         (unsigned long)st.queueCapacity,
         (unsigned long)freeHeap,
         (unsigned long)minHeap,
         (unsigned long)modbusCsvWriteCount(),
         (unsigned long)netSnifferRxInjects(),
+        (unsigned long)netSnifferCsvRawLines(),
+        (unsigned long)netSnifferCsvDailyLines(),
+        (unsigned long)netSnifferCsvBufferedBytes(),
+        (unsigned long)netSnifferCsvDroppedLines(),
+        netSnifferCsvLastOk() ? "true" : "false",
+        (unsigned long)netSnifferCsvLastFlushMs(),
         (unsigned long)st.capture.framesSeen,
         (unsigned long)st.capture.framesIpv4Tcp,
         (unsigned long)st.capture.framesUnsupported,
@@ -206,8 +217,9 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
 
 void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    SpiRamJsonDocument doc(8192);
+    SpiRamJsonDocument doc(16384);
     JsonVariant sec = configManager.getSection("sniffer");
+    doc["enabled"] = (sec.is<JsonObject>()) ? (sec["enabled"] | true) : true;
     doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
     doc["daily_csv"] = (sec.is<JsonObject>()) ? (sec["daily_csv"] | true) : true;
     JsonArray rules = doc.createNestedArray("rules");
@@ -219,6 +231,10 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
             out["protocol"] = (uint8_t)(r["protocol"] | 0);
             out["db"] = (uint16_t)(r["db"] | 0);
             out["addr"] = (uint32_t)(r["addr"] | 0);
+            const char* peer = (const char*)(r["peer"] | "");
+            out["peer"] = peer ? peer : "";
+            out["unit_id"] = (uint8_t)(r["unit_id"] | 0);
+            out["area"] = (uint8_t)(r["area"] | 0);
             out["label"] = (const char*)(r["label"] | "");
             out["unit"] = (const char*)(r["unit"] | "");
             out["scale"] = (float)(r["scale"] | 1.0);
@@ -231,13 +247,17 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
 }
 
 void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
-    SpiRamJsonDocument in(8192);
+    SpiRamJsonDocument in(16384);
     if (deserializeJson(in, req.body) != DeserializationError::Ok || !in.is<JsonObject>()) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid json\"}"));
         return;
     }
-    SpiRamJsonDocument out(8192);
+    const JsonVariant cur = configManager.getSection("sniffer");
+    const bool curEnabled = cur.is<JsonObject>() ? (bool)(cur["enabled"] | true) : true;
+    const bool newEnabled = in.containsKey("enabled") ? (bool)(in["enabled"] | curEnabled) : curEnabled;
+    SpiRamJsonDocument out(16384);
     JsonObject sec = out.createNestedObject("sniffer");
+    sec["enabled"] = newEnabled;
     sec["raw_csv"] = in["raw_csv"] | false;
     sec["daily_csv"] = in["daily_csv"] | true;
     JsonArray rules = sec.createNestedArray("rules");
@@ -273,10 +293,28 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
             for (char* p = safeUnit; *p; ++p) {
                 if (*p == ',' || *p == '\r' || *p == '\n') *p = ' ';
             }
+            const char* peerText = (const char*)(r["peer"] | "");
+            if (peerText && peerText[0] && netSnifferParseIpv4(peerText) == 0u) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid peer\"}"));
+                return;
+            }
+            const uint16_t unitId = (uint16_t)(r["unit_id"] | 0);
+            if (unitId > 255u) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid unit\"}"));
+                return;
+            }
+            const uint16_t area = (uint16_t)(r["area"] | 0);
+            if (!(area == 0u || area == 0x81u || area == 0x82u || area == 0x83u || area == 0x84u)) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid area\"}"));
+                return;
+            }
             JsonObject rule = rules.createNestedObject();
             rule["protocol"] = proto;
             rule["db"] = (uint16_t)(r["db"] | 0);
             rule["addr"] = (uint32_t)(r["addr"] | 0);
+            rule["peer"] = (peerText && peerText[0]) ? peerText : "";
+            rule["unit_id"] = (uint8_t)unitId;
+            rule["area"] = (uint8_t)area;
             rule["label"] = safeLabel;
             rule["unit"] = safeUnit;
             rule["scale"] = (float)(r["scale"] | 1.0);
@@ -298,7 +336,12 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
         res.send(500, "application/json", F("{\"success\":false,\"error\":\"save failed\"}"));
         return;
     }
+    (void)netSnifferCsvFlushNow();
     netSnifferIntegrationReloadConfig();
+    if (newEnabled != netSnifferIsReady()) {
+        (void)netSnifferSetEnabled(newEnabled);
+        if (!newEnabled) (void)netSnifferCsvFlushNow();
+    }
     res.sendJson(F("{\"success\":true}"));
 }
 
@@ -314,11 +357,17 @@ void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {
         res.send(400, "application/json", F("{\"error\":\"invalid enabled\"}"));
         return;
     }
+    if (!enable) (void)netSnifferCsvFlushNow();
     bool ok = netSnifferSetEnabled(enable);
+    if (!enable) (void)netSnifferCsvFlushNow();
+    JsonVariant sec = configManager.getSection("sniffer");
+    if (sec.is<JsonObject>()) sec["enabled"] = enable;
+    const bool saved = configManager.saveSection("sniffer");
+    netSnifferIntegrationReloadConfig();
     bool now = netSnifferIsReady();
     char buf[96];
     snprintf(buf, sizeof(buf), "{\"success\":%s,\"enabled\":%s}",
-             (ok && now == enable) ? "true" : "false", now ? "true" : "false");
+             (ok && saved && now == enable) ? "true" : "false", now ? "true" : "false");
     res.sendJson(String(buf));
 }
 #endif // ENABLE_NET_SNIFFER==1

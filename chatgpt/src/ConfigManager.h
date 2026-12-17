@@ -1,5 +1,6 @@
 #ifndef CONFIG_MANAGER_H
 #define CONFIG_MANAGER_H
+#include "feature_flags.h"
 
 #include "arduinojson_fix.h" // 🔧 GCC 12.2.0 fix
 #include <ArduinoJson.h> // 📄 Include the library for JSON handling
@@ -304,7 +305,7 @@ public:
         recipDoc(8192),     // recipients_slots (user-typed names + emails arrays) + numeric_rules, 2x worst case
         schedDoc(ENABLE_SCHEDULER == 1 ? 8192 : 256),   // 8KB if scheduler active (SCHED_DT_SLOT_MAX dt slots + sched_cmd slots + last_run_day anchors: 16 full dt slots measure ~5.9KB); 256B otherwise
         modbusDoc(ENABLE_MODBUS == 1 ? 32768 : 256),    // 32KB if modbus active: 4 devices x 32 registers x all fields (~25KB) must fit with margin; 256B otherwise
-        snifferDoc(16384)                               // sniffer CSV toggles + match rules (max 32)
+        snifferDoc(ENABLE_NET_SNIFFER == 1 ? 16384 : 256) // sniffer CSV toggles + match rules (max 32) only on sniffer builds
     { initDefaults(); }
 
     // Returns a mutable reference to a top-level section of the config document.
@@ -755,9 +756,14 @@ public:
 
     // Replace /config/sniffer.json from serialized JSON (fresh pool per save).
     bool replaceSnifferSectionJson(const String& json) {
+#if ENABLE_NET_SNIFFER==1
         snifferDoc = SpiRamJsonDocument(16384);
         return deserializeJson(snifferDoc, json) == DeserializationError::Ok &&
                snifferDoc["sniffer"].is<JsonObject>();
+#else
+        (void)json;
+        return false;
+#endif
     }
 
     bool saveSection(const char* stem);

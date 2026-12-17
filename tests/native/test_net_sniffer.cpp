@@ -1709,6 +1709,38 @@ TEST_CASE("Match rules select by protocol/address and scale, never by value") {
     obs.quality = NET_SNIFFER_QUALITY_PARTIAL;
     CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
 
+    // Optional peer/unit/area narrow the same protocol+address match, still value-free.
+    s7.peerIp = netSnifferParseIpv4("192.168.1.33");
+    s7.unitId = 2u;
+    s7.area = 0x84u;
+    NetSnifferObservation sn = {};
+    sn.protocol = NET_SNIFFER_PROTO_S7COMM;
+    sn.kind = NET_SNIFFER_OBS_S7_READ_VAR;
+    sn.dbNumber = 14000u;
+    sn.offset = 0u;
+    sn.area = 0x84u;
+    sn.unitId = 2u;
+    sn.peerIp = netSnifferParseIpv4("192.168.1.33");
+    sn.dataLength = 2u;
+    sn.quality = NET_SNIFFER_QUALITY_OK;
+    sn.value = 140u; sn.value32 = 140u;
+    CHECK(netSnifferRuleMatches(&s7, &sn));
+    CHECK(netSnifferRuleScaledValue(&s7, &sn) == doctest::Approx(14.0));
+    sn.peerIp = netSnifferParseIpv4("192.168.1.34");
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &sn));
+    sn.peerIp = netSnifferParseIpv4("192.168.1.33");
+    sn.unitId = 3u;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &sn));
+    sn.unitId = 2u;
+    sn.area = 0x83u;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &sn));
+    sn.area = 0x84u;
+    sn.value = 500u; sn.value32 = 500u;
+    CHECK(netSnifferRuleMatches(&s7, &sn));
+    CHECK(netSnifferParseIpv4("") == 0u);
+    CHECK(netSnifferParseIpv4("bad") == 0u);
+    CHECK(netSnifferParseIpv4("10.0.0.1") == 0x0A000001u);
+
     // Modbus rule: protocol + register address; ignores DB and received value.
     NetSnifferMatchRule mb = {};
     mb.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
