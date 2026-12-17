@@ -198,3 +198,38 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Heap lines removed from `/net-sniffer` status grid/JS/i18n (API fields kept).
 - Runtime `Activate sniffer` / `Deactivate sniffer` button added (`POST /api/net-sniffer/enable`).
 - S7 `/s7` Live values fix is tracked in `PAGES/s7.md` (undefined `di` in `renderLive` map callback).
+
+
+## 15. CSV logging + match rules + tabs (2026-12-17)
+
+- **Tabs:** `/net-sniffer` is split into four tabs (`Status`, `Observed values`,
+  `CSV logging`, `Match rules`) so the page no longer grows vertically; all labels,
+  hints and tooltips have EN + PT keys (`snifferTab*`, `snifferLogging*`,
+  `snifferRules*`, `snifferTipRule*`, etc.).
+- **Raw CSV toggle:** `raw_csv` (persisted in `/config/sniffer.json`) writes one
+  line per observation to `/{sys}/{sys}_SNIFFER_DD-MM-YYYY.csv` with header
+  `timestamp,protocol,peer_ip,peer_port,kind,function_code,unit_id,area,db,offset,address,data_len,value,value32,quality,correlated,error_class`
+  through the standard SD/LittleFS/USB sink (`modbusCsvAppendRowsWithHeader`).
+- **Daily report toggle:** `daily_csv` writes only matched lines to the standard
+  `/{sys}/{sys}_MODBUS_DD-MM-YYYY.csv` used by the daily report
+  (`modbusCsvAppendRows`), with `label`, scaled `value`, `unit`, `scale` and
+  `bias`; unmatched observations are not appended.
+- **Match rules:** persisted array `rules` (max 16) edited row-by-row on the
+  Match rules tab (Add rule / Remove / Save). Fields: `protocol` (1 Modbus TCP,
+  2 S7comm), `db` (S7 DB; ignored for Modbus), `addr` (Modbus register or S7
+  byte offset), `label`, `unit`, `scale`, `bias` (`scaled = raw * scale + bias`).
+  Matching is by **protocol + DB/offset or address, never by value**; only
+  `NET_SNIFFER_QUALITY_OK` value observations (S7 Read/Write Var or Modbus
+  operation kinds) match. Example: S7 DB 14000 offset 0, label `temp`, scale
+  `0.1` -> raw 140 writes `temp,14.000,C` to the daily CSV. Pure host-testable
+  logic lives in `chatgpt/src/net_sniffer_match.h` (native test included).
+- **API:** `GET /api/net-sniffer/config` returns `{raw_csv, daily_csv, rules}`
+  (read-only); `POST /api/net-sniffer/config` validates (<=16 rules, protocol
+  1/2, non-empty label, CSV-safe label/unit, <=4 KB), replaces `/config/sniffer.json`
+  via `ConfigManager::replaceSnifferSectionJson`, saves the section and reloads
+  the integration cache. Invalid JSON/rules -> 400; save failure -> 500.
+- **Persistence:** ConfigManager owns `/config/sniffer.json` (`STEM_SNIFFER`,
+  4 KB file, 8 KB PSRAM doc) with defaults `raw_csv=false`, `daily_csv=true`,
+  `rules=[]`; boot loads it and `ensureAllFieldsExist` backfills old boards.
+- **Page:** heap rows remain removed; the `Activate/Deactivate sniffer` runtime
+  toggle still lives on the Status tab.

@@ -30,11 +30,30 @@
 .net-sniffer .pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:13px;color:#cbd5e1}
 .net-sniffer .msg{margin-left:4px;font-size:12px;color:#fde68a}
 .net-sniffer button:disabled{opacity:.5;cursor:not-allowed}
+.net-sniffer .sniffer-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.net-sniffer .sniffer-tab{background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:6px;padding:7px 12px;font-size:13px;cursor:pointer}
+.net-sniffer .sniffer-tab.active{background:#1d4ed8;border-color:#93c5fd;color:#fff;font-weight:700}
+.net-sniffer .sniffer-panel{display:none}
+.net-sniffer .sniffer-panel.active{display:block}
+.net-sniffer .check-row{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;color:#e2e8f0;line-height:1.4}
+.net-sniffer .check-row input{margin-top:2px}
+.net-sniffer .rules-table{min-width:760px}
+.net-sniffer .rules-table input,.net-sniffer .rules-table select{box-sizing:border-box;width:100%;min-width:64px;padding:4px 6px !important;font-size:12px !important}
+.net-sniffer .rules-table input[data-k='label']{min-width:110px}
+.net-sniffer .rules-table input[data-k='unit']{min-width:64px}
+.net-sniffer .rules-table input[data-k='scale'],.net-sniffer .rules-table input[data-k='bias']{min-width:70px}
 </style>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='snifferTipHome'>&#127968; Home</a></div>
 <h1 data-i18n='snifferPageTitle'>&#128225; Passive Network Sniffer</h1>
-<p class='hint' data-i18n='snifferPageDesc'>Read-only snapshot of observed network values. No raw payload, credentials or configuration changes.</p>
+<p class='hint' data-i18n='snifferPageDesc'>Passive snapshot of observed network values and CSV logging settings. No raw payload or credentials.</p>
+<div class='sniffer-tabs' role='tablist'>
+  <button type='button' class='sniffer-tab active' data-tab='status' onclick='snifferShowTab("status")' title='Capture status and runtime enable/disable' data-i18n-title='snifferTabStatusTip' data-i18n='snifferTabStatus'>Status</button>
+  <button type='button' class='sniffer-tab' data-tab='values' onclick='snifferShowTab("values")' title='Observed values table and protocol filter' data-i18n-title='snifferTabValuesTip' data-i18n='snifferTabValues'>Observed values</button>
+  <button type='button' class='sniffer-tab' data-tab='logging' onclick='snifferShowTab("logging")' title='CSV logging options' data-i18n-title='snifferTabLoggingTip' data-i18n='snifferTabLogging'>CSV logging</button>
+  <button type='button' class='sniffer-tab' data-tab='rules' onclick='snifferShowTab("rules")' title='Line matching rules for the daily CSV' data-i18n-title='snifferTabRulesTip' data-i18n='snifferTabRules'>Match rules</button>
+</div>
 
+<section id='snifferTabStatus' class='sniffer-panel active'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferStatusTitle'>&#128202; Capture Status</h2>
   <div class='status-grid'>
@@ -51,7 +70,9 @@
   </div>
   <div class='pager'><button type='button' id='snifferEnable' class='btn' title='Enable or disable the sniffer at runtime'>Activate sniffer</button><span id='snifferStatusMsg' class='msg' role='status'></span></div>
 </div>
+</section>
 
+<section id='snifferTabValues' class='sniffer-panel'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferValuesTitle'>&#128203; Observed Values</h2>
   <div class='toolbar'>
@@ -88,6 +109,55 @@
     <button type='button' id='snifferNext' class='btn' title='Next page' data-i18n-title='snifferTipNext' data-i18n='snifferBtnNext' disabled>Next &#10145;</button>
   </div>
 </div>
+</section>
+
+<section id='snifferTabLogging' class='sniffer-panel'>
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferLoggingTitle'>&#128190; CSV Logging</h2>
+  <p class='hint' data-i18n='snifferLoggingHint'>Choose what the passive sniffer writes to the day CSV files. Changes are saved to the board config and persist across reboots.</p>
+  <label class='check-row' title='Write one line for every observation received by the sniffer into the raw SNIFFER day CSV' data-i18n-title='snifferTipRawCsv'>
+    <input type='checkbox' id='snifferRawCsv'>
+    <span data-i18n='snifferRawCsvLbl'>Log everything received to the raw SNIFFER CSV (line by line)</span>
+  </label>
+  <p class='hint' data-i18n='snifferRawCsvHint'>Raw file: /sys/sys_SNIFFER_DD-MM-YYYY.csv (timestamp, protocol, peer, kind, DB/offset/address, raw values and quality).</p>
+  <label class='check-row' title='Write only lines matched by a rule into the standard MODBUS day CSV used by the daily report' data-i18n-title='snifferTipDailyCsv'>
+    <input type='checkbox' id='snifferDailyCsv'>
+    <span data-i18n='snifferDailyCsvLbl'>Write matched lines to the daily CSV report</span>
+  </label>
+  <p class='hint' data-i18n='snifferDailyCsvHint'>Daily report file: /sys/sys_MODBUS_DD-MM-YYYY.csv; only observations matched by the rules below are appended (label, scaled value and unit).</p>
+  <div class='pager'>
+    <button type='button' id='snifferSaveLogging' class='btn' title='Save CSV logging options' data-i18n-title='snifferTipSaveCsv' data-i18n='snifferBtnSave'>&#128190; Save</button>
+    <span id='snifferCfgMsg' class='msg' role='status'></span>
+  </div>
+</div>
+</section>
+
+<section id='snifferTabRules' class='sniffer-panel'>
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferRulesTitle'>&#127919; Match Rules</h2>
+  <p class='hint' data-i18n='snifferRulesHint'>Each row matches a received protocol/address and writes label + scaled value to the daily CSV. Example: S7 DB 14000 offset 0, label temp, scale 0.1 -> 140 raw = temp 14.0. Add or remove rows as needed.</p>
+  <div class='table-wrap'>
+    <table class='rules-table'>
+      <thead><tr>
+        <th title='Protocol to match' data-i18n-title='snifferTipRuleProto' data-i18n='snifferRuleProto'>Protocol</th>
+        <th title='S7 DB number (ignored for Modbus TCP)' data-i18n-title='snifferTipRuleDb' data-i18n='snifferRuleDb'>DB / Unit</th>
+        <th title='Modbus register address or S7 byte offset' data-i18n-title='snifferTipRuleAddr' data-i18n='snifferRuleAddr'>Address / Offset</th>
+        <th title='Label written to the daily CSV and report' data-i18n-title='snifferTipRuleLabel' data-i18n='snifferRuleLabel'>Label</th>
+        <th title='Engineering unit written to the daily CSV' data-i18n-title='snifferTipRuleUnit' data-i18n='snifferRuleUnit'>Unit</th>
+        <th title='Value multiplier: scaled = raw * scale + bias' data-i18n-title='snifferTipRuleScale' data-i18n='snifferRuleScale'>Scale</th>
+        <th title='Value bias added after scaling' data-i18n-title='snifferTipRuleBias' data-i18n='snifferRuleBias'>Bias</th>
+        <th title='Remove this rule row' data-i18n-title='snifferTipRuleRemove'></th>
+      </tr></thead>
+      <tbody id='snifferRulesBody'></tbody>
+    </table>
+  </div>
+  <div class='pager'>
+    <button type='button' id='snifferAddRule' class='btn' title='Add a new match rule row' data-i18n-title='snifferTipAddRule' data-i18n='snifferBtnAddRule'>&#10133; Add rule</button>
+    <button type='button' id='snifferSaveRules' class='btn' title='Save all match rules' data-i18n-title='snifferTipSaveRules' data-i18n='snifferBtnSave'>&#128190; Save</button>
+    <span id='snifferRulesMsg' class='msg' role='status'></span>
+  </div>
+</div>
+</section>
 </div></main>
 
 <script>
@@ -398,7 +468,159 @@ function snifferInit() {
   if (prev) prev.addEventListener('click', snifferPrev);
   var next = document.getElementById('snifferNext');
   if (next) next.addEventListener('click', snifferNext);
+  snifferInitConfig();
+  snifferLoadConfig();
   snifferRefresh();
+}
+
+
+function snifferShowTab(name) {
+  var tabs = document.querySelectorAll('.sniffer-tab');
+  var panels = document.querySelectorAll('.sniffer-panel');
+  for (var i = 0; i < tabs.length; ++i) {
+    tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+  }
+  for (var j = 0; j < panels.length; ++j) {
+    panels[j].classList.toggle('active', panels[j].id === 'snifferTab' + name.charAt(0).toUpperCase() + name.slice(1));
+  }
+}
+
+function snifferSetMsg(id, txt, ok) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = txt || '';
+  el.style.color = ok ? '#86efac' : '#fde68a';
+}
+
+function snifferRuleRow(r) {
+  var tr = document.createElement('tr');
+  var proto = (r && r.protocol) || 2;
+  var td = document.createElement('td');
+  var sel = document.createElement('select');
+  sel.setAttribute('data-k', 'protocol');
+  sel.title = snifferT('snifferTipRuleProto', 'Protocol to match');
+  var p1 = document.createElement('option'); p1.value = '1'; p1.textContent = snifferT('snifferProtoModbus', 'Modbus TCP');
+  var p2 = document.createElement('option'); p2.value = '2'; p2.textContent = snifferT('snifferProtoS7', 'S7comm');
+  sel.appendChild(p1); sel.appendChild(p2);
+  sel.value = String(proto === 1 ? 1 : 2);
+  td.appendChild(sel); tr.appendChild(td);
+  function addInput(key, type, val, title) {
+    var cell = document.createElement('td');
+    var inp = document.createElement('input');
+    inp.type = type;
+    inp.setAttribute('data-k', key);
+    if (type === 'number') { if (key === 'db' || key === 'addr') inp.min = '0'; inp.step = 'any'; }
+    inp.value = (val === undefined || val === null) ? '' : String(val);
+    inp.title = snifferT(title[0], title[1]);
+    cell.appendChild(inp); tr.appendChild(cell);
+  }
+  addInput('db', 'number', (r && r.db) || 0, ['snifferTipRuleDb', 'S7 DB number (ignored for Modbus TCP)']);
+  addInput('addr', 'number', (r && r.addr) || 0, ['snifferTipRuleAddr', 'Modbus register address or S7 byte offset']);
+  addInput('label', 'text', (r && r.label) || '', ['snifferTipRuleLabel', 'Label written to the daily CSV and report']);
+  addInput('unit', 'text', (r && r.unit) || '', ['snifferTipRuleUnit', 'Engineering unit written to the daily CSV']);
+  addInput('scale', 'number', (r && r.scale !== undefined) ? r.scale : 1, ['snifferTipRuleScale', 'Value multiplier: scaled = raw * scale + bias']);
+  addInput('bias', 'number', (r && r.bias !== undefined) ? r.bias : 0, ['snifferTipRuleBias', 'Value bias added after scaling']);
+  var rmCell = document.createElement('td');
+  var rm = document.createElement('button');
+  rm.type = 'button'; rm.className = 'btn'; rm.textContent = snifferT('snifferBtnRemoveRule', 'Remove');
+  rm.title = snifferT('snifferTipRuleRemove', 'Remove this rule row');
+  rm.onclick = function() { tr.parentNode.removeChild(tr); };
+  rmCell.appendChild(rm); tr.appendChild(rmCell);
+  return tr;
+}
+
+function snifferSetRules(rules) {
+  var body = document.getElementById('snifferRulesBody');
+  if (!body) return;
+  while (body.firstChild) body.removeChild(body.firstChild);
+  rules = rules || [];
+  for (var i = 0; i < rules.length; ++i) body.appendChild(snifferRuleRow(rules[i]));
+}
+
+function snifferRenderConfig(d) {
+  var raw = document.getElementById('snifferRawCsv');
+  var daily = document.getElementById('snifferDailyCsv');
+  if (raw) raw.checked = !!(d && d.raw_csv);
+  if (daily) daily.checked = !(d && d.daily_csv === false);
+  snifferSetRules((d && d.rules) || []);
+}
+
+function snifferLoadConfig() {
+  fetch('/api/net-sniffer/config', { cache: 'no-store' }).then(function(r) {
+    return r.json();
+  }).then(function(d) {
+    snifferRenderConfig(d);
+  }).catch(function() {
+    snifferSetMsg('snifferCfgMsg', snifferT('snifferCfgError', 'Failed to load configuration.'), false);
+  });
+}
+
+function snifferCollectConfig() {
+  var cards = document.querySelectorAll('#snifferRulesBody tr');
+  var rules = [];
+  for (var i = 0; i < cards.length; ++i) {
+    var tr = cards[i];
+    var labelEl = tr.querySelector('[data-k="label"]');
+    var label = labelEl ? labelEl.value.trim() : '';
+    if (!label) continue;
+    var val = function(k, fb) {
+      var el = tr.querySelector('[data-k="' + k + '"]');
+      if (!el || el.value === '') return fb;
+      var n = Number(el.value);
+      return isNaN(n) ? fb : n;
+    };
+    rules.push({
+      protocol: val('protocol', 2),
+      db: val('db', 0),
+      addr: val('addr', 0),
+      label: label,
+      unit: tr.querySelector('[data-k="unit"]') ? tr.querySelector('[data-k="unit"]').value.trim() : '',
+      scale: val('scale', 1),
+      bias: val('bias', 0)
+    });
+  }
+  return {
+    raw_csv: !!(document.getElementById('snifferRawCsv') && document.getElementById('snifferRawCsv').checked),
+    daily_csv: !!(document.getElementById('snifferDailyCsv') && document.getElementById('snifferDailyCsv').checked),
+    rules: rules
+  };
+}
+
+function snifferSaveConfig(msgId) {
+  var cfg = snifferCollectConfig();
+  if (cfg.rules.length > 16) {
+    snifferSetMsg(msgId, snifferT('snifferTooManyRules', 'Maximum 16 rules.'), false);
+    return;
+  }
+  snifferSetMsg(msgId, snifferT('snifferLoading', 'Loading...'), true);
+  fetch('/api/net-sniffer/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cfg)
+  }).then(function(r) { return r.json(); }).then(function(d) {
+    if (!d || !d.success) throw new Error('save failed');
+    snifferSetMsg(msgId, snifferT('snifferSaved', 'Saved.'), true);
+    snifferLoadConfig();
+  }).catch(function() {
+    snifferSetMsg(msgId, snifferT('snifferSaveError', 'Failed to save configuration.'), false);
+  });
+}
+
+function snifferInitConfig() {
+  var add = document.getElementById('snifferAddRule');
+  if (add) add.addEventListener('click', function() {
+    var body = document.getElementById('snifferRulesBody');
+    if (!body) return;
+    if (body.querySelectorAll('tr').length >= 16) {
+      snifferSetMsg('snifferRulesMsg', snifferT('snifferTooManyRules', 'Maximum 16 rules.'), false);
+      return;
+    }
+    body.appendChild(snifferRuleRow({ protocol: 2, db: 0, addr: 0, label: '', unit: '', scale: 1, bias: 0 }));
+  });
+  var saveLog = document.getElementById('snifferSaveLogging');
+  if (saveLog) saveLog.addEventListener('click', function() { snifferSaveConfig('snifferCfgMsg'); });
+  var saveRules = document.getElementById('snifferSaveRules');
+  if (saveRules) saveRules.addEventListener('click', function() { snifferSaveConfig('snifferRulesMsg'); });
 }
 
 window.addEventListener('load', snifferInit);

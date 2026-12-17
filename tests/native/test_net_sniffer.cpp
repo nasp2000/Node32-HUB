@@ -2,12 +2,14 @@
 #include "doctest.h"
 #include "../../chatgpt/src/net_sniffer_capture.h"
 #include "../../chatgpt/src/net_sniffer_proto.h"
+#include "../../chatgpt/src/net_sniffer_match.h"
 #include "../../chatgpt/src/net_sniffer_tcp.h"
 #include "../../chatgpt/src/net_sniffer_modbus_tcp.h"
 #include "../../chatgpt/src/net_sniffer_s7.h"
 #include "../../chatgpt/src/net_sniffer_fins.h"
 #include "../../chatgpt/src/net_sniffer_store.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <vector>
 
@@ -1650,4 +1652,84 @@ TEST_CASE("Flood: invalid TPKT lengths/garbage resync and S7 continues") {
     REQUIRE(col.count == 1u);
     CHECK(col.obs[0].kind == NET_SNIFFER_OBS_S7_SETUP);
     CHECK(col.obs[0].value32 == 480u);
+}
+
+
+// ---------------------------------------------------------------------------
+// CSV match rules: match by protocol + DB/offset or address, never by value.
+// ---------------------------------------------------------------------------
+
+TEST_CASE("Match rules select by protocol/address and scale, never by value") {
+    NetSnifferMatchRule s7 = {};
+    s7.protocol = NET_SNIFFER_PROTO_S7COMM;
+    s7.db = 14000u;
+    s7.addr = 0u;
+    snprintf(s7.label, sizeof(s7.label), "temp");
+    snprintf(s7.unit, sizeof(s7.unit), "C");
+    s7.scale = 0.1f;
+    s7.bias = 0.0f;
+
+    NetSnifferObservation obs = {};
+    obs.protocol = NET_SNIFFER_PROTO_S7COMM;
+    obs.kind = NET_SNIFFER_OBS_S7_READ_VAR;
+    obs.dbNumber = 14000u;
+    obs.offset = 0u;
+    obs.address = 0u;
+    obs.dataLength = 2u;
+    obs.quality = NET_SNIFFER_QUALITY_OK;
+    obs.value = 140u;          // raw 140 * 0.1 = 14.0
+    obs.value32 = 140u;
+    CHECK(netSnifferRuleMatches(&s7, &obs));
+    CHECK(netSnifferRuleScaledValue(&s7, &obs) == doctest::Approx(14.0));
+    CHECK(s7.label[0] == 't' && s7.label[1] == 'e' && s7.label[2] == 'm' && s7.label[3] == 'p');
+
+    // Same protocol/DB/offset with any other value still matches (value is not a key).
+    obs.value = 999u;
+    obs.value32 = 999u;
+    CHECK(netSnifferRuleMatches(&s7, &obs));
+    CHECK(netSnifferRuleScaledValue(&s7, &obs) == doctest::Approx(99.9));
+
+    // Different DB, offset, protocol or non-quality/non-value observations do not match.
+    obs.dbNumber = 14001u;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
+    obs.dbNumber = 14000u;
+    obs.offset = 2u;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
+    obs.offset = 0u;
+    obs.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    obs.kind = NET_SNIFFER_OBS_READ_HOLDING_REGISTERS;
+    obs.address = 0u;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
+
+    obs.protocol = NET_SNIFFER_PROTO_S7COMM;
+    obs.kind = NET_SNIFFER_OBS_S7_SETUP;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
+    obs.kind = NET_SNIFFER_OBS_S7_READ_VAR;
+    obs.quality = NET_SNIFFER_QUALITY_PARTIAL;
+    CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
+
+    // Modbus rule: protocol + register address; ignores DB and received value.
+    NetSnifferMatchRule mb = {};
+    mb.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    mb.db = 0u;
+    mb.addr = 100u;
+    snprintf(mb.label, sizeof(mb.label), "pressure");
+    mb.scale = 2.0f;
+    mb.bias = 1.5f;
+    NetSnifferObservation mo = {};
+    mo.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    mo.kind = NET_SNIFFER_OBS_READ_HOLDING_REGISTERS;
+    mo.address = 100u;
+    mo.dataLength = 2u;
+    mo.quality = NET_SNIFFER_QUALITY_OK;
+    mo.value = 5u;
+    mo.value32 = 5u;
+    CHECK(netSnifferRuleMatches(&mb, &mo));
+    CHECK(netSnifferRuleScaledValue(&mb, &mo) == doctest::Approx(11.5));
+    mo.value = 42u;
+    mo.value32 = 42u;
+    CHECK(netSnifferRuleMatches(&mb, &mo));
+    CHECK(netSnifferRuleScaledValue(&mb, &mo) == doctest::Approx(85.5));
+    mo.address = 101u;
+    CHECK_FALSE(netSnifferRuleMatches(&mb, &mo));
 }

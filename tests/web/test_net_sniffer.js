@@ -1,4 +1,4 @@
-// /net-sniffer page — read-only status/values render, filtering and pagination.
+// /net-sniffer page — status/values, pagination, runtime toggle and CSV/match config.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -134,8 +134,9 @@ function text(doc, id) {
   assert(!!doc.querySelector('.page.net-sniffer'), 'page shell .page.net-sniffer exists');
   assert(!!doc.querySelector('.page.net-sniffer > .wrap'), 'page has .wrap shell');
   assert(doc.querySelector('a.btn[href="/"]'), 'Home link first in shell');
-  assert(doc.querySelectorAll('form').length === 0, 'read-only page has no form');
-  assert(doc.querySelectorAll('input,textarea').length === 0, 'read-only page has no editable input');
+  assert(doc.querySelectorAll('form').length === 0, 'page has no form');
+  assert(doc.getElementById('snifferRawCsv') && doc.getElementById('snifferDailyCsv'), 'CSV toggles present');
+  assert(doc.querySelectorAll('#snifferRulesBody input').length === 0, 'no rule inputs before loading rules');
   assertEq(typeof win.snifferLoadValues, 'function', 'page functions are reachable');
 
   // Initial load: status + first page of values.
@@ -255,6 +256,50 @@ function text(doc, id) {
   assertEq(rows(doc).length, 1, 'empty result is one placeholder row');
   assert(rows(doc)[0].textContent.indexOf('No observed values yet.') >= 0, 'empty state text');
   assertEq(doc.getElementById('snifferNext').disabled, true, 'next disabled when empty');
+
+  // Tabs + CSV logging toggles + match rule rows (add/remove/save).
+  assertEq(doc.querySelectorAll('.sniffer-tab').length, 4, 'four tabs');
+  assertEq(doc.querySelectorAll('.sniffer-panel').length, 4, 'four panels');
+  win.snifferShowTab('rules');
+  assert(doc.getElementById('snifferTabRules').classList.contains('active'), 'rules tab active');
+  assert(!doc.getElementById('snifferTabStatus').classList.contains('active'), 'status tab hidden');
+  win.__postBodies = [];
+  win.__MOCK_API__['/api/net-sniffer/config'] = {
+    success: true, raw_csv: true, daily_csv: false,
+    rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
+  };
+  win.snifferLoadConfig();
+  await wait(50);
+  assertEq(doc.getElementById('snifferRawCsv').checked, true, 'raw_csv loaded');
+  assertEq(doc.getElementById('snifferDailyCsv').checked, false, 'daily_csv loaded');
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 1, 'one rule row loaded');
+  var label1 = doc.querySelector('#snifferRulesBody tr [data-k="label"]');
+  assertEq(label1.value, 'temp', 'rule label loaded');
+  doc.getElementById('snifferAddRule').click();
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 2, 'add rule row');
+  var row2 = doc.querySelectorAll('#snifferRulesBody tr')[1];
+  row2.querySelector('[data-k="protocol"]').value = '1';
+  row2.querySelector('[data-k="addr"]').value = '100';
+  row2.querySelector('[data-k="label"]').value = 'pressure';
+  row2.querySelector('[data-k="unit"]').value = 'bar';
+  row2.querySelector('[data-k="scale"]').value = '2';
+  row2.querySelector('[data-k="bias"]').value = '1.5';
+  doc.querySelector('#snifferRulesBody tr button').click();
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 1, 'remove rule row');
+  doc.getElementById('snifferSaveRules').click();
+  await wait(60);
+  var cfgPosts = (win.__postBodies || []).filter(function(p) { return p.url === '/api/net-sniffer/config'; });
+  assertEq(cfgPosts.length, 1, 'config save POST');
+  var saved = JSON.parse(cfgPosts[0].body);
+  assertEq(saved.raw_csv, true, 'saved raw_csv');
+  assertEq(saved.daily_csv, false, 'saved daily_csv');
+  assertEq(saved.rules.length, 1, 'saved rules length');
+  assertEq(saved.rules[0].protocol, 1, 'saved protocol');
+  assertEq(saved.rules[0].addr, 100, 'saved addr');
+  assertEq(saved.rules[0].label, 'pressure', 'saved label');
+  assertEq(saved.rules[0].unit, 'bar', 'saved unit');
+  assertEq(saved.rules[0].scale, 2, 'saved scale');
+  assertEq(saved.rules[0].bias, 1.5, 'saved bias');
 
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');

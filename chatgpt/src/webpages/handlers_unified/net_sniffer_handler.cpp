@@ -8,8 +8,14 @@
 
 #include "net_sniffer_handler.h"
 #include "../../net_sniffer.h"
+#include "../../net_sniffer_integration.h"
 #include "../../net_sniffer_store.h"
 #include "../../modbus_csv.h"
+#include "../../ConfigManager.h"
+#include "../../psram_helpers.h"
+#include <ArduinoJson.h>
+
+extern ConfigManager configManager;
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -197,6 +203,105 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
     }
     res.sendJson(String(buf));
 }
+
+void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    SpiRamJsonDocument doc(2048);
+    JsonVariant sec = configManager.getSection("sniffer");
+    doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
+    doc["daily_csv"] = (sec.is<JsonObject>()) ? (sec["daily_csv"] | true) : true;
+    JsonArray rules = doc.createNestedArray("rules");
+    if (sec.is<JsonObject>() && sec["rules"].is<JsonArray>()) {
+        for (JsonVariant rv : sec["rules"].as<JsonArray>()) {
+            JsonObject r = rv.as<JsonObject>();
+            if (r.isNull()) continue;
+            JsonObject out = rules.createNestedObject();
+            out["protocol"] = (uint8_t)(r["protocol"] | 0);
+            out["db"] = (uint16_t)(r["db"] | 0);
+            out["addr"] = (uint32_t)(r["addr"] | 0);
+            out["label"] = (const char*)(r["label"] | "");
+            out["unit"] = (const char*)(r["unit"] | "");
+            out["scale"] = (float)(r["scale"] | 1.0);
+            out["bias"] = (float)(r["bias"] | 0.0);
+        }
+    }
+    String out;
+    serializeJson(doc, out);
+    res.sendJson(out);
+}
+
+void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument in(3072);
+    if (deserializeJson(in, req.body) != DeserializationError::Ok || !in.is<JsonObject>()) {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid json\"}"));
+        return;
+    }
+    SpiRamJsonDocument out(3072);
+    JsonObject sec = out.createNestedObject("sniffer");
+    sec["raw_csv"] = in["raw_csv"] | false;
+    sec["daily_csv"] = in["daily_csv"] | true;
+    JsonArray rules = sec.createNestedArray("rules");
+    if (in["rules"].is<JsonArray>()) {
+        uint8_t count = 0u;
+        for (JsonVariant rv : in["rules"].as<JsonArray>()) {
+            if (count >= NET_SNIFFER_MATCH_RULES_MAX) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"too many rules\"}"));
+                return;
+            }
+            JsonObject r = rv.as<JsonObject>();
+            if (r.isNull()) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid rule\"}"));
+                return;
+            }
+            const uint8_t proto = (uint8_t)(r["protocol"] | 0);
+            if (proto != NET_SNIFFER_PROTO_MODBUS_TCP && proto != NET_SNIFFER_PROTO_S7COMM) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid protocol\"}"));
+                return;
+            }
+            const char* label = r["label"] | "";
+            if (!label[0]) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"missing label\"}"));
+                return;
+            }
+            char safeLabel[24];
+            char safeUnit[12];
+            snprintf(safeLabel, sizeof(safeLabel), "%s", label);
+            for (char* p = safeLabel; *p; ++p) {
+                if (*p == ',' || *p == '\r' || *p == '\n') *p = ' ';
+            }
+            snprintf(safeUnit, sizeof(safeUnit), "%s", (const char*)(r["unit"] | ""));
+            for (char* p = safeUnit; *p; ++p) {
+                if (*p == ',' || *p == '\r' || *p == '\n') *p = ' ';
+            }
+            JsonObject rule = rules.createNestedObject();
+            rule["protocol"] = proto;
+            rule["db"] = (uint16_t)(r["db"] | 0);
+            rule["addr"] = (uint32_t)(r["addr"] | 0);
+            rule["label"] = safeLabel;
+            rule["unit"] = safeUnit;
+            rule["scale"] = (float)(r["scale"] | 1.0);
+            rule["bias"] = (float)(r["bias"] | 0.0);
+            count++;
+        }
+    }
+    String json;
+    serializeJson(out, json);
+    if (json.length() > 4096u) {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"config too large\"}"));
+        return;
+    }
+    if (!configManager.replaceSnifferSectionJson(json)) {
+        res.send(500, "application/json", F("{\"success\":false,\"error\":\"config parse failed\"}"));
+        return;
+    }
+    if (!configManager.saveSection("sniffer")) {
+        res.send(500, "application/json", F("{\"success\":false,\"error\":\"save failed\"}"));
+        return;
+    }
+    netSnifferIntegrationReloadConfig();
+    res.sendJson(F("{\"success\":true}"));
+}
+
 void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {
     String src = req.body.length() ? req.body : req.query;
     String v = netSnifferQueryParam(src, "enabled");
