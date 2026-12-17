@@ -259,6 +259,9 @@ inline void streamHomePageToPrint(Print& out,
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
                 // Modbus is a module in this pack: config page + live data, not in Networks/Monitoring.
                 out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
+#if ENABLE_NET_SNIFFER==1
+                out.print(F("<a href='/net-sniffer' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Network Sniffer</a>"));
+#endif
 #if ENABLE_S7_CLIENT==1
                 out.print(F("<a href='/s7' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128268; S7 / Siemens</a>"));
 #if ENABLE_OMRON_CLIENT==1

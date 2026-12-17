@@ -65,6 +65,12 @@ function run() {
     // The P4_MODBUS pack instead shows it in its module section (config + live data).
     ok(home.indexOf("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack") >= 0,
       'P4_MODBUS pack has its own module-section button');
+    // The passive net-sniffer page is reachable from that same pack module section.
+    var packPos = home.indexOf("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack");
+    var snifPos = home.indexOf("href='/net-sniffer'", packPos);
+    ok(snifPos > packPos && snifPos - packPos < 900, 'P4_MODBUS home module section links /net-sniffer');
+    ok(home.lastIndexOf('#if ENABLE_NET_SNIFFER==1', snifPos) > packPos,
+      '/net-sniffer home link gated on ENABLE_NET_SNIFFER==1');
   });
   test('selftest/test manifests expect /networks under ENABLE_TELNET only', function() {
     var man = src('webpages/handlers_unified/test_manifest_handler.cpp');

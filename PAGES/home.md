@@ -94,9 +94,10 @@ Section headers render only when at least one button in the section exists (comp
 | "🌧 Sensor RTD MAX31865" | `/max31865` | `ENABLE_MAX31865==1` (`:200`) |
 | "🧱 Amada Welding" | `/structures` | `ENABLE_STRUCTURES_PAGE==1` (`:203`) |
 
-**Pack override — `PACK_P4_MODBUS`:** `Modbus TCP` and `Modbus — Dados Live` render in **Modules**
+**Pack override — `PACK_P4_MODBUS`:** `Modbus TCP`, `Network Sniffer` (`/net-sniffer`, gated
+`ENABLE_NET_SNIFFER==1`) and `Modbus — Dados Live` render in **Modules**
 (not Networks/Monitoring), `Outras Redes` (`/networks`) and the `API Reference` button are omitted,
-and `FTP Upload` is present (`ENABLE_FTP_CLIENT`/`ENABLE_PAGE_FTP` on in the pack). All four are
+and `FTP Upload` is present (`ENABLE_FTP_CLIENT`/`ENABLE_PAGE_FTP` on in the pack). These are
 `SELECTED_PACK == PACK_P4_MODBUS` gates in `home_page_renderer.h`.
 
 Each RS232 device row (TDK-Lambda / Amada / IPG / RAMBOX, when `ENABLE_RS232==1`) is just
@@ -174,7 +175,7 @@ image is re-taken then.
 
 All keys below were confirmed present in `chatgpt/src/languages/lang_en_ui.h` (including `homeAlertsTitle`, fixed 2026-10-18 — it used an HTML entity `&#128680;`, shown literally because `auto.js` applies `data-i18n` via `textContent`; now literal `🚨` in both languages). Fallback text in the asset/renderer is PT; `auto.js` replaces via `data-i18n` at load.
 
-`loading`, `homeMonTitle`, `homeStatus`, `homeSince`, `footerDev`, `footerQuote` (asset, `page_home_asset.cpp`); `homeModulesTitle`, `homeGrblController`, `homeUsbServer`, `navSensorAmbient`, `navMq135`, `homeRS232`, `homeRecipientsTitle`, `homeRecipients`, `homeAlerts`, `homeCmdsTitle`, `homeCmdsDatetime`, `homeCmdsInterval`, `navFiles`, `homeDualFile`, `navCharts`, `homeSerialMon`, `homeDataRecv`, `homeWifi`, `homeEmailCfg`, `navEthernet`, `homeGoogleScript` (renderer); `navSistemaTitle`, `navSystemSettings`, `navOtaBtn`, `navAccessBtn` (fragments). Buttons with **no** `data-i18n` (never translated): `/radio-ui`, `/lpt-db25`, `/modbus-rtu`, `/modbus-tcp`, `/can`, `/proximity*`, `/buzzer`, `/unikon`, `/ipg-laser`, `/uda1334a`, `/camera`, `/hx711`, `/ina226`, `/sound`, `/max31865`, `/structures`, `/modbus-live`, `/networks`, `/api-reference`.
+`loading`, `homeMonTitle`, `homeStatus`, `homeSince`, `footerDev`, `footerQuote` (asset, `page_home_asset.cpp`); `homeModulesTitle`, `homeGrblController`, `homeUsbServer`, `navSensorAmbient`, `navMq135`, `homeRS232`, `homeRecipientsTitle`, `homeRecipients`, `homeAlerts`, `homeCmdsTitle`, `homeCmdsDatetime`, `homeCmdsInterval`, `navFiles`, `homeDualFile`, `navCharts`, `homeSerialMon`, `homeDataRecv`, `homeWifi`, `homeEmailCfg`, `navEthernet`, `homeGoogleScript` (renderer); `navSistemaTitle`, `navSystemSettings`, `navOtaBtn`, `navAccessBtn` (fragments). Buttons with **no** `data-i18n` (never translated): `/radio-ui`, `/lpt-db25`, `/modbus-rtu`, `/modbus-tcp`, `/can`, `/proximity*`, `/buzzer`, `/unikon`, `/ipg-laser`, `/uda1334a`, `/camera`, `/hx711`, `/ina226`, `/sound`, `/max31865`, `/structures`, `/modbus-live`, `/net-sniffer`, `/networks`, `/api-reference`.
 
 ---
 

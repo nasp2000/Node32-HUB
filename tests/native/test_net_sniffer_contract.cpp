@@ -259,3 +259,13 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
     CHECK(handler.find("modbusCsvWriteCount()") != std::string::npos);
     CHECK(handler.find("netSnifferRxInjects()") != std::string::npos);
 }
+
+TEST_CASE("P4_MODBUS home Modules section links the sniffer page") {
+    const std::string home = stripComments(readSrc("webpages/renderers/home_page_renderer.h"));
+    const size_t packPos = home.find("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack");
+    CHECK(packPos != std::string::npos);
+    const size_t linkPos = home.find("href='/net-sniffer'", packPos);
+    CHECK(linkPos != std::string::npos);
+    CHECK(linkPos > packPos);
+    CHECK(home.rfind("#if ENABLE_NET_SNIFFER==1", linkPos) > packPos);
+}
