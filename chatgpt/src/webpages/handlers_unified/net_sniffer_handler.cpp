@@ -1,9 +1,10 @@
 #include "../../feature_flags.h"
 #if ENABLE_NET_SNIFFER==1
-// net_sniffer_handler.cpp — read-only GET snapshots:
-//   /api/net-sniffer/status
-//   /api/net-sniffer/values?protocol=&offset=&limit=
-// Never mutates configuration or runtime state; no raw payload/credentials.
+// net_sniffer_handler.cpp — read-only snapshots plus runtime enable toggle:
+//   GET  /api/net-sniffer/status
+//   GET  /api/net-sniffer/values?protocol=&offset=&limit=
+//   POST /api/net-sniffer/enable (enabled=1|0, runtime only, not persisted)
+// Never mutates configuration; no raw payload/credentials.
 
 #include "net_sniffer_handler.h"
 #include "../../net_sniffer.h"
@@ -197,3 +198,23 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
     res.sendJson(String(buf));
 }
 #endif // ENABLE_NET_SNIFFER==1
+
+void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {
+    String src = req.body.length() ? req.body : req.query;
+    String v = netSnifferQueryParam(src, "enabled");
+    bool enable = false;
+    if (v == "1" || v == "true" || v == "on") {
+        enable = true;
+    } else if (v == "0" || v == "false" || v == "off") {
+        enable = false;
+    } else {
+        res.send(400, "application/json", F("{\"error\":\"invalid enabled\"}"));
+        return;
+    }
+    bool ok = netSnifferSetEnabled(enable);
+    bool now = netSnifferIsReady();
+    char buf[96];
+    snprintf(buf, sizeof(buf), "{\"success\":%s,\"enabled\":%s}",
+             (ok && now == enable) ? "true" : "false", now ? "true" : "false");
+    res.sendJson(String(buf));
+}

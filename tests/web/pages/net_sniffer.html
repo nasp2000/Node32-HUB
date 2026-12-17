@@ -47,10 +47,9 @@
     <div class='status-item'><span class='status-label' data-i18n='snifferFramesLbl'>Worker frames / bytes</span><span class='status-value' id='snifferWorkerFrames'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferFlowsLbl'>Flows active / capacity</span><span class='status-value' id='snifferFlows'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferLastRefreshLbl'>Last refresh</span><span class='status-value' id='snifferLastRefresh'>--</span></div>
-    <div class='status-item'><span class='status-label' data-i18n='snifferHeapLbl'>Free heap / min</span><span class='status-value' id='snifferHeap'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferCsvLbl'>CSV writes / RX injects</span><span class='status-value' id='snifferCsv'>--</span></div>
   </div>
-  <div class='pager'><span id='snifferStatusMsg' class='msg' role='status'></span></div>
+  <div class='pager'><button type='button' id='snifferEnable' class='btn' title='Enable or disable the sniffer at runtime'>Activate sniffer</button><span id='snifferStatusMsg' class='msg' role='status'></span></div>
 </div>
 
 <div class='section-box'>
@@ -130,7 +129,7 @@
 
 <script>
 var SNIFFER_PAGE_SIZE = 10;
-var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0 };
+var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false };
 
 function snifferT(k, fb) {
   try {
@@ -207,9 +206,40 @@ function snifferRenderStatus(d) {
   snifferSet('snifferFlows', String(fl.active || 0) + ' / ' + String(fl.capacity || 0) + ' (' + String(fl.created || 0) + ' created, ' + String(fl.expired || 0) + ' expired)');
   var now = new Date();
   snifferSet('snifferLastRefresh', now.toTimeString().substring(0, 8));
-  snifferSet('snifferHeap', String(d.free_heap || 0) + ' / ' + String(d.min_free_heap || 0) + ' B');
   snifferSet('snifferCsv', String(d.csv_writes || 0) + ' / ' + String(d.rx_injects || 0));
+  snifferState.ready = !!d.ready;
+  snifferUpdateEnableButton();
   snifferSet('snifferStatusMsg', '');
+}
+
+function snifferUpdateEnableButton() {
+  var btn = document.getElementById('snifferEnable');
+  if (!btn) return;
+  btn.textContent = snifferState.ready
+      ? snifferT('snifferBtnDisable', 'Deactivate sniffer')
+      : snifferT('snifferBtnEnable', 'Activate sniffer');
+  btn.disabled = !!snifferState.busy;
+}
+
+function snifferToggle() {
+  if (snifferState.busy) return;
+  var want = !snifferState.ready;
+  snifferState.busy = true;
+  snifferUpdateEnableButton();
+  snifferSet('snifferStatusMsg', snifferT('snifferLoading', 'Loading...'));
+  fetch('/api/net-sniffer/enable', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'enabled=' + (want ? '1' : '0')
+  }).then(function(r) { return r.json(); }).then(function(d) {
+    if (!d || !d.success) throw new Error('toggle failed');
+    snifferState.busy = false;
+    snifferRefresh();
+  }).catch(function() {
+    snifferState.busy = false;
+    snifferUpdateEnableButton();
+    snifferSet('snifferStatusMsg', snifferT('snifferToggleError', 'Failed to toggle sniffer.'));
+  });
 }
 
 function snifferValueText(v) {
@@ -362,6 +392,8 @@ function snifferInit() {
   if (sel) sel.addEventListener('change', snifferOnProtocolChange);
   var refresh = document.getElementById('snifferRefresh');
   if (refresh) refresh.addEventListener('click', snifferRefresh);
+  var enable = document.getElementById('snifferEnable');
+  if (enable) enable.addEventListener('click', snifferToggle);
   var prev = document.getElementById('snifferPrev');
   if (prev) prev.addEventListener('click', snifferPrev);
   var next = document.getElementById('snifferNext');

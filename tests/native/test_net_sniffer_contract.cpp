@@ -211,25 +211,32 @@ TEST_CASE("capture hook only reads pbuf and returns the original input result") 
     CHECK(tap < prev);
 }
 
-TEST_CASE("sniffer routes/handlers expose GET-only read-only snapshots") {
+TEST_CASE("sniffer snapshots stay GET; explicit POST enables/disables runtime only") {
     const std::string routes = stripComments(
         readSrc("webpages/routes/web_routes_sniffer.cpp"));
     CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/status\"") !=
           std::string::npos);
     CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/values\"") !=
           std::string::npos);
+    CHECK(routes.find("registerApiRoute(\"POST\", \"/api/net-sniffer/enable\"") !=
+          std::string::npos);
     CHECK(routes.find("registerPageGet(\"/net-sniffer\"") != std::string::npos);
-    CHECK(routes.find("POST") == std::string::npos);
     CHECK(routes.find("HTTP_POST") == std::string::npos);
 
     const std::string handler = stripComments(
         readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
-    CHECK(handler.find("POST") == std::string::npos);
+    CHECK(handler.find("handleNetSnifferEnablePost") != std::string::npos);
+    CHECK(handler.find("netSnifferSetEnabled(enable)") != std::string::npos);
     CHECK(handler.find("configManager") == std::string::npos);
     CHECK(handler.find("save") == std::string::npos);
     CHECK(handler.find("write(") == std::string::npos);
     CHECK(handler.find("sendVirtualMessage") == std::string::npos);
     CHECK(handler.find("Serial.") == std::string::npos);
+
+    const std::string api = stripComments(readSrc("net_sniffer.cpp"));
+    CHECK(api.find("bool netSnifferSetEnabled(bool enable)") != std::string::npos);
+    CHECK(api.find("netSnifferStop();") != std::string::npos);
+    CHECK(api.find("return netSnifferBegin();") != std::string::npos);
 }
 
 

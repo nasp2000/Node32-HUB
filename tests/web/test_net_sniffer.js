@@ -47,10 +47,11 @@ function makeEntry(i, protocol) {
   };
 }
 
-function makeStatus(version) {
+function makeStatus(version, ready) {
+  if (ready === undefined) ready = true;
   return {
-    ready: true,
-    worker_running: true,
+    ready: ready,
+    worker_running: ready,
     promiscuous: false,
     parse_version: version,
     queue_capacity: 64,
@@ -146,8 +147,9 @@ function text(doc, id) {
   assertEq(text(doc, 'snifferDrops'), '1', 'queue drops');
   assertEq(text(doc, 'snifferWorkerFrames'), '79 / 53000 B', 'worker counters');
   assertEq(text(doc, 'snifferFlows'), '2 / 64 (3 created, 1 expired)', 'flow state');
-  assertEq(text(doc, 'snifferHeap'), '234567 / 198765 B', 'free / min heap');
+  assertEq(doc.getElementById('snifferHeap'), null, 'heap info removed from page');
   assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
+  assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state shows deactivate');
   assert(text(doc, 'snifferLastRefresh') !== '--', 'last refresh filled');
 
   assertEq(rows(doc).length, 10, 'first page renders 10 rows');
@@ -219,9 +221,31 @@ function text(doc, id) {
   assertEq(rows(doc).length, 2, 'refresh re-fetches filtered values');
   assertEq(text(doc, 'snifferPageInfo'), '1\u20132 / 2', 'refresh updates pagination info');
 
-  // Read-only contract: no non-GET fetch was issued.
+  // Read-only values until the explicit toggle is clicked: no POST yet.
   var posts = win.__postBodies || [];
-  assertEq(posts.length, 0, 'page performs no POST/write requests');
+  assertEq(posts.length, 0, 'no POST before toggle');
+
+  // Enable/disable button POSTs runtime state and reloads status.
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2, false);
+  win.__MOCK_API__['/api/net-sniffer/enable'] = { success: true, enabled: false };
+  win.__MOCK_API__['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] =
+      { protocol: 2, offset: 0, limit: 10, total: 0, count: 0, values: [] };
+  doc.getElementById('snifferEnable').click();
+  await wait(60);
+  posts = win.__postBodies || [];
+  assertEq(posts.length, 1, 'toggle issues one POST');
+  assertEq(posts[0].method, 'POST', 'toggle method');
+  assertEq(posts[0].body, 'enabled=0', 'deactivate body');
+  assertEq(text(doc, 'snifferReady'), 'No', 'status reflects stopped');
+  assertEq(text(doc, 'snifferEnable'), 'Activate sniffer', 'disabled state shows activate');
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2, true);
+  win.__MOCK_API__['/api/net-sniffer/enable'] = { success: true, enabled: true };
+  doc.getElementById('snifferEnable').click();
+  await wait(60);
+  posts = win.__postBodies || [];
+  assertEq(posts.length, 2, 'second toggle issues POST');
+  assertEq(posts[1].body, 'enabled=1', 'activate body');
+  assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state restored');
 
   // Empty result renders a visible empty state.
   win.__MOCK_API__['/api/net-sniffer/values?protocol=2&offset=0&limit=10'] =

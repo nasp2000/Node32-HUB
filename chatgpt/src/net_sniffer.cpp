@@ -210,6 +210,12 @@ bool netSnifferSnapshot(NetSnifferStatus* out) {
     return ready;
 }
 
+bool netSnifferSetEnabled(bool enable) {
+    if (enable) return netSnifferBegin();
+    netSnifferStop();
+    return !s_ready.load(std::memory_order_acquire);
+}
+
 void netSnifferReset() {
     netSnifferCaptureResetStats();
     s_framesProcessed.store(0u, std::memory_order_relaxed);

@@ -3,3 +3,4 @@
 
 void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res);
+void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res);

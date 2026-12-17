@@ -1,4 +1,4 @@
-# `/net-sniffer` — Passive network sniffer (Phase 4: read-only page)
+# `/net-sniffer` — Passive network sniffer (status/values + runtime enable/disable)
 
 ## 1. Objective
 Passive observer of mirrored Ethernet traffic (Modbus TCP and S7comm over TCP;
@@ -179,9 +179,10 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **Observed values -> RX/recipient rules:** each non-FINS observation also
   builds a compact `[SNIFF ...]` line and calls `snifferInjectLine(line, len)`
   (buffer + `rxRecipientIngest`), counted by `netSnifferRxInjects()`.
-- **Read-only diagnostics:** `/api/net-sniffer/status` exposes `free_heap`,
-  `min_free_heap`, `csv_writes` and `rx_injects`; the page shows them in the
-  Capture Status card. Static PSRAM budget (struct sizes): ring 131 584 B +
+- **Diagnostics/toggle:** `/api/net-sniffer/status` exposes `free_heap`,
+  `min_free_heap`, `csv_writes` and `rx_injects` (page shows `csv_writes`/
+  `rx_injects`; heap rows removed 2026-12-17 per request). The page has an
+  `Activate/Deactivate sniffer` button wired to `POST /api/net-sniffer/enable`. Static PSRAM budget (struct sizes): ring 131 584 B +
   TCP flows 219 392 B + Modbus ctx 51 456 B + S7 ctx 188 928 B + store
   45 056 B = **636 416 B (~621.5 KiB)** plus 4 KiB worker stack. Live readings
   are taken from the board API; bench/OTA measurement remains pending.
@@ -192,3 +193,8 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   after every netif reinit; it only reads pbuf copies and returns
   `_ethPrevInput(p, n)`. No promiscuous mode is installed yet (Phase 0).
   See `docs/net-sniffer-integracao-modbus-tcp.md` for the full report.
+
+### 2026-12-17 request changes
+- Heap lines removed from `/net-sniffer` status grid/JS/i18n (API fields kept).
+- Runtime `Activate sniffer` / `Deactivate sniffer` button added (`POST /api/net-sniffer/enable`).
+- S7 `/s7` Live values fix is tracked in `PAGES/s7.md` (undefined `di` in `renderLive` map callback).
