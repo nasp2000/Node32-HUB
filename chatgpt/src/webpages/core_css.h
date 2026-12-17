@@ -178,7 +178,6 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 .bottom-nav .active{color:#20a3b9}
 @media (min-width:768px){.bottom-nav{display:none}}
 @media (max-width:767px){body{padding-bottom:64px}}
-)CSS";
 /* Home page stays intact: original large pill buttons, not the compact page style */
 .page.home .btn,.page.home button,.page.home a.btn{background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;border-radius:9999px!important;padding:8px 24px!important;cursor:pointer;text-decoration:none;display:block!important;margin:6px auto!important;font-size:16px!important;text-align:center;line-height:16px;min-height:40px!important;width:100%!important;max-width:420px!important;overflow:hidden!important;transition:all 0.2s ease}
 .page.home .home-section .btn{width:100%!important;max-width:420px!important;margin:6px auto!important;display:block!important}
@@ -209,3 +208,4 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
   :where(.page.grbl-controller) input:not([type=checkbox]):not([type=radio]),:where(.page.grbl-controller) select,:where(.page.grbl-controller) textarea{
     padding:10px;min-height:44px!important;font-size:15px }
 }
+)CSS";
