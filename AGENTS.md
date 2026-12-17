@@ -279,6 +279,7 @@ at, not when the code compiles.
 6. **Log the work**: investigations, fixes, discoveries, decisions and HW findings go into `HISTORIC/<pack>/HISTORICO.md` (short entry, same session — see "Pack history" below).
 7. **NO pull requests unless the owner asks**: close the work with commit + push to the main branch. Never open a PR on your own initiative (`gh pr create` is blocked by the guard without `TAREFAS_PR_OK=1`).
 8. **NO attribution trailers**: never add `Co-authored-by` / `Signed-off-by` / "Generated with ..." lines naming an AI (Claude, GPT, etc.) to commit messages — the owner does not want AI listed as contributor.
+9. **`docs/` is LOCAL-ONLY**: never `git add`/`git add -f` anything under `docs/` — it is git-ignored and the remote must stay without it; reports stay on disk only.
 
 ## Agent artifacts layout (MANDATORY — no exceptions)
 To keep the repo root clean, every agent-produced artifact goes in a dedicated folder. Never leave files in the repo root.
