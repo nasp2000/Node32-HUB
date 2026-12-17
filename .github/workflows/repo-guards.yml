@@ -1,0 +1,25 @@
+# Repo guards (cheap, no firmware build): blob sizes, workflow YAML, agent guide size.
+name: repo-guards
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+      - name: Run repo guards
+        run: python3 .github/scripts/check_repo_guards.py

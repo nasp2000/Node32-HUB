@@ -1,0 +1,9 @@
+# Blob-size allowlist for .github/scripts/check_repo_guards.py
+# Format: <path glob> <max KB>   (# comments and blank lines ignored)
+# Globs use fnmatch semantics: '*' also matches '/', so 'dir/*' covers the whole tree.
+# Default cap for any path NOT listed below: 512 KB.
+chatgpt/lib/*                                          8192
+chatgpt/src/webpages/assets/generated_gzip_assets.h    2048
+site/assets/img/*                                      2048
+PAGES/*                                                1024
+tests/packs/*                                          1024
