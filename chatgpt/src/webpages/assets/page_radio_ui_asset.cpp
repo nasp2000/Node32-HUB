@@ -234,12 +234,6 @@ body{background:radial-gradient(130% 130% at 50% 40%,#171c40 0%,#0e1229 50%,#0a0
 #app .sr input,#app .sr2 input,#app .up input{min-height:32px!important;font-size:12px!important;width:auto!important;flex:1!important}
 #app .up input{font-size:11px!important}
 #app .sr input{font-size:13px!important;padding-left:36px!important}
-/* Keep the Harmonica player's own input/select theme (excluded from the global compact rules) */
-#app .sr input{border-radius:24px!important;padding:10px 14px 10px 36px!important;background:rgba(10,13,42,.7)!important;color:var(--tx)!important;border:1px solid var(--cy-line-soft)!important}
-#app .sr2 input{border-radius:18px!important;padding:9px 12px!important;background:rgba(10,13,42,.7)!important;color:var(--tx)!important;border:1px solid var(--cy-line-soft)!important}
-#app .up input{border-radius:14px!important;padding:11px 16px!important;background:linear-gradient(180deg,rgba(13,5,12,.8) 0%,rgba(7,3,6,.9) 100%)!important;color:var(--tx)!important;border:1px solid var(--btn-line)!important}
-#app .slc{padding:8px!important;border-radius:10px!important;border:1px solid var(--cy-line-soft)!important;background:rgba(10,13,42,.7)!important;color:var(--tx)!important}
-#app select{background:var(--bg)!important;color:var(--tx2)!important;border:1px solid var(--bdr2)!important;border-radius:10px!important;padding:4px 8px!important;min-height:30px!important}
 
 /* Rotating nav window + Agenda styles */
 .nbwin{flex:4;display:flex;gap:6px;min-width:0;align-items:stretch}

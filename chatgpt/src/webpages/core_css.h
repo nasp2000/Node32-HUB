@@ -37,10 +37,10 @@ label,label strong,strong{font-size:14px!important}
 @media(max-width:480px){[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{min-width:72px!important;padding:7px 6px!important;font-size:12px!important}}
 @media (min-width:768px){.btn,button,a.btn{padding:5px 12px!important;font-size:12px!important;min-height:30px!important}}
 .btn-danger{background:#cd5c5c;border-color:#b22222}
-input,select,textarea{background:#0b3069;color:#dbeafe;border:1px solid #1e66c7;border-radius:8px!important;padding:4px 8px!important;width:100%;font-size:13px!important;min-height:30px!important;transition:all 0.2s ease}
+input,select,textarea{background:#0b3069;color:#dbeafe;border:1px solid #1e66c7;border-radius:8px;padding:4px 8px;width:100%;font-size:13px!important;min-height:30px;transition:all 0.2s ease}
 input:focus,select:focus{border-color:#20a3b9;outline:0;background:#060d28}
 input:hover,select:hover,textarea:hover{border-color:#20a3b9;background:#0a2547}
-@media (min-width:768px){input,select,textarea{min-height:30px!important;padding:4px 8px!important;font-size:13px!important}}
+@media (min-width:768px){input,select,textarea{min-height:30px;padding:4px 8px;font-size:13px!important}}
 @media (min-width:768px){#rec_body input,#rec_body select,#sched_dt_body input,#sched_dt_body select,#sched_cmd_body input,#sched_cmd_body select{min-height:28px!important;height:auto!important;padding:3px 6px!important;font-size:13px!important}}
 input[type=checkbox],input[type=radio]{width:16px!important;height:16px!important;min-height:0!important;padding:0!important;margin:0;cursor:pointer;accent-color:#3b82f6;vertical-align:middle;flex:0 0 auto;border-radius:4px!important}
 input[type=file]{padding:3px 6px!important;min-height:30px!important}
@@ -184,3 +184,28 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 .page.home .home-section .btn{width:100%!important;max-width:420px!important;margin:6px auto!important;display:block!important}
 @media (min-width:768px){.page.home .btn,.page.home button,.page.home a.btn{padding:12px 32px!important;font-size:15px!important;min-height:48px!important;max-width:420px!important}}
 @media (max-width:480px){.page.home .btn,.page.home button,.page.home a.btn{font-size:15px!important;min-height:44px!important;padding:12px 20px!important;max-width:360px!important}}
+
+/* ---- Preserved pages: Harmonica player (#app) and GcodeSender (.grbl-controller) keep pre-restyle core controls ---- */
+:where(#app) button,:where(#app) .btn,:where(#app) a.btn,
+:where(.page.grbl-controller) button,:where(.page.grbl-controller) .btn,:where(.page.grbl-controller) a.btn{
+  border-radius:9999px!important;padding:8px 24px!important;font-size:16px!important;min-height:40px!important;
+  line-height:16px!important;width:100%!important;max-width:420px!important;display:block!important;margin:6px auto!important }
+:where(#app) input:not([type=checkbox]):not([type=radio]),:where(#app) select,:where(#app) textarea,
+:where(.page.grbl-controller) input:not([type=checkbox]):not([type=radio]),:where(.page.grbl-controller) select,:where(.page.grbl-controller) textarea{
+  border-radius:6px;padding:4px 8px;font-size:13px!important;min-height:28px }
+@media (min-width:768px){
+  :where(#app) button,:where(#app) .btn,:where(#app) a.btn,
+  :where(.page.grbl-controller) button,:where(.page.grbl-controller) .btn,:where(.page.grbl-controller) a.btn{
+    padding:12px 32px!important;font-size:15px!important;min-height:48px!important }
+  :where(#app) input:not([type=checkbox]):not([type=radio]),:where(#app) select,:where(#app) textarea,
+  :where(.page.grbl-controller) input:not([type=checkbox]):not([type=radio]),:where(.page.grbl-controller) select,:where(.page.grbl-controller) textarea{
+    min-height:36px;padding:6px 10px;font-size:14px!important }
+}
+@media (max-width:480px){
+  :where(#app) button,:where(#app) .btn,:where(#app) a.btn,
+  :where(.page.grbl-controller) button,:where(.page.grbl-controller) .btn,:where(.page.grbl-controller) a.btn{
+    font-size:15px!important;min-height:44px!important;padding:12px 20px!important;max-width:360px!important }
+  :where(#app) input:not([type=checkbox]):not([type=radio]),:where(#app) select,:where(#app) textarea,
+  :where(.page.grbl-controller) input:not([type=checkbox]):not([type=radio]),:where(.page.grbl-controller) select,:where(.page.grbl-controller) textarea{
+    padding:10px;min-height:44px!important;font-size:15px }
+}
