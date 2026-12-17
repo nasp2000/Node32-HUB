@@ -1682,7 +1682,10 @@ TEST_CASE("Match rules select by protocol/address and scale, never by value") {
     obs.value32 = 140u;
     CHECK(netSnifferRuleMatches(&s7, &obs));
     CHECK(netSnifferRuleScaledValue(&s7, &obs) == doctest::Approx(14.0));
-    CHECK(s7.label[0] == 't' && s7.label[1] == 'e' && s7.label[2] == 'm' && s7.label[3] == 'p');
+    CHECK(s7.label[0] == 't');
+    CHECK(s7.label[1] == 'e');
+    CHECK(s7.label[2] == 'm');
+    CHECK(s7.label[3] == 'p');
 
     // Same protocol/DB/offset with any other value still matches (value is not a key).
     obs.value = 999u;
