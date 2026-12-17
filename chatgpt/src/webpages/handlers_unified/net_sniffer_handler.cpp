@@ -197,8 +197,6 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
     }
     res.sendJson(String(buf));
 }
-#endif // ENABLE_NET_SNIFFER==1
-
 void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {
     String src = req.body.length() ? req.body : req.query;
     String v = netSnifferQueryParam(src, "enabled");
@@ -218,3 +216,4 @@ void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {
              (ok && now == enable) ? "true" : "false", now ? "true" : "false");
     res.sendJson(String(buf));
 }
+#endif // ENABLE_NET_SNIFFER==1
