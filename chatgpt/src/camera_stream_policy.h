@@ -210,9 +210,10 @@ static inline void camPumpJitterStats(const CamPumpJitter* j, uint32_t* meanMs,
 // When no new frame arrived the held frame is re-sent, but never faster than
 // one per frame period (a duplicate storm wasted bandwidth and CPU), and ALWAYS
 // once the producer is provably stopped (>= 2 periods without a publish).
-// The one-period keepalive is not decoration: without bytes in flight the
-// chunked response is only re-driven by AsyncTCP's 500 ms poll, so returning
-// "try again" for longer than a period would stall the stream (CAM-36).
+// The one-period keepalive is not decoration: a chunked response only calls the
+// filler while an ACK credit is available, and tcp_poll grants none. After a
+// frame that fit in a single fill there are no bytes in flight, so returning
+// "try again" burns the last credit and freezes the stream (CAM-36, CAM-110).
 #define CAM_FILLER_WAIT_MS         30UL
 #define CAM_FILLER_STOPPED_PERIODS 2UL
 
@@ -233,6 +234,15 @@ static inline bool camFillerResend(uint32_t quietMs, uint32_t sinceSendMs,
     if (periodMs == 0) periodMs = 1;
     if (quietMs >= CAM_FILLER_STOPPED_PERIODS * periodMs) return true;  // stopped
     return sinceSendMs >= periodMs;                                    // paced
+}
+
+// Time the filler may block waiting for the next published frame when the last
+// part was pushed in one fill: there is no ACK credit left, so TRY_AGAIN would
+// never be called again. The wait ends at the next frame or at the pacing
+// deadline, whichever comes first; a duplicate is then sent to restore credit.
+static inline uint32_t camFillerKeepaliveWaitMs(uint32_t periodMs, uint32_t sinceSendMs) {
+    if (periodMs == 0) periodMs = 1;
+    return sinceSendMs >= periodMs ? 0 : periodMs - sinceSendMs;
 }
 
 // --- P6: frame budget for the viewers (camera_manager.cpp) -------------------

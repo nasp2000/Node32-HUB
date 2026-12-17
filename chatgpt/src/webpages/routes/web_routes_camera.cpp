@@ -37,6 +37,7 @@ struct MjpegStreamState {
     CamStreamPin pin;              // slot/gen this viewer pinned (CAM-76 ring)
     uint32_t lastGen = 0;          // newest generation this viewer already sent
     uint32_t lastSendMs = 0;       // last frame fully pushed (P5a duplicate pacing)
+    bool    singleFillPart = false; // last part fitted in one fill: no ACK credit left
     CamMjpegWire wire;             // header/JPEG/CRLF part (no heap churn)
 
     ~MjpegStreamState() { if (pinned) cameraStreamFrameUnpin(pin.slot); }
@@ -45,6 +46,7 @@ struct MjpegStreamState {
 // Last millis() at which fillMjpegBuffer() pushed bytes to any viewer.
 static volatile uint32_t s_lastMjpegByteMs = 0;
 static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) {
+    const bool beganPart = (s->phase == 0);
     if (s->phase == 0) {
         // Bounded wait (not a spin): yields core 0 so other HTTP/TCP keeps
         // flowing, and — critically — every invocation below SENDS a frame.
@@ -95,8 +97,11 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
         if (!newFrame) {
             // P5a: re-send the held frame only when the producer is provably
             // stopped (>= 2 periods) or at most once per period as a keepalive.
-            // Right after a send the ACKs drive the next invocation, so the
-            // "try again" branch below never leaves the socket idle for long.
+            // CAM-110: when the last part fitted in ONE fill there are no bytes
+            // in flight, so the chunked filler gets no ACK credit and would
+            // never be called again after TRY_AGAIN. Wait for the next publish
+            // (bounded by the pacing deadline) instead, then always put bytes
+            // back on the wire.
             const uint32_t now = millis();
             // CAM-108: pace on the producer's REAL cadence (measured capture
             // interval), not the configured fps - otherwise a slow sensor turns
@@ -105,9 +110,28 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
                                                       cameraPumpJitterMeanMs());
             if (!camFillerResend(now - cameraStreamLastPublishMs(),
                                  now - s->lastSendMs, period)) {
-                return RESPONSE_TRY_AGAIN;
+                if (!s->singleFillPart) return RESPONSE_TRY_AGAIN;  // chunks in flight
+                const uint32_t waitMs = camFillerKeepaliveWaitMs(period, now - s->lastSendMs);
+                SemaphoreHandle_t sema = cameraStreamFrameSemaphore();
+                if (sema && waitMs) xSemaphoreTake(sema, pdMS_TO_TICKS(waitMs));
+                CamStreamPin retry{};
+                const uint8_t* again = cameraStreamFramePin(&retry, s->lastGen);
+                if (!again) again = cameraStreamFramePin(&retry, 0);
+                if (again && retry.len > 0 && retry.len <= (1024UL * 1024UL)) {
+                    if (s->pinned) cameraStreamFrameUnpin(s->pin.slot);
+                    s->pin = retry;
+                    s->frameBuf = again;
+                    s->frameLen = retry.len;
+                    s->pinned = true;
+                    if (retry.gen > s->lastGen) s->lastGen = retry.gen;
+                    cameraStreamFrameSent();
+                    newFrame = true;
+                }
+                // Still nothing published: a duplicate restores the ACK credit.
+                if (!newFrame) cameraDiagResendInc();
+            } else {
+                cameraDiagResendInc();
             }
-            cameraDiagResendInc();
         }
         // One contiguous part: header + JPEG + CRLF. Previously header and
         // trailer were separate phases, forcing two extra tiny chunked writes
@@ -121,6 +145,7 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
         if (camMjpegWireDone(&s->wire, s->frameLen)) {
             s->phase = 0;
             s->lastSendMs = millis();   // P5a: one frame fully pushed
+            s->singleFillPart = beganPart;  // one fill => no bytes left in flight
         }
         return n;
     }
