@@ -29,6 +29,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -37,17 +40,54 @@ env:
   SKIP_NATIVE_TESTS: "1"
 
 jobs:
+  # Affected-only: only run the native suite when C++/native files changed and the
+  # jsdom suite when web UI files changed (opencode-style "changed files only").
+  # Pull requests and manual dispatches assume everything changed.
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      native: ${{ steps.diff.outputs.native }}
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Detect changed paths
+        id: diff
+        run: |
+          base="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ]; then
+            git diff --name-only "$base" "${{ github.sha }}" > changed.txt || true
+          else
+            git ls-files > changed.txt   # PR / manual dispatch / first push: assume everything changed
+          fi
+          head -n 20 changed.txt
+          if grep -qE '^(chatgpt/(src|packs|scripts|lib)/|chatgpt/[^/]+\.(h|cpp|ini|py)$|tests/native/|tests/requirements\.txt|\.github/scripts/|\.github/actions/)' changed.txt; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "native=false" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -qE '^(chatgpt/src/webpages/|chatgpt/assets/|tests/web/)' changed.txt; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
   native-tests:
     name: Native unit tests (host)
+    needs: changes
+    if: ${{ needs.changes.outputs.native == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: chatgpt
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Install system deps
@@ -63,15 +103,17 @@ jobs:
 
   web-tests:
     name: Web UI tests (jsdom)
+    needs: changes
+    if: ${{ needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
         working-directory: tests/web
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
@@ -83,7 +125,9 @@ jobs:
 
   build:
     name: Build ${{ matrix.env }} / ${{ matrix.pack }}
-    needs: [native-tests, web-tests]
+    needs: [changes, native-tests, web-tests]
+    # A skipped test job (nothing affected) must not skip the build; a failed one must.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -130,32 +174,10 @@ jobs:
             pack: CAM_P4
             flags: "-DSELECTED_PACK=PACK_CAM_P4"
     steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-pio
         with:
-          python-version: "3.12"
-      - name: Install system deps
-        # g++/make are required; ccache is a speed-up only — scripts/ccache.py
-        # already falls back when it is absent, so an apt flake on that one
-        # package must not fail every firmware job (2026-11-11 runner DNS).
-        run: |
-          set -e
-          sudo apt-get update -qq
-          for i in 1 2 3; do sudo apt-get install -y -qq g++ make && break || sleep 20; done
-          command -v g++ >/dev/null && command -v make >/dev/null
-          sudo apt-get install -y -qq ccache || echo "::warning::ccache unavailable - building without it"
-
-      - name: Install PlatformIO
-        run: pip install --quiet platformio cryptography
-      - name: Cache PlatformIO platforms and packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.platformio
-          key: ${{ runner.os }}-pio-${{ matrix.env }}-${{ hashFiles('chatgpt/platformio.ini') }}
-          restore-keys: |
-            ${{ runner.os }}-pio-${{ matrix.env }}-
-            ${{ runner.os }}-pio-
+          cache-key: ${{ matrix.env }}
       - name: Prepare OTA signing key
         # rename_firmware.py appends [chip magic][RSA signature]; without the key
         # every CI artifact shipped unsigned and any OTA upload failed with
@@ -170,7 +192,7 @@ jobs:
           printf '%s\n' "$OTA_PRIVATE_PEM" > chatgpt/ota_private.pem
           chmod 600 chatgpt/ota_private.pem
       - name: Cache ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ccache
           key: ${{ runner.os }}-ccache-${{ matrix.env }}-${{ matrix.pack }}-${{ github.sha }}
@@ -225,7 +247,7 @@ jobs:
           PY
       - name: Upload firmware artifacts
         if: env.MATRIX_ENV == '' || env.MATRIX_ENV == matrix.env
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: firmware-${{ matrix.env }}-${{ matrix.pack }}
           path: |
@@ -245,32 +267,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-pio
         with:
-          python-version: "3.12"
-      - name: Install system deps
-        # Same as the firmware matrix: g++/make are required, ccache is a
-        # speed-up only (scripts/ccache.py falls back when it is absent).
-        run: |
-          set -e
-          sudo apt-get update -qq
-          for i in 1 2 3; do sudo apt-get install -y -qq g++ make && break || sleep 20; done
-          command -v g++ >/dev/null && command -v make >/dev/null
-          sudo apt-get install -y -qq ccache || echo "::warning::ccache unavailable - building without it"
-      - name: Install PlatformIO
-        run: pip install --quiet platformio
-      - name: Cache PlatformIO platforms and packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.platformio
-          key: ${{ runner.os }}-pio-storage-ab-${{ hashFiles('chatgpt/platformio.ini') }}
-          restore-keys: |
-            ${{ runner.os }}-pio-storage-ab-
-            ${{ runner.os }}-pio-
+          cache-key: storage-ab
+          cryptography: "false"
       - name: Cache ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ccache
           key: ${{ runner.os }}-ccache-storage-ab-${{ github.sha }}

@@ -72,23 +72,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: ./.github/actions/setup-pio
         with:
-          python-version: "3.12"
-
-      - name: Install system deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq g++ make ccache
-
-      - name: Install PlatformIO
-        run: pip install --quiet platformio cryptography
+          cache-key: ${{ inputs.variant }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
@@ -98,17 +91,8 @@ jobs:
         working-directory: tests/web
         run: npm ci
 
-      - name: Cache PlatformIO packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.platformio
-          key: ${{ runner.os }}-pio-${{ inputs.variant }}-${{ hashFiles('chatgpt/platformio.ini') }}
-          restore-keys: |
-            ${{ runner.os }}-pio-${{ inputs.variant }}-
-            ${{ runner.os }}-pio-
-
       - name: Cache ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ccache
           key: ${{ runner.os }}-ccache-${{ inputs.variant }}-${{ github.sha }}
@@ -328,7 +312,7 @@ jobs:
           cat release_notes.md
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-${{ inputs.variant }}-${{ steps.target.outputs.tag }}
           path: |
@@ -376,7 +360,7 @@ jobs:
 
       - name: Upload logs on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-logs-${{ inputs.variant }}
           path: |

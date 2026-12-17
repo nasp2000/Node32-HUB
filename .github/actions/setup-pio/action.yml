@@ -1,0 +1,48 @@
+# Shared firmware toolchain setup: Python 3.12, g++/make/ccache, PlatformIO and
+# the ~/.platformio cache. Used by build, codeql and release so the steps stay
+# identical (g++/make are required; ccache is only a speed-up — scripts/ccache.py
+# already falls back when it is absent, so an apt flake on ccache must not fail).
+name: Setup PlatformIO toolchain
+description: Python 3.12, apt build deps, PlatformIO (optionally cryptography) and ~/.platformio cache
+
+inputs:
+  cache-key:
+    description: Key fragment for the ~/.platformio cache (env or variant name)
+    required: true
+  cryptography:
+    description: Install python cryptography (needed to sign OTA images)
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: "3.12"
+    - name: Install system deps
+      shell: bash
+      run: |
+        set -e
+        sudo apt-get update -qq
+        for i in 1 2 3; do sudo apt-get install -y -qq g++ make && break || sleep 20; done
+        command -v g++ >/dev/null && command -v make >/dev/null
+        sudo apt-get install -y -qq ccache || echo "::warning::ccache unavailable - building without it"
+    - name: Install PlatformIO
+      shell: bash
+      run: |
+        set -e
+        if [ "${{ inputs.cryptography }}" = "true" ]; then
+          pip install --quiet platformio cryptography
+        else
+          pip install --quiet platformio
+        fi
+    - name: Cache PlatformIO platforms and packages
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.platformio
+        key: ${{ runner.os }}-pio-${{ inputs.cache-key }}-${{ hashFiles('chatgpt/platformio.ini') }}
+        restore-keys: |
+          ${{ runner.os }}-pio-${{ inputs.cache-key }}-
+          ${{ runner.os }}-pio-

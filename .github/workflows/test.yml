@@ -1,47 +1,62 @@
  # Native + static tests (CI remoto, ordem Nuno 2026-11).
- name: test
+name: test
 
- on:
-   push:
-     branches: [main, master]
-   pull_request:
-     branches: [main, master]
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'chatgpt/**'
+      - 'tests/**'
+      - '.github/workflows/test.yml'
+      - '.github/scripts/**'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'chatgpt/**'
+      - 'tests/**'
+      - '.github/workflows/test.yml'
+      - '.github/scripts/**'
 
- concurrency:
-   group: ${{ github.workflow }}-${{ github.ref }}
-   cancel-in-progress: true
+permissions:
+  contents: read
 
- jobs:
-   # ── Python static tests (PSRAM guards + pack validation) ──────────
-   static:
-     runs-on: ubuntu-latest
-     steps:
-       - uses: actions/checkout@v7
-       - name: Set up Python
-         uses: actions/setup-python@v7
-         with:
-           python-version: "3.12"
-       - name: Install dependencies
-         run: pip install -r tests/requirements.txt
-       - name: Python static tests (PSRAM guards + image budget)
-         run: python -m pytest tests/test_psram_guards.py tests/test_image_size_gate.py -v
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
-   # ── Native C++ unit tests (modbus CRC, charset, string utils, etc.) ──
-   native:
-     runs-on: ubuntu-latest
-     defaults:
-       run:
-         working-directory: tests/native
-     steps:
-       - uses: actions/checkout@v7
-       - name: Install system deps
-         run: sudo apt-get update -qq && sudo apt-get install -y -qq g++ make
-       - name: Build native tests
-         run: make all
-       - name: Run native tests
-         run: |
-           for bin in test_modbus_crc test_charset test_string_utils; do
-             echo "=== $bin ==="
-             ./$bin
-           done
-           echo "=== All native tests passed ==="
+jobs:
+  # ── Python static tests (PSRAM guards + pack validation) ──────────
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r tests/requirements.txt
+      - name: Python static tests (PSRAM guards + image budget)
+        run: python -m pytest tests/test_psram_guards.py tests/test_image_size_gate.py -v
+
+  # ── Native C++ unit tests (modbus CRC, charset, string utils, etc.) ──
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install system deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq g++ make
+      - name: Build native tests
+        run: make all
+      - name: Run native tests
+        run: |
+          for bin in test_modbus_crc test_charset test_string_utils; do
+            echo "=== $bin ==="
+            ./$bin
+          done
+          echo "=== All native tests passed ==="
