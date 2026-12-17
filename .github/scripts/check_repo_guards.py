@@ -6,7 +6,9 @@ Checks:
      Allowlist lives in .github/blob-size-allowlist.txt (fnmatch globs, '*' crosses '/').
   2. Workflow YAML: every .github/workflows/*.yml parses, has no duplicate keys and
      declares 'on' + 'jobs'.
-  3. Agent guide size: root AGENTS.md <= 12000 chars, nested AGENTS.md <= 30000 chars
+  3. Secrets boundary: secrets.OTA_PRIVATE_PEM only in build.yml and release.yml;
+     any other repo secret only in release.yml.
+  4. Agent guide size: root AGENTS.md <= 12000 chars, nested AGENTS.md <= 30000 chars
      (skipped when the files are not tracked / not present).
 
 Run locally from the repo root:  python3 .github/scripts/check_repo_guards.py
@@ -117,6 +119,31 @@ def check_workflows():
             problems.append(f"workflow invalid: .github/workflows/{name}: missing 'jobs'")
 
 
+# Secrets are a security boundary (opencode repo rule): only these workflows may use them.
+SECRET_ALLOWED = {
+    "OTA_PRIVATE_PEM": {".github/workflows/build.yml", ".github/workflows/release.yml"},
+}
+
+
+def check_secrets():
+    wf_dir = os.path.join(ROOT, ".github", "workflows")
+    if not os.path.isdir(wf_dir):
+        return
+    for name in sorted(os.listdir(wf_dir)):
+        if not (name.endswith(".yml") or name.endswith(".yaml")):
+            continue
+        rel = f".github/workflows/{name}"
+        with open(os.path.join(wf_dir, name), encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        for secret in set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text)):
+            if secret == "GITHUB_TOKEN":
+                continue  # built-in token; keep the existing pages/release usage
+            allowed = SECRET_ALLOWED.get(secret, {".github/workflows/release.yml"})
+            if rel not in allowed:
+                problems.append(f"secret {secret} used in {rel} (allowed only in "
+                                f"{', '.join(sorted(allowed))})")
+
+
 def check_agents_docs():
     root_doc = os.path.join(ROOT, "AGENTS.md")
     if os.path.exists(root_doc):
@@ -137,6 +164,7 @@ def check_agents_docs():
 def main():
     check_blobs()
     check_workflows()
+    check_secrets()
     check_agents_docs()
     if problems:
         print("REPO GUARDS FAILED:")
