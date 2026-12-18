@@ -109,7 +109,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
       <option value='0' data-i18n='snifferProtoAll'>All</option>
       <option value='1' data-i18n='snifferProtoModbus'>Modbus TCP</option>
       <option value='2' data-i18n='snifferProtoS7'>S7comm</option>
-      <option value='3' data-i18n='snifferProtoFins'>FINS (detect only)</option>
+      <option value='3' data-i18n='snifferProtoFins'>Omron FINS</option>
     </select>
     <button type='button' id='snifferRefresh' class='btn' title='Reload status and observed values' data-i18n-title='snifferTipRefresh' data-i18n='snifferBtnRefresh'>&#128260; Refresh</button>
     <span id='snifferMsg' class='msg' role='status'></span>
@@ -328,6 +328,9 @@ function snifferKindLabel(k) {
     case 6: return snifferT('snifferKindWriteRegister', 'Write single register');
     case 15: return snifferT('snifferKindWriteCoils', 'Write multiple coils');
     case 16: return snifferT('snifferKindWriteRegisters', 'Write multiple registers');
+    case 0x20: return snifferT('snifferKindFinsRead', 'FINS memory read');
+    case 0x21: return snifferT('snifferKindFinsWrite', 'FINS memory write');
+    case 0x22: return snifferT('snifferKindFinsError', 'FINS error');
     case 0x40: return snifferT('snifferKindS7Setup', 'S7 Setup Communication');
     case 0x41: return snifferT('snifferKindS7Read', 'S7 Read Var');
     case 0x42: return snifferT('snifferKindS7Write', 'S7 Write Var');

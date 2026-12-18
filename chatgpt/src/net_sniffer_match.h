@@ -62,6 +62,10 @@ static inline bool netSnifferObsIsValue(const NetSnifferObservation* obs) {
         return obs->kind == NET_SNIFFER_OBS_S7_READ_VAR ||
                obs->kind == NET_SNIFFER_OBS_S7_WRITE_VAR;
     }
+    if (obs->protocol == NET_SNIFFER_PROTO_FINS) {
+        return obs->kind == NET_SNIFFER_OBS_FINS_READ ||
+               obs->kind == NET_SNIFFER_OBS_FINS_WRITE;
+    }
     return false;
 }
 

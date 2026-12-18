@@ -54,6 +54,7 @@ static void netSnifferOnSlotReset(void* user, uint32_t slot) {
     (void)user;
     netSnifferModbusRuntimeResetSlot(slot);
     netSnifferS7RuntimeResetSlot(slot);
+    netSnifferFinsRuntimeResetSlot(slot);
 }
 
 static void netSnifferOnTcpChunk(void* user, uint32_t slot,
@@ -73,8 +74,9 @@ static void netSnifferOnTcpChunk(void* user, uint32_t slot,
                                 chunk->quality, chunk->discontinuity,
                                 netSnifferOnObservation, nullptr);
     } else if (protocol == NET_SNIFFER_PROTO_FINS) {
-        // FINS is detection-only in this phase: parser stub returns unsupported.
-        (void)netSnifferFinsFeed(&chunk->tuple, chunk->data, chunk->len);
+        netSnifferFinsRuntimeFeed(slot, &chunk->tuple, chunk->direction,
+                                  chunk->data, chunk->len, chunk->ms,
+                                  chunk->quality, netSnifferOnObservation, nullptr);
     }
 }
 
@@ -178,7 +180,14 @@ bool netSnifferBegin() {
         netSnifferTcpRuntimeEnd();
         return false;
     }
+    if (!netSnifferFinsRuntimeBegin()) {
+        netSnifferS7RuntimeEnd();
+        netSnifferModbusRuntimeEnd();
+        netSnifferTcpRuntimeEnd();
+        return false;
+    }
     if (!netSnifferStoreRuntimeBegin()) {
+        netSnifferFinsRuntimeEnd();
         netSnifferS7RuntimeEnd();
         netSnifferModbusRuntimeEnd();
         netSnifferTcpRuntimeEnd();
@@ -186,6 +195,7 @@ bool netSnifferBegin() {
     }
     if (!netSnifferCaptureBegin()) {
         netSnifferStoreRuntimeEnd();
+        netSnifferFinsRuntimeEnd();
         netSnifferS7RuntimeEnd();
         netSnifferModbusRuntimeEnd();
         netSnifferTcpRuntimeEnd();
@@ -204,6 +214,7 @@ bool netSnifferBegin() {
         s_workerTask = nullptr;
         netSnifferCaptureEnd();
         netSnifferStoreRuntimeEnd();
+        netSnifferFinsRuntimeEnd();
         netSnifferS7RuntimeEnd();
         netSnifferModbusRuntimeEnd();
         netSnifferTcpRuntimeEnd();
@@ -224,6 +235,7 @@ void netSnifferStop() {
     s_ready.store(false, std::memory_order_release);
     netSnifferCaptureEnd();
     netSnifferStoreRuntimeEnd();
+    netSnifferFinsRuntimeEnd();
     netSnifferS7RuntimeEnd();
     netSnifferModbusRuntimeEnd();
     netSnifferTcpRuntimeEnd();
@@ -269,6 +281,7 @@ void netSnifferReset() {
     netSnifferTcpRuntimeReset();
     netSnifferModbusRuntimeReset();
     netSnifferS7RuntimeReset();
+    netSnifferFinsRuntimeReset();
     netSnifferStoreRuntimeReset();
     netSnifferSyncFlowStats();
 }
