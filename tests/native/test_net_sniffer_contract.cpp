@@ -294,7 +294,9 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
     CHECK(handler.find("outSymbols") != std::string::npos);
     CHECK(handler.find("symbols") != std::string::npos);
     CHECK(handler.find("netSnifferRuleHits") != std::string::npos);
-    CHECK(routes.find("registerApiRoute(\"GET\", \"/api/net-sniffer/hits\"") != std::string::npos);
+    const std::string routeSrc = stripComments(
+        readSrc("webpages/routes/web_routes_sniffer.cpp"));
+    CHECK(routeSrc.find("registerApiRoute(\"GET\", \"/api/net-sniffer/hits\"") != std::string::npos);
 }
 
 TEST_CASE("P4_MODBUS home Modules section links the sniffer page") {
