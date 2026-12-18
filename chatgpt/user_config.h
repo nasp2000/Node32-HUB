@@ -34,6 +34,7 @@
 // #define SELECTED_PACK PACK_CAM_P4         // P4 camera pack (same pages as Cam-M)
 // #define SELECTED_PACK PACK_S3_TOUCH7      // TouchMeteo-7 (Waveshare ESP32-S3-Touch-LCD-7)
 // #define SELECTED_PACK PACK_P4_MODBUS      // P4 Modbus TCP + RS232 gateway (WiFi + Ethernet)
+// #define SELECTED_PACK PACK_IR             // Node32-IR (Haier/Beko IR climate + weather station)
 #ifndef SELECTED_PACK
 #define SELECTED_PACK PACK_S3_CNC // S3 CNC / GcodeSender (USB Host OTG, host starts on the first page visit, until reboot)
 // Override for P4 builds: pio run -e esp32p4 uses -DSELECTED_PACK=6 (PACK_P4_CNC)
@@ -80,6 +81,9 @@
 #endif
 #ifndef PACK_P4_MODBUS
 #define PACK_P4_MODBUS 13
+#endif
+#ifndef PACK_IR
+#define PACK_IR 14
 #endif
 
 #ifndef SELECTED_PACK
@@ -188,6 +192,15 @@
   #endif
   #ifndef TARGET_BOARD_P4
     #define TARGET_BOARD_P4 1
+  #endif
+#endif
+
+// PACK_IR (Node32-IR climate + weather station) is fixed to ESP32-S3 N16R8.
+#if SELECTED_PACK == PACK_IR
+  #if (defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1) || \
+      (defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1) || \
+      (defined(TARGET_BOARD_S3_CAM) && TARGET_BOARD_S3_CAM==1)
+    #error "PACK_IR is fixed to ESP32-S3 N16R8. Disable TARGET_BOARD_8DI8DO_POE/TARGET_BOARD_P4/TARGET_BOARD_S3_CAM."
   #endif
 #endif
 

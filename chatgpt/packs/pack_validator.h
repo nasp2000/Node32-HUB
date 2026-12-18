@@ -99,3 +99,17 @@
   #error "PACK ERROR: ENABLE_DUALFILE=1 requires ENABLE_SDCARD=1 or ENABLE_FILESYSTEM=1."
   #endif
 #endif
+
+// IR schedule depends on IR climate core.
+#if defined(ENABLE_IR_SCHEDULE) && ENABLE_IR_SCHEDULE==1
+  #if !defined(ENABLE_IR_CLIMATE) || ENABLE_IR_CLIMATE==0
+  #error "PACK ERROR: ENABLE_IR_SCHEDULE=1 requires ENABLE_IR_CLIMATE=1."
+  #endif
+#endif
+
+// Weather station page reuses the AHT20/BMP280 sensor.
+#if defined(ENABLE_WEATHER_STATION) && ENABLE_WEATHER_STATION==1
+  #if !defined(ENABLE_AHT20_BMP280) || ENABLE_AHT20_BMP280==0
+  #error "PACK ERROR: ENABLE_WEATHER_STATION=1 requires ENABLE_AHT20_BMP280=1."
+  #endif
+#endif

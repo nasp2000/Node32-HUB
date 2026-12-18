@@ -40,6 +40,9 @@
 #ifndef PACK_P4_MODBUS
 #define PACK_P4_MODBUS 13
 #endif
+#ifndef PACK_IR
+#define PACK_IR 14
+#endif
 
 // Default pack when the user does not select one in user_config.h.
 #ifndef SELECTED_PACK
@@ -70,8 +73,10 @@
 #include "pack_s3_touch7.h"
 #elif SELECTED_PACK == PACK_P4_MODBUS
 #include "pack_p4_modbus.h"
+#elif SELECTED_PACK == PACK_IR
+#include "pack_ir.h"
 #elif SELECTED_PACK != PACK_NONE
-#error "Unknown SELECTED_PACK value. Use PACK_NONE, PACK_RAMBOX, PACK_CAM, PACK_RS232, PACK_ENVIRONMENT, PACK_RADIO, PACK_P4_CNC, PACK_P4_USB_SERVER, PACK_S3_CNC, PACK_WAVESHARE, PACK_CAM_P4, PACK_S3_TOUCH7, or PACK_P4_MODBUS."
+#error "Unknown SELECTED_PACK value. Use PACK_NONE, PACK_RAMBOX, PACK_CAM, PACK_RS232, PACK_ENVIRONMENT, PACK_RADIO, PACK_P4_CNC, PACK_P4_USB_SERVER, PACK_S3_CNC, PACK_WAVESHARE, PACK_CAM_P4, PACK_S3_TOUCH7, PACK_P4_MODBUS, or PACK_IR."
 #endif
 
 // ---------------------------------------------------------------------------
