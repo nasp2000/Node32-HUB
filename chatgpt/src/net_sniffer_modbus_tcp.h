@@ -151,13 +151,12 @@ static inline void netSnifferModbusEmit(NetSnifferModbusCtx* ctx,
     }
     NetSnifferObservation obs;
     memset(&obs, 0, sizeof(obs));
-    obs.peerIp = netSnifferProtoPeerIp(tuple);
-    obs.peerPort = netSnifferProtoPeerPort(tuple);
     obs.ms = ms;
     obs.transactionId = transactionId;
     obs.address = address;
     obs.value = value;
     obs.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    netSnifferProtoFillSides(&obs, tuple);
     obs.quality = quality;
     obs.unitId = unitId;
     obs.functionCode = functionCode;

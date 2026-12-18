@@ -77,14 +77,25 @@ uint32_t netSnifferStoreRuntimeSnapshot(NetSnifferValueEntry* out, uint32_t maxE
     return written;
 }
 
+uint32_t netSnifferStoreRuntimeQueryFiltered(uint8_t protocolFilter,
+                                             uint32_t clientFilter, uint32_t serverFilter,
+                                             uint8_t dirFilter, int32_t flowSlotFilter,
+                                             uint32_t offset, uint32_t limit,
+                                             NetSnifferValueEntry* out,
+                                             uint32_t maxOut, uint32_t* totalOut) {
+    uint32_t written = 0u;
+    portENTER_CRITICAL(&s_mux);
+    written = netSnifferStoreQueryFiltered(&s_store, protocolFilter, clientFilter,
+                                           serverFilter, dirFilter, flowSlotFilter,
+                                           offset, limit, out, maxOut, totalOut);
+    portEXIT_CRITICAL(&s_mux);
+    return written;
+}
+
 uint32_t netSnifferStoreRuntimeQuery(uint8_t protocolFilter, uint32_t offset,
                                      uint32_t limit, NetSnifferValueEntry* out,
                                      uint32_t maxOut, uint32_t* totalOut) {
-    uint32_t written = 0u;
-    portENTER_CRITICAL(&s_mux);
-    written = netSnifferStoreQuery(&s_store, protocolFilter, offset, limit, out,
-                                   maxOut, totalOut);
-    portEXIT_CRITICAL(&s_mux);
-    return written;
+    return netSnifferStoreRuntimeQueryFiltered(protocolFilter, 0u, 0u, 0u, -1,
+                                               offset, limit, out, maxOut, totalOut);
 }
 #endif // ENABLE_NET_SNIFFER==1

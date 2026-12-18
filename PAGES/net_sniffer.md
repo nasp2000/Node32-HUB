@@ -363,3 +363,38 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   pill at the bottom (flex order last, 100% / max 420 px / 48 px desktop); other
   buttons stay compact TDK style. Home page, GcodeSender and Harmonica player
   remain visually intact.
+
+
+## 21. Automatic identification, endpoints, direction and flows (2026-12-18)
+
+- **Symbol-referenced rules:** rules accept optional `symbol` (name in the
+  dictionary) and `direction` (0 any / 1 client→server / 2 server→client).
+  When `symbol` is set the server copies protocol/DB/offset/addr_word/unit_id/
+  area/label/unit/scale/bias from the referenced symbol on every config reload,
+  so editing the dictionary updates all referencing rules. Symbols have
+  `log_daily`: decoded values are auto-written to the daily CSV even without a
+  rule.
+- **Two sides on the wire:** `NetSnifferObservation`/store key now carry
+  `clientIp`, `clientPort`, `direction` (0 request, 1 response) plus the existing
+  server `peerIp/peerPort`; Modbus/S7 emitters fill them from the TCP tuple.
+  Values API returns `ci/cp/dir/cn/sn/cr/sr`, raw CSV appends
+  `client_ip,client_port,direction,client_name,server_name`, and daily CSV uses
+  `Client>Server` as device when endpoint names resolve.
+- **Endpoint dictionary:** `endpoints[]` in `/config/sniffer.json` (max 16:
+  IP, name, role PLC/HMI/Eng/Other/Auto, optional MAC label). Values API and
+  flows resolve IPs to names/roles; endpoint editor lives in the new **Flows**
+  tab with add/remove/save and tooltips.
+- **Flows tab (HMI ↔ PLC):** TCP flow table tracks per-flow frames, bytes,
+  request/response frame counts, first/last ms; status snapshot exposed via
+  `GET /api/net-sniffer/flows` (up to 16 active flows with endpoint names/roles).
+  Clicking a flow filters Observed values by `client`, `server`, `protocol`
+  (`GET /api/net-sniffer/values?...&client=&server=&dir=`), with visible filter
+  chip and Clear flow button. Store query supports client/server/direction
+  filters.
+- **Learn helpers:** `GET /api/net-sniffer/learn` derives up to 32 symbols from
+  the enabled S7/Modbus/Omron device registers already in `/config/modbus`
+  (name `device.label`, type map, S7 DB/area/word offset, Modbus unit/address,
+  Omron area); Symbols tab **From devices** merges without duplicates and
+  previews. **Rules for all** builds symbol-referenced rules (with `→ Rule`
+  per symbol). Values rows have `+sym` to create a dictionary symbol prefilled
+  from the observed address. All new controls/labels have EN/PT tooltips/hints.

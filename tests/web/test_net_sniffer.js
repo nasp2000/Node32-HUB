@@ -307,8 +307,8 @@ function text(doc, id) {
   assertEq(moved[0].querySelector('[data-k="unit_id"]').disabled, true, 'S7 unit id disabled');
 
   // Tabs + CSV logging toggles + match rule rows (add/remove/save).
-  assertEq(doc.querySelectorAll('.sniffer-tab').length, 5, 'five tabs');
-  assertEq(doc.querySelectorAll('.sniffer-panel').length, 5, 'five panels');
+  assertEq(doc.querySelectorAll('.sniffer-tab').length, 6, 'six tabs');
+  assertEq(doc.querySelectorAll('.sniffer-panel').length, 6, 'six panels');
   win.snifferShowTab('rules');
   assert(doc.getElementById('snifferTabRules').classList.contains('active'), 'rules tab active');
   assert(!doc.getElementById('snifferTabStatus').classList.contains('active'), 'status tab hidden');
@@ -330,6 +330,7 @@ function text(doc, id) {
   row2.querySelector('[data-k="protocol"]').value = '1';
   row2.querySelector('[data-k="peer"]').value = '192.168.1.33';
   row2.querySelector('[data-k="addr"]').value = '100';
+  row2.querySelector('[data-k="direction"]').value = '2';
   row2.querySelector('[data-k="unit_id"]').value = '7';
   row2.querySelector('[data-k="area"]').value = '0';
   row2.querySelector('[data-k="label"]').value = 'pressure';
@@ -351,6 +352,8 @@ function text(doc, id) {
   assertEq(saved.rules[0].addr, 100, 'saved addr');
   assertEq(saved.rules[0].unit_id, 7, 'saved unit_id');
   assertEq(saved.rules[0].area, 0, 'saved area');
+  assertEq(saved.rules[0].direction, 2, 'saved direction');
+  assertEq(saved.rules[0].symbol, '', 'saved symbol empty');
   assertEq(saved.rules[0].db, 0, 'saved Modbus db normalized');
   assertEq(saved.rules[0].addr_word, false, 'saved Modbus addr_word normalized');
   assertEq(saved.enabled, true, 'saved enabled');
@@ -437,6 +440,8 @@ function text(doc, id) {
   symRow.querySelector('.sniffer-sym-to-rule').click();
   assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, ruleCountBefore + 1, 'symbol creates rule row');
   var newRule = doc.querySelectorAll('#snifferRulesBody tr')[ruleCountBefore];
+  assertEq(newRule.querySelector('[data-k="symbol"]').value, 'temp', 'rule symbol reference');
+  assertEq(newRule.querySelector('[data-k="direction"]').value, '0', 'rule direction any');
   assertEq(newRule.querySelector('[data-k="label"]').value, 'temp', 'rule label from symbol');
   assertEq(newRule.querySelector('[data-k="db"]').value, '14000', 'rule DB from symbol');
   assertEq(newRule.querySelector('[data-k="addr"]').value, '2', 'rule addr from symbol');
@@ -444,6 +449,61 @@ function text(doc, id) {
   assertEq(newRule.querySelector('[data-k="area"]').value, '132', 'rule area from symbol');
   assert(win.snifferValueText({ p: 2, dl: 4, v32: 1094713344, v: 0, sym: 'temp', su: 'C', sv: 14.5 }).indexOf('temp: 14.5 C') >= 0,
       'values text resolves symbol');
+
+  // Direction/symbol fields in rule config + symbol log flag + endpoints + flows.
+  var cfg2 = win.snifferParseConfigText(JSON.stringify({ rules: [], symbols: [], endpoints: [
+    { ip: '192.168.1.33', role: 1, name: 'PLC1', mac: '' },
+    { ip: '192.168.1.20', role: 2, name: 'HMI1', mac: 'AA:BB:CC:DD:EE:FF' }
+  ] }));
+  assert(cfg2.ok && cfg2.cfg.endpoints.length === 2, 'endpoints parsed');
+  var badEp = win.snifferParseConfigText(JSON.stringify({ rules: [], endpoints: [{ ip: '999.1.1.1', role: 1, name: 'x' }] }));
+  assertEq(badEp.ok, false, 'invalid endpoint rejected');
+  win.snifferSetEndpoints(cfg2.cfg.endpoints);
+  assertEq(doc.querySelectorAll('#snifferEndpointsBody tr').length, 2, 'endpoint rows rendered');
+  assert(doc.querySelector('#snifferEndpointsBody [data-k="ip"]').title.length > 0, 'endpoint tooltip');
+  assertEq(win.snifferCollectEndpoints().length, 2, 'endpoints collected');
+  var symCsvLog = win.snifferParseSymbolsText(
+    'protocol,db,addr,addr_word,unit_id,area,type,name,unit,scale,bias,comment,log\n' +
+    '2,14000,2,1,0,132,7,temp,C,1,0,forno,1');
+  assert(symCsvLog.ok && symCsvLog.symbols[0].log_daily === true, 'CSV log_daily parsed');
+  var flowValUrl = '/api/net-sniffer/values?protocol=1&offset=0&limit=10&client=192.168.1.20&server=192.168.1.33';
+  win.__MOCK_API__[flowValUrl] = makePage(1, 0, 10, 1);
+  win.__MOCK_API__['/api/net-sniffer/flows'] = { count: 1, flows: [
+    { ci: '192.168.1.20', cp: 51000, si: '192.168.1.33', sp: 502, p: 1,
+      fr: 12, by: 3440, rq: 6, rs: 6, f0: 1000, l1: 5000, cn: 'HMI1', sn: 'PLC1', cr: 'HMI', sr: 'PLC' }
+  ] };
+  win.snifferLoadFlows();
+  await wait(60);
+  var flowRow = doc.querySelector('#snifferFlowsBody tr');
+  assert(flowRow && flowRow.textContent.indexOf('HMI1:51000') >= 0, 'flow client rendered');
+  assert(flowRow.textContent.indexOf('PLC1:502') >= 0, 'flow server rendered');
+  flowRow.click();
+  await wait(60);
+  assertEq(win.snifferState.flowClient, '192.168.1.20', 'flow client filter');
+  assertEq(win.snifferState.flowServer, '192.168.1.33', 'flow server filter');
+  assertEq(doc.getElementById('snifferFlowFilter').style.display, '', 'flow filter shown');
+  assertEq(doc.getElementById('snifferTabValues').classList.contains('active'), true, 'flow click opens values');
+  win.__MOCK_API__['/api/net-sniffer/values?protocol=0&offset=0&limit=10'] = makePage(0, 0, 10, 23);
+  doc.getElementById('snifferClearFlow').click();
+  await wait(60);
+  assertEq(win.snifferState.flowClient, '', 'clear flow client');
+  assertEq(doc.getElementById('snifferFlowFilter').style.display, 'none', 'flow filter hidden');
+  win.__MOCK_API__['/api/net-sniffer/learn'] = { symbols: [
+    { protocol: 2, db: 14000, addr: 6, addr_word: true, unit_id: 0, area: 132, type: 7,
+      name: 'learned.temp', unit: 'C', scale: 0.1, bias: 0, comment: '', log_daily: false }
+  ] };
+  var symCountBefore = doc.querySelectorAll('#snifferSymbolsBody tr').length;
+  win.snifferLearnFromDevices();
+  await wait(60);
+  assertEq(doc.querySelectorAll('#snifferSymbolsBody tr').length, symCountBefore + 1, 'learned symbol appended');
+  var learnedRow = doc.querySelectorAll('#snifferSymbolsBody tr')[symCountBefore];
+  assertEq(learnedRow.querySelector('[data-k="name"]').value, 'learned.temp', 'learned name');
+  assertEq(learnedRow.querySelector('[data-k="addr_word"]').value, '1', 'learned S7 word flag');
+  assert(learnedRow.querySelector('[data-k="log_daily"]').title.length > 0, 'symbol log tooltip');
+  win.snifferRulesFromAllSymbols();
+  var lastRule = doc.querySelectorAll('#snifferRulesBody tr')[doc.querySelectorAll('#snifferRulesBody tr').length - 1];
+  assertEq(lastRule.querySelector('[data-k="symbol"]').value, 'learned.temp', 'rules-for-all symbol ref');
+  assert(lastRule.querySelector('[data-k="direction"]'), 'direction select present');
 
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');

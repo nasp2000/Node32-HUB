@@ -7,3 +7,5 @@ void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferHitsGet(HttpRequest& req, HttpResponse& res);
+void handleNetSnifferFlowsGet(HttpRequest& req, HttpResponse& res);
+void handleNetSnifferLearnGet(HttpRequest& req, HttpResponse& res);

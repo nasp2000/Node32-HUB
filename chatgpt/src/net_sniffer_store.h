@@ -14,8 +14,10 @@
 
 struct NetSnifferStoreKey {
     uint32_t peerIp;
+    uint32_t clientIp;
     uint32_t offset;
     uint16_t peerPort;
+    uint16_t clientPort;
     uint16_t address;
     uint16_t dbNumber;
     uint8_t  protocol;
@@ -23,6 +25,7 @@ struct NetSnifferStoreKey {
     uint8_t  functionCode;
     uint8_t  kind;
     uint8_t  area;
+    uint8_t  direction;
 };
 
 struct NetSnifferValueEntry {
@@ -51,6 +54,8 @@ struct NetSnifferStore {
 static inline bool netSnifferStoreKeyEquals(const NetSnifferStoreKey* a,
                                              const NetSnifferStoreKey* b) {
     return a->peerIp == b->peerIp && a->peerPort == b->peerPort &&
+           a->clientIp == b->clientIp && a->clientPort == b->clientPort &&
+           a->direction == b->direction &&
            a->offset == b->offset && a->address == b->address &&
            a->dbNumber == b->dbNumber && a->protocol == b->protocol &&
            a->unitId == b->unitId && a->functionCode == b->functionCode &&
@@ -85,6 +90,9 @@ static inline void netSnifferStoreKeyFromObs(const NetSnifferObservation* obs,
     memset(key, 0, sizeof(*key));
     key->peerIp = obs->peerIp;
     key->peerPort = obs->peerPort;
+    key->clientIp = obs->clientIp;
+    key->clientPort = obs->clientPort;
+    key->direction = obs->direction;
     key->address = obs->address;
     key->offset = obs->offset;
     key->dbNumber = obs->dbNumber;
@@ -174,11 +182,14 @@ static inline uint32_t netSnifferStoreAge(NetSnifferStore* store, uint32_t nowMs
 }
 
 // Filtered/paginated snapshot of active entries in table order.
-static inline uint32_t netSnifferStoreQuery(const NetSnifferStore* store,
+static inline uint32_t netSnifferStoreQueryFiltered(const NetSnifferStore* store,
                                             uint8_t protocolFilter,
+                                            uint32_t clientFilter, uint32_t serverFilter,
+                                            uint8_t dirFilter, int32_t flowSlotFilter,
                                             uint32_t offset, uint32_t limit,
                                             NetSnifferValueEntry* out,
                                             uint32_t maxOut, uint32_t* totalOut) {
+    (void)flowSlotFilter;
     if (totalOut) *totalOut = 0u;
     if (!store || !store->entries || store->capacity == 0u) return 0u;
     uint32_t total = 0u;
@@ -187,6 +198,9 @@ static inline uint32_t netSnifferStoreQuery(const NetSnifferStore* store,
         const NetSnifferValueEntry* e = &store->entries[i];
         if (!e->used) continue;
         if (protocolFilter != 0u && e->key.protocol != protocolFilter) continue;
+        if (clientFilter != 0u && e->key.clientIp != clientFilter) continue;
+        if (serverFilter != 0u && e->key.peerIp != serverFilter) continue;
+        if (dirFilter != 0u && (uint8_t)(e->key.direction + 1u) != dirFilter) continue;
         if (out && total >= offset && written < limit && written < maxOut) {
             out[written++] = *e;
         }
@@ -194,6 +208,15 @@ static inline uint32_t netSnifferStoreQuery(const NetSnifferStore* store,
     }
     if (totalOut) *totalOut = total;
     return written;
+}
+
+static inline uint32_t netSnifferStoreQuery(const NetSnifferStore* store,
+                                            uint8_t protocolFilter,
+                                            uint32_t offset, uint32_t limit,
+                                            NetSnifferValueEntry* out,
+                                            uint32_t maxOut, uint32_t* totalOut) {
+    return netSnifferStoreQueryFiltered(store, protocolFilter, 0u, 0u, 0u, -1,
+                                        offset, limit, out, maxOut, totalOut);
 }
 
 // Runtime wrapper (PSRAM value pool + short critical section) in net_sniffer_store.cpp.
@@ -207,3 +230,9 @@ uint32_t netSnifferStoreRuntimeSnapshot(NetSnifferValueEntry* out, uint32_t maxE
 uint32_t netSnifferStoreRuntimeQuery(uint8_t protocolFilter, uint32_t offset,
                                      uint32_t limit, NetSnifferValueEntry* out,
                                      uint32_t maxOut, uint32_t* totalOut);
+uint32_t netSnifferStoreRuntimeQueryFiltered(uint8_t protocolFilter,
+                                             uint32_t clientFilter, uint32_t serverFilter,
+                                             uint8_t dirFilter, int32_t flowSlotFilter,
+                                             uint32_t offset, uint32_t limit,
+                                             NetSnifferValueEntry* out,
+                                             uint32_t maxOut, uint32_t* totalOut);

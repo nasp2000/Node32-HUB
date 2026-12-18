@@ -16,6 +16,8 @@ struct NetSnifferMatchRule {
     uint8_t  unitId;         // optional unit id (0 = any)
     uint8_t  area;           // optional S7 area (0 = any; 0x81..0x84)
     uint8_t  addrWord;       // S7 addr is word index (addr*2 bytes) instead of bytes
+    char     symbol[32];     // optional symbol name reference (overrides address/label/scale)
+    uint8_t  direction;      // 0 any, 1 client->server (request), 2 server->client (response)
     char     label[24];
     char     unit[12];
     float    scale;
@@ -69,6 +71,8 @@ static inline bool netSnifferRuleMatches(const NetSnifferMatchRule* rule,
     if (rule->protocol != obs->protocol) return false;
     if (rule->peerIp != 0u && obs->peerIp != rule->peerIp) return false;
     if (rule->unitId != 0u && obs->unitId != rule->unitId) return false;
+    if (rule->direction != 0u && (uint8_t)(obs->direction + 1u) != rule->direction)
+        return false;
     if (obs->protocol == NET_SNIFFER_PROTO_MODBUS_TCP)
         return (uint32_t)obs->address == rule->addr;
     if (obs->protocol == NET_SNIFFER_PROTO_S7COMM) {

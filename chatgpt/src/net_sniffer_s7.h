@@ -178,10 +178,9 @@ static inline void netSnifferS7EmitObservation(NetSnifferS7Ctx* ctx,
     }
     NetSnifferObservation obs;
     memset(&obs, 0, sizeof(obs));
-    obs.peerIp = netSnifferProtoPeerIp(tuple);
-    obs.peerPort = netSnifferProtoPeerPort(tuple);
     obs.ms = ms;
     obs.protocol = NET_SNIFFER_PROTO_S7COMM;
+    netSnifferProtoFillSides(&obs, tuple);
     obs.quality = quality;
     obs.transactionId = pduRef;
     obs.functionCode = functionCode;

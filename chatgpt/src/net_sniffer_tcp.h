@@ -58,6 +58,10 @@ struct NetSnifferTcpFlow {
     uint32_t ip[2];
     uint16_t port[2];
     uint32_t lastMs;
+    uint32_t firstMs;
+    uint32_t frames;
+    uint32_t bytes;
+    uint32_t dirFrames[2];
     uint8_t used;
     NetSnifferTcpStream stream[2];
 };
@@ -467,7 +471,11 @@ static inline bool netSnifferTcpFeedFrame(NetSnifferTcpTable* table,
     }
 
     NetSnifferTcpFlow* flow = &table->flows[slot];
+    if (flow->firstMs == 0u) flow->firstMs = ms;
     flow->lastMs = ms;
+    flow->frames++;
+    flow->bytes += (uint32_t)len;
+    flow->dirFrames[dir & 1u]++;
     table->segments++;
 
     bool hasSyn = (seg.flags & NET_SNIFFER_TCP_FLAG_SYN) != 0u;

@@ -70,6 +70,9 @@ struct NetSnifferObservation {
     uint8_t  itemIndex;
     uint8_t  itemCount;
     uint8_t  correlated;
+    uint32_t clientIp;      // client/master/HMI side (peerIp is server/PLC side)
+    uint16_t clientPort;
+    uint8_t  direction;     // 0 = client->server (request), 1 = server->client (response)
 };
 
 typedef void (*NetSnifferObsCb)(void* user, const NetSnifferObservation* obs);
@@ -82,6 +85,13 @@ static inline uint8_t netSnifferQualityWorst(uint8_t a, uint8_t b) {
 static inline bool netSnifferProtoIsServicePort(uint16_t port) {
     return port == NET_SNIFFER_MODBUS_PORT || port == NET_SNIFFER_S7_PORT ||
            port == NET_SNIFFER_FINS_PORT;
+}
+
+static inline uint8_t netSnifferProtoFromPort(uint16_t port) {
+    if (port == NET_SNIFFER_MODBUS_PORT) return NET_SNIFFER_PROTO_MODBUS_TCP;
+    if (port == NET_SNIFFER_S7_PORT) return NET_SNIFFER_PROTO_S7COMM;
+    if (port == NET_SNIFFER_FINS_PORT) return NET_SNIFFER_PROTO_FINS;
+    return NET_SNIFFER_PROTO_UNKNOWN;
 }
 
 static inline uint8_t netSnifferProtoProbe(const NetSnifferTuple* tuple) {
@@ -123,6 +133,22 @@ static inline uint32_t netSnifferProtoPeerIp(const NetSnifferTuple* tuple) {
     return tuple->dstIp;
 }
 
+static inline bool netSnifferProtoFromServer(const NetSnifferTuple* tuple) {
+    if (!tuple) return false;
+    return netSnifferProtoIsServicePort(tuple->srcPort) &&
+           !netSnifferProtoIsServicePort(tuple->dstPort);
+}
+
+static inline uint32_t netSnifferProtoClientIp(const NetSnifferTuple* tuple) {
+    if (!tuple) return 0u;
+    return netSnifferProtoFromServer(tuple) ? tuple->dstIp : tuple->srcIp;
+}
+
+static inline uint16_t netSnifferProtoClientPort(const NetSnifferTuple* tuple) {
+    if (!tuple) return 0u;
+    return netSnifferProtoFromServer(tuple) ? tuple->dstPort : tuple->srcPort;
+}
+
 static inline uint16_t netSnifferProtoPeerPort(const NetSnifferTuple* tuple) {
     if (!tuple) return 0u;
     if (netSnifferProtoIsServicePort(tuple->srcPort) &&
@@ -132,3 +158,14 @@ static inline uint16_t netSnifferProtoPeerPort(const NetSnifferTuple* tuple) {
     if (netSnifferProtoIsServicePort(tuple->dstPort)) return tuple->dstPort;
     return tuple->dstPort;
 }
+
+static inline void netSnifferProtoFillSides(NetSnifferObservation* obs,
+                                            const NetSnifferTuple* tuple) {
+    if (!obs || !tuple) return;
+    obs->peerIp = netSnifferProtoPeerIp(tuple);
+    obs->peerPort = netSnifferProtoPeerPort(tuple);
+    obs->clientIp = netSnifferProtoClientIp(tuple);
+    obs->clientPort = netSnifferProtoClientPort(tuple);
+    obs->direction = netSnifferProtoFromServer(tuple) ? 1u : 0u;
+}
+

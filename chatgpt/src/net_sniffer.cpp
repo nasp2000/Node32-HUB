@@ -78,12 +78,57 @@ static void netSnifferOnTcpChunk(void* user, uint32_t slot,
     }
 }
 
+static portMUX_TYPE s_flowSnapMux = portMUX_INITIALIZER_UNLOCKED;
+static NetSnifferFlowInfo s_flowSnap[NET_SNIFFER_FLOW_SNAPSHOT_MAX];
+static uint8_t s_flowSnapCount = 0u;
+
 static void netSnifferSyncFlowStats() {
     NetSnifferTcpTable* table = netSnifferTcpRuntimeTable();
     if (!table) return;
     s_flowCount.store(table->active, std::memory_order_relaxed);
     s_flowsCreated.store(table->created, std::memory_order_relaxed);
     s_flowsExpired.store(table->expired, std::memory_order_relaxed);
+
+    NetSnifferFlowInfo tmp[NET_SNIFFER_FLOW_SNAPSHOT_MAX];
+    uint8_t n = 0u;
+    if (table->flows) {
+        for (uint32_t i = 0u; i < table->capacity && n < NET_SNIFFER_FLOW_SNAPSHOT_MAX; ++i) {
+            const NetSnifferTcpFlow& f = table->flows[i];
+            if (!f.used) continue;
+            const bool srcService = netSnifferProtoIsServicePort(f.port[0]);
+            const bool dstService = netSnifferProtoIsServicePort(f.port[1]);
+            const uint8_t serverIdx = (dstService && !srcService) ? 1u :
+                                      (srcService && !dstService) ? 0u : 1u;
+            const uint8_t clientIdx = (uint8_t)(1u - serverIdx);
+            NetSnifferFlowInfo& fi = tmp[n];
+            memset(&fi, 0, sizeof(fi));
+            fi.active = 1u;
+            fi.clientIp = f.ip[clientIdx];
+            fi.clientPort = f.port[clientIdx];
+            fi.serverIp = f.ip[serverIdx];
+            fi.serverPort = f.port[serverIdx];
+            fi.protocol = netSnifferProtoFromPort(f.serverPort);
+            if (fi.protocol == NET_SNIFFER_PROTO_UNKNOWN) {
+                fi.protocol = netSnifferProtoFromPort(f.port[0]);
+            }
+            fi.frames = f.frames;
+            fi.bytes = f.bytes;
+            fi.firstMs = f.firstMs;
+            fi.lastMs = f.lastMs;
+            if (serverIdx == 1u) {
+                fi.requestFrames = f.dirFrames[0];
+                fi.responseFrames = f.dirFrames[1];
+            } else {
+                fi.requestFrames = f.dirFrames[1];
+                fi.responseFrames = f.dirFrames[0];
+            }
+            n++;
+        }
+    }
+    portENTER_CRITICAL(&s_flowSnapMux);
+    if (n) memcpy(s_flowSnap, tmp, (size_t)n * sizeof(tmp[0]));
+    s_flowSnapCount = n;
+    portEXIT_CRITICAL(&s_flowSnapMux);
 }
 
 static void netSnifferWorkerTask(void* param) {
@@ -234,5 +279,15 @@ void netSnifferNoteRxInject() {
 
 uint32_t netSnifferRxInjects() {
     return s_rxInjects.load(std::memory_order_relaxed);
+}
+
+uint8_t netSnifferFlowsSnapshot(NetSnifferFlowInfo* out, uint8_t maxCount) {
+    if (!out || maxCount == 0u) return 0u;
+    uint8_t n = 0u;
+    portENTER_CRITICAL(&s_flowSnapMux);
+    n = (s_flowSnapCount < maxCount) ? s_flowSnapCount : maxCount;
+    if (n) memcpy(out, s_flowSnap, (size_t)n * sizeof(out[0]));
+    portEXIT_CRITICAL(&s_flowSnapMux);
+    return n;
 }
 #endif // ENABLE_NET_SNIFFER==1

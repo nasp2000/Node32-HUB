@@ -289,6 +289,7 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     if (!snifferDoc["sniffer"].containsKey("daily_csv")) snifferDoc["sniffer"]["daily_csv"] = true;
     if (!snifferDoc["sniffer"].containsKey("rules"))     snifferDoc["sniffer"]["rules"].to<JsonArray>();
     if (!snifferDoc["sniffer"].containsKey("symbols"))   snifferDoc["sniffer"]["symbols"].to<JsonArray>();
+    if (!snifferDoc["sniffer"].containsKey("endpoints")) snifferDoc["sniffer"]["endpoints"].to<JsonArray>();
 #endif
 }
 
@@ -733,6 +734,7 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!snifferDoc["sniffer"].containsKey("daily_csv")) snifferDoc["sniffer"]["daily_csv"] = true;
     if (!snifferDoc["sniffer"].containsKey("rules"))     snifferDoc["sniffer"]["rules"].to<JsonArray>();
     if (!snifferDoc["sniffer"].containsKey("symbols"))   snifferDoc["sniffer"]["symbols"].to<JsonArray>();
+    if (!snifferDoc["sniffer"].containsKey("endpoints")) snifferDoc["sniffer"]["endpoints"].to<JsonArray>();
 #endif
 
 }

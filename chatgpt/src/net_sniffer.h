@@ -19,6 +19,22 @@ struct NetSnifferFlowStatus {
     uint32_t expired;
 };
 
+#define NET_SNIFFER_FLOW_SNAPSHOT_MAX 16u
+struct NetSnifferFlowInfo {
+    uint32_t clientIp;
+    uint16_t clientPort;
+    uint32_t serverIp;
+    uint16_t serverPort;
+    uint8_t  protocol;
+    uint8_t  active;
+    uint32_t frames;
+    uint32_t bytes;
+    uint32_t requestFrames;
+    uint32_t responseFrames;
+    uint32_t firstMs;
+    uint32_t lastMs;
+};
+
 struct NetSnifferStatus {
     bool ready;
     bool workerRunning;
@@ -47,6 +63,7 @@ bool netSnifferSetEnabled(bool enable);
 void netSnifferSetIntegrationCallbacks(NetSnifferCsvFn csvFn, NetSnifferRxFn rxFn);
 void netSnifferNoteRxInject();
 uint32_t netSnifferRxInjects();
+uint8_t netSnifferFlowsSnapshot(NetSnifferFlowInfo* out, uint8_t maxCount);
 #else
 static inline bool netSnifferBegin() { return false; }
 static inline void netSnifferStop() {}
@@ -60,4 +77,5 @@ static inline bool netSnifferSetEnabled(bool) { return false; }
 static inline void netSnifferSetIntegrationCallbacks(void (*)(const void*), void (*)(const void*)) {}
 static inline void netSnifferNoteRxInject() {}
 static inline uint32_t netSnifferRxInjects() { return 0; }
+static inline uint8_t netSnifferFlowsSnapshot(NetSnifferFlowInfo*, uint8_t) { return 0; }
 #endif

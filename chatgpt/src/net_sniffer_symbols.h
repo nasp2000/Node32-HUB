@@ -30,6 +30,7 @@ struct NetSnifferSymbol {
     uint8_t  unitId;         // optional Modbus unit id (0 = any)
     uint8_t  area;           // optional S7 area (0 = any; 0x81..0x84) / Omron area
     uint8_t  type;           // NetSnifferSymType
+    uint8_t  logDaily;       // auto-write decoded values to the daily CSV
     char     name[32];
     char     unit[12];
     char     comment[48];

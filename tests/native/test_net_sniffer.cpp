@@ -4,6 +4,7 @@
 #include "../../chatgpt/src/net_sniffer_proto.h"
 #include "../../chatgpt/src/net_sniffer_match.h"
 #include "../../chatgpt/src/net_sniffer_symbols.h"
+#include "../../chatgpt/src/net_sniffer_endpoints.h"
 #include "../../chatgpt/src/net_sniffer_tcp.h"
 #include "../../chatgpt/src/net_sniffer_modbus_tcp.h"
 #include "../../chatgpt/src/net_sniffer_s7.h"
@@ -1850,4 +1851,90 @@ TEST_CASE("Symbol dictionary decodes types/scales and matches by protocol addres
     CHECK(netSnifferSymbolMatchesObs(&om, 0u, NET_SNIFFER_PROTO_FINS, 0u, 0x82u, 0u, 10u, 10u));
     CHECK_FALSE(netSnifferSymbolMatchesObs(&om, 0u, NET_SNIFFER_PROTO_FINS, 0u, 0x83u, 0u, 10u, 10u));
     CHECK_FALSE(netSnifferSymbolMatchesObs(&om, 0u, NET_SNIFFER_PROTO_FINS, 0u, 0x82u, 0u, 11u, 11u));
+}
+
+
+TEST_CASE("Traffic sides, direction rules and endpoint dictionary") {
+    NetSnifferTuple req = {0xC0A80114u, 0xC0A80121u, 51000u, 502u};
+    CHECK(!netSnifferProtoFromServer(&req));
+    CHECK(netSnifferProtoPeerIp(&req) == 0xC0A80121u);
+    CHECK(netSnifferProtoPeerPort(&req) == 502u);
+    CHECK(netSnifferProtoClientIp(&req) == 0xC0A80114u);
+    CHECK(netSnifferProtoClientPort(&req) == 51000u);
+    NetSnifferObservation o = {};
+    netSnifferProtoFillSides(&o, &req);
+    CHECK(o.peerIp == 0xC0A80121u);
+    CHECK(o.clientIp == 0xC0A80114u);
+    CHECK(o.peerPort == 502u);
+    CHECK(o.clientPort == 51000u);
+    CHECK(o.direction == 0u);
+    NetSnifferTuple resp = {0xC0A80121u, 0xC0A80114u, 502u, 51000u};
+    CHECK(netSnifferProtoFromServer(&resp));
+    netSnifferProtoFillSides(&o, &resp);
+    CHECK(o.direction == 1u);
+    CHECK(o.clientIp == 0xC0A80114u);
+    CHECK(o.clientPort == 51000u);
+
+    NetSnifferMatchRule rule = {};
+    rule.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    rule.addr = 100u;
+    NetSnifferObservation obs = {};
+    obs.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    obs.kind = NET_SNIFFER_OBS_READ_HOLDING_REGISTERS;
+    obs.quality = NET_SNIFFER_QUALITY_OK;
+    obs.address = 100u;
+    obs.direction = 0u;
+    CHECK(netSnifferRuleMatches(&rule, &obs));
+    rule.direction = 1u; // requests only
+    CHECK(netSnifferRuleMatches(&rule, &obs));
+    obs.direction = 1u;
+    CHECK_FALSE(netSnifferRuleMatches(&rule, &obs));
+    rule.direction = 2u; // responses only
+    CHECK(netSnifferRuleMatches(&rule, &obs));
+    obs.direction = 0u;
+    CHECK_FALSE(netSnifferRuleMatches(&rule, &obs));
+
+    NetSnifferEndpoint eps[2] = {};
+    eps[0].ip = 0xC0A80121u; eps[0].role = NET_SNIFFER_ROLE_PLC;
+    snprintf(eps[0].name, sizeof(eps[0].name), "PLC1");
+    eps[1].ip = 0xC0A80114u; eps[1].role = NET_SNIFFER_ROLE_HMI;
+    snprintf(eps[1].name, sizeof(eps[1].name), "HMI1");
+    const NetSnifferEndpoint* found = netSnifferEndpointFind(eps, 2u, 0xC0A80114u);
+    REQUIRE(found != nullptr);
+    CHECK(strcmp(found->name, "HMI1") == 0);
+    CHECK(strcmp(netSnifferRoleTag(found->role), "HMI") == 0);
+    CHECK(netSnifferEndpointFind(eps, 2u, 0x0A000001u) == nullptr);
+}
+
+TEST_CASE("Store query filters by client/server/direction") {
+    NetSnifferValueEntry entries[4];
+    NetSnifferStore store;
+    netSnifferStoreInit(&store, entries, 4u);
+    NetSnifferObservation o = {};
+    o.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    o.kind = NET_SNIFFER_OBS_READ_HOLDING_REGISTERS;
+    o.quality = NET_SNIFFER_QUALITY_OK;
+    o.peerIp = 0xC0A80121u; o.peerPort = 502u;
+    o.clientIp = 0xC0A80114u; o.clientPort = 51000u;
+    o.unitId = 1u; o.functionCode = 3u; o.address = 10u;
+    o.direction = 0u; o.ms = 1000u;
+    netSnifferStoreObserveEntry(&store, &o);
+    o.clientIp = 0xC0A80115u; o.clientPort = 51001u; o.direction = 1u; o.ms = 1100u;
+    netSnifferStoreObserveEntry(&store, &o);
+    NetSnifferValueEntry out[4];
+    uint32_t total = 0u;
+    uint32_t n = netSnifferStoreQueryFiltered(&store, 1u, 0xC0A80114u, 0u, 0u, -1,
+                                             0u, 4u, out, 4u, &total);
+    CHECK(n == 1u);
+    CHECK(total == 1u);
+    CHECK(out[0].key.direction == 0u);
+    CHECK(out[0].key.clientPort == 51000u);
+    n = netSnifferStoreQueryFiltered(&store, 0u, 0u, 0xC0A80121u, 2u, -1,
+                                     0u, 4u, out, 4u, &total);
+    CHECK(n == 1u);
+    CHECK(total == 1u);
+    CHECK(out[0].key.direction == 1u);
+    n = netSnifferStoreQuery(&store, 0u, 0u, 4u, out, 4u, &total);
+    CHECK(n == 2u);
+    CHECK(total == 2u);
 }

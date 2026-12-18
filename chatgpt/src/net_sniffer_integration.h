@@ -14,6 +14,7 @@
 #include "net_sniffer_proto.h"
 #include "net_sniffer_match.h"
 #include "net_sniffer_symbols.h"
+#include "net_sniffer_endpoints.h"
 
 typedef void (*NetSnifferLineInjectFn)(const char* line, size_t len);
 
@@ -45,6 +46,9 @@ bool netSnifferCsvLastOk();
 uint32_t netSnifferCsvLastFlushMs();
 // Per-rule match counters (order matches active rule array); returns copied count.
 uint8_t netSnifferRuleHits(uint32_t* out, uint8_t maxCount);
+// Endpoint dictionary lookup (IP -> sanitized name + role). Returns true when found.
+bool netSnifferEndpointLookup(uint32_t ip, char* name, size_t nameCap, uint8_t* role);
+
 // Resolve an observation key against the active symbol dictionary (S7/Modbus/Omron).
 // Returns true and fills name/unit/scaled when a symbol matches.
 bool netSnifferResolveSymbol(uint8_t protocol, uint32_t peerIp, uint16_t unitId,

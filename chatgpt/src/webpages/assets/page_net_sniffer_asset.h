@@ -75,6 +75,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
   <button type='button' class='sniffer-tab' data-tab='logging' onclick='snifferShowTab("logging")' title='CSV logging options' data-i18n-title='snifferTabLoggingTip' data-i18n='snifferTabLogging'>CSV logging</button>
   <button type='button' class='sniffer-tab' data-tab='rules' onclick='snifferShowTab("rules")' title='Line matching rules for the daily CSV' data-i18n-title='snifferTabRulesTip' data-i18n='snifferTabRules'>Match rules</button>
   <button type='button' class='sniffer-tab' data-tab='symbols' onclick='snifferShowTab("symbols")' title='S7, Modbus and Omron symbol dictionary' data-i18n-title='snifferTabSymbolsTip' data-i18n='snifferTabSymbols'>Symbols</button>
+  <button type='button' class='sniffer-tab' data-tab='flows' onclick='snifferShowTab("flows")' title='Endpoints (HMI / PLC) and active TCP flows' data-i18n-title='snifferTabFlowsTip' data-i18n='snifferTabFlows'>Flows</button>
 </div>
 
 <section id='snifferTabStatus' class='sniffer-panel active'>
@@ -112,6 +113,8 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     </select>
     <button type='button' id='snifferRefresh' class='btn' title='Reload status and observed values' data-i18n-title='snifferTipRefresh' data-i18n='snifferBtnRefresh'>&#128260; Refresh</button>
     <span id='snifferMsg' class='msg' role='status'></span>
+    <span id='snifferFlowFilter' class='hint' style='display:none'></span>
+    <button type='button' id='snifferClearFlow' class='btn' style='display:none' title='Clear flow client/server filter' data-i18n-title='snifferTipClearFlow' data-i18n='snifferBtnClearFlow'>Clear flow</button>
   </div>
   <div class='table-wrap'>
     <table>
@@ -173,6 +176,8 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
         <th title='S7 offset unit: bytes or words (DBW)' data-i18n-title='snifferTipRuleAddrUnit' data-i18n='snifferRuleAddrUnit'>S7 Unit</th>
         <th title='Optional Modbus unit id (0 = any)' data-i18n-title='snifferTipRuleUnitId' data-i18n='snifferRuleUnitId'>Unit ID</th>
         <th title='Optional S7 area (Any/DB/M/Q/I)' data-i18n-title='snifferTipRuleArea' data-i18n='snifferRuleArea'>S7 Area</th>
+        <th title='Optional symbol reference (name in Symbols; overrides address/label/scale)' data-i18n-title='snifferTipRuleSymbol' data-i18n='snifferRuleSymbol'>Symbol</th>
+        <th title='Traffic direction filter (any/request/response)' data-i18n-title='snifferTipRuleDirection' data-i18n='snifferRuleDirection'>Direction</th>
         <th title='Label written to the daily CSV and report' data-i18n-title='snifferTipRuleLabel' data-i18n='snifferRuleLabel'>Label</th>
         <th title='Engineering unit written to the daily CSV' data-i18n-title='snifferTipRuleUnit' data-i18n='snifferRuleUnit'>Unit</th>
         <th title='Value multiplier: scaled = raw * scale + bias' data-i18n-title='snifferTipRuleScale' data-i18n='snifferRuleScale'>Scale</th>
@@ -214,6 +219,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
         <th title='Value multiplier: scaled = decoded * scale + bias' data-i18n-title='snifferTipRuleScale' data-i18n='snifferRuleScale'>Scale</th>
         <th title='Value bias added after scaling' data-i18n-title='snifferTipRuleBias' data-i18n='snifferRuleBias'>Bias</th>
         <th title='Optional operator comment' data-i18n-title='snifferTipSymComment' data-i18n='snifferSymComment'>Comment</th>
+        <th title='Auto-write decoded values to the daily CSV even without a rule' data-i18n-title='snifferTipSymLog' data-i18n='snifferSymLog'>Log</th>
         <th title='Add rule or remove this symbol' data-i18n-title='snifferTipSymActions'></th>
       </tr></thead>
       <tbody id='snifferSymbolsBody'></tbody>
@@ -224,15 +230,62 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <button type='button' id='snifferSaveSymbols' class='btn' title='Save dictionary and settings' data-i18n-title='snifferTipSaveSymbols' data-i18n='snifferBtnSave'>&#128190; Save</button>
     <button type='button' id='snifferImportSymbols' class='btn' title='Import symbol dictionary from JSON or CSV' data-i18n-title='snifferTipImportSym' data-i18n='snifferBtnImportSym'>&#11014; Import</button>
     <button type='button' id='snifferExportSymbols' class='btn' title='Download symbol dictionary as JSON' data-i18n-title='snifferTipExportSym' data-i18n='snifferBtnExportSym'>&#11015; Export</button>
+    <button type='button' id='snifferLearnSymbols' class='btn' title='Import symbols from the configured S7/Modbus/Omron devices' data-i18n-title='snifferTipLearnSym' data-i18n='snifferBtnLearnSym'>&#129504; From devices</button>
+    <button type='button' id='snifferRulesFromSymbols' class='btn' title='Create match rules for every dictionary symbol' data-i18n-title='snifferTipRulesFromSym' data-i18n='snifferBtnRulesFromSym'>&#10133; Rules for all</button>
     <input type='file' id='snifferSymbolsFile' accept='.json,.csv,application/json,text/csv' style='display:none'>
     <span id='snifferSymbolsMsg' class='msg' role='status'></span>
+  </div>
+</div>
+</section>
+
+<section id='snifferTabFlows' class='sniffer-panel'>
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferEndpointsTitle'>&#128101; Endpoint Dictionary</h2>
+  <p class='hint' data-i18n='snifferEndpointsHint'>Name each IP (PLC, HMI, engineering) so values, raw CSV and flows show HMI &harr; PLC instead of bare IPs.</p>
+  <div class='table-wrap'>
+    <table class='endpoints-table'>
+      <thead><tr>
+        <th title='Endpoint IPv4 address' data-i18n-title='snifferTipEpIp' data-i18n='snifferEpIp'>IP</th>
+        <th title='Friendly device name' data-i18n-title='snifferTipEpName' data-i18n='snifferEpName'>Name</th>
+        <th title='Device role' data-i18n-title='snifferTipEpRole' data-i18n='snifferEpRole'>Role</th>
+        <th title='Optional MAC label' data-i18n-title='snifferTipEpMac' data-i18n='snifferEpMac'>MAC</th>
+        <th title='Remove endpoint' data-i18n-title='snifferTipEpRemove'></th>
+      </tr></thead>
+      <tbody id='snifferEndpointsBody'></tbody>
+    </table>
+  </div>
+  <div class='pager'>
+    <button type='button' id='snifferAddEndpoint' class='btn' title='Add an endpoint dictionary row' data-i18n-title='snifferTipAddEp' data-i18n='snifferBtnAddEp'>&#10133; Add endpoint</button>
+    <button type='button' id='snifferSaveEndpoints' class='btn' title='Save endpoint dictionary and flows settings' data-i18n-title='snifferTipSaveEp' data-i18n='snifferBtnSave'>&#128190; Save</button>
+    <span id='snifferEndpointsMsg' class='msg' role='status'></span>
+  </div>
+</div>
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferFlowsTitle'>&#128268; HMI &harr; PLC Flows</h2>
+  <p class='hint' data-i18n='snifferFlowsHint'>Active TCP flows from the sniffer table. Click a row to filter Observed values by that client/server pair and protocol.</p>
+  <div class='table-wrap'>
+    <table class='flows-table'>
+      <thead><tr>
+        <th title='Client / HMI endpoint' data-i18n-title='snifferTipFlowClient' data-i18n='snifferFlowClient'>Client</th>
+        <th title='Server / PLC endpoint' data-i18n-title='snifferTipFlowServer' data-i18n='snifferFlowServer'>Server</th>
+        <th title='Protocol' data-i18n-title='snifferTipFlowProto' data-i18n='snifferFlowProto'>Proto</th>
+        <th title='Requests / responses frames' data-i18n-title='snifferTipFlowFrames' data-i18n='snifferFlowFrames'>Frames req/resp</th>
+        <th title='Total bytes seen' data-i18n-title='snifferTipFlowBytes' data-i18n='snifferFlowBytes'>Bytes</th>
+        <th title='Last activity time' data-i18n-title='snifferTipFlowLast' data-i18n='snifferFlowLast'>Last seen</th>
+      </tr></thead>
+      <tbody id='snifferFlowsBody'><tr><td colspan='6' data-i18n='snifferLoading'>Loading...</td></tr></tbody>
+    </table>
+  </div>
+  <div class='pager'>
+    <button type='button' id='snifferRefreshFlows' class='btn' title='Refresh active flow list' data-i18n-title='snifferTipRefreshFlows' data-i18n='snifferBtnRefreshFlows'>&#128260; Refresh flows</button>
+    <span id='snifferFlowsMsg' class='msg' role='status'></span>
   </div>
 </div>
 </section>
 </div></main>
 <script>
 var SNIFFER_PAGE_SIZE = 10;
-var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false, cfgEnabled: true, lastStatusMs: 0, lastWorkerFrames: null };
+var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false, cfgEnabled: true, lastStatusMs: 0, lastWorkerFrames: null, flowClient: '', flowServer: '', flowProtocol: null };
 
 function snifferT(k, fb) {
   try {
@@ -423,7 +476,11 @@ function snifferRenderValues(d) {
       var v = vals[i] || {};
       var tr = document.createElement('tr');
       snifferAddCell(tr, snifferProtoLabel(v.p || 0), '');
-      snifferAddCell(tr, String(v.ip || '') + ':' + String(v.pp || 0), 'mono');
+      var sideTxt = String(v.ip || '') + ':' + String(v.pp || 0);
+      if (v.cn || v.sn) {
+        sideTxt += ' \u00b7 ' + (v.cn || String(v.ci || '?')) + (v.dir === 1 ? ' \u2190 ' : ' \u2192 ') + (v.sn || '?');
+      }
+      snifferAddCell(tr, sideTxt, 'mono');
       snifferAddCell(tr, snifferKindLabel(v.k || 0), '');
       snifferAddCell(tr, String(v.u || 0) + ' / ' + snifferHex(v.f || 0, 2), 'mono');
       snifferAddCell(tr, snifferAreaText(v), 'mono');
@@ -437,7 +494,16 @@ function snifferRenderValues(d) {
       qtd.appendChild(badge);
       tr.appendChild(qtd);
       snifferAddCell(tr, String(v.c || 0), 'mono');
-      snifferAddCell(tr, String(v.t1 || 0) + ' ms', 'mono');
+      var lastTd = document.createElement('td');
+      lastTd.className = 'mono';
+      lastTd.appendChild(document.createTextNode(String(v.t1 || 0) + ' ms '));
+      var mkSym = document.createElement('button');
+      mkSym.type = 'button'; mkSym.className = 'sniffer-val-to-sym';
+      mkSym.textContent = '+sym';
+      mkSym.title = snifferT('snifferTipValToSym', 'Create a dictionary symbol from this observed address');
+      mkSym.onclick = (function(val) { return function() { snifferAddSymbolFromValue(val); }; })(v);
+      lastTd.appendChild(mkSym);
+      tr.appendChild(lastTd);
       body.appendChild(tr);
     }
   }
@@ -474,6 +540,8 @@ function snifferLoadValues() {
   var url = '/api/net-sniffer/values?protocol=' + String(snifferState.protocol) +
             '&offset=' + String(snifferState.offset) +
             '&limit=' + String(snifferState.limit);
+  if (snifferState.flowClient) url += '&client=' + encodeURIComponent(snifferState.flowClient);
+  if (snifferState.flowServer) url += '&server=' + encodeURIComponent(snifferState.flowServer);
   fetch(url, { cache: 'no-store' })
     .then(function(r) { return r.json(); })
     .then(function(d) {
@@ -538,6 +606,7 @@ function snifferShowTab(name) {
     panels[j].classList.toggle('active', panels[j].id === 'snifferTab' + name.charAt(0).toUpperCase() + name.slice(1));
   }
   if (name === 'rules' && typeof snifferLoadHits === 'function') snifferLoadHits();
+  if (name === 'flows' && typeof snifferLoadFlows === 'function') snifferLoadFlows();
 }
 
 function snifferSetMsg(id, txt, ok) {
@@ -602,6 +671,8 @@ function snifferRuleRow(r, hits) {
   addSelect('addr_word', [[0, snifferT('snifferAddrBytes', 'Bytes')], [1, snifferT('snifferAddrWords', 'Words')]], (r && r.addr_word) ? 1 : 0, ['snifferTipRuleAddrUnit', 'S7 offset unit: bytes or words (DBW)']);
   addInput('unit_id', 'number', (r && r.unit_id) || 0, ['snifferTipRuleUnitId', 'Optional Modbus unit id (0 = any)']);
   addSelect('area', [[0, snifferT('snifferAreaAny', 'Any')], [132, 'DB (0x84)'], [131, 'M (0x83)'], [130, 'Q (0x82)'], [129, 'I (0x81)']], (r && r.area) || 0, ['snifferTipRuleArea', 'Optional S7 area (Any/DB/M/Q/I)']);
+  addInput('symbol', 'text', (r && r.symbol) || '', ['snifferTipRuleSymbol', 'Optional symbol reference (name in Symbols; overrides address/label/scale)']);
+  addSelect('direction', [[0, snifferT('snifferDirAny', 'Any')], [1, snifferT('snifferDirReq', 'Request')], [2, snifferT('snifferDirResp', 'Response')]], (r && r.direction) || 0, ['snifferTipRuleDirection', 'Traffic direction filter (any/request/response)']);
   addInput('label', 'text', (r && r.label) || '', ['snifferTipRuleLabel', 'Label written to the daily CSV and report']);
   addInput('unit', 'text', (r && r.unit) || '', ['snifferTipRuleUnit', 'Engineering unit written to the daily CSV']);
   addInput('scale', 'number', (r && r.scale !== undefined) ? r.scale : 1, ['snifferTipRuleScale', 'Value multiplier: scaled = raw * scale + bias']);
@@ -663,6 +734,7 @@ function snifferRenderConfig(d) {
   if (d && typeof d.enabled === 'boolean') snifferState.cfgEnabled = d.enabled;
   snifferSetRules((d && d.rules) || [], (d && d.hits) || []);
   snifferSetSymbols((d && d.symbols) || []);
+  snifferSetEndpoints((d && d.endpoints) || []);
 }
 
 function snifferLoadConfig() {
@@ -699,6 +771,8 @@ function snifferCollectConfig() {
       addr_word: isModbus ? false : !!val('addr_word', 0),
       unit_id: isModbus ? val('unit_id', 0) : 0,
       area: isModbus ? 0 : val('area', 0),
+      symbol: tr.querySelector('[data-k="symbol"]') ? tr.querySelector('[data-k="symbol"]').value.trim() : '',
+      direction: val('direction', 0),
       label: label,
       unit: tr.querySelector('[data-k="unit"]') ? tr.querySelector('[data-k="unit"]').value.trim() : '',
       scale: val('scale', 1),
@@ -710,7 +784,8 @@ function snifferCollectConfig() {
     raw_csv: !!(document.getElementById('snifferRawCsv') && document.getElementById('snifferRawCsv').checked),
     daily_csv: !!(document.getElementById('snifferDailyCsv') && document.getElementById('snifferDailyCsv').checked),
     rules: rules,
-    symbols: snifferCollectSymbols()
+    symbols: snifferCollectSymbols(),
+    endpoints: snifferCollectEndpoints()
   };
 }
 
@@ -757,7 +832,8 @@ function snifferNormalizeSymbol(r) {
     unit: String(r.unit_eng !== undefined ? r.unit_eng : (r.unit === undefined ? '' : r.unit)).trim(),
     comment: String(r.comment === undefined ? '' : r.comment).trim(),
     scale: num(r.scale, 1),
-    bias: num(r.bias, 0)
+    bias: num(r.bias, 0),
+    log_daily: !!(r.log_daily === true || Number(r.log_daily) === 1 || String(r.log_daily) === '1' || String(r.log_daily).toLowerCase() === 'true')
   };
 }
 
@@ -805,6 +881,8 @@ function snifferSymToRule(btn) {
     addr_word: isS7 ? !!val('addr_word', 0) : false,
     unit_id: isModbus ? val('unit_id', 0) : 0,
     area: isModbus ? 0 : val('area', 0),
+    symbol: (tr.querySelector('[data-k="name"]') ? tr.querySelector('[data-k="name"]').value.trim() : ''),
+    direction: 0,
     label: (tr.querySelector('[data-k="name"]') ? tr.querySelector('[data-k="name"]').value.trim() : '') || 'value',
     unit: tr.querySelector('[data-k="unit"]') ? tr.querySelector('[data-k="unit"]').value.trim() : '',
     scale: val('scale', 1),
@@ -859,6 +937,13 @@ function snifferSymRow(s) {
   addInp('scale', 'number', (s && s.scale !== undefined) ? s.scale : 1, 'snifferTipRuleScale', 'Value multiplier: scaled = decoded * scale + bias');
   addInp('bias', 'number', (s && s.bias !== undefined) ? s.bias : 0, 'snifferTipRuleBias', 'Value bias added after scaling');
   addInp('comment', 'text', (s && s.comment) || '', 'snifferTipSymComment', 'Optional operator comment');
+  var logCell = document.createElement('td');
+  var logCb = document.createElement('input');
+  logCb.type = 'checkbox';
+  logCb.setAttribute('data-k', 'log_daily');
+  logCb.checked = !!(s && s.log_daily);
+  logCb.title = snifferT('snifferTipSymLog', 'Auto-write decoded values to the daily CSV even without a rule');
+  logCell.appendChild(logCb); tr.appendChild(logCell);
   var act = document.createElement('td');
   var useBtn = document.createElement('button');
   useBtn.type = 'button'; useBtn.className = 'sniffer-sym-to-rule';
@@ -911,6 +996,7 @@ function snifferCollectSymbols() {
       name: name,
       unit: tr.querySelector('[data-k="unit"]') ? tr.querySelector('[data-k="unit"]').value.trim() : '',
       comment: tr.querySelector('[data-k="comment"]') ? tr.querySelector('[data-k="comment"]').value.trim() : '',
+      log_daily: !!(tr.querySelector('[data-k="log_daily"]') && tr.querySelector('[data-k="log_daily"]').checked),
       scale: val('scale', 1),
       bias: val('bias', 0)
     });
@@ -931,7 +1017,8 @@ function snifferParseSymbolsCsv(text) {
     arr.push({
       protocol: cols[0], db: cols[1], addr: cols[2], addr_word: cols[3],
       unit_id: cols[4], area: cols[5], type: cols[6], name: cols[7],
-      unit: cols[8] || '', scale: cols[9] || 1, bias: cols[10] || 0, comment: cols[11] || ''
+      unit: cols[8] || '', scale: cols[9] || 1, bias: cols[10] || 0, comment: cols[11] || '',
+      log_daily: /^(1|true|yes)$/i.test(String(cols[12] || '').trim())
     });
   }
   return { ok: true, arr: arr };
@@ -1005,6 +1092,7 @@ function snifferSaveConfig(msgId) {
     snifferSetMsg(msgId, snifferT('snifferSaved', 'Saved.'), true);
     snifferLoadConfig();
     snifferLoadHits();
+    if (typeof snifferLoadFlows === 'function') snifferLoadFlows();
   }).catch(function() {
     snifferSetMsg(msgId, snifferT('snifferSaveError', 'Failed to save configuration.'), false);
   });
@@ -1051,6 +1139,8 @@ function snifferParseConfigText(text) {
         addr_word: isModbus ? false : !!r.addr_word,
         unit_id: isModbus ? unitId : 0,
         area: isModbus ? 0 : area,
+        symbol: String(r.symbol === undefined ? '' : r.symbol).trim(),
+        direction: Math.max(0, Math.min(2, Math.round(num(r.direction, 0)))),
         label: label,
         unit: String(r.unit === undefined ? '' : r.unit).trim(),
         scale: num(r.scale, 1),
@@ -1059,6 +1149,8 @@ function snifferParseConfigText(text) {
     }
     var symRes = snifferNormalizeSymbols(cfg.symbols || []);
     if (!symRes.ok) return { ok: false, reason: symRes.reason };
+    var epRes = snifferNormalizeEndpoints(cfg.endpoints || []);
+    if (!epRes.ok) return { ok: false, reason: 'endpoint' };
     return {
       ok: true,
       cfg: {
@@ -1066,7 +1158,8 @@ function snifferParseConfigText(text) {
         raw_csv: !!cfg.raw_csv,
         daily_csv: cfg.daily_csv !== false,
         rules: rules,
-        symbols: symRes.symbols
+        symbols: symRes.symbols,
+        endpoints: epRes.endpoints
       }
     };
   } catch (e) {
@@ -1099,7 +1192,8 @@ function snifferLoadReasonText(reason) {
     area: ['snifferErrArea', 'Rule has an invalid S7 area.'],
     symbols: ['snifferErrSymbols', 'File has no valid symbol list.'],
     too_many_symbols: ['snifferErrTooManySymbols', 'Too many symbols (maximum 32).'],
-    symbol: ['snifferErrSymbol', 'Invalid symbol entry (protocol/type/name/unit/area).']
+    symbol: ['snifferErrSymbol', 'Invalid symbol entry (protocol/type/name/unit/area).'],
+    endpoint: ['snifferErrEndpoint', 'Invalid endpoint entry (IP/role).']
   };
   var m = map[reason] || map.json;
   return snifferT(m[0], m[1]);
@@ -1120,6 +1214,246 @@ function snifferHandleLoadFile(ev) {
     ev.target.value = '';
   };
   fr.readAsText(f);
+}
+
+
+var SNIFFER_ROLES = [[0, 'Auto'], [1, 'PLC'], [2, 'HMI'], [3, 'Eng'], [4, 'Other']];
+
+function snifferNormIp(s) {
+  if (!s) return true;
+  var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+  if (!m) return false;
+  for (var i = 1; i <= 4; ++i) if (Number(m[i]) > 255) return false;
+  return true;
+}
+
+function snifferNormalizeEndpoint(r) {
+  if (!r || typeof r !== 'object') return null;
+  var ip = String(r.ip === undefined ? '' : r.ip).trim();
+  if (!ip || !snifferNormIp(ip)) return null;
+  var role = Math.round(Number(r.role));
+  if (isNaN(role) || role < 0 || role > 4) return null;
+  return {
+    ip: ip,
+    role: role,
+    name: String(r.name === undefined ? '' : r.name).trim(),
+    mac: String(r.mac === undefined ? '' : r.mac).trim()
+  };
+}
+
+function snifferNormalizeEndpoints(arr) {
+  if (!Array.isArray(arr)) return { ok: false };
+  if (arr.length > 16) return { ok: false };
+  var out = [];
+  for (var i = 0; i < arr.length; ++i) {
+    var e = snifferNormalizeEndpoint(arr[i]);
+    if (!e) return { ok: false };
+    out.push(e);
+  }
+  return { ok: true, endpoints: out };
+}
+
+function snifferEndpointRow(e) {
+  var tr = document.createElement('tr');
+  function addInp(key, type, val, titleKey, titleFb, ph) {
+    var cell = document.createElement('td');
+    var inp = document.createElement('input');
+    inp.type = type;
+    inp.setAttribute('data-k', key);
+    inp.value = (val === undefined || val === null) ? '' : String(val);
+    inp.title = snifferT(titleKey, titleFb);
+    if (ph) inp.placeholder = ph;
+    cell.appendChild(inp); tr.appendChild(cell);
+  }
+  addInp('ip', 'text', (e && e.ip) || '', 'snifferTipEpIp', 'Endpoint IPv4 address', '192.168.1.x');
+  addInp('name', 'text', (e && e.name) || '', 'snifferTipEpName', 'Friendly device name', 'PLC / HMI');
+  var roleCell = document.createElement('td');
+  var sel = document.createElement('select');
+  sel.setAttribute('data-k', 'role');
+  sel.title = snifferT('snifferTipEpRole', 'Device role');
+  for (var i = 0; i < SNIFFER_ROLES.length; ++i) {
+    var o = document.createElement('option');
+    o.value = SNIFFER_ROLES[i][0];
+    o.textContent = SNIFFER_ROLES[i][0] === 0 ? snifferT('snifferRoleAuto', 'Auto') : SNIFFER_ROLES[i][1];
+    sel.appendChild(o);
+  }
+  sel.value = String((e && e.role) || 0);
+  roleCell.appendChild(sel); tr.appendChild(roleCell);
+  addInp('mac', 'text', (e && e.mac) || '', 'snifferTipEpMac', 'Optional MAC label', 'AA:BB:CC:DD:EE:FF');
+  var act = document.createElement('td');
+  var rm = document.createElement('button');
+  rm.type = 'button'; rm.className = 'sniffer-ep-remove';
+  rm.textContent = snifferT('snifferBtnRemoveRule', 'Remove');
+  rm.title = snifferT('snifferTipEpRemove', 'Remove endpoint');
+  rm.onclick = function() { tr.parentNode.removeChild(tr); };
+  act.appendChild(rm); tr.appendChild(act);
+  return tr;
+}
+
+function snifferSetEndpoints(list) {
+  var body = document.getElementById('snifferEndpointsBody');
+  if (!body) return;
+  while (body.firstChild) body.removeChild(body.firstChild);
+  list = list || [];
+  for (var i = 0; i < list.length; ++i) body.appendChild(snifferEndpointRow(list[i]));
+}
+
+function snifferCollectEndpoints() {
+  var rows = document.querySelectorAll('#snifferEndpointsBody tr');
+  var out = [];
+  for (var i = 0; i < rows.length; ++i) {
+    var tr = rows[i];
+    var ip = tr.querySelector('[data-k="ip"]') ? tr.querySelector('[data-k="ip"]').value.trim() : '';
+    if (!ip) continue;
+    var e = snifferNormalizeEndpoint({
+      ip: ip,
+      role: tr.querySelector('[data-k="role"]') ? tr.querySelector('[data-k="role"]').value : 0,
+      name: tr.querySelector('[data-k="name"]') ? tr.querySelector('[data-k="name"]').value.trim() : '',
+      mac: tr.querySelector('[data-k="mac"]') ? tr.querySelector('[data-k="mac"]').value.trim() : ''
+    });
+    if (e) out.push(e);
+  }
+  return out;
+}
+
+function snifferUpdateFlowFilterUi() {
+  var info = document.getElementById('snifferFlowFilter');
+  var clear = document.getElementById('snifferClearFlow');
+  var active = !!(snifferState.flowClient || snifferState.flowServer);
+  if (info) {
+    info.style.display = active ? '' : 'none';
+    info.textContent = active ? (snifferT('snifferFlowFilterLbl', 'Flow filter') + ': ' + (snifferState.flowClient || '*') + ' \\u2194 ' + (snifferState.flowServer || '*')) : '';
+  }
+  if (clear) clear.style.display = active ? '' : 'none';
+}
+
+function snifferApplyFlowFilter(f) {
+  snifferState.flowClient = String(f.ci || '');
+  snifferState.flowServer = String(f.si || '');
+  snifferState.flowProtocol = (f.p === undefined) ? null : Number(f.p);
+  if (snifferState.flowProtocol !== null) {
+    var sel = document.getElementById('snifferProtocol');
+    if (sel) sel.value = String(snifferState.flowProtocol);
+    snifferState.protocol = snifferState.flowProtocol;
+  }
+  snifferState.offset = 0;
+  snifferUpdateFlowFilterUi();
+  snifferShowTab('values');
+  snifferLoadValues();
+}
+
+function snifferRenderFlows(d) {
+  var body = document.getElementById('snifferFlowsBody');
+  if (!body) return;
+  while (body.firstChild) body.removeChild(body.firstChild);
+  var flows = (d && d.flows) || [];
+  if (!flows.length) {
+    var tr0 = document.createElement('tr');
+    var td0 = document.createElement('td');
+    td0.colSpan = 6;
+    td0.textContent = snifferT('snifferNoFlows', 'No active flows. Enable the sniffer and generate traffic.');
+    tr0.appendChild(td0); body.appendChild(tr0);
+    return;
+  }
+  for (var i = 0; i < flows.length; ++i) {
+    var f = flows[i];
+    var tr = document.createElement('tr');
+    tr.className = 'flow-row';
+    tr.title = snifferT('snifferTipFlowRow', 'Click to filter Observed values by this flow');
+    var cTxt = (f.cn || f.ci || '?') + ':' + String(f.cp || 0) + (f.cr ? ' (' + f.cr + ')' : '');
+    var sTxt = (f.sn || f.si || '?') + ':' + String(f.sp || 0) + (f.sr ? ' (' + f.sr + ')' : '');
+    var cells = [cTxt, sTxt, snifferProtoLabel(f.p || 0),
+                 String(f.rq || 0) + ' / ' + String(f.rs || 0),
+                 String(f.by || 0), String(f.l1 || 0) + ' ms'];
+    for (var j = 0; j < cells.length; ++j) {
+      var td = document.createElement('td');
+      td.textContent = cells[j];
+      if (j >= 2) td.className = 'mono';
+      tr.appendChild(td);
+    }
+    tr.onclick = (function(flow) { return function() { snifferApplyFlowFilter(flow); }; })(f);
+    body.appendChild(tr);
+  }
+}
+
+function snifferLoadFlows() {
+  fetch('/api/net-sniffer/flows', { cache: 'no-store' }).then(function(r) {
+    return r.json();
+  }).then(function(d) {
+    snifferRenderFlows(d);
+  }).catch(function() {
+    snifferSetMsg('snifferFlowsMsg', snifferT('snifferFlowsError', 'Failed to load active flows.'), false);
+  });
+}
+
+function snifferAddSymbolFromValue(v) {
+  if (!v) return;
+  var proto = Number(v.p || 0);
+  if (proto !== 1 && proto !== 2 && proto !== 3) proto = 2;
+  var addr = (proto === 2) ? Number(v.o || 0) : Number(v.ad || 0);
+  var name = 'sym_' + (proto === 2 ? ('db' + (v.db || 0) + '_o' + addr) : ('a' + addr));
+  var symbol = {
+    protocol: proto, db: v.db || 0, addr: addr, addr_word: false,
+    unit_id: (proto === 1) ? (v.u || 0) : 0,
+    area: (proto === 2) ? (v.a || 0) : 0,
+    type: (v.dl && v.dl > 2) ? 7 : 4,
+    name: name,
+    unit: '', comment: '', log_daily: false, scale: 1, bias: 0
+  };
+  var body = document.getElementById('snifferSymbolsBody');
+  if (!body) return;
+  if (body.querySelectorAll('tr').length >= 32) {
+    snifferSetMsg('snifferMsg', snifferT('snifferErrTooManySymbols', 'Too many symbols (maximum 32).'), false);
+    return;
+  }
+  body.appendChild(snifferSymRow(symbol));
+  snifferShowTab('symbols');
+  snifferSetMsg('snifferSymbolsMsg', snifferT('snifferSymCreated', 'Symbol created from observed value — review and press Save.'), true);
+}
+
+function snifferLearnFromDevices() {
+  fetch('/api/net-sniffer/learn', { cache: 'no-store' }).then(function(r) {
+    return r.json();
+  }).then(function(d) {
+    var learned = (d && d.symbols) || [];
+    if (!learned.length) {
+      snifferSetMsg('snifferSymbolsMsg', snifferT('snifferLearnEmpty', 'No enabled S7/Modbus/Omron registers found in config.'), false);
+      return;
+    }
+    var existing = snifferCollectSymbols();
+    var seen = {};
+    for (var i = 0; i < existing.length; ++i) seen[existing[i].protocol + ':' + existing[i].db + ':' + existing[i].addr] = 1;
+    var merged = existing.slice();
+    for (var j = 0; j < learned.length; ++j) {
+      var s = snifferNormalizeSymbol(learned[j]);
+      if (!s) continue;
+      var k = s.protocol + ':' + s.db + ':' + s.addr;
+      if (!seen[k]) { seen[k] = 1; merged.push(s); }
+      if (merged.length >= 32) break;
+    }
+    snifferSetSymbols(merged);
+    snifferSetMsg('snifferSymbolsMsg', snifferT('snifferLearned', 'Imported symbols from device config — review and press Save.'), true);
+  }).catch(function() {
+    snifferSetMsg('snifferSymbolsMsg', snifferT('snifferLearnError', 'Failed to import symbols from device config.'), false);
+  });
+}
+
+function snifferRulesFromAllSymbols() {
+  var symbols = snifferCollectSymbols();
+  var body = document.getElementById('snifferRulesBody');
+  if (!body) return;
+  var added = 0;
+  for (var i = 0; i < symbols.length; ++i) {
+    if (body.querySelectorAll('tr').length >= 32) break;
+    var s = symbols[i];
+    body.appendChild(snifferRuleRow({
+      protocol: s.protocol, peer: '', db: s.db, addr: s.addr, addr_word: s.addr_word,
+      unit_id: s.unit_id, area: s.area, symbol: s.name, direction: 0,
+      label: s.name, unit: s.unit, scale: s.scale, bias: s.bias
+    }, 0));
+    added++;
+  }
+  snifferSetMsg('snifferSymbolsMsg', snifferT('snifferRulesAdded', 'Rules created for symbols — press Save in Match rules to apply.'), added > 0);
 }
 
 function snifferInitConfig() {
@@ -1163,6 +1497,29 @@ function snifferInitConfig() {
   var symFile = document.getElementById('snifferSymbolsFile');
   if (importSym && symFile) importSym.addEventListener('click', function() { symFile.click(); });
   if (symFile) symFile.addEventListener('change', snifferHandleSymbolsFile);
+  var learnBtn = document.getElementById('snifferLearnSymbols');
+  if (learnBtn) learnBtn.addEventListener('click', snifferLearnFromDevices);
+  var rulesAllBtn = document.getElementById('snifferRulesFromSymbols');
+  if (rulesAllBtn) rulesAllBtn.addEventListener('click', snifferRulesFromAllSymbols);
+  var addEpBtn = document.getElementById('snifferAddEndpoint');
+  if (addEpBtn) addEpBtn.addEventListener('click', function() {
+    var body = document.getElementById('snifferEndpointsBody');
+    if (!body) return;
+    if (body.querySelectorAll('tr').length >= 16) {
+      snifferSetMsg('snifferEndpointsMsg', snifferT('snifferErrTooManyEndpoints', 'Too many endpoints (maximum 16).'), false);
+      return;
+    }
+    body.appendChild(snifferEndpointRow({ ip: '', name: '', role: 0, mac: '' }));
+  });
+  var saveEpBtn = document.getElementById('snifferSaveEndpoints');
+  if (saveEpBtn) saveEpBtn.addEventListener('click', function() { snifferSaveConfig('snifferEndpointsMsg'); });
+  var refreshFlowsBtn = document.getElementById('snifferRefreshFlows');
+  if (refreshFlowsBtn) refreshFlowsBtn.addEventListener('click', snifferLoadFlows);
+  var clearFlowBtn = document.getElementById('snifferClearFlow');
+  if (clearFlowBtn) clearFlowBtn.addEventListener('click', function() {
+    snifferState.flowClient = ''; snifferState.flowServer = ''; snifferState.flowProtocol = null;
+    snifferUpdateFlowFilterUi(); snifferState.offset = 0; snifferLoadValues();
+  });
 }
 
 window.addEventListener('load', snifferInit);
