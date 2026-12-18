@@ -356,3 +356,10 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   header aligns with its input cells inside the existing horizontal-scroll
   `.table-wrap`. Measured with Chromium: 13 header and 13 cell rectangles have
   identical x/width; 168/168 web tests green.
+
+- Global control exception (2026-12-18): primary **Home** button keeps the
+  original large blue pill at the top (`.wrap .actions.nav-inicio .btn`, 85% /
+  max 360 px / 52 px height) and primary **Save** buttons keep the original large
+  pill at the bottom (flex order last, 100% / max 420 px / 48 px desktop); other
+  buttons stay compact TDK style. Home page, GcodeSender and Harmonica player
+  remain visually intact.

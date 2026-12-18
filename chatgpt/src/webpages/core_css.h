@@ -208,4 +208,48 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
   :where(.page.grbl-controller) input:not([type=checkbox]):not([type=radio]),:where(.page.grbl-controller) select,:where(.page.grbl-controller) textarea{
     padding:10px;min-height:44px!important;font-size:15px }
 }
+/* ---- Primary Home (top) and Save (bottom) keep the original large pill ---- */
+.wrap .actions.nav-inicio .btn,.wrap .nav-inicio .btn,.wrap a.btn[href='/']{
+  background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;
+  border-radius:9999px!important;padding:16px 40px!important;cursor:pointer;text-decoration:none;
+  display:block!important;margin:0 auto!important;font-size:20px!important;font-weight:600!important;
+  text-align:center!important;line-height:1.2!important;min-height:52px!important;
+  width:85%!important;max-width:360px!important;overflow:hidden!important;transition:all .2s ease;order:-1!important
+}
+.wrap button[data-i18n*='save' i],.wrap button[id*='save' i],
+.wrap button[data-i18n-title$='Save' i]:not([onclick*='saveEditorFile' i]),
+.wrap button[data-i18n-title$='SaveConfig' i]:not([onclick*='saveEditorFile' i]),
+.wrap button[onclick^='saveBriconConfig'],.wrap button[onclick^='saveBuzzer'],
+.wrap button[onclick^='canSaveConfig'],.wrap button[onclick^='saveDoConfig'],
+.wrap button[onclick^='saveUnikonConfig'],.wrap button[onclick^='rmSaveCfg'],
+.wrap button[onclick='saveAll()'],.wrap button[id='save']{
+  background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;
+  border-radius:9999px!important;padding:8px 24px!important;cursor:pointer;text-decoration:none;
+  display:block!important;margin:6px auto!important;font-size:16px!important;text-align:center!important;
+  line-height:16px!important;min-height:40px!important;width:100%!important;max-width:420px!important;
+  overflow:hidden!important;transition:all .2s ease;flex:0 0 100%!important;order:99!important
+}
+@media (min-width:768px){
+  .wrap button[data-i18n*='save' i],.wrap button[id*='save' i],
+  .wrap button[data-i18n-title$='Save' i]:not([onclick*='saveEditorFile' i]),
+  .wrap button[data-i18n-title$='SaveConfig' i]:not([onclick*='saveEditorFile' i]),
+  .wrap button[onclick^='saveBriconConfig'],.wrap button[onclick^='saveBuzzer'],
+  .wrap button[onclick^='canSaveConfig'],.wrap button[onclick^='saveDoConfig'],
+  .wrap button[onclick^='saveUnikonConfig'],.wrap button[onclick^='rmSaveCfg'],
+  .wrap button[onclick='saveAll()'],.wrap button[id='save']{
+    padding:12px 32px!important;font-size:15px!important;min-height:48px!important
+  }
+}
+@media (max-width:480px){
+  .wrap button[data-i18n*='save' i],.wrap button[id*='save' i],
+  .wrap button[data-i18n-title$='Save' i]:not([onclick*='saveEditorFile' i]),
+  .wrap button[data-i18n-title$='SaveConfig' i]:not([onclick*='saveEditorFile' i]),
+  .wrap button[onclick^='saveBriconConfig'],.wrap button[onclick^='saveBuzzer'],
+  .wrap button[onclick^='canSaveConfig'],.wrap button[onclick^='saveDoConfig'],
+  .wrap button[onclick^='saveUnikonConfig'],.wrap button[onclick^='rmSaveCfg'],
+  .wrap button[onclick='saveAll()'],.wrap button[id='save']{
+    font-size:15px!important;min-height:44px!important;padding:12px 20px!important;max-width:360px!important
+  }
+}
+
 )CSS";
