@@ -85,7 +85,11 @@ void loop() {
 #if ENABLE_NET_SNIFFER==1
     {
         static bool s_netSnifferTried = false;
-        if (!s_netSnifferTried) s_netSnifferTried = netSnifferBegin();
+        if (!s_netSnifferTried) {
+            if (!netSnifferIntegrationEnabled()) s_netSnifferTried = true;
+            else s_netSnifferTried = netSnifferBegin();
+        }
+        netSnifferCsvLoop();
     }
 #endif
 #if ENABLE_BUZZER == 1

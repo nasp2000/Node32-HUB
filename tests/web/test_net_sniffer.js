@@ -57,8 +57,15 @@ function makeStatus(version, ready) {
     queue_capacity: 64,
     free_heap: 234567,
     min_free_heap: 198765,
+    enabled: true,
     csv_writes: 12,
     rx_injects: 12,
+    csv_raw_lines: 5,
+    csv_daily_lines: 3,
+    csv_buffered: 128,
+    csv_dropped: 0,
+    csv_last_ok: true,
+    csv_last_ms: 12000,
     capture: {
       frames_seen: 120, frames_ipv4_tcp: 90, frames_unsupported: 30,
       frames_queued: 80, bytes_queued: 54000, queue_drops: 1, queue_depth: 3
@@ -150,6 +157,8 @@ function text(doc, id) {
   assertEq(text(doc, 'snifferFlows'), '2 / 64 (3 created, 1 expired)', 'flow state');
   assertEq(doc.getElementById('snifferHeap'), null, 'heap info removed from page');
   assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
+  assertEq(text(doc, 'snifferCsvLines'), '5 / 3', 'CSV raw / daily lines');
+  assert(text(doc, 'snifferCsvState').indexOf('OK @12s / 128 B / 0 drops') === 0, 'CSV flush state');
   assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state shows deactivate');
   assert(text(doc, 'snifferLastRefresh') !== '--', 'last refresh filled');
 
@@ -257,6 +266,46 @@ function text(doc, id) {
   assert(rows(doc)[0].textContent.indexOf('No observed values yet.') >= 0, 'empty state text');
   assertEq(doc.getElementById('snifferNext').disabled, true, 'next disabled when empty');
 
+  // Match rule hit counters, priority reorder and Modbus/S7 field disable.
+  win.__MOCK_API__['/api/net-sniffer/config'] = {
+    success: true, raw_csv: false, daily_csv: true,
+    rules: [
+      { protocol: 2, peer: '', db: 14000, addr: 0, addr_word: false, unit_id: 0, area: 0, label: 'a', unit: '', scale: 1, bias: 0 },
+      { protocol: 2, peer: '', db: 14000, addr: 2, addr_word: true, unit_id: 0, area: 132, label: 'b', unit: '', scale: 1, bias: 0 }
+    ]
+  };
+  win.__MOCK_API__['/api/net-sniffer/hits'] = { count: 2, hits: [7, 3] };
+  win.snifferLoadConfig();
+  await wait(50);
+  var hitRows = doc.querySelectorAll('#snifferRulesBody tr');
+  assertEq(hitRows.length, 2, 'two rules for priority test');
+  assertEq(hitRows[0].querySelector('.sniffer-hits').textContent, '0', 'hits start 0');
+  await wait(10);
+  win.snifferLoadHits();
+  await wait(50);
+  hitRows = doc.querySelectorAll('#snifferRulesBody tr');
+  assertEq(hitRows[0].querySelector('.sniffer-hits').textContent, '7', 'hit row 0');
+  assertEq(hitRows[1].querySelector('.sniffer-hits').textContent, '3', 'hit row 1');
+  assertEq(hitRows[1].querySelector('[data-k="addr_word"]').value, '1', 'addr word select value');
+  assertEq(hitRows[0].querySelector('[data-k="addr_unit"]'), null, 'addr_word key present');
+  hitRows[0].querySelector('.sniffer-move-down').click();
+  var moved = doc.querySelectorAll('#snifferRulesBody tr');
+  assertEq(moved[0].querySelector('[data-k="label"]').value, 'b', 'move down reorders rule');
+  assertEq(moved[1].querySelector('[data-k="label"]').value, 'a', 'moved rule at index 1');
+  var modSel = moved[0].querySelector('[data-k="protocol"]');
+  modSel.value = '1';
+  modSel.dispatchEvent(new win.Event('change'));
+  assertEq(moved[0].querySelector('[data-k="db"]').disabled, true, 'Modbus DB disabled');
+  assertEq(moved[0].querySelector('[data-k="area"]').disabled, true, 'Modbus area disabled');
+  assertEq(moved[0].querySelector('[data-k="addr_word"]').disabled, true, 'Modbus addr_unit disabled');
+  assertEq(moved[0].querySelector('[data-k="unit_id"]').disabled, false, 'Modbus unit id enabled');
+  modSel.value = '2';
+  modSel.dispatchEvent(new win.Event('change'));
+  assertEq(moved[0].querySelector('[data-k="db"]').disabled, false, 'S7 DB enabled');
+  assertEq(moved[0].querySelector('[data-k="area"]').disabled, false, 'S7 area enabled');
+  assertEq(moved[0].querySelector('[data-k="addr_word"]').disabled, false, 'S7 addr_unit enabled');
+  assertEq(moved[0].querySelector('[data-k="unit_id"]').disabled, true, 'S7 unit id disabled');
+
   // Tabs + CSV logging toggles + match rule rows (add/remove/save).
   assertEq(doc.querySelectorAll('.sniffer-tab').length, 4, 'four tabs');
   assertEq(doc.querySelectorAll('.sniffer-panel').length, 4, 'four panels');
@@ -279,12 +328,15 @@ function text(doc, id) {
   assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 2, 'add rule row');
   var row2 = doc.querySelectorAll('#snifferRulesBody tr')[1];
   row2.querySelector('[data-k="protocol"]').value = '1';
+  row2.querySelector('[data-k="peer"]').value = '192.168.1.33';
   row2.querySelector('[data-k="addr"]').value = '100';
+  row2.querySelector('[data-k="unit_id"]').value = '7';
+  row2.querySelector('[data-k="area"]').value = '0';
   row2.querySelector('[data-k="label"]').value = 'pressure';
   row2.querySelector('[data-k="unit"]').value = 'bar';
   row2.querySelector('[data-k="scale"]').value = '2';
   row2.querySelector('[data-k="bias"]').value = '1.5';
-  doc.querySelector('#snifferRulesBody tr button').click();
+  doc.querySelector('#snifferRulesBody tr .sniffer-remove').click();
   assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 1, 'remove rule row');
   doc.getElementById('snifferSaveRules').click();
   await wait(60);
@@ -295,7 +347,13 @@ function text(doc, id) {
   assertEq(saved.daily_csv, false, 'saved daily_csv');
   assertEq(saved.rules.length, 1, 'saved rules length');
   assertEq(saved.rules[0].protocol, 1, 'saved protocol');
+  assertEq(saved.rules[0].peer, '192.168.1.33', 'saved peer');
   assertEq(saved.rules[0].addr, 100, 'saved addr');
+  assertEq(saved.rules[0].unit_id, 7, 'saved unit_id');
+  assertEq(saved.rules[0].area, 0, 'saved area');
+  assertEq(saved.rules[0].db, 0, 'saved Modbus db normalized');
+  assertEq(saved.rules[0].addr_word, false, 'saved Modbus addr_word normalized');
+  assertEq(saved.enabled, true, 'saved enabled');
   assertEq(saved.rules[0].label, 'pressure', 'saved label');
   assertEq(saved.rules[0].unit, 'bar', 'saved unit');
   assertEq(saved.rules[0].scale, 2, 'saved scale');
@@ -308,27 +366,45 @@ function text(doc, id) {
   var exported = JSON.parse(win.snifferExportConfig());
   assert(exported.sniffer && Array.isArray(exported.sniffer.rules), 'export has sniffer.rules');
   var parsedWrap = win.snifferParseConfigText(JSON.stringify({ sniffer: {
-    raw_csv: true, daily_csv: false,
-    rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
+    enabled: false, raw_csv: true, daily_csv: false,
+    rules: [{ protocol: 2, peer: '192.168.1.33', db: 14000, addr: 2, addr_word: true, unit_id: 3, area: 132,
+              label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
   } }));
-  assertEq(parsedWrap.raw_csv, true, 'parse wrapped raw_csv');
-  assertEq(parsedWrap.daily_csv, false, 'parse wrapped daily_csv');
-  assertEq(parsedWrap.rules.length, 1, 'parse wrapped rules');
-  assertEq(parsedWrap.rules[0].label, 'temp', 'parse wrapped rule label');
-  assertEq(parsedWrap.rules[0].scale, 0.1, 'parse wrapped rule scale');
+  assert(parsedWrap.ok, 'parse wrapped ok');
+  assertEq(parsedWrap.cfg.enabled, false, 'parse wrapped enabled');
+  assertEq(parsedWrap.cfg.raw_csv, true, 'parse wrapped raw_csv');
+  assertEq(parsedWrap.cfg.daily_csv, false, 'parse wrapped daily_csv');
+  assertEq(parsedWrap.cfg.rules.length, 1, 'parse wrapped rules');
+  assertEq(parsedWrap.cfg.rules[0].peer, '192.168.1.33', 'parse wrapped peer');
+  assertEq(parsedWrap.cfg.rules[0].unit_id, 0, 'parse wrapped S7 unit_id normalized');
+  assertEq(parsedWrap.cfg.rules[0].addr_word, true, 'parse wrapped addr_word');
+  assertEq(parsedWrap.cfg.rules[0].area, 132, 'parse wrapped area');
+  assertEq(parsedWrap.cfg.rules[0].label, 'temp', 'parse wrapped rule label');
+  assertEq(parsedWrap.cfg.rules[0].scale, 0.1, 'parse wrapped rule scale');
   var parsedFlat = win.snifferParseConfigText(JSON.stringify({ raw_csv: false, daily_csv: true, rules: [] }));
-  assertEq(parsedFlat.rules.length, 0, 'parse flat empty rules');
-  assertEq(win.snifferParseConfigText('not json'), null, 'invalid json rejected');
-  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 9, label: 'x' }] })), null,
-      'invalid protocol rejected');
-  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: '' }] })), null,
-      'empty label rejected');
+  assert(parsedFlat.ok && parsedFlat.cfg.rules.length === 0, 'parse flat empty rules');
+  var badJson = win.snifferParseConfigText('not json');
+  assertEq(badJson.ok, false, 'invalid json rejected');
+  assertEq(badJson.reason, 'json', 'invalid json reason');
+  var badProto = win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 9, label: 'x' }] }));
+  assertEq(badProto.ok, false, 'invalid protocol rejected');
+  assertEq(badProto.reason, 'protocol', 'invalid protocol reason');
+  var badLabel = win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: '' }] }));
+  assertEq(badLabel.reason, 'label', 'empty label reason');
+  var badPeer = win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: 'x', peer: '999.1.1.1' }] }));
+  assertEq(badPeer.reason, 'peer', 'invalid peer reason');
+  var badUnit = win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: 'x', unit_id: 300 }] }));
+  assertEq(badUnit.reason, 'unit_id', 'invalid unit reason');
+  var badArea = win.snifferParseConfigText(JSON.stringify({ rules: [{ protocol: 2, label: 'x', area: 1 }] }));
+  assertEq(badArea.reason, 'area', 'invalid area reason');
   var many32 = [];
   for (var ri = 0; ri < 32; ++ri) many32.push({ protocol: 2, db: 14000, addr: ri, label: 'r' + ri, unit: 'C', scale: 0.1, bias: 0 });
   var parsed32 = win.snifferParseConfigText(JSON.stringify({ rules: many32 }));
-  assert(parsed32 && parsed32.rules.length === 32, '32 rules accepted');
+  assert(parsed32.ok && parsed32.cfg.rules.length === 32, '32 rules accepted');
   var many33 = many32.concat([{ protocol: 2, db: 14000, addr: 32, label: 'r32' }]);
-  assertEq(win.snifferParseConfigText(JSON.stringify({ rules: many33 })), null, '33 rules rejected');
+  var over32 = win.snifferParseConfigText(JSON.stringify({ rules: many33 }));
+  assertEq(over32.ok, false, '33 rules rejected');
+  assertEq(over32.reason, 'too_many', '33 rules reason');
   assertEq(doc.querySelectorAll('#snifferRulesBody tr').length <= 32, true, 'rule row table bounds');
 
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.

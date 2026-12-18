@@ -29,17 +29,21 @@ namespace {
 const char MODBUS_CSV_HEADER[] =
     "timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok";
 
-String modbusCsvPathNow(const char* source) {
+static String modbusCsvPathForDay(const char* source, const char* dayOverride) {
     String sys = configManager.getSdcardName();
     if (sys.isEmpty()) sys = configManager.getSystemName();
     if (sys.isEmpty()) sys = "SD_LOG";
-    time_t now = time(nullptr);
+    if (dayOverride && dayOverride[0]) {
+        return sd_layout::dayDataFile(sys, source ? source : "MODBUS", String(dayOverride), "csv");
+    }
+    const time_t now = time(nullptr);
     struct tm ti = {};
     localtime_r(&now, &ti);
-    char day[11];
+    char day[12];
     snprintf(day, sizeof(day), "%02d-%02d-%04d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900);
     return sd_layout::dayDataFile(sys, source ? source : "MODBUS", String(day), "csv");
 }
+
 
 bool modbusCsvAppendSd(const String& rel, const String& rows, const char* header) {
 #if ENABLE_SDCARD==1
@@ -113,14 +117,15 @@ const char* modbusCsvTypeName(uint8_t dataType) {
     }
 }
 
-void modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const char* header) {
-    if (rows.isEmpty()) return;
+bool modbusCsvAppendRowsForDay(const String& rows, const char* source, const char* header,
+                               const char* dayOverride) {
+    if (rows.isEmpty()) return false;
     // Same clock rule as every other day-file writer: no valid clock (NTP or a
     // battery RTC applied at boot) means no file — never a 1970 name.
     const time_t now = time(nullptr);
-    if (!sd_layout::clockReady(now)) return;
+    if (!sd_layout::clockReady(now)) return false;
 
-    const String rel = modbusCsvPathNow(source);
+    const String rel = modbusCsvPathForDay(source, dayOverride);
     // One sink at a time: USB pen (if the pack enables it and it is mounted) →
     // SD card → LittleFS mirror. Same rule as TDK/IPG/proximity.
 #if ENABLE_USB_MSC_STORAGE==1
@@ -128,22 +133,31 @@ void modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const
         static bool s_usbWarned = false;
         if (usbMscAppendFile(rel.c_str(), rows)) {
             modbusCsvCountWrite();
-        } else if (!s_usbWarned) {
+            return true;
+        }
+        if (!s_usbWarned) {
             s_usbWarned = true;
             sendVirtualMessage(String(F("USB pen: CSV write failed: ")) + rel, WARN);
         }
-        return;
+        return false;
     }
 #endif
     if (sdcardShouldUseSD()) {
-        if (modbusCsvAppendSd(rel, rows, header)) modbusCsvCountWrite();
-        return;
+        const bool ok = modbusCsvAppendSd(rel, rows, header);
+        if (ok) modbusCsvCountWrite();
+        return ok;
     }
-    if (modbusCsvAppendFlash(rel, rows, header)) modbusCsvCountWrite();
+    const bool ok = modbusCsvAppendFlash(rel, rows, header);
+    if (ok) modbusCsvCountWrite();
+    return ok;
 }
 
 
-void modbusCsvAppendRows(const String& rows, const char* source) {
-    modbusCsvAppendRowsWithHeader(rows, source, MODBUS_CSV_HEADER);
+bool modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const char* header) {
+    return modbusCsvAppendRowsForDay(rows, source, header, nullptr);
+}
+
+bool modbusCsvAppendRows(const String& rows, const char* source) {
+    return modbusCsvAppendRowsWithHeader(rows, source, MODBUS_CSV_HEADER);
 }
 #endif // ENABLE_MODBUS==1

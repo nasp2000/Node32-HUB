@@ -252,3 +252,67 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   all new labels/tooltips have EN + PT keys (`snifferBtnBackup`, `snifferTipBackup`,
   `snifferBtnLoad`, `snifferTipLoad`, `snifferBackupOk`, `snifferLoadError`,
   `snifferLoaded`).
+
+
+## 17. Match granularity, PSRAM CSV buffering, persisted enable and audit (2026-12-17)
+
+- **Match rules v2 (max 32):** fields `protocol`, `peer` (optional IPv4, empty =
+  any), `db` (S7 DB), `addr` (Modbus register / S7 byte offset), `unit_id`
+  (optional Modbus unit, 0 = any), `area` (optional S7 area: 0 any, 0x81 I,
+  0x82 Q, 0x83 M, 0x84 DB), `label`, `unit`, `scale`, `bias`. Matching remains
+  value-free; optional peer/unit/area only narrow protocol+address. Parser
+  `netSnifferParseIpv4` and matching are pure host-tested (`net_sniffer_match.h`).
+- **PSRAM CSV buffer:** raw and daily streams each use double PSRAM buffers
+  (`heap_caps_malloc(... MALLOC_CAP_SPIRAM)`, 2 x 8 KB per stream = 32 KB total).
+  Observations append lines under a spinlock; flush happens on buffer full, on
+  the configured `sdcard.flush_interval` (10m / 30m default / 60m, via
+  `getSdcardFlushInterval()`), on reboot (`safeReboot` hook), on sniffer disable
+  and on config save. Sink order stays USB pen -> SD -> LittleFS via
+  `modbusCsvAppendRows*`; failures keep the pending buffer and set
+  `csv_last_ok=false`.
+- **Persisted runtime enable:** `/config/sniffer.json` now has `enabled`
+  (default true). `POST /api/net-sniffer/enable` stops/starts and saves it; boot
+  (`loop_impl.h`) only starts the sniffer when `enabled` is true. `GET/POST
+  /api/net-sniffer/config` include it; backup/load includes it; saving config
+  applies runtime enable changes.
+- **Race safety:** active rule set is double-buffered (`RuleSet s_ruleSets[2]`)
+  with reload mutex and spinlock swap; observation path snapshots flags/matched
+  rule under the spinlock and never reads a partially written rule array. Buffer
+  append/flush swap uses its own spinlock; sink writes happen outside the lock.
+- **CSV status/UX:** status API adds `enabled`, `csv_raw_lines`,
+  `csv_daily_lines`, `csv_buffered`, `csv_dropped`, `csv_last_ok`, `csv_last_ms`;
+  page Status shows raw/daily lines and last flush/buffer state. Backup filename
+  includes date; Load from file now previews (`snifferLoadedPreview`) instead of
+  auto-saving, with specific errors (`snifferErrJson/Rules/TooMany/Protocol/Label/
+  Peer/UnitId/Area`). All EN/PT keys + tooltips added.
+- **Conditional footprint:** `snifferDoc` is 16 KB PSRAM only when
+  `ENABLE_NET_SNIFFER==1` (256 B otherwise); `sniffer.json` load/save/addPage
+  are compiled only for the sniffer flag. PSRAM budget adds 32 KB CSV buffers
+  to the existing ~636 KB capture/store pools.
+
+
+## 18. Audit fixes round 1-5 (2026-12-17)
+
+- **Day rollover:** each PSRAM buffer keeps its own `DD-MM-YYYY` day (`activeDay`/
+  `pendingDay`); a new-day observation flushes the old-day buffer first, and
+  `modbusCsvAppendRowsForDay` routes the flush to the exact day file even after
+  midnight.
+- **Rule priority + hit counters:** rules are ordered (Move up/down buttons; first
+  match wins). Integration counts hits per active rule (`RuleSet::hits`); new
+  `GET /api/net-sniffer/hits` + Rules tab Hits column/Refresh button shows them;
+  reload/reset starts at zero.
+- **S7 offset unit:** new `addr_word` field/select (`Bytes` / `Words`); when
+  `Words`, S7 matching compares `obs->offset == addr * 2` (DBW → byte offset).
+  Modbus ignores both DB/Area/offset unit.
+- **Buffer under burst:** PSRAM double buffers raised to 32 KB each (4 × 32 KB =
+  128 KB PSRAM); full/flush failures retain pending buffer, retry after 30 s,
+  drop counter only when active + pending cannot accept. Flush still follows
+  `sdcard.flush_interval`, reboot, disable, config save and day change.
+- **Protocol-aware rule UI/API:** Modbus rows disable DB, S7 Area and S7 Unit;
+  S7 rows disable Unit ID; server normalizes Modbus `db=0`, `area=0`,
+  `addr_word=false` and S7 `unit_id=0`.
+- **Global UI:** `core.css` now carries the TDK-style compact button/tab/input/
+  checkbox definitions for every page; explicit preserved exceptions: Home page
+  (original pill/menu buttons), GcodeSender (`.page.grbl-controller`) and radio/Harmonica
+  player (`#app` controls).
+  Net-sniffer page retains its compact TDK look; screenshot refreshed.
