@@ -25,17 +25,17 @@ label,label strong,strong{font-size:14px!important}
 .note,.desc,.section-desc,small{font-size:11px!important}
 .page.home h1{font-size:19px !important}
 @media (min-width:768px){h1{font-size:24px!important}h2{font-size:18px!important}h3{font-size:16px!important}.page,.wrap,body,button,td,th{font-size:14px!important}label,label strong,strong{font-size:15px!important}.note,.desc,.section-desc,small{font-size:12px!important}.page.home h1{font-size:21px!important}}
-.btn,button,a.btn{background:#1e66c7;color:#ffffff;border:2px solid #20a3b9;border-radius:8px !important;padding:5px 12px !important;cursor:pointer;text-decoration:none;display:inline-block;margin:0;font-size:12px !important;text-align:center;line-height:1.2;min-height:30px !important;width:auto;max-width:none;overflow:hidden;transition:all 0.2s ease}
+.btn,button,a.btn{background:#1e66c7;color:#ffffff;border:2px solid #20a3b9;border-radius:8px !important;padding:3px 10px !important;cursor:pointer;text-decoration:none;display:inline-block;margin:0;font-size:12px !important;text-align:center;line-height:1.15;min-height:26px !important;width:auto;max-width:none;overflow:hidden;transition:all 0.2s ease}
 .btn[href='/'],.menu .btn{background:#0d4a8a;border-color:#0d4a8a}
 .btn:hover,button:hover{background:#0e7490;border-color:#e6f1ff;color:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .btn:focus-visible,button:focus-visible{outline:2px solid #9fd0ff;outline-offset:2px}
 .btn:active,button:active{transform:translateY(1px)}
 /* tabs: same TDK look globally */
 [class*="tab-bar"],[class*="-tabs"]{display:flex!important;flex-wrap:wrap!important;gap:6px!important;margin:14px 0 0 0!important;grid-template-columns:none!important}
-[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;margin:0!important;border:2px solid #1e40af!important;border-radius:8px!important;background:#0f172a!important;color:#93c5fd!important;padding:8px 10px!important;font-size:13px!important;min-height:32px!important;height:auto!important;cursor:pointer;transition:all .2s ease!important;text-align:center!important;white-space:nowrap!important;display:inline-block!important;align-items:center!important;justify-content:center!important;line-height:1.25!important}
+[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;margin:0!important;border:2px solid #1e40af!important;border-radius:8px!important;background:#0f172a!important;color:#93c5fd!important;padding:6px 10px!important;font-size:13px!important;min-height:28px!important;height:auto!important;cursor:pointer;transition:all .2s ease!important;text-align:center!important;white-space:nowrap!important;display:inline-block!important;align-items:center!important;justify-content:center!important;line-height:1.25!important}
 [class*="tab-btn"].active,button[class*="-tab"].active,.sniffer-tab.active{background:#1d4ed8!important;color:#ffffff!important;border-color:#3b82f6!important;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset!important}
-@media(max-width:480px){[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{min-width:72px!important;padding:7px 6px!important;font-size:12px!important}}
-@media (min-width:768px){.btn,button,a.btn{padding:5px 12px!important;font-size:12px!important;min-height:30px!important}}
+@media(max-width:480px){[class*="tab-btn"],button[class*="-tab"],.sniffer-tab{min-width:72px!important;padding:5px 6px!important;font-size:12px!important;min-height:26px!important}}
+@media (min-width:768px){.btn,button,a.btn{padding:3px 10px!important;font-size:12px!important;min-height:26px!important}}
 .btn-danger{background:#cd5c5c;border-color:#b22222}
 input,select,textarea{background:#0b3069;color:#dbeafe;border:1px solid #1e66c7;border-radius:8px;padding:4px 8px;width:100%;font-size:13px!important;min-height:30px;transition:all 0.2s ease}
 input:focus,select:focus{border-color:#20a3b9;outline:0;background:#060d28}
@@ -82,8 +82,8 @@ div[style*='border:2px solid'][style*='border-radius:8px'][style*='background:#0
 .actions-fixed{position:static;width:100%;background:transparent;padding:16px 0;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:50}
 @media(min-width:768px){.actions-fixed{padding:20px;gap:12px}}
 .page.home .wrap{padding-top:16px}
-.menu .btn{border-radius:8px!important;padding:5px 12px!important;width:auto!important;max-width:none!important;overflow:hidden;margin:0!important;display:inline-block!important;min-height:30px!important;font-size:12px!important}
-.actions .btn, form .btn, .page-actions .btn { padding:5px 12px!important; border-radius:8px!important; width:auto!important; max-width:none!important; display:inline-block!important; min-height:30px!important; font-size:12px!important }
+.menu .btn{border-radius:8px!important;padding:3px 10px!important;width:auto!important;max-width:none!important;overflow:hidden;margin:0!important;display:inline-block!important;min-height:26px!important;font-size:12px!important}
+.actions .btn, form .btn, .page-actions .btn { padding:3px 10px!important; border-radius:8px!important; width:auto!important; max-width:none!important; display:inline-block!important; min-height:26px!important; font-size:12px!important }
 table{width:100%;border-collapse:collapse;background:rgba(30,102,199,.1);border-radius:6px;border:1px solid #1e66c7;table-layout:fixed}
 th,td{padding:8px;border-bottom:1px solid #1e66c7;color:#dbeafe;font-size:13px;word-wrap:break-word;word-break:break-word}
 th{background:#1e66c7;color:#ffffff;font-weight:600}
@@ -106,8 +106,8 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 .monitor-controls .ctrl-buttons .btn{width:100%;max-width:420px;margin:6px 0}
 [class*="btn"], button[class*="btn"], a[class*="btn"], .btn, a.btn {
     border-radius: 8px !important;
-    padding: 5px 12px !important;
-    min-height: 30px !important;
+    padding: 3px 10px !important;
+    min-height: 26px !important;
     font-size: 12px !important;
     overflow: hidden !important;
 }
@@ -116,8 +116,8 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
     width: auto !important;
     max-width: none !important;
     display: inline-block !important;
-    padding: 5px 12px !important;
-    min-height: 30px !important;
+    padding: 3px 10px !important;
+    min-height: 26px !important;
     font-size: 12px !important;
 }
 .btn-row{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%}
@@ -143,7 +143,7 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
   .page h3{font-size:13px !important}
   body,.page,.wrap{font-size:15px!important}
   .note,.desc,.section-desc,small{font-size:12px!important}
-  .btn,button,a.btn{font-size:12px!important;min-height:30px!important;padding:5px 12px!important;max-width:none}
+  .btn,button,a.btn{font-size:12px!important;min-height:26px!important;padding:3px 10px!important;max-width:none}
   input,select,textarea{font-size:15px;min-height:44px!important;padding:10px}
   input[type=checkbox],input[type=radio]{width:16px;height:16px}
   table{table-layout:fixed}
@@ -179,10 +179,11 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 @media (min-width:768px){.bottom-nav{display:none}}
 @media (max-width:767px){body{padding-bottom:64px}}
 /* Home page stays intact: original large pill buttons, not the compact page style */
-.page.home .btn,.page.home button,.page.home a.btn{background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;border-radius:9999px!important;padding:8px 24px!important;cursor:pointer;text-decoration:none;display:block!important;margin:6px auto!important;font-size:16px!important;text-align:center;line-height:16px;min-height:40px!important;width:100%!important;max-width:420px!important;overflow:hidden!important;transition:all 0.2s ease}
-.page.home .home-section .btn{width:100%!important;max-width:420px!important;margin:6px auto!important;display:block!important}
-@media (min-width:768px){.page.home .btn,.page.home button,.page.home a.btn{padding:12px 32px!important;font-size:15px!important;min-height:48px!important;max-width:420px!important}}
-@media (max-width:480px){.page.home .btn,.page.home button,.page.home a.btn{font-size:15px!important;min-height:44px!important;padding:12px 20px!important;max-width:360px!important}}
+.page.home .btn,.page.home button,.page.home a.btn{background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;border-radius:9999px!important;padding:6px 20px!important;cursor:pointer;text-decoration:none;display:block!important;margin:4px auto!important;font-size:14px!important;text-align:center;line-height:1.2!important;min-height:32px!important;width:100%!important;max-width:420px!important;overflow:hidden!important;transition:all 0.2s ease}
+.page.home .home-section .btn{width:100%!important;max-width:420px!important;margin:4px auto!important;display:block!important}
+.page.home .home-hero + .home-section .btn{border-color:#ffffff!important}
+@media (min-width:768px){.page.home .btn,.page.home button,.page.home a.btn{padding:7px 26px!important;font-size:14px!important;min-height:36px!important;max-width:420px!important}}
+@media (max-width:480px){.page.home .btn,.page.home button,.page.home a.btn{font-size:13px!important;min-height:30px!important;padding:5px 16px!important;max-width:360px!important}}
 
 /* ---- Preserved pages: Harmonica player (#app) and GcodeSender (.grbl-controller) keep pre-restyle core controls ---- */
 :where(#app) button,:where(#app) .btn,:where(#app) a.btn,
@@ -211,9 +212,9 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 /* ---- Primary Home (top) and Save (bottom) keep the original large pill ---- */
 .wrap .actions.nav-inicio .btn,.wrap .nav-inicio .btn,.wrap a.btn[href='/']{
   background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;
-  border-radius:9999px!important;padding:16px 40px!important;cursor:pointer;text-decoration:none;
-  display:block!important;margin:0 auto!important;font-size:20px!important;font-weight:600!important;
-  text-align:center!important;line-height:1.2!important;min-height:52px!important;
+  border-radius:9999px!important;padding:10px 32px!important;cursor:pointer;text-decoration:none;
+  display:block!important;margin:0 auto!important;font-size:18px!important;font-weight:600!important;
+  text-align:center!important;line-height:1.2!important;min-height:40px!important;
   width:85%!important;max-width:360px!important;overflow:hidden!important;transition:all .2s ease;order:-1!important
 }
 .wrap button[data-i18n*='save' i],.wrap button[id*='save' i],
@@ -224,9 +225,9 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
 .wrap button[onclick^='saveUnikonConfig'],.wrap button[onclick^='rmSaveCfg'],
 .wrap button[onclick='saveAll()'],.wrap button[id='save']{
   background:#1e66c7!important;color:#ffffff!important;border:2px solid #20a3b9!important;
-  border-radius:9999px!important;padding:8px 24px!important;cursor:pointer;text-decoration:none;
-  display:block!important;margin:6px auto!important;font-size:16px!important;text-align:center!important;
-  line-height:16px!important;min-height:40px!important;width:100%!important;max-width:420px!important;
+  border-radius:9999px!important;padding:6px 18px!important;cursor:pointer;text-decoration:none;
+  display:block!important;margin:5px auto!important;font-size:14px!important;text-align:center!important;
+  line-height:1.2!important;min-height:32px!important;width:100%!important;max-width:420px!important;
   overflow:hidden!important;transition:all .2s ease;flex:0 0 100%!important;order:99!important
 }
 @media (min-width:768px){
@@ -237,7 +238,7 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
   .wrap button[onclick^='canSaveConfig'],.wrap button[onclick^='saveDoConfig'],
   .wrap button[onclick^='saveUnikonConfig'],.wrap button[onclick^='rmSaveCfg'],
   .wrap button[onclick='saveAll()'],.wrap button[id='save']{
-    padding:12px 32px!important;font-size:15px!important;min-height:48px!important
+    padding:8px 26px!important;font-size:14px!important;min-height:36px!important
   }
 }
 @media (max-width:480px){
@@ -248,7 +249,7 @@ th{background:#1e66c7;color:#ffffff;font-weight:600}
   .wrap button[onclick^='canSaveConfig'],.wrap button[onclick^='saveDoConfig'],
   .wrap button[onclick^='saveUnikonConfig'],.wrap button[onclick^='rmSaveCfg'],
   .wrap button[onclick='saveAll()'],.wrap button[id='save']{
-    font-size:15px!important;min-height:44px!important;padding:12px 20px!important;max-width:360px!important
+    font-size:13px!important;min-height:32px!important;padding:6px 16px!important;max-width:360px!important
   }
 }
 

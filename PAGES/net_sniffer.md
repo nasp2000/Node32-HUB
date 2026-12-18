@@ -416,3 +416,21 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Tests: native FINS fixtures cover split read request/response (2 words),
   write request (2 words), error end-code, handshake skip and garbage bounds;
   contract checks FINS sources have no send sockets.
+
+
+## 23. Thinner controls + white Home module outline (2026-12-18)
+
+- All compact buttons thinned vertically: base/TDK/S7/Omron/falas/net-sniffer
+  buttons `padding:3px 10px`, `min-height:26px`, line-height 1.15; compact table
+  action buttons `22px`; tabs `padding:6px 10px`, `min-height:28px` (mobile
+  26 px); desktop/mobile media mirrored.
+- Home page buttons thinned while keeping pill shape/width: base `6px 20px`
+  min-height 32, desktop `7px 26px` min-height 36, mobile `5px 16px` min-height 30.
+- **Home Modules buttons:** `.page.home .home-hero + .home-section .btn` gets
+  `border-color:#ffffff!important` (2 px white outline) while the rest of the
+  home sections keep their existing border colour.
+- Home top Home pill (`10px 32px`, 18 px, min-height 40) and Save pill
+  (`6px 18px` min-height 32; desktop `8px 26px` min-height 36; mobile
+  `6px 16px` min-height 32) also slightly thinner; preserved pages
+  (Harmonica `#app`, GcodeSender `.grbl-controller`) remain untouched.
+- Net-sniffer screenshot refreshed (1440×940, 61 323 B); 192/192 web tests.

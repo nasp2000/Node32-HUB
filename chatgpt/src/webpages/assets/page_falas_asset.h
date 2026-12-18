@@ -12,7 +12,7 @@ static const char FALAS_PAGE[] PROGMEM = R"rawliteral(
 <style>
   .falas-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
   /* core.css stretches every button into a full-width pill; here they are a row. */
-  .falas-actions .btn{width:auto!important;max-width:none!important;margin:0!important;padding:7px 16px!important;border-radius:8px!important;min-height:36px!important;font-size:13px!important}
+  .falas-actions .btn{width:auto!important;max-width:none!important;margin:0!important;padding:4px 12px!important;border-radius:8px!important;min-height:28px!important;font-size:13px!important}
   .falas-status{color:#9fd0ff;font-size:13px}
   .section-box{margin:18px 0;padding:16px;background:#0f172a;border:2px solid #1e40af;border-radius:8px}
   .section-title{margin:0 0 4px 0;text-align:left}

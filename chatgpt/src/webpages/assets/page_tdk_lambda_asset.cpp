@@ -28,16 +28,16 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
      and `[class*="btn"]`). This console is dense: its compact controls must
      win, so the page re-declares those properties with the same weight.
      The Home button is an anchor with class 'btn', so it keeps the core look. */
-  .tdk-lambda button{width:auto;max-width:none;margin:0;padding:5px 12px!important;min-height:30px!important;border-radius:8px!important;display:inline-block;font-size:12px!important;line-height:1.2}
-  .tdk-lambda .tdk-tab-btn{padding:8px 10px!important;min-height:32px!important;border-radius:8px!important;font-size:13px!important}
+  .tdk-lambda button{width:auto;max-width:none;margin:0;padding:3px 10px!important;min-height:26px!important;border-radius:8px!important;display:inline-block;font-size:12px!important;line-height:1.15}
+  .tdk-lambda .tdk-tab-btn{padding:6px 10px!important;min-height:28px!important;border-radius:8px!important;font-size:13px!important}
   /* the −/+ steppers are 26x28 squares next to a 58-64 px value box */
   .tdk-lambda .tdk-step button{width:26px;height:28px;padding:0!important;min-height:28px!important;border-radius:4px!important;font-size:16px!important}
-  .tdk-lambda .tdk-tbl .btn,.tdk-lambda .tdk-tbl button{padding:4px 10px!important;min-height:26px!important;border-radius:6px!important;font-size:12px!important}
+  .tdk-lambda .tdk-tbl .btn,.tdk-lambda .tdk-tbl button{padding:3px 8px!important;min-height:22px!important;border-radius:6px!important;font-size:12px!important}
   /* ↑ ↓ ⧉ ✕ per row: 24 px squares, four of them in one cell */
   .tdk-lambda .tdk-rowbtns button{width:24px;height:24px;padding:0!important;min-height:24px!important;border-radius:4px!important;font-size:12px!important;margin-left:2px}
   .tdk-panel{display:none}
   .tdk-panel.active{display:block}
-  @media(max-width:480px){.tdk-tab-btn{min-width:72px;padding:7px 6px!important;font-size:12px!important}}
+  @media(max-width:480px){.tdk-tab-btn{min-width:72px;padding:5px 6px!important;font-size:12px!important;min-height:26px!important}}
   .tdk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
   @media (min-width:700px){.tdk-val.wide{grid-column:span 2}}
   /* the catalogue rows: core would stretch every button to 100% of the cell */
@@ -103,7 +103,7 @@ const char PAGE_TDK_LAMBDA[] PROGMEM = R"rawliteral(
   .tdk-row.tdk-checks{align-items:center}
   .tdk-checks > label{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
   .tdk-checks > label input[type=checkbox]{margin:0;flex:0 0 auto}
-  .tdk-row > .btn,.tdk-row > button{width:auto;max-width:none;margin:0;flex:0 0 auto;padding:8px 16px;min-height:36px;display:inline-block}
+  .tdk-row > .btn,.tdk-row > button{width:auto;max-width:none;margin:0;flex:0 0 auto;padding:5px 12px;min-height:28px;display:inline-block}
   .tdk-field{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#94a3b8}
   .tdk-field input,.tdk-field select{min-height:30px}
   canvas#tdkChart{width:100%;height:270px;background:#020617;border:1px solid #1e293b;border-radius:8px;display:block;cursor:help}

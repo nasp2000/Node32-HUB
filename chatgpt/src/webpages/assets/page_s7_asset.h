@@ -8,7 +8,7 @@ static const char PAGE_S7_HTML[] PROGMEM = R"S7HTML(<div class='page s7'><div cl
 /* Same editor metrics as /modbus-tcp (`.mb-compact`, T48-14) and the same
    colours/radii for cards, fields, table rows and buttons. core.css forces
    36-40 px controls and 48 px full-width pills with !important. */
-.s7 .s7-compact{width:auto!important;max-width:none!important;margin:0!important;padding:5px 12px!important;border-radius:4px!important;min-height:30px!important;height:auto!important;display:inline-block!important;line-height:1.2;font-size:12px!important}
+.s7 .s7-compact{width:auto!important;max-width:none!important;margin:0!important;padding:3px 10px!important;border-radius:4px!important;min-height:26px!important;height:auto!important;display:inline-block!important;line-height:1.2;font-size:12px!important}
 .s7 .s7-compact.s7-x{padding:3px 8px!important;min-height:22px!important;font-size:11px!important;border-radius:3px!important}
 /* core.css has no .section-box: draw the box the Modbus sections use. */
 .s7 .section-box{border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px}
