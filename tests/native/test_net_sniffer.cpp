@@ -1458,8 +1458,6 @@ TEST_CASE("FINS detection and parser: read/write memory area, correlation, split
     CHECK(hcol.count == 0u);
     CHECK(ctx.frames >= 1u);
     CHECK(ctx.malformed == 0u);
-}
-
     NetSnifferTuple s7Tuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 102u};
     NetSnifferTuple mbTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 502u};
     CHECK(netSnifferProtoProbe(&s7Tuple) == NET_SNIFFER_PROTO_S7COMM);

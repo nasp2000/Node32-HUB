@@ -127,7 +127,6 @@ static inline void netSnifferFinsEmit(const NetSnifferTuple* tuple, uint8_t dir,
     obs.protocol = NET_SNIFFER_PROTO_FINS;
     netSnifferProtoFillSides(&obs, tuple);
     (void)dir;
-    netSnifferFinsDirBuf* unused = nullptr; (void)unused;
     obs.kind = kind;
     obs.area = area;
     obs.address = addr;
