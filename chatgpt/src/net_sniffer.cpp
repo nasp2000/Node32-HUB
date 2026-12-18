@@ -107,7 +107,7 @@ static void netSnifferSyncFlowStats() {
             fi.clientPort = f.port[clientIdx];
             fi.serverIp = f.ip[serverIdx];
             fi.serverPort = f.port[serverIdx];
-            fi.protocol = netSnifferProtoFromPort(f.serverPort);
+            fi.protocol = netSnifferProtoFromPort(fi.serverPort);
             if (fi.protocol == NET_SNIFFER_PROTO_UNKNOWN) {
                 fi.protocol = netSnifferProtoFromPort(f.port[0]);
             }
