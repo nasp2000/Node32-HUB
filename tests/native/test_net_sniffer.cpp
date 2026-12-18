@@ -3,6 +3,7 @@
 #include "../../chatgpt/src/net_sniffer_capture.h"
 #include "../../chatgpt/src/net_sniffer_proto.h"
 #include "../../chatgpt/src/net_sniffer_match.h"
+#include "../../chatgpt/src/net_sniffer_symbols.h"
 #include "../../chatgpt/src/net_sniffer_tcp.h"
 #include "../../chatgpt/src/net_sniffer_modbus_tcp.h"
 #include "../../chatgpt/src/net_sniffer_s7.h"
@@ -1783,4 +1784,70 @@ TEST_CASE("Match rules select by protocol/address and scale, never by value") {
     CHECK(netSnifferRuleScaledValue(&mb, &mo) == doctest::Approx(85.5));
     mo.address = 101u;
     CHECK_FALSE(netSnifferRuleMatches(&mb, &mo));
+}
+
+
+// ---------------------------------------------------------------------------
+// Symbol dictionary decoding (S7 / Modbus / Omron) — value decoding only.
+// ---------------------------------------------------------------------------
+
+TEST_CASE("Symbol dictionary decodes types/scales and matches by protocol address") {
+    NetSnifferSymbol sym = {};
+    sym.protocol = NET_SNIFFER_PROTO_S7COMM;
+    sym.db = 14000u;
+    sym.addr = 2u;            // word index -> byte offset 4
+    sym.addrWord = 1u;
+    sym.area = 0x84u;
+    sym.type = NET_SNIFFER_SYM_FLOAT32;
+    snprintf(sym.name, sizeof(sym.name), "temp");
+    snprintf(sym.unit, sizeof(sym.unit), "C");
+    sym.scale = 1.0f;
+    sym.bias = 0.0f;
+
+    // 14.5f = 0x41680000
+    CHECK(netSnifferSymDecode(NET_SNIFFER_SYM_FLOAT32, 0x41680000u, 4u) == doctest::Approx(14.5));
+    CHECK(netSnifferSymDecode(NET_SNIFFER_SYM_INT16, 0xFFFFu, 2u) == doctest::Approx(-1.0));
+    CHECK(netSnifferSymDecode(NET_SNIFFER_SYM_UINT16, 0xFFFFu, 2u) == doctest::Approx(65535.0));
+    CHECK(netSnifferSymDecode(NET_SNIFFER_SYM_INT32, 0xFFFFFFFFu, 4u) == doctest::Approx(-1.0));
+    CHECK(netSnifferSymDecode(NET_SNIFFER_SYM_BOOL, 5u, 1u) == doctest::Approx(1.0));
+    CHECK(netSnifferSymDecode(NET_SNIFFER_SYM_BYTE, 0x1FFu, 1u) == doctest::Approx(255.0));
+    CHECK(netSnifferSymScaledValue(&sym, 0x41680000u, 4u) == doctest::Approx(14.5));
+    sym.scale = 2.0f; sym.bias = 0.5f;
+    CHECK(netSnifferSymScaledValue(&sym, 0x41680000u, 4u) == doctest::Approx(29.5));
+    CHECK(strcmp(netSnifferSymTypeName(NET_SNIFFER_SYM_FLOAT32), "REAL") == 0);
+    CHECK(netSnifferSymTypeFromName("DINT") == NET_SNIFFER_SYM_INT32);
+    CHECK(netSnifferSymTypeFromName("word") == NET_SNIFFER_SYM_UNKNOWN);
+
+    CHECK(netSnifferSymbolMatchesObs(&sym, 0xC0A80121u, NET_SNIFFER_PROTO_S7COMM, 1u,
+                                     0x84u, 14000u, 4u, 4u));
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&sym, 0xC0A80121u, NET_SNIFFER_PROTO_S7COMM, 1u,
+                                          0x83u, 14000u, 4u, 4u));
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&sym, 0xC0A80121u, NET_SNIFFER_PROTO_S7COMM, 1u,
+                                          0x84u, 14001u, 4u, 4u));
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&sym, 0xC0A80121u, NET_SNIFFER_PROTO_S7COMM, 1u,
+                                          0x84u, 14000u, 6u, 6u));
+
+    // Modbus symbol: unit id optional, address match only.
+    NetSnifferSymbol mb = {};
+    mb.protocol = NET_SNIFFER_PROTO_MODBUS_TCP;
+    mb.addr = 100u;
+    mb.type = NET_SNIFFER_SYM_INT16;
+    snprintf(mb.name, sizeof(mb.name), "pressure");
+    CHECK(netSnifferSymbolMatchesObs(&mb, 0u, NET_SNIFFER_PROTO_MODBUS_TCP, 1u, 0u, 0u, 0u, 100u));
+    CHECK(netSnifferSymbolMatchesObs(&mb, 0u, NET_SNIFFER_PROTO_MODBUS_TCP, 7u, 0u, 0u, 0u, 100u));
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&mb, 0u, NET_SNIFFER_PROTO_MODBUS_TCP, 1u, 0u, 0u, 0u, 101u));
+    mb.unitId = 7u;
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&mb, 0u, NET_SNIFFER_PROTO_MODBUS_TCP, 1u, 0u, 0u, 0u, 100u));
+    CHECK(netSnifferSymbolMatchesObs(&mb, 0u, NET_SNIFFER_PROTO_MODBUS_TCP, 7u, 0u, 0u, 0u, 100u));
+
+    // Omron/FINS dictionary entry preloaded for the FINS parser.
+    NetSnifferSymbol om = {};
+    om.protocol = NET_SNIFFER_PROTO_FINS;
+    om.area = 0x82u;
+    om.addr = 10u;
+    om.type = NET_SNIFFER_SYM_UINT16;
+    snprintf(om.name, sizeof(om.name), "dm10");
+    CHECK(netSnifferSymbolMatchesObs(&om, 0u, NET_SNIFFER_PROTO_FINS, 0u, 0x82u, 0u, 10u, 10u));
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&om, 0u, NET_SNIFFER_PROTO_FINS, 0u, 0x83u, 0u, 10u, 10u));
+    CHECK_FALSE(netSnifferSymbolMatchesObs(&om, 0u, NET_SNIFFER_PROTO_FINS, 0u, 0x82u, 0u, 11u, 11u));
 }

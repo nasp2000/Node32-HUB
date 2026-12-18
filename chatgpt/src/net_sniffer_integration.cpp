@@ -50,6 +50,19 @@ static void formatIp(uint32_t ip, char* out, size_t cap) {
              (unsigned)((ip >> 8) & 0xFFu), (unsigned)(ip & 0xFFu));
 }
 
+static void copySymbolText(char* out, size_t cap, const char* in) {
+    if (!out || cap == 0u) return;
+    size_t n = 0u;
+    if (in) {
+        for (const char* p = in; *p && n + 1u < cap; ++p) {
+            char c = *p;
+            if (c == ',' || c == '\r' || c == '\n' || c == '"' || c == '\\') c = ' ';
+            out[n++] = c;
+        }
+    }
+    out[n] = '\0';
+}
+
 static NetSnifferLineInjectFn s_rxInjectFn = nullptr;
 
 // Double-buffered active rule set: reload writes the inactive set, then swaps
@@ -60,6 +73,8 @@ struct RuleSet {
     uint8_t count;
     uint32_t hits[NET_SNIFFER_MATCH_RULES_MAX];
     NetSnifferMatchRule rules[NET_SNIFFER_MATCH_RULES_MAX];
+    uint8_t symbolCount;
+    NetSnifferSymbol symbols[NET_SNIFFER_SYMBOLS_MAX];
 };
 static RuleSet s_ruleSets[2];
 static portMUX_TYPE s_cfgMux = portMUX_INITIALIZER_UNLOCKED;
@@ -70,7 +85,7 @@ static SemaphoreHandle_t s_reloadMutex = nullptr;
 #if ENABLE_MODBUS==1
 static const char SNIFFER_RAW_HEADER[] =
     "timestamp,peer_ip,protocol,peer_port,kind,function_code,unit_id,area,db,offset,address,"
-    "data_len,value,value32,quality,correlated,error_class";
+    "data_len,value,value32,quality,correlated,error_class,symbol,scaled,unit";
 static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 32768u;
 
 struct CsvStream {
@@ -175,8 +190,8 @@ static bool csvFlushPending(CsvStream& s, bool raw) {
     portEXIT_CRITICAL(&s_csvMux);
 
     const bool ok = raw
-        ? modbusCsvAppendRowsForDay(String(buf), "SNIFFER", SNIFFER_RAW_HEADER, day)
-        : modbusCsvAppendRowsForDay(String(buf), "MODBUS", nullptr, day);
+        ? modbusCsvAppendBufferForDay(buf, len, "SNIFFER", SNIFFER_RAW_HEADER, day)
+        : modbusCsvAppendBufferForDay(buf, len, "MODBUS", nullptr, day);
 
     portENTER_CRITICAL(&s_csvMux);
     s.flushing = false;
@@ -195,8 +210,8 @@ static void csvEnqueue(CsvStream& s, const char* line, size_t len, bool raw, con
     if (!line || len == 0u) return;
     if (!ensureStream(s)) {
         const bool ok = raw
-            ? modbusCsvAppendRowsForDay(String(line), "SNIFFER", SNIFFER_RAW_HEADER, day)
-            : modbusCsvAppendRowsForDay(String(line), "MODBUS", nullptr, day);
+            ? modbusCsvAppendBufferForDay(line, len, "SNIFFER", SNIFFER_RAW_HEADER, day)
+            : modbusCsvAppendBufferForDay(line, len, "MODBUS", nullptr, day);
         portENTER_CRITICAL(&s_csvMux);
         s.totalLines++;
         if (ok) s.flushedLines++; else s.dropped++;
@@ -264,12 +279,31 @@ static int findMatchIndex(const NetSnifferMatchRule* rules, uint8_t count,
     return -1;
 }
 
-static void appendRawLine(const NetSnifferObservation* obs, const char* ts, const char* day) {
+static int findSymbolIndex(const NetSnifferSymbol* symbols, uint8_t count,
+                           const NetSnifferObservation* obs) {
+    for (uint8_t i = 0u; i < count; ++i) {
+        if (netSnifferSymbolMatchesObs(&symbols[i], obs->peerIp, obs->protocol,
+                                       obs->unitId, obs->area, obs->dbNumber,
+                                       obs->offset, obs->address)) return (int)i;
+    }
+    return -1;
+}
+
+static void appendRawLine(const NetSnifferObservation* obs, const char* ts, const char* day,
+                          const NetSnifferSymbol* sym) {
     char ip[16];
     formatIp(obs->peerIp, ip, sizeof(ip));
     char row[384];
+    char symText[36] = "";
+    char scaledText[24] = "";
+    if (sym) {
+        const uint32_t raw32 = (obs->dataLength > 2u) ? obs->value32 : (uint32_t)obs->value;
+        const double scaled = netSnifferSymScaledValue(sym, raw32, (uint8_t)obs->dataLength);
+        snprintf(symText, sizeof(symText), "%s", sym->name);
+        snprintf(scaledText, sizeof(scaledText), "%.4g", scaled);
+    }
     const int n = snprintf(row, sizeof(row),
-             "%s,%s,%u,%u,%u,%u,%u,0x%02X,%u,%lu,%u,%u,%u,%lu,%lu,%u,%u,%u\n",
+             "%s,%s,%u,%u,%u,%u,%u,0x%02X,%u,%lu,%u,%u,%u,%lu,%u,%u,%u,%s,%s,%s\n",
              ts, ip, (unsigned)obs->protocol, (unsigned)obs->peerPort,
              (unsigned)obs->kind, (unsigned)obs->functionCode,
              (unsigned)obs->unitId, (unsigned)obs->area,
@@ -277,7 +311,8 @@ static void appendRawLine(const NetSnifferObservation* obs, const char* ts, cons
              (unsigned)obs->address, (unsigned)obs->dataLength,
              (unsigned)obs->value, (unsigned long)obs->value32,
              (unsigned)obs->quality, (unsigned)obs->correlated,
-             (unsigned)obs->errorClass);
+             (unsigned)obs->errorClass,
+             symText, scaledText, sym ? sym->unit : "");
     if (n <= 0) return;
     size_t len = (size_t)n;
     if (len >= sizeof(row)) len = sizeof(row) - 1u;
@@ -337,12 +372,42 @@ void netSnifferIntegrationReloadConfig() {
     dst.rawCsv = false;
     dst.dailyCsv = true;
     dst.count = 0u;
+    dst.symbolCount = 0u;
     memset(dst.hits, 0, sizeof(dst.hits));
 
     JsonVariant sec = configManager.getSection("sniffer");
     if (sec.is<JsonObject>()) {
         dst.rawCsv = sec["raw_csv"] | false;
         dst.dailyCsv = sec["daily_csv"] | true;
+        JsonVariant symbols = sec["symbols"];
+        if (symbols.is<JsonArray>()) {
+            for (JsonVariant sv : symbols.as<JsonArray>()) {
+                if (dst.symbolCount >= NET_SNIFFER_SYMBOLS_MAX) break;
+                JsonObject o = sv.as<JsonObject>();
+                if (o.isNull()) continue;
+                const uint8_t sp = (uint8_t)(o["protocol"] | 0);
+                if (sp != NET_SNIFFER_PROTO_MODBUS_TCP &&
+                    sp != NET_SNIFFER_PROTO_S7COMM &&
+                    sp != NET_SNIFFER_PROTO_FINS) continue;
+                NetSnifferSymbol& sym = dst.symbols[dst.symbolCount];
+                memset(&sym, 0, sizeof(sym));
+                sym.protocol = sp;
+                sym.db = (uint16_t)(o["db"] | 0);
+                sym.addr = (uint32_t)(o["addr"] | 0);
+                sym.addrWord = (o["addr_word"] | false) ? 1u : 0u;
+                sym.unitId = (uint8_t)(o["unit_id"] | 0);
+                sym.area = (uint8_t)(o["area"] | 0);
+                sym.type = (uint8_t)(o["type"] | 0);
+                if (sym.type > NET_SNIFFER_SYM_FLOAT32) sym.type = NET_SNIFFER_SYM_UNKNOWN;
+                copySymbolText(sym.name, sizeof(sym.name), (const char*)(o["name"] | ""));
+                copySymbolText(sym.unit, sizeof(sym.unit), (const char*)(o["unit"] | ""));
+                copySymbolText(sym.comment, sizeof(sym.comment), (const char*)(o["comment"] | ""));
+                if (!sym.name[0]) snprintf(sym.name, sizeof(sym.name), "symbol");
+                sym.scale = (float)(o["scale"] | 1.0);
+                sym.bias = (float)(o["bias"] | 0.0);
+                dst.symbolCount++;
+            }
+        }
         JsonVariant rules = sec["rules"];
         if (rules.is<JsonArray>()) {
             for (JsonVariant rv : rules.as<JsonArray>()) {
@@ -398,14 +463,19 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
 #if ENABLE_MODBUS==1
     if (!obs) return;
 
-    bool loaded, raw = false, daily = false, hasMatch = false;
+    bool loaded, raw = false, daily = false, hasMatch = false, hasSym = false;
     NetSnifferMatchRule matched = {};
+    NetSnifferSymbol matchedSym = {};
     portENTER_CRITICAL(&s_cfgMux);
     loaded = s_cfgLoaded;
     if (loaded) {
         RuleSet& rs = s_ruleSets[s_activeSet];
         raw = rs.rawCsv;
         daily = rs.dailyCsv;
+        if (raw) {
+            const int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
+            if (si >= 0) { matchedSym = rs.symbols[si]; hasSym = true; }
+        }
         if (daily) {
             const int mi = findMatchIndex(rs.rules, rs.count, obs);
             if (mi >= 0) {
@@ -422,6 +492,10 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
         RuleSet& rs = s_ruleSets[s_activeSet];
         raw = s_cfgLoaded && rs.rawCsv;
         daily = s_cfgLoaded && rs.dailyCsv;
+        if (raw) {
+            const int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
+            if (si >= 0) { matchedSym = rs.symbols[si]; hasSym = true; }
+        }
         if (daily) {
             const int mi = findMatchIndex(rs.rules, rs.count, obs);
             if (mi >= 0) {
@@ -439,7 +513,7 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
     char day[12];
     snifferDayFromTs(ts, day);
 
-    if (raw) appendRawLine(obs, ts, day);
+    if (raw) appendRawLine(obs, ts, day, hasSym ? &matchedSym : nullptr);
     if (daily && hasMatch) appendDailyLine(obs, ts, matched, day);
 #else
     (void)obs;
@@ -545,6 +619,43 @@ uint32_t netSnifferCsvLastFlushMs() {
     return v;
 #else
     return 0u;
+#endif
+}
+
+bool netSnifferResolveSymbol(uint8_t protocol, uint32_t peerIp, uint16_t unitId,
+                             uint8_t area, uint16_t dbNumber, uint32_t offset,
+                             uint16_t address, uint32_t value, uint32_t value32,
+                             uint16_t dataLen, char* name, size_t nameCap,
+                             char* unit, size_t unitCap, double* scaled) {
+#if ENABLE_MODBUS==1
+    bool found = false;
+    char nbuf[32] = "";
+    char ubuf[12] = "";
+    double sv = 0.0;
+    portENTER_CRITICAL(&s_cfgMux);
+    const RuleSet& rs = s_ruleSets[s_activeSet];
+    for (uint8_t i = 0u; i < rs.symbolCount; ++i) {
+        const NetSnifferSymbol& sym = rs.symbols[i];
+        if (!netSnifferSymbolMatchesObs(&sym, peerIp, protocol, unitId, area,
+                                        dbNumber, offset, address)) continue;
+        snprintf(nbuf, sizeof(nbuf), "%s", sym.name);
+        snprintf(ubuf, sizeof(ubuf), "%s", sym.unit);
+        const uint32_t raw32 = (dataLen > 2u) ? value32 : value;
+        sv = netSnifferSymScaledValue(&sym, raw32, (uint8_t)dataLen);
+        found = true;
+        break;
+    }
+    portEXIT_CRITICAL(&s_cfgMux);
+    if (!found) return false;
+    if (name && nameCap) snprintf(name, nameCap, "%s", nbuf);
+    if (unit && unitCap) snprintf(unit, unitCap, "%s", ubuf);
+    if (scaled) *scaled = sv;
+    return true;
+#else
+    (void)protocol; (void)peerIp; (void)unitId; (void)area; (void)dbNumber;
+    (void)offset; (void)address; (void)value; (void)value32; (void)dataLen;
+    (void)name; (void)nameCap; (void)unit; (void)unitCap; (void)scaled;
+    return false;
 #endif
 }
 

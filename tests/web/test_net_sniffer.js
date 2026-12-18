@@ -307,8 +307,8 @@ function text(doc, id) {
   assertEq(moved[0].querySelector('[data-k="unit_id"]').disabled, true, 'S7 unit id disabled');
 
   // Tabs + CSV logging toggles + match rule rows (add/remove/save).
-  assertEq(doc.querySelectorAll('.sniffer-tab').length, 4, 'four tabs');
-  assertEq(doc.querySelectorAll('.sniffer-panel').length, 4, 'four panels');
+  assertEq(doc.querySelectorAll('.sniffer-tab').length, 5, 'five tabs');
+  assertEq(doc.querySelectorAll('.sniffer-panel').length, 5, 'five panels');
   win.snifferShowTab('rules');
   assert(doc.getElementById('snifferTabRules').classList.contains('active'), 'rules tab active');
   assert(!doc.getElementById('snifferTabStatus').classList.contains('active'), 'status tab hidden');
@@ -354,6 +354,7 @@ function text(doc, id) {
   assertEq(saved.rules[0].db, 0, 'saved Modbus db normalized');
   assertEq(saved.rules[0].addr_word, false, 'saved Modbus addr_word normalized');
   assertEq(saved.enabled, true, 'saved enabled');
+  assert(Array.isArray(saved.symbols), 'saved symbols array');
   assertEq(saved.rules[0].label, 'pressure', 'saved label');
   assertEq(saved.rules[0].unit, 'bar', 'saved unit');
   assertEq(saved.rules[0].scale, 2, 'saved scale');
@@ -406,6 +407,43 @@ function text(doc, id) {
   assertEq(over32.ok, false, '33 rules rejected');
   assertEq(over32.reason, 'too_many', '33 rules reason');
   assertEq(doc.querySelectorAll('#snifferRulesBody tr').length <= 32, true, 'rule row table bounds');
+
+  // Symbol dictionary: JSON/CSV parse, tooltips, auto-fill rule and values label.
+  var symJson = win.snifferParseSymbolsText(JSON.stringify([
+    { protocol: 2, db: 14000, addr: 2, addr_word: true, unit_id: 0, area: 132, type: 7,
+      name: 'temp', unit: 'C', scale: 1, bias: 0, comment: 'forno' }
+  ]));
+  assert(symJson.ok && symJson.symbols.length === 1, 'symbols JSON parsed');
+  assertEq(symJson.symbols[0].type, 7, 'symbol REAL type');
+  assertEq(symJson.symbols[0].addr_word, true, 'symbol word offset');
+  var symCsv = win.snifferParseSymbolsText(
+    'protocol,db,addr,addr_word,unit_id,area,type,name,unit,scale,bias,comment\n' +
+    '1,0,100,0,7,0,INT16,pressure,bar,0.01,0,line');
+  assert(symCsv.ok && symCsv.symbols.length === 1, 'symbols CSV parsed');
+  assertEq(symCsv.symbols[0].protocol, 1, 'CSV symbol protocol');
+  assertEq(symCsv.symbols[0].type, 3, 'CSV symbol INT16 type');
+  assertEq(symCsv.symbols[0].unit_id, 7, 'CSV symbol unit');
+  var badSym = win.snifferParseSymbolsText(JSON.stringify([{ protocol: 9, name: 'x' }]));
+  assertEq(badSym.ok, false, 'bad symbol protocol rejected');
+  assertEq(badSym.reason, 'symbol', 'bad symbol reason');
+  win.snifferSetSymbols(symJson.symbols);
+  var symRow = doc.querySelector('#snifferSymbolsBody tr');
+  assert(symRow, 'symbol row rendered');
+  assert(symRow.querySelector('[data-k="name"]').title.length > 0, 'symbol name tooltip');
+  assert(symRow.querySelector('[data-k="type"]').title.length > 0, 'symbol type tooltip');
+  assertEq(symRow.querySelector('[data-k="db"]').disabled, false, 'S7 symbol DB enabled');
+  assertEq(symRow.querySelector('[data-k="unit_id"]').disabled, true, 'S7 symbol unit disabled');
+  var ruleCountBefore = doc.querySelectorAll('#snifferRulesBody tr').length;
+  symRow.querySelector('.sniffer-sym-to-rule').click();
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, ruleCountBefore + 1, 'symbol creates rule row');
+  var newRule = doc.querySelectorAll('#snifferRulesBody tr')[ruleCountBefore];
+  assertEq(newRule.querySelector('[data-k="label"]').value, 'temp', 'rule label from symbol');
+  assertEq(newRule.querySelector('[data-k="db"]').value, '14000', 'rule DB from symbol');
+  assertEq(newRule.querySelector('[data-k="addr"]').value, '2', 'rule addr from symbol');
+  assertEq(newRule.querySelector('[data-k="addr_word"]').value, '1', 'rule word from symbol');
+  assertEq(newRule.querySelector('[data-k="area"]').value, '132', 'rule area from symbol');
+  assert(win.snifferValueText({ p: 2, dl: 4, v32: 1094713344, v: 0, sym: 'temp', su: 'C', sv: 14.5 }).indexOf('temp: 14.5 C') >= 0,
+      'values text resolves symbol');
 
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');

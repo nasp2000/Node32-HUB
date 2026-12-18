@@ -44,6 +44,11 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 .net-sniffer .check-row{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;color:#e2e8f0;line-height:1.4}
 .net-sniffer .check-row input{margin-top:2px}
 .net-sniffer .rules-table{min-width:1280px}
+.net-sniffer .symbols-table{min-width:1480px}
+.net-sniffer .symbols-table input,.net-sniffer .symbols-table select{box-sizing:border-box;width:100%;min-width:64px;padding:4px 6px !important;font-size:12px !important}
+.net-sniffer .symbols-table input[data-k='name']{min-width:140px}
+.net-sniffer .symbols-table input[data-k='comment']{min-width:170px}
+.net-sniffer .symbols-table td:last-child{white-space:nowrap}
 .net-sniffer .rules-table input:disabled,.net-sniffer .rules-table select:disabled{opacity:.45;cursor:not-allowed}
 .net-sniffer .rules-table .sniffer-hits{font-family:monospace;font-size:12px;color:#93c5fd;white-space:nowrap}
 .net-sniffer .rules-table td:last-child{white-space:nowrap}
@@ -64,6 +69,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
   <button type='button' class='sniffer-tab' data-tab='values' onclick='snifferShowTab("values")' title='Observed values table and protocol filter' data-i18n-title='snifferTabValuesTip' data-i18n='snifferTabValues'>Observed values</button>
   <button type='button' class='sniffer-tab' data-tab='logging' onclick='snifferShowTab("logging")' title='CSV logging options' data-i18n-title='snifferTabLoggingTip' data-i18n='snifferTabLogging'>CSV logging</button>
   <button type='button' class='sniffer-tab' data-tab='rules' onclick='snifferShowTab("rules")' title='Line matching rules for the daily CSV' data-i18n-title='snifferTabRulesTip' data-i18n='snifferTabRules'>Match rules</button>
+  <button type='button' class='sniffer-tab' data-tab='symbols' onclick='snifferShowTab("symbols")' title='S7, Modbus and Omron symbol dictionary' data-i18n-title='snifferTabSymbolsTip' data-i18n='snifferTabSymbols'>Symbols</button>
 </div>
 
 <section id='snifferTabStatus' class='sniffer-panel active'>
@@ -79,6 +85,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <div class='status-item'><span class='status-label' data-i18n='snifferFramesLbl'>Worker frames / bytes</span><span class='status-value' id='snifferWorkerFrames'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferFlowsLbl'>Flows active / capacity</span><span class='status-value' id='snifferFlows'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferLastRefreshLbl'>Last refresh</span><span class='status-value' id='snifferLastRefresh'>--</span></div>
+    <div class='status-item' title='Worker frames processed per second since the previous status refresh' data-i18n-title='snifferTipPps'><span class='status-label' data-i18n='snifferPpsLbl'>Worker pps</span><span class='status-value' id='snifferPps'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferCsvLbl'>CSV writes / RX injects</span><span class='status-value' id='snifferCsv'>--</span></div>
     <div class='status-item' title='Raw SNIFFER lines / matched daily MODBUS lines' data-i18n-title='snifferTipCsvLines'><span class='status-label' data-i18n='snifferCsvLinesLbl'>CSV raw / daily lines</span><span class='status-value' id='snifferCsvLines'>--</span></div>
     <div class='status-item' title='Last CSV flush status, buffered bytes and dropped lines' data-i18n-title='snifferTipCsvState'><span class='status-label' data-i18n='snifferCsvStateLbl'>Last flush / buffer</span><span class='status-value' id='snifferCsvState'>--</span></div>
@@ -180,10 +187,45 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
   </div>
 </div>
 </section>
+
+<section id='snifferTabSymbols' class='sniffer-panel'>
+<div class='section-box'>
+  <h2 class='section-title' data-i18n='snifferSymbolsTitle'>&#128218; Symbol Dictionary</h2>
+  <p class='hint' data-i18n='snifferSymbolsHint'>Map S7 / Modbus / Omron addresses to readable names, types, units and scaling. Import or export JSON/CSV; the Values table and raw CSV resolve matching symbols automatically.</p>
+  <div class='table-wrap'>
+    <table class='symbols-table'>
+      <thead><tr>
+        <th title='Protocol of this symbol' data-i18n-title='snifferTipSymProto' data-i18n='snifferRuleProto'>Protocol</th>
+        <th title='S7 DB number (ignored for Modbus/Omron)' data-i18n-title='snifferTipSymDb' data-i18n='snifferRuleDb'>DB</th>
+        <th title='Register address / byte offset / Omron address' data-i18n-title='snifferTipSymAddr' data-i18n='snifferRuleAddr'>Address / Offset</th>
+        <th title='S7 offset unit (bytes or words)' data-i18n-title='snifferTipRuleAddrUnit' data-i18n='snifferRuleAddrUnit'>S7 Unit</th>
+        <th title='Optional Modbus unit id (0 = any)' data-i18n-title='snifferTipRuleUnitId' data-i18n='snifferRuleUnitId'>Unit ID</th>
+        <th title='Optional area (S7 0x81..0x84, Omron FINS area code, 0 = any)' data-i18n-title='snifferTipSymArea' data-i18n='snifferRuleArea'>Area</th>
+        <th title='Value data type for decoding' data-i18n-title='snifferTipSymType' data-i18n='snifferSymType'>Type</th>
+        <th title='Readable symbol name' data-i18n-title='snifferTipSymName' data-i18n='snifferSymName'>Name</th>
+        <th title='Engineering unit' data-i18n-title='snifferTipRuleUnit' data-i18n='snifferRuleUnit'>Unit</th>
+        <th title='Value multiplier: scaled = decoded * scale + bias' data-i18n-title='snifferTipRuleScale' data-i18n='snifferRuleScale'>Scale</th>
+        <th title='Value bias added after scaling' data-i18n-title='snifferTipRuleBias' data-i18n='snifferRuleBias'>Bias</th>
+        <th title='Optional operator comment' data-i18n-title='snifferTipSymComment' data-i18n='snifferSymComment'>Comment</th>
+        <th title='Add rule or remove this symbol' data-i18n-title='snifferTipSymActions'></th>
+      </tr></thead>
+      <tbody id='snifferSymbolsBody'></tbody>
+    </table>
+  </div>
+  <div class='pager'>
+    <button type='button' id='snifferAddSymbol' class='btn' title='Add an empty dictionary symbol' data-i18n-title='snifferTipAddSym' data-i18n='snifferBtnAddSym'>&#10133; Add symbol</button>
+    <button type='button' id='snifferSaveSymbols' class='btn' title='Save dictionary and settings' data-i18n-title='snifferTipSaveSymbols' data-i18n='snifferBtnSave'>&#128190; Save</button>
+    <button type='button' id='snifferImportSymbols' class='btn' title='Import symbol dictionary from JSON or CSV' data-i18n-title='snifferTipImportSym' data-i18n='snifferBtnImportSym'>&#11014; Import</button>
+    <button type='button' id='snifferExportSymbols' class='btn' title='Download symbol dictionary as JSON' data-i18n-title='snifferTipExportSym' data-i18n='snifferBtnExportSym'>&#11015; Export</button>
+    <input type='file' id='snifferSymbolsFile' accept='.json,.csv,application/json,text/csv' style='display:none'>
+    <span id='snifferSymbolsMsg' class='msg' role='status'></span>
+  </div>
+</div>
+</section>
 </div></main>
 <script>
 var SNIFFER_PAGE_SIZE = 10;
-var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false, cfgEnabled: true };
+var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false, cfgEnabled: true, lastStatusMs: 0, lastWorkerFrames: null };
 
 function snifferT(k, fb) {
   try {
@@ -260,6 +302,17 @@ function snifferRenderStatus(d) {
   snifferSet('snifferFlows', String(fl.active || 0) + ' / ' + String(fl.capacity || 0) + ' (' + String(fl.created || 0) + ' created, ' + String(fl.expired || 0) + ' expired)');
   var now = new Date();
   snifferSet('snifferLastRefresh', now.toTimeString().substring(0, 8));
+  var nowMs = now.getTime();
+  var workerFrames = Number((d.worker && d.worker.frames_processed) || 0);
+  var pps = '--';
+  if (snifferState.lastStatusMs > 0 && snifferState.lastWorkerFrames !== null && nowMs > snifferState.lastStatusMs) {
+    var dt = (nowMs - snifferState.lastStatusMs) / 1000;
+    var df = workerFrames - snifferState.lastWorkerFrames;
+    if (df >= 0 && dt > 0) pps = (df / dt).toFixed(1) + ' pps';
+  }
+  snifferState.lastStatusMs = nowMs;
+  snifferState.lastWorkerFrames = workerFrames;
+  snifferSet('snifferPps', pps);
   snifferSet('snifferCsv', String(d.csv_writes || 0) + ' / ' + String(d.rx_injects || 0));
   snifferSet('snifferCsvLines', String(d.csv_raw_lines || 0) + ' / ' + String(d.csv_daily_lines || 0));
   var flushState = (d.csv_last_ms ? (d.csv_last_ok ? 'OK' : 'ERR') + ' @' + String(Math.round((d.csv_last_ms || 0) / 1000)) + 's' : '--');
@@ -305,11 +358,17 @@ function snifferValueText(v) {
   var dl = v.dl || 0;
   var v32 = ((v.v32 || 0) >>> 0);
   var val = (v.v || 0);
+  var raw = '';
   if (p === 2 || dl > 2 || v32 > 65535) {
     var width = v32 > 65535 ? 8 : 4;
-    return snifferHex(v32, width) + ' (' + String(v32) + ')';
+    raw = snifferHex(v32, width) + ' (' + String(v32) + ')';
+  } else {
+    raw = String(val) + ' (' + snifferHex(val, 4) + ')';
   }
-  return String(val) + ' (' + snifferHex(val, 4) + ')';
+  if (v && v.sym) {
+    raw += ' \u00b7 ' + String(v.sym) + ': ' + String(v.sv) + (v.su ? ' ' + String(v.su) : '');
+  }
+  return raw;
 }
 
 function snifferAreaText(v) {
@@ -596,6 +655,7 @@ function snifferRenderConfig(d) {
   if (daily) daily.checked = !(d && d.daily_csv === false);
   if (d && typeof d.enabled === 'boolean') snifferState.cfgEnabled = d.enabled;
   snifferSetRules((d && d.rules) || [], (d && d.hits) || []);
+  snifferSetSymbols((d && d.symbols) || []);
 }
 
 function snifferLoadConfig() {
@@ -642,8 +702,284 @@ function snifferCollectConfig() {
     enabled: snifferState.cfgEnabled !== false,
     raw_csv: !!(document.getElementById('snifferRawCsv') && document.getElementById('snifferRawCsv').checked),
     daily_csv: !!(document.getElementById('snifferDailyCsv') && document.getElementById('snifferDailyCsv').checked),
-    rules: rules
+    rules: rules,
+    symbols: snifferCollectSymbols()
   };
+}
+
+var SNIFFER_SYM_TYPES = [
+  [0, 'RAW'], [1, 'BOOL'], [2, 'BYTE'], [3, 'INT16'], [4, 'UINT16'],
+  [5, 'INT32'], [6, 'UINT32'], [7, 'REAL']
+];
+
+function snifferNormalizeSymbol(r) {
+  if (!r || typeof r !== 'object') return null;
+  var num = function(v, fb) { var n = Number(v); return isNaN(n) ? fb : n; };
+  var proto = Number(r.protocol);
+  if (proto !== 1 && proto !== 2 && proto !== 3) return null;
+  var type = r.type;
+  if (typeof type === 'string') {
+    var up = type.trim().toUpperCase();
+    var found = -1;
+    for (var i = 0; i < SNIFFER_SYM_TYPES.length; ++i) if (SNIFFER_SYM_TYPES[i][1] === up) found = SNIFFER_SYM_TYPES[i][0];
+    if (up === 'INT') found = 3;
+    if (up === 'WORD') found = 4;
+    if (up === 'DINT') found = 5;
+    if (up === 'DWORD') found = 6;
+    if (up === 'FLOAT32') found = 7;
+    type = found >= 0 ? found : 0;
+  } else type = Math.round(num(type, 0));
+  if (type < 0 || type > 7) return null;
+  var name = String(r.name === undefined ? '' : r.name).trim();
+  if (!name) return null;
+  var unitId = Math.round(num(r.unit_id !== undefined ? r.unit_id : r.unit, 0));
+  if (unitId < 0 || unitId > 255) return null;
+  var area = Math.round(num(r.area, 0));
+  if (area < 0 || area > 255) return null;
+  var isModbus = proto === 1;
+  var isS7 = proto === 2;
+  return {
+    protocol: proto,
+    db: (isModbus || !isS7 && proto === 3) ? 0 : Math.max(0, Math.round(num(r.db, 0))),
+    addr: Math.max(0, Math.round(num(r.addr, 0))),
+    addr_word: isS7 ? !!(r.addr_word === true || Number(r.addr_word) === 1) : false,
+    unit_id: isModbus ? unitId : 0,
+    area: isModbus ? 0 : area,
+    type: type,
+    name: name,
+    unit: String(r.unit_eng !== undefined ? r.unit_eng : (r.unit === undefined ? '' : r.unit)).trim(),
+    comment: String(r.comment === undefined ? '' : r.comment).trim(),
+    scale: num(r.scale, 1),
+    bias: num(r.bias, 0)
+  };
+}
+
+function snifferNormalizeSymbols(arr) {
+  if (!Array.isArray(arr)) return { ok: false, reason: 'symbols' };
+  if (arr.length > 32) return { ok: false, reason: 'too_many_symbols' };
+  var out = [];
+  for (var i = 0; i < arr.length; ++i) {
+    var s = snifferNormalizeSymbol(arr[i]);
+    if (!s) return { ok: false, reason: 'symbol' };
+    out.push(s);
+  }
+  return { ok: true, symbols: out };
+}
+
+function snifferSyncSymRow(tr) {
+  var psel = tr.querySelector('[data-k="protocol"]');
+  var proto = psel ? Number(psel.value) : 2;
+  var isModbus = proto === 1;
+  var isS7 = proto === 2;
+  var setDis = function(k, dis) { var e = tr.querySelector('[data-k="' + k + '"]'); if (e) e.disabled = dis; };
+  setDis('db', !isS7);
+  setDis('addr_word', !isS7);
+  setDis('unit_id', !isModbus);
+  setDis('area', isModbus);
+}
+
+function snifferSymToRule(btn) {
+  var tr = btn.closest ? btn.closest('tr') : btn.parentNode.parentNode;
+  if (!tr) return;
+  var val = function(k, fb) {
+    var el = tr.querySelector('[data-k="' + k + '"]');
+    if (!el || el.value === '') return fb;
+    var n = Number(el.value);
+    return isNaN(n) ? fb : n;
+  };
+  var proto = val('protocol', 2);
+  var isModbus = proto === 1;
+  var isS7 = proto === 2;
+  var rule = {
+    protocol: proto,
+    peer: '',
+    db: isS7 ? val('db', 0) : 0,
+    addr: val('addr', 0),
+    addr_word: isS7 ? !!val('addr_word', 0) : false,
+    unit_id: isModbus ? val('unit_id', 0) : 0,
+    area: isModbus ? 0 : val('area', 0),
+    label: (tr.querySelector('[data-k="name"]') ? tr.querySelector('[data-k="name"]').value.trim() : '') || 'value',
+    unit: tr.querySelector('[data-k="unit"]') ? tr.querySelector('[data-k="unit"]').value.trim() : '',
+    scale: val('scale', 1),
+    bias: val('bias', 0)
+  };
+  var body = document.getElementById('snifferRulesBody');
+  if (!body) return;
+  if (body.querySelectorAll('tr').length >= 32) {
+    snifferSetMsg('snifferSymbolsMsg', snifferT('snifferTooManyRules', 'Maximum 32 rules.'), false);
+    return;
+  }
+  body.appendChild(snifferRuleRow(rule, 0));
+  snifferSetMsg('snifferSymbolsMsg', snifferT('snifferSymRuleAdded', 'Rule added in Match rules — press Save there to apply.'), true);
+}
+
+function snifferSymRow(s) {
+  var tr = document.createElement('tr');
+  var proto = (s && s.protocol) || 2;
+  function tdWith(el) { var td = document.createElement('td'); td.appendChild(el); tr.appendChild(td); return el; }
+  function addSel(key, opts, val, titleKey, titleFb) {
+    var sel = document.createElement('select');
+    sel.setAttribute('data-k', key);
+    sel.title = snifferT(titleKey, titleFb);
+    for (var i = 0; i < opts.length; ++i) {
+      var o = document.createElement('option');
+      o.value = opts[i][0]; o.textContent = opts[i][1];
+      sel.appendChild(o);
+    }
+    sel.value = String(val);
+    tdWith(sel);
+    return sel;
+  }
+  function addInp(key, type, val, titleKey, titleFb) {
+    var inp = document.createElement('input');
+    inp.type = type;
+    inp.setAttribute('data-k', key);
+    if (type === 'number') { if (key === 'db' || key === 'addr' || key === 'unit_id' || key === 'area') inp.min = '0'; inp.step = 'any'; }
+    inp.value = (val === undefined || val === null) ? '' : String(val);
+    inp.title = snifferT(titleKey, titleFb);
+    tdWith(inp);
+    return inp;
+  }
+  var psel = addSel('protocol', [[1, snifferT('snifferProtoModbus', 'Modbus TCP')], [2, snifferT('snifferProtoS7', 'S7comm')], [3, snifferT('snifferProtoOmron', 'Omron FINS')]], proto, 'snifferTipSymProto', 'Protocol of this symbol');
+  addInp('db', 'number', (s && s.db) || 0, 'snifferTipSymDb', 'S7 DB number (ignored for Modbus/Omron)');
+  addInp('addr', 'number', (s && s.addr) || 0, 'snifferTipSymAddr', 'Register address / byte offset / Omron address');
+  addSel('addr_word', [[0, snifferT('snifferAddrBytes', 'Bytes')], [1, snifferT('snifferAddrWords', 'Words')]], (s && s.addr_word) ? 1 : 0, 'snifferTipRuleAddrUnit', 'S7 offset unit (bytes or words)');
+  addInp('unit_id', 'number', (s && s.unit_id) || 0, 'snifferTipRuleUnitId', 'Optional Modbus unit id (0 = any)');
+  addInp('area', 'number', (s && s.area) || 0, 'snifferTipSymArea', 'Optional area (S7 0x81..0x84, Omron FINS area code, 0 = any)');
+  addSel('type', SNIFFER_SYM_TYPES, (s && s.type) || 0, 'snifferTipSymType', 'Value data type for decoding');
+  addInp('name', 'text', (s && s.name) || '', 'snifferTipSymName', 'Readable symbol name');
+  addInp('unit', 'text', (s && s.unit) || '', 'snifferTipRuleUnit', 'Engineering unit');
+  addInp('scale', 'number', (s && s.scale !== undefined) ? s.scale : 1, 'snifferTipRuleScale', 'Value multiplier: scaled = decoded * scale + bias');
+  addInp('bias', 'number', (s && s.bias !== undefined) ? s.bias : 0, 'snifferTipRuleBias', 'Value bias added after scaling');
+  addInp('comment', 'text', (s && s.comment) || '', 'snifferTipSymComment', 'Optional operator comment');
+  var act = document.createElement('td');
+  var useBtn = document.createElement('button');
+  useBtn.type = 'button'; useBtn.className = 'sniffer-sym-to-rule';
+  useBtn.textContent = snifferT('snifferBtnSymToRule', '\u2192 Rule');
+  useBtn.title = snifferT('snifferTipSymToRule', 'Create a match rule from this symbol');
+  useBtn.onclick = function() { snifferSymToRule(useBtn); };
+  act.appendChild(useBtn);
+  var rm = document.createElement('button');
+  rm.type = 'button'; rm.className = 'sniffer-sym-remove';
+  rm.textContent = snifferT('snifferBtnRemoveRule', 'Remove');
+  rm.title = snifferT('snifferTipSymRemove', 'Remove this symbol');
+  rm.onclick = function() { tr.parentNode.removeChild(tr); };
+  act.appendChild(rm); tr.appendChild(act);
+  psel.addEventListener('change', function() { snifferSyncSymRow(tr); });
+  snifferSyncSymRow(tr);
+  return tr;
+}
+
+function snifferSetSymbols(symbols) {
+  var body = document.getElementById('snifferSymbolsBody');
+  if (!body) return;
+  while (body.firstChild) body.removeChild(body.firstChild);
+  symbols = symbols || [];
+  for (var i = 0; i < symbols.length; ++i) body.appendChild(snifferSymRow(symbols[i]));
+}
+
+function snifferCollectSymbols() {
+  var rows = document.querySelectorAll('#snifferSymbolsBody tr');
+  var out = [];
+  for (var i = 0; i < rows.length; ++i) {
+    var tr = rows[i];
+    var labelEl = tr.querySelector('[data-k="name"]');
+    var name = labelEl ? labelEl.value.trim() : '';
+    if (!name) continue;
+    var val = function(k, fb) {
+      var el = tr.querySelector('[data-k="' + k + '"]');
+      if (!el || el.value === '') return fb;
+      var n = Number(el.value);
+      return isNaN(n) ? fb : n;
+    };
+    var proto = val('protocol', 2);
+    var sym = snifferNormalizeSymbol({
+      protocol: proto,
+      db: val('db', 0),
+      addr: val('addr', 0),
+      addr_word: !!val('addr_word', 0),
+      unit_id: val('unit_id', 0),
+      area: val('area', 0),
+      type: val('type', 0),
+      name: name,
+      unit: tr.querySelector('[data-k="unit"]') ? tr.querySelector('[data-k="unit"]').value.trim() : '',
+      comment: tr.querySelector('[data-k="comment"]') ? tr.querySelector('[data-k="comment"]').value.trim() : '',
+      scale: val('scale', 1),
+      bias: val('bias', 0)
+    });
+    if (sym) out.push(sym);
+  }
+  return out;
+}
+
+function snifferParseSymbolsCsv(text) {
+  var lines = String(text || '').split(/\r?\n/);
+  var arr = [];
+  for (var i = 0; i < lines.length; ++i) {
+    var line = lines[i].trim();
+    if (!line || line.charAt(0) === '#') continue;
+    if (i === 0 && /^protocol\s*,/i.test(line)) continue;
+    var cols = line.split(',');
+    if (cols.length < 8) return { ok: false, reason: 'symbols' };
+    arr.push({
+      protocol: cols[0], db: cols[1], addr: cols[2], addr_word: cols[3],
+      unit_id: cols[4], area: cols[5], type: cols[6], name: cols[7],
+      unit: cols[8] || '', scale: cols[9] || 1, bias: cols[10] || 0, comment: cols[11] || ''
+    });
+  }
+  return { ok: true, arr: arr };
+}
+
+function snifferParseSymbolsText(text) {
+  var trimmed = String(text || '').trim();
+  if (!trimmed) return { ok: false, reason: 'symbols' };
+  if (trimmed.charAt(0) === '[' || trimmed.charAt(0) === '{') {
+    try {
+      var raw = JSON.parse(trimmed);
+      var arr = Array.isArray(raw) ? raw : (raw.symbols ? raw.symbols : (raw.sniffer && raw.sniffer.symbols ? raw.sniffer.symbols : null));
+      if (!arr) return { ok: false, reason: 'symbols' };
+      return snifferNormalizeSymbols(arr);
+    } catch (e) { return { ok: false, reason: 'json' }; }
+  }
+  var csv = snifferParseSymbolsCsv(trimmed);
+  if (!csv.ok) return csv;
+  return snifferNormalizeSymbols(csv.arr);
+}
+
+function snifferExportSymbols() {
+  var now = new Date();
+  var pad = function(n) { return (n < 10 ? '0' : '') + String(n); };
+  var date = String(now.getFullYear()) + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  var a = document.createElement('a');
+  a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify({ symbols: snifferCollectSymbols() }, null, 2));
+  a.download = 'net_sniffer_symbols_' + date + '.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  snifferSetMsg('snifferSymbolsMsg', snifferT('snifferSymbolsExported', 'Symbols backup downloaded.'), true);
+}
+
+function snifferHandleSymbolsFile(ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function() {
+    var res = snifferParseSymbolsText(fr.result);
+    if (!res || !res.ok) {
+      var reason = res ? res.reason : 'symbols';
+      var map = {
+        json: ['snifferErrJson', 'File is not valid JSON.'],
+        symbols: ['snifferErrSymbols', 'File has no valid symbol list.'],
+        too_many_symbols: ['snifferErrTooManySymbols', 'Too many symbols (maximum 32).'],
+        symbol: ['snifferErrSymbol', 'Invalid symbol entry (protocol/type/name/unit/area).']
+      };
+      var m = map[reason] || map.symbol;
+      snifferSetMsg('snifferSymbolsMsg', snifferT(m[0], m[1]), false);
+    } else {
+      snifferSetSymbols(res.symbols);
+      snifferSetMsg('snifferSymbolsMsg', snifferT('snifferSymbolsLoaded', 'Symbols loaded — review and press Save to apply.'), true);
+    }
+    ev.target.value = '';
+  };
+  fr.readAsText(f);
 }
 
 function snifferSaveConfig(msgId) {
@@ -714,13 +1050,16 @@ function snifferParseConfigText(text) {
         bias: num(r.bias, 0)
       });
     }
+    var symRes = snifferNormalizeSymbols(cfg.symbols || []);
+    if (!symRes.ok) return { ok: false, reason: symRes.reason };
     return {
       ok: true,
       cfg: {
         enabled: cfg.enabled !== false,
         raw_csv: !!cfg.raw_csv,
         daily_csv: cfg.daily_csv !== false,
-        rules: rules
+        rules: rules,
+        symbols: symRes.symbols
       }
     };
   } catch (e) {
@@ -750,7 +1089,10 @@ function snifferLoadReasonText(reason) {
     label: ['snifferErrLabel', 'Rule is missing a label.'],
     peer: ['snifferErrPeer', 'Rule has an invalid peer IPv4 address.'],
     unit_id: ['snifferErrUnitId', 'Rule has an invalid unit id (0-255).'],
-    area: ['snifferErrArea', 'Rule has an invalid S7 area.']
+    area: ['snifferErrArea', 'Rule has an invalid S7 area.'],
+    symbols: ['snifferErrSymbols', 'File has no valid symbol list.'],
+    too_many_symbols: ['snifferErrTooManySymbols', 'Too many symbols (maximum 32).'],
+    symbol: ['snifferErrSymbol', 'Invalid symbol entry (protocol/type/name/unit/area).']
   };
   var m = map[reason] || map.json;
   return snifferT(m[0], m[1]);
@@ -796,6 +1138,24 @@ function snifferInitConfig() {
   if (loadFile) loadFile.addEventListener('change', snifferHandleLoadFile);
   var hitsBtn = document.getElementById('snifferHitsRefresh');
   if (hitsBtn) hitsBtn.addEventListener('click', snifferLoadHits);
+  var addSym = document.getElementById('snifferAddSymbol');
+  if (addSym) addSym.addEventListener('click', function() {
+    var body = document.getElementById('snifferSymbolsBody');
+    if (!body) return;
+    if (body.querySelectorAll('tr').length >= 32) {
+      snifferSetMsg('snifferSymbolsMsg', snifferT('snifferErrTooManySymbols', 'Too many symbols (maximum 32).'), false);
+      return;
+    }
+    body.appendChild(snifferSymRow({ protocol: 2, db: 0, addr: 0, addr_word: false, unit_id: 0, area: 0, type: 0, name: '', unit: '', scale: 1, bias: 0, comment: '' }));
+  });
+  var saveSym = document.getElementById('snifferSaveSymbols');
+  if (saveSym) saveSym.addEventListener('click', function() { snifferSaveConfig('snifferSymbolsMsg'); });
+  var exportSym = document.getElementById('snifferExportSymbols');
+  if (exportSym) exportSym.addEventListener('click', snifferExportSymbols);
+  var importSym = document.getElementById('snifferImportSymbols');
+  var symFile = document.getElementById('snifferSymbolsFile');
+  if (importSym && symFile) importSym.addEventListener('click', function() { symFile.click(); });
+  if (symFile) symFile.addEventListener('change', snifferHandleSymbolsFile);
 }
 
 window.addEventListener('load', snifferInit);

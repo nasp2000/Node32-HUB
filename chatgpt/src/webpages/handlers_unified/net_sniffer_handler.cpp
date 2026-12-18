@@ -180,11 +180,24 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
         const NetSnifferValueEntry& e = entries[i];
         char ip[16];
         netSnifferFormatIp(e.key.peerIp, ip, sizeof(ip));
+        char symName[32] = "";
+        char symUnit[12] = "";
+        double symVal = 0.0;
+        const bool hasSym = netSnifferResolveSymbol(
+            e.key.protocol, e.key.peerIp, e.key.unitId, e.key.area,
+            e.key.dbNumber, e.key.offset, e.key.address, e.value, e.value32,
+            e.dataLength, symName, sizeof(symName), symUnit, sizeof(symUnit),
+            &symVal);
+        char symTail[140] = "";
+        if (hasSym) {
+            snprintf(symTail, sizeof(symTail), ",\"sym\":\"%s\",\"su\":\"%s\",\"sv\":%.4g",
+                     symName, symUnit, symVal);
+        }
         int w = snprintf(
             buf + pos, sizeof(buf) - pos,
             "%s{\"p\":%u,\"k\":%u,\"ip\":\"%s\",\"pp\":%u,\"u\":%u,\"f\":%u,"
             "\"a\":%u,\"db\":%u,\"o\":%lu,\"ad\":%u,\"v\":%u,\"v32\":%lu,"
-            "\"dl\":%u,\"q\":%u,\"c\":%lu,\"t0\":%lu,\"t1\":%lu,\"e\":%u,\"ec\":%u}",
+            "\"dl\":%u,\"q\":%u,\"c\":%lu,\"t0\":%lu,\"t1\":%lu,\"e\":%u,\"ec\":%u%s}",
             (i == 0u) ? "" : ",",
             (unsigned)e.key.protocol, (unsigned)e.key.kind, ip,
             (unsigned)e.key.peerPort, (unsigned)e.key.unitId,
@@ -194,7 +207,7 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
             (unsigned long)e.value32, (unsigned)e.dataLength,
             (unsigned)e.quality, (unsigned long)e.count,
             (unsigned long)e.firstMs, (unsigned long)e.lastMs,
-            (unsigned)e.exceptionCode, (unsigned)e.errorClass);
+            (unsigned)e.exceptionCode, (unsigned)e.errorClass, symTail);
         if (w < 0 || (size_t)w >= sizeof(buf) - pos) {
             overflow = true;
             break;
@@ -217,7 +230,7 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
 
 void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    SpiRamJsonDocument doc(16384);
+    SpiRamJsonDocument doc(32768);
     JsonVariant sec = configManager.getSection("sniffer");
     doc["enabled"] = (sec.is<JsonObject>()) ? (sec["enabled"] | true) : true;
     doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
@@ -242,13 +255,33 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
             out["bias"] = (float)(r["bias"] | 0.0);
         }
     }
+    JsonArray symbols = doc.createNestedArray("symbols");
+    if (sec.is<JsonObject>() && sec["symbols"].is<JsonArray>()) {
+        for (JsonVariant ov : sec["symbols"].as<JsonArray>()) {
+            JsonObject o = ov.as<JsonObject>();
+            if (o.isNull()) continue;
+            JsonObject so = symbols.createNestedObject();
+            so["protocol"] = (uint8_t)(o["protocol"] | 0);
+            so["db"] = (uint16_t)(o["db"] | 0);
+            so["addr"] = (uint32_t)(o["addr"] | 0);
+            so["addr_word"] = (o["addr_word"] | false);
+            so["unit_id"] = (uint8_t)(o["unit_id"] | 0);
+            so["area"] = (uint8_t)(o["area"] | 0);
+            so["type"] = (uint8_t)(o["type"] | 0);
+            so["name"] = (const char*)(o["name"] | "");
+            so["unit"] = (const char*)(o["unit"] | "");
+            so["comment"] = (const char*)(o["comment"] | "");
+            so["scale"] = (float)(o["scale"] | 1.0);
+            so["bias"] = (float)(o["bias"] | 0.0);
+        }
+    }
     String out;
     serializeJson(doc, out);
     res.sendJson(out);
 }
 
 void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
-    SpiRamJsonDocument in(16384);
+    SpiRamJsonDocument in(32768);
     if (deserializeJson(in, req.body) != DeserializationError::Ok || !in.is<JsonObject>()) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid json\"}"));
         return;
@@ -256,7 +289,7 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     const JsonVariant cur = configManager.getSection("sniffer");
     const bool curEnabled = cur.is<JsonObject>() ? (bool)(cur["enabled"] | true) : true;
     const bool newEnabled = in.containsKey("enabled") ? (bool)(in["enabled"] | curEnabled) : curEnabled;
-    SpiRamJsonDocument out(16384);
+    SpiRamJsonDocument out(32768);
     JsonObject sec = out.createNestedObject("sniffer");
     sec["enabled"] = newEnabled;
     sec["raw_csv"] = in["raw_csv"] | false;
@@ -326,9 +359,63 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
             count++;
         }
     }
+    JsonArray outSymbols = sec.createNestedArray("symbols");
+    if (in["symbols"].is<JsonArray>()) {
+        uint8_t symCount = 0u;
+        for (JsonVariant sv : in["symbols"].as<JsonArray>()) {
+            if (symCount >= NET_SNIFFER_SYMBOLS_MAX) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"too many symbols\"}"));
+                return;
+            }
+            JsonObject o = sv.as<JsonObject>();
+            if (o.isNull()) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid symbol\"}"));
+                return;
+            }
+            const uint8_t sp = (uint8_t)(o["protocol"] | 0);
+            if (sp != NET_SNIFFER_PROTO_MODBUS_TCP && sp != NET_SNIFFER_PROTO_S7COMM &&
+                sp != NET_SNIFFER_PROTO_FINS) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid symbol protocol\"}"));
+                return;
+            }
+            const char* rawName = o["name"] | "";
+            if (!rawName[0]) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"missing symbol name\"}"));
+                return;
+            }
+            const uint8_t stype = (uint8_t)(o["type"] | 0);
+            if (stype > NET_SNIFFER_SYM_FLOAT32) {
+                res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid symbol type\"}"));
+                return;
+            }
+            char sName[32], sUnit[12], sComment[48];
+            snprintf(sName, sizeof(sName), "%s", rawName);
+            for (char* p = sName; *p; ++p) if (*p == ',' || *p == '"' || *p == '\\' || *p == '\r' || *p == '\n') *p = ' ';
+            snprintf(sUnit, sizeof(sUnit), "%s", (const char*)(o["unit"] | ""));
+            for (char* p = sUnit; *p; ++p) if (*p == ',' || *p == '"' || *p == '\\' || *p == '\r' || *p == '\n') *p = ' ';
+            snprintf(sComment, sizeof(sComment), "%s", (const char*)(o["comment"] | ""));
+            for (char* p = sComment; *p; ++p) if (*p == ',' || *p == '"' || *p == '\\' || *p == '\r' || *p == '\n') *p = ' ';
+            const bool isModbus = (sp == NET_SNIFFER_PROTO_MODBUS_TCP);
+            const bool isS7 = (sp == NET_SNIFFER_PROTO_S7COMM);
+            JsonObject so = outSymbols.createNestedObject();
+            so["protocol"] = sp;
+            so["db"] = isModbus ? 0 : (uint16_t)(o["db"] | 0);
+            so["addr"] = (uint32_t)(o["addr"] | 0);
+            so["addr_word"] = isModbus ? false : (bool)(o["addr_word"] | false);
+            so["unit_id"] = isModbus ? (uint8_t)(o["unit_id"] | 0) : 0;
+            so["area"] = isModbus ? 0 : (uint8_t)(o["area"] | 0);
+            so["type"] = stype;
+            so["name"] = sName;
+            so["unit"] = sUnit;
+            so["comment"] = sComment;
+            so["scale"] = (float)(o["scale"] | 1.0);
+            so["bias"] = (float)(o["bias"] | 0.0);
+            symCount++;
+        }
+    }
     String json;
     serializeJson(out, json);
-    if (json.length() > 8192u) {
+    if (json.length() > 16384u) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"config too large\"}"));
         return;
     }

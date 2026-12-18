@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include "net_sniffer_proto.h"
 #include "net_sniffer_match.h"
+#include "net_sniffer_symbols.h"
 
 typedef void (*NetSnifferLineInjectFn)(const char* line, size_t len);
 
@@ -44,6 +45,13 @@ bool netSnifferCsvLastOk();
 uint32_t netSnifferCsvLastFlushMs();
 // Per-rule match counters (order matches active rule array); returns copied count.
 uint8_t netSnifferRuleHits(uint32_t* out, uint8_t maxCount);
+// Resolve an observation key against the active symbol dictionary (S7/Modbus/Omron).
+// Returns true and fills name/unit/scaled when a symbol matches.
+bool netSnifferResolveSymbol(uint8_t protocol, uint32_t peerIp, uint16_t unitId,
+                             uint8_t area, uint16_t dbNumber, uint32_t offset,
+                             uint16_t address, uint32_t value, uint32_t value32,
+                             uint16_t dataLen, char* name, size_t nameCap,
+                             char* unit, size_t unitCap, double* scaled);
 
 // Build a compact RX line and hand it to the registered injector, so
 // recipients/alerts see passively observed values too.

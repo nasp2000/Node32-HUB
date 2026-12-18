@@ -316,3 +316,30 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   (original pill/menu buttons), GcodeSender (`.page.grbl-controller`) and radio/Harmonica
   player (`#app` controls).
   Net-sniffer page retains its compact TDK look; screenshot refreshed.
+
+
+## 19. Symbol dictionary (S7 / Modbus / Omron) + direct CSV sink + pps (2026-12-18)
+
+- **Symbols tab:** new `Symbols` tab lists up to 32 dictionary entries with
+  protocol (Modbus TCP / S7comm / Omron FINS), DB, address/offset, S7 byte/word
+  unit, optional unit id/area, type (`RAW`, `BOOL`, `BYTE`, `INT16`, `UINT16`,
+  `INT32`, `UINT32`, `REAL`), name, engineering unit, scale, bias and comment.
+  Rows can be added/removed, saved, exported/imported as JSON or CSV
+  (header `protocol,db,addr,addr_word,unit_id,area,type,name,unit,scale,bias,comment`),
+  and each row has `→ Rule` to create a pre-filled match rule.
+- **Persistence:** `/config/sniffer.json` now stores `symbols` alongside rules
+  and toggles (ConfigManager `snifferDoc` 32 KB PSRAM / 16 KB file, backfills
+  `symbols` on old boards); config backup/load includes symbols.
+- **Resolution:** `net_sniffer_symbols.h` (pure, host-tested) matches symbols by
+  protocol + DB/offset or address (never by value) and decodes type/scale/bias.
+  The raw CSV gains `symbol,scaled,unit` columns; `/api/net-sniffer/values`
+  entries add `sym/su/sv` and the Values table appends `· name: value unit`
+  when a symbol resolves. Modbus uses unit_id/address; S7 uses DB/offset/area
+  (byte or word); Omron entries are preloaded by area/address for the FINS
+  parser (FINS remains detection-only until equipment/parser phase).
+- **Direct CSV sink:** `modbusCsvAppendBufferForDay(const char*, size_t, ...)`
+  writes the PSRAM buffer straight to SD/LittleFS/USB without building a
+  temporary `String`; existing string callers use the same path.
+- **Metrics:** page Status adds `Worker pps` (worker frames/s since previous
+  status refresh, with tooltip) besides existing flow/queue/drop counters.
+- **Tooltips:** every new Symbols control/header/button has EN+PT `title` keys.

@@ -21,6 +21,10 @@ bool modbusCsvAppendRowsWithHeader(const String& rows, const char* source, const
 bool modbusCsvAppendRowsForDay(const String& rows, const char* source, const char* header,
                                const char* dayOverride);
 
+// Direct buffer variant (no String copy): used by PSRAM-buffered writers.
+bool modbusCsvAppendBufferForDay(const char* data, size_t len, const char* source,
+                                 const char* header, const char* dayOverride);
+
 // "UINT16"/"INT16"/"UINT32"/"INT32"/"FLOAT32"/"BIT" for the CSV "type" column.
 const char* modbusCsvTypeName(uint8_t dataType);
 
@@ -32,6 +36,7 @@ uint32_t modbusCsvWriteCount();
 static inline bool modbusCsvAppendRows(const String&, const char* = "MODBUS") { return false; }
 static inline bool modbusCsvAppendRowsWithHeader(const String&, const char*, const char*) { return false; }
 static inline bool modbusCsvAppendRowsForDay(const String&, const char*, const char*, const char*) { return false; }
+static inline bool modbusCsvAppendBufferForDay(const char*, size_t, const char*, const char*, const char*) { return false; }
 static inline const char* modbusCsvTypeName(uint8_t) { return ""; }
 static inline uint32_t modbusCsvWriteCount() { return 0; }
 
