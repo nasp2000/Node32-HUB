@@ -43,8 +43,13 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 .net-sniffer .sniffer-panel.active{display:block}
 .net-sniffer .check-row{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;color:#e2e8f0;line-height:1.4}
 .net-sniffer .check-row input{margin-top:2px}
-.net-sniffer .rules-table{min-width:1280px}
-.net-sniffer .symbols-table{min-width:1480px}
+.net-sniffer .rules-table,.net-sniffer .symbols-table{table-layout:auto!important;width:max-content!important;min-width:0!important;border-collapse:collapse}
+.net-sniffer .rules-table th,.net-sniffer .symbols-table th{white-space:nowrap!important;vertical-align:middle!important}
+.net-sniffer .rules-table td,.net-sniffer .symbols-table td{vertical-align:middle!important;white-space:nowrap}
+.net-sniffer .rules-table input[data-k='db']{min-width:82px}
+.net-sniffer .rules-table input[data-k='addr']{min-width:100px}
+.net-sniffer .rules-table select[data-k='addr_word']{min-width:96px}
+.net-sniffer .symbols-table .sniffer-sym-to-rule,.net-sniffer .symbols-table .sniffer-sym-remove{padding:3px 7px!important;min-height:26px!important;font-size:11px!important;border-radius:6px!important}
 .net-sniffer .symbols-table input,.net-sniffer .symbols-table select{box-sizing:border-box;width:100%;min-width:64px;padding:4px 6px !important;font-size:12px !important}
 .net-sniffer .symbols-table input[data-k='name']{min-width:140px}
 .net-sniffer .symbols-table input[data-k='comment']{min-width:170px}
@@ -111,19 +116,16 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
   <div class='table-wrap'>
     <table>
       <thead><tr>
-        <th title='Protocol to match' data-i18n-title='snifferTipRuleProto' data-i18n='snifferRuleProto'>Protocol</th>
-        <th title='Optional peer IPv4 to match (empty = any)' data-i18n-title='snifferTipRulePeer' data-i18n='snifferRulePeer'>Peer IP</th>
-        <th title='S7 DB number (ignored for Modbus TCP)' data-i18n-title='snifferTipRuleDb' data-i18n='snifferRuleDb'>DB</th>
-        <th title='Modbus register address or S7 offset' data-i18n-title='snifferTipRuleAddr' data-i18n='snifferRuleAddr'>Address / Offset</th>
-        <th title='S7 offset unit: bytes or words (DBW)' data-i18n-title='snifferTipRuleAddrUnit' data-i18n='snifferRuleAddrUnit'>S7 Unit</th>
-        <th title='Optional Modbus unit id (0 = any)' data-i18n-title='snifferTipRuleUnitId' data-i18n='snifferRuleUnitId'>Unit ID</th>
-        <th title='Optional S7 area (Any/DB/M/Q/I)' data-i18n-title='snifferTipRuleArea' data-i18n='snifferRuleArea'>S7 Area</th>
-        <th title='Label written to the daily CSV and report' data-i18n-title='snifferTipRuleLabel' data-i18n='snifferRuleLabel'>Label</th>
-        <th title='Engineering unit written to the daily CSV' data-i18n-title='snifferTipRuleUnit' data-i18n='snifferRuleUnit'>Unit</th>
-        <th title='Value multiplier: scaled = raw * scale + bias' data-i18n-title='snifferTipRuleScale' data-i18n='snifferRuleScale'>Scale</th>
-        <th title='Value bias added after scaling' data-i18n-title='snifferTipRuleBias' data-i18n='snifferRuleBias'>Bias</th>
-        <th title='Match hits since rules were loaded; first matching rule wins' data-i18n-title='snifferTipRuleHits' data-i18n='snifferRuleHits'>Hits</th>
-        <th title='Reorder or remove this rule row' data-i18n-title='snifferTipRuleRemove'></th>
+        <th data-i18n='snifferThProtocol'>Protocol</th>
+        <th data-i18n='snifferThPeer'>Peer</th>
+        <th data-i18n='snifferThKind'>Kind</th>
+        <th data-i18n='snifferThUnitFc'>Unit / FC</th>
+        <th data-i18n='snifferThAreaDb'>Area / DB</th>
+        <th data-i18n='snifferThAddress'>Address / Offset</th>
+        <th data-i18n='snifferThValue'>Value</th>
+        <th data-i18n='snifferThQuality'>Quality</th>
+        <th data-i18n='snifferThCount'>Count</th>
+        <th data-i18n='snifferThLastSeen'>Last seen</th>
       </tr></thead>
       <tbody id='snifferBody'><tr><td colspan='10' data-i18n='snifferLoading'>Loading...</td></tr></tbody>
     </table>
@@ -165,13 +167,18 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <table class='rules-table'>
       <thead><tr>
         <th title='Protocol to match' data-i18n-title='snifferTipRuleProto' data-i18n='snifferRuleProto'>Protocol</th>
-        <th title='S7 DB number (ignored for Modbus TCP)' data-i18n-title='snifferTipRuleDb' data-i18n='snifferRuleDb'>DB / Unit</th>
-        <th title='Modbus register address or S7 byte offset' data-i18n-title='snifferTipRuleAddr' data-i18n='snifferRuleAddr'>Address / Offset</th>
+        <th title='Optional peer IPv4 to match (empty = any)' data-i18n-title='snifferTipRulePeer' data-i18n='snifferRulePeer'>Peer IP</th>
+        <th title='S7 DB number (ignored for Modbus TCP)' data-i18n-title='snifferTipRuleDb' data-i18n='snifferRuleDb'>DB</th>
+        <th title='Modbus register address or S7 offset' data-i18n-title='snifferTipRuleAddr' data-i18n='snifferRuleAddr'>Address / Offset</th>
+        <th title='S7 offset unit: bytes or words (DBW)' data-i18n-title='snifferTipRuleAddrUnit' data-i18n='snifferRuleAddrUnit'>S7 Unit</th>
+        <th title='Optional Modbus unit id (0 = any)' data-i18n-title='snifferTipRuleUnitId' data-i18n='snifferRuleUnitId'>Unit ID</th>
+        <th title='Optional S7 area (Any/DB/M/Q/I)' data-i18n-title='snifferTipRuleArea' data-i18n='snifferRuleArea'>S7 Area</th>
         <th title='Label written to the daily CSV and report' data-i18n-title='snifferTipRuleLabel' data-i18n='snifferRuleLabel'>Label</th>
         <th title='Engineering unit written to the daily CSV' data-i18n-title='snifferTipRuleUnit' data-i18n='snifferRuleUnit'>Unit</th>
         <th title='Value multiplier: scaled = raw * scale + bias' data-i18n-title='snifferTipRuleScale' data-i18n='snifferRuleScale'>Scale</th>
         <th title='Value bias added after scaling' data-i18n-title='snifferTipRuleBias' data-i18n='snifferRuleBias'>Bias</th>
-        <th title='Remove this rule row' data-i18n-title='snifferTipRuleRemove'></th>
+        <th title='Match hits since rules were loaded; first matching rule wins' data-i18n-title='snifferTipRuleHits' data-i18n='snifferRuleHits'>Hits</th>
+        <th title='Reorder or remove this rule row' data-i18n-title='snifferTipRuleRemove'></th>
       </tr></thead>
       <tbody id='snifferRulesBody'></tbody>
     </table>

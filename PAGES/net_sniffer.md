@@ -343,3 +343,16 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **Metrics:** page Status adds `Worker pps` (worker frames/s since previous
   status refresh, with tooltip) besides existing flow/queue/drop counters.
 - **Tooltips:** every new Symbols control/header/button has EN+PT `title` keys.
+
+
+## 20. Match rules table alignment fix (2026-12-18)
+
+- The Values table thead was accidentally replaced by the wider rule header
+  block while adding columns (10 vs 13 headers); restored to its 10 columns.
+- Match rules thead now has the matching 13 columns (Protocol, Peer IP, DB,
+  Address/Offset, S7 Unit, Unit ID, S7 Area, Label, Unit, Scale, Bias, Hits,
+  actions) and the global `table-layout:fixed` is overridden with
+  `table-layout:auto;width:max-content` for rules/symbols tables, so each
+  header aligns with its input cells inside the existing horizontal-scroll
+  `.table-wrap`. Measured with Chromium: 13 header and 13 cell rectangles have
+  identical x/width; 168/168 web tests green.
