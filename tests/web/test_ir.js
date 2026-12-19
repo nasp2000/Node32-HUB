@@ -314,6 +314,7 @@ async function boot(opts) {
     assertEq(t.doc.getElementById('irPF2_target').value, '25.0', 'profile target shown');
     t.doc.getElementById('irPF0_target').value = '23.5';
     t.doc.getElementById('irPF0_minOn').value = '240';
+    t.doc.getElementById('irAdaptiveMax').value = '15';
     t.doc.getElementById('irProfSave').click();
     await wait(50);
     var posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
@@ -323,6 +324,7 @@ async function boot(opts) {
     assertEq(body.profiles.length, 5, 'five profiles posted');
     assertEq(body.profiles[0].targetDeci, 235, 'profile target x10');
     assertEq(body.profiles[0].minOnS, 240, 'profile minOn');
+    assertEq(body.control.adaptiveMaxMin, 15, 'adaptive max min posted');
     t.dom.window.close();
   }
 

@@ -21,6 +21,7 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
   - `GET /api/weather/history?range=24h|7d&offset=&limit=&format=csv` —
     paginado (`limit` 1..120, JSON < 4 KB); `format=csv` devolve
     `ts,temp_c,humidity_pct,pressure_hpa` com cabeçalho.
+- Tendências: cartões `ΔT 30 min` e `ΔT 1 h` calculados sobre o anel de histórico quando há amostras suficientes; sem amostras mostram `--`.
 - UI inclui estatísticas min/max/média do período carregado.
 - UI (`page_weather_asset.h`, renderer `weather_page_renderer.cpp`, rota `/weather`):
   cartões de temperatura, humidade, pressão, tendência (setas ↑/↓/→), ponto de

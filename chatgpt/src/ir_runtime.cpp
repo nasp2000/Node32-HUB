@@ -3,6 +3,7 @@
 #if ENABLE_IR_CLIMATE==1
 
 #include "ir_log_sink.h"
+#include "ir_adaptive.h"
 #include "ir_config.h"
 #include "ir_control.h"
 #include "ir_runner.h"
@@ -33,6 +34,9 @@ static IrControl::Memory s_ctrlMem;
 static bool s_ctrlInit = false;
 static IrAc::State s_lastProgramState = {false, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
 static bool s_hasProgramState = false;
+static IrAdaptive::Model s_adaptModel;
+static bool s_adaptInit = false;
+static uint32_t s_prestartKey = 0;
 static bool s_overrideActive = false;
 static uint32_t s_overrideStartMs = 0;
 static uint32_t s_overrideDurMs = 0;
@@ -102,6 +106,7 @@ void irRuntimeReloadConfig() {
     s_schedLoaded = false;
     s_ctrlInit = false;
     s_hasProgramState = false;
+    s_prestartKey = 0;
 }
 
 static uint32_t irNowEpoch() {
@@ -192,22 +197,25 @@ static bool irRuntimeSendAction(const IrSchedule::Action& a, uint8_t logAction) 
     return sent;
 }
 
+static bool irRuntimeReadTempDeci(int16_t& out) {
+#if ENABLE_AHT20_BMP280==1
+    SensorReading r = environmentalSensor.getLastReading();
+    if (r.valid && r.temperature_aht20 > -40.0f && r.temperature_aht20 < 85.0f) {
+        out = (int16_t)lroundf(r.temperature_aht20 * 10.0f);
+        return true;
+    }
+#endif
+    (void)out;
+    return false;
+}
+
 static void irRuntimeRunControl(const IrControl::Profile& prof, uint8_t brand, uint8_t logAction, uint32_t nowS) {
     if (!s_ctrlInit) { IrControl::initMemory(s_ctrlMem); s_ctrlInit = true; }
     IrControl::Input in;
     memset(&in, 0, sizeof(in));
     in.nowS = nowS;
-    in.sensorOk = false;
-    in.tempDeci = 0;
-#if ENABLE_AHT20_BMP280==1
-    {
-        SensorReading r = environmentalSensor.getLastReading();
-        if (r.valid && r.temperature_aht20 > -40.0f && r.temperature_aht20 < 85.0f) {
-            in.tempDeci = (int16_t)lroundf(r.temperature_aht20 * 10.0f);
-            in.sensorOk = true;
-        }
-    }
-#endif
+    in.sensorOk = irRuntimeReadTempDeci(in.tempDeci);
+    if (!in.sensorOk) in.tempDeci = 0;
     in.hasProfile = true;
     in.profile = prof;
     IrControl::Decision d = IrControl::decide(in, s_ctrlMem);
@@ -244,6 +252,7 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
     if (year < 2000 || year > 2099) return;
 
     irRuntimeEnsureConfig();
+    if (!s_adaptInit) { IrAdaptive::init(s_adaptModel); s_adaptInit = true; }
     IrSchedule::DateTime now;
     now.date.year = (int16_t)year;
     now.date.month = (uint8_t)(lt.tm_mon + 1);
@@ -251,6 +260,36 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
     now.time.hour = (uint8_t)lt.tm_hour;
     now.time.minute = (uint8_t)lt.tm_min;
 
+    {
+        int16_t curT = 0;
+        bool haveT = irRuntimeReadTempDeci(curT);
+        bool acOn = s_haveState && s_lastState.power;
+        if (haveT) IrAdaptive::observe(s_adaptModel, curT, (uint32_t)t, acOn);
+        if (haveT && s_cfg.adaptiveMaxMin > 0 && s_cfg.schedule.enabled) {
+            IrSchedule::NextResult nr = IrSchedule::nextTransitions(s_cfg.schedule, now, 4);
+            int64_t nowUtc = IrSchedule::localToUtcMin(now);
+            for (uint8_t i = 0; i < nr.count; i++) {
+                const IrSchedule::Transition& tr = nr.next[i];
+                if (!tr.hasAction || !tr.action.state.power) continue;
+                int64_t ahead = tr.atUtcMin - nowUtc;
+                if (ahead <= 0) continue;
+                int16_t target = (int16_t)tr.action.state.tempC * 10;
+                int16_t diff = (tr.action.state.mode == IrAc::kModeCool) ? (int16_t)(curT - target) :
+                               (tr.action.state.mode == IrAc::kModeHeat) ? (int16_t)(target - curT) :
+                               (int16_t)(curT - target);
+                if (diff <= 0) continue;
+                uint8_t lead = IrAdaptive::leadMinutes(diff, s_adaptModel, s_cfg.adaptiveMaxMin);
+                if (lead == 0 || ahead > (int64_t)lead) continue;
+                uint32_t key = (uint32_t)tr.atUtcMin ^ ((uint32_t)tr.action.state.tempC << 16);
+                if (s_prestartKey == key) break;
+                s_prestartKey = key;
+                s_hasProgramState = false;
+                s_ctrlInit = false;
+                irRuntimeSendAction(tr.action, IrLog::kActionSchedule);
+                return;
+            }
+        }
+    }
     if (irOverrideStillActive(nowMs)) return;
     IrRunner::Step step = IrRunner::step(s_cfg.schedule, now, s_runner);
     if (step.shouldSend && !step.hasAction) {

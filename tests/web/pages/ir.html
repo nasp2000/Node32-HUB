@@ -184,6 +184,7 @@
     <p class='hint' data-i18n='irCtlHint'>Perfis base (histerese, proteções) usados quando a programação está inativa.</p>
     <div class='form-grid'>
       <div class='form-item'><label for='irCtlEn' data-i18n='irCtlEnLbl'>Controlo ativo</label><select id='irCtlEn'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
+      <div class='form-item'><label for='irAdaptiveMax' data-i18n='irAdaptiveLbl'>Arranque adaptativo (min)</label><input id='irAdaptiveMax' type='number' min='0' max='60' value='0'></div>
       <div class='form-item'><label for='irActiveProf' data-i18n='irActiveProfLbl'>Perfil base</label><select id='irActiveProf'>
         <option value='0' data-i18n='irProf0'>Conforto</option><option value='1' data-i18n='irProf1'>Poupança</option><option value='2' data-i18n='irProf2'>Noturno</option><option value='3' data-i18n='irProf3'>Ausente</option><option value='4' data-i18n='irProf4'>Férias</option>
       </select></div>
@@ -240,7 +241,7 @@
 (function () {
   var S = { brand: 'haier', state: { power: true, mode: 'cool', temp_c: 24, fan: 'auto', swing: false } };
   var calOffset = 0;
-  var ctlEnabled = false, activeProf = 0, profiles = [];
+  var ctlEnabled = false, activeProf = 0, adaptiveMax = 0, profiles = [];
   function tr(k, fb) { return (window.t && window.t(k)) || fb; }
   function $(id) { return document.getElementById(id); }
   function setMsg(id, msg, ok) { var el = $(id); if (!el) return; el.textContent = msg; el.style.color = ok ? '#86efac' : '#fca5a5'; }
@@ -327,7 +328,7 @@
         swing: $('irPF' + i + '_swing').value === '1'
       });
     }
-    var body = { control: { enabled: $('irCtlEn').value === '1', activeProfile: parseInt($('irActiveProf').value, 10) || 0 }, profiles: out };
+    var body = { control: { enabled: $('irCtlEn').value === '1', activeProfile: parseInt($('irActiveProf').value, 10) || 0, adaptiveMaxMin: Math.max(0, Math.min(60, parseInt($('irAdaptiveMax').value || '0', 10) || 0)) }, profiles: out };
     fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (o) { setMsg('irProfMsg', o.ok ? tr('irSaved','Guardado.') : (o.j && o.j.msg) || tr('irSaveErr','Erro ao guardar'), o.ok); if (o.ok) loadConfig(); })
@@ -455,6 +456,8 @@
       S.schedule = normalizeSchedule(d.schedule);
       ctlEnabled = !!(d.control && d.control.enabled);
       activeProf = (d.control && typeof d.control.activeProfile === 'number') ? d.control.activeProfile : 0;
+      adaptiveMax = (d.control && typeof d.control.adaptiveMaxMin === 'number') ? d.control.adaptiveMaxMin : 0;
+      $('irAdaptiveMax').value = adaptiveMax;
       profiles = (d.profiles && d.profiles.length) ? d.profiles : profileDefaults();
       renderProfiles();
       renderSchedule();

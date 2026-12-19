@@ -35,6 +35,8 @@
     <div class='wcard'><div class='wlbl' data-i18n='weatherHumidity'>Humidity</div><div class='wval' id='wHum'>--</div></div>
     <div class='wcard'><div class='wlbl' data-i18n='weatherPressure'>Pressure</div><div class='wval' id='wPress'>--</div></div>
     <div class='wcard'><div class='wlbl' data-i18n='weatherTrend'>Trend</div><div class='wval' id='wTrendT'>--</div><div class='wval' id='wTrendP'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherTrend30'>ΔT 30 min</div><div class='wval' id='wTrend30'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherTrend60'>ΔT 1 h</div><div class='wval' id='wTrend60'>--</div></div>
     <div class='wcard'><div class='wlbl' data-i18n='weatherDewPoint'>Dew point</div><div class='wval' id='wDew'>--</div></div>
     <div class='wcard'><div class='wlbl' data-i18n='weatherHeatIndex'>Heat index</div><div class='wval' id='wHeat'>--</div></div>
     <div class='wcard'><div class='wlbl' data-i18n='weatherProbes'>Probes</div><div class='wval' id='wProbes'>--</div></div>
@@ -83,6 +85,13 @@
     var trn = (d && d.trends) || {};
     el('wTrendT').textContent = trendText(trn.temperature || 'steady');
     el('wTrendP').textContent = trendText(trn.pressure || 'steady');
+    function deltaText(v, dir) {
+      if (v === null || v === undefined || isNaN(v)) return '--';
+      var a = dir === 'rising' ? '\u2191 ' : (dir === 'falling' ? '\u2193 ' : '\u2192 ');
+      return a + (v > 0 ? '+' : '') + Number(v).toFixed(1) + ' \u00b0C';
+    }
+    el('wTrend30').textContent = deltaText(trn.temp_30m_c, trn.temp_30m);
+    el('wTrend60').textContent = deltaText(trn.temp_1h_c, trn.temp_1h);
     var aok = !!(d && d.aht20_ok), bok = !!(d && d.bmp280_ok);
     el('wProbes').textContent = 'AHT20: ' + (aok ? tr('weatherOk', 'OK') : tr('weatherFail', 'Fail')) +
       ' / BMP280: ' + (bok ? tr('weatherOk', 'OK') : tr('weatherFail', 'Fail'));

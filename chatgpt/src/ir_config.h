@@ -28,6 +28,7 @@ struct IrConfig {
     IrSchedule::ScheduleConfig schedule;
     bool controlEnabled;
     uint8_t activeProfile;
+    uint8_t adaptiveMaxMin; // 0 = adaptive start disabled (0..60)
     IrControl::Profile profiles[kProfileCount];
 };
 

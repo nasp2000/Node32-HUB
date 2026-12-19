@@ -1,4 +1,5 @@
 #include "ir_config.h"
+#include "ir_adaptive.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -116,6 +117,7 @@ void setDefaults(IrConfig& cfg) {
     IrSchedule::setDefaults(cfg.schedule);
     cfg.controlEnabled = false;
     cfg.activeProfile = 0;
+    cfg.adaptiveMaxMin = 0;
     cfg.profiles[0] = defaultProfile(IrControl::kModeCool, 240, 5, 180, 180, IrAc::kFanAuto);
     cfg.profiles[1] = defaultProfile(IrControl::kModeCool, 260, 5, 180, 300, IrAc::kFanAuto);
     cfg.profiles[2] = defaultProfile(IrControl::kModeCool, 250, 5, 180, 180, IrAc::kFanLow);
@@ -213,8 +215,8 @@ static void appendSchedule(std::string& s, const IrSchedule::ScheduleConfig& sc)
 
 static void appendControl(std::string& s, const IrConfig& cfg) {
     char buf[128];
-    snprintf(buf, sizeof(buf), "\"control\":{\"enabled\":%s,\"activeProfile\":%u},\"profiles\":[",
-             cfg.controlEnabled ? "true" : "false", (unsigned)cfg.activeProfile);
+    snprintf(buf, sizeof(buf), "\"control\":{\"enabled\":%s,\"activeProfile\":%u,\"adaptiveMaxMin\":%u},\"profiles\":[",
+             cfg.controlEnabled ? "true" : "false", (unsigned)cfg.activeProfile, (unsigned)cfg.adaptiveMaxMin);
     s += buf;
     for (uint8_t i = 0; i < kProfileCount; i++) {
         if (i) s += ",";
@@ -440,6 +442,11 @@ bool parseControlJson(const char* json, size_t len, IrConfig& cfg) {
         q = findKey(s1, clen, "activeProfile");
         if (!q || !parseInt(q, e2, v, &q) || v < 0 || v >= (long)kProfileCount) return false;
         cfg.activeProfile = (uint8_t)v;
+        q = findKey(s1, clen, "adaptiveMaxMin");
+        if (q) {
+            if (!parseInt(q, e2, v, &q) || v < 0 || v > 60) return false;
+            cfg.adaptiveMaxMin = (uint8_t)v;
+        }
     }
     p = findKey(json, len, "profiles");
     if (p) {

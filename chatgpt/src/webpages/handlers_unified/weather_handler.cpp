@@ -75,31 +75,61 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
         doc["heat_index_c"] = nullptr;
     }
 
-    // Trends from history ring (compare latest vs ~1h ago sample when available).
+    // Trends from history ring (latest vs ~30 min / ~1 h ago when available).
     WeatherStation::Trend tTrend = WeatherStation::kTrendSteady;
     WeatherStation::Trend pTrend = WeatherStation::kTrendSteady;
-    bool haveTrend = false;
+    WeatherStation::Trend t30Trend = WeatherStation::kTrendSteady;
+    WeatherStation::Trend t60Trend = WeatherStation::kTrendSteady;
+    bool haveTrend = false, have30 = false, have60 = false;
+    int16_t d30 = 0, d60 = 0;
 #if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1)
     {
         const SensorHistory& hist = sensorConfigManager.getHistory();
         uint16_t n = hist.getCount();
         if (n >= 2) {
-            // oldest/newest by timestamp scan
-            uint32_t newestTs = 0; uint32_t oldestTs = 0xFFFFFFFFu;
-            int16_t newestT=0, oldestT=0, newestP=0, oldestP=0;
-            bool gotNew=false, gotOld=false;
+            uint32_t newestTs = 0, oldestTs = 0xFFFFFFFFu;
+            int16_t newestT = 0, oldestT = 0, newestP = 0, oldestP = 0;
+            bool gotNew = false, gotOld = false;
             for (uint16_t i = 0; i < n; i++) {
                 const HistoryPoint& s = hist.getPoint(i);
                 if (s.timestamp == 0) continue;
                 int16_t sT = s.temp_avg_x10;
                 int16_t sP = (int16_t)(s.pressure * 10);
-                if (!gotNew || s.timestamp >= newestTs) { newestTs = s.timestamp; newestT = sT; newestP = sP; gotNew=true; }
-                if (!gotOld || s.timestamp <= oldestTs) { oldestTs = s.timestamp; oldestT = sT; oldestP = sP; gotOld=true; }
+                if (!gotNew || s.timestamp >= newestTs) { newestTs = s.timestamp; newestT = sT; newestP = sP; gotNew = true; }
+                if (!gotOld || s.timestamp <= oldestTs) { oldestTs = s.timestamp; oldestT = sT; oldestP = sP; gotOld = true; }
             }
             if (gotNew && gotOld && newestTs > oldestTs) {
-                tTrend = WeatherStation::trendFromDelta((int16_t)(newestT - oldestT), 5);   // 0.5C
-                pTrend = WeatherStation::trendFromDelta((int16_t)(newestP - oldestP), 5);   // 0.5 hPa
+                tTrend = WeatherStation::trendFromDelta((int16_t)(newestT - oldestT), 5);
+                pTrend = WeatherStation::trendFromDelta((int16_t)(newestP - oldestP), 5);
                 haveTrend = true;
+            }
+            if (gotNew) {
+                uint32_t cut30 = (newestTs > 1800u) ? (newestTs - 1800u) : 0u;
+                uint32_t cut60 = (newestTs > 3600u) ? (newestTs - 3600u) : 0u;
+                uint32_t best30 = 0, best60 = 0;
+                int16_t t30 = 0, t60 = 0;
+                uint32_t best30Diff = 0xFFFFFFFFu, best60Diff = 0xFFFFFFFFu;
+                for (uint16_t i = 0; i < n && (cut30 || cut60); i++) {
+                    const HistoryPoint& s = hist.getPoint(i);
+                    if (s.timestamp == 0 || s.timestamp >= newestTs) continue;
+                    if (cut30) {
+                        uint32_t d = (s.timestamp > cut30) ? (s.timestamp - cut30) : (cut30 - s.timestamp);
+                        if (d < best30Diff && d <= 900u) { best30Diff = d; best30 = s.timestamp; t30 = s.temp_avg_x10; have30 = true; }
+                    }
+                    if (cut60) {
+                        uint32_t d = (s.timestamp > cut60) ? (s.timestamp - cut60) : (cut60 - s.timestamp);
+                        if (d < best60Diff && d <= 900u) { best60Diff = d; best60 = s.timestamp; t60 = s.temp_avg_x10; have60 = true; }
+                    }
+                }
+                (void)best30; (void)best60;
+                if (have30) {
+                    d30 = (int16_t)(newestT - t30);
+                    t30Trend = WeatherStation::trendFromDelta(d30, 5);
+                }
+                if (have60) {
+                    d60 = (int16_t)(newestT - t60);
+                    t60Trend = WeatherStation::trendFromDelta(d60, 5);
+                }
             }
         }
     }
@@ -107,6 +137,10 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
     doc["trends"]["temperature"] = WeatherStation::trendLabel(tTrend);
     doc["trends"]["pressure"] = WeatherStation::trendLabel(pTrend);
     doc["trends"]["valid"] = haveTrend;
+    doc["trends"]["temp_30m"] = WeatherStation::trendLabel(t30Trend);
+    doc["trends"]["temp_1h"] = WeatherStation::trendLabel(t60Trend);
+    if (have30) doc["trends"]["temp_30m_c"] = d30 / 10.0; else doc["trends"]["temp_30m_c"] = nullptr;
+    if (have60) doc["trends"]["temp_1h_c"] = d60 / 10.0; else doc["trends"]["temp_1h_c"] = nullptr;
 
     String body; serializeJson(doc, body); res.sendJson(body);
 }

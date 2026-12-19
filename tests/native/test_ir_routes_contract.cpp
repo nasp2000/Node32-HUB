@@ -184,3 +184,23 @@ TEST_CASE("IR control profiles: config persistence, API, UI and base control run
     CHECK(has(page, "id='irProfBody'"));
     CHECK(has(page, "saveProfiles"));
 }
+
+TEST_CASE("IR adaptive start and weather delta-trends") {
+    std::string rt = readSrc("ir_runtime.cpp");
+    CHECK(has(rt, "ir_adaptive.h"));
+    CHECK(has(rt, "IrAdaptive::observe"));
+    CHECK(has(rt, "IrAdaptive::leadMinutes"));
+    CHECK(has(rt, "s_cfg.adaptiveMaxMin"));
+    CHECK(has(rt, "s_prestartKey"));
+    std::string cfg = readSrc("ir_config.cpp");
+    CHECK(has(cfg, "adaptiveMaxMin"));
+    std::string page = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(page, "id='irAdaptiveMax'"));
+    std::string wh = readSrc("webpages/handlers_unified/weather_handler.cpp");
+    CHECK(has(wh, "temp_30m_c"));
+    CHECK(has(wh, "temp_1h_c"));
+    CHECK(has(wh, "temp_30m"));
+    std::string wp = readSrc("webpages/assets/page_weather_asset.h");
+    CHECK(has(wp, "id='wTrend30'"));
+    CHECK(has(wp, "id='wTrend60'"));
+}
