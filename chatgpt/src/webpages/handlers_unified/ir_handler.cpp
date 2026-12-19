@@ -578,6 +578,111 @@ void handleIrLearnSendPost(HttpRequest& req, HttpResponse& res) {
     res.sendJson(body);
 }
 
+static const char* kIrRemotesPath = "/config/ir_remotes.json";
+
+static bool irRemotesRead(SpiRamJsonDocument& doc) {
+    File f = LittleFS.open(kIrRemotesPath, "r");
+    if (!f) return false;
+    String content;
+    if ((size_t)f.size() > 4096) { f.close(); return false; }
+    content = f.readString();
+    f.close();
+    if (!content.length()) return false;
+    return !deserializeJson(doc, content);
+}
+
+static bool irRemotesWrite(const JsonDocument& doc) {
+    File f = LittleFS.open("/config/ir_remotes.tmp", "w");
+    if (!f) return false;
+    serializeJson(doc, f);
+    f.close();
+    if (LittleFS.exists(kIrRemotesPath)) LittleFS.remove(kIrRemotesPath);
+    return LittleFS.rename("/config/ir_remotes.tmp", kIrRemotesPath);
+}
+
+void handleIrRemotesGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    SpiRamJsonDocument src(4096);
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    JsonArray arr = out.createNestedArray("remotes");
+    if (irRemotesRead(src) && src["remotes"].is<JsonArrayConst>()) {
+        for (JsonObjectConst o : src["remotes"].as<JsonArrayConst>()) {
+            if (arr.size() >= 8) break;
+            JsonObject d = arr.createNestedObject();
+            d["name"] = o["name"] | "";
+            d["brand"] = o["brand"] | "haier";
+            JsonObject st = d.createNestedObject("state");
+            IrAc::State s{false, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
+            String err;
+            if (o["state"].is<JsonObjectConst>()) stateFromJson(o["state"], s, err);
+            stateToJson(st, s);
+        }
+    }
+    String body; serializeJson(out, body); res.sendJson(body);
+}
+
+void handleIrRemotesPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument in(1024);
+    if (deserializeJson(in, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    SpiRamJsonDocument src(4096);
+    bool haveSrc = irRemotesRead(src) && src["remotes"].is<JsonArrayConst>();
+    const char* action = in["action"] | "save";
+    const char* name = in["name"] | "";
+    if (!name[0] || strlen(name) > 24) { sendBadRequest(res, "invalid name"); return; }
+    const bool isDelete = (strcmp(action, "delete") == 0);
+
+    const char* brandStr = in["brand"] | "haier";
+    IrAc::Brand brand;
+    IrAc::State newState = {false, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
+    if (!isDelete) {
+        if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
+        String serr;
+        if (!stateFromJson(in["state"], newState, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    }
+
+    SpiRamJsonDocument doc(4096);
+    JsonArray out = doc.createNestedArray("remotes");
+    bool replaced = false;
+    if (haveSrc) {
+        for (JsonObjectConst o : src["remotes"].as<JsonArrayConst>()) {
+            const char* nm = o["name"] | "";
+            if (isDelete) {
+                if (strcmp(nm, name) == 0) continue;
+            } else if (strcmp(nm, name) == 0) {
+                JsonObject no = out.createNestedObject();
+                no["name"] = name;
+                no["brand"] = brandStr;
+                JsonObject ns = no.createNestedObject("state");
+                stateToJson(ns, newState);
+                replaced = true;
+                continue;
+            }
+            if (out.size() >= 8) break;
+            JsonObject no = out.createNestedObject();
+            no["name"] = nm;
+            no["brand"] = o["brand"] | "haier";
+            IrAc::State st = {false, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
+            String e2;
+            if (o["state"].is<JsonObjectConst>()) stateFromJson(o["state"], st, e2);
+            JsonObject ns = no.createNestedObject("state");
+            stateToJson(ns, st);
+        }
+    }
+    if (!isDelete && !replaced) {
+        if (out.size() >= 8) { sendBadRequest(res, "too many profiles"); return; }
+        JsonObject no = out.createNestedObject();
+        no["name"] = name;
+        no["brand"] = brandStr;
+        JsonObject ns = no.createNestedObject("state");
+        stateToJson(ns, newState);
+    }
+    if (!irRemotesWrite(doc)) {
+        res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}")); return;
+    }
+    res.sendJson(F("{\"ok\":true}"));
+}
+
 void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res) {
     int year = getQueryInt(req.query, "year", 0);
     if (year == 0) {

@@ -30,7 +30,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 .ir-page .tab-btn.active{background:#1e40af;color:#fff;border-color:#1e40af}
 .ir-page .tab-panel{display:none}.ir-page .tab-panel.active{display:block}
 .ir-page .ac-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.ir-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px}
+.ir-cal{display:grid;grid-template-columns:34px repeat(7,1fr);gap:2px;margin-top:8px}
 .ir-cal .d{padding:5px 2px;text-align:center;border:1px solid var(--bdr,#334155);border-radius:4px;font-size:11px;min-height:18px}
 .ir-cal .d.today{outline:2px solid #60a5fa}
 .ir-cal .d.evt{background:#1e3a8a;color:#fff}
@@ -49,6 +49,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 <main class='page ir-page'><div class='wrap'>
   <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a></div>
   <h1 data-i18n='irPageTitle'>🌡️ Climate / IR</h1>
+  <div class='ir-brand-sub' data-i18n='irBrandSubtitle'>IR Automation Node</div>
 
 <div class='toolbar'>
     <button id='irRefreshBtn' class='btn btn-secondary' type='button' data-i18n='irBtnRefresh' title='🔄 Refresh' data-i18n-title='irBtnRefresh'>🔄 Refresh</button>
@@ -162,6 +163,14 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       <th data-i18n='irFanSetLbl'>Fan</th><th data-i18n='irSwingSetLbl'>Swing</th>
     </tr></thead><tbody id='irProfBody'></tbody></table></div>
   </div>
+  <div class='section-box'>
+    <h3 class='section-title' data-i18n='irSavedRemTitle'>Saved IR profiles</h3>
+    <div class='form-grid'>
+      <div class='form-item'><label for='irRemName' data-i18n='irRemNameLbl'>Profile name</label><input id='irRemName' type='text' maxlength='24' placeholder='living_room' data-i18n-placeholder='irRemNamePh' title='Profile name' data-i18n-title='irRemNameLbl'></div>
+    </div>
+    <div class='form-actions'><button id='irRemSave' class='btn btn-secondary' type='button' data-i18n='irRemSaveBtn' title='Save profile' data-i18n-title='irRemSaveBtn'>💾 Save profile</button><span id='irRemMsg' class='hint'></span></div>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irActiveBrandLbl'>Brand</th><th></th></tr></thead><tbody id='irRemBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
+  </div>
 </div>
 
 <div id='tab-acir' class='tab-panel'>
@@ -231,7 +240,8 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 <script>
 (function () {
   var S = { brand: 'haier', state: { power: true, mode: 'cool', temp_c: 24, fan: 'auto', swing: false } };
-  var calOffset = 0;
+  var calOffset = 0, calSelDate = '', calHolidays = [], calHolidayKey = '';
+  S.remotes = [];
   var lastCaptureCount = 0;
   var ctlEnabled = false, activeProf = 0, adaptiveMax = 0, profiles = [];
   function tr(k, fb) { return (window.t && window.t(k)) || fb; }
@@ -341,44 +351,122 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       h += '<tr><td>' + (r.enabled === false ? '<s>' : '') + days.join(' ') + (r.enabled === false ? '</s>' : '') + '</td><td>' + fmtTime(r.start) + '-' + fmtTime(r.end) + '</td><td>' + actionSummary(r.action) + '</td><td>' + delBtn('weekly', i) + '</td></tr>';
     }
     $('irWeeklyBody').innerHTML = h || emptyRow(4);
-    h = '';
-    for (i = 0; i < sc.exceptions.length; i++) { var e = sc.exceptions[i]; h += '<tr><td>' + fmtDate(e.date) + (e.allDay ? ' (24h)' : ' ' + fmtTime(e.start) + '-' + fmtTime(e.end)) + '</td><td>' + actionSummary(e.action) + '</td><td>' + delBtn('exceptions', i) + '</td></tr>'; }
-    $('irExBody').innerHTML = h || emptyRow(3);
-    h = '';
-    for (i = 0; i < sc.vacations.length; i++) { var v = sc.vacations[i]; h += '<tr><td>' + fmtDate(v.startDate) + ' - ' + fmtDate(v.endDate) + '</td><td>' + actionSummary(v.action) + '</td><td>' + delBtn('vacations', i) + '</td></tr>'; }
-    $('irVacBody').innerHTML = h || emptyRow(3);
-    h = '';
-    for (i = 0; i < sc.temporary.length; i++) { var t = sc.temporary[i]; h += '<tr><td>' + fmtDT(t.start) + ' - ' + fmtDT(t.end) + '</td><td>' + actionSummary(t.action) + '</td><td>' + delBtn('temporary', i) + '</td></tr>'; }
-    $('irTmpBody').innerHTML = h || emptyRow(3);
-    h = '';
-    for (i = 0; i < sc.municipalHolidays.length; i++) { h += '<tr><td>' + fmtDate(sc.municipalHolidays[i]) + '</td><td>' + delBtn('municipalHolidays', i) + '</td></tr>'; }
-    $('irMunBody').innerHTML = h || emptyRow(2);
     renderCalendar();
     loadNextEvents();
   }
-  function isEventDate(ds) {
-    var sc = S.schedule, i;
-    for (i = 0; i < sc.municipalHolidays.length; i++) if (fmtDate(sc.municipalHolidays[i]) === ds) return true;
-    for (i = 0; i < sc.exceptions.length; i++) if (fmtDate(sc.exceptions[i].date) === ds) return true;
-    for (i = 0; i < sc.vacations.length; i++) { var v = sc.vacations[i]; if (ds >= fmtDate(v.startDate) && ds <= fmtDate(v.endDate)) return true; }
-    return false;
+  function isoWeek(d) {
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn);
+    var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil((((t - y0) / 86400000) + 1) / 7);
+  }
+  function pad2n(n) { return (n < 10 ? '0' : '') + n; }
+  function mkDate(y, m, d) { return y + '-' + pad2n(m) + '-' + pad2n(d); }
+  function holidayName(ds) { for (var i = 0; i < calHolidays.length; i++) if (calHolidays[i].date === ds) return calHolidays[i].name || tr('irLegendHoliday', 'Holiday'); return ''; }
+  function eventsOn(ds) {
+    var out = [], sc = S.schedule, i;
+    var hn = holidayName(ds); if (hn) out.push({ kind: 'holiday', label: tr('irLegendHoliday', 'Holiday') + ': ' + hn });
+    for (i = 0; i < sc.municipalHolidays.length; i++) if (fmtDate(sc.municipalHolidays[i]) === ds) out.push({ kind: 'municipal', label: tr('irMunicipalTitle', 'Municipal holidays'), grp: 'municipalHolidays', idx: i });
+    for (i = 0; i < sc.exceptions.length; i++) if (fmtDate(sc.exceptions[i].date) === ds) out.push({ kind: 'exception', label: tr('irExceptionsTitle', 'Exceptions'), grp: 'exceptions', idx: i });
+    for (i = 0; i < sc.vacations.length; i++) { var v = sc.vacations[i]; if (ds >= fmtDate(v.startDate) && ds <= fmtDate(v.endDate)) out.push({ kind: 'vacation', label: tr('irVacationsTitle', 'Vacations'), grp: 'vacations', idx: i }); }
+    for (i = 0; i < sc.temporary.length; i++) { var t = sc.temporary[i]; if (ds >= fmtDate(t.start.date) && ds <= fmtDate(t.end.date)) out.push({ kind: 'temporary', label: tr('irTemporaryTitle', 'Temporary program'), grp: 'temporary', idx: i }); }
+    return out;
+  }
+  function loadHolidays(year) {
+    var key = String(year);
+    if (calHolidayKey === key) return;
+    calHolidayKey = key;
+    fetch('/api/ir/holidays?year=' + encodeURIComponent(key), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) calHolidays = d.holidays || [];
+      renderCalendar();
+    }).catch(function () { renderCalendar(); });
+  }
+  function updateCalFields() {
+    var typ = $('irCalType') ? $('irCalType').value : 'exception';
+    function show(id, on) { var e = $(id); if (e && e.parentNode) e.parentNode.style.display = on ? '' : 'none'; }
+    show('irCalDateBox', typ !== 'temporary');
+    show('irCalEndBox', typ === 'vacation');
+    show('irCalAllDayBox', typ === 'exception');
+    var allDay = typ !== 'exception' || ($('irCalAllDay') && $('irCalAllDay').value === '1');
+    show('irCalStartTimeBox', typ === 'exception' && !allDay);
+    show('irCalEndTimeBox', typ === 'exception' && !allDay);
+    show('irCalStartDTBox', typ === 'temporary');
+    show('irCalEndDTBox', typ === 'temporary');
+    var actBox = $('irCalAction'); if (actBox && actBox.parentNode) actBox.parentNode.style.display = (typ === 'municipal') ? 'none' : '';
+    if ($('irCalSelInfo')) $('irCalSelInfo').textContent = calSelDate ? (tr('irCalSelLbl', 'Selected day') + ': ' + calSelDate) : '';
   }
   function renderCalendar() {
     var base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + calOffset);
     var y = base.getFullYear(), m = base.getMonth();
-    $('irCalMonth').textContent = pad2(m + 1) + '/' + y;
+    if (!calHolidayKey || calHolidayKey !== String(y)) loadHolidays(y);
+    if ($('irCalMonth')) $('irCalMonth').textContent = pad2n(m + 1) + '/' + y;
     var names = [tr('irDaySun', 'Sun'), tr('irDayMon', 'Mon'), tr('irDayTue', 'Tue'), tr('irDayWed', 'Wed'), tr('irDayThu', 'Thu'), tr('irDayFri', 'Fri'), tr('irDaySat', 'Sat')];
-    var html = ''; for (var i = 0; i < 7; i++) html += '<div class="d h">' + names[i] + '</div>';
-    var first = new Date(y, m, 1).getDay();
-    for (i = 0; i < first; i++) html += '<div class="d"></div>';
+    var html = '<div class="d h wnum">' + tr('irCalCw', 'CW') + '</div>';
+    for (var i = 0; i < 7; i++) html += '<div class="d h">' + names[i] + '</div>';
+    var first = new Date(y, m, 1);
+    var start = new Date(y, m, 1 - first.getDay());
     var dim = new Date(y, m + 1, 0).getDate();
-    var now = new Date();
-    var today = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
-    for (var d = 1; d <= dim; d++) {
-      var ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
-      html += '<div class="d' + (ds === today ? ' today' : '') + (isEventDate(ds) ? ' evt' : '') + '">' + d + '</div>';
+    var now = new Date(), today = mkDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    if (!calSelDate) calSelDate = today;
+    var cur = new Date(start.getTime());
+    for (var w = 0; w < 6; w++) {
+      html += '<div class="d h wnum">' + isoWeek(cur) + '</div>';
+      for (var d = 0; d < 7; d++) {
+        var cy = cur.getFullYear(), cm = cur.getMonth() + 1, cd = cur.getDate();
+        if (cur.getMonth() !== m) { html += '<div class="d"></div>'; }
+        else {
+          var ds = mkDate(cy, cm, cd);
+          var evs = eventsOn(ds);
+          var cls = 'd';
+          if (d === 0) cls += ' sun'; if (d === 6) cls += ' sat';
+          if (ds === today) cls += ' today';
+          if (ds === calSelDate) cls += ' selected';
+          for (var e = 0; e < evs.length; e++) cls += ' ' + evs[e].kind;
+          var ttl = evs.map(function (x) { return x.label; }).join(' | ');
+          html += '<button type="button" class="' + cls + '" data-date="' + ds + '" title="' + ttl.replace(/"/g, '&quot;') + '">' + cd + '</button>';
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+      if (cur.getMonth() !== m && cur > new Date(y, m + 1, 0)) break;
     }
-    $('irCalGrid').innerHTML = html;
+    if ($('irCalGrid')) $('irCalGrid').innerHTML = html;
+    renderCalendarEvents();
+    updateCalFields();
+  }
+  function renderCalendarEvents() {
+    var box = $('irCalEvents'); if (!box) return;
+    var base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + calOffset);
+    var y = base.getFullYear(), m = base.getMonth(), pfx = y + '-' + pad2n(m + 1);
+    var rows = [], sc = S.schedule, i;
+    for (i = 0; i < calHolidays.length; i++) if (String(calHolidays[i].date || '').indexOf(pfx) === 0) rows.push('<div>🎉 ' + calHolidays[i].date + ' — ' + (calHolidays[i].name || '') + '</div>');
+    function del(grp, idx) { return ' <button type="button" class="btn btn-danger ir-cal-rem" data-grp="' + grp + '" data-idx="' + idx + '" title="' + tr('irRemove', 'Remove') + '" data-i18n-title="irRemove">' + tr('irRemove', 'Remove') + '</button>'; }
+    for (i = 0; i < sc.municipalHolidays.length; i++) { var ds = fmtDate(sc.municipalHolidays[i]); if (ds.indexOf(pfx) === 0) rows.push('<div>📌 ' + ds + ' — ' + tr('irMunicipalTitle', 'Municipal holidays') + del('municipalHolidays', i) + '</div>'); }
+    for (i = 0; i < sc.exceptions.length; i++) { var ex = sc.exceptions[i], eds = fmtDate(ex.date); if (eds.indexOf(pfx) === 0) rows.push('<div>⚠️ ' + eds + ' — ' + tr('irExceptionsTitle', 'Exceptions') + del('exceptions', i) + '</div>'); }
+    for (i = 0; i < sc.vacations.length; i++) { var v = sc.vacations[i], vs = fmtDate(v.startDate), ve = fmtDate(v.endDate); if (ve >= pfx + '-01' && vs <= pfx + '-31') rows.push('<div>🏖️ ' + vs + ' → ' + ve + ' — ' + tr('irVacationsTitle', 'Vacations') + del('vacations', i) + '</div>'); }
+    for (i = 0; i < sc.temporary.length; i++) { var t = sc.temporary[i], ts = fmtDate(t.start.date), te = fmtDate(t.end.date); if (te >= pfx + '-01' && ts <= pfx + '-31') rows.push('<div>⏱️ ' + ts + ' → ' + te + ' — ' + tr('irTemporaryTitle', 'Temporary program') + del('temporary', i) + '</div>'); }
+    box.innerHTML = rows.length ? rows.join('') : '<div class="empty">' + tr('irNoEvents', 'No scheduled events.') + '</div>';
+  }
+  function addCalendarEvent() {
+    var typ = $('irCalType') ? $('irCalType').value : 'exception';
+    var sel = parseDateStr($('irCalDate') ? $('irCalDate').value : '') || parseDateStr(calSelDate);
+    if (!sel) return;
+    if (typ === 'municipal') {
+      S.schedule.municipalHolidays.push(sel);
+    } else if (typ === 'exception') {
+      var allDay = $('irCalAllDay').value === '1';
+      var st = allDay ? { hour: 0, minute: 0 } : (parseTimeStr($('irCalStartTime').value) || { hour: 8, minute: 0 });
+      var en = allDay ? { hour: 23, minute: 59 } : (parseTimeStr($('irCalEndTime').value) || { hour: 18, minute: 0 });
+      S.schedule.exceptions.push({ enabled: true, allDay: allDay, date: sel, start: st, end: en, action: readAction('irCalAction') });
+    } else if (typ === 'vacation') {
+      var end = parseDateStr($('irCalEnd').value) || sel;
+      if (fmtDate(end) < fmtDate(sel)) end = sel;
+      S.schedule.vacations.push({ enabled: true, startDate: sel, endDate: end, action: readAction('irCalAction') });
+    } else if (typ === 'temporary') {
+      var s1 = parseDTStr($('irCalStartDT').value), s2 = parseDTStr($('irCalEndDT').value);
+      if (!s1 || !s2 || fmtDT(s1) >= fmtDT(s2)) return;
+      S.schedule.temporary.push({ enabled: true, start: s1, end: s2, action: readAction('irCalAction') });
+    }
+    renderCalendar();
   }
   function loadNextEvents() {
     fetch('/api/ir/schedule/next', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -448,6 +536,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       $('irHaierEn').value = d.haier_enabled ? '1' : '0';
       $('irBekoEn').value = d.bekko_enabled ? '1' : '0';
       S.schedule = normalizeSchedule(d.schedule);
+      loadRemotes();
       ctlEnabled = !!(d.control && d.control.enabled);
       activeProf = (d.control && typeof d.control.activeProfile === 'number') ? d.control.activeProfile : 0;
       adaptiveMax = (d.control && typeof d.control.adaptiveMaxMin === 'number') ? d.control.adaptiveMaxMin : 0;
@@ -531,6 +620,31 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     }
     return out;
   }
+  function renderRemotes() {
+    var body = $('irRemBody'); if (!body) return;
+    if (!S.remotes || !S.remotes.length) { body.innerHTML = '<tr><td colspan="3" class="empty">' + tr('irNoEvents', 'No scheduled events.') + '</td></tr>'; return; }
+    var html = '';
+    for (var i = 0; i < S.remotes.length; i++) {
+      var it = S.remotes[i];
+      var del = tr('irRemove', 'Remove');
+      html += '<tr><td>' + String(it.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</td><td>' + (it.brand || 'haier') + '</td><td><button class="btn btn-danger ir-rem-del" type="button" data-name="' + String(it.name || '').replace(/"/g, '&quot;') + '" title="' + del + '" data-i18n-title="irRemove">' + del + '</button></td></tr>';
+    }
+    body.innerHTML = html;
+  }
+  function loadRemotes() {
+    fetch('/api/ir/remotes', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      S.remotes = (d && d.remotes) || []; renderRemotes();
+    }).catch(function () {});
+  }
+  function saveRemote() {
+    var name = $('irRemName').value.trim();
+    if (!name) { setMsg('irRemMsg', tr('irSaveErr', 'Save error'), false); return; }
+    var st = readStateFromForm();
+    fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, brand: S.brand || 'haier', state: st }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { setMsg('irRemMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { $('irRemName').value = ''; loadRemotes(); } })
+      .catch(function () { setMsg('irRemMsg', tr('irSaveErr', 'Save error'), false); });
+  }
   function saveAllIr() {
     S.schedule.enabled = $('irSchedEn').value === '1';
     S.schedule.holidayAsSunday = $('irSchedHolSun').value === '1';
@@ -569,7 +683,9 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 
   function bind() {
     $('irSaveAll').addEventListener('click', saveAllIr);
-    ['irWk','irEx','irVac','irTmp'].forEach(function (p) { var el = $(p + 'Action'); if (el) el.innerHTML = actionFields(p); });
+    if ($('irRemSave')) $('irRemSave').addEventListener('click', saveRemote);
+    if ($('irRemBody')) $('irRemBody').addEventListener('click', function (ev) { var b = ev.target && ev.target.closest ? ev.target.closest('.ir-rem-del') : null; if (!b) return; var nm = b.getAttribute('data-name'); fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', name: nm }) }).then(function (r) { return r.json(); }).then(function (o) { if (o && o.ok) { setMsg('irRemMsg', tr('irSaved', 'Saved.'), true); loadRemotes(); } }); });
+    ['irWk','irCalAction'].forEach(function (p) { var el = $(p + 'Action'); if (el) el.innerHTML = actionFields(p); });
     $('irWkAdd').addEventListener('click', function () {
       var mask = 0; if ($('irWkSun').checked) mask |= 1; if ($('irWkMon').checked) mask |= 2; if ($('irWkTue').checked) mask |= 4; if ($('irWkWed').checked) mask |= 8; if ($('irWkThu').checked) mask |= 16; if ($('irWkFri').checked) mask |= 32; if ($('irWkSat').checked) mask |= 64;
       var st = parseTimeStr($('irWkStart').value), en = parseTimeStr($('irWkEnd').value);
@@ -577,30 +693,23 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       S.schedule.weekly.push({ enabled: true, daysMask: mask, start: st, end: en, action: readAction('irWk') });
       renderSchedule();
     });
-    $('irExAdd').addEventListener('click', function () {
-      var dt = parseDateStr($('irExDate').value); if (!dt) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
-      var allDay = $('irExAllDay').value === '1';
-      var st = parseTimeStr($('irExStart').value) || { hour: 0, minute: 0 }, en = parseTimeStr($('irExEnd').value) || { hour: 23, minute: 59 };
-      S.schedule.exceptions.push({ enabled: true, allDay: allDay, date: dt, start: st, end: en, action: readAction('irEx') });
-      renderSchedule();
+    if ($('irCalType')) $('irCalType').addEventListener('change', updateCalFields);
+    if ($('irCalAllDay')) $('irCalAllDay').addEventListener('change', updateCalFields);
+    if ($('irCalGrid')) $('irCalGrid').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[data-date]') : null; if (!b) return;
+      calSelDate = b.getAttribute('data-date');
+      if ($('irCalDate')) $('irCalDate').value = calSelDate;
+      if ($('irCalEnd')) $('irCalEnd').value = calSelDate;
+      if ($('irCalStartDT')) $('irCalStartDT').value = calSelDate + 'T08:00';
+      if ($('irCalEndDT')) $('irCalEndDT').value = calSelDate + 'T18:00';
+      renderCalendar();
     });
-    $('irVacAdd').addEventListener('click', function () {
-      var s1 = parseDateStr($('irVacStart').value), s2 = parseDateStr($('irVacEnd').value);
-      if (!s1 || !s2 || fmtDate(s1) > fmtDate(s2)) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
-      S.schedule.vacations.push({ enabled: true, startDate: s1, endDate: s2, action: readAction('irVac') });
-      renderSchedule();
+    if ($('irCalEvents')) $('irCalEvents').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.ir-cal-rem') : null; if (!b) return;
+      var grp = b.getAttribute('data-grp'), idx = parseInt(b.getAttribute('data-idx'), 10);
+      if (S.schedule[grp] && idx >= 0 && idx < S.schedule[grp].length) { S.schedule[grp].splice(idx, 1); renderCalendar(); }
     });
-    $('irTmpAdd').addEventListener('click', function () {
-      var s1 = parseDTStr($('irTmpStart').value), s2 = parseDTStr($('irTmpEnd').value);
-      if (!s1 || !s2 || fmtDT(s1) >= fmtDT(s2)) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
-      S.schedule.temporary.push({ enabled: true, start: s1, end: s2, action: readAction('irTmp') });
-      renderSchedule();
-    });
-    $('irMunAdd').addEventListener('click', function () {
-      var d = parseDateStr($('irMunDate').value); if (!d) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
-      S.schedule.municipalHolidays.push(d);
-      renderSchedule();
-    });
+    if ($('irCalAdd')) $('irCalAdd').addEventListener('click', addCalendarEvent);
     $('tab-program').addEventListener('click', function (ev) {
       var b = ev.target && ev.target.closest ? ev.target.closest('.ir-del') : null; if (!b) return;
       var grp = b.getAttribute('data-grp'), idx = parseInt(b.getAttribute('data-idx'), 10);

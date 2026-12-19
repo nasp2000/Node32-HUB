@@ -225,8 +225,7 @@ async function boot(opts) {
     assertEq(t.doc.getElementById('irSchedEn').value, '1', 'schedule enabled select');
     assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Mon Tue Wed Thu Fri') >= 0, 'weekly days rendered');
     assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Haier ON Cool 24') >= 0, 'weekly action rendered');
-    assert(t.doc.getElementById('irExBody').textContent.indexOf('2026-12-25 (24h)') >= 0, 'exception rendered');
-    assert(t.doc.getElementById('irMunBody').textContent.indexOf('2026-06-13') >= 0, 'municipal holiday rendered');
+    assert(t.doc.getElementById('irCalEvents').textContent.indexOf('2026-12-25') >= 0, 'exception rendered in calendar');
     assert(t.doc.getElementById('irCalGrid').children.length > 28, 'calendar grid rendered');
     // add a weekly block posts schedule
     t.doc.getElementById('irWkSun').checked = true;
@@ -247,8 +246,8 @@ async function boot(opts) {
     assertEq(body.schedule.weekly.length, 2, 'weekly appended');
     assertEq(body.schedule.weekly[1].start.hour, 20, 'new weekly start hour');
     assertEq(body.schedule.weekly[1].action.state.tempC, 21, 'new weekly temp');
-    // delete a municipal holiday posts updated schedule
-    t.doc.querySelector('#irMunBody .ir-del').click();
+    // delete an exception from calendar events and save
+    t.doc.querySelector('#irCalEvents .ir-cal-rem[data-grp="exceptions"]').click();
     await wait(10);
     posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
     var nBefore = posts.length;
@@ -257,7 +256,7 @@ async function boot(opts) {
     posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
     assert(posts.length > nBefore, 'delete saved with bottom save');
     body = JSON.parse(posts[posts.length - 1].init.body);
-    assertEq(body.schedule.municipalHolidays.length, 0, 'municipal deleted');
+    assertEq(body.schedule.exceptions.length, 0, 'exception deleted');
     t.dom.window.close();
   }
 

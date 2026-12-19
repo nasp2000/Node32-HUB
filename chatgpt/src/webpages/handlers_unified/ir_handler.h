@@ -11,5 +11,7 @@ void handleIrLearnStopPost(HttpRequest& req, HttpResponse& res);
 void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res);
 void handleIrLearnDeletePost(HttpRequest& req, HttpResponse& res);
 void handleIrLearnSendPost(HttpRequest& req, HttpResponse& res);
+void handleIrRemotesGet(HttpRequest& req, HttpResponse& res);
+void handleIrRemotesPost(HttpRequest& req, HttpResponse& res);
 void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res);
 void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res);

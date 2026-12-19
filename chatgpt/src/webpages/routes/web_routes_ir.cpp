@@ -6,6 +6,7 @@
 #include "route_registry_api.h"
 #include "../handlers_unified/ir_handler.h"
 #include "../renderers/ir_page_renderer.h"
+#include "../renderers/ir_climate_page_renderer.h"
 
 void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     (void)server;
@@ -21,8 +22,30 @@ void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("POST", "/api/ir/learn/send",    handleIrLearnSendPost);
     registerApiRoute("GET",  "/api/ir/schedule/next", handleIrScheduleNextGet);
     registerApiRoute("GET",  "/api/ir/holidays",       handleIrHolidaysGet);
+    registerApiRoute("GET",  "/api/ir/remotes",        handleIrRemotesGet);
+    registerApiRoute("POST", "/api/ir/remotes",        handleIrRemotesPost);
 
     registerPageGet("/ir", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (sendNotModifiedIfCached(request)) return;
+        if (!context.allowHtmlClient(request)) return;
+        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
+        if (!response) {
+            context.decrementActiveHtmlSessions();
+            request->send(500, "text/plain", "Internal Server Error");
+            return;
+        }
+        response->addHeader("ETag", FIRMWARE_BUILD);
+        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
+        const size_t bytes = streamIrClimatePageToPrint(*response);
+        request->send(response);
+#ifndef QUIET_HTTP_LOGS
+        context.logServed(request, "/ir", bytes, true);
+#else
+        (void)bytes;
+#endif
+    });
+    registerPageGet("/ir-config", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         if (sendNotModifiedIfCached(request)) return;
         if (!context.allowHtmlClient(request)) return;
@@ -37,7 +60,7 @@ void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
         const size_t bytes = streamIrPageToPrint(*response);
         request->send(response);
 #ifndef QUIET_HTTP_LOGS
-        context.logServed(request, "/ir", bytes, true);
+        context.logServed(request, "/ir-config", bytes, true);
 #else
         (void)bytes;
 #endif
