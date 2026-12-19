@@ -24,6 +24,10 @@ void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("GET",  "/api/ir/holidays",       handleIrHolidaysGet);
     registerApiRoute("GET",  "/api/ir/remotes",        handleIrRemotesGet);
     registerApiRoute("POST", "/api/ir/remotes",        handleIrRemotesPost);
+    registerApiRoute("GET",  "/api/ir/smartir",        handleIrSmartIrGet);
+    registerApiRoute("POST", "/api/ir/smartir/import", handleIrSmartIrImportPost);
+    registerApiRoute("POST", "/api/ir/smartir/delete", handleIrSmartIrDeletePost);
+    registerApiRoute("POST", "/api/ir/smartir/send",   handleIrSmartIrSendPost);
 
     registerPageGet("/ir", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

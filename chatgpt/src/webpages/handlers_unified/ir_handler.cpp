@@ -11,6 +11,8 @@
 #include "../../ir_rx.h"
 #include "../../ir_tx.h"
 #include "../../ir_runtime.h"
+#include "../../ir_smartir.h"
+#include "../../ir_log_sink.h"
 #include <time.h>
 #include "../../languages/lang_active.h"
 #include "../../sensors/sensor_aht20_bmp280.h"
@@ -681,6 +683,164 @@ void handleIrRemotesPost(HttpRequest& req, HttpResponse& res) {
         res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}")); return;
     }
     res.sendJson(F("{\"ok\":true}"));
+}
+
+static String irSmartIrSafeName(const String& in) {
+    String out;
+    for (size_t i = 0; i < in.length() && out.length() < 24; i++) {
+        char c = in[i];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') out += c;
+        else if (c == ' ' || c == '.') out += '_';
+    }
+    return out;
+}
+
+static String irSmartIrIndexPath() { return "/config/ir_smartir/index.json"; }
+static String irSmartIrFilePath(const String& name) { return "/config/ir_smartir/" + name + ".json"; }
+
+static bool irSmartIrReadIndex(SpiRamJsonDocument& doc) {
+    File f = LittleFS.open(irSmartIrIndexPath(), "r");
+    if (!f) return false;
+    String s = f.readString(); f.close();
+    if (!s.length() || s.length() > 4096) return false;
+    return !deserializeJson(doc, s);
+}
+
+static bool irSmartIrWriteIndex(const JsonDocument& doc) {
+    LittleFS.mkdir("/config/ir_smartir");
+    File f = LittleFS.open("/config/ir_smartir/index.tmp", "w");
+    if (!f) return false;
+    serializeJson(doc, f); f.close();
+    if (LittleFS.exists(irSmartIrIndexPath())) LittleFS.remove(irSmartIrIndexPath());
+    return LittleFS.rename("/config/ir_smartir/index.tmp", irSmartIrIndexPath());
+}
+
+void handleIrSmartIrGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    SpiRamJsonDocument idx(4096);
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    JsonArray arr = out.createNestedArray("profiles");
+    if (irSmartIrReadIndex(idx) && idx["profiles"].is<JsonArrayConst>()) {
+        for (JsonObjectConst o : idx["profiles"].as<JsonArrayConst>()) arr.add(o);
+    }
+    String body; serializeJson(out, body); res.sendJson(body);
+}
+
+void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument in(1024);
+    if (deserializeJson(in, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    String url = in["url"] | "";
+    if (!url.startsWith("http://") && !url.startsWith("https://")) { sendBadRequest(res, "invalid url"); return; }
+    String payload;
+#if ENABLE_WIFI==1
+    if (WiFi.status() != WL_CONNECTED) { res.sendJson(F("{\"ok\":false,\"msg\":\"wifi offline\"}")); return; }
+    {
+        if (url.startsWith("https://")) {
+            WiFiClientSecure cli; cli.setInsecure(); cli.setTimeout(8000);
+            HTTPClient http; http.setReuse(false); http.setTimeout(9000);
+            if (!http.begin(cli, url)) { res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
+            int code = http.GET();
+            if (code != HTTP_CODE_OK) { http.end(); res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
+            payload = http.getString(); http.end();
+        } else {
+            HTTPClient http; http.setReuse(false); http.setTimeout(9000);
+            if (!http.begin(url)) { res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
+            int code = http.GET();
+            if (code != HTTP_CODE_OK) { http.end(); res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
+            payload = http.getString(); http.end();
+        }
+    }
+    if (payload.length() > 200000) { sendBadRequest(res, "file too large"); return; }
+    IrSmartIr::Meta meta;
+    if (!IrSmartIr::parseMeta(payload.c_str(), payload.length(), meta)) { sendBadRequest(res, "invalid SmartIR json"); return; }
+    String name = in["name"] | "";
+    if (!name.length()) name = String(meta.model.c_str()) + "_" + String(meta.manufacturer.c_str());
+    name = irSmartIrSafeName(name);
+    if (!name.length()) name = "smartir";
+    LittleFS.mkdir("/config/ir_smartir");
+    File pf = LittleFS.open(irSmartIrFilePath(name), "w");
+    if (!pf) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}")); return; }
+    pf.write((const uint8_t*)payload.c_str(), payload.length()); pf.close();
+    SpiRamJsonDocument idx(4096);
+    irSmartIrReadIndex(idx);
+    SpiRamJsonDocument out(4096);
+    JsonArray list = out.createNestedArray("profiles");
+    bool done = false;
+    if (irSmartIrReadIndex(idx) && idx["profiles"].is<JsonArrayConst>()) {
+        for (JsonObjectConst o : idx["profiles"].as<JsonArrayConst>()) {
+            String nm = String(o["name"] | "");
+            if (nm == name) continue;
+            if (list.size() >= 8) break;
+            JsonObject no = list.createNestedObject();
+            no["name"] = nm; no["manufacturer"] = o["manufacturer"] | ""; no["model"] = o["model"] | "";
+            no["min_temp"] = o["min_temp"] | 16; no["max_temp"] = o["max_temp"] | 30; no["precision"] = o["precision"] | 1;
+            JsonArray md = no.createNestedArray("modes");
+            for (const char* m : meta.modes) md.add(m);
+            JsonArray fn = no.createNestedArray("fans");
+            for (const char* f : meta.fans) fn.add(f);
+        }
+    }
+    if (list.size() < 8) {
+        JsonObject no = list.createNestedObject();
+        no["name"] = name; no["manufacturer"] = meta.manufacturer.c_str(); no["model"] = meta.model.c_str();
+        no["min_temp"] = meta.minTemp; no["max_temp"] = meta.maxTemp; no["precision"] = meta.precision;
+        JsonArray md = no.createNestedArray("modes"); for (const char* m : meta.modes) md.add(m);
+        JsonArray fn = no.createNestedArray("fans"); for (const char* f : meta.fans) fn.add(f);
+    }
+    if (!irSmartIrWriteIndex(out)) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"index save failed\"}")); return; }
+    SpiRamJsonDocument resp(256); resp["ok"] = true; resp["name"] = name; resp["manufacturer"] = meta.manufacturer.c_str(); resp["model"] = meta.model.c_str();
+    String body; serializeJson(resp, body); res.sendJson(body);
+#else
+    res.sendJson(F("{\"ok\":false,\"msg\":\"wifi disabled\"}"));
+#endif
+}
+
+void handleIrSmartIrDeletePost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument in(256);
+    if (deserializeJson(in, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    String name = irSmartIrSafeName(String(in["name"] | ""));
+    if (!name.length()) { sendBadRequest(res, "invalid name"); return; }
+    LittleFS.remove(irSmartIrFilePath(name));
+    SpiRamJsonDocument idx(4096), out(4096);
+    JsonArray list = out.createNestedArray("profiles");
+    if (irSmartIrReadIndex(idx) && idx["profiles"].is<JsonArrayConst>()) {
+        for (JsonObjectConst o : idx["profiles"].as<JsonArrayConst>()) {
+            if (String(o["name"] | "") == name) continue;
+            if (list.size() >= 8) break;
+            list.add(o);
+        }
+    }
+    if (!irSmartIrWriteIndex(out)) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}")); return; }
+    res.sendJson(F("{\"ok\":true}"));
+}
+
+void handleIrSmartIrSendPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument in(512);
+    if (deserializeJson(in, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    String name = irSmartIrSafeName(String(in["name"] | ""));
+    String mode = String(in["mode"] | "cool");
+    String fan = String(in["fan"] | "auto");
+    int temp = in["temp"] | 24;
+    File f = LittleFS.open(irSmartIrFilePath(name), "r");
+    if (!f) { sendBadRequest(res, "profile not found"); return; }
+    if ((size_t)f.size() > 200000) { f.close(); sendBadRequest(res, "profile too large"); return; }
+    String payload = f.readString(); f.close();
+    std::string b64;
+    if (!IrSmartIr::findCommand(payload.c_str(), payload.length(), mode.c_str(), fan.c_str(), temp, b64)) {
+        sendBadRequest(res, "state not in profile"); return;
+    }
+    uint16_t timings[IrTx::kRawMaxTimings]; size_t n = 0;
+    if (!IrSmartIr::decodeBroadlink(b64.c_str(), b64.size(), timings, IrTx::kRawMaxTimings, n)) {
+        res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"decode failed\"}")); return;
+    }
+    bool sent = IrTx::sendRaw(timings, n);
+    IrLog::Entry e; memset(&e, 0, sizeof(e)); e.ts = (uint32_t)time(nullptr); e.profileId = -1;
+    e.acOn = mode != "off"; e.action = sent ? IrLog::kActionManual : IrLog::kActionError; e.ok = sent;
+    irLogPublish(e);
+    SpiRamJsonDocument out(256); out["ok"] = sent; out["sent"] = sent; out["count"] = (uint32_t)n;
+    if (!sent) out["msg"] = "tx not available";
+    String body; serializeJson(out, body); if (!sent) res.code = 503; res.sendJson(body);
 }
 
 void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res) {

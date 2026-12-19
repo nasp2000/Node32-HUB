@@ -20,6 +20,7 @@ async function boot() {
         calls.push({ url: u, init: init || {}, body: body });
         if (u.indexOf('/api/ir/config') === 0) return json({ ok: true, learned: [{ name: 'power_on', button: 'ON', count: 3 }] });
         if (u.indexOf('/api/ir/remotes') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, remotes: [{ name: 'sala', brand: 'haier' }] });
+        if (u.indexOf('/api/ir/smartir') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, profiles: [{ name: 'daikin_sala', manufacturer: 'Daikin', model: 'FTXS25' }] });
         if (u.indexOf('/api/ir/learn/stop') === 0) return json({ ok: true, count: 40 });
         return json({ ok: true });
       };
@@ -39,6 +40,7 @@ async function boot() {
   const t = await boot();
   assert(t.doc.getElementById('irLearnBody').textContent.indexOf('power_on') >= 0, 'learned command shown');
   assert(t.doc.getElementById('irRemBody').textContent.indexOf('sala') >= 0, 'saved profile shown');
+  assert(t.doc.getElementById('irSmartBody').textContent.indexOf('daikin_sala') >= 0, 'smartir profile shown');
   t.doc.getElementById('irLearnStart').click(); await wait(10);
   t.doc.getElementById('irLearnStop').click(); await wait(10);
   t.doc.getElementById('irLearnName').value = 'tv_power';
@@ -55,6 +57,13 @@ async function boot() {
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/send') === 0 && c.body.name === 'power_on'; }), 'learn send posted');
   t.doc.querySelector('#irLearnBody .ir-learn-del').click(); await wait(10);
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/delete') === 0 && c.body.name === 'power_on'; }), 'learn delete posted');
+  t.doc.getElementById('irSmartUrl').value = 'https://raw.githubusercontent.com/SmartIR/x.json';
+  t.doc.getElementById('irSmartName').value = 'daikin_sala';
+  t.doc.getElementById('irSmartImport').click(); await wait(20);
+  const sm = t.calls.find(function (c) { return c.url.indexOf('/api/ir/smartir/import') === 0 && c.body && c.body.url; });
+  assert(!!sm && sm.body.name === 'daikin_sala', 'smartir import posted');
+  t.doc.querySelector('#irSmartBody .ir-smart-del').click(); await wait(10);
+  assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/smartir/delete') === 0 && c.body && c.body.name === 'daikin_sala'; }), 'smartir delete posted');
   t.doc.querySelector('#irRemBody .ir-rem-del').click(); await wait(10);
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/remotes') === 0 && c.body && c.body.action === 'delete' && c.body.name === 'sala'; }), 'remote delete posted');
   t.w.close();

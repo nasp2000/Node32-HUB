@@ -224,3 +224,26 @@ TEST_CASE("IR split: /ir serves climate config, /ir-config serves shared learnin
     CHECK(has(wp, "wOutTemp"));
     CHECK_FALSE(has(wp, "csv"));
 }
+
+
+TEST_CASE("SmartIR import endpoints, separate storage and pack has no OLED") {
+    std::string r = readSrc("webpages/routes/web_routes_ir.cpp");
+    CHECK(has(r, "\"/api/ir/smartir\""));
+    CHECK(has(r, "\"/api/ir/smartir/import\""));
+    CHECK(has(r, "\"/api/ir/smartir/delete\""));
+    CHECK(has(r, "\"/api/ir/smartir/send\""));
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "ir_smartir.h"));
+    CHECK(has(h, "/config/ir_smartir/"));
+    CHECK(has(h, "IrSmartIr::parseMeta"));
+    CHECK(has(h, "IrSmartIr::findCommand"));
+    CHECK(has(h, "IrSmartIr::decodeBroadlink"));
+    std::string cfg = readSrc("webpages/assets/page_ir_config_asset.h");
+    CHECK(has(cfg, "irSmartBody"));
+    CHECK(has(cfg, "irSmartImport"));
+    std::string page = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(page, "irSmartProfile"));
+    CHECK(has(page, "/api/ir/smartir/send"));
+    std::string pin = readSrc("../../PINOUT.html");
+    CHECK_FALSE(has(pin, "OLED SDA/SCL (optional)"));
+}

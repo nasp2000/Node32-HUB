@@ -70,3 +70,17 @@ aprendizagem raw, programação e controlo de temperatura.
   arranque adaptativo (`adaptiveMaxMin` 0–60 min) estão implementados na API,
   runtime e UI; o controlo base usa o perfil ativo quando o calendário está
   inativo, e o bloco ativo do calendário tem prioridade enquanto decorre.
+
+
+## SmartIR (Home Assistant) — `/ir-config`
+
+- Importação por URL de um JSON `climate` do SmartIR (`POST /api/ir/smartir/import {url,name?}`), sem cópia manual;
+  o ficheiro original fica em `/config/ir_smartir/<nome>.json` e o índice em `/config/ir_smartir/index.json`
+  (máx. 8 perfis), separado de `/config/ir.json`.
+- API: `GET /api/ir/smartir`, `POST /api/ir/smartir/import`, `POST /api/ir/smartir/delete`,
+  `POST /api/ir/smartir/send {name,mode,fan,temp}`.
+- O `/ir` (IR Climate) lista os perfis SmartIR em **SmartIR model/profile** e envia o comando
+  correspondente (Base64 Broadlink → timings µs → `IrTx::sendRaw`), com aliases `fan`→`fan_only`,
+  `med`→`mid`.
+- ESPHome não é importável (protocolos em C++); o parser SmartIR está em `ir_smartir.*` com testes nativos.
+- O pack Node32-IR **não tem ecrã OLED** (`ENABLE_LCD_SCREEN=0`); o PINOUT não lista ecrã.

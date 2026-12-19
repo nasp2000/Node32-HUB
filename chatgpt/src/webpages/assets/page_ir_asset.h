@@ -79,6 +79,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   <div class='section-box'>
     <div class='form-grid'>
       <div class='form-item'><label for='irSavedProfile' data-i18n='irSavedProfileLbl'>Saved profile</label><select id='irSavedProfile' title='Saved profile' data-i18n-title='irSavedProfileLbl'><option value=''>--</option></select></div>
+      <div class='form-item'><label for='irSmartProfile' data-i18n='irSmartProfileLbl'>SmartIR model/profile</label><select id='irSmartProfile' title='SmartIR model/profile' data-i18n-title='irSmartProfileLbl'><option value=''>--</option></select></div>
     </div>
     <h3 class='section-title' data-i18n='irRoomTitle'>🏠 Room</h3>
     <p class='hint' data-i18n='irRoomHint'>Quick A/C control and climate reading.</p>
@@ -213,6 +214,10 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   var S = { brand: 'haier', state: { power: true, mode: 'cool', temp_c: 24, fan: 'auto', swing: false } };
   var calOffset = 0, calSelDate = '', calHolidays = [], calHolidayKey = '';
   S.remotes = [];
+  S.smart = [];
+  var selectedSmart = '';
+  S.smart = [];
+  var selectedSmart = '';
   var lastCaptureCount = 0;
   var ctlEnabled = false, activeProf = 0, adaptiveMax = 0, profiles = [];
   function tr(k, fb) { return (window.t && window.t(k)) || fb; }
@@ -508,6 +513,8 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       $('irBekoEn').value = d.bekko_enabled ? '1' : '0';
       S.schedule = normalizeSchedule(d.schedule);
       loadRemotes();
+      loadSmartir();
+      loadSmartir();
       ctlEnabled = !!(d.control && d.control.enabled);
       activeProf = (d.control && typeof d.control.activeProfile === 'number') ? d.control.activeProfile : 0;
       adaptiveMax = (d.control && typeof d.control.adaptiveMaxMin === 'number') ? d.control.adaptiveMaxMin : 0;
@@ -543,7 +550,11 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     var brand = $('irActiveBrand').value || S.brand || 'haier';
     S.brand = brand; S.state = state;
     $('irProfile').textContent = brand; $('irAcState').textContent = fmtState(state);
-    fetch('/api/ir/ac/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ brand: brand, state: state }) })
+    var sendUrl = selectedSmart ? '/api/ir/smartir/send' : '/api/ir/ac/send';
+    var sendBody = selectedSmart
+      ? { name: selectedSmart, mode: state.power ? state.mode : 'off', fan: state.fan, temp: parseInt(state.temp_c || '24', 10) }
+      : { brand: brand, state: state };
+    fetch(sendUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sendBody) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent', 'Command sent.') : (o.j && o.j.msg) || tr('irSendErr', 'Send failed'), o.ok); })
       .catch(function () { setMsg('irSendMsg', tr('irSendErr', 'Send failed'), false); });
@@ -577,6 +588,24 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       });
     }
     return out;
+  }
+  function loadSmartir() {
+    fetch('/api/ir/smartir', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      S.smart = (d && d.profiles) || [];
+      var sel = $('irSmartProfile'); if (!sel) return;
+      sel.innerHTML = '<option value="">--</option>' + S.smart.map(function (p) {
+        return '<option value="' + String(p.name || '').replace(/"/g, '&quot;') + '">' + String(p.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>';
+      }).join('');
+    }).catch(function () {});
+  }
+  function loadSmartir() {
+    fetch('/api/ir/smartir', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      S.smart = (d && d.profiles) || [];
+      var sel = $('irSmartProfile'); if (!sel) return;
+      sel.innerHTML = '<option value="">--</option>' + S.smart.map(function (p) {
+        return '<option value="' + String(p.name || '').replace(/"/g, '&quot;') + '">' + String(p.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>';
+      }).join('');
+    }).catch(function () {});
   }
   function loadRemotes() {
     fetch('/api/ir/remotes', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -664,6 +693,20 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     $('irModeBtn').addEventListener('click', function () { var st = readStateFromForm(); st.mode = cycleMode(st.mode); $('irModeSet').value = st.mode; sendState(st); });
     $('irFanBtn').addEventListener('click', function () { var st = readStateFromForm(); st.fan = cycleFan(st.fan); $('irFanSet').value = st.fan; sendState(st); });
     $('irSwingBtn').addEventListener('click', function () { var st = readStateFromForm(); st.swing = !st.swing; $('irSwingSet').value = st.swing ? '1':'0'; sendState(st); });
+    if ($('irSavedProfile')) $('irSavedProfile').addEventListener('change', function () {
+      var i = parseInt($('irSavedProfile').value, 10); if (isNaN(i) || !S.remotes[i]) return;
+      var p = S.remotes[i]; S.brand = p.brand || 'haier'; if ($('irActiveBrand')) $('irActiveBrand').value = S.brand;
+      var st = p.state || {}; if ($('irTempSet')) $('irTempSet').value = st.temp_c || 24; if ($('irModeSet')) $('irModeSet').value = st.mode || 'cool'; if ($('irFanSet')) $('irFanSet').value = st.fan || 'auto'; if ($('irSwingSet')) $('irSwingSet').value = st.swing ? '1' : '0';
+      selectedSmart = '';
+    });
+    if ($('irSmartProfile')) $('irSmartProfile').addEventListener('change', function () {
+      selectedSmart = $('irSmartProfile').value || '';
+      var prof = null; for (var si = 0; si < S.smart.length; si++) if (S.smart[si].name === selectedSmart) { prof = S.smart[si]; break; }
+      if (prof) {
+        if ($('irTempSet')) { $('irTempSet').min = prof.min_temp || 16; $('irTempSet').max = prof.max_temp || 30; }
+        if ($('irActiveBrand')) $('irActiveBrand').disabled = true;
+      } else if ($('irActiveBrand')) $('irActiveBrand').disabled = false;
+    });
 
   }
 

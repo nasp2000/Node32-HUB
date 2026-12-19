@@ -35,7 +35,6 @@
           <tr><td>4</td><td>IR TX</td><td>TSAL6200, 38 kHz RMT carrier (<code>IR_TX_PIN</code>)</td></tr>
           <tr><td>5</td><td>IR RX / learn</td><td>TSOP receiver input (<code>IR_RX_PIN</code>), raw capture</td></tr>
           <tr><td>8/9</td><td>I2C1 SDA/SCL</td><td>AHT20 temperature/humidity + BMP280 pressure</td></tr>
-          <tr><td>21/48</td><td>I2C0 SDA/SCL</td><td>Optional OLED display</td></tr>
           <tr><td>16/17</td><td>UART</td><td>Free (RS232 disabled in this pack)</td></tr>
         </tbody>
       </table>
@@ -57,6 +56,7 @@
           <tr><td><code>/api/ir/schedule/next</code></td><td>GET</td><td>Next transitions (up to 10)</td></tr>
           <tr><td><code>/api/weather/now</code></td><td>GET</td><td>Current readings, dew point, heat index, trends, probe flags</td></tr>
           <tr><td><code>/api/weather/history</code></td><td>GET</td><td>History <code>range=24h|7d</code>, <code>offset</code>, <code>limit</code></td></tr>
+          <tr><td><code>/api/ir/smartir</code></td><td>GET / POST</td><td>SmartIR profiles import/delete/send (separate storage)</td></tr>
           <tr><td><code>/api/weather/outdoor</code></td><td>GET</td><td>Outdoor forecast and Wi-Fi IP location (Open-Meteo)</td></tr>
         </tbody>
       </table>

@@ -15,12 +15,22 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
 .ir-cfg .form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .ir-cfg .btn{padding:7px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer}
 .ir-cfg .btn-primary{background:#1e40af;border-color:#3b82f6;color:#fff}
+.ir-cfg .btn{min-height:36px;border-radius:18px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ir-cfg .actions .btn{background:#1d4ed8;border-color:#60a5fa;color:#fff}
+.ir-cfg .savebar{display:flex;justify-content:center;align-items:center;flex-direction:column;gap:8px;margin-top:18px}
+.ir-cfg .savebar .btn{width:100%;max-width:620px;height:44px;border-radius:22px;font-weight:700}
+.ir-cfg .btn-del{width:30px!important;height:30px!important;min-height:30px!important;border-radius:50%!important;padding:0!important;background:#991b1b!important;border:1px solid #ef4444!important;color:#fff!important}
+.ir-cfg td.act{text-align:center;white-space:nowrap;width:54px}
+.ir-cfg td.act .btn{display:flex;margin:2px auto}
+.ir-cfg .btn-ic{width:30px!important;height:30px!important;min-height:30px!important;border-radius:50%!important;padding:0!important;background:#1d4ed8!important;border:1px solid #60a5fa!important;color:#fff!important}
+.ir-cfg #irSmartImport{background:#047857!important;border-color:#10b981!important;width:100%;max-width:360px}
+.ir-cfg .btn-sm{width:30px!important;height:30px!important;min-height:30px!important;border-radius:50%!important;padding:0!important}
 .ir-cfg table{width:100%;border-collapse:collapse;font-size:12px}
 .ir-cfg th,.ir-cfg td{padding:6px 8px;border-bottom:1px solid #334155;text-align:left}
 .ir-cfg .empty{color:#94a3b8;text-align:center}
 </style>
 <main class='page ir-cfg'><div class='wrap'>
-  <div class='actions' style='margin-top:0;margin-bottom:10px'>
+  <div class='actions' style='margin-top:0;margin-bottom:10px;display:flex;justify-content:center;flex-wrap:wrap;gap:10px'>
     <a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a>
     <a href='/ir' class='btn' data-i18n='irClimatePageBtn' title='IR Climate' data-i18n-title='irClimatePageBtn'>🌡️ IR Climate</a>
   </div>
@@ -44,6 +54,17 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
   </div>
 
   <div class='section-box'>
+    <h2 class='section-title' data-i18n='irSmartTitle'>SmartIR import</h2>
+    <p class='hint' data-i18n='irSmartHint'>Import a SmartIR climate JSON by URL (e.g. SmartIR GitHub raw link) — no manual copying.</p>
+    <div class='form-grid'>
+      <div class='form-item'><label for='irSmartUrl' data-i18n='irSmartUrlLbl'>SmartIR JSON URL</label><input id='irSmartUrl' type='url' placeholder='https://raw.githubusercontent.com/SmartIR/...json' title='SmartIR JSON URL' data-i18n-title='irSmartUrlLbl'></div>
+      <div class='form-item'><label for='irSmartName' data-i18n='irSmartNameLbl'>Profile name (optional)</label><input id='irSmartName' type='text' maxlength='24' placeholder='daikin_sala' title='Profile name (optional)' data-i18n-title='irSmartNameLbl'></div>
+    </div>
+    <div class='form-actions'><button id='irSmartImport' class='btn btn-primary' type='button' data-i18n='irSmartImportBtn' title='Import SmartIR' data-i18n-title='irSmartImportBtn'>⬇️ Import SmartIR</button><span id='irSmartMsg' class='hint'></span></div>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblManufacturer'>Manufacturer</th><th data-i18n='irTblModel'>Model</th><th></th></tr></thead><tbody id='irSmartBody'><tr><td colspan='4' class='empty' data-i18n='irSmartEmpty'>No SmartIR profiles imported.</td></tr></tbody></table></div>
+  </div>
+
+  <div class='section-box'>
     <h2 class='section-title' data-i18n='irSavedRemTitle'>Saved IR profiles</h2>
     <p class='hint' data-i18n='irRemHint'>Saved remote profiles are available in IR Climate and future IR pages.</p>
     <div class='form-grid'>
@@ -57,7 +78,7 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
     <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irActiveBrandLbl'>Brand</th><th></th></tr></thead><tbody id='irRemBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
   </div>
 
-  <div class='actions' style='justify-content:center;margin-top:16px'>
+  <div class='savebar'>
     <button id='irCfgSave' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button>
     <span id='irCfgSaveMsg' class='hint'></span>
   </div>
@@ -78,9 +99,9 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
       var sendT = tr('irBtnSend', 'Send'), delT = tr('irRemove', 'Remove'), html = '';
       for (var i = 0; i < arr.length; i++) {
         var it = arr[i], nm = String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        html += '<tr><td>' + nm + '</td><td>' + (it.button || '') + '</td><td>' + (it.count || 0) + '</td><td>' +
-          '<button class="btn ir-learn-send" type="button" data-name="' + nm + '" title="' + sendT + '" data-i18n-title="irBtnSend">' + sendT + '</button> ' +
-          '<button class="btn ir-learn-del" type="button" data-name="' + nm + '" title="' + delT + '" data-i18n-title="irRemove">' + delT + '</button></td></tr>';
+        html += '<tr><td>' + nm + '</td><td>' + (it.button || '') + '</td><td>' + (it.count || 0) + '</td><td class="act">' +
+          '<button class="btn btn-ic ir-learn-send" type="button" data-name="' + nm + '" title="' + sendT + '" data-i18n-title="irBtnSend">&#128228;</button>' +
+          '<button class="btn btn-del ir-learn-del" type="button" data-name="' + nm + '" title="' + delT + '" data-i18n-title="irRemove">&#128465;&#65039;</button></td></tr>';
       }
       body.innerHTML = html;
     }).catch(function () {});
@@ -92,10 +113,30 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
       if (!arr.length) { body.innerHTML = '<tr><td colspan="3" class="empty">' + tr('irNoEvents', 'No scheduled events.') + '</td></tr>'; return; }
       for (var i = 0; i < arr.length; i++) {
         var nm = String(arr[i].name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        html += '<tr><td>' + nm + '</td><td>' + (arr[i].brand || 'haier') + '</td><td><button class="btn ir-rem-del" type="button" data-name="' + nm + '" title="' + delT + '" data-i18n-title="irRemove">' + delT + '</button></td></tr>';
+        html += '<tr><td>' + nm + '</td><td>' + (arr[i].brand || 'haier') + '</td><td class="act"><button class="btn btn-del ir-rem-del" type="button" data-name="' + nm + '" title="' + delT + '" data-i18n-title="irRemove">&#128465;&#65039;</button></td></tr>';
       }
       body.innerHTML = html;
     }).catch(function () {});
+  }
+  function loadSmart() {
+    fetch('/api/ir/smartir', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var body = el('irSmartBody'); if (!body) return;
+      var arr = (d && d.profiles) || [], html = '';
+      if (!arr.length) { body.innerHTML = '<tr><td colspan="4" class="empty">' + tr('irSmartEmpty', 'No SmartIR profiles imported.') + '</td></tr>'; return; }
+      var del = tr('irSmartDelBtn', 'Remove');
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i], nm = String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        html += '<tr><td>' + nm + '</td><td>' + String(it.manufacturer || '').replace(/</g, '&lt;') + '</td><td>' + String(it.model || '').replace(/</g, '&lt;') + '</td><td class="act"><button class="btn btn-del ir-smart-del" type="button" data-name="' + nm + '" title="' + del + '" data-i18n-title="irSmartDelBtn">&#128465;&#65039;</button></td></tr>';
+      }
+      body.innerHTML = html;
+    }).catch(function () {});
+  }
+  function importSmart() {
+    var url = el('irSmartUrl').value.trim(); if (!url) { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); return; }
+    fetch('/api/ir/smartir/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url, name: el('irSmartName').value.trim() }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { msg('irSmartMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { el('irSmartUrl').value = ''; el('irSmartName').value = ''; loadSmart(); } })
+      .catch(function () { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); });
   }
   function saveAll() {
     var name = el('irLearnName').value.trim();
@@ -139,7 +180,14 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
       .then(function (r) { return r.json(); }).then(function (o) { if (o.ok) loadRemotes(); });
   });
   el('irCfgSave').addEventListener('click', saveAll);
+  el('irSmartImport').addEventListener('click', importSmart);
+  el('irSmartBody').addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('.ir-smart-del') : null; if (!b) return;
+    fetch('/api/ir/smartir/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: b.getAttribute('data-name') }) })
+      .then(function (r) { return r.json(); }).then(function (o) { if (o.ok) loadSmart(); });
+  });
   loadLearned();
   loadRemotes();
+  loadSmart();
 })();
 </script>)IRCFG";

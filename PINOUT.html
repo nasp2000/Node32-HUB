@@ -345,14 +345,13 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_RADIO (default active) -->
         <div id="pck-n16r8-ir" class="pck-content">
             <h2>&#10052; PACK_IR: Node32-IR</h2>
-            <p>Enables: IR_CLIMATE (Haier/Beko AC + raw learning), IR_SCHEDULE (weekly, exceptions, vacations, temporary, PT holidays, Europe/Lisbon DST), WEATHER_STATION, AHT20/BMP280, PAGE_IR, PAGE_WEATHER, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, RS232, MQ135, HX711, INA226, MAX31865, PROXIMITY, UDA1334A, RADIO.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-ir.local</code>. Storage: Flash LittleFS at <code>/config/ir.json</code> and <code>/data</code> (no TF socket, <code>ENABLE_SDCARD=0</code>). Pages: <code>/ir</code> (Climate / IR) and <code>/weather</code> (Weather Station).</p>
+            <p>Enables: IR_CLIMATE (Haier/Beko AC + raw learning), IR_SCHEDULE (weekly, exceptions, vacations, temporary, PT holidays, Europe/Lisbon DST), WEATHER_STATION, AHT20/BMP280, PAGE_IR, PAGE_WEATHER, FILESYSTEM. No OLED/LCD screen (<code>ENABLE_LCD_SCREEN=0</code>). Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, RS232, MQ135, HX711, INA226, MAX31865, PROXIMITY, UDA1334A, RADIO.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-ir.local</code>. Storage: Flash LittleFS at <code>/config/ir.json</code> and <code>/data</code> (no TF socket, <code>ENABLE_SDCARD=0</code>). Pages: <code>/ir</code> (IR Climate), <code>/ir-config</code> (IR learning/profiles) and <code>/weather</code> (Weather Station).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">4</td><td>IR TX</td><td>TSAL6200 emitter, 38 kHz carrier (RMT), <code>IR_TX_PIN</code></td></tr>
                 <tr><td class="gpio">5</td><td>IR RX / learn</td><td>TSOP receiver input, <code>IR_RX_PIN</code>; raw timing capture/learning</td></tr>
                 <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (<code>Wire1</code>), <code>SENSOR_I2C0_SDA/SCL</code>; temperature/humidity/pressure</td></tr>
                 <tr><td class="gpio">16/17</td><td>Free UART pins</td><td>RS232 disabled in this pack (UART1/UART0 console use only)</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (optional)</td><td>I2C0 display, same as the N16R8 default</td></tr>
             </tbody></table>
             <div class="info">packs/pack_ir.h &middot; <code>n16r8</code> env</div>
         </div>
