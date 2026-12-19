@@ -1,3 +1,4 @@
+#include "feature_flags.h"
 #include "ir_runtime.h"
 #if ENABLE_IR_CLIMATE==1
 
