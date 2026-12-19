@@ -113,3 +113,50 @@ TEST_CASE("IR capture buffer push/reset") {
     c.reset();
     CHECK(c.count == 0);
 }
+
+TEST_CASE("IR NEC-ext decode accepts 16-bit address") {
+    // build 32-bit data: addr lo=0x34, hi=0x12, cmd=0x56, ~cmd=0xA9
+    uint32_t data = 0x34u | (0x12u << 8) | (0x56u << 16) | (0xA9u << 24);
+    uint16_t t[67]; size_t n = 0;
+    t[n++] = 9000; t[n++] = 4500;
+    for (uint8_t i = 0; i < 32; i++) { t[n++] = 560; t[n++] = (data & (1UL << i)) ? 1690 : 560; }
+    t[n++] = 560;
+    IrRx::NecExtResult r = IrRx::decodeNecExt(t, n);
+    CHECK(r.ok); CHECK(r.address == 0x1234); CHECK(r.command == 0x56);
+    // reject bad complement
+    data = 0x34u | (0x12u << 8) | (0x56u << 16) | (0x00u << 24);
+    n = 0; t[n++] = 9000; t[n++] = 4500;
+    for (uint8_t i = 0; i < 32; i++) { t[n++] = 560; t[n++] = (data & (1UL << i)) ? 1690 : 560; }
+    t[n++] = 560;
+    CHECK_FALSE(IrRx::decodeNecExt(t, n).ok);
+}
+
+TEST_CASE("IR Samsung decode valid and invalid header") {
+    uint32_t data = 0x07u | (0xF8u << 8) | (0x02u << 16) | (0xFDu << 24);
+    uint16_t t[67]; size_t n = 0;
+    t[n++] = 4500; t[n++] = 4500;
+    for (uint8_t i = 0; i < 32; i++) { t[n++] = 560; t[n++] = (data & (1UL << i)) ? 1690 : 560; }
+    t[n++] = 560;
+    IrRx::SamsungResult r = IrRx::decodeSamsung(t, n);
+    CHECK(r.ok); CHECK(r.address == 0x07); CHECK(r.command == 0x02);
+    t[0] = 9000;
+    CHECK_FALSE(IrRx::decodeSamsung(t, n).ok);
+}
+
+TEST_CASE("IR Sony SIRC 12/15 bit decode") {
+    uint16_t t[64]; size_t n = 0;
+    t[n++] = 2400; t[n++] = 600;
+    // 12-bit: cmd 0x15 (7 bits), device 0x0A (5 bits)
+    uint32_t data = 0x15u | (0x0Au << 7);
+    for (uint8_t i = 0; i < 12; i++) { t[n++] = 600; t[n++] = (data & (1UL << i)) ? 1200 : 600; }
+    IrRx::SonyResult r = IrRx::decodeSony(t, n);
+    CHECK(r.ok); CHECK(r.bits == 12); CHECK(r.command == 0x15); CHECK(r.device == 0x0A);
+    // 15 bit: cmd 0x9A, device 0x2B
+    n = 0; t[n++] = 2400; t[n++] = 600;
+    uint32_t d15 = 0x9Au | (0x2Bu << 8);
+    for (uint8_t i = 0; i < 15; i++) { t[n++] = 600; t[n++] = (d15 & (1UL << i)) ? 1200 : 600; }
+    r = IrRx::decodeSony(t, n);
+    CHECK(r.ok); CHECK(r.bits == 15); CHECK(r.command == 0x9A); CHECK(r.device == 0x2B);
+    t[0] = 1000;
+    CHECK_FALSE(IrRx::decodeSony(t, n).ok);
+}

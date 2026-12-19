@@ -35,6 +35,11 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
     <div class='wcard'><div class='wlbl' data-i18n='weatherHeatIndex'>Heat index</div><div class='wval' id='wHeat'>--</div></div>
     <div class='wcard'><div class='wlbl' data-i18n='weatherProbes'>Probes</div><div class='wval' id='wProbes'>--</div></div>
   </div>
+  <div class='wcards'>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherStatsTemp'>Temperature stats</div><div class='wval' id='wStatsT'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherStatsHum'>Humidity stats</div><div class='wval' id='wStatsH'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherStatsPress'>Pressure stats</div><div class='wval' id='wStatsP'>--</div></div>
+  </div>
   <div id='wSts' class='wsts'></div>
   <div class='wchart'><canvas id='wChart'></canvas></div>
 </div>
@@ -89,6 +94,22 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
     return fetchJson('/api/weather/now').then(function (d) { renderNow(d); return d; })
       .catch(function () { renderNow(null); return null; });
   }
+  function statsLine(samples, key, suffix) {
+    var mn = null, mx = null, sum = 0, cnt = 0;
+    (samples || []).forEach(function (s) {
+      var v = Number(s[key]); if (!isFinite(v)) return;
+      if (mn === null || v < mn) mn = v;
+      if (mx === null || v > mx) mx = v;
+      sum += v; cnt++;
+    });
+    if (!cnt) return '--';
+    return 'min ' + mn.toFixed(1) + ' / max ' + mx.toFixed(1) + ' / avg ' + (sum / cnt).toFixed(1) + (suffix || '');
+  }
+  function renderStats(samples) {
+    el('wStatsT').textContent = statsLine(samples, 'temp_c', ' \u00b0C');
+    el('wStatsH').textContent = statsLine(samples, 'humidity_pct', ' %');
+    el('wStatsP').textContent = statsLine(samples, 'pressure_hpa', ' hPa');
+  }
   function renderChart(samples) {
     if (typeof Chart === 'undefined') return null;
     var cv = el('wChart'); if (!cv) return null;
@@ -130,6 +151,7 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
       });
     }
     return next().then(function (samples) {
+      renderStats(samples);
       renderChart(samples);
       histEmpty = !samples.length; updateStatus();
       return samples;

@@ -103,6 +103,7 @@ const NOW_OK = { ok: true, valid: true, aht20_ok: true, bmp280_ok: true, temp_c:
     assert(t.charts.length >= 1, 'chart created');
     assertEq(t.charts[0].data.datasets.length, 3, 'three datasets');
     assertEq(t.charts[0].data.datasets[0].data.length, 2, 'two samples in chart');
+    assert(t.doc.getElementById('wStatsT').textContent.indexOf('min 20.0 / max 22.0 / avg 21.0') === 0, 'temp stats');
     t.doc.getElementById('wRange').value = '7d';
     t.doc.getElementById('wRange').dispatchEvent(new t.w.Event('change'));
     await wait(60);

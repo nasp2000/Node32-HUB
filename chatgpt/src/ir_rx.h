@@ -16,6 +16,29 @@ struct NecResult {
     uint16_t rawCount;
 };
 
+struct NecExtResult {
+    bool ok;
+    uint16_t address;
+    uint8_t command;
+    uint16_t rawCount;
+};
+
+struct SamsungResult {
+    bool ok;
+    uint8_t address;
+    uint8_t command;
+    uint16_t rawCount;
+};
+
+struct SonyResult {
+    bool ok;
+    uint8_t bits;
+    uint8_t device;
+    uint8_t command;
+    uint8_t extended;
+    uint16_t rawCount;
+};
+
 struct Capture {
     uint16_t timingsUs[kMaxCapture];
     size_t count;
@@ -76,6 +99,88 @@ inline NecResult decodeNec(const uint16_t* t, size_t n) {
     r.ok = true;
     r.address = addr;
     r.command = cmd;
+    return r;
+}
+
+// NEC extended: same 32-bit timing shape as NEC, 16-bit address (little endian)
+// and 8-bit command + complemented command.
+inline NecExtResult decodeNecExt(const uint16_t* t, size_t n) {
+    NecExtResult r = {false, 0, 0, (uint16_t)n};
+    if (!t) return r;
+    if (n != 67 && n != 68) return r;
+    if (!near(t[0], 9000, 2000) || !near(t[1], 4500, 1000)) return r;
+    uint32_t data = 0;
+    size_t idx = 2;
+    for (uint8_t bit = 0; bit < 32; bit++) {
+        uint16_t mark = t[idx++];
+        uint16_t space = (idx < n) ? t[idx++] : 0;
+        if (!near(mark, 560, 300)) return r;
+        if (near(space, 1690, 500)) data |= (1UL << bit);
+        else if (!near(space, 560, 300)) return r;
+    }
+    uint8_t cmd = (uint8_t)((data >> 16) & 0xFF);
+    uint8_t ncmd = (uint8_t)((data >> 24) & 0xFF);
+    if ((uint8_t)(~cmd) != ncmd) return r;
+    uint16_t addr = (uint16_t)(data & 0xFF) | ((uint16_t)((data >> 8) & 0xFF) << 8);
+    r.ok = true;
+    r.address = addr;
+    r.command = cmd;
+    return r;
+}
+
+// Samsung32: header 4500/4500, 32 bits LSB-first, address/complement + command/complement.
+inline SamsungResult decodeSamsung(const uint16_t* t, size_t n) {
+    SamsungResult r = {false, 0, 0, (uint16_t)n};
+    if (!t) return r;
+    if (n != 67 && n != 68) return r;
+    if (!near(t[0], 4500, 700) || !near(t[1], 4500, 700)) return r;
+    uint32_t data = 0;
+    size_t idx = 2;
+    for (uint8_t bit = 0; bit < 32; bit++) {
+        uint16_t mark = t[idx++];
+        uint16_t space = (idx < n) ? t[idx++] : 0;
+        if (!near(mark, 560, 300)) return r;
+        if (near(space, 1690, 500)) data |= (1UL << bit);
+        else if (!near(space, 560, 300)) return r;
+    }
+    uint8_t addr = (uint8_t)(data & 0xFF);
+    uint8_t naddr = (uint8_t)((data >> 8) & 0xFF);
+    uint8_t cmd = (uint8_t)((data >> 16) & 0xFF);
+    uint8_t ncmd = (uint8_t)((data >> 24) & 0xFF);
+    if ((uint8_t)(~addr) != naddr || (uint8_t)(~cmd) != ncmd) return r;
+    r.ok = true;
+    r.address = addr;
+    r.command = cmd;
+    return r;
+}
+
+// Sony SIRC (12/15/20 bits): header 2400/600, bit mark 600, space 600 (0) / 1200 (1).
+inline SonyResult decodeSony(const uint16_t* t, size_t n) {
+    SonyResult r = {false, 0, 0, 0, 0, (uint16_t)n};
+    if (!t || n < 26) return r;
+    if (!near(t[0], 2400, 500) || !near(t[1], 600, 300)) return r;
+    size_t pairs = (n - 2) / 2;
+    uint8_t bits = 0;
+    if (pairs == 12 || pairs == 15 || pairs == 20) bits = (uint8_t)pairs;
+    else if ((pairs == 13 && near(t[n - 1], 600, 300)) ||
+             (pairs == 16 && near(t[n - 1], 600, 300)) ||
+             (pairs == 21 && near(t[n - 1], 600, 300))) bits = (uint8_t)(pairs - 1);
+    if (bits == 0) return r;
+    uint32_t data = 0;
+    size_t idx = 2;
+    for (uint8_t i = 0; i < bits; i++) {
+        if (idx + 1 >= n) return r;
+        if (!near(t[idx], 600, 300)) return r;
+        uint16_t sp = t[idx + 1];
+        if (near(sp, 1200, 350)) data |= (1UL << i);
+        else if (!near(sp, 600, 300)) return r;
+        idx += 2;
+    }
+    r.ok = true;
+    r.bits = bits;
+    if (bits == 12) { r.command = (uint8_t)(data & 0x7F); r.device = (uint8_t)((data >> 7) & 0x1F); }
+    else if (bits == 15) { r.command = (uint8_t)(data & 0xFF); r.device = (uint8_t)((data >> 8) & 0x7F); }
+    else { r.command = (uint8_t)(data & 0x7F); r.device = (uint8_t)((data >> 7) & 0x1F); r.extended = (uint8_t)((data >> 12) & 0xFF); }
     return r;
 }
 
