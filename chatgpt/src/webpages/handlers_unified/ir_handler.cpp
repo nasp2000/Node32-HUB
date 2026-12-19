@@ -255,6 +255,11 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
             stateToJson(ost, ovrSt);
         }
     }
+    {
+        JsonObject ctl = doc.createNestedObject("control");
+        ctl["enabled"] = cfg.controlEnabled;
+        ctl["activeProfile"] = (unsigned)cfg.activeProfile;
+    }
     doc["learned_count"] = (uint32_t)cfg.learned.count;
 
     String out;
@@ -272,6 +277,23 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["bekko_enabled"] = cfg.bekkoEnabled;
     stateToJson(doc.createNestedObject("haier"), cfg.haier);
     stateToJson(doc.createNestedObject("bekko"), cfg.bekko);
+    {
+        JsonObject ctl = doc.createNestedObject("control");
+        ctl["enabled"] = cfg.controlEnabled;
+        ctl["activeProfile"] = (unsigned)cfg.activeProfile;
+        JsonArray profs = doc.createNestedArray("profiles");
+        for (uint8_t i = 0; i < IrConfigStore::kProfileCount; i++) {
+            const IrControl::Profile& p = cfg.profiles[i];
+            JsonObject po = profs.createNestedObject();
+            po["mode"] = (unsigned)p.mode;
+            po["targetDeci"] = (int)p.targetDeci;
+            po["hystDeci"] = (int)p.hystDeci;
+            po["minOnS"] = (unsigned long)p.minOnS;
+            po["minOffS"] = (unsigned long)p.minOffS;
+            po["fan"] = (unsigned)p.fan;
+            po["swing"] = p.swing;
+        }
+    }
     {
         JsonObject sc = doc.createNestedObject("schedule");
         sc["enabled"] = cfg.schedule.enabled;
@@ -381,6 +403,14 @@ void handleIrConfigPost(HttpRequest& req, HttpResponse& res) {
         serializeJson(doc["schedule"], schedStr);
         if (!IrConfigStore::parseScheduleJson(schedStr.c_str(), schedStr.length(), cfg.schedule)) {
             sendBadRequest(res, "invalid schedule");
+            return;
+        }
+    }
+    if (doc["control"].is<JsonObjectConst>() || doc["profiles"].is<JsonArrayConst>()) {
+        String ctrlStr;
+        serializeJson(doc, ctrlStr);
+        if (!IrConfigStore::parseControlJson(ctrlStr.c_str(), ctrlStr.length(), cfg)) {
+            sendBadRequest(res, "invalid control");
             return;
         }
     }

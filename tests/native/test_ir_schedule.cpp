@@ -312,3 +312,33 @@ TEST_CASE("schedule: municipal holiday behaves as Sunday and round-trips in conf
     CHECK(parsed.municipalCount == 1);
     CHECK(parsed.municipal[0].day == 13);
 }
+
+TEST_CASE("config: control base profiles defaults and round-trip") {
+    IrConfigStore::IrConfig cfg;
+    IrConfigStore::setDefaults(cfg);
+    CHECK(cfg.controlEnabled == false);
+    CHECK(cfg.activeProfile == 0);
+    CHECK(cfg.profiles[0].valid);
+    CHECK(cfg.profiles[0].targetDeci == 240);
+    CHECK(cfg.profiles[4].mode == IrControl::kModeOff);
+    std::string json = IrConfigStore::toJson(cfg);
+    CHECK(json.find("\"profiles\"") != std::string::npos);
+    CHECK(json.find("\"control\"") != std::string::npos);
+    IrConfigStore::IrConfig out;
+    CHECK(IrConfigStore::fromJson(json.c_str(), json.size(), out));
+    CHECK(out.controlEnabled == false);
+    CHECK(out.profiles[1].targetDeci == 260);
+    CHECK(out.profiles[2].fan == IrAc::kFanLow);
+
+    const char* frag = "{\"control\":{\"enabled\":true,\"activeProfile\":3},\"profiles\":[{\"mode\":1,\"targetDeci\":240,\"hystDeci\":5,\"minOnS\":180,\"minOffS\":180,\"fan\":0,\"swing\":false},{\"mode\":1,\"targetDeci\":260,\"hystDeci\":5,\"minOnS\":180,\"minOffS\":300,\"fan\":0,\"swing\":false},{\"mode\":1,\"targetDeci\":250,\"hystDeci\":5,\"minOnS\":180,\"minOffS\":180,\"fan\":1,\"swing\":false},{\"mode\":2,\"targetDeci\":220,\"hystDeci\":10,\"minOnS\":120,\"minOffS\":240,\"fan\":0,\"swing\":true},{\"mode\":0,\"targetDeci\":240,\"hystDeci\":5,\"minOnS\":0,\"minOffS\":0,\"fan\":0,\"swing\":false}]}";
+    IrConfigStore::IrConfig parsed;
+    IrConfigStore::setDefaults(parsed);
+    CHECK(IrConfigStore::parseControlJson(frag, strlen(frag), parsed));
+    CHECK(parsed.controlEnabled);
+    CHECK(parsed.activeProfile == 3);
+    CHECK(parsed.profiles[3].mode == IrControl::kModeHeat);
+    CHECK(parsed.profiles[3].targetDeci == 220);
+    CHECK(parsed.profiles[3].swing == true);
+    const char* bad = "{\"control\":{\"enabled\":true,\"activeProfile\":9}}";
+    CHECK_FALSE(IrConfigStore::parseControlJson(bad, strlen(bad), parsed));
+}

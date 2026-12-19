@@ -162,3 +162,25 @@ TEST_CASE("IR manual override: route, handler, runtime expiry and room UI") {
     CHECK(has(page, "id='irOver120'"));
     CHECK(has(page, "sendOverride"));
 }
+
+TEST_CASE("IR control profiles: config persistence, API, UI and base control runtime") {
+    std::string cfg = readSrc("ir_config.h");
+    CHECK(has(cfg, "kProfileCount = 5"));
+    CHECK(has(cfg, "controlEnabled"));
+    CHECK(has(cfg, "parseControlJson"));
+    std::string ccpp = readSrc("ir_config.cpp");
+    CHECK(has(ccpp, "defaultProfile"));
+    CHECK(has(ccpp, "parseControlJson"));
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "invalid control"));
+    CHECK(has(h, "activeProfile"));
+    CHECK(has(h, "\"profiles\""));
+    std::string rt = readSrc("ir_runtime.cpp");
+    CHECK(has(rt, "s_cfg.controlEnabled"));
+    CHECK(has(rt, "s_cfg.profiles[idx]"));
+    CHECK(has(rt, "IrLog::kActionAuto"));
+    std::string page = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(page, "id='irCtlEn'"));
+    CHECK(has(page, "id='irProfBody'"));
+    CHECK(has(page, "saveProfiles"));
+}

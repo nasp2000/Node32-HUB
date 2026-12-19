@@ -91,6 +91,21 @@ static bool parseStateObj(const char* obj, size_t len, IrAc::State& st) {
     st = tmp; return true;
 }
 
+static IrControl::Profile defaultProfile(uint8_t mode, int16_t target, int16_t hyst,
+                                         uint32_t minOn, uint32_t minOff, uint8_t fan) {
+    IrControl::Profile p;
+    memset(&p, 0, sizeof(p));
+    p.valid = true;
+    p.mode = mode;
+    p.targetDeci = target;
+    p.hystDeci = hyst;
+    p.minOnS = minOn;
+    p.minOffS = minOff;
+    p.fan = fan;
+    p.swing = false;
+    return p;
+}
+
 void setDefaults(IrConfig& cfg) {
     memset(&cfg, 0, sizeof(cfg));
     cfg.haierEnabled = true;
@@ -99,6 +114,13 @@ void setDefaults(IrConfig& cfg) {
     cfg.bekko = {true, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
     IrLearning::init(cfg.learned);
     IrSchedule::setDefaults(cfg.schedule);
+    cfg.controlEnabled = false;
+    cfg.activeProfile = 0;
+    cfg.profiles[0] = defaultProfile(IrControl::kModeCool, 240, 5, 180, 180, IrAc::kFanAuto);
+    cfg.profiles[1] = defaultProfile(IrControl::kModeCool, 260, 5, 180, 300, IrAc::kFanAuto);
+    cfg.profiles[2] = defaultProfile(IrControl::kModeCool, 250, 5, 180, 180, IrAc::kFanLow);
+    cfg.profiles[3] = defaultProfile(IrControl::kModeCool, 280, 10, 180, 300, IrAc::kFanAuto);
+    cfg.profiles[4] = defaultProfile(IrControl::kModeOff, 240, 5, 0, 0, IrAc::kFanAuto);
 }
 
 static void appendState(std::string& s, const char* key, const IrAc::State& st) {
@@ -189,6 +211,24 @@ static void appendSchedule(std::string& s, const IrSchedule::ScheduleConfig& sc)
     s += "]}";
 }
 
+static void appendControl(std::string& s, const IrConfig& cfg) {
+    char buf[128];
+    snprintf(buf, sizeof(buf), "\"control\":{\"enabled\":%s,\"activeProfile\":%u},\"profiles\":[",
+             cfg.controlEnabled ? "true" : "false", (unsigned)cfg.activeProfile);
+    s += buf;
+    for (uint8_t i = 0; i < kProfileCount; i++) {
+        if (i) s += ",";
+        const IrControl::Profile& p = cfg.profiles[i];
+        snprintf(buf, sizeof(buf),
+                 "{\"mode\":%u,\"targetDeci\":%d,\"hystDeci\":%d,\"minOnS\":%lu,\"minOffS\":%lu,\"fan\":%u,\"swing\":%s}",
+                 (unsigned)p.mode, (int)p.targetDeci, (int)p.hystDeci,
+                 (unsigned long)p.minOnS, (unsigned long)p.minOffS,
+                 (unsigned)p.fan, p.swing ? "true" : "false");
+        s += buf;
+    }
+    s += "]";
+}
+
 std::string toJson(const IrConfig& cfg) {
     std::string s;
     s.reserve(1024);
@@ -212,6 +252,8 @@ std::string toJson(const IrConfig& cfg) {
         s += "]}";
     }
     s += "],";
+    appendControl(s, cfg);
+    s += ",";
     appendSchedule(s, cfg.schedule);
     s += "}";
     return s;
@@ -380,6 +422,61 @@ bool parseScheduleJson(const char* json, size_t len, IrSchedule::ScheduleConfig&
     return parseSchedule(json, len, out);
 }
 
+bool parseControlJson(const char* json, size_t len, IrConfig& cfg) {
+    if (!json || len == 0) return false;
+    const char* end = json + len;
+    const char* p;
+    p = findKey(json, len, "control");
+    if (p) {
+        const char* s1 = nullptr; const char* s2 = nullptr;
+        if (!extractObjectRange(p, end, &s1, &s2)) return false;
+        size_t clen = (size_t)(s2 - s1);
+        const char* e2 = s1 + clen;
+        bool b;
+        long v;
+        const char* q = findKey(s1, clen, "enabled");
+        if (!q || !parseBool(q, e2, b, &q)) return false;
+        cfg.controlEnabled = b;
+        q = findKey(s1, clen, "activeProfile");
+        if (!q || !parseInt(q, e2, v, &q) || v < 0 || v >= (long)kProfileCount) return false;
+        cfg.activeProfile = (uint8_t)v;
+    }
+    p = findKey(json, len, "profiles");
+    if (p) {
+        p = skipWs(p, end);
+        if (p >= end || *p != '[') return false;
+        p++;
+        uint8_t idx = 0;
+        while (p < end) {
+            p = skipWs(p, end);
+            if (p >= end) return false;
+            if (*p == ']') break;
+            if (*p == ',') { p++; continue; }
+            const char* os = nullptr; const char* oe = nullptr;
+            if (!extractObjectRange(p, end, &os, &oe)) return false;
+            if (idx >= kProfileCount) return false;
+            size_t olen = (size_t)(oe - os);
+            const char* e2 = oe;
+            long v; bool b;
+            IrControl::Profile pr;
+            memset(&pr, 0, sizeof(pr));
+            pr.valid = true;
+            const char* q = findKey(os, olen, "mode"); if (!q || !parseInt(q, e2, v, &q) || v < 0 || v > 3) return false; pr.mode = (uint8_t)v;
+            q = findKey(os, olen, "targetDeci"); if (!q || !parseInt(q, e2, v, &q) || v < -32768 || v > 32767) return false; pr.targetDeci = (int16_t)v;
+            q = findKey(os, olen, "hystDeci"); if (!q || !parseInt(q, e2, v, &q) || v < -32768 || v > 32767) return false; pr.hystDeci = (int16_t)v;
+            q = findKey(os, olen, "minOnS"); if (!q || !parseInt(q, e2, v, &q) || v < 0 || v > 86400) return false; pr.minOnS = (uint32_t)v;
+            q = findKey(os, olen, "minOffS"); if (!q || !parseInt(q, e2, v, &q) || v < 0 || v > 86400) return false; pr.minOffS = (uint32_t)v;
+            q = findKey(os, olen, "fan"); if (!q || !parseInt(q, e2, v, &q) || v < 0 || v > 255) return false; pr.fan = (uint8_t)v;
+            q = findKey(os, olen, "swing"); if (!q || !parseBool(q, e2, b, &q)) return false; pr.swing = b;
+            if (!IrControl::validProfile(pr)) return false;
+            cfg.profiles[idx++] = pr;
+            p = oe;
+        }
+        if (idx != kProfileCount) return false;
+    }
+    return true;
+}
+
 bool fromJson(const char* json, size_t len, IrConfig& out) {
     if (!json || len == 0) return false;
     IrConfig cfg;
@@ -407,6 +504,9 @@ bool fromJson(const char* json, size_t len, IrConfig& out) {
         if (!parseLearned(as, (size_t)(p - as), cfg.learned)) return false;
     } else {
         IrLearning::init(cfg.learned);
+    }
+    if (findKey(json, len, "profiles") || findKey(json, len, "control")) {
+        if (!parseControlJson(json, len, cfg)) return false;
     }
     p = findKey(json, len, "schedule");
     if (p) {

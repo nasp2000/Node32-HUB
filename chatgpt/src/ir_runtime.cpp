@@ -192,6 +192,43 @@ static bool irRuntimeSendAction(const IrSchedule::Action& a, uint8_t logAction) 
     return sent;
 }
 
+static void irRuntimeRunControl(const IrControl::Profile& prof, uint8_t brand, uint8_t logAction, uint32_t nowS) {
+    if (!s_ctrlInit) { IrControl::initMemory(s_ctrlMem); s_ctrlInit = true; }
+    IrControl::Input in;
+    memset(&in, 0, sizeof(in));
+    in.nowS = nowS;
+    in.sensorOk = false;
+    in.tempDeci = 0;
+#if ENABLE_AHT20_BMP280==1
+    {
+        SensorReading r = environmentalSensor.getLastReading();
+        if (r.valid && r.temperature_aht20 > -40.0f && r.temperature_aht20 < 85.0f) {
+            in.tempDeci = (int16_t)lroundf(r.temperature_aht20 * 10.0f);
+            in.sensorOk = true;
+        }
+    }
+#endif
+    in.hasProfile = true;
+    in.profile = prof;
+    IrControl::Decision d = IrControl::decide(in, s_ctrlMem);
+    int tempC = ((int)d.targetDeci + 5) / 10;
+    if (tempC < IrAc::kTempMinC) tempC = IrAc::kTempMinC;
+    if (tempC > IrAc::kTempMaxC) tempC = IrAc::kTempMaxC;
+    IrAc::State st;
+    st.power = d.power;
+    st.mode = irAcModeFromControl(d.mode);
+    st.tempC = (uint8_t)tempC;
+    st.fan = d.fan;
+    st.swing = d.swing;
+    if (s_hasProgramState && irSameState(st, s_lastProgramState)) return;
+    s_lastProgramState = st;
+    s_hasProgramState = true;
+    IrSchedule::Action out{};
+    out.brand = brand;
+    out.state = st;
+    irRuntimeSendAction(out, logAction);
+}
+
 static void irRuntimePollSchedule(uint32_t nowMs) {
     uint32_t pollMs = (uint32_t)IR_SCHEDULE_POLL_S * 1000u;
     if (!s_schedPollInit) { s_lastSchedPollMs = nowMs; s_schedPollInit = true; }
@@ -219,65 +256,44 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
     if (step.shouldSend && !step.hasAction) {
         s_ctrlInit = false;
         s_hasProgramState = false;
-        irRuntimeSendAction(step.action, IrLog::kActionOff);
-        return;
-    }
-    if (!s_runner.hasApplied || !s_runner.appliedActive) return;
-
-    const IrSchedule::Action& act = s_runner.applied;
-    bool controlled = act.state.power &&
-        (act.state.mode == IrAc::kModeCool || act.state.mode == IrAc::kModeHeat || act.state.mode == IrAc::kModeAuto);
-    if (!controlled) {
-        if (step.shouldSend) {
-            s_hasProgramState = false;
-            s_ctrlInit = false;
-            irRuntimeSendAction(act, IrLog::kActionSchedule);
-        }
-        return;
-    }
-
-    if (!s_ctrlInit) { IrControl::initMemory(s_ctrlMem); s_ctrlInit = true; }
-    IrControl::Input in;
-    memset(&in, 0, sizeof(in));
-    in.nowS = (uint32_t)t;
-    in.sensorOk = false;
-    in.tempDeci = 0;
-#if ENABLE_AHT20_BMP280==1
-    {
-        SensorReading r = environmentalSensor.getLastReading();
-        if (r.temperature_aht20 > -40.0f && r.temperature_aht20 < 85.0f) {
-            in.tempDeci = (int16_t)lroundf(r.temperature_aht20 * 10.0f);
-            in.sensorOk = true;
+        if (!s_cfg.controlEnabled) {
+            irRuntimeSendAction(step.action, IrLog::kActionOff);
+            return;
         }
     }
-#endif
-    in.hasProfile = true;
-    in.profile.valid = true;
-    in.profile.mode = irControlModeFromAc(act.state.mode);
-    in.profile.targetDeci = (int16_t)act.state.tempC * 10;
-    in.profile.hystDeci = 5;
-    in.profile.minOnS = 180;
-    in.profile.minOffS = 180;
-    in.profile.fan = act.state.fan;
-    in.profile.swing = act.state.swing;
-
-    IrControl::Decision d = IrControl::decide(in, s_ctrlMem);
-    int tempC = ((int)d.targetDeci + 5) / 10;
-    if (tempC < IrAc::kTempMinC) tempC = IrAc::kTempMinC;
-    if (tempC > IrAc::kTempMaxC) tempC = IrAc::kTempMaxC;
-    IrAc::State st;
-    st.power = d.power;
-    st.mode = irAcModeFromControl(d.mode);
-    st.tempC = (uint8_t)tempC;
-    st.fan = d.fan;
-    st.swing = d.swing;
-
-    if (s_hasProgramState && irSameState(st, s_lastProgramState)) return;
-    s_lastProgramState = st;
-    s_hasProgramState = true;
-    IrSchedule::Action out = act;
-    out.state = st;
-    irRuntimeSendAction(out, IrLog::kActionSchedule);
+    bool scheduleActive = s_runner.hasApplied && s_runner.appliedActive;
+    if (scheduleActive) {
+        const IrSchedule::Action& act = s_runner.applied;
+        bool controlled = act.state.power &&
+            (act.state.mode == IrAc::kModeCool || act.state.mode == IrAc::kModeHeat || act.state.mode == IrAc::kModeAuto);
+        if (!controlled) {
+            if (step.shouldSend) {
+                s_hasProgramState = false;
+                s_ctrlInit = false;
+                irRuntimeSendAction(act, IrLog::kActionSchedule);
+            }
+            return;
+        }
+        IrControl::Profile prof;
+        memset(&prof, 0, sizeof(prof));
+        prof.valid = true;
+        prof.mode = irControlModeFromAc(act.state.mode);
+        prof.targetDeci = (int16_t)act.state.tempC * 10;
+        prof.hystDeci = 5;
+        prof.minOnS = 180;
+        prof.minOffS = 180;
+        prof.fan = act.state.fan;
+        prof.swing = act.state.swing;
+        irRuntimeRunControl(prof, act.brand, IrLog::kActionSchedule, (uint32_t)t);
+        return;
+    }
+    if (!s_cfg.controlEnabled) return;
+    uint8_t idx = s_cfg.activeProfile;
+    if (idx >= IrConfigStore::kProfileCount) idx = 0;
+    IrControl::Profile base = s_cfg.profiles[idx];
+    if (!base.valid) return;
+    uint8_t brand = (s_cfg.bekkoEnabled && !s_cfg.haierEnabled) ? (uint8_t)IrAc::kBrandBekko : (uint8_t)IrAc::kBrandHaier;
+    irRuntimeRunControl(base, brand, IrLog::kActionAuto, (uint32_t)t);
 }
 
 void irRuntimeTick() {

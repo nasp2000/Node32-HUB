@@ -928,16 +928,16 @@ test_ir$(BIN_EXT): test_ir.cpp $(SRC_DIR)/ir_tx.h $(SRC_DIR)/ir_rx.h
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_ir.cpp
 
 # --- ir_ac: AC profiles + learning + config JSON (MIT) ---
-test_ir_ac$(BIN_EXT): test_ir_ac.cpp $(SRC_DIR)/ir_ac_profiles.h $(SRC_DIR)/ir_ac_profiles.cpp $(SRC_DIR)/ir_learning.h $(SRC_DIR)/ir_learning.cpp $(SRC_DIR)/ir_config.h $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_schedule.h $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_tx.h $(SRC_DIR)/ir_rx.h
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_ir_ac.cpp $(SRC_DIR)/ir_ac_profiles.cpp $(SRC_DIR)/ir_learning.cpp $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_schedule.cpp
+test_ir_ac$(BIN_EXT): test_ir_ac.cpp $(SRC_DIR)/ir_ac_profiles.h $(SRC_DIR)/ir_ac_profiles.cpp $(SRC_DIR)/ir_learning.h $(SRC_DIR)/ir_learning.cpp $(SRC_DIR)/ir_config.h $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_schedule.h $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_control.h $(SRC_DIR)/ir_control.cpp $(SRC_DIR)/ir_tx.h $(SRC_DIR)/ir_rx.h
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_ir_ac.cpp $(SRC_DIR)/ir_ac_profiles.cpp $(SRC_DIR)/ir_learning.cpp $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_control.cpp
 
 # --- ir_routes_contract: static contract for IR page/routes/handlers ---
 test_ir_routes_contract$(BIN_EXT): test_ir_routes_contract.cpp
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -DSRC_DIR_PATH='"$(abspath $(SRC_DIR))"' -o $@ test_ir_routes_contract.cpp
 
 # --- ir_schedule: calendar/holidays/DST/nextTransition (MIT) + config round-trip ---
-test_ir_schedule$(BIN_EXT): test_ir_schedule.cpp $(SRC_DIR)/ir_schedule.h $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_ac_profiles.h $(SRC_DIR)/ir_config.h $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_learning.h $(SRC_DIR)/ir_learning.cpp
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_ir_schedule.cpp $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_ac_profiles.cpp $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_learning.cpp
+test_ir_schedule$(BIN_EXT): test_ir_schedule.cpp $(SRC_DIR)/ir_schedule.h $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_ac_profiles.h $(SRC_DIR)/ir_config.h $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_learning.h $(SRC_DIR)/ir_learning.cpp $(SRC_DIR)/ir_control.h $(SRC_DIR)/ir_control.cpp
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(INCLUDES) -o $@ test_ir_schedule.cpp $(SRC_DIR)/ir_schedule.cpp $(SRC_DIR)/ir_ac_profiles.cpp $(SRC_DIR)/ir_config.cpp $(SRC_DIR)/ir_learning.cpp $(SRC_DIR)/ir_control.cpp
 
 # --- ir_control: deterministic thermostat/controller decisions (MIT) ---
 test_ir_control$(BIN_EXT): test_ir_control.cpp $(SRC_DIR)/ir_control.h $(SRC_DIR)/ir_control.cpp $(SRC_DIR)/ir_ac_profiles.h $(SRC_DIR)/ir_ac_profiles.cpp

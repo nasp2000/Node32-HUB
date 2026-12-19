@@ -177,6 +177,22 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<main class='page ir-page'><div cla
       <span id='irConfigMsg' class='hint' style='margin:0'></span>
     </div>
   </div>
+  <div class='section-box'>
+    <h3 class='section-title' data-i18n='irCtlTitle'>Controlo por temperatura</h3>
+    <p class='hint' data-i18n='irCtlHint'>Perfis base (histerese, proteções) usados quando a programação está inativa.</p>
+    <div class='form-grid'>
+      <div class='form-item'><label for='irCtlEn' data-i18n='irCtlEnLbl'>Controlo ativo</label><select id='irCtlEn'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
+      <div class='form-item'><label for='irActiveProf' data-i18n='irActiveProfLbl'>Perfil base</label><select id='irActiveProf'>
+        <option value='0' data-i18n='irProf0'>Conforto</option><option value='1' data-i18n='irProf1'>Poupança</option><option value='2' data-i18n='irProf2'>Noturno</option><option value='3' data-i18n='irProf3'>Ausente</option><option value='4' data-i18n='irProf4'>Férias</option>
+      </select></div>
+    </div>
+    <div class='table-wrap'><table><thead><tr>
+      <th data-i18n='irProfileLbl'>Perfil</th><th data-i18n='irModeSetLbl'>Modo</th><th data-i18n='irTempSetLbl'>Alvo (°C)</th>
+      <th data-i18n='irHystLbl'>Histerese (°C)</th><th data-i18n='irMinOnLbl'>Mín. ON (s)</th><th data-i18n='irMinOffLbl'>Mín. OFF (s)</th>
+      <th data-i18n='irFanSetLbl'>Ventilação</th><th data-i18n='irSwingSetLbl'>Swing</th>
+    </tr></thead><tbody id='irProfBody'></tbody></table></div>
+    <div class='form-actions'><button id='irProfSave' class='btn btn-primary' type='button' data-i18n='irBtnSave'>💾 Guardar</button><span id='irProfMsg' class='hint'></span></div>
+  </div>
 </div>
 
 <div id='tab-acir' class='tab-panel'>
@@ -222,6 +238,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<main class='page ir-page'><div cla
 (function () {
   var S = { brand: 'haier', state: { power: true, mode: 'cool', temp_c: 24, fan: 'auto', swing: false } };
   var calOffset = 0;
+  var ctlEnabled = false, activeProf = 0, profiles = [];
   function tr(k, fb) { return (window.t && window.t(k)) || fb; }
   function $(id) { return document.getElementById(id); }
   function setMsg(id, msg, ok) { var el = $(id); if (!el) return; el.textContent = msg; el.style.color = ok ? '#86efac' : '#fca5a5'; }
@@ -266,6 +283,54 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<main class='page ir-page'><div cla
   }
   function delBtn(grp, idx) { return '<button class="btn btn-danger ir-del" type="button" data-grp="' + grp + '" data-idx="' + idx + '">' + tr('irRemove','Remover') + '</button>'; }
   function emptyRow(cols) { return '<tr><td colspan="' + cols + '" class="empty">' + tr('irNoEvents','Sem eventos programados.') + '</td></tr>'; }
+  function profileDefaults() {
+    return [
+      { mode: 1, targetDeci: 240, hystDeci: 5, minOnS: 180, minOffS: 180, fan: 0, swing: false },
+      { mode: 1, targetDeci: 260, hystDeci: 5, minOnS: 180, minOffS: 300, fan: 0, swing: false },
+      { mode: 1, targetDeci: 250, hystDeci: 5, minOnS: 180, minOffS: 180, fan: 1, swing: false },
+      { mode: 1, targetDeci: 280, hystDeci: 10, minOnS: 180, minOffS: 300, fan: 0, swing: false },
+      { mode: 0, targetDeci: 240, hystDeci: 5, minOnS: 0, minOffS: 0, fan: 0, swing: false }
+    ];
+  }
+  function renderProfiles() {
+    if (!profiles.length) profiles = profileDefaults();
+    var names = [tr('irProf0','Conforto'), tr('irProf1','Poupança'), tr('irProf2','Noturno'), tr('irProf3','Ausente'), tr('irProf4','Férias')];
+    var modeOpts = function (sel) { return '<option value="0"' + (sel===0?' selected':'') + '>' + tr('irProfOff','Off') + '</option><option value="1"' + (sel===1?' selected':'') + '>' + tr('irModeCool','Frio') + '</option><option value="2"' + (sel===2?' selected':'') + '>' + tr('irModeHeat','Calor') + '</option><option value="3"' + (sel===3?' selected':'') + '>' + tr('irModeAuto','Auto') + '</option>'; };
+    var fanOpts = function (sel) { return '<option value="0"' + (sel===0?' selected':'') + '>Auto</option><option value="1"' + (sel===1?' selected':'') + '>' + tr('irFanLow','Baixa') + '</option><option value="2"' + (sel===2?' selected':'') + '>' + tr('irFanMed','Média') + '</option><option value="3"' + (sel===3?' selected':'') + '>' + tr('irFanHigh','Alta') + '</option>'; };
+    var html = '';
+    for (var i = 0; i < 5; i++) {
+      var p = profiles[i] || profileDefaults()[i];
+      html += '<tr><td>' + names[i] + '</td><td><select id="irPF' + i + '_mode">' + modeOpts(p.mode) + '</select></td>' +
+        '<td><input id="irPF' + i + '_target" type="number" min="16" max="30" step="0.1" value="' + (p.targetDeci / 10).toFixed(1) + '"></td>' +
+        '<td><input id="irPF' + i + '_hyst" type="number" min="0.2" max="3" step="0.1" value="' + (p.hystDeci / 10).toFixed(1) + '"></td>' +
+        '<td><input id="irPF' + i + '_minOn" type="number" min="0" max="3600" value="' + (p.minOnS || 0) + '"></td>' +
+        '<td><input id="irPF' + i + '_minOff" type="number" min="0" max="3600" value="' + (p.minOffS || 0) + '"></td>' +
+        '<td><select id="irPF' + i + '_fan">' + fanOpts(p.fan) + '</select></td>' +
+        '<td><select id="irPF' + i + '_swing"><option value="0"' + (!p.swing?' selected':'') + '>' + tr('irNo','Não') + '</option><option value="1"' + (p.swing?' selected':'') + '>' + tr('irYes','Sim') + '</option></select></td></tr>';
+    }
+    $('irProfBody').innerHTML = html;
+    $('irCtlEn').value = ctlEnabled ? '1' : '0';
+    $('irActiveProf').value = String(activeProf);
+  }
+  function saveProfiles() {
+    var out = [];
+    for (var i = 0; i < 5; i++) {
+      out.push({
+        mode: parseInt($('irPF' + i + '_mode').value, 10) || 0,
+        targetDeci: Math.round(parseFloat($('irPF' + i + '_target').value || '24') * 10),
+        hystDeci: Math.round(parseFloat($('irPF' + i + '_hyst').value || '0.5') * 10),
+        minOnS: Math.max(0, parseInt($('irPF' + i + '_minOn').value || '0', 10) || 0),
+        minOffS: Math.max(0, parseInt($('irPF' + i + '_minOff').value || '0', 10) || 0),
+        fan: parseInt($('irPF' + i + '_fan').value, 10) || 0,
+        swing: $('irPF' + i + '_swing').value === '1'
+      });
+    }
+    var body = { control: { enabled: $('irCtlEn').value === '1', activeProfile: parseInt($('irActiveProf').value, 10) || 0 }, profiles: out };
+    fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { setMsg('irProfMsg', o.ok ? tr('irSaved','Guardado.') : (o.j && o.j.msg) || tr('irSaveErr','Erro ao guardar'), o.ok); if (o.ok) loadConfig(); })
+      .catch(function () { setMsg('irProfMsg', tr('irSaveErr','Erro ao guardar'), false); });
+  }
   function renderSchedule() {
     var sc = S.schedule;
     $('irSchedEn').value = sc.enabled ? '1' : '0';
@@ -386,6 +451,10 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<main class='page ir-page'><div cla
       $('irHaierEn').value = d.haier_enabled ? '1' : '0';
       $('irBekkoEn').value = d.bekko_enabled ? '1' : '0';
       S.schedule = normalizeSchedule(d.schedule);
+      ctlEnabled = !!(d.control && d.control.enabled);
+      activeProf = (d.control && typeof d.control.activeProfile === 'number') ? d.control.activeProfile : 0;
+      profiles = (d.profiles && d.profiles.length) ? d.profiles : profileDefaults();
+      renderProfiles();
       renderSchedule();
       var body = $('irLearnBody');
       var arr = d.learned || [];
@@ -447,6 +516,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<main class='page ir-page'><div cla
   function bind() {
     ['irWk','irEx','irVac','irTmp'].forEach(function (p) { var el = $(p + 'Action'); if (el) el.innerHTML = actionFields(p); });
     $('irSchedSave').addEventListener('click', saveSchedule);
+    $('irProfSave').addEventListener('click', saveProfiles);
     $('irWkAdd').addEventListener('click', function () {
       var mask = 0; if ($('irWkSun').checked) mask |= 1; if ($('irWkMon').checked) mask |= 2; if ($('irWkTue').checked) mask |= 4; if ($('irWkWed').checked) mask |= 8; if ($('irWkThu').checked) mask |= 16; if ($('irWkFri').checked) mask |= 32; if ($('irWkSat').checked) mask |= 64;
       var st = parseTimeStr($('irWkStart').value), en = parseTimeStr($('irWkEnd').value);

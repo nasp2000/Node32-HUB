@@ -296,6 +296,36 @@ async function boot(opts) {
     t.dom.window.close();
   }
 
+  // 12. temperature profiles load/save
+  {
+    var cfg = makeConfig();
+    cfg.control = { enabled: true, activeProfile: 2 };
+    cfg.profiles = [
+      { mode: 1, targetDeci: 240, hystDeci: 5, minOnS: 180, minOffS: 180, fan: 0, swing: false },
+      { mode: 1, targetDeci: 260, hystDeci: 5, minOnS: 180, minOffS: 300, fan: 0, swing: false },
+      { mode: 1, targetDeci: 250, hystDeci: 5, minOnS: 180, minOffS: 180, fan: 1, swing: false },
+      { mode: 1, targetDeci: 280, hystDeci: 10, minOnS: 180, minOffS: 300, fan: 0, swing: false },
+      { mode: 0, targetDeci: 240, hystDeci: 5, minOnS: 0, minOffS: 0, fan: 0, swing: false }
+    ];
+    cfg.schedule = { enabled: false, holidayAsSunday: true, municipalHolidays: [], weekly: [], exceptions: [], vacations: [], temporary: [] };
+    var t = await boot({ config: cfg, status: makeStatus() });
+    assertEq(t.doc.getElementById('irCtlEn').value, '1', 'control enabled shown');
+    assertEq(t.doc.getElementById('irActiveProf').value, '2', 'active profile shown');
+    assertEq(t.doc.getElementById('irPF2_target').value, '25.0', 'profile target shown');
+    t.doc.getElementById('irPF0_target').value = '23.5';
+    t.doc.getElementById('irPF0_minOn').value = '240';
+    t.doc.getElementById('irProfSave').click();
+    await wait(50);
+    var posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
+    assert(posts.length >= 1, 'profiles POST sent');
+    var body = JSON.parse(posts[posts.length - 1].init.body);
+    assert(body.control && body.control.enabled === true, 'control enabled posted');
+    assertEq(body.profiles.length, 5, 'five profiles posted');
+    assertEq(body.profiles[0].targetDeci, 235, 'profile target x10');
+    assertEq(body.profiles[0].minOnS, 240, 'profile minOn');
+    t.dom.window.close();
+  }
+
   console.log('  ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);
 })();

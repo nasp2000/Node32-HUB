@@ -7,6 +7,7 @@
 #include <string>
 
 #include "ir_ac_profiles.h"
+#include "ir_control.h"
 #include "ir_learning.h"
 #include "ir_schedule.h"
 
@@ -16,6 +17,8 @@ namespace IrConfigStore {
 #define IR_CONFIG_DEFAULT_PATH "/config/ir.json"
 #endif
 
+static const uint8_t kProfileCount = 5;
+
 struct IrConfig {
     bool haierEnabled;
     bool bekkoEnabled;
@@ -23,6 +26,9 @@ struct IrConfig {
     IrAc::State bekko;
     IrLearning::Catalog learned;
     IrSchedule::ScheduleConfig schedule;
+    bool controlEnabled;
+    uint8_t activeProfile;
+    IrControl::Profile profiles[kProfileCount];
 };
 
 struct FileBackend {
@@ -37,6 +43,8 @@ std::string toJson(const IrConfig& cfg);
 bool fromJson(const char* json, size_t len, IrConfig& out);
 // Schedule-only helpers (used by /api/ir/config to validate/edit calendar).
 bool parseScheduleJson(const char* json, size_t len, IrSchedule::ScheduleConfig& out);
+// Control base + temperature profiles helper (used by /api/ir/config).
+bool parseControlJson(const char* json, size_t len, IrConfig& cfg);
 bool load(const char* path, IrConfig& out, const FileBackend& fb);
 bool saveAtomic(const char* path, const IrConfig& cfg, const FileBackend& fb);
 
