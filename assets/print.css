@@ -1,0 +1,37 @@
+/* Print — a reference page ends up on a bench, on white paper.
+   Loaded with media="print": layout only here, plus the light mapping of every
+   component that has a dark ground on screen, so a printed page is honest. */
+
+:root {
+  --paper: #fff;
+  --paper-2: #f4f4f4;
+  --ink: #111;
+  --ink-2: #333;
+  --ink-3: #555;
+  --rule: #bbb;
+  --rule-soft: #ddd;
+  --frame: #999;
+}
+
+html, body { background: #fff !important; }
+body { font-size: 10.5pt; }
+
+.masthead nav, .refstrip, .actions, .aside .dl, .foot, .skip, a.zoom { display: none !important; }
+.sheet { max-width: none; padding: 0; }
+.product-body { display: block; }
+.aside { position: static; }
+.toc { display: none; }
+.opts th { display: table-cell !important; }
+.opts tr { break-inside: avoid; }
+table { page-break-inside: auto; }
+a { color: #111; text-decoration: none; }
+
+/* the components that carry a dark ground on screen */
+.btn, .btn--accent { background: #111 !important; border-color: #111 !important; color: #fff !important; }
+.btn--ghost { background: #fff !important; border-color: #999 !important; color: #111 !important; }
+.chip { background: #fff !important; border-color: #999 !important; color: #111 !important; }
+.chip[aria-pressed="true"] { background: #111 !important; color: #fff !important; }
+.refstrip { background: #fff !important; }
+.refstrip, .refstrip .g, .refstrip .t, .refstrip .m { color: #111 !important; }
+.skip { background: #111 !important; color: #fff !important; }
+.dl, .callout, .shot, .pair figure, .strip figure, .srch input { background: #fff !important; border-color: #999 !important; }
