@@ -261,10 +261,12 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
     now.time.minute = (uint8_t)lt.tm_min;
 
     {
+        bool overrideNow = irOverrideStillActive(nowMs);
         int16_t curT = 0;
         bool haveT = irRuntimeReadTempDeci(curT);
         bool acOn = s_haveState && s_lastState.power;
         if (haveT) IrAdaptive::observe(s_adaptModel, curT, (uint32_t)t, acOn);
+        if (overrideNow) return;
         if (haveT && s_cfg.adaptiveMaxMin > 0 && s_cfg.schedule.enabled) {
             IrSchedule::NextResult nr = IrSchedule::nextTransitions(s_cfg.schedule, now, 4);
             int64_t nowUtc = IrSchedule::localToUtcMin(now);
@@ -290,7 +292,6 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
             }
         }
     }
-    if (irOverrideStillActive(nowMs)) return;
     IrRunner::Step step = IrRunner::step(s_cfg.schedule, now, s_runner);
     if (step.shouldSend && !step.hasAction) {
         s_ctrlInit = false;

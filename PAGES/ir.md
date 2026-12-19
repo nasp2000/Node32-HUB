@@ -57,6 +57,7 @@ aprendizagem raw, programação e controlo de temperatura.
 - Sem fonte exterior por desenho: tendências/controlo usam apenas o sensor ambiente da build (AHT20/BMP280); não há comparação interior/exterior.
 - Validação de hardware (RMT TX GPIO4 38 kHz, RX/learn GPIO5, AHT20/BMP280,
   NTP/DS3231 para o calendário) depende de build/flash do firmware.
-- Perfis de conforto/poupança nomeados, override manual no loop e arranque
-  adaptativo continuam fora desta iteração; o controlo usa os parâmetros do
-  bloco ativo do calendário.
+- Perfis base de temperatura (5), sobreposição manual (30/60/120 min) e
+  arranque adaptativo (`adaptiveMaxMin` 0–60 min) estão implementados na API,
+  runtime e UI; o controlo base usa o perfil ativo quando o calendário está
+  inativo, e o bloco ativo do calendário tem prioridade enquanto decorre.

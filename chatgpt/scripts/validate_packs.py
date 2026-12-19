@@ -68,7 +68,9 @@ def validate_pack(path):
 
     # ---- 1b. Every pack must carry a real emoji (not plain text) ----
     m_emoji = re.search(r'#define\s+PACK_EMOJI\s+"([^"]*)"', content)
-    if m_emoji and all(ord(ch) < 128 for ch in m_emoji.group(1)):
+    if not m_emoji:
+        errors.append(f"{basename}: missing PACK_EMOJI (every pack needs an emoji)")
+    elif all(ord(ch) < 128 for ch in m_emoji.group(1)):
         errors.append(f"{basename}: PACK_EMOJI must be an emoji, got {m_emoji.group(1)!r}")
 
     # ---- 2. Board lock check ----
