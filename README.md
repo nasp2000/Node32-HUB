@@ -28,6 +28,7 @@ The firmware is organized around a **pack-based module system**, where each "pac
 * **Camera:** DVP and MIPI CSI-2 camera support (MJPEG stream, snapshots, AVI recording, timelapse and motion detection).
 * **CNC & Automation:** USB Host G-code sender for GRBL controllers and diode lasers — ESP32-P4 through hub port 0, or ESP32-S3 over USB-OTG — with toolpath preview, heatmap and USB/IP device sharing.
 * **Sensors:** Temperature, humidity, pressure, air quality, load cells, current/voltage, RTD, and sound level monitoring.
+* **Infrared (IR):** air-conditioner control for Haier and Beko units (own IR encoding, temperature hysteresis, minimum on/off times), raw IR command learning for any remote (up to 16 commands), schedules, and a weather-station page — the Node32-IR pack.
 * **Display:** LCD / OLED / TFT touch data visualization and status screens.
 
 ## Releases
