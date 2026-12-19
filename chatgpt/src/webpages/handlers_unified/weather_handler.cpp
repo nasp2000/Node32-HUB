@@ -8,6 +8,7 @@
 #include "../../sensors/sensor_config.h"
 #include "../../sensor_history_merge.h"
 #include <ArduinoJson.h>
+#include "../../psram_helpers.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

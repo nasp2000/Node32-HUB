@@ -15,6 +15,7 @@
 #include "../../languages/lang_active.h"
 #include "../../sensors/sensor_aht20_bmp280.h"
 #include <ArduinoJson.h>
+#include "../../psram_helpers.h"
 #include <LittleFS.h>
 #include <stdio.h>
 #include <string.h>
@@ -155,7 +156,7 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
     doc["enabled"] = (ENABLE_IR_CLIMATE == 1);
 
     // Sensors (best-effort; AHT20+BMP280 may be absent)
-    JsonObject sensors = doc["sensors"].to<JsonObject>();
+    JsonObject sensors = doc.createNestedObject("sensors");
     sensors["available"] = environmentalSensor.isAnyAvailable();
     float t=0, h=0, p=0, tp=0;
     bool hasAht = environmentalSensor.readTemperatureHumidity(t, h);
@@ -172,21 +173,21 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
         }
     }
 
-    JsonObject ir = doc["ir"].to<JsonObject>();
+    JsonObject ir = doc.createNestedObject("ir");
     ir["tx_pin"] = IR_TX_PIN;
     ir["rx_pin"] = IR_RX_PIN;
     ir["learning"] = g_irLearning;
     ir["capture_count"] = (uint32_t)IrRx::capture().count;
 
-    JsonObject active = doc["active"].to<JsonObject>();
+    JsonObject active = doc.createNestedObject("active");
     active["brand"] = "haier"; // default active profile
-    stateToJson(active["state"].to<JsonObject>(), cfg.haier);
+    stateToJson(active.createNestedObject("state"), cfg.haier);
 
-    JsonObject profiles = doc["profiles"].to<JsonObject>();
+    JsonObject profiles = doc.createNestedObject("profiles");
     profiles["haier_enabled"] = cfg.haierEnabled;
     profiles["bekko_enabled"] = cfg.bekkoEnabled;
-    stateToJson(profiles["haier"].to<JsonObject>(), cfg.haier);
-    stateToJson(profiles["bekko"].to<JsonObject>(), cfg.bekko);
+    stateToJson(profiles.createNestedObject("haier"), cfg.haier);
+    stateToJson(profiles.createNestedObject("bekko"), cfg.bekko);
 
     doc["next_event"] = nullptr; // F4
     doc["learned_count"] = (uint32_t)cfg.learned.count;
@@ -204,10 +205,10 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["ok"] = true;
     doc["haier_enabled"] = cfg.haierEnabled;
     doc["bekko_enabled"] = cfg.bekkoEnabled;
-    stateToJson(doc["haier"].to<JsonObject>(), cfg.haier);
-    stateToJson(doc["bekko"].to<JsonObject>(), cfg.bekko);
+    stateToJson(doc.createNestedObject("haier"), cfg.haier);
+    stateToJson(doc.createNestedObject("bekko"), cfg.bekko);
     {
-        JsonObject sc = doc["schedule"].to<JsonObject>();
+        JsonObject sc = doc.createNestedObject("schedule");
         sc["enabled"] = cfg.schedule.enabled;
         sc["holidayAsSunday"] = cfg.schedule.holidayAsSunday;
         auto stToDoc = [](JsonObject dst, const IrAc::State& st) {
@@ -224,60 +225,60 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
             dst["year"] = (int)d.year; dst["month"] = (unsigned)d.month; dst["day"] = (unsigned)d.day;
         };
         auto dtToDoc = [&](JsonObject dst, const IrSchedule::DateTime& dt) {
-            JsonObject dd = dst["date"].to<JsonObject>(); dateToDoc(dd, dt.date);
-            JsonObject tt = dst["time"].to<JsonObject>(); tmToDoc(tt, dt.time);
+            JsonObject dd = dst.createNestedObject("date"); dateToDoc(dd, dt.date);
+            JsonObject tt = dst.createNestedObject("time"); tmToDoc(tt, dt.time);
         };
         auto actToDoc = [&](JsonObject dst, const IrSchedule::Action& a) {
             dst["brand"] = (unsigned)a.brand;
-            stToDoc(dst["state"].to<JsonObject>(), a.state);
+            stToDoc(dst.createNestedObject("state"), a.state);
         };
-        JsonArray weekly = sc["weekly"].to<JsonArray>();
+        JsonArray weekly = sc.createNestedArray("weekly");
         for (size_t i = 0; i < IrSchedule::kMaxWeekly; i++) {
             const IrSchedule::WeeklyRule& r = cfg.schedule.weekly[i];
             if (!r.used) continue;
-            JsonObject o = weekly.add<JsonObject>();
+            JsonObject o = weekly.createNestedObject();
             o["enabled"] = r.enabled; o["daysMask"] = (unsigned)r.daysMask;
-            tmToDoc(o["start"].to<JsonObject>(), r.start);
-            tmToDoc(o["end"].to<JsonObject>(), r.end);
-            actToDoc(o["action"].to<JsonObject>(), r.action);
+            tmToDoc(o.createNestedObject("start"), r.start);
+            tmToDoc(o.createNestedObject("end"), r.end);
+            actToDoc(o.createNestedObject("action"), r.action);
         }
-        JsonArray ex = sc["exceptions"].to<JsonArray>();
+        JsonArray ex = sc.createNestedArray("exceptions");
         for (size_t i = 0; i < IrSchedule::kMaxExceptions; i++) {
             const IrSchedule::DateException& e = cfg.schedule.exceptions[i];
             if (!e.used) continue;
-            JsonObject o = ex.add<JsonObject>();
+            JsonObject o = ex.createNestedObject();
             o["enabled"] = e.enabled; o["allDay"] = e.allDay;
-            dateToDoc(o["date"].to<JsonObject>(), e.date);
-            tmToDoc(o["start"].to<JsonObject>(), e.start);
-            tmToDoc(o["end"].to<JsonObject>(), e.end);
-            actToDoc(o["action"].to<JsonObject>(), e.action);
+            dateToDoc(o.createNestedObject("date"), e.date);
+            tmToDoc(o.createNestedObject("start"), e.start);
+            tmToDoc(o.createNestedObject("end"), e.end);
+            actToDoc(o.createNestedObject("action"), e.action);
         }
-        JsonArray vac = sc["vacations"].to<JsonArray>();
+        JsonArray vac = sc.createNestedArray("vacations");
         for (size_t i = 0; i < IrSchedule::kMaxVacations; i++) {
             const IrSchedule::Vacation& v = cfg.schedule.vacations[i];
             if (!v.used) continue;
-            JsonObject o = vac.add<JsonObject>();
+            JsonObject o = vac.createNestedObject();
             o["enabled"] = v.enabled;
-            dateToDoc(o["startDate"].to<JsonObject>(), v.startDate);
-            dateToDoc(o["endDate"].to<JsonObject>(), v.endDate);
-            actToDoc(o["action"].to<JsonObject>(), v.action);
+            dateToDoc(o.createNestedObject("startDate"), v.startDate);
+            dateToDoc(o.createNestedObject("endDate"), v.endDate);
+            actToDoc(o.createNestedObject("action"), v.action);
         }
-        JsonArray tmp = sc["temporary"].to<JsonArray>();
+        JsonArray tmp = sc.createNestedArray("temporary");
         for (size_t i = 0; i < IrSchedule::kMaxTemporary; i++) {
             const IrSchedule::TemporaryProgram& t = cfg.schedule.temporary[i];
             if (!t.used) continue;
-            JsonObject o = tmp.add<JsonObject>();
+            JsonObject o = tmp.createNestedObject();
             o["enabled"] = t.enabled;
-            dtToDoc(o["start"].to<JsonObject>(), t.start);
-            dtToDoc(o["end"].to<JsonObject>(), t.end);
-            actToDoc(o["action"].to<JsonObject>(), t.action);
+            dtToDoc(o.createNestedObject("start"), t.start);
+            dtToDoc(o.createNestedObject("end"), t.end);
+            actToDoc(o.createNestedObject("action"), t.action);
         }
     }
-    JsonArray arr = doc["learned"].to<JsonArray>();
+    JsonArray arr = doc.createNestedArray("learned");
     for (size_t i = 0; i < IrLearning::kMaxCommands; i++) {
         const IrLearning::Command& cmd = cfg.learned.items[i];
         if (!cmd.used) continue;
-        JsonObject o = arr.add<JsonObject>();
+        JsonObject o = arr.createNestedObject();
         o["name"] = cmd.name;
         o["button"] = cmd.button;
         o["count"] = cmd.count;
