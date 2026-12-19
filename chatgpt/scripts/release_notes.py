@@ -285,6 +285,18 @@ def pick_base(args, variant, target_tag, version=""):
     return ""
 
 
+TRAIL_MARKER = re.compile(r"\s*\((?:no fw bump|no bump|v?\d+\.\d+[^)]*)\)\s*")
+
+
+def clean_item(item):
+    """One release line: first clause, no bookkeeping markers, <= 88 chars."""
+    short = item.split(";")[0]
+    short = TRAIL_MARKER.sub("", short).strip(" .")
+    if len(short) > 88:
+        short = short[:85].rstrip(" ,.") + "…"
+    return short
+
+
 def render(key, variant, version, since, extra_notes, include_non_conventional=False, other_scopes=frozenset()):
     rev_range = f"{since}..HEAD" if since else "HEAD"
     commits = collect_commits(rev_range)
@@ -319,11 +331,7 @@ def render(key, variant, version, since, extra_notes, include_non_conventional=F
     items = []
     for ctype, section_title in SECTIONS + [(None, OTHER)]:
         for item in grouped.get(section_title, []):
-            short = item.split(";")[0]
-            # commit-trail markers are bookkeeping, not release notes
-            short = re.sub(r"\s*\((?:no fw bump|no bump|v?\d+\.\d+[^)]*)\)\s*", "", short).strip(" .")
-            if len(short) > 88:
-                short = short[:85].rstrip(" ,.") + "…"
+            short = clean_item(item)
             if short and short.lower() not in [i.lower() for i in items]:
                 items.append(short)
             if len(items) >= 5:
