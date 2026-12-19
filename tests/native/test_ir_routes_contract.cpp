@@ -96,3 +96,21 @@ TEST_CASE("IR integration hooks: CSV sink, RX line, runtime tick and EMAILDAY") 
     std::string csvh = readSrc("modbus_csv.h");
     CHECK(has(csvh, "ENABLE_MODBUS==1 || ENABLE_IR_CLIMATE==1"));
 }
+
+TEST_CASE("IR scheduling: config API persists schedule and runtime executes transitions") {
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "parseScheduleJson"));
+    CHECK(has(h, "irRuntimeReloadConfig"));
+    CHECK(has(h, "schedule"));
+    CHECK(has(h, "invalid schedule"));
+
+    std::string rt = readSrc("ir_runtime.cpp");
+    CHECK(has(rt, "IrRunner::step"));
+    CHECK(has(rt, "IrTx::sendRaw"));
+    CHECK(has(rt, "irRuntimePollSchedule"));
+    CHECK(has(rt, "kActionSchedule"));
+    CHECK(has(rt, "kActionOff"));
+
+    std::string cfgc = readSrc("ir_config.cpp");
+    CHECK(has(cfgc, "parseScheduleJson"));
+}

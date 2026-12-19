@@ -5,12 +5,17 @@
 #ifndef IR_LOG_INTERVAL_S
 #define IR_LOG_INTERVAL_S 300
 #endif
+#ifndef IR_SCHEDULE_POLL_S
+#define IR_SCHEDULE_POLL_S 30
+#endif
 
 #if ENABLE_IR_CLIMATE==1
 #include "ir_ac_profiles.h"
 void irRuntimeNoteAction(const IrAc::State& st, bool sent);
+void irRuntimeReloadConfig();
 void irRuntimeTick();
 #else
 static inline void irRuntimeNoteAction(const IrAc::State&, bool) {}
+static inline void irRuntimeReloadConfig() {}
 static inline void irRuntimeTick() {}
 #endif

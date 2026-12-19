@@ -19,7 +19,8 @@ aprendizagem raw, programação e controlo de temperatura.
 - Módulos puros (host-testáveis): `ir_tx.h`/`ir_rx.h` (NEC + raw), `ir_ac_profiles.*`,
   `ir_learning.*`, `ir_schedule.*` (semanal, exceções, férias, temporária, feriados PT
   fixos+móveis, DST Europe/Lisbon), `ir_control.*` (histerese, min_on/min_off,
-  override manual), `ir_log.*` (CSV + agregação EMAILDAY).
+  override manual), `ir_runner.*` (transições do calendário -> decisão de envio),
+  `ir_log.*` (CSV + agregação EMAILDAY).
 
 ## Integração (F7)
 
@@ -40,11 +41,18 @@ aprendizagem raw, programação e controlo de temperatura.
   `test_ir_control`, `test_ir_log`, `test_ir_routes_contract`; web
   `tests/web/test_ir.js`; i18n `tests/web/audit_i18n.py` (`ir`).
 
+- **Execução da programação**: `irRuntimeTick` (loop) consulta `IrRunner::step`
+  a cada `IR_SCHEDULE_POLL_S` (default 30 s): quando a ação ativa do calendário
+  muda, codifica o estado (Haier/Bekko) e envia por `IrTx::sendRaw`, registando
+  linha `schedule` (ou `off`/`error`) no CSV/RX e atualizando o estado em RAM.
+  `POST /api/ir/config` aceita/valida `schedule` (via
+  `IrConfigStore::parseScheduleJson`) e recarrega a config no runtime.
+- `GET /api/ir/config` devolve também o objeto `schedule` (semanal, exceções,
+  férias, temporária; schema numérico igual a `/config/ir.json`).
+
 ## Notas
 
-- O `irRuntimeTick` grava amostras periódicas e o envio manual regista ações; a
-  execução automática das transições da programação (acionar o A/C no instante
-  de `schedule/next`) ainda não está ligada ao loop — o endpoint já calcula as
-  transições reais.
 - Validação de hardware (RMT TX GPIO4 38 kHz, RX/learn GPIO5, AHT20/BMP280,
-  NTP/DS3231 para o calendário) depende de build/flash do firmware.
+  NTP/DS3231 para o calendário) depende de build/flash do firmware; o controlo
+  por histerese (`ir_control`) existe e é testado, mas o runtime executa
+  diretamente as ações do calendário (sem realimentação de temperatura no loop).

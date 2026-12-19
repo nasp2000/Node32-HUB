@@ -251,3 +251,20 @@ TEST_CASE("schedule: config JSON round-trip preserves schedule and keeps backwar
     CHECK(old.schedule.holidayAsSunday == true);
     CHECK(old.schedule.weekly[0].used == false);
 }
+
+TEST_CASE("schedule: parseScheduleJson validates config API payload and rejects bad data") {
+    const char* good = "{\"enabled\":true,\"holidayAsSunday\":false,\"weekly\":[{\"enabled\":true,\"daysMask\":5,\"start\":{\"hour\":7,\"minute\":15},\"end\":{\"hour\":19,\"minute\":0},\"action\":{\"brand\":1,\"state\":{\"power\":true,\"mode\":1,\"tempC\":22,\"fan\":2,\"swing\":false}}}]}";
+    IrSchedule::ScheduleConfig sc;
+    CHECK(IrConfigStore::parseScheduleJson(good, strlen(good), sc));
+    CHECK(sc.enabled);
+    CHECK_FALSE(sc.holidayAsSunday);
+    CHECK(sc.weekly[0].used);
+    CHECK(sc.weekly[0].start.hour == 7);
+    CHECK(sc.weekly[0].action.brand == IrAc::kBrandBekko);
+    CHECK(sc.weekly[0].action.state.tempC == 22);
+
+    const char* bad = "{\"enabled\":true,\"weekly\":[{\"enabled\":true,\"daysMask\":5,\"start\":{\"hour\":25,\"minute\":0},\"end\":{\"hour\":19,\"minute\":0}}]}";
+    IrSchedule::ScheduleConfig out;
+    CHECK_FALSE(IrConfigStore::parseScheduleJson(bad, strlen(bad), out));
+    CHECK_FALSE(IrConfigStore::parseScheduleJson(nullptr, 0, out));
+}

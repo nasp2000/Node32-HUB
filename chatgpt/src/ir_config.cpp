@@ -353,6 +353,11 @@ static bool parseSchedule(const char* obj, size_t len, IrSchedule::ScheduleConfi
     return true;
 }
 
+bool parseScheduleJson(const char* json, size_t len, IrSchedule::ScheduleConfig& out) {
+    if (!json || len == 0) return false;
+    return parseSchedule(json, len, out);
+}
+
 bool fromJson(const char* json, size_t len, IrConfig& out) {
     if (!json || len == 0) return false;
     IrConfig cfg;

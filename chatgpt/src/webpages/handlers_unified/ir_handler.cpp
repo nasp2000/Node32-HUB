@@ -206,6 +206,73 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["bekko_enabled"] = cfg.bekkoEnabled;
     stateToJson(doc["haier"].to<JsonObject>(), cfg.haier);
     stateToJson(doc["bekko"].to<JsonObject>(), cfg.bekko);
+    {
+        JsonObject sc = doc["schedule"].to<JsonObject>();
+        sc["enabled"] = cfg.schedule.enabled;
+        sc["holidayAsSunday"] = cfg.schedule.holidayAsSunday;
+        auto stToDoc = [](JsonObject dst, const IrAc::State& st) {
+            dst["power"] = st.power;
+            dst["mode"] = (unsigned)st.mode;
+            dst["tempC"] = (unsigned)st.tempC;
+            dst["fan"] = (unsigned)st.fan;
+            dst["swing"] = st.swing;
+        };
+        auto tmToDoc = [](JsonObject dst, const IrSchedule::TimeHM& t) {
+            dst["hour"] = (unsigned)t.hour; dst["minute"] = (unsigned)t.minute;
+        };
+        auto dateToDoc = [](JsonObject dst, const IrSchedule::Date& d) {
+            dst["year"] = (int)d.year; dst["month"] = (unsigned)d.month; dst["day"] = (unsigned)d.day;
+        };
+        auto dtToDoc = [&](JsonObject dst, const IrSchedule::DateTime& dt) {
+            JsonObject dd = dst["date"].to<JsonObject>(); dateToDoc(dd, dt.date);
+            JsonObject tt = dst["time"].to<JsonObject>(); tmToDoc(tt, dt.time);
+        };
+        auto actToDoc = [&](JsonObject dst, const IrSchedule::Action& a) {
+            dst["brand"] = (unsigned)a.brand;
+            stToDoc(dst["state"].to<JsonObject>(), a.state);
+        };
+        JsonArray weekly = sc["weekly"].to<JsonArray>();
+        for (size_t i = 0; i < IrSchedule::kMaxWeekly; i++) {
+            const IrSchedule::WeeklyRule& r = cfg.schedule.weekly[i];
+            if (!r.used) continue;
+            JsonObject o = weekly.add<JsonObject>();
+            o["enabled"] = r.enabled; o["daysMask"] = (unsigned)r.daysMask;
+            tmToDoc(o["start"].to<JsonObject>(), r.start);
+            tmToDoc(o["end"].to<JsonObject>(), r.end);
+            actToDoc(o["action"].to<JsonObject>(), r.action);
+        }
+        JsonArray ex = sc["exceptions"].to<JsonArray>();
+        for (size_t i = 0; i < IrSchedule::kMaxExceptions; i++) {
+            const IrSchedule::DateException& e = cfg.schedule.exceptions[i];
+            if (!e.used) continue;
+            JsonObject o = ex.add<JsonObject>();
+            o["enabled"] = e.enabled; o["allDay"] = e.allDay;
+            dateToDoc(o["date"].to<JsonObject>(), e.date);
+            tmToDoc(o["start"].to<JsonObject>(), e.start);
+            tmToDoc(o["end"].to<JsonObject>(), e.end);
+            actToDoc(o["action"].to<JsonObject>(), e.action);
+        }
+        JsonArray vac = sc["vacations"].to<JsonArray>();
+        for (size_t i = 0; i < IrSchedule::kMaxVacations; i++) {
+            const IrSchedule::Vacation& v = cfg.schedule.vacations[i];
+            if (!v.used) continue;
+            JsonObject o = vac.add<JsonObject>();
+            o["enabled"] = v.enabled;
+            dateToDoc(o["startDate"].to<JsonObject>(), v.startDate);
+            dateToDoc(o["endDate"].to<JsonObject>(), v.endDate);
+            actToDoc(o["action"].to<JsonObject>(), v.action);
+        }
+        JsonArray tmp = sc["temporary"].to<JsonArray>();
+        for (size_t i = 0; i < IrSchedule::kMaxTemporary; i++) {
+            const IrSchedule::TemporaryProgram& t = cfg.schedule.temporary[i];
+            if (!t.used) continue;
+            JsonObject o = tmp.add<JsonObject>();
+            o["enabled"] = t.enabled;
+            dtToDoc(o["start"].to<JsonObject>(), t.start);
+            dtToDoc(o["end"].to<JsonObject>(), t.end);
+            actToDoc(o["action"].to<JsonObject>(), t.action);
+        }
+    }
     JsonArray arr = doc["learned"].to<JsonArray>();
     for (size_t i = 0; i < IrLearning::kMaxCommands; i++) {
         const IrLearning::Command& cmd = cfg.learned.items[i];
@@ -234,6 +301,14 @@ void handleIrConfigPost(HttpRequest& req, HttpResponse& res) {
     if (doc["bekko"].is<JsonObjectConst>()) {
         if (!stateFromJson(doc["bekko"], cfg.bekko, serr)) { sendBadRequest(res, serr.c_str()); return; }
     }
+    if (doc["schedule"].is<JsonObjectConst>()) {
+        String schedStr;
+        serializeJson(doc["schedule"], schedStr);
+        if (!IrConfigStore::parseScheduleJson(schedStr.c_str(), schedStr.length(), cfg.schedule)) {
+            sendBadRequest(res, "invalid schedule");
+            return;
+        }
+    }
     // Learned commands are managed via /learn/save; ignore here.
 
     if (!IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend())) {
@@ -241,6 +316,7 @@ void handleIrConfigPost(HttpRequest& req, HttpResponse& res) {
         res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}"));
         return;
     }
+    irRuntimeReloadConfig();
     res.sendJson(F("{\"ok\":true}"));
 }
 

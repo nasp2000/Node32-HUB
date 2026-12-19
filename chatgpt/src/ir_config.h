@@ -35,6 +35,8 @@ struct FileBackend {
 void setDefaults(IrConfig& cfg);
 std::string toJson(const IrConfig& cfg);
 bool fromJson(const char* json, size_t len, IrConfig& out);
+// Schedule-only helpers (used by /api/ir/config to validate/edit calendar).
+bool parseScheduleJson(const char* json, size_t len, IrSchedule::ScheduleConfig& out);
 bool load(const char* path, IrConfig& out, const FileBackend& fb);
 bool saveAtomic(const char* path, const IrConfig& cfg, const FileBackend& fb);
 
