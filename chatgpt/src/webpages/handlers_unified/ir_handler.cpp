@@ -601,6 +601,8 @@ void handleIrLearnSendPost(HttpRequest& req, HttpResponse& res) {
 }
 
 static const char* kIrRemotesPath = "/config/ir_remotes.json";
+// Large SmartIR files exist (e.g. climate/1090.json ~1.1 MB); LittleFS has 6 MB.
+static const size_t kIrSmartIrMaxJson = 2000000;
 
 static bool irRemotesRead(SpiRamJsonDocument& doc) {
     File f = LittleFS.open(kIrRemotesPath, "r");
@@ -757,26 +759,26 @@ void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res) {
     if (WiFi.status() != WL_CONNECTED) { res.sendJson(F("{\"ok\":false,\"msg\":\"wifi offline\"}")); return; }
     {
         if (url.startsWith("https://")) {
-            WiFiClientSecure cli; cli.setInsecure(); cli.setTimeout(8000);
-            HTTPClient http; http.setReuse(false); http.setTimeout(9000);
+            WiFiClientSecure cli; cli.setInsecure(); cli.setTimeout(20000);
+            HTTPClient http; http.setReuse(false); http.setTimeout(25000);
             if (!http.begin(cli, url)) { res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
             int code = http.GET();
             if (code != HTTP_CODE_OK) { http.end(); res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
             payload = http.getString(); http.end();
         } else {
-            HTTPClient http; http.setReuse(false); http.setTimeout(9000);
+            HTTPClient http; http.setReuse(false); http.setTimeout(25000);
             if (!http.begin(url)) { res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
             int code = http.GET();
             if (code != HTTP_CODE_OK) { http.end(); res.code = 502; res.sendJson(F("{\"ok\":false,\"msg\":\"fetch failed\"}")); return; }
             payload = http.getString(); http.end();
         }
     }
-    if (payload.length() > 200000) { sendBadRequest(res, "file too large"); return; }
+    if (payload.length() > kIrSmartIrMaxJson) { sendBadRequest(res, "file too large"); return; }
     IrSmartIr::Meta meta;
     if (!IrSmartIr::parseMeta(payload.c_str(), payload.length(), meta)) { sendBadRequest(res, "invalid SmartIR json"); return; }
     String name = in["name"] | "";
     String stype = in["type"] | "";
-    if (!stype.length()) { if (url.indexOf("/fan/") >= 0) stype = "fan"; else if (url.indexOf("/light/") >= 0) stype = "light"; else stype = "climate"; }
+    if (!stype.length()) { if (url.indexOf("/fan/") >= 0) stype = "fan"; else if (url.indexOf("/light/") >= 0) stype = "light"; else if (url.indexOf("/media_player/") >= 0) stype = "media_player"; else stype = "climate"; }
     if (!name.length()) name = String(meta.model.c_str()) + "_" + String(meta.manufacturer.c_str());
     name = irSmartIrSafeName(name);
     if (!name.length()) name = "smartir";
@@ -847,13 +849,19 @@ void handleIrSmartIrSendPost(HttpRequest& req, HttpResponse& res) {
     int temp = in["temp"] | 24;
     File f = LittleFS.open(irSmartIrFilePath(name), "r");
     if (!f) { sendBadRequest(res, "profile not found"); return; }
-    if ((size_t)f.size() > 200000) { f.close(); sendBadRequest(res, "profile too large"); return; }
+    if ((size_t)f.size() > kIrSmartIrMaxJson) { f.close(); sendBadRequest(res, "profile too large"); return; }
     String payload = f.readString(); f.close();
     std::string b64;
     const char* command = in["command"] | "";
     bool found = false;
-    if (command[0]) found = IrSmartIr::findFlatCommand(payload.c_str(), payload.length(), command, b64);
-    else found = IrSmartIr::findCommand(payload.c_str(), payload.length(), mode.c_str(), fan.c_str(), temp, b64);
+    if (command[0]) {
+        found = IrSmartIr::findFlatCommand(payload.c_str(), payload.length(), command, b64);
+        // SmartIR TV/media_player profiles name the power ON command "on".
+        if (!found && strcmp(command, "power") == 0)
+            found = IrSmartIr::findFlatCommand(payload.c_str(), payload.length(), "on", b64);
+    } else {
+        found = IrSmartIr::findCommand(payload.c_str(), payload.length(), mode.c_str(), fan.c_str(), temp, b64);
+    }
     if (!found) {
         sendBadRequest(res, "state not in profile"); return;
     }
@@ -872,7 +880,7 @@ void handleIrSmartIrSendPost(HttpRequest& req, HttpResponse& res) {
 
 void handleIrSmartIrCatalogGet(HttpRequest& req, HttpResponse& res) {
     String type = getQueryStr(req.query, "type");
-    if (type != "climate" && type != "fan" && type != "light") type = "climate";
+    if (type != "climate" && type != "fan" && type != "light" && type != "media_player") type = "climate";
     int offset = getQueryInt(req.query, "offset", 0);
     int limit = getQueryInt(req.query, "limit", 60);
     if (offset < 0) offset = 0; if (limit < 1) limit = 1; if (limit > 80) limit = 80;

@@ -24,6 +24,7 @@
 .ir-cfg td.act .btn{display:flex;margin:2px auto}
 .ir-cfg .btn-ic{width:30px!important;height:30px!important;min-height:30px!important;border-radius:50%!important;padding:0!important;background:#1d4ed8!important;border:1px solid #60a5fa!important;color:#fff!important}
 .ir-cfg #irSmartImport{background:#047857!important;border-color:#10b981!important;width:100%;max-width:360px}
+.ir-cfg .ir-smart-preview{margin:6px 0 4px;padding:8px 10px;border:1px solid #1e40af;border-radius:6px;background:#0b1930;font-size:12px;color:#cbd5e1;line-height:1.45;overflow-wrap:anywhere}
 .ir-cfg .btn-sm{width:30px!important;height:30px!important;min-height:30px!important;border-radius:50%!important;padding:0!important}
 .ir-cfg table{width:100%;border-collapse:collapse;font-size:12px}
 .ir-cfg th,.ir-cfg td{padding:6px 8px;border-bottom:1px solid #334155;text-align:left}
@@ -64,12 +65,14 @@
 
   <div id='cfg-smartir' class='section-box tab-pane'>
     <h2 class='section-title' data-i18n='irSmartTitle'>SmartIR import</h2>
-    <p class='hint' data-i18n='irSmartHint'>Import a SmartIR climate JSON by URL (e.g. SmartIR GitHub raw link) — no manual copying.</p>
+    <p class='hint' data-i18n='irSmartHint'>Pick a SmartIR profile from GitHub by brand and models before importing; Import saves the web profile immediately (code + name).</p>
     <div class='form-grid'>
-      <div class='form-item'><label for='irSmartType' data-i18n='irSmartTypeLbl'>Type</label><select id='irSmartType' title='SmartIR type' data-i18n-title='irSmartTypeLbl'><option value='climate' data-i18n='irTabAcIr'>A/C & IR</option><option value='fan' data-i18n='irSmartTypeFan'>Fan</option><option value='light' data-i18n='irSmartTypeLight'>Light</option></select></div>
-      <div class='form-item'><label for='irSmartCode' data-i18n='irSmartCodeLbl'>SmartIR code (GitHub)</label><select id='irSmartCode' title='SmartIR code from GitHub' data-i18n-title='irSmartCodeLbl'><option value=''>--</option></select></div>
+      <div class='form-item'><label for='irSmartType' data-i18n='irSmartTypeLbl'>Type</label><select id='irSmartType' title='SmartIR type' data-i18n-title='irSmartTypeLbl'><option value='climate' data-i18n='irTabAcIr'>A/C &amp; IR</option><option value='fan' data-i18n='irSmartTypeFan'>Fan</option><option value='light' data-i18n='irSmartTypeLight'>Light</option><option value='media_player' data-i18n='irSmartTypeMedia'>TV / Media player</option></select></div>
+      <div class='form-item'><label for='irSmartFilter' data-i18n='irSmartFilterLbl'>Search device</label><input id='irSmartFilter' type='search' maxlength='48' autocomplete='off' placeholder='Brand or model…' data-i18n-placeholder='irSmartFilterPh' title='Filter SmartIR codes by brand or model' data-i18n-title='irSmartFilterLbl'></div>
+      <div class='form-item'><label for='irSmartCode' data-i18n='irSmartCodeLbl'>SmartIR code (GitHub)</label><select id='irSmartCode' title='SmartIR code from GitHub (brand and models shown)' data-i18n-title='irSmartCodeLbl'><option value=''>--</option></select></div>
       <div class='form-item'><label for='irSmartName' data-i18n='irSmartNameLbl'>Profile name (optional)</label><input id='irSmartName' type='text' maxlength='24' placeholder='daikin_sala' title='Profile name (optional)' data-i18n-title='irSmartNameLbl'></div>
     </div>
+    <div id='irSmartPreview' class='ir-smart-preview' role='status' aria-live='polite' data-i18n='irSmartPreviewNone'>Select a code to see its brand, models and code before importing.</div>
     <div class='form-actions'><button id='irSmartRefresh' class='btn' type='button' data-i18n='irSmartRefreshBtn' title='Refresh SmartIR GitHub list' data-i18n-title='irSmartRefreshBtn'>🔄 Refresh list</button><button id='irSmartImport' class='btn btn-primary' type='button' data-i18n='irSmartImportBtn' title='Import SmartIR' data-i18n-title='irSmartImportBtn'>⬇️ Import SmartIR</button><span id='irSmartMsg' class='hint'></span></div>
     <details><summary data-i18n='irSmartUrlTitle'>Or import from URL</summary>
       <div class='form-grid'>
@@ -145,37 +148,103 @@
       body.innerHTML = html;
     }).catch(function () {});
   }
-  function fillCatalog(codes) {
+  var catalogEntries = [];
+  function catalogEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function cleanMdCell(x) {
+    return String(x || '')
+      .replace(/<br\s*\/?>/gi, ' / ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+      .replace(/&mdash;/gi, '\u2014').replace(/&ndash;/gi, '\u2013')
+      .replace(/&#39;|&apos;/gi, "'").replace(/&quot;/gi, '"')
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+      .replace(/\s+/g, ' ').trim();
+  }
+  // SmartIR docs/<TYPE>.md lists brand headings + code/model tables; parse it
+  // in the browser so brand and models are visible before importing.
+  function parseSmartDocs(md) {
+    var out = [], brand = '', lines = String(md || '').split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      var h = line.match(/^####\s+(.+?)\s*$/);
+      if (h) { brand = cleanMdCell(h[1]); continue; }
+      var m = line.match(/\[([^\]]+)\]\([^)]*\.json\)\s*\|\s*([^|]*)/);
+      if (!m) continue;
+      var code = String(m[1]).trim();
+      if (!code || code === 'Code') continue;
+      out.push({ code: code, manufacturer: brand, model: cleanMdCell(m[2]) });
+    }
+    out.sort(function (a, b) {
+      var c = String(a.manufacturer).localeCompare(String(b.manufacturer));
+      if (c !== 0) return c;
+      return String(a.model).localeCompare(String(b.model));
+    });
+    return out;
+  }
+  function smartDocType(typ) {
+    if (typ === 'fan') return 'FAN';
+    if (typ === 'light') return 'LIGHT';
+    if (typ === 'media_player') return 'MEDIA_PLAYER';
+    return 'CLIMATE';
+  }
+  function fillCatalog(codes) { catalogEntries = codes || []; renderCatalog(true); }
+  function renderCatalog(resetSelection) {
     var sel = el('irSmartCode'); if (!sel) return;
-    var arr = codes || [];
-    sel.innerHTML = '<option value="">--</option>' + arr.map(function (c) { return '<option value="' + String(c).replace(/"/g, '') + '">' + String(c) + '</option>'; }).join('');
+    var prev = resetSelection ? '' : (sel.value || '');
+    var q = String((el('irSmartFilter') && el('irSmartFilter').value) || '').trim().toLowerCase();
+    var rows = catalogEntries.filter(function (e) {
+      if (!q) return true;
+      return (String(e.code) + ' ' + String(e.manufacturer || '') + ' ' + String(e.model || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    var html = '<option value="">--</option>';
+    rows.forEach(function (e) {
+      var meta = [];
+      if (e.manufacturer) meta.push(e.manufacturer);
+      if (e.model) meta.push(e.model);
+      var label = String(e.code) + (meta.length ? ' \u2014 ' + meta.join(' \u00b7 ') : '');
+      html += '<option value="' + catalogEsc(e.code) + '">' + catalogEsc(label) + '</option>';
+    });
+    sel.innerHTML = html;
+    var keep = prev && rows.some(function (e) { return String(e.code) === prev; });
+    sel.value = keep ? prev : '';
+    updateSmartPreview();
+  }
+  function updateSmartPreview() {
+    var box = el('irSmartPreview'), sel = el('irSmartCode'); if (!box) return;
+    var code = sel ? (sel.value || '') : '';
+    if (!code) { box.textContent = tr('irSmartPreviewNone', 'Select a code to see its brand, models and code before importing.'); return; }
+    var entry = null;
+    for (var i = 0; i < catalogEntries.length; i++) if (String(catalogEntries[i].code) === code) { entry = catalogEntries[i]; break; }
+    var parts = [tr('irSmartPreviewCode', 'Code') + ': ' + code];
+    if (entry && entry.manufacturer) parts.push(tr('irSmartPreviewMfr', 'Manufacturer') + ': ' + entry.manufacturer);
+    if (entry && entry.model) parts.push(tr('irSmartPreviewModel', 'Models') + ': ' + entry.model);
+    box.textContent = parts.join(' \u00b7 ');
   }
   function loadCatalog() {
     var typ = el('irSmartType').value || 'climate';
-    var sel = el('irSmartCode'); if (sel) sel.innerHTML = '<option value="">...</option>';
-    // Read the directory straight from GitHub in the browser (CORS); the
-    // firmware endpoint is only a fallback when the page has no GitHub access.
-    var gh = 'https://api.github.com/repos/smartHomeHub/SmartIR/contents/codes/' + encodeURIComponent(typ) + '?ref=master';
-    fetch(gh, { headers: { Accept: 'application/vnd.github+json' } })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (list) {
-        if (!Array.isArray(list)) throw new Error('bad list');
-        var out = [];
-        list.forEach(function (it) {
-          var n = String((it && it.name) || '');
-          if (n.length > 5 && n.slice(-5) === '.json') out.push(n.slice(0, -5));
-        });
-        if (!out.length) throw new Error('empty list');
-        fillCatalog(out);
-        msg('irSmartMsg', tr('irSmartLoaded', 'List loaded from GitHub.'), true);
+    var sel = el('irSmartCode');
+    if (sel) sel.innerHTML = '<option value="">...</option>';
+    if (el('irSmartFilter')) el('irSmartFilter').value = '';
+    var preview = el('irSmartPreview'); if (preview) preview.textContent = tr('irSmartLoading', 'Loading SmartIR list from GitHub\u2026');
+    // Names come from GitHub's docs/<TYPE>.md tables in the browser (CORS);
+    // the firmware endpoint remains the fallback when GitHub is unreachable.
+    var docs = 'https://raw.githubusercontent.com/smartHomeHub/SmartIR/master/docs/' + smartDocType(typ) + '.md';
+    fetch(docs, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (md) {
+        var list = parseSmartDocs(md);
+        if (!list.length) throw new Error('empty list');
+        fillCatalog(list);
+        msg('irSmartMsg', tr('irSmartLoaded', 'List loaded from GitHub (brand and models shown).'), true);
       })
       .catch(function () {
         return fetch('/api/ir/smartir/catalog?type=' + encodeURIComponent(typ) + '&offset=0&limit=80', { cache: 'no-store' })
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (o) {
             if (!o.ok || !o.j || !o.j.ok) throw new Error((o.j && o.j.msg) || 'catalog failed');
-            fillCatalog(o.j.codes || []);
-            msg('irSmartMsg', tr('irSmartLoaded', 'List loaded from GitHub.'), true);
+            fillCatalog((o.j.codes || []).map(function (c) { return { code: String(c), manufacturer: '', model: '' }; }));
+            msg('irSmartMsg', tr('irSmartLoaded', 'List loaded from GitHub (brand and models shown).'), true);
           });
       })
       .catch(function (e) {
@@ -253,6 +322,8 @@
   el('irSmartImport').addEventListener('click', importSmart);
   if (el('irSmartRefresh')) el('irSmartRefresh').addEventListener('click', loadCatalog);
   if (el('irSmartType')) el('irSmartType').addEventListener('change', loadCatalog);
+  if (el('irSmartFilter')) el('irSmartFilter').addEventListener('input', function () { renderCatalog(false); });
+  if (el('irSmartCode')) el('irSmartCode').addEventListener('change', updateSmartPreview);
   if (el('irSmartBody')) el('irSmartBody').addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('.ir-smart-test') : null; if (!b) return;
     var nm = b.getAttribute('data-name'), typ = b.getAttribute('data-type') || 'climate';

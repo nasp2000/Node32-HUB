@@ -76,7 +76,7 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     CHECK(has(w, "ENABLE_PAGE_WEATHER==1"));
     std::string asset = readSrc("webpages/assets/page_weather_asset.h");
     CHECK(has(asset, "PAGE_WEATHER"));
-    CHECK(has(asset, "loadHistory"));
+    CHECK_FALSE(has(asset, "loadHistory"));
     CHECK_FALSE(has(asset, "exportCsv"));
     CHECK_FALSE(has(asset, "csv"));
     CHECK(has(asset, "wOutTemp"));
@@ -99,6 +99,13 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     CHECK_FALSE(has(asset, "wChart"));
     CHECK_FALSE(has(asset, "renderChart"));
     CHECK_FALSE(has(asset, "chart.umd"));
+    CHECK_FALSE(has(asset, "wRange"));
+    CHECK_FALSE(has(asset, "wStatsT"));
+    CHECK_FALSE(has(asset, "wx-history"));
+    CHECK_FALSE(has(asset, "/api/weather/history"));
+    CHECK(has(asset, "height:100vh;height:100dvh"));
+    CHECK(has(asset, "width:100vw!important"));
+    CHECK(has(asset, "grid-template-columns:minmax(0,1.1fr) minmax(0,1.12fr) minmax(0,.9fr)"));
     std::string charts = readSrc("webpages/assets/page_sensor_charts_asset.h");
     CHECK_FALSE(has(charts, "weatherBlock"));
     CHECK_FALSE(has(charts, "/api/weather/now"));
@@ -122,8 +129,7 @@ TEST_CASE("Weather history merges persisted chart with ring and keeps JSON page 
     CHECK(has(h, "ringOldest"));
     CHECK(has(h, "limit > 40"));
     std::string page = readSrc("webpages/assets/page_weather_asset.h");
-    CHECK(has(page, "limit = 40"));
-    CHECK(has(page, "offset += step"));
+    CHECK_FALSE(has(page, "/api/weather/history"));
     std::string ir = readSrc("webpages/handlers_unified/ir_handler.cpp");
     CHECK(has(ir, "SpiRamJsonDocument doc(8192)"));
     CHECK(has(ir, "config too large"));

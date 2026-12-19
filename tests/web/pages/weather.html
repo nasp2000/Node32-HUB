@@ -3,18 +3,18 @@
 <head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Weather (Test)</title></head>
 <body>
 <style>
-body:has(.weather-page){background:#041225}
-.weather-page{position:relative;min-height:100vh;overflow:hidden;color:#eaf6ff;background:radial-gradient(circle at 18% 12%,#0d4d7e 0%,#06264c 38%,#03142c 78%);isolation:isolate}
+html:has(.weather-page),body:has(.weather-page){height:100%;margin:0;padding:0;overflow:hidden;background:#041225}
+.weather-page{position:relative;width:100vw!important;max-width:none!important;height:100vh;height:100dvh;min-height:0;margin:0!important;padding:0!important;overflow:hidden;color:#eaf6ff;background:radial-gradient(circle at 18% 12%,#0d4d7e 0%,#06264c 38%,#03142c 78%);isolation:isolate}
 .weather-page *{box-sizing:border-box}
 .weather-page::before,.weather-page::after{content:"";position:absolute;inset:-28%;z-index:0;pointer-events:none;will-change:transform}
 .weather-page::before{background:radial-gradient(circle at 24% 34%,rgba(56,189,248,.38),transparent 34%),radial-gradient(circle at 78% 18%,rgba(129,140,248,.30),transparent 32%),radial-gradient(circle at 56% 82%,rgba(45,212,191,.22),transparent 40%);filter:blur(34px);animation:wxAurora 24s ease-in-out infinite alternate}
 .weather-page::after{background:repeating-linear-gradient(118deg,rgba(255,255,255,.045) 0 2px,transparent 2px 96px),radial-gradient(circle at 70% 70%,rgba(125,211,252,.12),transparent 45%);mix-blend-mode:screen;animation:wxDrift 20s linear infinite}
 @keyframes wxAurora{0%{transform:translate3d(-3%,-2%,0) scale(1.04) rotate(0deg)}100%{transform:translate3d(3%,2%,0) scale(1.14) rotate(4deg)}}
 @keyframes wxDrift{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-96px,-44px,0)}}
-.weather-page .wrap{position:relative;z-index:1;max-width:none!important;width:100%!important;margin:0!important;padding:16px 20px 26px!important;box-sizing:border-box}
+.weather-page .wrap{position:relative;z-index:1;display:flex;flex-direction:column;max-width:none!important;width:100%!important;height:100%;margin:0!important;padding:12px 18px 14px!important;box-sizing:border-box;overflow:hidden}
 .weather-page h1{margin:0;font-size:20px;color:#f4fbff;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .weather-page :focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
-.wx-head{display:grid;grid-template-columns:auto minmax(220px,560px) auto;gap:12px;align-items:center;margin:0 0 18px}
+.wx-head{display:grid;grid-template-columns:auto minmax(220px,1fr) auto;gap:12px;align-items:center;margin:0 0 12px;flex:0 0 auto}
 .wx-searchwrap{position:relative;min-width:0}
 .wx-search{display:flex;gap:8px;align-items:center;background:rgba(5,22,44,.58);border:1px solid rgba(125,211,252,.30);border-radius:999px;padding:6px 6px 6px 16px;box-shadow:0 12px 26px rgba(0,7,18,.35),inset 0 1px 0 rgba(255,255,255,.18)}
 .wx-search input{flex:1;min-width:0;border:0;background:transparent;color:#f0f8ff;font-size:14px;padding:8px 4px;outline:none}
@@ -28,11 +28,10 @@ body:has(.weather-page){background:#041225}
 .wx-res{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:#eff8ff;cursor:pointer;font-size:13px}
 .wx-res:hover,.wx-res:focus-visible{background:rgba(56,189,248,.18)}
 .wx-res span{font-size:11px;color:#9ec5e4}
-.wx-layout{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,.9fr);gap:16px;align-items:start;perspective:1400px}
-.wx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.wx-card{position:relative;border-radius:22px;padding:18px 20px;background:linear-gradient(145deg,rgba(28,88,136,.82),rgba(7,29,58,.86));border:1px solid rgba(147,210,255,.30);box-shadow:0 24px 44px rgba(1,8,20,.55),0 8px 16px rgba(1,8,20,.35),inset 0 2px 0 rgba(255,255,255,.26),inset 0 -3px 0 rgba(0,0,0,.35);transform:translateZ(14px);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.wx-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.12fr) minmax(0,.9fr);gap:14px;align-items:stretch;perspective:1400px;flex:1 1 auto;min-height:0;overflow:hidden}
+.wx-card{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:22px;padding:16px 18px;background:linear-gradient(145deg,rgba(28,88,136,.82),rgba(7,29,58,.86));border:1px solid rgba(147,210,255,.30);box-shadow:0 24px 44px rgba(1,8,20,.55),0 8px 16px rgba(1,8,20,.35),inset 0 2px 0 rgba(255,255,255,.26),inset 0 -3px 0 rgba(0,0,0,.35);transform:translateZ(14px);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .wx-card::before{content:"";position:absolute;inset:1px;border-radius:inherit;border-top:1px solid rgba(255,255,255,.18);pointer-events:none}
-.wx-card h2{margin:0 0 12px;font-size:16px;color:#e7f5ff;font-weight:700;display:flex;align-items:center;gap:7px;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.wx-card h2{margin:0 0 10px;font-size:15px;color:#e7f5ff;font-weight:700;display:flex;align-items:center;gap:7px;text-shadow:0 1px 0 rgba(0,0,0,.35)}
 .wx-herohead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .wx-loc{font-size:14px;color:#b9dcf5;font-weight:600;min-width:0;overflow-wrap:anywhere}
 .wx-clock{text-align:right;line-height:1.15}
@@ -40,11 +39,11 @@ body:has(.weather-page){background:#041225}
 .wx-clock span{font-size:11px;color:#a9cbe8}
 .wx-nowrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
 .wx-tempcol{min-width:0}
-.wx-outtemp{font-size:clamp(54px,7vw,82px);line-height:1;font-weight:800;letter-spacing:-2px;color:#fff;text-shadow:0 8px 22px rgba(0,10,28,.45),0 1px 0 rgba(255,255,255,.25)}
+.wx-outtemp{font-size:clamp(44px,5.4vw,72px);line-height:1;font-weight:800;letter-spacing:-2px;color:#fff;text-shadow:0 8px 22px rgba(0,10,28,.45),0 1px 0 rgba(255,255,255,.25)}
 .wx-cond{margin-top:8px;font-size:14px;color:#b9dcf5}
 .wx-iconbox{display:flex;align-items:center;justify-content:center;min-width:96px}
 .wx-ico{display:inline-block;line-height:1;will-change:transform;filter:drop-shadow(0 10px 14px rgba(0,8,22,.4))}
-.wx-ico.big{font-size:clamp(64px,9vw,104px)}
+.wx-ico.big{font-size:clamp(54px,6.5vw,92px)}
 .wx-ico.ic-sun{animation:wxSun 5.5s ease-in-out infinite}
 .wx-ico.ic-partly{animation:wxFloat 4.6s ease-in-out infinite}
 .wx-ico.ic-cloud{animation:wxSway 6s ease-in-out infinite}
@@ -65,27 +64,23 @@ body:has(.weather-page){background:#041225}
 .wx-od small{display:block;font-size:10px;color:#9fc4e2}
 .wx-od span{font-size:18px}
 .wx-wsts{font-size:12px;color:#ffd166;min-height:16px;margin:-4px 0 8px}
-.wcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-.wcard{position:relative;border-radius:16px;padding:11px 12px;background:linear-gradient(145deg,rgba(125,211,252,.17),rgba(6,25,52,.66));border:1px solid rgba(148,210,252,.20);box-shadow:0 12px 20px rgba(0,8,20,.30),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -2px 0 rgba(0,0,0,.26);transform:translateZ(8px)}
-.wlbl{font-size:11px;color:#a9cbe8;margin-bottom:5px;line-height:1.25}
-.wval{font-size:18px;font-weight:700;color:#fff;line-height:1.2;word-break:break-word}
-.wval.sm{font-size:14px}
-.wmini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
-.wmini .wcard{padding:9px 11px}
-.wstats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.wx-histhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
-.wx-histhead h2{margin:0}
-.wx-range{background:#082449;color:#eaf6ff;border:1px solid rgba(147,210,255,.35);border-radius:999px;padding:6px 12px;font-size:12px}
-.wx-week{min-width:0}
-.day{display:grid;grid-template-columns:auto 44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;margin-top:7px;background:linear-gradient(145deg,rgba(125,211,252,.14),rgba(5,22,46,.58));border:1px solid rgba(148,210,252,.18);box-shadow:0 8px 16px rgba(0,7,18,.24),inset 0 1px 0 rgba(255,255,255,.18)}
+.wcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wcard{position:relative;min-width:0;border-radius:14px;padding:8px 10px;background:linear-gradient(145deg,rgba(125,211,252,.17),rgba(6,25,52,.66));border:1px solid rgba(148,210,252,.20);box-shadow:0 12px 20px rgba(0,8,20,.30),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -2px 0 rgba(0,0,0,.26);transform:translateZ(8px)}
+.wlbl{font-size:10px;color:#a9cbe8;margin-bottom:3px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wval{font-size:17px;font-weight:700;color:#fff;line-height:1.15;word-break:break-word}
+.wval.sm{font-size:13px}
+.wmini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.wmini .wcard{padding:7px 9px}
+.wx-week{display:flex;flex-direction:column;min-width:0;min-height:0}
+.wx-week #wForecast{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+.day{display:grid;grid-template-columns:auto 38px minmax(0,1fr) auto;align-items:center;gap:7px;padding:7px 9px;border-radius:14px;margin-top:0;background:linear-gradient(145deg,rgba(125,211,252,.14),rgba(5,22,46,.58));border:1px solid rgba(148,210,252,.18);box-shadow:0 8px 16px rgba(0,7,18,.24),inset 0 1px 0 rgba(255,255,255,.18)}
 .day .d{font-size:11px;color:#b9dcf5;line-height:1.25}
-.day .ic{font-size:26px;justify-self:center}
+.day .ic{font-size:24px;justify-self:center}
 .day .cd{font-size:12px;color:#eaf6ff;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .day .rng{font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
 .empty{padding:16px 10px;text-align:center;color:#a9cbe8;font-size:13px}
 .wx-week .empty{text-align:left;padding:8px 2px}
-@media(max-width:900px){.wx-head{grid-template-columns:1fr}.wx-layout{grid-template-columns:1fr}.wx-outdetails{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-autobtn{justify-self:start}}
-@media(max-width:520px){.weather-page .wrap{padding:12px 12px 22px!important}.wx-nowrow{grid-template-columns:minmax(0,1fr) auto}.wx-outdetails{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-card{padding:14px;border-radius:18px}.wx-search{flex-wrap:wrap;border-radius:18px;padding:8px}.wx-search input{flex-basis:100%}.weather-page .wx-btn{width:100%}.day{grid-template-columns:auto 38px minmax(0,1fr) auto}}
+@media(max-width:1100px){.weather-page .wrap{padding:8px 10px!important}.wx-head{grid-template-columns:auto minmax(160px,1fr) auto;gap:8px}.wx-layout{gap:8px}.wx-card{padding:10px;border-radius:16px}.wx-outdetails{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.wx-od{padding:5px;gap:4px}.wx-od span{font-size:14px}.wx-od b{font-size:11px}.wx-od small{font-size:9px}.wx-search{padding:4px 4px 4px 10px}.weather-page .wx-btn,.weather-page .wx-autobtn{padding:7px 10px!important;font-size:11px!important}.wx-card h2{font-size:13px;margin-bottom:6px}.wcards,.wmini{gap:5px}.wcard{padding:6px 7px}.day{grid-template-columns:auto 30px minmax(0,1fr) auto;padding:5px 6px;gap:4px}.day .ic{font-size:20px}.wx-nowrow{gap:8px}}
 @media(prefers-reduced-motion:reduce){.weather-page::before,.weather-page::after,.wx-ico{animation:none!important}}
 </style>
 <main class='page weather-page'><div class='wrap'>
@@ -101,61 +96,44 @@ body:has(.weather-page){background:#041225}
     <button id='wLocAuto' type='button' class='btn wx-autobtn' data-i18n='weatherLocAuto' title='Use the current Wi-Fi IP location' data-i18n-title='weatherLocAutoTip'>📍 Current location</button>
   </header>
   <div class='wx-layout'>
-    <div class='wx-col'>
-      <section class='wx-card wx-hero' title='Outdoor forecast for the selected location (Open-Meteo)' data-i18n-title='weatherOutdoorTip'>
-        <div class='wx-herohead'>
-          <div class='wx-loc' id='wLoc' title='Location from Wi-Fi IP geolocation or city search' data-i18n-title='weatherLocationTip' data-i18n='weatherLocationOffline'>Location not available</div>
-          <div class='wx-clock' title='Time synced by NTP' data-i18n-title='weatherClockTip'><strong id='wClock'>--:--:--</strong><span id='wDate'>--</span></div>
+    <section class='wx-card wx-hero' title='Outdoor forecast for the selected location (Open-Meteo)' data-i18n-title='weatherOutdoorTip'>
+      <div class='wx-herohead'>
+        <div class='wx-loc' id='wLoc' title='Location from Wi-Fi IP geolocation or city search' data-i18n-title='weatherLocationTip' data-i18n='weatherLocationOffline'>Location not available</div>
+        <div class='wx-clock' title='Time synced by NTP' data-i18n-title='weatherClockTip'><strong id='wClock'>--:--:--</strong><span id='wDate'>--</span></div>
+      </div>
+      <div class='wx-nowrow'>
+        <div class='wx-tempcol'>
+          <div class='wx-outtemp' id='wOutTemp'>--</div>
+          <div class='wx-cond'><span class='cond' id='wOutCond' data-i18n='weatherOutdoorUnavailable'>Outdoor forecast unavailable</span></div>
         </div>
-        <div class='wx-nowrow'>
-          <div class='wx-tempcol'>
-            <div class='wx-outtemp' id='wOutTemp'>--</div>
-            <div class='wx-cond'><span class='cond' id='wOutCond' data-i18n='weatherOutdoorUnavailable'>Outdoor forecast unavailable</span></div>
-          </div>
-          <div class='wx-iconbox'><span id='wOutIcon' class='wx-ico big ic-cloud'>⛅</span></div>
-          <div class='wx-outdetails'>
-            <div class='wx-od'><span>💧</span><div><b id='wOutHum'>--</b><small data-i18n='weatherHumidity'>Humidity</small></div></div>
-            <div class='wx-od'><span>🧭</span><div><b id='wOutPress'>--</b><small data-i18n='weatherPressure'>Pressure</small></div></div>
-            <div class='wx-od'><span>🌅</span><div><b id='wSunrise'>--:--</b><small data-i18n='weatherSunrise'>Sunrise</small></div></div>
-            <div class='wx-od'><span>🌇</span><div><b id='wSunset'>--:--</b><small data-i18n='weatherSunset'>Sunset</small></div></div>
-          </div>
+        <div class='wx-iconbox'><span id='wOutIcon' class='wx-ico big ic-cloud'>⛅</span></div>
+        <div class='wx-outdetails'>
+          <div class='wx-od'><span>💧</span><div><b id='wOutHum'>--</b><small data-i18n='weatherHumidity'>Humidity</small></div></div>
+          <div class='wx-od'><span>🧭</span><div><b id='wOutPress'>--</b><small data-i18n='weatherPressure'>Pressure</small></div></div>
+          <div class='wx-od'><span>🌅</span><div><b id='wSunrise'>--:--</b><small data-i18n='weatherSunrise'>Sunrise</small></div></div>
+          <div class='wx-od'><span>🌇</span><div><b id='wSunset'>--:--</b><small data-i18n='weatherSunset'>Sunset</small></div></div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class='wx-card wx-indoor' title='Indoor (build sensor)' data-i18n-title='weatherIndoorTitle'>
-        <h2 data-i18n='weatherIndoorTitle'>🏠 Indoor (build sensor)</h2>
-        <div id='wSts' class='wsts wx-wsts'></div>
-        <div class='wcards'>
-          <div class='wcard' title='Temperature' data-i18n-title='weatherTemp'><div class='wlbl' data-i18n='weatherTemp'>Temperature</div><div class='wval' id='wTemp'>--</div></div>
-          <div class='wcard' title='Humidity' data-i18n-title='weatherHumidity'><div class='wlbl' data-i18n='weatherHumidity'>Humidity</div><div class='wval' id='wHum'>--</div></div>
-          <div class='wcard' title='Pressure' data-i18n-title='weatherPressure'><div class='wlbl' data-i18n='weatherPressure'>Pressure</div><div class='wval' id='wPress'>--</div></div>
-        </div>
-        <div class='wmini'>
-          <div class='wcard' title='Dew point' data-i18n-title='weatherDewPoint'><div class='wlbl' data-i18n='weatherDewPoint'>Dew point</div><div class='wval sm' id='wDew'>--</div></div>
-          <div class='wcard' title='Heat index' data-i18n-title='weatherHeatIndex'><div class='wlbl' data-i18n='weatherHeatIndex'>Heat index</div><div class='wval sm' id='wHeat'>--</div></div>
-          <div class='wcard' title='Temperature trend' data-i18n-title='weatherTrend'><div class='wlbl'>🌡️ <span data-i18n='weatherTemp'>Temperature</span> · <span data-i18n='weatherTrend'>Trend</span></div><div class='wval sm' id='wTrendT'>--</div></div>
-          <div class='wcard' title='Pressure trend' data-i18n-title='weatherTrend'><div class='wlbl'>🧭 <span data-i18n='weatherPressure'>Pressure</span> · <span data-i18n='weatherTrend'>Trend</span></div><div class='wval sm' id='wTrendP'>--</div></div>
-          <div class='wcard' title='Temperature change in 30 minutes' data-i18n-title='weatherTrend30'><div class='wlbl' data-i18n='weatherTrend30'>ΔT 30 min</div><div class='wval sm' id='wTrend30'>--</div></div>
-          <div class='wcard' title='Temperature change in 1 hour' data-i18n-title='weatherTrend60'><div class='wlbl' data-i18n='weatherTrend60'>ΔT 1 h</div><div class='wval sm' id='wTrend60'>--</div></div>
-          <div class='wcard' title='Sensor probes' data-i18n-title='weatherProbes'><div class='wlbl' data-i18n='weatherProbes'>Probes</div><div class='wval sm' id='wProbes'>--</div></div>
-        </div>
-      </section>
-
-      <section class='wx-card wx-history'>
-        <div class='wx-histhead'>
-          <h2 data-i18n='weatherHistoryTitle'>📊 History</h2>
-          <select id='wRange' class='wx-range' title='Weather history range' data-i18n-title='weatherRangeTip'>
-            <option value='24h' data-i18n='weatherRange24h'>24 h</option>
-            <option value='7d' data-i18n='weatherRange7d'>7 d</option>
-          </select>
-        </div>
-        <div class='wcards wstats'>
-          <div class='wcard' title='Temperature stats' data-i18n-title='weatherStatsTemp'><div class='wlbl' data-i18n='weatherStatsTemp'>Temperature stats</div><div class='wval sm' id='wStatsT'>--</div></div>
-          <div class='wcard' title='Humidity stats' data-i18n-title='weatherStatsHum'><div class='wlbl' data-i18n='weatherStatsHum'>Humidity stats</div><div class='wval sm' id='wStatsH'>--</div></div>
-          <div class='wcard' title='Pressure stats' data-i18n-title='weatherStatsPress'><div class='wlbl' data-i18n='weatherStatsPress'>Pressure stats</div><div class='wval sm' id='wStatsP'>--</div></div>
-        </div>
-      </section>
-    </div>
+    <section class='wx-card wx-indoor' title='Indoor (build sensor)' data-i18n-title='weatherIndoorTitle'>
+      <h2 data-i18n='weatherIndoorTitle'>🏠 Indoor (build sensor)</h2>
+      <div id='wSts' class='wsts wx-wsts'></div>
+      <div class='wcards'>
+        <div class='wcard' title='Temperature' data-i18n-title='weatherTemp'><div class='wlbl' data-i18n='weatherTemp'>Temperature</div><div class='wval' id='wTemp'>--</div></div>
+        <div class='wcard' title='Humidity' data-i18n-title='weatherHumidity'><div class='wlbl' data-i18n='weatherHumidity'>Humidity</div><div class='wval' id='wHum'>--</div></div>
+        <div class='wcard' title='Pressure' data-i18n-title='weatherPressure'><div class='wlbl' data-i18n='weatherPressure'>Pressure</div><div class='wval' id='wPress'>--</div></div>
+      </div>
+      <div class='wmini'>
+        <div class='wcard' title='Dew point' data-i18n-title='weatherDewPoint'><div class='wlbl' data-i18n='weatherDewPoint'>Dew point</div><div class='wval sm' id='wDew'>--</div></div>
+        <div class='wcard' title='Heat index' data-i18n-title='weatherHeatIndex'><div class='wlbl' data-i18n='weatherHeatIndex'>Heat index</div><div class='wval sm' id='wHeat'>--</div></div>
+        <div class='wcard' title='Temperature trend' data-i18n-title='weatherTrend'><div class='wlbl'>🌡️ <span data-i18n='weatherTemp'>Temperature</span> · <span data-i18n='weatherTrend'>Trend</span></div><div class='wval sm' id='wTrendT'>--</div></div>
+        <div class='wcard' title='Pressure trend' data-i18n-title='weatherTrend'><div class='wlbl'>🧭 <span data-i18n='weatherPressure'>Pressure</span> · <span data-i18n='weatherTrend'>Trend</span></div><div class='wval sm' id='wTrendP'>--</div></div>
+        <div class='wcard' title='Temperature change in 30 minutes' data-i18n-title='weatherTrend30'><div class='wlbl' data-i18n='weatherTrend30'>ΔT 30 min</div><div class='wval sm' id='wTrend30'>--</div></div>
+        <div class='wcard' title='Temperature change in 1 hour' data-i18n-title='weatherTrend60'><div class='wlbl' data-i18n='weatherTrend60'>ΔT 1 h</div><div class='wval sm' id='wTrend60'>--</div></div>
+        <div class='wcard' title='Sensor probes' data-i18n-title='weatherProbes'><div class='wlbl' data-i18n='weatherProbes'>Probes</div><div class='wval sm' id='wProbes'>--</div></div>
+      </div>
+    </section>
 
     <aside class='wx-card wx-week' title='Forecast' data-i18n-title='weatherForecast'>
       <h2 data-i18n='weatherForecast'>📅 Forecast</h2>
@@ -225,15 +203,10 @@ body:has(.weather-page){background:#041225}
     clockValid = true;
     tickClock();
   }
-  function selectedRange() { var s = el('wRange'); return (s && s.value === '7d') ? '7d' : '24h'; }
-  function historyUrl(range, offset, limit) {
-    return '/api/weather/history?range=' + encodeURIComponent(range || '24h') +
-      '&offset=' + encodeURIComponent(String(offset || 0)) + '&limit=' + encodeURIComponent(String(limit || 40));
-  }
-  var nowInvalid = false, histEmpty = false;
+  var nowInvalid = false;
   function updateStatus() {
     var s = el('wSts'); if (!s) return;
-    s.textContent = nowInvalid ? tr('weatherInvalid', 'Invalid sensor') : (histEmpty ? tr('weatherNoData', 'No data') : '');
+    s.textContent = nowInvalid ? tr('weatherInvalid', 'Invalid sensor') : '';
   }
   function renderNow(d) {
     var valid = !!(d && d.valid);
@@ -404,54 +377,11 @@ body:has(.weather-page){background:#041225}
     hideLocResults();
     loadOutdoor();
   });
-  function statsLine(samples, key, suffix) {
-    var mn = null, mx = null, sum = 0, cnt = 0;
-    (samples || []).forEach(function (s) {
-      var v = Number(s[key]); if (!isFinite(v)) return;
-      if (mn === null || v < mn) mn = v;
-      if (mx === null || v > mx) mx = v;
-      sum += v; cnt++;
-    });
-    if (!cnt) return '--';
-    return 'min ' + mn.toFixed(1) + ' / max ' + mx.toFixed(1) + ' / avg ' + (sum / cnt).toFixed(1) + (suffix || '');
-  }
-  function renderStats(samples) {
-    el('wStatsT').textContent = statsLine(samples, 'temp_c', ' \u00b0C');
-    el('wStatsH').textContent = statsLine(samples, 'humidity_pct', ' %');
-    el('wStatsP').textContent = statsLine(samples, 'pressure_hpa', ' hPa');
-  }
-  function loadHistory() {
-    var range = selectedRange(), all = [], offset = 0, limit = 40, pages = 0;
-    function next() {
-      if (pages >= 60) return Promise.resolve(all);
-      pages++;
-      return fetchJson(historyUrl(range, offset, limit)).then(function (d) {
-        var samples = (d && d.samples) || [];
-        all = all.concat(samples);
-        var total = (d && typeof d.total === 'number') ? d.total : (offset + samples.length);
-        var step = (d && typeof d.limit === 'number' && d.limit > 0) ? d.limit : limit;
-        offset += step;
-        if (offset >= total || samples.length === 0) return all;
-        return next();
-      });
-    }
-    return next().then(function (samples) {
-      renderStats(samples);
-      histEmpty = !samples.length; updateStatus();
-      return samples;
-    }).catch(function () { histEmpty = true; updateStatus(); return []; });
-  }
-  el('wRange').addEventListener('change', function () {
-    try { localStorage.setItem('weather_range', selectedRange()); } catch (e) {}
-    loadHistory();
-  });
-  try { var savedRange = localStorage.getItem('weather_range'); if (savedRange === '7d') el('wRange').value = '7d'; } catch (e) {}
   loadStoredLoc();
   if (customLoc && el('wLocInput')) el('wLocInput').value = customLoc.name;
   tickClock();
   setInterval(tickClock, 1000);
   loadNow();
-  loadHistory();
   loadOutdoor();
   setInterval(loadNow, 30000);
   setInterval(loadOutdoor, 600000);

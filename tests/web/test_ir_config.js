@@ -9,6 +9,9 @@ function assert(c, m) { if (c) passed++; else { failed++; console.log('  FAIL:',
 function assertEq(a, e, m) { if (a === e) passed++; else { failed++; console.log('  FAIL:', m, 'exp:', JSON.stringify(e), 'got:', JSON.stringify(a)); } }
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function json(o) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(o); } }); }
+function text(s) { return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve(s); } }); }
+const CLIMATE_MD = '# SmartIR Climate\n\n#### Toyotomi\n| Code | Supported Models | Controller |\n|---|---|---|\n| [1100](../codes/climate/1100.json) | AKIRA GAN/GAG-A128<br>VL | Broadlink |\n\n#### Daikin\n| [1000](../codes/climate/1000.json) | FTXS25 | Broadlink |\n';
+const MEDIA_MD = '# TV\n\n#### Philips\n[2000](../codes/media_player/2000.json) | Smart TV 1000 | Broadlink |\n';
 async function boot() {
   const calls = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', function () {});
@@ -20,7 +23,8 @@ async function boot() {
         calls.push({ url: u, init: init || {}, body: body });
         if (u.indexOf('/api/ir/config') === 0) return json({ ok: true, learned: [{ name: 'power_on', button: 'Power on', count: 3 }] });
         if (u.indexOf('/api/ir/remotes') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, remotes: [{ name: 'sala', brand: 'haier' }] });
-        if (u.indexOf('https://api.github.com/repos/smartHomeHub/SmartIR/contents/codes/climate') === 0) return json([{ name: '1100.json' }, { name: '1000.json' }]);
+        if (u.indexOf('https://raw.githubusercontent.com/smartHomeHub/SmartIR/master/docs/CLIMATE.md') === 0) return text(CLIMATE_MD);
+        if (u.indexOf('https://raw.githubusercontent.com/smartHomeHub/SmartIR/master/docs/MEDIA_PLAYER.md') === 0) return text(MEDIA_MD);
         if (u.indexOf('/api/ir/smartir/catalog') === 0) return json({ ok: true, type: 'climate', codes: ['1100', '1000'], total: 2 });
         if (u.indexOf('/api/ir/smartir') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, profiles: [{ name: 'daikin_sala', type: 'climate', manufacturer: 'Daikin', model: 'FTXS25' }] });
         if (u.indexOf('/api/ir/learn/stop') === 0) return json({ ok: true, count: 40 });
@@ -35,6 +39,10 @@ async function boot() {
   console.log('test_ir_config.js');
   const asset = fs.readFileSync(ASSET, 'utf8');
   assert(asset.indexOf('data-i18n=\'irConfigPageTitle\'') >= 0, 'config title key');
+  assert(asset.indexOf("id='irSmartFilter'") >= 0, 'SmartIR search filter present');
+  assert(asset.indexOf("id='irSmartPreview'") >= 0, 'SmartIR names preview present');
+  assert(asset.indexOf("value='media_player'") >= 0, 'media_player type present');
+  assert(asset.indexOf('parseSmartDocs') >= 0 && asset.indexOf('docs/') >= 0, 'catalog reads names from GitHub docs');
   assert(asset.indexOf("class='actions'") >= 0, 'Home top');
   assert(asset.indexOf("id='irCfgSave'") < 0, 'no page-bottom Save outside tabs');
   assert(asset.indexOf("id='irLearnSave'") >= 0, 'Learning tab has Save');
@@ -70,6 +78,17 @@ async function boot() {
   t.doc.querySelector('#irLearnBody .ir-learn-del').click(); await wait(10);
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/delete') === 0 && c.body.name === 'power_on'; }), 'learn delete posted');
   assert(t.doc.getElementById('irSmartCode').options.length === 3, 'catalog codes loaded');
+  assert(t.doc.getElementById('irSmartCode').options[1].textContent.indexOf('Daikin') >= 0 && t.doc.getElementById('irSmartCode').options[1].textContent.indexOf('FTXS25') >= 0, 'option shows brand and model before import');
+  t.doc.getElementById('irSmartCode').value = '1100';
+  t.doc.getElementById('irSmartCode').dispatchEvent(new t.w.Event('change'));
+  assert(t.doc.getElementById('irSmartPreview').textContent.indexOf('Toyotomi') >= 0 && t.doc.getElementById('irSmartPreview').textContent.indexOf('AKIRA GAN/GAG-A128') >= 0, 'preview shows brand and models before import');
+  t.doc.getElementById('irSmartFilter').value = 'ftxs';
+  t.doc.getElementById('irSmartFilter').dispatchEvent(new t.w.Event('input'));
+  assertEq(t.doc.getElementById('irSmartCode').options.length, 2, 'filter narrows codes by brand/model');
+  assertEq(t.doc.getElementById('irSmartCode').value, '', 'filtered selection cleared');
+  t.doc.getElementById('irSmartFilter').value = '';
+  t.doc.getElementById('irSmartFilter').dispatchEvent(new t.w.Event('input'));
+  assertEq(t.doc.getElementById('irSmartCode').options.length, 3, 'clear filter restores codes');
   t.doc.getElementById('irSmartCode').value = '1100';
   t.doc.getElementById('irSmartName').value = 'daikin_sala';
   t.doc.getElementById('irSmartImport').click(); await wait(20);
@@ -83,6 +102,11 @@ async function boot() {
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/smartir/delete') === 0 && c.body && c.body.name === 'daikin_sala'; }), 'smartir delete posted');
   t.doc.querySelector('#irRemBody .ir-rem-del').click(); await wait(10);
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/remotes') === 0 && c.body && c.body.action === 'delete' && c.body.name === 'sala'; }), 'remote delete posted');
+  // more types: media_player loads its docs and shows names
+  t.doc.getElementById('irSmartType').value = 'media_player';
+  t.doc.getElementById('irSmartType').dispatchEvent(new t.w.Event('change'));
+  await wait(30);
+  assert(t.doc.getElementById('irSmartCode').options.length === 2 && t.doc.getElementById('irSmartCode').options[1].textContent.indexOf('Philips') >= 0, 'media_player type loads names');
   t.w.close();
   // catalog failure is shown, and Import with nothing selected asks for a code (no generic Save error)
   {
@@ -92,7 +116,7 @@ async function boot() {
       beforeParse: function (w) {
         w.fetch = function (u) {
           u = String(u);
-          if (u.indexOf('api.github.com') > 0) return Promise.resolve({ ok: false, status: 503, json: function () { return Promise.resolve(null); } });
+          if (u.indexOf('raw.githubusercontent.com') > 0 || u.indexOf('api.github.com') > 0) return Promise.resolve({ ok: false, status: 503, text: function () { return Promise.resolve(''); }, json: function () { return Promise.resolve(null); } });
           if (u.indexOf('/api/ir/smartir/catalog') === 0) return json({ ok: false, msg: 'catalog unavailable' });
           if (u.indexOf('/api/ir/remotes') === 0) return json({ ok: true, remotes: [] });
           if (u.indexOf('/api/ir/smartir') === 0) return json({ ok: true, profiles: [] });

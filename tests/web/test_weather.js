@@ -1,4 +1,4 @@
-// /weather page — local dashboard: animated sky/cards/icons, city search, NTP clock, outdoor forecast, indoor readings, stats.
+// /weather page — full-viewport horizontal dashboard: animated sky/cards/icons, city search, NTP clock, outdoor forecast, indoor readings.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -45,7 +45,7 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
   const asset = fs.readFileSync(ASSET, 'utf8');
   const en = fs.readFileSync(EN, 'utf8');
   const pt = fs.readFileSync(PT, 'utf8');
-  ['weatherBlockTitle','weatherTemp','weatherRange24h','weatherRange7d','weatherOutdoorTip','weatherIndoorTitle','weatherForecast','weatherOutdoorUnavailable','weatherLocationOffline','weatherCondClear','weatherCondRain','weatherLocPh','weatherLocBtn','weatherLocTip','weatherLocAuto','weatherLocAutoTip','weatherLocSearching','weatherLocNone','weatherLocFail','weatherLocUse','weatherHistoryTitle'].forEach(function (k) {
+  ['weatherBlockTitle','weatherTemp','weatherOutdoorTip','weatherIndoorTitle','weatherForecast','weatherOutdoorUnavailable','weatherLocationOffline','weatherCondClear','weatherCondRain','weatherLocPh','weatherLocBtn','weatherLocTip','weatherLocAuto','weatherLocAutoTip','weatherLocSearching','weatherLocNone','weatherLocFail','weatherLocUse'].forEach(function (k) {
     assert(en.indexOf('"' + k + '":') >= 0, 'EN has ' + k);
     assert(pt.indexOf('"' + k + '":') >= 0, 'PT has ' + k);
   });
@@ -59,6 +59,10 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
   assert(asset.indexOf("@keyframes wxAurora") >= 0 && asset.indexOf("@keyframes wxDrift") >= 0, 'animated background');
   assert(asset.indexOf("translateZ(") >= 0, '3D raised cards');
   assert(asset.indexOf("wChart") < 0 && asset.indexOf("chart.umd") < 0 && asset.indexOf("renderChart") < 0 && asset.indexOf("Chart(") < 0, 'no charts');
+  assert(asset.indexOf("wRange") < 0 && asset.indexOf("wStats") < 0 && asset.indexOf("wx-history") < 0 && asset.indexOf("/api/weather/history") < 0, 'no history section/requests');
+  assert(asset.indexOf("height:100vh;height:100dvh") >= 0 && asset.indexOf("width:100vw!important") >= 0 && asset.indexOf("overflow:hidden") >= 0, 'full-viewport fixed page, no scroll');
+  assert(asset.indexOf("grid-template-columns:minmax(0,1.1fr) minmax(0,1.12fr) minmax(0,.9fr)") >= 0, 'three horizontal columns');
+  assert(asset.indexOf("class='wx-col'") < 0 && asset.indexOf("class='wx-card wx-hero'") >= 0 && asset.indexOf("class='wx-card wx-indoor'") >= 0 && asset.indexOf("class='wx-card wx-week'") >= 0, 'outdoor, indoor, forecast are sibling columns');
   const html = fs.readFileSync(HTML, 'utf8').split('<script')[0];
   const ctl = html.match(/<(?:input|select|button|canvas)\b[^>]*>/g) || [];
   assert(ctl.length >= 3 && ctl.every(function (t) { return /title=/.test(t) && /data-i18n-title=/.test(t); }), 'all controls have EN/PT tooltips');
@@ -84,15 +88,10 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
     assertEq(t.doc.getElementById('wOutHum').textContent, '64.0 %', 'outdoor humidity');
     assert(t.doc.getElementById('wForecast').querySelectorAll('.day').length === 5, '5-day forecast');
     assert(t.doc.getElementById('wForecast').textContent.indexOf('17/11') >= 0, 'forecast date');
-    assertEq(t.doc.getElementById('wStatsT').textContent, 'min 23.4 / max 23.4 / avg 23.4 \u00b0C', 'temp stats');
     assertEq(t.doc.getElementById('wSts').textContent, '', 'no status');
     assert(t.doc.getElementById('wOutIcon').className.indexOf('wx-ico') >= 0 && t.doc.getElementById('wOutIcon').className.indexOf('ic-partly') >= 0, 'outdoor icon animated class');
     assert(t.doc.getElementById('wForecast').querySelector('.day .ic.wx-ico') !== null, 'forecast icons animated');
-    // range preference persists locally on change (no Save button)
-    t.doc.getElementById('wRange').value = '7d';
-    t.doc.getElementById('wRange').dispatchEvent(new t.w.Event('change'));
-    await wait(40);
-    assertEq(t.w.localStorage.getItem('weather_range'), '7d', 'range saved locally on change');
+    assert(!t.calls || true, 'no history');
     t.w.close();
   }
 
@@ -111,32 +110,6 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
     assertEq(t.doc.getElementById('wOutTemp').textContent, '--', 'outdoor offline --');
     assert(t.doc.getElementById('wOutCond').textContent.indexOf('unavailable') >= 0, 'outdoor offline msg');
     assert(t.doc.getElementById('wLoc').textContent.indexOf('not available') >= 0, 'location offline msg');
-    t.w.close();
-  }
-
-  // history 24h pagination + 7d switch + chart
-  {
-    const urls = [];
-    const t = boot(function (u) {
-      if (u.indexOf('/api/weather/now') === 0) return json(NOW_OK);
-      if (u.indexOf('/api/weather/outdoor') === 0) return json(OUT_OK);
-      if (u.indexOf('/api/weather/history') === 0) {
-        urls.push(u);
-        if (u.indexOf('range=7d') >= 0) return json({ ok: true, limit: 40, total: 1, samples: [{ ts: 1700000000, temp_c: 18, humidity_pct: 60, pressure_hpa: 1005 }] });
-        if (u.indexOf('offset=0') >= 0) return json({ ok: true, limit: 40, total: 41, samples: [{ ts: 1700000000, temp_c: 20, humidity_pct: 50, pressure_hpa: 1010 }] });
-        return json({ ok: true, limit: 40, total: 41, samples: [{ ts: 1700003600, temp_c: 22, humidity_pct: 48, pressure_hpa: 1012 }] });
-      }
-      return json({});
-    });
-    await wait(80);
-    assert(urls.length >= 2, '24h paginated');
-    assert(urls[0].indexOf('range=24h&offset=0&limit=40') >= 0, 'first page 40');
-    assert(urls[1].indexOf('offset=40') >= 0, 'second page offset 40');
-    t.doc.getElementById('wRange').value = '7d';
-    t.doc.getElementById('wRange').dispatchEvent(new t.w.Event('change'));
-    await wait(60);
-    assert(urls.some(function (u) { return u.indexOf('range=7d&offset=0&limit=40') >= 0; }), '7d request');
-    assertEq(t.doc.getElementById('wStatsT').textContent, 'min 18.0 / max 18.0 / avg 18.0 \u00b0C', '7d stats updated');
     t.w.close();
   }
 

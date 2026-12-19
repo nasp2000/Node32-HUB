@@ -111,6 +111,9 @@ async function boot(opts) {
       assert(en.indexOf('"' + k + '"') >= 0, 'en has ' + k);
       assert(pt.indexOf('"' + k + '"') >= 0, 'pt has ' + k);
     });
+    assert(asset.indexOf('.ir-cal button.d{') >= 0 && asset.indexOf('color:#f8fafc') >= 0, 'calendar day buttons explicitly visible');
+    assert(asset.indexOf("input::-webkit-calendar-picker-indicator{filter:invert(1)") >= 0, 'date picker icon inverted white');
+    assert(asset.indexOf('.ir-cal .d{') >= 0 && asset.indexOf('background:#111c33') >= 0, 'day cells have explicit background/text');
     assert(asset.indexOf("href='/ir-config'") < 0, 'IR Climate has no IR Configuration link');
     assert(asset.indexOf("id='irBrandConfig'") >= 0, 'single configuration selector');
     ['irHaierEn','irBekoEn','irActiveBrand'].forEach(function (id) {

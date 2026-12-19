@@ -29,12 +29,15 @@
 .ir-page .tab-panel{display:none}.ir-page .tab-panel.active{display:block}
 .ir-page .ac-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .ir-cal{display:grid;grid-template-columns:34px repeat(7,1fr);gap:2px;margin-top:8px}
-.ir-cal .d{padding:5px 2px;text-align:center;border:1px solid var(--bdr,#334155);border-radius:4px;font-size:11px;min-height:18px}
+.ir-cal .d{padding:5px 2px;text-align:center;border:1px solid #475569;border-radius:4px;font-size:11px;min-height:18px;background:#111c33;color:#f8fafc}
 .ir-cal .d.today{outline:2px solid #60a5fa}
 .ir-cal .d.evt{background:#1e3a8a;color:#fff}
-.ir-cal .h{font-weight:700;color:#94a3b8}
-.ir-cal button.d{cursor:pointer;font:inherit;color:inherit}
-.ir-cal button.d:hover{border-color:#60a5fa}
+.ir-cal .h{font-weight:700;color:#e2e8f0;background:transparent;border-color:transparent}
+.ir-cal button.d{cursor:pointer;font:inherit;appearance:none;-webkit-appearance:none;color:#f8fafc}
+.ir-cal button.d:hover{border-color:#60a5fa;background:#1e3a8a;color:#fff}
+.ir-cal button.d:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
+.ir-page .form-item input[type='date'],.ir-page .form-item input[type='time'],.ir-page .form-item input[type='datetime-local']{color:#f8fafc}
+.ir-page .form-item input::-webkit-calendar-picker-indicator{filter:invert(1) brightness(1.15);opacity:.95;cursor:pointer}
 .ir-cal .d.selected{outline:2px solid #fbbf24}
 .ir-cal .d.sun,.ir-cal .d.sat{color:#f87171}
 .ir-cal .d.holiday{background:#7f1d1d;color:#fecaca}

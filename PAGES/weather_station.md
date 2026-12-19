@@ -29,17 +29,19 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
 - Tendências: cartões `ΔT 30 min` e `ΔT 1 h` calculados sobre o anel de histórico quando há amostras suficientes; sem amostras mostram `--`.
 - UI inclui estatísticas min/max/média do período carregado.
 - UI (`page_weather_asset.h`, renderer `weather_page_renderer.cpp`, rota `/weather`):
-  dashboard local full-screen, **aberto numa nova página** a partir do botão da
-  Home (`target='_blank' rel='noopener'`), sem Home/Save e sem CSV/gráficos
+  dashboard local de ecrã inteiro horizontal (3 colunas — tempo exterior, sensores
+  interiores e previsão — sem scroll vertical/horizontal, `100dvh`/`100vw`,
+  **aberto numa nova página** a partir do botão da Home (`target='_blank'
+  rel='noopener'`), sem Home/Save, sem histórico/estatísticas e sem CSV/gráficos
   (Chart.js removido). Campo de pesquisa de cidade no topo (`#wLocForm`) com
   lista de resultados, persistência local (`weather_loc`) e botão **Current
   location** para voltar ao IP Wi-Fi; intervalo 24 h/7 d auto-guardado em
   `localStorage` ao mudar. Fundo animado (`wxAurora`/`wxDrift`, desligado com
   `prefers-reduced-motion`), cartões com relevo 3D (`translateZ`, sombras em
   camadas) e ícones meteorológicos animados por código (`wx-ico ic-*`).
-  Relógio/data NTP, previsão exterior (atual + 5 dias), widget interior com as
+  Relógio/data NTP, previsão exterior (atual + 5 dias) e widget interior com as
   medições da build (temperatura, humidade, pressão, tendências, ΔT 30 min/1 h,
-  orvalho, índice de calor, sondas) e estatísticas do período; todos os
+  orvalho, índice de calor, sondas); todos os
   controlos com `title` + `data-i18n-title`, strings EN/PT (`weather*`).
   Valores inválidos/sem leitura mostram `--`/`Invalid sensor`.
 - Âmbito: as medições interiores vêm apenas do sensor da build (AHT20/BMP280); a previsão exterior vem da localização IP do Wi-Fi + Open-Meteo (não há sensor exterior nem comparação interior/exterior numérica).

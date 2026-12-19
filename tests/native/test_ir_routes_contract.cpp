@@ -132,6 +132,9 @@ TEST_CASE("IR completeness: next_event, next 10, municipal holidays, control run
     std::string page = readSrc("webpages/assets/page_ir_asset.h");
     CHECK(has(page, "</div>\n  <div id='tab-calendar' class='tab-panel'>"));
     CHECK(has(page, "id='irBrandConfig'"));
+    CHECK(has(page, ".ir-cal button.d{"));
+    CHECK(has(page, "color:#f8fafc"));
+    CHECK(has(page, "input::-webkit-calendar-picker-indicator{filter:invert(1)"));
     CHECK_FALSE(has(page, "id='irHaierEn'"));
     CHECK_FALSE(has(page, "id='irBekoEn'"));
     CHECK_FALSE(has(page, "id='irActiveBrand'"));
@@ -261,6 +264,10 @@ TEST_CASE("SmartIR import endpoints, separate storage and pack has no OLED") {
     CHECK(has(h, "DeserializationOption::Filter(filter)"));
     CHECK(has(h, "http.useHTTP10(true)"));
     CHECK(has(h, "SpiRamJsonDocument src(32768)"));
+    CHECK(has(h, "kIrSmartIrMaxJson = 2000000"));
+    CHECK(has(h, "type != \"media_player\""));
+    CHECK(has(h, "url.indexOf(\"/media_player/\") >= 0"));
+    CHECK(has(h, "findFlatCommand(payload.c_str(), payload.length(), \"on\", b64)"));
     std::string cfg = readSrc("webpages/assets/page_ir_config_asset.h");
     CHECK(has(cfg, "irSmartBody"));
     CHECK(has(cfg, "irSmartImport"));
