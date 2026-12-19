@@ -29,6 +29,26 @@
 
 extern SensorAHT20_BMP280 environmentalSensor;
 
+static int getQueryInt(const String& query, const char* key, int defVal) {
+    String needle = String(key) + "=";
+    int pos = query.indexOf(needle);
+    if (pos < 0) return defVal;
+    pos += needle.length();
+    int end = query.indexOf('&', pos);
+    String v = (end < 0) ? query.substring(pos) : query.substring(pos, end);
+    if (v.length() == 0) return defVal;
+    return atoi(v.c_str());
+}
+
+static String getQueryStr(const String& query, const char* key) {
+    String needle = String(key) + "=";
+    int pos = query.indexOf(needle);
+    if (pos < 0) return String();
+    pos += needle.length();
+    int end = query.indexOf('&', pos);
+    return (end < 0) ? query.substring(pos) : query.substring(pos, end);
+}
+
 static bool g_irLearning = false;
 
 static bool irReadFile(const char* path, std::string& out, void* ctx) {
@@ -779,17 +799,17 @@ void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res) {
             no["type"] = o["type"] | "climate";
             no["min_temp"] = o["min_temp"] | 16; no["max_temp"] = o["max_temp"] | 30; no["precision"] = o["precision"] | 1;
             JsonArray md = no.createNestedArray("modes");
-            for (const char* m : meta.modes) md.add(m);
+            for (const auto& m : meta.modes) md.add(m.c_str());
             JsonArray fn = no.createNestedArray("fans");
-            for (const char* f : meta.fans) fn.add(f);
+            for (const auto& f : meta.fans) fn.add(f.c_str());
         }
     }
     if (list.size() < 8) {
         JsonObject no = list.createNestedObject();
         no["name"] = name; no["type"] = stype; no["manufacturer"] = meta.manufacturer.c_str(); no["model"] = meta.model.c_str();
         no["min_temp"] = meta.minTemp; no["max_temp"] = meta.maxTemp; no["precision"] = meta.precision;
-        JsonArray md = no.createNestedArray("modes"); for (const char* m : meta.modes) md.add(m);
-        JsonArray fn = no.createNestedArray("fans"); for (const char* f : meta.fans) fn.add(f);
+        JsonArray md = no.createNestedArray("modes"); for (const auto& m : meta.modes) md.add(m.c_str());
+        JsonArray fn = no.createNestedArray("fans"); for (const auto& f : meta.fans) fn.add(f.c_str());
     }
     if (!irSmartIrWriteIndex(out)) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"index save failed\"}")); return; }
     SpiRamJsonDocument resp(256); resp["ok"] = true; resp["name"] = name; resp["manufacturer"] = meta.manufacturer.c_str(); resp["model"] = meta.model.c_str();
