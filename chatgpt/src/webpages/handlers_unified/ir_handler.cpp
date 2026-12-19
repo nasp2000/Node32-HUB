@@ -271,7 +271,9 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     IrConfigStore::IrConfig cfg;
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
-    SpiRamJsonDocument doc(3072);
+    // Large schedules + profiles + learned entries can exceed 4 KB; the PSRAM
+    // pool covers the max schema so the response is never silently truncated.
+    SpiRamJsonDocument doc(8192);
     doc["ok"] = true;
     doc["haier_enabled"] = cfg.haierEnabled;
     doc["bekko_enabled"] = cfg.bekkoEnabled;
@@ -379,11 +381,16 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
         o["button"] = cmd.button;
         o["count"] = cmd.count;
     }
+    if (doc.overflowed()) {
+        res.code = 500;
+        res.sendJson(F("{\"ok\":false,\"msg\":\"config too large\"}"));
+        return;
+    }
     String out; serializeJson(doc, out); res.sendJson(out);
 }
 
 void handleIrConfigPost(HttpRequest& req, HttpResponse& res) {
-    SpiRamJsonDocument doc(3072);
+    SpiRamJsonDocument doc(8192);
     DeserializationError err = deserializeJson(doc, req.body);
     if (err) { sendBadRequest(res, "invalid json"); return; }
     IrConfigStore::IrConfig cfg;

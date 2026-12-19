@@ -19,7 +19,7 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
     Tendências comparam a amostra mais recente com a mais antiga do anel de
     histórico (limiares 0,5 °C / 0,5 hPa).
   - `GET /api/weather/history?range=24h|7d&offset=&limit=&format=csv` —
-    paginado (`limit` 1..120, JSON < 4 KB); `format=csv` devolve
+    paginado (`limit` 1..40 JSON / 1..120 CSV, resposta < 4 KB; histórico faz merge dos ficheiros `.chart` persistidos (SD ou LittleFS mirror) com a cauda do anel PSRAM); `format=csv` devolve
     `ts,temp_c,humidity_pct,pressure_hpa` com cabeçalho.
 - Tendências: cartões `ΔT 30 min` e `ΔT 1 h` calculados sobre o anel de histórico quando há amostras suficientes; sem amostras mostram `--`.
 - UI inclui estatísticas min/max/média do período carregado.

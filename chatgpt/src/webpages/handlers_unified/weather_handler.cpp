@@ -9,6 +9,7 @@
 #include "../../sensor_history_merge.h"
 #include <ArduinoJson.h>
 #include "../../psram_helpers.h"
+#include "../../chart_history.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,14 +146,40 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
     String body; serializeJson(doc, body); res.sendJson(body);
 }
 
+static bool weatherSeriesNth(const std::vector<char, PsramAllocatorStd<char>>& v,
+                             uint32_t idx, double& out) {
+    size_t pos = 0;
+    uint32_t cur = 0;
+    const size_t n = v.size();
+    while (pos < n) {
+        while (pos < n && v[pos] == ',') pos++;
+        size_t start = pos;
+        while (pos < n && v[pos] != ',') pos++;
+        if (cur == idx) {
+            if (pos == start) return false;
+            char buf[32];
+            size_t len = pos - start;
+            if (len >= sizeof(buf)) return false;
+            memcpy(buf, &v[start], len);
+            buf[len] = 0;
+            out = strtod(buf, nullptr);
+            return true;
+        }
+        cur++;
+    }
+    return false;
+}
+
 void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
     String range = getQueryStr(req.query, "range");
     String format = getQueryStr(req.query, "format");
+    const bool isCsv = (format == "csv");
     int offset = getQueryInt(req.query, "offset", 0);
-    int limit = getQueryInt(req.query, "limit", 60);
+    int limit = getQueryInt(req.query, "limit", 40);
     if (offset < 0) offset = 0;
     if (limit < 1) limit = 1;
-    if (limit > 120) limit = 120;
+    const int maxLimit = isCsv ? 120 : 40; // keep JSON page under 4 KB
+    if (limit > maxLimit) limit = maxLimit;
     if (range != "7d") range = "24h";
 
     uint32_t windowSec = (range == "7d") ? (7UL * 24UL * 3600UL) : (24UL * 3600UL);
@@ -160,73 +187,113 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
     uint32_t fromTs = (nowTs > (time_t)windowSec) ? (uint32_t)(nowTs - (time_t)windowSec) : 0;
 
 #if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1)
-    // Collect window via merged stream into a buffer, then paginate.
-    // Use existing streamMergedWindow/streamHistoryJSON to get real rows.
-    // Simpler: walk history ring (real, in-memory) and also report source info.
+    const uint32_t endLimit = (nowTs > 0) ? (uint32_t)nowTs : 0xFFFFFFFFu;
     const SensorHistory& hist = sensorConfigManager.getHistory();
-    uint16_t n = hist.getCount();
-    // Build list of matching samples (indices) by scanning ring.
-    // Cap to keep <4KB: max 60 rows JSON, 120 CSV.
-    struct Row { uint32_t ts; float t; float h; float p; };
-    // We can't allocate big arrays on stack; use small static-ish cap.
-    const int kMaxRows = 120;
-    Row* rows = (Row*)malloc(sizeof(Row) * kMaxRows);
-    if (!rows) { res.code = 503; res.sendJson(F("{\"ok\":false,\"msg\":\"oom\"}")); return; }
-    int count = 0;
-    for (uint16_t i = 0; i < n && count < kMaxRows; i++) {
-        const HistoryPoint& s = hist.getPoint(i);
-        if (s.timestamp == 0) continue;
-        if (fromTs != 0 && s.timestamp < fromTs) continue;
-        rows[count].ts = s.timestamp;
-        rows[count].t = s.getTempAvg();
-        rows[count].h = s.getHumidity();
-        rows[count].p = s.getPressure();
-        count++;
+    const uint16_t ringCount = hist.getCount();
+    const uint32_t ringOldest = (ringCount > 0) ? hist.oldestTimestamp() : 0;
+    const uint32_t persistedEnd = (ringCount > 0 && ringOldest > 0) ? ringOldest : endLimit;
+    const bool hasWindow = (nowTs > 1700000000);
+
+    SpiRamJsonDocument doc(4096);
+    JsonArray arr;
+    String out;
+    if (isCsv) {
+        out.reserve(128 + (size_t)limit * 48);
+        out += "ts,temp_c,humidity_pct,pressure_hpa\n";
+    } else {
+        doc["ok"] = true;
+        doc["range"] = range;
+        doc["offset"] = offset;
+        doc["limit"] = limit;
+        arr = doc.createNestedArray("samples");
     }
-    // sort by ts asc (small n)
-    for (int i = 0; i < count; i++) {
-        for (int j = i + 1; j < count; j++) {
-            if (rows[j].ts < rows[i].ts) { Row tmp = rows[i]; rows[i] = rows[j]; rows[j] = tmp; }
+    int total = 0;
+    int emitted = 0;
+    auto emitRow = [&](uint32_t ts, double t, double h, double p) {
+        if (fromTs != 0 && ts < fromTs) return;
+        if (ts > endLimit) return;
+        if (total >= offset && emitted < limit) {
+            if (isCsv) {
+                char line[96];
+                snprintf(line, sizeof(line), "%lu,%.2f,%.2f,%.2f\n",
+                         (unsigned long)ts, t, h, p);
+                out += line;
+            } else {
+                JsonObject o = arr.createNestedObject();
+                o["ts"] = ts;
+                o["temp_c"] = t;
+                o["humidity_pct"] = h;
+                o["pressure_hpa"] = p;
+            }
+            emitted++;
+        }
+        total++;
+    };
+
+    // 1. Persisted history (.chart on SD, or LittleFS mirror when SD is absent):
+    //    walk the requested local days oldest -> newest, head ends at ringOldest
+    //    so the live ring tail never duplicates persisted rows.
+    if (hasWindow) {
+        time_t cursor = (fromTs != 0) ? (time_t)fromTs : nowTs;
+        struct tm dayTm;
+        localtime_r(&cursor, &dayTm);
+        for (int day = 0; day < 9; day++) {
+            char dateId[12];
+            snprintf(dateId, sizeof(dateId), "%02d-%02d-%04d",
+                     dayTm.tm_mon + 1, dayTm.tm_mday, dayTm.tm_year + 1900);
+            String path = chartHistorySensorPathForDate(String(dateId));
+            ChartSensorJsonSet set;
+            if (chartHistoryReadSensorJson(set, path, fromTs, persistedEnd, 0) && set.count > 0) {
+                for (uint32_t i = 0; i < set.count; i++) {
+                    double tsV = 0, tV = 0, hV = 0, pV = 0;
+                    if (!weatherSeriesNth(set.timestamps, i, tsV)) continue;
+                    if (!weatherSeriesNth(set.tempAvg, i, tV)) continue;
+                    if (!weatherSeriesNth(set.humidity, i, hV)) continue;
+                    if (!weatherSeriesNth(set.pressure, i, pV)) continue;
+                    emitRow((uint32_t)tsV, tV, hV, pV);
+                }
+            }
+            struct tm next = dayTm;
+            next.tm_mday += 1;
+            next.tm_hour = 12;
+            next.tm_min = 0;
+            next.tm_sec = 0;
+            time_t nextNoon = mktime(&next);
+            if (nextNoon <= 0) break;
+            if (nextNoon > nowTs + 12 * 3600) break;
+            dayTm = *localtime(&nextNoon);
         }
     }
 
-    if (format == "csv") {
-        String out;
-        out.reserve(128 + (size_t)limit * 48);
-        out += "ts,temp_c,humidity_pct,pressure_hpa\n";
-        int end = offset + limit; if (end > count) end = count;
-        for (int i = offset; i < end; i++) {
-            char line[96];
-            snprintf(line, sizeof(line), "%lu,%.2f,%.2f,%.2f\n", (unsigned long)rows[i].ts, rows[i].t, rows[i].h, rows[i].p);
-            out += line;
-        }
-        free(rows);
+    // 2. Live ring tail (samples newer than the persisted head).
+    time_t nowCheck = nowTs;
+    struct tm lt;
+    localtime_r(&nowCheck, &lt);
+    // Ensure local ring tail emitted only up to endLimit.
+    for (uint16_t i = 0; i < ringCount; i++) {
+        const HistoryPoint& s = hist.getPoint(i);
+        if (s.timestamp == 0) continue;
+        if (ringCount > 0 && ringOldest > 0 && s.timestamp < ringOldest) continue;
+        if (fromTs != 0 && s.timestamp < fromTs) continue;
+        emitRow(s.timestamp, s.getTempAvg(), s.getHumidity(), s.getPressure());
+    }
+
+    if (isCsv) {
         res.contentType = "text/csv";
         res.body = out;
         res.code = 200;
         return;
     }
-
-    SpiRamJsonDocument doc(4096);
-    doc["ok"] = true;
-    doc["range"] = range;
-    doc["offset"] = offset;
-    doc["limit"] = limit;
-    doc["total"] = count;
-    JsonArray arr = doc.createNestedArray("samples");
-    int end = offset + limit; if (end > count) end = count;
-    for (int i = offset; i < end; i++) {
-        JsonObject o = arr.createNestedObject();
-        o["ts"] = rows[i].ts;
-        o["temp_c"] = rows[i].t;
-        o["humidity_pct"] = rows[i].h;
-        o["pressure_hpa"] = rows[i].p;
+    doc["total"] = total;
+    if (doc.overflowed()) {
+        res.code = 500;
+        res.sendJson(F("{\"ok\":false,\"msg\":\"history json overflow\"}"));
+        return;
     }
-    free(rows);
     String body; serializeJson(doc, body); res.sendJson(body);
 #else
     (void)fromTs;
-    if (format == "csv") {
+    if (isCsv) {
         res.contentType = "text/csv";
         res.body = "ts,temp_c,humidity_pct,pressure_hpa\n";
         res.code = 200;

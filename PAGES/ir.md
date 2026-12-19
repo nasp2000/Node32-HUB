@@ -48,7 +48,7 @@ aprendizagem raw, programação e controlo de temperatura.
   registado como linha `schedule` (ou `off`/`error`) no CSV/RX e atualiza o
   estado em RAM. `POST /api/ir/config` aceita/valida `schedule` (incluindo
   `municipalHolidays`) e recarrega a config no runtime.
-- `GET /api/ir/config` devolve também o objeto `schedule` (semanal, exceções,
+- `GET /api/ir/config` devolve (documento PSRAM 8192, sem truncatura; 500 `config too large` se exceder) também o objeto `schedule` (semanal, exceções,
   férias, temporária, feriados municipais; schema numérico igual a
   `/config/ir.json`).
 

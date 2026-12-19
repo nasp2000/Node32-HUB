@@ -74,3 +74,19 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     CHECK(has(home, "href='/weather'"));
     CHECK(has(home, "ENABLE_PAGE_WEATHER==1"));
 }
+
+
+TEST_CASE("Weather history merges persisted chart with ring and keeps JSON page < 4KB") {
+    std::string h = readSrc("webpages/handlers_unified/weather_handler.cpp");
+    CHECK(has(h, "chart_history.h"));
+    CHECK(has(h, "chartHistoryReadSensorJson"));
+    CHECK(has(h, "chartHistorySensorPathForDate"));
+    CHECK(has(h, "ringOldest"));
+    CHECK(has(h, "isCsv ? 120 : 40"));
+    std::string page = readSrc("webpages/assets/page_weather_asset.h");
+    CHECK(has(page, "limit: 40"));
+    CHECK(has(page, "offset += step"));
+    std::string ir = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(ir, "SpiRamJsonDocument doc(8192)"));
+    CHECK(has(ir, "config too large"));
+}

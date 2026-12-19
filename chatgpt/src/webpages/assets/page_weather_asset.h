@@ -61,7 +61,7 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
   function historyUrl(range, offset, limit, csv) {
     var q = '/api/weather/history?range=' + encodeURIComponent(range || '24h');
     if (csv) return q + '&format=csv';
-    return q + '&offset=' + encodeURIComponent(String(offset || 0)) + '&limit=' + encodeURIComponent(String(limit || 60));
+    return q + '&offset=' + encodeURIComponent(String(offset || 0)) + '&limit=' + encodeURIComponent(String(limit || 40));
   }
   function csvUrl() { return historyUrl(selectedRange(), 0, 0, true); }
   var chart = null;
@@ -146,15 +146,16 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
     return chart;
   }
   function loadHistory() {
-    var range = selectedRange(), all = [], offset = 0, limit = 60, pages = 0;
+    var range = selectedRange(), all = [], offset = 0, limit = 40, pages = 0;
     function next() {
-      if (pages >= 20) return Promise.resolve(all);
+      if (pages >= 60) return Promise.resolve(all);
       pages++;
       return fetchJson(historyUrl(range, offset, limit, false)).then(function (d) {
         var samples = (d && d.samples) || [];
         all = all.concat(samples);
         var total = (d && typeof d.total === 'number') ? d.total : (offset + samples.length);
-        offset += limit;
+        var step = (d && typeof d.limit === 'number' && d.limit > 0) ? d.limit : limit;
+        offset += step;
         if (offset >= total || samples.length === 0) return all;
         return next();
       });

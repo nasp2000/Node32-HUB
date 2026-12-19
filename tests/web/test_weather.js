@@ -101,8 +101,8 @@ const NOW_OK = { ok: true, valid: true, aht20_ok: true, bmp280_ok: true, temp_c:
     });
     await wait(80);
     assert(urls.length >= 2, '24h paginated');
-    assert(urls[0].indexOf('range=24h&offset=0&limit=60') >= 0, 'first page url');
-    assert(urls[1].indexOf('offset=60') >= 0, 'second page url');
+    assert(urls[0].indexOf('range=24h&offset=0&limit=40') >= 0, 'first page url');
+    assert(urls[1].indexOf('offset=40') >= 0, 'second page url');
     assert(t.charts.length >= 1, 'chart created');
     assertEq(t.charts[0].data.datasets.length, 3, 'three datasets');
     assertEq(t.charts[0].data.datasets[0].data.length, 2, 'two samples in chart');
@@ -110,7 +110,7 @@ const NOW_OK = { ok: true, valid: true, aht20_ok: true, bmp280_ok: true, temp_c:
     t.doc.getElementById('wRange').value = '7d';
     t.doc.getElementById('wRange').dispatchEvent(new t.w.Event('change'));
     await wait(60);
-    assert(urls.some(function (u) { return u.indexOf('range=7d&offset=0&limit=60') >= 0; }), '7d request');
+    assert(urls.some(function (u) { return u.indexOf('range=7d&offset=0&limit=40') >= 0; }), '7d request');
     t.doc.getElementById('wCsv').click();
     assertEq(t.w.__weatherCsvUrl, '/api/weather/history?range=7d&format=csv', 'csv url 7d');
     t.w.close();
