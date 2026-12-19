@@ -30,6 +30,7 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
   `lang_en_ui.h`/`lang_pt_ui.h` (`weather*`). Valores inválidos/sem leitura
   mostram `--`/`Invalid sensor` (só usa `lastReading` com `r.valid` e sondas
   disponíveis).
+- Âmbito: **sem fonte exterior** — a estação usa apenas a temperatura/humidade/pressão do sensor da build (AHT20/BMP280); não há comparação interior/exterior nem tendência exterior.
 - Testes: `tests/native/test_weather_station.cpp` (12 casos) e
   `tests/native/test_weather_routes_contract.cpp` (4 casos); página web coberta
   por `tests/web/test_weather.js` + fixture `tests/web/pages/weather.html`.
