@@ -112,6 +112,10 @@ NecResult decodeLast() {
     return decodeNec(c.timingsUs, c.count);
 }
 
+void startCapture() { s_capture.reset(); }
+void stopCapture() { /* capture stops when handler reads/times out; ISR buffer kept */ }
+const Capture& capture() { return s_capture; }
+
 } // namespace IrRx
 
 #endif // ENABLE_IR_CLIMATE

@@ -79,4 +79,13 @@ inline NecResult decodeNec(const uint16_t* t, size_t n) {
     return r;
 }
 
+bool init(uint8_t gpio);
+bool isReady();
+bool takeCapture(Capture& out);
+NecResult decodeLast();
+// Learning capture (internal buffer)
+void startCapture();
+void stopCapture();
+const Capture& capture();
+
 } // namespace IrRx

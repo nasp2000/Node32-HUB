@@ -21,6 +21,7 @@ ASSETS = {
     'ota': 'chatgpt/src/webpages/assets/page_ota_asset.cpp',
     'wifi': 'chatgpt/src/webpages/assets/page_wifi_asset.cpp',
     'net_sniffer': 'chatgpt/src/webpages/assets/page_net_sniffer_asset.h',
+    'ir': 'chatgpt/src/webpages/assets/page_ir_asset.h',
 }
 
 SKIP_TEXT = re.compile(r'^[\s\d\W_]*$|%%[A-Z_]+%%|^[<>]$')

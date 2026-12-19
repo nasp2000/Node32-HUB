@@ -58,4 +58,9 @@ inline bool validNecTimings(const uint16_t* t, size_t n) {
     return true;
 }
 
+bool init(uint8_t gpio);
+bool sendRaw(const uint16_t* timingsUs, size_t count, uint32_t carrierHz = kNecCarrierHz);
+bool sendNec(uint8_t address, uint8_t command);
+bool isReady();
+
 } // namespace IrTx
