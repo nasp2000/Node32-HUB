@@ -82,10 +82,12 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
             int16_t newestT=0, oldestT=0, newestP=0, oldestP=0;
             bool gotNew=false, gotOld=false;
             for (uint16_t i = 0; i < n; i++) {
-                const SensorSample& s = hist.getSample(i);
+                const HistoryPoint& s = hist.getPoint(i);
                 if (s.timestamp == 0) continue;
-                if (!gotNew || s.timestamp >= newestTs) { newestTs = s.timestamp; newestT = (int16_t)lroundf(s.temperature * 10.0f); newestP = (int16_t)lroundf(s.pressure * 10.0f); gotNew=true; }
-                if (!gotOld || s.timestamp <= oldestTs) { oldestTs = s.timestamp; oldestT = (int16_t)lroundf(s.temperature * 10.0f); oldestP = (int16_t)lroundf(s.pressure * 10.0f); gotOld=true; }
+                int16_t sT = s.temp_avg_x10;
+                int16_t sP = (int16_t)(s.pressure * 10);
+                if (!gotNew || s.timestamp >= newestTs) { newestTs = s.timestamp; newestT = sT; newestP = sP; gotNew=true; }
+                if (!gotOld || s.timestamp <= oldestTs) { oldestTs = s.timestamp; oldestT = sT; oldestP = sP; gotOld=true; }
             }
             if (gotNew && gotOld && newestTs > oldestTs) {
                 tTrend = WeatherStation::trendFromDelta((int16_t)(newestT - oldestT), 5);   // 0.5C
@@ -131,13 +133,13 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
     if (!rows) { res.code = 503; res.sendJson(F("{\"ok\":false,\"msg\":\"oom\"}")); return; }
     int count = 0;
     for (uint16_t i = 0; i < n && count < kMaxRows; i++) {
-        const SensorSample& s = hist.getSample(i);
+        const HistoryPoint& s = hist.getPoint(i);
         if (s.timestamp == 0) continue;
         if (fromTs != 0 && s.timestamp < fromTs) continue;
         rows[count].ts = s.timestamp;
-        rows[count].t = s.temperature;
-        rows[count].h = s.humidity;
-        rows[count].p = s.pressure;
+        rows[count].t = s.getTempAvg();
+        rows[count].h = s.getHumidity();
+        rows[count].p = s.getPressure();
         count++;
     }
     // sort by ts asc (small n)
@@ -158,7 +160,7 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
             out += line;
         }
         free(rows);
-        res.type = "text/csv";
+        res.contentType = "text/csv";
         res.body = out;
         res.code = 200;
         return;
@@ -184,7 +186,7 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
 #else
     (void)fromTs;
     if (format == "csv") {
-        res.type = "text/csv";
+        res.contentType = "text/csv";
         res.body = "ts,temp_c,humidity_pct,pressure_hpa\n";
         res.code = 200;
         return;
