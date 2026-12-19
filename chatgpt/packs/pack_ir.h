@@ -8,7 +8,7 @@
 #define PACK_SYSTEM_NAME   "Node32-IR"
 #define PACK_BRAND_NAME    "Node32-IR"
 #define PACK_EMAIL_SUBJECT "Node32-IR"
-#define PACK_EMOJI         "IR"
+#define PACK_EMOJI         "❄️"
 
 #ifndef IR_TX_PIN
 #define IR_TX_PIN 4
