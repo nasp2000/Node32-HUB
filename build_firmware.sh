@@ -90,6 +90,7 @@ pack_define() {
     CAM)           echo "-DSELECTED_PACK=PACK_CAM -DTARGET_BOARD_S3_CAM=1" ;;
     RS232)         echo "-DSELECTED_PACK=PACK_RS232" ;;
     ENVIRONMENT)   echo "-DSELECTED_PACK=PACK_ENVIRONMENT" ;;
+    IR)            echo "-DSELECTED_PACK=PACK_IR" ;;
     RADIO)         echo "-DSELECTED_PACK=PACK_RADIO" ;;
     S3_CNC)        echo "-DSELECTED_PACK=PACK_S3_CNC" ;;
     WAVESHARE)     echo "-DSELECTED_PACK=PACK_WAVESHARE" ;;
@@ -419,7 +420,7 @@ done
 if [[ "${BOARD_PICK:-}" == "5" ]]; then
   echo "" ; read -r -p "Board for all-packs build [n16r8/s3cam/waveshare_8di8do/s3_touch7/esp32p4]: " APB
   case "$APB" in
-    n16r8)            ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO") ;;
+    n16r8)            ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:IR") ;;
     s3cam)            ITEMS=("s3cam:S3_CNC" "s3cam:CAM") ;;
     waveshare_8di8do) ITEMS=("waveshare_8di8do:WAVESHARE") ;;
     s3_touch7)        ITEMS=("s3_touch7:S3_TOUCH7") ;;
@@ -427,7 +428,7 @@ if [[ "${BOARD_PICK:-}" == "5" ]]; then
     *) echo "Invalid board."; exit 1 ;;
   esac
 elif [[ "${BOARD_PICK:-}" == "6" ]]; then
-  ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO"
+  ITEMS=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO" "n16r8:IR"
          "s3cam:S3_CNC" "s3cam:CAM"
          "waveshare_8di8do:WAVESHARE"
          "s3_touch7:S3_TOUCH7"

@@ -1,0 +1,58 @@
+# Node32-IR — `/ir`
+
+Página dedicada do pack **Node32-IR** (ESP32-S3 N16R8, `PACK_IR = 14`): comando de
+A/C por infravermelho (Haier e Bekko/Beko, codificação MIT própria), perfis,
+aprendizagem raw, programação e controlo de temperatura.
+
+- Página: `chatgpt/src/webpages/assets/page_ir_asset.h` → `/ir` (abas Sala,
+  Programação, Perfis, A/C & IR, Calendário).
+- Renderer/rota: `webpages/routes/web_routes_ir.cpp`,
+  `webpages/renderers/ir_page_renderer.cpp`.
+- API (`webpages/handlers_unified/ir_handler.cpp`, respostas JSON < 4 KB):
+  - `GET /api/ir/status`, `GET/POST /api/ir/config` (validação atómica antes de gravar)
+  - `POST /api/ir/ac/send`
+  - `POST /api/ir/learn/start|stop|save` (catálogo raw máx. 16 comandos)
+  - `GET /api/ir/schedule/next` (próximas transições, 14 dias; `{ok,enabled,now,current,next[]}`)
+- Persistência: `/config/ir.json` (escrita atómica tmp+rename via
+  `IrConfigStore`, `ir_config.cpp`): perfis Haier/Bekko, comandos aprendidos e
+  calendário (`schedule`). Configs antigas sem `schedule` carregam defaults.
+- Módulos puros (host-testáveis): `ir_tx.h`/`ir_rx.h` (NEC + raw), `ir_ac_profiles.*`,
+  `ir_learning.*`, `ir_schedule.*` (semanal, exceções, férias, temporária, feriados PT
+  fixos+móveis, DST Europe/Lisbon), `ir_control.*` (histerese, min_on/min_off,
+  override manual), `ir_runner.*` (transições do calendário -> decisão de envio),
+  `ir_log.*` (CSV + agregação EMAILDAY).
+
+## Integração (F7)
+
+- **CSV diário**: `/{sys}/{sys}_IR_DD-MM-YYYY.csv` no sink partilhado
+  (`modbusCsvAppendRowsForDay`, fonte `IR`), com cabeçalho
+  `timestamp,temp_c,humidity_pct,pressure_hpa,profile,ac,mode,target_c,action,ok`.
+  Uma linha por ação manual/erro (`irLogPublish` no handler de envio) e amostra
+  periódica de sensor (`irRuntimeTick` no loop, `IR_LOG_INTERVAL_S` default 300 s).
+- **RX buffer / alertas**: cada linha publicada é injectada via
+  `injectDataToRXBuffer(..., "IR")` com prefixo `[IR]` (`temp`, `humidity`,
+  `pressure`, `profile`, `ac`, `mode`, `target`, `action`, `ok`), ficando visível
+  na Receção de Dados e disponível para as regras de destinatários/alertas.
+- **EMAILDAY**: `ir_report.h` lê o CSV do dia (SD ou LittleFS) e acrescenta a
+  secção `Registos: (IR DD-MM-YYYY)` com min/max/média de T/H/P, horas de A/C
+  estimadas e perfil mais usado; ligado em `command_executor.cpp`
+  (`_emailDayAppendSources`) sob `#if ENABLE_IR_CLIMATE==1`.
+- **Testes**: nativos `test_ir`, `test_ir_ac`, `test_ir_schedule`,
+  `test_ir_control`, `test_ir_log`, `test_ir_routes_contract`; web
+  `tests/web/test_ir.js`; i18n `tests/web/audit_i18n.py` (`ir`).
+
+- **Execução da programação**: `irRuntimeTick` (loop) consulta `IrRunner::step`
+  a cada `IR_SCHEDULE_POLL_S` (default 30 s): quando a ação ativa do calendário
+  muda, codifica o estado (Haier/Bekko) e envia por `IrTx::sendRaw`, registando
+  linha `schedule` (ou `off`/`error`) no CSV/RX e atualizando o estado em RAM.
+  `POST /api/ir/config` aceita/valida `schedule` (via
+  `IrConfigStore::parseScheduleJson`) e recarrega a config no runtime.
+- `GET /api/ir/config` devolve também o objeto `schedule` (semanal, exceções,
+  férias, temporária; schema numérico igual a `/config/ir.json`).
+
+## Notas
+
+- Validação de hardware (RMT TX GPIO4 38 kHz, RX/learn GPIO5, AHT20/BMP280,
+  NTP/DS3231 para o calendário) depende de build/flash do firmware; o controlo
+  por histerese (`ir_control`) existe e é testado, mas o runtime executa
+  diretamente as ações do calendário (sem realimentação de temperatura no loop).

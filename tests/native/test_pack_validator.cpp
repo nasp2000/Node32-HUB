@@ -63,6 +63,16 @@ static std::string checkFtpPageDep(bool page, bool ftp) {
     return {};
 }
 
+static std::string checkIrScheduleDep(bool sched, bool climate) {
+    if (sched && !climate) return "IR_SCHEDULE requires IR_CLIMATE";
+    return {};
+}
+
+static std::string checkWeatherStationDep(bool weather, bool aht) {
+    if (weather && !aht) return "WEATHER_STATION requires AHT20_BMP280";
+    return {};
+}
+
 // ============================================================
 // Hardware conflict rules
 // ============================================================
@@ -146,4 +156,18 @@ TEST_CASE("pack_validator: PAGE_FTP depends on FTP_CLIENT") {
     CHECK(checkFtpPageDep(true, true) == "");
     CHECK(checkFtpPageDep(false, false) == "");
     CHECK(checkFtpPageDep(false, true) == "");
+}
+
+TEST_CASE("pack_validator: IR_SCHEDULE depends on IR_CLIMATE") {
+    CHECK(checkIrScheduleDep(true, false) != "");
+    CHECK(checkIrScheduleDep(true, true) == "");
+    CHECK(checkIrScheduleDep(false, false) == "");
+    CHECK(checkIrScheduleDep(false, true) == "");
+}
+
+TEST_CASE("pack_validator: WEATHER_STATION depends on AHT20_BMP280") {
+    CHECK(checkWeatherStationDep(true, false) != "");
+    CHECK(checkWeatherStationDep(true, true) == "");
+    CHECK(checkWeatherStationDep(false, false) == "");
+    CHECK(checkWeatherStationDep(false, true) == "");
 }

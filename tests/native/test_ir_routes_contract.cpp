@@ -1,0 +1,116 @@
+// test_ir_routes_contract.cpp — static contract for /api/ir routes and page.
+// Ensures IR API surface exists and handlers keep JSON/validation guards.
+
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+
+#include <cstdio>
+#include <string>
+
+#ifndef SRC_DIR_PATH
+#define SRC_DIR_PATH "../../chatgpt/src"
+#endif
+
+static std::string readSrc(const char* rel) {
+    std::string path = std::string(SRC_DIR_PATH) + "/" + rel;
+    FILE* f = fopen(path.c_str(), "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << path);
+    std::string out; char buf[4096]; size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+
+static bool has(const std::string& s, const char* needle) {
+    return s.find(needle) != std::string::npos;
+}
+
+TEST_CASE("IR routes register page and API endpoints") {
+    std::string r = readSrc("webpages/routes/web_routes_ir.cpp");
+    CHECK(has(r, "registerPageGet(\"/ir\""));
+    CHECK(has(r, "\"/api/ir/status\""));
+    CHECK(has(r, "\"/api/ir/config\""));
+    CHECK(has(r, "\"/api/ir/ac/send\""));
+    CHECK(has(r, "\"/api/ir/learn/start\""));
+    CHECK(has(r, "\"/api/ir/learn/stop\""));
+    CHECK(has(r, "\"/api/ir/learn/save\""));
+    CHECK(has(r, "\"/api/ir/schedule/next\""));
+    CHECK(has(r, "handleIrStatusGet"));
+    CHECK(has(r, "handleIrConfigPost"));
+}
+
+TEST_CASE("IR handler has validation and atomic save") {
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "deserializeJson"));
+    CHECK(has(h, "invalid json"));
+    CHECK(has(h, "IrConfigStore::saveAtomic"));
+    CHECK(has(h, "IrAc::validState"));
+    CHECK(has(h, "sendBadRequest"));
+    CHECK(has(h, "IR_CONFIG_DEFAULT_PATH"));
+    CHECK(has(h, "res.code = 400"));
+    CHECK(has(h, "res.code = 500"));
+}
+
+TEST_CASE("IR page asset has tabs and data-i18n") {
+    std::string p = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(p, "data-tab='room'"));
+    CHECK(has(p, "data-tab='program'"));
+    CHECK(has(p, "data-tab='profiles'"));
+    CHECK(has(p, "data-tab='acir'"));
+    CHECK(has(p, "data-tab='calendar'"));
+    CHECK(has(p, "data-i18n='irPageTitle'"));
+    CHECK(has(p, "data-i18n='irBtnSave'"));
+    CHECK(has(p, "/api/ir/status"));
+    CHECK(has(p, "/api/ir/ac/send"));
+}
+
+TEST_CASE("IR integration hooks: CSV sink, RX line, runtime tick and EMAILDAY") {
+    std::string sink = readSrc("ir_log_sink.cpp");
+    CHECK(has(sink, "modbusCsvAppendRowsForDay"));
+    CHECK(has(sink, "\"IR\""));
+    CHECK(has(sink, "[IR]"));
+    CHECK(has(sink, "injectDataToRXBuffer"));
+
+    std::string runtime = readSrc("ir_runtime.cpp");
+    CHECK(has(runtime, "irLogPublish"));
+    CHECK(has(runtime, "kActionSample"));
+    CHECK(has(runtime, "kActionManual"));
+    CHECK(has(runtime, "kActionError"));
+
+    std::string loop = readSrc("loop_impl.h");
+    CHECK(has(loop, "ir_runtime.h"));
+    CHECK(has(loop, "irRuntimeTick();"));
+
+    std::string handler = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(handler, "ir_runtime.h"));
+    CHECK(has(handler, "irRuntimeNoteAction"));
+
+    std::string report = readSrc("ir_report.h");
+    CHECK(has(report, "IrLog::buildReportLine"));
+    CHECK(has(report, "dayDataFile(sys, \"IR\""));
+
+    std::string cmd = readSrc("command_executor.cpp");
+    CHECK(has(cmd, "ir_report.h"));
+    CHECK(has(cmd, "irDayReportBuild"));
+
+    std::string csvh = readSrc("modbus_csv.h");
+    CHECK(has(csvh, "ENABLE_MODBUS==1 || ENABLE_IR_CLIMATE==1"));
+}
+
+TEST_CASE("IR scheduling: config API persists schedule and runtime executes transitions") {
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "parseScheduleJson"));
+    CHECK(has(h, "irRuntimeReloadConfig"));
+    CHECK(has(h, "schedule"));
+    CHECK(has(h, "invalid schedule"));
+
+    std::string rt = readSrc("ir_runtime.cpp");
+    CHECK(has(rt, "IrRunner::step"));
+    CHECK(has(rt, "IrTx::sendRaw"));
+    CHECK(has(rt, "irRuntimePollSchedule"));
+    CHECK(has(rt, "kActionSchedule"));
+    CHECK(has(rt, "kActionOff"));
+
+    std::string cfgc = readSrc("ir_config.cpp");
+    CHECK(has(cfgc, "parseScheduleJson"));
+}

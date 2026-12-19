@@ -160,6 +160,13 @@
   #define ENABLE_NET_SNIFFER        0   // passive Ethernet sniffer (P4 RMII mirror port)
 #endif
 
+#ifndef ENABLE_IR_CLIMATE
+  #define ENABLE_IR_CLIMATE          0   // IR climate controller (TX/RX)
+#endif
+#ifndef ENABLE_PAGE_IR
+  #define ENABLE_PAGE_IR             ENABLE_IR_CLIMATE
+#endif
+
 // --- Ethernet ---
 #ifndef ENABLE_ETHERNET
   #if defined(ENABLE_ETHERNET_W5500)

@@ -3,6 +3,7 @@
 // All extern dependencies are declared in commands.h.
 
 #include "s7_report.h"
+#include "ir_report.h"
 #include "omron_report.h"
 #include "commands.h"
 #include "email_message_builder.h"
@@ -540,6 +541,9 @@ static void _emailDayAppendSources(String& body, const char* dateSuf) {
 #endif
 #if ENABLE_IPG_LASER==1
     { String s; if (ipgDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
+#endif
+#if ENABLE_IR_CLIMATE==1
+    { String s; if (irDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
 #endif
 }
 

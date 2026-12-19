@@ -27,7 +27,7 @@
     <div class='lp-section'>
       <div class='lp-section-title'>Vista</div>
       <div class='lp-row'>
-        <label style='color:var(--acc)'>📊 Metrics via tabs in the top bar</label>
+        <label style='color:var(--acc-text)'>📊 Metrics via tabs in the top bar</label>
       </div>
       <div class='lp-row'>
         <label>📈 Type</label>
@@ -138,7 +138,13 @@
 <!-- ===== BANNER ===== -->
 <div class='banner'>
   <h1>📊 Monitoring Charts</h1>
-  <p data-i18n='sensorChartsTitle'>Página com Processamento Local</p>
+  <p data-i18n='sensorChartsTitle'>Page with local processing</p>
+</div>
+
+<!-- Shown when this firmware has no chartable source at all (see chartNoSourcesNeeded) -->
+<div id='chartNoSources' class='no-sources' style='display:none'>
+  <b data-i18n='chartNoSourcesTitle'>No chart sources on this device</b>
+  <div id='chartNoSourcesMsg' style='margin-top:4px'></div>
 </div>
 
 <!-- ===== CONTROL BAR (2 rows) ===== -->
@@ -147,8 +153,8 @@
   <!-- Row 1: Auto‑Refresh + Metrics + File selects -->
   <div class='cr'>
     <div class='cb-actions'>
-      <div style='font-size:9px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.3px'>Refresh</div>
-      <select id='arInterval' onchange='_applyAutoRefresh()' style='background:var(--c2);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:3px 4px;font-size:10px;cursor:pointer' title='Auto-refresh interval (live data only)'>
+      <div style='font-size:11px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:.3px'>Refresh</div>
+      <select id='arInterval' onchange='_applyAutoRefresh()' style='background:var(--c2);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:3px 4px;font-size:11px;cursor:pointer' title='Auto-refresh interval (live data only)'>
         <option value='0'>&#9208; Off</option>
         <option value='30'>30s</option>
         <option value='60'>1min</option>
@@ -160,7 +166,7 @@
 
     <div class='cg'>
       <label>G1</label>
-      <select id='chart1Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:10px' title='Chart 1 metric' data-i18n-title='chartTipType'>
+      <select id='chart1Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:11px' title='Chart 1 metric' data-i18n-title='chartTipType'>
         <option value='temp' selected>🌡️ Temp</option>
         <option value='humidity'>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -169,7 +175,7 @@
         <option value='altitude'>⛰️ Alt</option>
       </select>
       <label id='lbl1y2' style='display:none;margin-top:2px'>G1 Y2</label>
-      <select id='chart1Type2' style='display:none;padding:3px 4px;font-size:10px' onchange='rerender();savePref()' title='Chart 1 Y2 metric' data-i18n-title='chartTipType'>
+      <select id='chart1Type2' style='display:none;padding:3px 4px;font-size:11px' onchange='rerender();savePref()' title='Chart 1 Y2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity' selected>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -178,7 +184,7 @@
 
     <div class='cg'>
       <label>G2</label>
-      <select id='chart2Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:10px' title='Chart 2 metric' data-i18n-title='chartTipType'>
+      <select id='chart2Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:11px' title='Chart 2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity' selected>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -187,7 +193,7 @@
         <option value='altitude'>⛰️ Alt</option>
       </select>
       <label id='lbl2y2' style='display:none;margin-top:2px'>G2 Y2</label>
-      <select id='chart2Type2' style='display:none;padding:3px 4px;font-size:10px' onchange='rerender();savePref()' title='Chart 2 Y2 metric' data-i18n-title='chartTipType'>
+      <select id='chart2Type2' style='display:none;padding:3px 4px;font-size:11px' onchange='rerender();savePref()' title='Chart 2 Y2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity'>💧 Hum</option>
         <option value='pressure' selected>🌊 Press</option>
@@ -196,7 +202,7 @@
 
     <div class='cg'>
       <label>G3</label>
-      <select id='chart3Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:10px' title='Chart 3 metric' data-i18n-title='chartTipType'>
+      <select id='chart3Type' onchange='rerender();savePref()' style='padding:3px 4px;font-size:11px' title='Chart 3 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity'>💧 Hum</option>
         <option value='pressure' selected>🌊 Press</option>
@@ -205,7 +211,7 @@
         <option value='altitude'>⛰️ Alt</option>
       </select>
       <label id='lbl3y2' style='display:none;margin-top:2px'>G3 Y2</label>
-      <select id='chart3Type2' style='display:none;padding:3px 4px;font-size:10px' onchange='rerender();savePref()' title='Chart 3 Y2 metric' data-i18n-title='chartTipType'>
+      <select id='chart3Type2' style='display:none;padding:3px 4px;font-size:11px' onchange='rerender();savePref()' title='Chart 3 Y2 metric' data-i18n-title='chartTipType'>
         <option value='temp'>🌡️ Temp</option>
         <option value='humidity' selected>💧 Hum</option>
         <option value='pressure'>🌊 Press</option>
@@ -216,33 +222,37 @@
 
     <div class='cg' id='sdFileCg'>
       <label>Sensors</label>
-      <select id='dailyFile' style='padding:3px 4px;font-size:10px' title='Sensor data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='dailyFile' style='padding:3px 4px;font-size:11px' title='Sensor data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
     <div class='cg' id='rs232FileCg'>
       <label>RS232</label>
-      <select id='rs232DailyFile' style='padding:3px 4px;font-size:10px' title='RS232 data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='rs232DailyFile' style='padding:3px 4px;font-size:11px' title='RS232 data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
     <div class='cg' id='modbusFileCg'>
       <label>Modbus</label>
-      <select id='modbusDailyFile' style='padding:3px 4px;font-size:10px' title='Modbus data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='modbusDailyFile' style='padding:3px 4px;font-size:11px' title='Modbus data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+    </div>
+    <div class='cg' id='s7FileCg'>
+      <label>S7</label>
+      <select id='s7DailyFile' style='padding:3px 4px;font-size:11px' title='S7 data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
     <div class='cg' id='proxFileCg'>
       <label>Proximity</label>
-      <select id='proxDailyFile' style='padding:3px 4px;font-size:10px' title='Proximity data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
+      <select id='proxDailyFile' style='padding:3px 4px;font-size:11px' title='Proximity data file' data-i18n-title='chartTipDailyFile'><option value=''>--</option></select>
     </div>
   </div>
 
   <!-- Row 2: Presets + Action buttons -->
   <div class='cr'>
     <div class='cb-actions'>
-      <button class='tbtn' onclick='applyPreset("live")' style='font-size:10px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🔴 Live</button>
-      <button class='tbtn' onclick='applyPreset("8h")' style='font-size:10px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🕗 8h</button>
-      <button class='tbtn' onclick='applyPreset("day")' style='font-size:10px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>📅 Day</button>
+      <button class='tbtn' onclick='applyPreset("live")' style='font-size:11px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🔴 Live</button>
+      <button class='tbtn' onclick='applyPreset("8h")' style='font-size:11px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>🕗 8h</button>
+      <button class='tbtn' onclick='applyPreset("day")' style='font-size:11px;padding:4px 7px' title='Apply presets' data-i18n-title='chartTipPreset'>📅 Day</button>
     </div>
     <div class='cb-sep'></div>
-    <button class='tbtn' onclick='forceFreshData()' style='font-size:10px;padding:4px 7px' title='Force fresh data' data-i18n-title='chartTipForceFresh'>🔄 Refresh</button>
-    <button class='tbtn' onclick='exportCSV()' style='font-size:10px;padding:4px 7px' title='Export CSV' data-i18n-title='chartTipExport'>📄 CSV</button>
-    <button class='tbtn' onclick='saveAllCharts()' style='font-size:10px;padding:4px 7px' title='Save all charts' data-i18n-title='chartTipSaveAll'>💾 PNG</button>
+    <button class='tbtn' onclick='forceFreshData()' style='font-size:11px;padding:4px 7px' title='Force fresh data' data-i18n-title='chartTipForceFresh'>🔄 Refresh</button>
+    <button class='tbtn' onclick='exportCSV()' style='font-size:11px;padding:4px 7px' title='Export CSV' data-i18n-title='chartTipExport'>📄 CSV</button>
+    <button class='tbtn' onclick='saveAllCharts()' style='font-size:11px;padding:4px 7px' title='Save all charts' data-i18n-title='chartTipSaveAll'>💾 PNG</button>
   </div>
 
 </div>
@@ -255,6 +265,31 @@
   <span class='edge'>⏱️ <strong id='lastUpd'>--</strong></span>
   <span class='mid'>👁️ <strong id='viewInfo'>--</strong></span>
   <span class='edge'>📊 <strong id='ptCount'>--</strong></span>
+</div>
+
+<!-- ===== WEATHER STATION ===== -->
+<div class='wbox' id='weatherBlock'>
+  <div class='whead'>
+    <span class='wtitle' data-i18n='weatherBlockTitle'>Weather station</span>
+    <div class='cb-actions'>
+      <select id='wRange' onchange='loadWeatherHistory()' title='Weather history range' data-i18n-title='weatherBlockTitle'>
+        <option value='24h' data-i18n='weatherRange24h'>24 h</option>
+        <option value='7d' data-i18n='weatherRange7d'>7 d</option>
+      </select>
+      <button class='tbtn' onclick='exportWeatherCsv()' title='Export CSV' data-i18n-title='weatherExportCsv' data-i18n='weatherExportCsv'>Export CSV</button>
+    </div>
+  </div>
+  <div class='wcards'>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherTemp'>Temperature</div><div class='wval' id='wTemp'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherHumidity'>Humidity</div><div class='wval' id='wHum'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherPressure'>Pressure</div><div class='wval' id='wPress'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherTrend'>Trend</div><div class='wval' id='wTrendT'>--</div><div class='wval' id='wTrendP'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherDewPoint'>Dew point</div><div class='wval' id='wDew'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherHeatIndex'>Heat index</div><div class='wval' id='wHeat'>--</div></div>
+    <div class='wcard'><div class='wlbl' data-i18n='weatherProbes'>Probes</div><div class='wval' id='wProbes'>--</div></div>
+  </div>
+  <div id='wSts' class='wsts'></div>
+  <div class='wchart'><canvas id='cvW'></canvas></div>
 </div>
 
 <!-- ===== CHARTS ===== -->
@@ -478,6 +513,9 @@ function getMetricMeta(mkey){
 
 // Return the right data source for a given metric key.
 function pickData(mkey){
+  var _cs=chsrcOf(mkey);                 // S7 / Amada / IPG: own day .chart
+  if(_cs)return chsrcCache[_cs]||{};
+  if(mkey.indexOf('tdk_')===0)return tdkData||{};
   if(isRS232Metric(mkey))return cachedDataRS232||{};
   if(isModbusMetric(mkey))return cachedDataModbus||{};
   if(isProximityMetric(mkey))return cachedDataProximity||{};
@@ -614,7 +652,7 @@ function registerChartPlugins(){
       ctx.lineWidth=1;
       ctx.setLineDash([5,4]);
       ctx.font='10px Segoe UI,sans-serif';
-      ctx.fillStyle='#64748b';
+      ctx.fillStyle='#94a3b8';
       ctx.textAlign='center';
       brk.forEach(function(b){
         var x=xS.getPixelForValue(b.idx);
@@ -685,7 +723,7 @@ function metricColor(key,val){
 
 // Theme palette for Chart.js (grid, tick, tooltip)
 var TH={
-  dark:  {grid:'#2d3f55',tick:'#64748b',ttbg:'#0f172a',tttt:'#e2e8f0',ttbd:'#94a3b8'},
+  dark:  {grid:'#2d3f55',tick:'#94a3b8',ttbg:'#0f172a',tttt:'#e2e8f0',ttbd:'#94a3b8'},
   sky:   {grid:'#bfdbfe',tick:'#0369a1',ttbg:'#fff',tttt:'#0c4a6e',ttbd:'#0369a1'},
   forest:{grid:'#bbf7d0',tick:'#047857',ttbg:'#fff',tttt:'#064e3b',ttbd:'#047857'},
   warm:  {grid:'#fde68a',tick:'#92400e',ttbg:'#fff',tttt:'#78350f',ttbd:'#92400e'}
@@ -698,7 +736,10 @@ var MET={
   pressure:{title:'Atmospheric Pressure', color:'#06b6d4',unit:'hPa',sym:'hPa',lbl:'Pressure'},
   dew:     {title:'Dew Point',            color:'#8b5cf6',unit:'C',  sym:'°C', lbl:'Dew Point'},
   heat:    {title:'Heat Index',           color:'#f59e0b',unit:'C',  sym:'°C', lbl:'Heat Index'},
-  altitude:{title:'Altitude',             color:'#10b981',unit:'m',  sym:'m',  lbl:'Altitude'}
+  altitude:{title:'Altitude',             color:'#10b981',unit:'m',  sym:'m',  lbl:'Altitude'},
+  tdk_v:   {title:'Voltage (TDK)',        color:'#2563eb',unit:'V',  sym:'V',  lbl:'TDK V'},
+  tdk_i:   {title:'Current (TDK)',        color:'#d97706',unit:'A',  sym:'A',  lbl:'TDK A'},
+  tdk_p:   {title:'Power (TDK)',          color:'#059669',unit:'W',  sym:'W',  lbl:'TDK W'}
 };
 
 // Show/hide Y2 selects based on whether dual style is active
@@ -733,7 +774,7 @@ var DPAIR={
 };
 
 // Chart title emojis
-var EMOJI={temp:'🌡️',humidity:'💧',pressure:'🌊',dew:'💦',heat:'🔥',altitude:'⛰️'};
+var EMOJI={temp:'🌡️',humidity:'💧',pressure:'🌊',dew:'💦',heat:'🔥',altitude:'⛰️',tdk_v:'⚡',tdk_i:'⚡',tdk_p:'⚡'};
 
 // Extra slot metadata loaded at init from /api/sensor-slots
 var extraSlotsMeta = [];  // Array of {slot, enabled, name, label, unit, scale}
@@ -878,7 +919,12 @@ function getData(key,d){
   if(key.indexOf('mb_')===0) return d[key]||[];
   // Proximity column: key = 'prox_ch<N>_in|out|ppm'
   if(key.indexOf('prox_ch')===0) return d[key]||[];
-  return [];
+  // TDK-Lambda PSU (own ring, filled by tdkLoad)
+  if(key==='tdk_v'||key==='tdk_i'||key==='tdk_p') return d[key]||[];
+  // Own-source sections (S7, Omron, and any future <tag>_ source): the day JSON carries
+  // one array per CSV key, so read it by name. Without this the series was always empty
+  // and the chart drew an empty legend ("word_0 ()") for 41 loaded points.
+  return d[key]||[];
 }
 
 // ===== Y-RANGE =====
@@ -1623,6 +1669,7 @@ async function loadDailyFiles(){
 }
 
 async function loadRS232DailyFiles(){
+  var _c=await ensureChartCaps(); if(_c && _c.rs232===false) return;
   try{
     var files=await fetchChartJson('/api/rs232-history-files',null,2),sel=document.getElementById('rs232DailyFile');
     if(!sel)return;
@@ -1634,6 +1681,7 @@ async function loadRS232DailyFiles(){
 }
 
 async function loadRS232Meta(selectedDate){
+  var _c=await ensureChartCaps(); if(_c && _c.rs232===false) return;
   try{
     var url='/api/rs232-cols';
     if(selectedDate)url+='?date='+encodeURIComponent(selectedDate);
@@ -1668,6 +1716,7 @@ async function filterMetricsByCapabilities(){
   try{
     var r=await fetch('/api/chart-caps',{cache:'no-store'});if(!r.ok)return;
     var caps=await r.json();
+    window.__chartCaps=caps;   // gate for RS232-only endpoints (avoids 404s when not compiled)
     var selIds=['chart1Type','chart2Type','chart3Type','chart1Type2','chart2Type2','chart3Type2'];
     // Hide SD/Env+Gas Day picker when neither ambient nor gas sensors are compiled.
     if(!caps.sensors){
@@ -1705,6 +1754,9 @@ async function filterMetricsByCapabilities(){
       fixDefault(document.getElementById('chart2Type2'),2);
       fixDefault(document.getElementById('chart3Type2'),0);
     }
+    for(var _ck in CHSRC){
+      if(caps[_ck]===false){var _cg=document.getElementById(_ck+'FileCg');if(_cg)_cg.style.display='none';}
+    }
     if(!caps.modbus){
       // Modbus charts not compiled: hide the day picker and remove any injected mb_ options.
       var mbCg=document.getElementById('modbusFileCg');
@@ -1723,10 +1775,27 @@ async function filterMetricsByCapabilities(){
         Array.from(sel.options).forEach(function(o){if(o.value.indexOf('prox_ch')===0)sel.removeChild(o);});
       });
     }
+    // Open configured for the module that owns the RS232 port right now.
+    applyActiveModule(caps);
   }catch(e){}
 }
 
+// Capability probe, fetched once and reused. Needed before any RS232-only call:
+// on packs without RS232 charts those endpoints 404 and spam the console.
+async function ensureChartCaps(){
+  if(window.__chartCaps) return window.__chartCaps;
+  try{
+    var r=await fetch('/api/chart-caps',{cache:'no-store'});
+    if(r.ok) window.__chartCaps=await r.json();
+  }catch(e){}
+  return window.__chartCaps;
+}
+
 async function ensureRS232Ready(){
+  // Pack without RS232 charts: skip /api/rs232-cols + /api/rs232-history-files
+  // entirely (they 404 and spam the console).
+  var caps=await ensureChartCaps();
+  if(caps && caps.rs232===false) return false;
   var wantedDate='';
   try{
     var rsSel=document.getElementById('rs232DailyFile');
@@ -1854,6 +1923,7 @@ async function loadRS232Data(){
   }
 }
 async function loadModbusDailyFiles(){
+  var _c=await ensureChartCaps(); if(_c && _c.modbus===false) return;
   try{
     var files=await fetchChartJson('/api/modbus-chart-files',null,2),sel=document.getElementById('modbusDailyFile');
     if(!sel)return;
@@ -1865,6 +1935,7 @@ async function loadModbusDailyFiles(){
 }
 
 async function loadModbusMeta(selectedDate){
+  var _c=await ensureChartCaps(); if(_c && _c.modbus===false) return;
   try{
     var url='/api/modbus-chart-cols';
     if(selectedDate)url+='?date='+encodeURIComponent(selectedDate);
@@ -1895,6 +1966,7 @@ async function loadModbusMeta(selectedDate){
 }
 
 async function ensureModbusReady(){
+  var _c=await ensureChartCaps(); if(_c && _c.modbus===false) return false;
   var wantedDate='';
   try{
     var mbSel=document.getElementById('modbusDailyFile');
@@ -1934,9 +2006,146 @@ function requestModbusMetaSoon(){
   ensureModbusReady();
 }
 
+// ===== NAMED CHART SOURCES (own day .chart + /api/<src>-chart-*) =====
+// S7 keeps its own chart file and endpoints; the contract is the same as
+// Modbus (files / cols / data), so one table drives it. A second source (Amada,
+// IPG) is a row here plus a <select> in the toolbar.
+var CHSRC={
+  omron:{label:'Omron',base:'/api/omron-chart',prefix:'omron_',icon:'\uD83D\uDCE1',
+      colors:['#f472b6','#38bdf8','#fbbf24','#34d399','#a78bfa','#fb7185']},
+  s7:{label:'S7',base:'/api/s7-chart',prefix:'s7_',icon:'\uD83D\uDD0C',
+      colors:['#22d3ee','#a855f7','#f59e0b','#10b981','#3b82f6','#ef4444','#e879f9','#84cc16']}
+};
+var chsrcCache={},chsrcMetaDate={},chsrcLoaded={},chsrcPromise={};
+
+// Depois de a meta da fonte carregar, põe a 1.ª coluna no gráfico 1 se ainda
+// não houver nenhuma série dessa fonte seleccionada (senão o utilizador tem de
+// adivinhar que as opções apareceram).
+function chsrcAutoPick(k){
+  var def=CHSRC[k], first=null, any=false;
+  var ids=['chart1Type','chart2Type','chart3Type'];
+  ids.forEach(function(id){
+    var s=document.getElementById(id); if(!s) return;
+    for(var i=0;i<s.options.length;i++){
+      var v=s.options[i].value;
+      if(v.indexOf(def.prefix)===0){ if(!first) first=v; if(s.value===v) any=true; }
+    }
+  });
+  if(!first||any) return;
+  var c1=document.getElementById('chart1Type');
+  if(!c1) return;
+  c1.value=first;
+  if(typeof refreshCharts==='function') { try{ refreshCharts(); }catch(e){} }
+}
+
+// Mostra um seletor de ficheiro só quando há ficheiros: a caixa do módulo
+// (RS232/MODBUS/S7) aparece apenas se aquele módulo tiver dados do dia.
+function updateFileChips(){
+  var pairs=[['rs232DailyFile','rs232FileCg'],['modbusDailyFile','modbusFileCg'],
+             ['s7DailyFile','s7FileCg'],['proxDailyFile','proxFileCg'],['dailyFile','sdFileCg']];
+  pairs.forEach(function(pr){
+    var sel=document.getElementById(pr[0]), cg=document.getElementById(pr[1]);
+    if(!sel||!cg) return;
+    if(cg.getAttribute('data-hidden-by-caps')==='1') return;
+    cg.style.display = (sel.options.length>1) ? '' : 'none';
+  });
+}
+
+function chsrcOf(mkey){
+  for(var k in CHSRC){if(mkey.indexOf(CHSRC[k].prefix)===0)return k;}
+  return null;
+}
+function isChsrcMetric(mkey){return chsrcOf(mkey)!==null;}
+function chsrcEl(k,suffix){return document.getElementById(k+suffix);}
+
+async function loadChsrcFiles(k){
+  var def=CHSRC[k],sel=chsrcEl(k,'DailyFile'),cg=chsrcEl(k,'FileCg');
+  if(!sel)return;
+  try{
+    var files=await fetchChartJson(def.base+'-files',null,1);
+    if(!files||!files.length){if(cg)cg.style.display='none';return;}
+    var prev=sel.value;
+    sel.innerHTML="<option value=''>--</option>";
+    files.slice().sort().reverse().forEach(function(f){
+      var o=document.createElement('option');o.value=f;o.textContent=def.icon+' '+f;sel.appendChild(o);
+    });
+    if(prev&&Array.from(sel.options).some(function(o){return o.value===prev;}))sel.value=prev;
+    if(cg)cg.style.display='';
+    updateFileChips();
+  }catch(e){if(cg)cg.style.display='none';}
+}
+
+async function loadChsrcMeta(k,selectedDate){
+  var def=CHSRC[k],_c=await ensureChartCaps();
+  if(_c&&_c[k]===false)return false;
+  var selIds=['chart1Type','chart2Type','chart3Type','chart1Type2','chart2Type2','chart3Type2'];
+  selIds.forEach(function(id){
+    var s=document.getElementById(id);if(!s)return;
+    Array.from(s.options).forEach(function(o){if(chsrcOf(o.value)===k)s.removeChild(o);});
+  });
+  try{
+    var url=def.base+'-cols';
+    if(selectedDate)url+='?date='+encodeURIComponent(selectedDate);
+    var d=await fetchChartJson(url,null,1);
+    chsrcMetaDate[k]=d.date||selectedDate||'';
+    var n=d.cols||0,keys=Array.isArray(d.col_names)?d.col_names:[];
+    var colors=def.colors||['#06b6d4','#84cc16','#f97316','#a855f7','#ec4899','#eab308','#6366f1','#f43f5e','#10b981','#ef4444','#3b82f6','#14b8a6'];
+    for(var i=0;i<n;i++){
+      var key=keys.length>i?keys[i]:(def.prefix+i);
+      var lbl=key.replace(new RegExp('^'+def.prefix+'\\d+_'),'');
+      if(lbl===key&&key.indexOf(def.prefix)===0)lbl=key.substring(def.prefix.length);
+      MET[key]={title:lbl,color:colors[i%colors.length],unit:'',sym:'',lbl:lbl};
+      EMOJI[key]=def.icon;
+      selIds.forEach(function(id){
+        var s=document.getElementById(id);if(!s)return;
+        var o=document.createElement('option');o.value=key;o.textContent=def.icon+' '+lbl;s.appendChild(o);
+      });
+    }
+    return n>0;
+  }catch(e){return false;}
+}
+
+async function ensureChsrcReady(k){
+  var sel=chsrcEl(k,'DailyFile'),wanted=sel?sel.value:'';
+  if(chsrcLoaded[k]&&((wanted&&chsrcMetaDate[k]===wanted)||(!wanted&&chsrcMetaDate[k])))return true;
+  if(chsrcPromise[k])return chsrcPromise[k];
+  chsrcPromise[k]=(async function(){
+    var ok=await loadChsrcMeta(k,wanted);
+    await loadChsrcFiles(k);
+    if(wanted){var s=chsrcEl(k,'DailyFile');if(s&&Array.from(s.options).some(function(o){return o.value===wanted;}))s.value=wanted;}
+    chsrcLoaded[k]=true;chsrcPromise[k]=null;
+    return ok;
+  })().catch(function(){chsrcPromise[k]=null;return false;});
+  return chsrcPromise[k];
+}
+
+async function loadChsrcData(k){
+  syncPresetRange();
+  var def=CHSRC[k],sel=chsrcEl(k,'DailyFile'),date=sel?sel.value:'';
+  var base=def.base+'-data',cacheKey='scv3_'+k+'_cache',url=base;
+  if(date){url+='?date='+encodeURIComponent(date);}
+  else if(currentPreset==='day'){
+    var pd=await dayProdData(base,cacheKey,def.label);
+    if(pd){chsrcCache[k]=pd.data;return;}
+    url+='?from='+encodeURIComponent(String(Math.max(0,rangeStartTs||0)))+'&_now='+encodeURIComponent(String(currentMinuteCacheBucket()));
+  } else if(currentPreset==='live'||currentPreset==='8h'){
+    url+='?from='+encodeURIComponent(String(Math.max(0,rangeStartTs||0)));
+  } else {url+='?mode=day';}
+  try{
+    var cached=readLocalChartCache(cacheKey,url);
+    if(cached){chsrcCache[k]=cached;return;}
+    showStsLoading((date?'Loading '+def.label+' file '+date:'Receiving '+def.label+' data')+'\u2026');
+    chsrcCache[k]=await fetchChartJson(url,null,1);
+    writeLocalChartCache(cacheKey,url,chsrcCache[k]);
+  }catch(e){
+    chsrcCache[k]=readLocalChartCacheFallback(cacheKey,url)||null;
+  }
+}
+
 // === Proximity chart helpers ===
 
 async function loadProximityDailyFiles(){
+  var _c=await ensureChartCaps(); if(_c && _c.proximity===false) return;
   try{
     var files=await fetchChartJson('/api/proximity-chart-files',null,1);
     var cg=document.getElementById('proxFileCg');
@@ -1953,6 +2162,7 @@ async function loadProximityDailyFiles(){
 }
 
 async function loadProximityMeta(selectedDate){
+  var _c=await ensureChartCaps(); if(_c && _c.proximity===false) return;
   try{
     var url='/api/proximity-chart-cols'+(selectedDate?'?date='+encodeURIComponent(selectedDate):'');
     var d=await fetchChartJson(url,null,1);
@@ -1981,6 +2191,7 @@ async function loadProximityMeta(selectedDate){
 }
 
 async function ensureProximityReady(){
+  var _c=await ensureChartCaps(); if(_c && _c.proximity===false) return false;
   var wantedDate='';
   try{
     var prxSel=document.getElementById('proxDailyFile');
@@ -2078,6 +2289,7 @@ async function loadProximityData(){
 
 async function refreshCharts(){
   var bypassWasActive=bypassLocalCacheOnce;
+  updateFileChips();
   showStsLoading('Updating charts\u2026');
   try{
   var style=document.getElementById('chartStyle').value;
@@ -2095,6 +2307,8 @@ async function refreshCharts(){
   var needRS232=activeKeys.some(function(key){return isRS232Metric(key);});
   var needModbus=activeKeys.some(function(key){return isModbusMetric(key);});
   var needProximity=activeKeys.some(function(key){return isProximityMetric(key);});
+  var needChsrc={};
+  activeKeys.forEach(function(key){var s=chsrcOf(key);if(s)needChsrc[s]=true;});
   var data=needSensors?await loadData():{};
   if(needRS232){
     var ok=await ensureRS232Ready();
@@ -2120,7 +2334,10 @@ async function refreshCharts(){
       await loadProximityData();
     }
   }
-  if(!data&&!needRS232&&!needModbus&&!needProximity)return;
+  for(var _sk in needChsrc){
+    if(await ensureChsrcReady(_sk))await loadChsrcData(_sk);
+  }
+  if(!data&&!needRS232&&!needModbus&&!needProximity&&!Object.keys(needChsrc).length)return;
   if(!data)data={};
   t1=ensureChartMetricWithData('chart1Type','temp');
   t2=ensureChartMetricWithData('chart2Type','humidity');
@@ -2174,7 +2391,10 @@ function getTip(key){
     pressure:'Atmospheric pressure measured by BMP280. Sea-level corrected.',
     dew:'Dew point measured/calculated from temperature and humidity',
     heat:'Heat index measured/calculated (above 27°C)',
-    altitude:'Estimated altitude based on atmospheric pressure'
+    altitude:'Estimated altitude based on atmospheric pressure',
+    tdk_v:'Measured output voltage from the TDK-Lambda module (its own poll ring)',
+    tdk_i:'Measured output current from the TDK-Lambda module',
+    tdk_p:'Voltage x current, computed by the page from the TDK ring'
   };
   // Extra sensor slot: return slot label + unit from metadata
   if(key.indexOf('extra_')===0){
@@ -2186,6 +2406,9 @@ function getTip(key){
   if(key.indexOf('rs232_col')===0){var m=MET[key];return 'RS232: '+(m&&m.title?m.title:'col '+key.replace('rs232_col',''));}
   // Modbus column: human label from register name
   if(key.indexOf('mb_')===0){var mm=MET[key];return 'Modbus: '+(mm&&mm.title?mm.title:key);}
+  // Named chart source (S7): human register label from the chart meta
+  var _cs=chsrcOf(key);
+  if(_cs){var _sm=MET[key];return CHSRC[_cs].label+': '+(_sm&&_sm.title?_sm.title:key);}
   // Proximity column: channel number + metric type (in/out/ppm)
   if(key.indexOf('prox_ch')===0){var pm=MET[key];return 'Proximity: '+(pm&&pm.title?pm.title:key);}
   return tips[key]||'Measurement metric';
@@ -2264,7 +2487,8 @@ function exportCSV(){
   var hasProximity=adapters.some(function(adapter){return isProximityMetric(adapter.key);});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download=((hasRS232||hasModbus||hasProximity)?'charts_mixed_':'sensor_')+Date.now()+'.csv';
+  var hasChsrc=adapters.some(function(adapter){return isChsrcMetric(adapter.key);});
+  a.download=((hasRS232||hasModbus||hasProximity||hasChsrc)?'charts_mixed_':'sensor_')+Date.now()+'.csv';
   a.click();
   showSts('CSV exported!',true);
 }
@@ -2327,6 +2551,139 @@ function hideStsLoading(){
 }
 
 // ===== RERENDER (no fetch) =====
+// TDK-Lambda PSU as an automatic chart source: no sensor build and no setup.
+// The module serves [age_s, volts, amps] (oldest first); when the pack compiles
+// it, G1/G2/G3 are pointed at V/A/P and the three charts draw the PSU ring.
+var tdkData={labels:[],timestamps:[],tdk_v:[],tdk_i:[],tdk_p:[],count:0};
+var tdkTimer=null;
+function tdkChartPoints(samples,nowMs){
+  var labels=[],ts=[],v=[],i=[],p=[];
+  for(var k=0;k<samples.length;k++){
+    var s=samples[k]; if(!s||s.length<3)continue;
+    var age=Number(s[0]); if(!isFinite(age))continue;
+    var vv=Number(s[1]),ii=Number(s[2]);
+    if(!isFinite(vv)||!isFinite(ii))continue;
+    var t=nowMs-age*1000,d=new Date(t);
+    labels.push(('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2));
+    // The page's timestamps are epoch SECONDS (fmtTs multiplies by 1000).
+    ts.push(Math.floor(t/1000));
+    v.push(+vv.toFixed(2)); i.push(+ii.toFixed(3)); p.push(+(vv*ii).toFixed(1));
+  }
+  return {labels:labels,timestamps:ts,v:v,i:i,p:p};
+}
+// Chart selection follows the ACTIVE RS232 module: TDK draws its own ring,
+// Amada/IPG/RAMBOX draw the logged RS232 columns. With no module active the
+// page keeps the sensor defaults (or the "no sources" guard).
+function rs232AutoConfigure(){
+  var map=[['chart1Type','rs232_col1'],['chart2Type','rs232_col2'],['chart3Type','rs232_col3']];
+  var any=false;
+  map.forEach(function(p){
+    var sel=document.getElementById(p[0]);if(!sel)return;
+    if(sel.querySelector("option[value='"+p[1]+"']")){sel.value=p[1];any=true;}
+  });
+  if(typeof syncDualSelectors==='function')syncDualSelectors();
+  if(any&&typeof rerender==='function')rerender();
+  return any;
+}
+function applyActiveModule(caps){
+  var a=(caps&&caps.active)||'none';
+  if(a==='tdk'&&caps&&caps.tdk){tdkAutoConfigure();return 'tdk';}
+  if(a==='structures'||a==='ipg'||a==='rambox'){return rs232AutoConfigure()?a:'none';}
+  return 'none';
+}
+
+function tdkAutoConfigure(){
+  var ids=['chart1Type','chart2Type','chart3Type','chart1Type2','chart2Type2','chart3Type2'];
+  ids.forEach(function(id){
+    var sel=document.getElementById(id); if(!sel)return;
+    if(sel.querySelector("option[value='tdk_v']"))return;
+    [['tdk_v','⚡ TDK V'],['tdk_i','⚡ TDK A'],['tdk_p','⚡ TDK W']].forEach(function(o){
+      var op=document.createElement('option');op.value=o[0];op.textContent=o[1];
+      sel.appendChild(op);
+    });
+  });
+  // Dual line: voltage on Y, current on Y2 in the first chart; power next; a
+  // third chart keeps the current so no metric is hidden.
+  var style=document.getElementById('chartStyle'); if(style)style.value='dual';
+  var set=function(id,key){var el=document.getElementById(id);if(el)el.value=key;};
+  set('chart1Type','tdk_v'); set('chart1Type2','tdk_i');
+  set('chart2Type','tdk_p'); set('chart2Type2','tdk_i');
+  set('chart3Type','tdk_i'); set('chart3Type2','tdk_v');
+  // Titles follow the source (rerender() does not relabel them itself).
+  var titles=[['ct1','⚡ Voltage & Current (TDK)','Voltage on the left axis, current on the right, from the TDK-Lambda module'],
+              ['ct2','⚡ Power (TDK)','Voltage x current, computed by the page from the module ring'],
+              ['ct3','⚡ Current (TDK)','Measured output current from the TDK-Lambda module']];
+  titles.forEach(function(x){var el=document.getElementById(x[0]);if(el)el.innerHTML=x[1]+"<span class='tip' title='"+x[2]+"'>?</span>";});
+  if(typeof syncDualSelectors==='function') syncDualSelectors();
+}
+
+// Update the three charts in place (no destroy): a full rerender every tick
+// cleared the canvases for a frame and the screenshot could catch that gap.
+function tdkPaint(){
+  var k1=document.getElementById('chart1Type').value;
+  if(!window.chart1||!chart1||k1.indexOf('tdk_')!==0){ rerender(); return; }
+  var k2=document.getElementById('chart2Type').value;
+  var k3=document.getElementById('chart3Type').value;
+  updChart(chart1,getMetricAdapter(k1,true),1);
+  updChart(chart2,getMetricAdapter(k2,true),2);
+  updChart(chart3,getMetricAdapter(k3,true),3);
+  [chart1,chart2,chart3].forEach(function(c){if(c)c.update('none');});
+}
+
+function tdkLoad(){
+  fetch('/api/tdk-lambda-samples?n=240',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){
+    if(!d||!d.success)return;
+    var pts=tdkChartPoints(d.samples||[],Date.now());
+    tdkData.labels=pts.labels;
+    tdkData.timestamps=pts.timestamps;
+    tdkData.tdk_v=pts.v; tdkData.tdk_i=pts.i; tdkData.tdk_p=pts.p;
+    tdkData.count=pts.v.length;
+    if(!tdkData.count) return;
+    // The first fetch may land before window.load creates the three charts.
+    if(typeof chart1==='undefined'||(!chart1&&!chart2&&!chart3)){
+      tdkData.retry=(tdkData.retry||0)+1;
+      if(tdkData.retry<=6){setTimeout(tdkLoad,700);return;}
+    }
+    tdkData.retry=0;
+    // The page's own refresh resets a metric with no data in its cache to the
+    // first sensor key ('temp'); re-apply the TDK selection when that happened.
+    var s1=document.getElementById('chart1Type');
+    if(s1&&s1.value.indexOf('tdk_')!==0) tdkAutoConfigure();
+    tdkPaint();
+  }).catch(function(){});
+}
+function tdkEnable(){
+  if(typeof Chart==='undefined'){   // Chart.js is deferred: retry once it is loaded
+    window.addEventListener('load',function(){tdkEnable();},{once:true});
+    return;
+  }
+  tdkLoad();   // the selection itself is set after the capability filtering
+  // Draw once more after the page's own init has created chart1..3: the first
+  // fetch can finish before window.load, and its rerender then has no charts.
+  if(!tdkData.afterLoad){
+    tdkData.afterLoad=true;
+    if(document.readyState==='complete'){ setTimeout(tdkLoad,1200); }
+    else { window.addEventListener('load',function(){ setTimeout(tdkLoad,1200); },{once:true}); }
+  }
+  if(!tdkTimer)tdkTimer=setInterval(function(){ if(!document.hidden)tdkLoad(); },10000);
+}
+
+function chartNoSourcesNeeded(caps,rs232Cols){
+  if(!caps)return false;
+  var hasSensors=!!(caps.sensors||caps.aht20||caps.mq135);
+  var hasOther=!!(caps.modbus||caps.proximity);
+  if(caps.s7)hasOther=true;      // named chart source with its own day .chart
+  var hasRs232=!!(caps.rs232&&rs232Cols>0);
+  var hasTdk=!!caps.tdk;
+  return !hasSensors&&!hasOther&&!hasRs232&&!hasTdk;
+}
+function showChartNoSources(msg){
+  var box=document.getElementById('chartNoSources');
+  if(!box)return;
+  var m=document.getElementById('chartNoSourcesMsg');
+  if(m&&msg)m.textContent=msg;
+  box.style.display='';
+}
 function rerender(){
   var k1=document.getElementById('chart1Type').value;
   var k2=document.getElementById('chart2Type').value;
@@ -2391,6 +2748,7 @@ document.getElementById('period').addEventListener('change',function(){
   document.getElementById('rs232DailyFile').value='';
   document.getElementById('modbusDailyFile').value='';
   document.getElementById('proxDailyFile').value='';
+  for(var _ck in CHSRC){var _s=document.getElementById(_ck+'DailyFile');if(_s)_s.value='';}
   updateViewInfo();
   document.getElementById('period').disabled=false;refreshCharts();savePref();
 });
@@ -2454,6 +2812,17 @@ document.getElementById('modbusDailyFile').addEventListener('change',function(){
   updateViewInfo();
   ensureModbusReady().then(function(){refreshCharts();savePref();});
 });
+// Named source (S7) day file selection: reload its meta for the chosen day
+for(var _gk in CHSRC){
+  (function(k){
+    var el=document.getElementById(k+'DailyFile');
+    if(!el)return;
+    el.addEventListener('change',function(){
+      chsrcLoaded[k]=false;chsrcMetaDate[k]='';
+      ensureChsrcReady(k).then(function(){refreshCharts();savePref();});
+    });
+  })(_gk);
+}
 // Proximity day file selection
 document.getElementById('proxDailyFile').addEventListener('change',function(){
   var v=this.value;
@@ -2531,6 +2900,8 @@ document.getElementById('proxDailyFile').addEventListener('change',function(){
     });
   }
   fetch('/api/chart-caps',{cache:'no-store'}).then(function(r){return r.json();}).then(function(caps){
+    // The TDK-Lambda PSU is a chart source on its own (no sensor build needed).
+    if(caps.tdk) tdkEnable();
     // Hide SD/Env+Gas Day picker early when neither AHT20 nor MQ135 is compiled.
     if(!caps.sensors){
       var sdCgE=document.getElementById('sdFileCg');
@@ -2541,8 +2912,19 @@ document.getElementById('proxDailyFile').addEventListener('change',function(){
       removeSensorOpts();
       if(caps.rs232){
         fetch('/api/rs232-cols',{cache:'no-store'}).then(function(r2){return r2.json();}).then(function(d){
-          addRS232Opts(d&&d.cols>0?d.cols:8,d&&d.col_names?d.col_names:null);
-        }).catch(function(){addRS232Opts(8,null);});
+          var cols=(d&&d.cols)?d.cols:0;
+          if(cols>0){
+            addRS232Opts(cols,d&&d.col_names?d.col_names:null);
+          }else if(chartNoSourcesNeeded(caps,0)){
+            showChartNoSources('RS232 charting is compiled, but no columns were logged for today. Configure the RS232 chart columns (or SD logging) on /rs232; module pages keep their own trend (e.g. /tdk-lambda).');
+          }
+        }).catch(function(){
+          if(chartNoSourcesNeeded(caps,0)){
+            showChartNoSources('RS232 charting is compiled, but today has no columns logged.');
+          }
+        });
+      }else if(chartNoSourcesNeeded(caps,0)){
+        showChartNoSources('No temperature/humidity sensors are compiled in this firmware, and RS232 charting is off.');
       }
     }
     if(!caps.modbus){
@@ -2553,6 +2935,13 @@ document.getElementById('proxDailyFile').addEventListener('change',function(){
       var prxCgE=document.getElementById('proxFileCg');
       if(prxCgE)prxCgE.style.display='none';
     }
+    for(var _ck in CHSRC){
+      if(caps[_ck]===false){ var _c0=document.getElementById(_ck+'FileCg'); if(_c0)_c0.setAttribute('data-hidden-by-caps','1'); continue; }
+      (function(k){
+        ensureChsrcReady(k).then(function(){ chsrcAutoPick(k); updateFileChips(); });
+      })(_ck);
+    }
+    updateFileChips();
   }).catch(function(){});
 }());
 
@@ -2634,6 +3023,18 @@ async function _refreshLatest() {
     }
 
     // Proximity
+    var srcKeys={};
+    ks.forEach(function(k){var s=chsrcOf(k);if(s)srcKeys[s]=true;});
+    for (var sk in srcKeys) {
+      var _sel=document.getElementById(sk+'DailyFile');
+      if (_sel && !_sel.value && chsrcCache[sk] && chsrcCache[sk].count) {
+        var fromS=_lastCachTs(chsrcCache[sk])+1;
+        try {
+          var ns=await fetchChartJson('/api/'+sk+'-chart-data?from='+fromS,null,1);
+          if (ns && _mergeData(chsrcCache[sk],ns)) merged=true;
+        } catch(e) {}
+      }
+    }
     if (ks.some(function(k){return isProximityMetric(k);})) {
       if (!document.getElementById('proxDailyFile').value) {
         var fromP=_lastCachTs(cachedDataProximity)+1;
@@ -2672,11 +3073,116 @@ function _applyAutoRefresh() {
 }
 
 // ===== INIT =====
+// ===== WEATHER STATION =====
+var cachedWeatherSamples=[];
+function wT(k){
+  try{var raw=localStorage.getItem('ui_lang_cache');if(raw){var d=JSON.parse(raw);if(d&&d[k])return d[k];}}catch(e){}
+  if(typeof window._t==='function'){var v=window._t(k,'');if(v)return v;}
+  var defs={weatherOk:'OK',weatherFail:'Fail',weatherInvalid:'Invalid sensor',weatherNoData:'No data',
+    weatherTrendRising:'Rising',weatherTrendFalling:'Falling',weatherTrendSteady:'Steady'};
+  return defs[k]||k;
+}
+function weatherArrow(t){if(t==='rising')return '\u2191';if(t==='falling')return '\u2193';return '\u2192';}
+function weatherTrendText(t){
+  var key=(t==='rising')?'weatherTrendRising':(t==='falling')?'weatherTrendFalling':'weatherTrendSteady';
+  return weatherArrow(t)+' '+wT(key);
+}
+function weatherFmt(v,suffix){
+  if(v===null||v===undefined||isNaN(v))return '--';
+  return Number(v).toFixed(1)+(suffix||'');
+}
+function weatherSelectedRange(){
+  var s=document.getElementById('wRange');
+  return (s&&s.value==='7d')?'7d':'24h';
+}
+function weatherHistoryUrl(range,offset,limit,csv){
+  var q='/api/weather/history?range='+encodeURIComponent(range||'24h');
+  if(csv)return q+'&format=csv';
+  return q+'&offset='+encodeURIComponent(String(offset||0))+'&limit='+encodeURIComponent(String(limit||60));
+}
+function weatherCsvUrl(){return weatherHistoryUrl(weatherSelectedRange(),0,0,true);}
+function renderWeatherNow(d){
+  function el(id){return document.getElementById(id);}
+  var t=el('wTemp'),h=el('wHum'),p=el('wPress'),tt=el('wTrendT'),tp=el('wTrendP'),
+      dw=el('wDew'),hi=el('wHeat'),pr=el('wProbes'),st=el('wSts');
+  var valid=!!(d&&d.valid);
+  if(t)t.textContent=weatherFmt(d&&d.temp_c,' \u00b0C');
+  if(h)h.textContent=weatherFmt(d&&d.humidity_pct,' %');
+  if(p)p.textContent=weatherFmt(d&&d.pressure_hpa,' hPa');
+  if(dw)dw.textContent=weatherFmt(d&&d.dew_point_c,' \u00b0C');
+  if(hi)hi.textContent=weatherFmt(d&&d.heat_index_c,' \u00b0C');
+  var tr=(d&&d.trends)||{};
+  if(tt)tt.textContent=weatherTrendText(tr.temperature||'steady');
+  if(tp)tp.textContent=weatherTrendText(tr.pressure||'steady');
+  if(pr){
+    var aok=d&&d.aht20_ok,bok=d&&d.bmp280_ok;
+    pr.textContent='AHT20: '+(aok?wT('weatherOk'):wT('weatherFail'))+' / BMP280: '+(bok?wT('weatherOk'):wT('weatherFail'));
+  }
+  if(st)st.textContent=valid?'':wT('weatherInvalid');
+}
+async function loadWeatherNow(){
+  try{
+    var d=await fetchChartJson('/api/weather/now',null,1);
+    renderWeatherNow(d);
+    return d;
+  }catch(e){
+    renderWeatherNow(null);
+    return null;
+  }
+}
+function renderWeatherChart(samples){
+  var cv=document.getElementById('cvW');
+  if(!cv||typeof Chart==='undefined')return null;
+  var labels=[],dt=[],dh=[],dp=[];
+  (samples||[]).forEach(function(s){
+    var d=new Date((s.ts||0)*1000);
+    labels.push(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
+    dt.push(s.temp_c);dh.push(s.humidity_pct);dp.push(s.pressure_hpa);
+  });
+  if(window.weatherChart&&typeof window.weatherChart.destroy==='function')window.weatherChart.destroy();
+  var ctx=cv.getContext('2d');
+  window.weatherChart=new Chart(ctx,{type:'line',
+    data:{labels:labels,datasets:[
+      {label:wT('weatherTemp'),data:dt,borderColor:'#ef4444',tension:.3,pointRadius:2,yAxisID:'y'},
+      {label:wT('weatherHumidity'),data:dh,borderColor:'#3b82f6',tension:.3,pointRadius:2,yAxisID:'y1'},
+      {label:wT('weatherPressure'),data:dp,borderColor:'#10b981',tension:.3,pointRadius:2,yAxisID:'y2'}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{
+      y:{position:'left'},y1:{position:'right',grid:{drawOnChartArea:false}},y2:{display:false}}}});
+  return window.weatherChart;
+}
+async function loadWeatherHistory(){
+  var range=weatherSelectedRange(),all=[],offset=0,limit=60,pages=0;
+  try{
+    while(pages<20){
+      var d=await fetchChartJson(weatherHistoryUrl(range,offset,limit,false),null,1);
+      pages++;
+      var samples=(d&&d.samples)||[];
+      all=all.concat(samples);
+      var total=(d&&typeof d.total==='number')?d.total:(offset+samples.length);
+      offset+=limit;
+      if(offset>=total||samples.length===0)break;
+    }
+  }catch(e){}
+  cachedWeatherSamples=all;
+  renderWeatherChart(all);
+  return all;
+}
+function exportWeatherCsv(){
+  var url=weatherCsvUrl();
+  window.__lastWeatherCsvUrl=url;
+  try{
+    var a=document.createElement('a');
+    a.href=url;a.download='';a.target='_blank';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+  }catch(e){}
+  return url;
+}
+
 window.addEventListener('load',async function(){
   // Check if Chart.js loaded from CDN — fails when device has no internet access
   if(typeof Chart==='undefined'){
     document.body.style.cssText='background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;font-family:system-ui,sans-serif;padding:24px';
-    document.body.innerHTML='<div><div style="font-size:48px;margin-bottom:16px">📉</div><h2 style="color:#f59e0b;margin-bottom:12px">Chart library not loaded</h2><p style="color:#94a3b8;margin-bottom:8px">The charts page requires the <strong style="color:#e2e8f0">Chart.js</strong> library via CDN.</p><p style="color:#94a3b8;margin-bottom:20px">Make sure the device has internet access (<em>cdn.jsdelivr.net</em>).</p><a href="/" style="background:#3b82f6;color:#fff;padding:10px 24px;border-radius:6px;text-decoration:none">← Home</a></div>';
+    document.body.innerHTML='<div><div style="font-size:48px;margin-bottom:16px">📉</div><h2 style="color:#f59e0b;margin-bottom:12px">Chart library not loaded</h2><p style="color:#94a3b8;margin-bottom:8px">The charts page could not load <strong style="color:#e2e8f0">Chart.js</strong> from the device (/vendor).</p><p style="color:#94a3b8;margin-bottom:20px">Try a hard reload (Ctrl+F5).</p><a href="/" style="background:#1d4ed8;color:#fff;padding:10px 24px;border-radius:6px;text-decoration:none">← Home</a></div>';
     return;
   }
   registerChartPlugins(); // Register inline Chart.js plugins — safe here since Chart.js is confirmed loaded
@@ -2730,6 +3236,7 @@ window.addEventListener('load',async function(){
   });
 
   await refreshCharts();
+  try{ await loadWeatherNow(); await loadWeatherHistory(); }catch(e){}
 
   // Restore auto-refresh interval preference and start timer
   try{var _arS=parseInt(localStorage.getItem('sc_ar')||'300');var _arEl=document.getElementById('arInterval');if(_arEl)_arEl.value=String(_arS);}catch(e){}
@@ -2759,7 +3266,7 @@ window.addEventListener('load',async function(){
   <div style='font-size:48px'>⏱️</div>
   <div id='kickMsg' style='color:#f1f5f9;font-size:18px;font-weight:700;text-align:center;max-width:340px;line-height:1.5'></div>
   <div style='color:#94a3b8;font-size:13px;text-align:center'>The priority user can stay active for up to 15 minutes.</div>
-  <a href='/' style='margin-top:8px;padding:10px 28px;background:#3b82f6;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;font-size:14px'>🏠 Back to Home</a>
+  <a href='/' style='margin-top:8px;padding:10px 28px;background:#1d4ed8;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;font-size:14px'>🏠 Back to Home</a>
 </div>
 <script>
 
@@ -2895,6 +3402,7 @@ var _testNames = [
   'prodDayBoundary','prodDayDates','dayBoundaryTs','ensureDayBoundary',
   'dayProdData','_dayBoundary','_dayBoundaryLoading',
   'loadRS232Data','loadModbusData','loadProximityData','loadData','syncPresetRange',
+  'wT','weatherArrow','weatherTrendText','weatherFmt','weatherSelectedRange','weatherHistoryUrl','weatherCsvUrl','renderWeatherNow','loadWeatherNow','renderWeatherChart','loadWeatherHistory','exportWeatherCsv','cachedWeatherSamples',
   'T','AP','APJ','BN','sw','onSearch','addPlay','playToggle',
   'radioStop','radioNext','radioPrev','playUrl','updUI','setVol',
   'togSh','togRp','loadFav','addFav','favPlay','favDel',

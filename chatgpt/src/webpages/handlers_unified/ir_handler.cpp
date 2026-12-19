@@ -1,0 +1,466 @@
+#include "../../feature_flags.h"
+#if ENABLE_IR_CLIMATE==1
+// ir_handler.cpp — /api/ir/* handlers (status/config/send/learn/schedule).
+// JSON responses < 4KB. Config writes are atomic via IrConfigStore.
+
+#include "ir_handler.h"
+#include "../../ir_ac_profiles.h"
+#include "../../ir_config.h"
+#include "../../ir_learning.h"
+#include "../../ir_schedule.h"
+#include "../../ir_rx.h"
+#include "../../ir_tx.h"
+#include "../../ir_runtime.h"
+#include <time.h>
+#include "../../languages/lang_active.h"
+#include "../../sensors/sensor_aht20_bmp280.h"
+#include <ArduinoJson.h>
+#include "../../psram_helpers.h"
+#include <LittleFS.h>
+#include <stdio.h>
+#include <string.h>
+
+extern SensorAHT20_BMP280 environmentalSensor;
+
+static bool g_irLearning = false;
+
+static bool irReadFile(const char* path, std::string& out, void* ctx) {
+    (void)ctx;
+    File f = LittleFS.open(path, "r");
+    if (!f) return false;
+    out.clear();
+    while (f.available()) {
+        int c = f.read();
+        if (c < 0) break;
+        out.push_back((char)c);
+        if (out.size() > 8192) { f.close(); return false; }
+    }
+    f.close();
+    return true;
+}
+
+static bool irWriteFile(const char* path, const char* data, size_t len, void* ctx) {
+    (void)ctx;
+    File f = LittleFS.open(path, "w");
+    if (!f) return false;
+    size_t w = f.write((const uint8_t*)data, len);
+    f.close();
+    return w == len;
+}
+
+static bool irRenameFile(const char* from, const char* to, void* ctx) {
+    (void)ctx;
+    if (LittleFS.exists(to)) LittleFS.remove(to);
+    return LittleFS.rename(from, to);
+}
+
+static IrConfigStore::FileBackend irBackend() {
+    IrConfigStore::FileBackend fb;
+    fb.readFile = irReadFile;
+    fb.writeFile = irWriteFile;
+    fb.renameFile = irRenameFile;
+    fb.ctx = nullptr;
+    return fb;
+}
+
+static bool loadIrConfig(IrConfigStore::IrConfig& cfg) {
+    IrConfigStore::setDefaults(cfg);
+    IrConfigStore::FileBackend fb = irBackend();
+    // Missing file -> defaults (not an error for status).
+    std::string data;
+    if (!fb.readFile(IR_CONFIG_DEFAULT_PATH, data, fb.ctx)) return true;
+    return IrConfigStore::fromJson(data.c_str(), data.size(), cfg);
+}
+
+static void sendBadRequest(HttpResponse& res, const char* msg) {
+    res.code = 400;
+    String body = String(F("{\"ok\":false,\"msg\":\"")) + msg + F("\"}");
+    res.sendJson(body);
+}
+
+static const char* modeName(uint8_t mode) {
+    switch (mode) {
+        case IrAc::kModeCool: return "cool";
+        case IrAc::kModeHeat: return "heat";
+        case IrAc::kModeAuto: return "auto";
+        case IrAc::kModeDry:  return "dry";
+        case IrAc::kModeFan:  return "fan";
+        default: return "unknown";
+    }
+}
+
+static bool parseMode(const char* s, uint8_t& out) {
+    if (!s) return false;
+    if (!strcmp(s, "cool")) { out = IrAc::kModeCool; return true; }
+    if (!strcmp(s, "heat")) { out = IrAc::kModeHeat; return true; }
+    if (!strcmp(s, "auto")) { out = IrAc::kModeAuto; return true; }
+    if (!strcmp(s, "dry"))  { out = IrAc::kModeDry;  return true; }
+    if (!strcmp(s, "fan"))  { out = IrAc::kModeFan;  return true; }
+    return false;
+}
+
+static const char* fanName(uint8_t fan) {
+    switch (fan) {
+        case IrAc::kFanAuto: return "auto";
+        case IrAc::kFanLow:  return "low";
+        case IrAc::kFanMed:  return "med";
+        case IrAc::kFanHigh: return "high";
+        default: return "unknown";
+    }
+}
+
+static bool parseFan(const char* s, uint8_t& out) {
+    if (!s) return false;
+    if (!strcmp(s, "auto")) { out = IrAc::kFanAuto; return true; }
+    if (!strcmp(s, "low"))  { out = IrAc::kFanLow;  return true; }
+    if (!strcmp(s, "med"))  { out = IrAc::kFanMed;  return true; }
+    if (!strcmp(s, "high")) { out = IrAc::kFanHigh; return true; }
+    return false;
+}
+
+static void stateToJson(JsonObject obj, const IrAc::State& s) {
+    obj["power"] = s.power;
+    obj["mode"] = modeName(s.mode);
+    obj["temp_c"] = s.tempC;
+    obj["fan"] = fanName(s.fan);
+    obj["swing"] = s.swing;
+}
+
+static bool stateFromJson(JsonVariantConst v, IrAc::State& out, String& err) {
+    if (!v.is<JsonObjectConst>()) { err = "state object required"; return false; }
+    JsonObjectConst o = v.as<JsonObjectConst>();
+    IrAc::State s = out;
+    if (o["power"].is<bool>()) s.power = o["power"].as<bool>();
+    if (o["temp_c"].is<int>()) s.tempC = (uint8_t)o["temp_c"].as<int>();
+    if (o["swing"].is<bool>()) s.swing = o["swing"].as<bool>();
+    if (o["mode"].is<const char*>()) {
+        uint8_t m; if (!parseMode(o["mode"].as<const char*>(), m)) { err = "invalid mode"; return false; }
+        s.mode = m;
+    }
+    if (o["fan"].is<const char*>()) {
+        uint8_t f; if (!parseFan(o["fan"].as<const char*>(), f)) { err = "invalid fan"; return false; }
+        s.fan = f;
+    }
+    if (!IrAc::validState(s)) { err = "invalid state range"; return false; }
+    out = s;
+    return true;
+}
+
+void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    IrConfigStore::IrConfig cfg;
+    if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
+
+    SpiRamJsonDocument doc(3072);
+    doc["ok"] = true;
+    doc["enabled"] = (ENABLE_IR_CLIMATE == 1);
+
+    // Sensors (best-effort; AHT20+BMP280 may be absent)
+    JsonObject sensors = doc.createNestedObject("sensors");
+    sensors["available"] = environmentalSensor.isAnyAvailable();
+    float t=0, h=0, p=0, tp=0;
+    bool hasAht = environmentalSensor.readTemperatureHumidity(t, h);
+    bool hasBmp = environmentalSensor.readPressure(tp, p);
+    if (hasAht) { sensors["temp_c"] = t; sensors["humidity_pct"] = h; }
+    if (hasBmp) { sensors["pressure_hpa"] = p; if (!hasAht) sensors["temp_c"] = tp; }
+    if (!hasAht && !hasBmp) {
+        SensorReading r = environmentalSensor.getLastReading();
+        if (r.valid) {
+            sensors["temp_c"] = r.temperature_aht20;
+            sensors["humidity_pct"] = r.humidity;
+            sensors["pressure_hpa"] = r.pressure;
+            sensors["available"] = true;
+        }
+    }
+
+    JsonObject ir = doc.createNestedObject("ir");
+    ir["tx_pin"] = IR_TX_PIN;
+    ir["rx_pin"] = IR_RX_PIN;
+    ir["learning"] = g_irLearning;
+    ir["capture_count"] = (uint32_t)IrRx::capture().count;
+
+    JsonObject active = doc.createNestedObject("active");
+    active["brand"] = "haier"; // default active profile
+    stateToJson(active.createNestedObject("state"), cfg.haier);
+
+    JsonObject profiles = doc.createNestedObject("profiles");
+    profiles["haier_enabled"] = cfg.haierEnabled;
+    profiles["bekko_enabled"] = cfg.bekkoEnabled;
+    stateToJson(profiles.createNestedObject("haier"), cfg.haier);
+    stateToJson(profiles.createNestedObject("bekko"), cfg.bekko);
+
+    doc["next_event"] = nullptr; // F4
+    doc["learned_count"] = (uint32_t)cfg.learned.count;
+
+    String out;
+    serializeJson(doc, out);
+    res.sendJson(out);
+}
+
+void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    IrConfigStore::IrConfig cfg;
+    if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
+    SpiRamJsonDocument doc(3072);
+    doc["ok"] = true;
+    doc["haier_enabled"] = cfg.haierEnabled;
+    doc["bekko_enabled"] = cfg.bekkoEnabled;
+    stateToJson(doc.createNestedObject("haier"), cfg.haier);
+    stateToJson(doc.createNestedObject("bekko"), cfg.bekko);
+    {
+        JsonObject sc = doc.createNestedObject("schedule");
+        sc["enabled"] = cfg.schedule.enabled;
+        sc["holidayAsSunday"] = cfg.schedule.holidayAsSunday;
+        auto stToDoc = [](JsonObject dst, const IrAc::State& st) {
+            dst["power"] = st.power;
+            dst["mode"] = (unsigned)st.mode;
+            dst["tempC"] = (unsigned)st.tempC;
+            dst["fan"] = (unsigned)st.fan;
+            dst["swing"] = st.swing;
+        };
+        auto tmToDoc = [](JsonObject dst, const IrSchedule::TimeHM& t) {
+            dst["hour"] = (unsigned)t.hour; dst["minute"] = (unsigned)t.minute;
+        };
+        auto dateToDoc = [](JsonObject dst, const IrSchedule::Date& d) {
+            dst["year"] = (int)d.year; dst["month"] = (unsigned)d.month; dst["day"] = (unsigned)d.day;
+        };
+        auto dtToDoc = [&](JsonObject dst, const IrSchedule::DateTime& dt) {
+            JsonObject dd = dst.createNestedObject("date"); dateToDoc(dd, dt.date);
+            JsonObject tt = dst.createNestedObject("time"); tmToDoc(tt, dt.time);
+        };
+        auto actToDoc = [&](JsonObject dst, const IrSchedule::Action& a) {
+            dst["brand"] = (unsigned)a.brand;
+            stToDoc(dst.createNestedObject("state"), a.state);
+        };
+        JsonArray weekly = sc.createNestedArray("weekly");
+        for (size_t i = 0; i < IrSchedule::kMaxWeekly; i++) {
+            const IrSchedule::WeeklyRule& r = cfg.schedule.weekly[i];
+            if (!r.used) continue;
+            JsonObject o = weekly.createNestedObject();
+            o["enabled"] = r.enabled; o["daysMask"] = (unsigned)r.daysMask;
+            tmToDoc(o.createNestedObject("start"), r.start);
+            tmToDoc(o.createNestedObject("end"), r.end);
+            actToDoc(o.createNestedObject("action"), r.action);
+        }
+        JsonArray ex = sc.createNestedArray("exceptions");
+        for (size_t i = 0; i < IrSchedule::kMaxExceptions; i++) {
+            const IrSchedule::DateException& e = cfg.schedule.exceptions[i];
+            if (!e.used) continue;
+            JsonObject o = ex.createNestedObject();
+            o["enabled"] = e.enabled; o["allDay"] = e.allDay;
+            dateToDoc(o.createNestedObject("date"), e.date);
+            tmToDoc(o.createNestedObject("start"), e.start);
+            tmToDoc(o.createNestedObject("end"), e.end);
+            actToDoc(o.createNestedObject("action"), e.action);
+        }
+        JsonArray vac = sc.createNestedArray("vacations");
+        for (size_t i = 0; i < IrSchedule::kMaxVacations; i++) {
+            const IrSchedule::Vacation& v = cfg.schedule.vacations[i];
+            if (!v.used) continue;
+            JsonObject o = vac.createNestedObject();
+            o["enabled"] = v.enabled;
+            dateToDoc(o.createNestedObject("startDate"), v.startDate);
+            dateToDoc(o.createNestedObject("endDate"), v.endDate);
+            actToDoc(o.createNestedObject("action"), v.action);
+        }
+        JsonArray tmp = sc.createNestedArray("temporary");
+        for (size_t i = 0; i < IrSchedule::kMaxTemporary; i++) {
+            const IrSchedule::TemporaryProgram& t = cfg.schedule.temporary[i];
+            if (!t.used) continue;
+            JsonObject o = tmp.createNestedObject();
+            o["enabled"] = t.enabled;
+            dtToDoc(o.createNestedObject("start"), t.start);
+            dtToDoc(o.createNestedObject("end"), t.end);
+            actToDoc(o.createNestedObject("action"), t.action);
+        }
+    }
+    JsonArray arr = doc.createNestedArray("learned");
+    for (size_t i = 0; i < IrLearning::kMaxCommands; i++) {
+        const IrLearning::Command& cmd = cfg.learned.items[i];
+        if (!cmd.used) continue;
+        JsonObject o = arr.createNestedObject();
+        o["name"] = cmd.name;
+        o["button"] = cmd.button;
+        o["count"] = cmd.count;
+    }
+    String out; serializeJson(doc, out); res.sendJson(out);
+}
+
+void handleIrConfigPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(3072);
+    DeserializationError err = deserializeJson(doc, req.body);
+    if (err) { sendBadRequest(res, "invalid json"); return; }
+    IrConfigStore::IrConfig cfg;
+    if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
+
+    if (doc["haier_enabled"].is<bool>()) cfg.haierEnabled = doc["haier_enabled"].as<bool>();
+    if (doc["bekko_enabled"].is<bool>()) cfg.bekkoEnabled = doc["bekko_enabled"].as<bool>();
+    String serr;
+    if (doc["haier"].is<JsonObjectConst>()) {
+        if (!stateFromJson(doc["haier"], cfg.haier, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    }
+    if (doc["bekko"].is<JsonObjectConst>()) {
+        if (!stateFromJson(doc["bekko"], cfg.bekko, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    }
+    if (doc["schedule"].is<JsonObjectConst>()) {
+        String schedStr;
+        serializeJson(doc["schedule"], schedStr);
+        if (!IrConfigStore::parseScheduleJson(schedStr.c_str(), schedStr.length(), cfg.schedule)) {
+            sendBadRequest(res, "invalid schedule");
+            return;
+        }
+    }
+    // Learned commands are managed via /learn/save; ignore here.
+
+    if (!IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend())) {
+        res.code = 500;
+        res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}"));
+        return;
+    }
+    irRuntimeReloadConfig();
+    res.sendJson(F("{\"ok\":true}"));
+}
+
+void handleIrAcSendPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(1024);
+    if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    const char* brandStr = doc["brand"] | "haier";
+    IrAc::Brand brand;
+    if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
+    IrConfigStore::IrConfig cfg; loadIrConfig(cfg);
+    IrAc::State st = (brand == IrAc::kBrandBekko) ? cfg.bekko : cfg.haier;
+    String serr;
+    if (doc["state"].is<JsonObjectConst>()) {
+        if (!stateFromJson(doc["state"], st, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    } else {
+        // allow flat fields
+        JsonVariantConst root = doc.as<JsonVariantConst>();
+        if (!stateFromJson(root, st, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    }
+    uint16_t timings[IrAc::kAcTimingsCount];
+    size_t n = IrAc::encodeState(brand, st, timings, IrAc::kAcTimingsCount);
+    if (n == 0) { sendBadRequest(res, "encode failed"); return; }
+    bool sent = IrTx::sendRaw(timings, n);
+    // Persist last state for the brand (atomic) so status reflects it.
+    if (brand == IrAc::kBrandBekko) cfg.bekko = st; else cfg.haier = st;
+    IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend());
+    irRuntimeNoteAction(st, sent);
+    SpiRamJsonDocument out(256);
+    out["ok"] = sent;
+    out["brand"] = IrAc::brandName(brand);
+    out["timings"] = (uint32_t)n;
+    if (!sent) out["msg"] = "tx not available";
+    String body; serializeJson(out, body);
+    if (!sent) res.code = 503;
+    res.sendJson(body);
+}
+
+void handleIrLearnStartPost(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    g_irLearning = true;
+    IrRx::startCapture();
+    res.sendJson(F("{\"ok\":true,\"learning\":true}"));
+}
+
+void handleIrLearnStopPost(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    g_irLearning = false;
+    IrRx::stopCapture();
+    SpiRamJsonDocument out(256);
+    out["ok"] = true;
+    out["learning"] = false;
+    out["count"] = (uint32_t)IrRx::capture().count;
+    String body; serializeJson(out, body); res.sendJson(body);
+}
+
+void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(1024);
+    if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    const char* name = doc["name"] | "";
+    const char* button = doc["button"] | "";
+    if (!name[0] || !button[0]) { sendBadRequest(res, "name and button required"); return; }
+    const IrRx::Capture& cap = IrRx::capture();
+    if (cap.count < 2) { sendBadRequest(res, "no capture"); return; }
+    IrConfigStore::IrConfig cfg; loadIrConfig(cfg);
+    if (!IrLearning::add(cfg.learned, name, button, cap.timingsUs, cap.count)) {
+        sendBadRequest(res, "invalid or full catalog");
+        return;
+    }
+    if (!IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend())) {
+        res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}")); return;
+    }
+    SpiRamJsonDocument out(256);
+    out["ok"] = true;
+    out["count"] = (uint32_t)cfg.learned.count;
+    String body; serializeJson(out, body); res.sendJson(body);
+}
+
+static void appendStateJson(JsonObject dst, const IrAc::State& st) {
+    dst["power"] = st.power;
+    dst["mode"] = (unsigned)st.mode;
+    dst["tempC"] = (unsigned)st.tempC;
+    dst["fan"] = (unsigned)st.fan;
+    dst["swing"] = st.swing;
+}
+
+void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    IrConfigStore::IrConfig cfg;
+    loadIrConfig(cfg);
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    out["enabled"] = cfg.schedule.enabled;
+
+    time_t nowTs = time(nullptr);
+    struct tm tmNow;
+    bool clockOk = (nowTs > 1700000000) && (localtime_r(&nowTs, &tmNow) != nullptr);
+    if (clockOk) {
+        char nowBuf[24];
+        snprintf(nowBuf, sizeof(nowBuf), "%04d-%02d-%02dT%02d:%02d", tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday, tmNow.tm_hour, tmNow.tm_min);
+        out["now"] = nowBuf;
+    } else {
+        out["now"] = nullptr;
+    }
+
+    if (!cfg.schedule.enabled || !clockOk) {
+        out["current"] = nullptr;
+        JsonArray next = out.createNestedArray("next");
+        (void)next;
+        String body; serializeJson(out, body); res.sendJson(body); return;
+    }
+
+    IrSchedule::DateTime nowLocal;
+    nowLocal.date = {(int16_t)(tmNow.tm_year + 1900), (uint8_t)(tmNow.tm_mon + 1), (uint8_t)tmNow.tm_mday};
+    nowLocal.time = {(uint8_t)tmNow.tm_hour, (uint8_t)tmNow.tm_min};
+
+    IrSchedule::NextResult nr = IrSchedule::nextTransitions(cfg.schedule, nowLocal, 5);
+    if (nr.hasCurrent) {
+        JsonObject cur = out.createNestedObject("current");
+        cur["reason"] = nr.currentReason;
+        cur["brand"] = IrAc::brandName((IrAc::Brand)nr.current.brand);
+        JsonObject st = cur.createNestedObject("state");
+        appendStateJson(st, nr.current.state);
+    } else {
+        out["current"] = nullptr;
+    }
+
+    JsonArray next = out.createNestedArray("next");
+    for (uint8_t i = 0; i < nr.count; i++) {
+        const IrSchedule::Transition& t = nr.next[i];
+        JsonObject it = next.createNestedObject();
+        char atBuf[24];
+        snprintf(atBuf, sizeof(atBuf), "%04d-%02d-%02dT%02d:%02d", (int)t.atLocal.date.year, (unsigned)t.atLocal.date.month, (unsigned)t.atLocal.date.day, (unsigned)t.atLocal.time.hour, (unsigned)t.atLocal.time.minute);
+        it["at"] = atBuf;
+        it["atUtcMin"] = (long long)t.atUtcMin;
+        it["hasAction"] = t.hasAction;
+        it["reason"] = t.reason;
+        if (t.hasAction) {
+            it["brand"] = IrAc::brandName((IrAc::Brand)t.action.brand);
+            JsonObject st = it.createNestedObject("state");
+            appendStateJson(st, t.action.state);
+        }
+    }
+    String body; serializeJson(out, body); res.sendJson(body);
+}
+
+#endif // ENABLE_IR_CLIMATE
