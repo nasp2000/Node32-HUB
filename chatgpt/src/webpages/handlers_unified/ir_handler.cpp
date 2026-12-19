@@ -7,8 +7,10 @@
 #include "../../ir_ac_profiles.h"
 #include "../../ir_config.h"
 #include "../../ir_learning.h"
+#include "../../ir_schedule.h"
 #include "../../ir_rx.h"
 #include "../../ir_tx.h"
+#include <time.h>
 #include "../../languages/lang_active.h"
 #include "../../sensors/sensor_aht20_bmp280.h"
 #include <ArduinoJson.h>
@@ -314,10 +316,72 @@ void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res) {
     String body; serializeJson(out, body); res.sendJson(body);
 }
 
+static void appendStateJson(JsonObject dst, const IrAc::State& st) {
+    dst["power"] = st.power;
+    dst["mode"] = (unsigned)st.mode;
+    dst["tempC"] = (unsigned)st.tempC;
+    dst["fan"] = (unsigned)st.fan;
+    dst["swing"] = st.swing;
+}
+
 void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    // F4 will populate; return empty but valid structure.
-    res.sendJson(F("{\"ok\":true,\"next\":[],\"note\":\"schedule not implemented (F4)\"}"));
+    IrConfigStore::IrConfig cfg;
+    loadIrConfig(cfg);
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    out["enabled"] = cfg.schedule.enabled;
+
+    time_t nowTs = time(nullptr);
+    struct tm tmNow;
+    bool clockOk = (nowTs > 1700000000) && (localtime_r(&nowTs, &tmNow) != nullptr);
+    if (clockOk) {
+        char nowBuf[24];
+        snprintf(nowBuf, sizeof(nowBuf), "%04d-%02d-%02dT%02d:%02d", tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday, tmNow.tm_hour, tmNow.tm_min);
+        out["now"] = nowBuf;
+    } else {
+        out["now"] = nullptr;
+    }
+
+    if (!cfg.schedule.enabled || !clockOk) {
+        out["current"] = nullptr;
+        JsonArray next = out.createNestedArray("next");
+        (void)next;
+        String body; serializeJson(out, body); res.sendJson(body); return;
+    }
+
+    IrSchedule::DateTime nowLocal;
+    nowLocal.date = {(int16_t)(tmNow.tm_year + 1900), (uint8_t)(tmNow.tm_mon + 1), (uint8_t)tmNow.tm_mday};
+    nowLocal.time = {(uint8_t)tmNow.tm_hour, (uint8_t)tmNow.tm_min};
+
+    IrSchedule::NextResult nr = IrSchedule::nextTransitions(cfg.schedule, nowLocal, 5);
+    if (nr.hasCurrent) {
+        JsonObject cur = out.createNestedObject("current");
+        cur["reason"] = nr.currentReason;
+        cur["brand"] = IrAc::brandName((IrAc::Brand)nr.current.brand);
+        JsonObject st = cur.createNestedObject("state");
+        appendStateJson(st, nr.current.state);
+    } else {
+        out["current"] = nullptr;
+    }
+
+    JsonArray next = out.createNestedArray("next");
+    for (uint8_t i = 0; i < nr.count; i++) {
+        const IrSchedule::Transition& t = nr.next[i];
+        JsonObject it = next.createNestedObject();
+        char atBuf[24];
+        snprintf(atBuf, sizeof(atBuf), "%04d-%02d-%02dT%02d:%02d", (int)t.atLocal.date.year, (unsigned)t.atLocal.date.month, (unsigned)t.atLocal.date.day, (unsigned)t.atLocal.time.hour, (unsigned)t.atLocal.time.minute);
+        it["at"] = atBuf;
+        it["atUtcMin"] = (long long)t.atUtcMin;
+        it["hasAction"] = t.hasAction;
+        it["reason"] = t.reason;
+        if (t.hasAction) {
+            it["brand"] = IrAc::brandName((IrAc::Brand)t.action.brand);
+            JsonObject st = it.createNestedObject("state");
+            appendStateJson(st, t.action.state);
+        }
+    }
+    String body; serializeJson(out, body); res.sendJson(body);
 }
 
 #endif // ENABLE_IR_CLIMATE

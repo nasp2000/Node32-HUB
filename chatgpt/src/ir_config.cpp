@@ -98,6 +98,7 @@ void setDefaults(IrConfig& cfg) {
     cfg.haier = {true, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
     cfg.bekko = {true, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
     IrLearning::init(cfg.learned);
+    IrSchedule::setDefaults(cfg.schedule);
 }
 
 static void appendState(std::string& s, const char* key, const IrAc::State& st) {
@@ -107,6 +108,73 @@ static void appendState(std::string& s, const char* key, const IrAc::State& st) 
              key, st.power ? "true" : "false", (unsigned)st.mode, (unsigned)st.tempC,
              (unsigned)st.fan, st.swing ? "true" : "false");
     s += buf;
+}
+
+static void appendTime(std::string& s, const char* key, const IrSchedule::TimeHM& t) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "\"%s\":{\"hour\":%u,\"minute\":%u}", key, (unsigned)t.hour, (unsigned)t.minute);
+    s += buf;
+}
+static void appendDate(std::string& s, const char* key, const IrSchedule::Date& d) {
+    char buf[80];
+    snprintf(buf, sizeof(buf), "\"%s\":{\"year\":%d,\"month\":%u,\"day\":%u}", key, (int)d.year, (unsigned)d.month, (unsigned)d.day);
+    s += buf;
+}
+static void appendDateTime(std::string& s, const char* key, const IrSchedule::DateTime& dt) {
+    char buf[160];
+    snprintf(buf, sizeof(buf), "\"%s\":{\"date\":{\"year\":%d,\"month\":%u,\"day\":%u},\"time\":{\"hour\":%u,\"minute\":%u}}",
+             key, (int)dt.date.year, (unsigned)dt.date.month, (unsigned)dt.date.day, (unsigned)dt.time.hour, (unsigned)dt.time.minute);
+    s += buf;
+}
+static void appendAction(std::string& s, const IrSchedule::Action& a) {
+    char buf[220];
+    snprintf(buf, sizeof(buf),
+             "\"action\":{\"brand\":%u,\"state\":{\"power\":%s,\"mode\":%u,\"tempC\":%u,\"fan\":%u,\"swing\":%s}}",
+             (unsigned)a.brand, a.state.power ? "true" : "false", (unsigned)a.state.mode, (unsigned)a.state.tempC,
+             (unsigned)a.state.fan, a.state.swing ? "true" : "false");
+    s += buf;
+}
+static void appendSchedule(std::string& s, const IrSchedule::ScheduleConfig& sc) {
+    s += "\"schedule\":{";
+    s += "\"enabled\":"; s += sc.enabled ? "true" : "false"; s += ",";
+    s += "\"holidayAsSunday\":"; s += sc.holidayAsSunday ? "true" : "false"; s += ",";
+    s += "\"weekly\":[";
+    bool first = true;
+    for (size_t i = 0; i < IrSchedule::kMaxWeekly; i++) {
+        const IrSchedule::WeeklyRule& r = sc.weekly[i]; if (!r.used) continue;
+        if (!first) s += ",";
+        first = false;
+        char buf[128]; snprintf(buf, sizeof(buf), "{\"enabled\":%s,\"daysMask\":%u,", r.enabled ? "true" : "false", (unsigned)r.daysMask);
+        s += buf; appendTime(s, "start", r.start); s += ","; appendTime(s, "end", r.end); s += ","; appendAction(s, r.action); s += "}";
+    }
+    s += "],\"exceptions\":[";
+    first = true;
+    for (size_t i = 0; i < IrSchedule::kMaxExceptions; i++) {
+        const IrSchedule::DateException& e = sc.exceptions[i]; if (!e.used) continue;
+        if (!first) s += ",";
+        first = false;
+        char buf[96]; snprintf(buf, sizeof(buf), "{\"enabled\":%s,\"allDay\":%s,", e.enabled ? "true" : "false", e.allDay ? "true" : "false");
+        s += buf; appendDate(s, "date", e.date); s += ","; appendTime(s, "start", e.start); s += ","; appendTime(s, "end", e.end); s += ","; appendAction(s, e.action); s += "}";
+    }
+    s += "],\"vacations\":[";
+    first = true;
+    for (size_t i = 0; i < IrSchedule::kMaxVacations; i++) {
+        const IrSchedule::Vacation& v = sc.vacations[i]; if (!v.used) continue;
+        if (!first) s += ",";
+        first = false;
+        char buf[64]; snprintf(buf, sizeof(buf), "{\"enabled\":%s,", v.enabled ? "true" : "false");
+        s += buf; appendDate(s, "startDate", v.startDate); s += ","; appendDate(s, "endDate", v.endDate); s += ","; appendAction(s, v.action); s += "}";
+    }
+    s += "],\"temporary\":[";
+    first = true;
+    for (size_t i = 0; i < IrSchedule::kMaxTemporary; i++) {
+        const IrSchedule::TemporaryProgram& t = sc.temporary[i]; if (!t.used) continue;
+        if (!first) s += ",";
+        first = false;
+        char buf[64]; snprintf(buf, sizeof(buf), "{\"enabled\":%s,", t.enabled ? "true" : "false");
+        s += buf; appendDateTime(s, "start", t.start); s += ","; appendDateTime(s, "end", t.end); s += ","; appendAction(s, t.action); s += "}";
+    }
+    s += "]}";
 }
 
 std::string toJson(const IrConfig& cfg) {
@@ -131,7 +199,9 @@ std::string toJson(const IrConfig& cfg) {
         }
         s += "]}";
     }
-    s += "]}";
+    s += "],";
+    appendSchedule(s, cfg.schedule);
+    s += "}";
     return s;
 }
 
@@ -180,6 +250,109 @@ static bool parseLearned(const char* arr, size_t len, IrLearning::Catalog& cat) 
     return false;
 }
 
+static bool parseTimeObj(const char* obj, size_t len, IrSchedule::TimeHM& out) {
+    const char* end = obj + len; const char* p; long v;
+    p = findKey(obj, len, "hour"); if (!p || !parseInt(p, end, v, &p) || v < 0 || v > 23) return false; out.hour = (uint8_t)v;
+    p = findKey(obj, len, "minute"); if (!p || !parseInt(p, end, v, &p) || v < 0 || v > 59) return false; out.minute = (uint8_t)v;
+    return true;
+}
+static bool parseDateObj(const char* obj, size_t len, IrSchedule::Date& out) {
+    const char* end = obj + len; const char* p; long v;
+    p = findKey(obj, len, "year"); if (!p || !parseInt(p, end, v, &p) || v < 2000 || v > 2099) return false; out.year = (int16_t)v;
+    p = findKey(obj, len, "month"); if (!p || !parseInt(p, end, v, &p) || v < 1 || v > 12) return false; out.month = (uint8_t)v;
+    p = findKey(obj, len, "day"); if (!p || !parseInt(p, end, v, &p) || v < 1 || v > 31) return false; out.day = (uint8_t)v;
+    return IrSchedule::isValidDate(out);
+}
+static bool parseDateTimeObj(const char* obj, size_t len, IrSchedule::DateTime& out) {
+    const char* end = obj + len; const char* p; const char* os=nullptr; const char* oe=nullptr;
+    p = findKey(obj, len, "date"); if (!p || !extractObjectRange(p, end, &os, &oe)) return false;
+    if (!parseDateObj(os, (size_t)(oe-os), out.date)) return false;
+    p = findKey(obj, len, "time"); if (!p || !extractObjectRange(p, end, &os, &oe)) return false;
+    if (!parseTimeObj(os, (size_t)(oe-os), out.time)) return false;
+    return true;
+}
+static bool parseActionObj(const char* obj, size_t len, IrSchedule::Action& out) {
+    const char* end = obj + len; const char* p; long v; const char* os=nullptr; const char* oe=nullptr;
+    p = findKey(obj, len, "brand"); if (!p || !parseInt(p, end, v, &p) || v < 0 || v >= (long)IrAc::kBrandCount) return false; out.brand = (uint8_t)v;
+    p = findKey(obj, len, "state"); if (!p || !extractObjectRange(p, end, &os, &oe)) return false;
+    if (!parseStateObj(os, (size_t)(oe-os), out.state)) return false;
+    return true;
+}
+static bool parseSchedule(const char* obj, size_t len, IrSchedule::ScheduleConfig& out) {
+    IrSchedule::setDefaults(out);
+    const char* end = obj + len; const char* p; bool b;
+    p = findKey(obj, len, "enabled"); if (p) { if (!parseBool(p, end, b, &p)) return false; out.enabled = b; }
+    p = findKey(obj, len, "holidayAsSunday"); if (p) { if (!parseBool(p, end, b, &p)) return false; out.holidayAsSunday = b; }
+
+    auto forEachObj = [&](const char* key, bool (*fn)(const char*, size_t, void*), void* ctx) -> bool {
+        const char* ap = findKey(obj, len, key); if (!ap) return true; // absent ok
+        ap = skipWs(ap, end); if (ap >= end || *ap != '[') return false; ap++;
+        while (ap < end) {
+            ap = skipWs(ap, end); if (ap >= end) return false; if (*ap == ']') return true; if (*ap == ',') { ap++; continue; }
+            const char* is=nullptr; const char* ie=nullptr; if (!extractObjectRange(ap, end, &is, &ie)) return false;
+            if (!fn(is, (size_t)(ie-is), ctx)) return false;
+            ap = ie;
+        }
+        return false;
+    };
+
+    struct CtxW { IrSchedule::ScheduleConfig* c; size_t i; }; CtxW cw{&out,0};
+    if (!forEachObj("weekly", [](const char* o, size_t ol, void* v)->bool{
+        CtxW* x=(CtxW*)v; if (x->i >= IrSchedule::kMaxWeekly) return true;
+        IrSchedule::WeeklyRule r; memset(&r,0,sizeof(r)); r.used=true;
+        const char* e2=o+ol; const char* q; bool bb; long vv; const char* s1=nullptr; const char* s2=nullptr;
+        q=findKey(o,ol,"enabled"); if(!q || !parseBool(q,e2,bb,&q)) return false; r.enabled=bb;
+        q=findKey(o,ol,"daysMask"); if(!q || !parseInt(q,e2,vv,&q) || vv<0 || vv>127) return false; r.daysMask=(uint8_t)vv;
+        q=findKey(o,ol,"start"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseTimeObj(s1,(size_t)(s2-s1),r.start)) return false;
+        q=findKey(o,ol,"end"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseTimeObj(s1,(size_t)(s2-s1),r.end)) return false;
+        q=findKey(o,ol,"action"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseActionObj(s1,(size_t)(s2-s1),r.action)) return false;
+        x->c->weekly[x->i++]=r; return true;
+    }, &cw)) return false;
+
+    struct CtxE { IrSchedule::ScheduleConfig* c; size_t i; }; CtxE ce{&out,0};
+    if (!forEachObj("exceptions", [](const char* o, size_t ol, void* v)->bool{
+        CtxE* x=(CtxE*)v; if (x->i >= IrSchedule::kMaxExceptions) return true;
+        IrSchedule::DateException r; memset(&r,0,sizeof(r)); r.used=true; r.allDay=true;
+        const char* e2=o+ol; const char* q; bool bb; const char* s1=nullptr; const char* s2=nullptr;
+        q=findKey(o,ol,"enabled"); if(!q || !parseBool(q,e2,bb,&q)) return false; r.enabled=bb;
+        q=findKey(o,ol,"allDay"); if(q) { if(!parseBool(q,e2,bb,&q)) return false; r.allDay=bb; }
+        q=findKey(o,ol,"date"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseDateObj(s1,(size_t)(s2-s1),r.date)) return false;
+        q=findKey(o,ol,"start"); if(q){ if(!extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseTimeObj(s1,(size_t)(s2-s1),r.start)) return false; }
+        q=findKey(o,ol,"end"); if(q){ if(!extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseTimeObj(s1,(size_t)(s2-s1),r.end)) return false; }
+        q=findKey(o,ol,"action"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseActionObj(s1,(size_t)(s2-s1),r.action)) return false;
+        if(!r.allDay && (!IrSchedule::isValidTime(r.start) || !IrSchedule::isValidTime(r.end))) return false;
+        x->c->exceptions[x->i++]=r; return true;
+    }, &ce)) return false;
+
+    struct CtxV { IrSchedule::ScheduleConfig* c; size_t i; }; CtxV cv{&out,0};
+    if (!forEachObj("vacations", [](const char* o, size_t ol, void* v)->bool{
+        CtxV* x=(CtxV*)v; if (x->i >= IrSchedule::kMaxVacations) return true;
+        IrSchedule::Vacation r; memset(&r,0,sizeof(r)); r.used=true;
+        const char* e2=o+ol; const char* q; bool bb; const char* s1=nullptr; const char* s2=nullptr;
+        q=findKey(o,ol,"enabled"); if(!q || !parseBool(q,e2,bb,&q)) return false; r.enabled=bb;
+        q=findKey(o,ol,"startDate"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseDateObj(s1,(size_t)(s2-s1),r.startDate)) return false;
+        q=findKey(o,ol,"endDate"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseDateObj(s1,(size_t)(s2-s1),r.endDate)) return false;
+        q=findKey(o,ol,"action"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseActionObj(s1,(size_t)(s2-s1),r.action)) return false;
+        if(IrSchedule::compareDate(r.startDate, r.endDate) > 0) return false;
+        x->c->vacations[x->i++]=r; return true;
+    }, &cv)) return false;
+
+    struct CtxT { IrSchedule::ScheduleConfig* c; size_t i; }; CtxT ct{&out,0};
+    if (!forEachObj("temporary", [](const char* o, size_t ol, void* v)->bool{
+        CtxT* x=(CtxT*)v; if (x->i >= IrSchedule::kMaxTemporary) return true;
+        IrSchedule::TemporaryProgram r; memset(&r,0,sizeof(r)); r.used=true;
+        const char* e2=o+ol; const char* q; bool bb; const char* s1=nullptr; const char* s2=nullptr;
+        q=findKey(o,ol,"enabled"); if(!q || !parseBool(q,e2,bb,&q)) return false; r.enabled=bb;
+        q=findKey(o,ol,"start"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseDateTimeObj(s1,(size_t)(s2-s1),r.start)) return false;
+        q=findKey(o,ol,"end"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseDateTimeObj(s1,(size_t)(s2-s1),r.end)) return false;
+        q=findKey(o,ol,"action"); if(!q || !extractObjectRange(q,e2,&s1,&s2)) return false; if(!parseActionObj(s1,(size_t)(s2-s1),r.action)) return false;
+        if(IrSchedule::localToUtcMin(r.start) >= IrSchedule::localToUtcMin(r.end)) return false;
+        x->c->temporary[x->i++]=r; return true;
+    }, &ct)) return false;
+
+    return true;
+}
+
 bool fromJson(const char* json, size_t len, IrConfig& out) {
     if (!json || len == 0) return false;
     IrConfig cfg;
@@ -207,6 +380,14 @@ bool fromJson(const char* json, size_t len, IrConfig& out) {
         if (!parseLearned(as, (size_t)(p - as), cfg.learned)) return false;
     } else {
         IrLearning::init(cfg.learned);
+    }
+    p = findKey(json, len, "schedule");
+    if (p) {
+        const char* ss=nullptr; const char* se=nullptr;
+        if (!extractObjectRange(p, end, &ss, &se)) return false;
+        if (!parseSchedule(ss, (size_t)(se-ss), cfg.schedule)) return false;
+    } else {
+        IrSchedule::setDefaults(cfg.schedule);
     }
     out = cfg;
     return true;

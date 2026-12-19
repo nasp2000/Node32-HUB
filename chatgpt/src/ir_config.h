@@ -8,6 +8,7 @@
 
 #include "ir_ac_profiles.h"
 #include "ir_learning.h"
+#include "ir_schedule.h"
 
 namespace IrConfigStore {
 
@@ -21,6 +22,7 @@ struct IrConfig {
     IrAc::State haier;
     IrAc::State bekko;
     IrLearning::Catalog learned;
+    IrSchedule::ScheduleConfig schedule;
 };
 
 struct FileBackend {
