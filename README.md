@@ -10,7 +10,7 @@
 
 ## Quick start
 
-1. **Pick a pack** — [compare the five](https://nasp2000.github.io/Node32-HUB/compare.html) or look at the table under [Releases](#releases).
+1. **Pick a pack** — [compare the packs](https://nasp2000.github.io/Node32-HUB/compare.html) or look at the table under [Releases](#releases).
 2. **Flash** — the build folder has `firmware.bin`, `bootloader.bin`, `partitions.bin` and `flash_command.txt`; flash over USB with the [WebFlasher](https://github.com/nasp2000/webflasher_Node32-HUB) or `esptool`, or upload it at `http://<device-ip>/ota`. Guide: [how to flash](https://nasp2000.github.io/Node32-HUB/install.html).
 3. **Wire it** — [PINOUT.html](PINOUT.html) has every board, pack and pin; each pack's reference lists its own bill of materials and wiring.
 
@@ -27,7 +27,7 @@ A module is behind an `ENABLE_*` flag: disabled at compile time means no code an
 
 ## Why Node32-HUB?
 
-* **One tree, 13 packs** — no forks: every board builds from the same source.
+* **One tree, every pack** — no forks: every board builds from the same source.
 * **Compile-time modules** — `ENABLE_X 0` removes the module; heap goes to what the pack uses.
 * **Signed OTA** — the image is checked against a built-in RSA-2048 key before it boots.
 * **One web UI, Wi-Fi or Ethernet** — the same pages on both interfaces.
