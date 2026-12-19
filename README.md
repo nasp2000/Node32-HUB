@@ -28,7 +28,7 @@ The firmware is organized around a **pack-based module system**, where each "pac
 * **Camera:** DVP and MIPI CSI-2 — MJPEG stream, snapshots, AVI recording, timelapse, motion.
 * **CNC:** GRBL and diode lasers over USB Host (ESP32-P4 hub port 0) or USB-OTG (ESP32-S3); toolpath preview, heatmap, USB/IP.
 * **Sensors:** temperature, humidity, pressure, air quality, load cell, current/voltage, RTD, sound.
-* **IR:** infrared climate control for air conditioners — learning, schedules, temperature control — and a weather station.
+* **IR:** infrared control — command learning, schedules, temperature control — and a weather station.
 * **Display:** OLED, LCD, TFT touch status screens.
 
 ## Releases
