@@ -23,7 +23,7 @@ tests/             native doctest and jsdom suites
 site/              the GitHub Pages site (generated from PINOUT.html and the releases)
 ```
 
-A module is behind an `ENABLE_*` flag: disabled at compile time means no code and no RAM. A pack defines the flags, name and branding; the same tree builds an RS232 terminal, a camera, a radio or a CNC sender. Details: [ARCHITECTURE.md](ARCHITECTURE.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for adding a pack or a module.
+A module sits behind an `ENABLE_*` flag: off, its code is not compiled in (core log, config and network are always built). A pack sets the flags, name and branding. [ARCHITECTURE.md](ARCHITECTURE.md) · adding a pack or module: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Why Node32-HUB?
 
