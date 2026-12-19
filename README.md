@@ -1,6 +1,6 @@
 # Node32-HUB
 
-![Node32-HUB — firmware packs for ESP32-S3 and ESP32-P4](site/assets/og.png)
+![Node32-HUB — the packs in rotation: Cam-M, Rambox32, Harmonica Box, GcodeSender, Node32-OEE](site/assets/img/packs-slideshow.gif)
 
 **One firmware family for ESP32-S3 and ESP32-P4 boards.** A pack is one `pack_*.h`: it picks the modules the device needs and the build leaves everything else out.
 
