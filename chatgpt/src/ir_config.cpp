@@ -138,7 +138,19 @@ static void appendSchedule(std::string& s, const IrSchedule::ScheduleConfig& sc)
     s += "\"schedule\":{";
     s += "\"enabled\":"; s += sc.enabled ? "true" : "false"; s += ",";
     s += "\"holidayAsSunday\":"; s += sc.holidayAsSunday ? "true" : "false"; s += ",";
-    s += "\"weekly\":[";
+    s += "\"municipalHolidays\":[";
+    {
+        size_t n = sc.municipalCount;
+        if (n > IrSchedule::kMaxMunicipal) n = IrSchedule::kMaxMunicipal;
+        for (size_t i = 0; i < n; i++) {
+            if (i) s += ",";
+            char mb[64];
+            snprintf(mb, sizeof(mb), "{\"year\":%d,\"month\":%u,\"day\":%u}",
+                     (int)sc.municipal[i].year, (unsigned)sc.municipal[i].month, (unsigned)sc.municipal[i].day);
+            s += mb;
+        }
+    }
+    s += "],\"weekly\":[";
     bool first = true;
     for (size_t i = 0; i < IrSchedule::kMaxWeekly; i++) {
         const IrSchedule::WeeklyRule& r = sc.weekly[i]; if (!r.used) continue;
@@ -295,6 +307,16 @@ static bool parseSchedule(const char* obj, size_t len, IrSchedule::ScheduleConfi
         }
         return false;
     };
+
+    struct CtxM { IrSchedule::ScheduleConfig* c; size_t i; }; CtxM cm{&out,0};
+    if (!forEachObj("municipalHolidays", [](const char* o, size_t ol, void* v)->bool{
+        CtxM* x=(CtxM*)v; if (x->i >= IrSchedule::kMaxMunicipal) return true;
+        IrSchedule::Date d; memset(&d,0,sizeof(d));
+        if(!parseDateObj(o,ol,d)) return false;
+        x->c->municipal[x->i++]=d;
+        x->c->municipalCount=(uint8_t)x->i;
+        return true;
+    }, &cm)) return false;
 
     struct CtxW { IrSchedule::ScheduleConfig* c; size_t i; }; CtxW cw{&out,0};
     if (!forEachObj("weekly", [](const char* o, size_t ol, void* v)->bool{

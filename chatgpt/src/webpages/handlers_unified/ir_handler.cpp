@@ -146,6 +146,25 @@ static bool stateFromJson(JsonVariantConst v, IrAc::State& out, String& err) {
     return true;
 }
 
+static void appendStateJson(JsonObject dst, const IrAc::State& st) {
+    dst["power"] = st.power;
+    dst["mode"] = (unsigned)st.mode;
+    dst["tempC"] = (unsigned)st.tempC;
+    dst["fan"] = (unsigned)st.fan;
+    dst["swing"] = st.swing;
+}
+
+static bool irNowLocalTime(IrSchedule::DateTime& out) {
+    time_t nowTs = time(nullptr);
+    struct tm tmNow;
+    if (nowTs <= 1700000000 || localtime_r(&nowTs, &tmNow) == nullptr) return false;
+    int year = tmNow.tm_year + 1900;
+    if (year < 2000 || year > 2099) return false;
+    out.date = {(int16_t)year, (uint8_t)(tmNow.tm_mon + 1), (uint8_t)tmNow.tm_mday};
+    out.time = {(uint8_t)tmNow.tm_hour, (uint8_t)tmNow.tm_min};
+    return true;
+}
+
 void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     IrConfigStore::IrConfig cfg;
@@ -189,7 +208,41 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
     stateToJson(profiles.createNestedObject("haier"), cfg.haier);
     stateToJson(profiles.createNestedObject("bekko"), cfg.bekko);
 
-    doc["next_event"] = nullptr; // F4
+    doc["next_event"] = nullptr;
+    if (cfg.schedule.enabled) {
+        IrSchedule::DateTime nowLocal;
+        if (irNowLocalTime(nowLocal)) {
+            IrSchedule::NextResult nr = IrSchedule::nextTransitions(cfg.schedule, nowLocal, 1);
+            if (nr.count > 0) {
+                const IrSchedule::Transition& t = nr.next[0];
+                JsonObject ev = doc.createNestedObject("next_event");
+                char atBuf[24];
+                snprintf(atBuf, sizeof(atBuf), "%04d-%02d-%02dT%02d:%02d",
+                         (int)t.atLocal.date.year, (unsigned)t.atLocal.date.month, (unsigned)t.atLocal.date.day,
+                         (unsigned)t.atLocal.time.hour, (unsigned)t.atLocal.time.minute);
+                ev["at"] = atBuf;
+                ev["reason"] = t.reason;
+                ev["hasAction"] = t.hasAction;
+                char labelBuf[96];
+                if (t.hasAction) {
+                    ev["brand"] = IrAc::brandName((IrAc::Brand)t.action.brand);
+                    JsonObject st = ev.createNestedObject("state");
+                    appendStateJson(st, t.action.state);
+                    snprintf(labelBuf, sizeof(labelBuf), "%04d-%02d-%02d %02d:%02d %s %s %u C",
+                             (int)t.atLocal.date.year, (unsigned)t.atLocal.date.month, (unsigned)t.atLocal.date.day,
+                             (unsigned)t.atLocal.time.hour, (unsigned)t.atLocal.time.minute,
+                             t.action.state.power ? "ON" : "OFF",
+                             IrAc::brandName((IrAc::Brand)t.action.brand),
+                             (unsigned)t.action.state.tempC);
+                } else {
+                    snprintf(labelBuf, sizeof(labelBuf), "%04d-%02d-%02d %02d:%02d OFF",
+                             (int)t.atLocal.date.year, (unsigned)t.atLocal.date.month, (unsigned)t.atLocal.date.day,
+                             (unsigned)t.atLocal.time.hour, (unsigned)t.atLocal.time.minute);
+                }
+                ev["label"] = labelBuf;
+            }
+        }
+    }
     doc["learned_count"] = (uint32_t)cfg.learned.count;
 
     String out;
@@ -232,6 +285,15 @@ void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
             dst["brand"] = (unsigned)a.brand;
             stToDoc(dst.createNestedObject("state"), a.state);
         };
+        JsonArray municipal = sc.createNestedArray("municipalHolidays");
+        {
+            size_t mn = cfg.schedule.municipalCount;
+            if (mn > IrSchedule::kMaxMunicipal) mn = IrSchedule::kMaxMunicipal;
+            for (size_t i = 0; i < mn; i++) {
+                JsonObject o = municipal.createNestedObject();
+                dateToDoc(o, cfg.schedule.municipal[i]);
+            }
+        }
         JsonArray weekly = sc.createNestedArray("weekly");
         for (size_t i = 0; i < IrSchedule::kMaxWeekly; i++) {
             const IrSchedule::WeeklyRule& r = cfg.schedule.weekly[i];
@@ -395,14 +457,6 @@ void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res) {
     String body; serializeJson(out, body); res.sendJson(body);
 }
 
-static void appendStateJson(JsonObject dst, const IrAc::State& st) {
-    dst["power"] = st.power;
-    dst["mode"] = (unsigned)st.mode;
-    dst["tempC"] = (unsigned)st.tempC;
-    dst["fan"] = (unsigned)st.fan;
-    dst["swing"] = st.swing;
-}
-
 void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     IrConfigStore::IrConfig cfg;
@@ -411,12 +465,13 @@ void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {
     out["ok"] = true;
     out["enabled"] = cfg.schedule.enabled;
 
-    time_t nowTs = time(nullptr);
-    struct tm tmNow;
-    bool clockOk = (nowTs > 1700000000) && (localtime_r(&nowTs, &tmNow) != nullptr);
+    IrSchedule::DateTime nowLocal;
+    bool clockOk = irNowLocalTime(nowLocal);
     if (clockOk) {
         char nowBuf[24];
-        snprintf(nowBuf, sizeof(nowBuf), "%04d-%02d-%02dT%02d:%02d", tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday, tmNow.tm_hour, tmNow.tm_min);
+        snprintf(nowBuf, sizeof(nowBuf), "%04d-%02d-%02dT%02d:%02d",
+                 (int)nowLocal.date.year, (unsigned)nowLocal.date.month, (unsigned)nowLocal.date.day,
+                 (unsigned)nowLocal.time.hour, (unsigned)nowLocal.time.minute);
         out["now"] = nowBuf;
     } else {
         out["now"] = nullptr;
@@ -429,11 +484,7 @@ void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {
         String body; serializeJson(out, body); res.sendJson(body); return;
     }
 
-    IrSchedule::DateTime nowLocal;
-    nowLocal.date = {(int16_t)(tmNow.tm_year + 1900), (uint8_t)(tmNow.tm_mon + 1), (uint8_t)tmNow.tm_mday};
-    nowLocal.time = {(uint8_t)tmNow.tm_hour, (uint8_t)tmNow.tm_min};
-
-    IrSchedule::NextResult nr = IrSchedule::nextTransitions(cfg.schedule, nowLocal, 5);
+    IrSchedule::NextResult nr = IrSchedule::nextTransitions(cfg.schedule, nowLocal, 10);
     if (nr.hasCurrent) {
         JsonObject cur = out.createNestedObject("current");
         cur["reason"] = nr.currentReason;

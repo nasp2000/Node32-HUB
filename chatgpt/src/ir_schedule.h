@@ -14,6 +14,7 @@ static const size_t kMaxWeekly = 16;
 static const size_t kMaxExceptions = 16;
 static const size_t kMaxVacations = 8;
 static const size_t kMaxTemporary = 8;
+static const size_t kMaxMunicipal = 8;
 
 struct Date {
     int16_t year;
@@ -74,6 +75,8 @@ struct TemporaryProgram {
 struct ScheduleConfig {
     bool enabled;
     bool holidayAsSunday;
+    uint8_t municipalCount;
+    Date municipal[kMaxMunicipal];
     WeeklyRule weekly[kMaxWeekly];
     DateException exceptions[kMaxExceptions];
     Vacation vacations[kMaxVacations];
@@ -111,6 +114,8 @@ Date daysToDate(int64_t days);
 
 Date easterSunday(int year);
 bool isPortugueseNationalHoliday(const Date& d, bool* isMovable = nullptr);
+bool isMunicipalHoliday(const ScheduleConfig& cfg, const Date& d);
+bool isHoliday(const ScheduleConfig& cfg, const Date& d);
 
 // DST: returns offset minutes east of UTC (+0 WET, +60 WEST) for a local clock reading.
 int lisbonOffsetForLocal(const Date& d, const TimeHM& t);

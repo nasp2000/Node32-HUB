@@ -202,6 +202,71 @@ async function boot(opts) {
     t.dom.window.close();
   }
 
+  // 9. schedule UI renders weekly/exceptions/municipal and next transitions
+  {
+    var status = makeStatus();
+    status.next_event = { label: '2026-12-20 08:00 ON haier 24 C' };
+    var cfg = makeConfig();
+    cfg.schedule = {
+      enabled: true, holidayAsSunday: true,
+      municipalHolidays: [{ year: 2026, month: 6, day: 13 }],
+      weekly: [{ enabled: true, daysMask: 62, start: { hour: 8, minute: 0 }, end: { hour: 18, minute: 0 }, action: { brand: 0, state: { power: true, mode: 0, tempC: 24, fan: 0, swing: false } } }],
+      exceptions: [{ enabled: true, allDay: true, date: { year: 2026, month: 12, day: 25 }, start: { hour: 0, minute: 0 }, end: { hour: 23, minute: 59 }, action: { brand: 1, state: { power: true, mode: 1, tempC: 22, fan: 1, swing: true } } }],
+      vacations: [], temporary: []
+    };
+    var t = await boot({ config: cfg, status: status });
+    assertEq(t.doc.getElementById('irSchedEn').value, '1', 'schedule enabled select');
+    assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Seg Ter Qua Qui Sex') >= 0, 'weekly days rendered');
+    assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Haier ON Frio 24') >= 0, 'weekly action rendered');
+    assert(t.doc.getElementById('irExBody').textContent.indexOf('2026-12-25 (24h)') >= 0, 'exception rendered');
+    assert(t.doc.getElementById('irMunBody').textContent.indexOf('2026-06-13') >= 0, 'municipal holiday rendered');
+    assert(t.doc.getElementById('irCalGrid').children.length > 28, 'calendar grid rendered');
+    // add a weekly block posts schedule
+    t.doc.getElementById('irWkSun').checked = true;
+    t.doc.getElementById('irWkStart').value = '20:00';
+    t.doc.getElementById('irWkEnd').value = '22:00';
+    t.doc.getElementById('irWkAction').querySelector('#irWkMode').value = '1';
+    t.doc.getElementById('irWkAction').querySelector('#irWkTemp').value = '21';
+    t.doc.getElementById('irWkAdd').click();
+    await wait(50);
+    var posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
+    assert(posts.length >= 1, 'schedule POST sent');
+    var body = JSON.parse(posts[posts.length - 1].init.body);
+    assert(!!body.schedule, 'schedule in POST body');
+    assertEq(body.schedule.weekly.length, 2, 'weekly appended');
+    assertEq(body.schedule.weekly[1].start.hour, 20, 'new weekly start hour');
+    assertEq(body.schedule.weekly[1].action.state.tempC, 21, 'new weekly temp');
+    // delete a municipal holiday posts updated schedule
+    t.doc.querySelector('#irMunBody .ir-del').click();
+    await wait(50);
+    posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
+    body = JSON.parse(posts[posts.length - 1].init.body);
+    assertEq(body.schedule.municipalHolidays.length, 0, 'municipal deleted');
+    t.dom.window.close();
+  }
+
+  // 10. schedule next transitions rendered in calendar tab
+  {
+    var dom = new JSDOM(fs.readFileSync(HTML, 'utf8'), {
+      runScripts: 'dangerously', resources: 'usable', url: 'http://localhost/ir',
+      virtualConsole: (function () { var vc = new VirtualConsole(); vc.on('jsdomError', function () {}); return vc; })(),
+      beforeParse: function (window) {
+        window.fetch = function (url) {
+          var u = String(url);
+          if (u.indexOf('/api/ir/status') === 0) return Promise.resolve({ ok: true, json: function () { return Promise.resolve(makeStatus()); } });
+          if (u.indexOf('/api/ir/config') === 0) return Promise.resolve({ ok: true, json: function () { return Promise.resolve(makeConfig()); } });
+          if (u.indexOf('/api/ir/schedule/next') === 0) return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true, next: [{ at: '2026-12-20T08:00', reason: 'weekly', hasAction: true, state: { power: true, mode: 0, tempC: 24 } }] }); } });
+          return Promise.resolve({ ok: true, json: function () { return Promise.resolve({}); } });
+        };
+      }
+    });
+    await wait(60);
+    var el = dom.window.document.getElementById('irCalNextList');
+    assert(el.textContent.indexOf('2026-12-20 08:00') >= 0, 'next transition shown');
+    assert(el.textContent.indexOf('weekly') >= 0, 'next transition reason shown');
+    dom.window.close();
+  }
+
   console.log('  ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);
 })();

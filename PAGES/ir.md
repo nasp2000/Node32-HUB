@@ -42,17 +42,20 @@ aprendizagem raw, programação e controlo de temperatura.
   `tests/web/test_ir.js`; i18n `tests/web/audit_i18n.py` (`ir`).
 
 - **Execução da programação**: `irRuntimeTick` (loop) consulta `IrRunner::step`
-  a cada `IR_SCHEDULE_POLL_S` (default 30 s): quando a ação ativa do calendário
-  muda, codifica o estado (Haier/Bekko) e envia por `IrTx::sendRaw`, registando
-  linha `schedule` (ou `off`/`error`) no CSV/RX e atualizando o estado em RAM.
-  `POST /api/ir/config` aceita/valida `schedule` (via
-  `IrConfigStore::parseScheduleJson`) e recarrega a config no runtime.
+  a cada `IR_SCHEDULE_POLL_S` (default 30 s). Ações cool/heat/auto passam pelo
+  controlador `IrControl::decide` (histerese 0,5 °C, `min_on`/`min_off` 180 s,
+  falha de sensor → OFF); ações dry/fan/off enviam diretamente. Cada envio é
+  registado como linha `schedule` (ou `off`/`error`) no CSV/RX e atualiza o
+  estado em RAM. `POST /api/ir/config` aceita/valida `schedule` (incluindo
+  `municipalHolidays`) e recarrega a config no runtime.
 - `GET /api/ir/config` devolve também o objeto `schedule` (semanal, exceções,
-  férias, temporária; schema numérico igual a `/config/ir.json`).
+  férias, temporária, feriados municipais; schema numérico igual a
+  `/config/ir.json`).
 
 ## Notas
 
 - Validação de hardware (RMT TX GPIO4 38 kHz, RX/learn GPIO5, AHT20/BMP280,
-  NTP/DS3231 para o calendário) depende de build/flash do firmware; o controlo
-  por histerese (`ir_control`) existe e é testado, mas o runtime executa
-  diretamente as ações do calendário (sem realimentação de temperatura no loop).
+  NTP/DS3231 para o calendário) depende de build/flash do firmware.
+- Perfis de conforto/poupança nomeados, override manual no loop e arranque
+  adaptativo continuam fora desta iteração; o controlo usa os parâmetros do
+  bloco ativo do calendário.

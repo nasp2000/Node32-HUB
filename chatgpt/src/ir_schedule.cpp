@@ -127,6 +127,23 @@ static bool sameDate(const Date& a, const Date& b) {
     return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
+bool isMunicipalHoliday(const ScheduleConfig& cfg, const Date& d) {
+    if (!isValidDate(d)) return false;
+    size_t n = cfg.municipalCount;
+    if (n > kMaxMunicipal) n = kMaxMunicipal;
+    for (size_t i = 0; i < n; i++) {
+        if (sameDate(cfg.municipal[i], d)) return true;
+    }
+    return false;
+}
+
+bool isHoliday(const ScheduleConfig& cfg, const Date& d) {
+    if (!isValidDate(d)) return false;
+    return isPortugueseNationalHoliday(d) || isMunicipalHoliday(cfg, d);
+}
+
+
+
 bool isPortugueseNationalHoliday(const Date& d, bool* isMovable) {
     if (isMovable) *isMovable = false;
     if (!isValidDate(d)) return false;
@@ -283,14 +300,14 @@ static bool temporaryMatches(const TemporaryProgram& t, const DateTime& local) {
     return now >= s && now < e;
 }
 
-static bool weeklyMatchesDay(const WeeklyRule& r, const Date& startDate, const DateTime& local, bool holidayAsSunday) {
+static bool weeklyMatchesDay(const WeeklyRule& r, const Date& startDate, const DateTime& local, const ScheduleConfig& cfg) {
     // rule starts on startDate; does it cover local?
     if (!r.used || !r.enabled) return false;
     if (!isValidTime(r.start) || !isValidTime(r.end)) return false;
     if (!actionValid(r.action)) return false;
     int dow = dayOfWeek(startDate);
-    bool isHol = isPortugueseNationalHoliday(startDate);
-    int effectiveDow = (isHol && holidayAsSunday) ? 0 : dow;
+    bool isHol = isHoliday(cfg, startDate);
+    int effectiveDow = (isHol && cfg.holidayAsSunday) ? 0 : dow;
     if ((r.daysMask & (uint8_t)(1u << effectiveDow)) == 0) return false;
     int sm = (int)r.start.hour * 60 + r.start.minute;
     int em = (int)r.end.hour * 60 + r.end.minute;
@@ -311,7 +328,7 @@ static bool weeklyActive(const ScheduleConfig& cfg, const DateTime& local, Actio
     for (int delta = 0; delta >= -1; delta--) {
         Date startDate = addDays(local.date, delta);
         for (size_t i = 0; i < kMaxWeekly; i++) {
-            if (weeklyMatchesDay(cfg.weekly[i], startDate, local, cfg.holidayAsSunday)) {
+            if (weeklyMatchesDay(cfg.weekly[i], startDate, local, cfg)) {
                 out = cfg.weekly[i].action;
                 return true;
             }

@@ -114,3 +114,31 @@ TEST_CASE("IR scheduling: config API persists schedule and runtime executes tran
     std::string cfgc = readSrc("ir_config.cpp");
     CHECK(has(cfgc, "parseScheduleJson"));
 }
+
+TEST_CASE("IR completeness: next_event, next 10, municipal holidays, control runtime and schedule UI") {
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "next_event"));
+    CHECK(has(h, "nextTransitions(cfg.schedule, nowLocal, 10)"));
+    CHECK(has(h, "municipalHolidays"));
+    CHECK(has(h, "irNowLocalTime"));
+
+    std::string rt = readSrc("ir_runtime.cpp");
+    CHECK(has(rt, "ir_control.h"));
+    CHECK(has(rt, "IrControl::decide"));
+    CHECK(has(rt, "s_ctrlMem"));
+    CHECK(has(rt, "minOnS = 180"));
+    CHECK(has(rt, "minOffS = 180"));
+
+    std::string page = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(page, "id='irWeeklyBody'"));
+    CHECK(has(page, "id='irExBody'"));
+    CHECK(has(page, "id='irVacBody'"));
+    CHECK(has(page, "id='irTmpBody'"));
+    CHECK(has(page, "id='irMunBody'"));
+    CHECK(has(page, "id='irCalGrid'"));
+    CHECK(has(page, "loadNextEvents"));
+
+    std::string sched = readSrc("ir_schedule.h");
+    CHECK(has(sched, "municipalCount"));
+    CHECK(has(sched, "isMunicipalHoliday"));
+}

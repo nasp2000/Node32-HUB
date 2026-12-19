@@ -268,3 +268,47 @@ TEST_CASE("schedule: parseScheduleJson validates config API payload and rejects 
     CHECK_FALSE(IrConfigStore::parseScheduleJson(bad, strlen(bad), out));
     CHECK_FALSE(IrConfigStore::parseScheduleJson(nullptr, 0, out));
 }
+
+TEST_CASE("schedule: municipal holiday behaves as Sunday and round-trips in config") {
+    IrSchedule::ScheduleConfig cfg;
+    IrSchedule::setDefaults(cfg);
+    cfg.enabled = true;
+    cfg.holidayAsSunday = true;
+    // Sunday-only rule 09:00-11:00
+    auto& w = cfg.weekly[0];
+    w.used = true; w.enabled = true; w.daysMask = 0x01;
+    w.start = {9, 0}; w.end = {11, 0};
+    w.action.brand = IrAc::kBrandHaier;
+    w.action.state = {true, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
+    // Municipal holiday on a Wednesday (2026-06-17)
+    cfg.municipal[0] = {2026, 6, 17};
+    cfg.municipalCount = 1;
+    CHECK(IrSchedule::isMunicipalHoliday(cfg, cfg.municipal[0]));
+    CHECK(IrSchedule::isHoliday(cfg, cfg.municipal[0]));
+    IrSchedule::DateTime wed = {{2026, 6, 17}, {10, 0}};
+    IrSchedule::Action act; char reason[16];
+    CHECK(IrSchedule::activeAction(cfg, wed, act, reason));
+    CHECK(std::string(reason) == "weekly");
+    // Adjacent Wednesday is a normal weekday -> no match
+    CHECK_FALSE(IrSchedule::isHoliday(cfg, {2026, 6, 24}));
+    IrSchedule::DateTime wed2 = {{2026, 6, 24}, {10, 0}};
+    CHECK_FALSE(IrSchedule::activeAction(cfg, wed2, act, reason));
+
+    IrConfigStore::IrConfig icfg;
+    IrConfigStore::setDefaults(icfg);
+    icfg.schedule = cfg;
+    std::string json = IrConfigStore::toJson(icfg);
+    CHECK(json.find("municipalHolidays") != std::string::npos);
+    IrConfigStore::IrConfig out;
+    CHECK(IrConfigStore::fromJson(json.c_str(), json.size(), out));
+    CHECK(out.schedule.municipalCount == 1);
+    CHECK(out.schedule.municipal[0].year == 2026);
+    CHECK(out.schedule.municipal[0].month == 6);
+    CHECK(out.schedule.municipal[0].day == 17);
+
+    const char* apiJson = "{\"enabled\":true,\"holidayAsSunday\":true,\"municipalHolidays\":[{\"year\":2026,\"month\":6,\"day\":13}],\"weekly\":[]}";
+    IrSchedule::ScheduleConfig parsed;
+    CHECK(IrConfigStore::parseScheduleJson(apiJson, strlen(apiJson), parsed));
+    CHECK(parsed.municipalCount == 1);
+    CHECK(parsed.municipal[0].day == 13);
+}
