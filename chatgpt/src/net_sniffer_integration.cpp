@@ -35,6 +35,9 @@ static const char* kindName(uint8_t kind) {
         case NET_SNIFFER_OBS_WRITE_SINGLE_REGISTER:   return "FC06";
         case NET_SNIFFER_OBS_WRITE_MULTIPLE_COILS:    return "FC15";
         case NET_SNIFFER_OBS_WRITE_MULTIPLE_REGISTERS:return "FC16";
+        case NET_SNIFFER_OBS_FINS_READ:              return "FINS_RD";
+        case NET_SNIFFER_OBS_FINS_WRITE:             return "FINS_WR";
+        case NET_SNIFFER_OBS_FINS_ERROR:             return "FINS_ERR";
         case NET_SNIFFER_OBS_S7_SETUP:                return "S7_SETUP";
         case NET_SNIFFER_OBS_S7_READ_VAR:             return "S7_READ";
         case NET_SNIFFER_OBS_S7_WRITE_VAR:            return "S7_WRITE";
@@ -777,7 +780,6 @@ void netSnifferRxInjectObservation(const NetSnifferObservation* obs) {
     NetSnifferLineInjectFn injectFn = s_rxInjectFn;
     if (!obs || !injectFn) return;
     if (obs->protocol == NET_SNIFFER_PROTO_UNKNOWN) return;
-    if (obs->protocol == NET_SNIFFER_PROTO_FINS) return; // detect-only
 
     char ip[16];
     formatIp(obs->peerIp, ip, sizeof(ip));
@@ -788,6 +790,11 @@ void netSnifferRxInjectObservation(const NetSnifferObservation* obs) {
                      ip, kindName(obs->kind), (unsigned)obs->dbNumber,
                      (unsigned long)obs->offset, (unsigned long)obs->value32,
                      (unsigned)obs->quality);
+    } else if (obs->protocol == NET_SNIFFER_PROTO_FINS) {
+        const double value = netSnifferObsRawValue(obs);
+        n = snprintf(line, sizeof(line), "[SNIFF FINS %s] %s area=0x%02X addr=%u val=%.4g q=%u",
+                     ip, kindName(obs->kind), (unsigned)obs->area,
+                     (unsigned)obs->address, value, (unsigned)obs->quality);
     } else {
         const double value = netSnifferObsRawValue(obs);
         n = snprintf(line, sizeof(line), "[SNIFF MODBUS %s] %s unit=%u addr=%u val=%.4g q=%u",

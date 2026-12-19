@@ -36,7 +36,7 @@ No configuration writes, raw payload, credentials or CSV sink exist on this page
 
 ## 4. Inputs
 - Protocol filter `<select id='snifferProtocol'>`: All (0), Modbus TCP (1),
-  S7comm (2), FINS detect-only (3). No editable text or config inputs.
+  S7comm (2), Omron FINS (3). No editable text or config inputs.
 
 ## 5. Buttons
 - Home link (`/`, first child), Refresh (`GET status + GET values`), Previous and
@@ -86,7 +86,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - SPSC PSRAM ring (64 slots × 2048 B) drops new frames on overflow; worker drains
   the ring, feeds passive TCP flows, probes Modbus/S7/FINS by port+prefix and
   stores normalized observations in `NetSnifferStore` (1024 entries, LRU/TTL).
-- FINS is detection-only (port 9600 or `"FINS"` magic) and returns unsupported;
+- Omron FINS/TCP (port 9600 / `"FINS"` magic) is decoded passively by `net_sniffer_fins.h`: FINS/TCP stream reassembly, FINS 10-byte header, Memory Area Read (0x0101) request/response SID correlation and Memory Area Write (0x0102), word and bit items, end-code errors;
   no promiscuous-mode installation yet (Phase 0 hardware gate separate/pending).
 
 ## 10. i18n keys
@@ -114,7 +114,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - `chatgpt/src/net_sniffer_tcp.h/.cpp` — passive TCP header/flow/reassembly/quality.
 - `chatgpt/src/net_sniffer_modbus_tcp.h/.cpp` — MBAP framing, PDU decode/correlation.
 - `chatgpt/src/net_sniffer_s7.h/.cpp` — TPKT/COTP/S7 decode, items and correlation.
-- `chatgpt/src/net_sniffer_fins.h` — FINS detection-only stub (unsupported).
+- `chatgpt/src/net_sniffer_fins.h/.cpp` — Omron FINS/TCP decoder, PSRAM context pool, stream reassembly, read/write values and errors.
 - `chatgpt/src/net_sniffer_store.h/.cpp` — bounded PSRAM observed-value table and
   filtered/paginated query.
 - `chatgpt/src/webpages/assets/page_net_sniffer_asset.h` — read-only page asset.
@@ -336,7 +336,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   entries add `sym/su/sv` and the Values table appends `· name: value unit`
   when a symbol resolves. Modbus uses unit_id/address; S7 uses DB/offset/area
   (byte or word); Omron entries are preloaded by area/address for the FINS
-  parser (FINS remains detection-only until equipment/parser phase).
+  parser (`net_sniffer_fins.h/.cpp` implements FINS/TCP read/write memory words/bits with SID correlation and end-code errors).
 - **Direct CSV sink:** `modbusCsvAppendBufferForDay(const char*, size_t, ...)`
   writes the PSRAM buffer straight to SD/LittleFS/USB without building a
   temporary `String`; existing string callers use the same path.
@@ -398,3 +398,39 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   previews. **Rules for all** builds symbol-referenced rules (with `→ Rule`
   per symbol). Values rows have `+sym` to create a dictionary symbol prefilled
   from the observed address. All new controls/labels have EN/PT tooltips/hints.
+
+
+## 22. Omron FINS parser closed (2026-12-18)
+
+- Replaced the FINS detection stub with `net_sniffer_fins.h/.cpp`:
+  FINS/TCP framing (`FINS` magic, length, command, error header), handshake skip,
+  per-direction stream reassembly/resync, FINS 10-byte header, Memory Area Read
+  `0x0101` request/response correlation by SID + opposite direction, Memory Area
+  Write `0x0102` request values, word and bit areas, end-code errors mapped to
+  `FINS_ERROR`, bounded 32 words/frame/8 pending/512 B frame, PSRAM context pool
+  per flow slot; runtime begin/end/reset wired into `net_niffer_begin/stop/reset`.
+- Observations carry protocol FINS, area, word/bit address, value, quality,
+  client/server sides + direction; dictionary Omron matching (area + address),
+  raw/daily CSV, RX injection and values/flows paths all handle FINS now.
+- Page filter shows Omron FINS; kind labels FINS read/write/error have EN+PT.
+- Tests: native FINS fixtures cover split read request/response (2 words),
+  write request (2 words), error end-code, handshake skip and garbage bounds;
+  contract checks FINS sources have no send sockets.
+
+
+## 23. Thinner controls + white Home module outline (2026-12-18)
+
+- All compact buttons thinned vertically: base/TDK/S7/Omron/falas/net-sniffer
+  buttons `padding:3px 10px`, `min-height:26px`, line-height 1.15; compact table
+  action buttons `22px`; tabs `padding:6px 10px`, `min-height:28px` (mobile
+  26 px); desktop/mobile media mirrored.
+- Home page buttons thinned while keeping pill shape/width: base `6px 20px`
+  min-height 32, desktop `7px 26px` min-height 36, mobile `5px 16px` min-height 30.
+- **Home Modules buttons:** `.page.home .home-hero + .home-section .btn` gets
+  `border-color:#ffffff!important` (2 px white outline) while the rest of the
+  home sections keep their existing border colour.
+- Home top Home pill (`10px 32px`, 18 px, min-height 40) and Save pill
+  (`6px 18px` min-height 32; desktop `8px 26px` min-height 36; mobile
+  `6px 16px` min-height 32) also slightly thinner; preserved pages
+  (Harmonica `#app`, GcodeSender `.grbl-controller`) remain untouched.
+- Net-sniffer screenshot refreshed (1440×940, 61 323 B); 192/192 web tests.

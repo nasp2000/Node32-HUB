@@ -1333,38 +1333,131 @@ TEST_CASE("S7: Write Var multiple items, Ack success/error, item/header errors a
     CHECK(ctx.framesMalformed == malformedBefore + 1u);
 }
 
-TEST_CASE("FINS detection: port 9600 or FINS magic header returns unsupported") {
+static std::vector<uint8_t> makeFinsFrame(const std::vector<uint8_t>& inner) {
+    std::vector<uint8_t> f = {'F', 'I', 'N', 'S'};
+    const uint32_t bodyLen = (uint32_t)(8u + inner.size());
+    f.push_back((uint8_t)(bodyLen >> 24)); f.push_back((uint8_t)(bodyLen >> 16));
+    f.push_back((uint8_t)(bodyLen >> 8));  f.push_back((uint8_t)(bodyLen & 0xFFu));
+    f.push_back(0); f.push_back(0); f.push_back(0); f.push_back(2); // FINS/TCP command
+    f.push_back(0); f.push_back(0); f.push_back(0); f.push_back(0); // error
+    f.insert(f.end(), inner.begin(), inner.end());
+    return f;
+}
+
+static std::vector<uint8_t> makeFinsInner(bool response, uint8_t sid, uint16_t cmd,
+                                          uint8_t area, uint16_t addr, uint8_t bit,
+                                          uint16_t count,
+                                          const std::vector<uint8_t>& tail) {
+    std::vector<uint8_t> v;
+    v.push_back(response ? 0xC0u : 0x80u);
+    v.push_back(0x00u); v.push_back(0x02u); v.push_back(0x00u);
+    v.push_back(0x14u); v.push_back(0x00u);
+    v.push_back(0x0Au); v.push_back(0x00u); v.push_back(0x01u); v.push_back(sid);
+    v.push_back((uint8_t)(cmd >> 8)); v.push_back((uint8_t)(cmd & 0xFFu));
+    if (!response) {
+        v.push_back(area);
+        v.push_back((uint8_t)(addr >> 8)); v.push_back((uint8_t)(addr & 0xFFu));
+        v.push_back(bit);
+        v.push_back((uint8_t)(count >> 8)); v.push_back((uint8_t)(count & 0xFFu));
+    } else {
+        // response starts with end code in tail
+    }
+    v.insert(v.end(), tail.begin(), tail.end());
+    return v;
+}
+
+TEST_CASE("FINS detection and parser: read/write memory area, correlation, split and error") {
     NetSnifferTuple finsTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 9600u};
     NetSnifferFinsDetection p = netSnifferFinsProbe(&finsTuple, nullptr, 0u);
     CHECK(p.detected == 1u);
-    CHECK(p.unsupported == 1u);
+    CHECK(p.unsupported == 0u);
     CHECK(p.matchedPort == 1u);
     CHECK(p.matchedHeader == 0u);
-    CHECK(netSnifferFinsFeed(&finsTuple, nullptr, 0u) == NET_SNIFFER_FINS_UNSUPPORTED);
     CHECK(netSnifferProtoProbe(&finsTuple) == NET_SNIFFER_PROTO_FINS);
 
     NetSnifferTuple otherTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 50001u};
-    std::vector<uint8_t> finsBytes = asciiBytes("FINS");
-    finsBytes.push_back(0x00u);
-    finsBytes.push_back(0x00u);
-    NetSnifferFinsDetection h = netSnifferFinsProbe(&otherTuple, finsBytes.data(),
-                                                    finsBytes.size());
+    std::vector<uint8_t> magic = asciiBytes("FINS");
+    NetSnifferFinsDetection h = netSnifferFinsProbe(&otherTuple, magic.data(), magic.size());
     CHECK(h.detected == 1u);
-    CHECK(h.unsupported == 1u);
     CHECK(h.matchedPort == 0u);
     CHECK(h.matchedHeader == 1u);
-    CHECK(netSnifferFinsFeed(&otherTuple, finsBytes.data(), finsBytes.size()) ==
-          NET_SNIFFER_FINS_UNSUPPORTED);
-    CHECK(netSnifferProtoProbePrefix(&otherTuple, finsBytes.data(), finsBytes.size()) ==
+    CHECK(netSnifferProtoProbePrefix(&otherTuple, magic.data(), magic.size()) ==
           NET_SNIFFER_PROTO_FINS);
-
-    NetSnifferFinsDetection none = netSnifferFinsProbe(&otherTuple, finsBytes.data(), 3u);
+    NetSnifferFinsDetection none = netSnifferFinsProbe(&otherTuple, magic.data(), 3u);
     CHECK(none.detected == 0u);
-    CHECK(none.unsupported == 0u);
-    CHECK(netSnifferFinsFeed(&otherTuple, finsBytes.data(), 3u) == NET_SNIFFER_FINS_NONE);
-    CHECK(netSnifferProtoProbePrefix(&otherTuple, finsBytes.data(), 3u) ==
+    CHECK(netSnifferProtoProbePrefix(&otherTuple, magic.data(), 3u) ==
           NET_SNIFFER_PROTO_UNKNOWN);
 
+    // Memory Area Read (0x0101): DM 0x82 addr 10 count 2 -> response words 100,200.
+    NetSnifferFinsCtx ctx;
+    netSnifferFinsCtxInit(&ctx);
+    ObsCollector col;
+    NetSnifferTuple reqTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 9600u};
+    NetSnifferTuple respTuple = {0xC0A80114u, 0xC0A8010Au, 9600u, 50000u};
+    std::vector<uint8_t> readReq = makeFinsFrame(
+        makeFinsInner(false, 0x11u, NET_SNIFFER_FINS_CMD_READ, 0x82u, 10u, 0u, 2u, {}));
+    std::vector<uint8_t> readTail = {0x00u, 0x00u, 0x00u, 0x64u, 0x00u, 0xC8u};
+    std::vector<uint8_t> readResp = makeFinsFrame(
+        makeFinsInner(true, 0x11u, NET_SNIFFER_FINS_CMD_READ, 0u, 0u, 0u, 0u, readTail));
+    // Split request into two TCP chunks.
+    netSnifferFinsFeed(&ctx, &reqTuple, 0u, readReq.data(), 10u, 1000u,
+                       NET_SNIFFER_QUALITY_OK, collectObs, &col);
+    CHECK(col.count == 0u);
+    netSnifferFinsFeed(&ctx, &reqTuple, 0u, readReq.data() + 10u, readReq.size() - 10u,
+                       1000u, NET_SNIFFER_QUALITY_OK, collectObs, &col);
+    CHECK(col.count == 0u);
+    netSnifferFinsFeed(&ctx, &respTuple, 1u, readResp.data(), readResp.size(), 1020u,
+                       NET_SNIFFER_QUALITY_OK, collectObs, &col);
+    REQUIRE(col.count == 2u);
+    CHECK(col.obs[0].protocol == NET_SNIFFER_PROTO_FINS);
+    CHECK(col.obs[0].kind == NET_SNIFFER_OBS_FINS_READ);
+    CHECK(col.obs[0].area == 0x82u);
+    CHECK(col.obs[0].address == 10u);
+    CHECK(col.obs[0].value == 100u);
+    CHECK(col.obs[1].address == 11u);
+    CHECK(col.obs[1].value == 200u);
+    CHECK(col.obs[1].peerIp == 0xC0A80114u);
+    CHECK(col.obs[1].clientIp == 0xC0A8010Au);
+    CHECK(col.obs[1].direction == 1u);
+
+    // Memory Area Write (0x0102): request carries values 1,2 at DM 20.
+    ObsCollector wcol;
+    std::vector<uint8_t> writeTail = {0x00u, 0x01u, 0x00u, 0x02u};
+    std::vector<uint8_t> writeReq = makeFinsFrame(
+        makeFinsInner(false, 0x12u, NET_SNIFFER_FINS_CMD_WRITE, 0x82u, 20u, 0u, 2u, writeTail));
+    netSnifferFinsFeed(&ctx, &reqTuple, 0u, writeReq.data(), writeReq.size(), 1100u,
+                       NET_SNIFFER_QUALITY_OK, collectObs, &wcol);
+    REQUIRE(wcol.count == 2u);
+    CHECK(wcol.obs[0].kind == NET_SNIFFER_OBS_FINS_WRITE);
+    CHECK(wcol.obs[0].address == 20u);
+    CHECK(wcol.obs[0].value == 1u);
+    CHECK(wcol.obs[1].address == 21u);
+    CHECK(wcol.obs[1].value == 2u);
+
+    // End-code error response emits FINS_ERROR with the correlated address.
+    ObsCollector ecol;
+    std::vector<uint8_t> errReq = makeFinsFrame(
+        makeFinsInner(false, 0x13u, NET_SNIFFER_FINS_CMD_READ, 0x82u, 30u, 0u, 1u, {}));
+    std::vector<uint8_t> errTail = {0x00u, 0x01u};
+    std::vector<uint8_t> errResp = makeFinsFrame(
+        makeFinsInner(true, 0x13u, NET_SNIFFER_FINS_CMD_READ, 0u, 0u, 0u, 0u, errTail));
+    netSnifferFinsFeed(&ctx, &reqTuple, 0u, errReq.data(), errReq.size(), 1200u,
+                       NET_SNIFFER_QUALITY_OK, collectObs, &ecol);
+    netSnifferFinsFeed(&ctx, &respTuple, 1u, errResp.data(), errResp.size(), 1210u,
+                       NET_SNIFFER_QUALITY_OK, collectObs, &ecol);
+    REQUIRE(ecol.count == 1u);
+    CHECK(ecol.obs[0].kind == NET_SNIFFER_OBS_FINS_ERROR);
+    CHECK(ecol.obs[0].address == 30u);
+    CHECK(ecol.obs[0].exceptionCode == 1u);
+
+    // FINS/TCP node-address handshake is consumed without observations.
+    std::vector<uint8_t> handshake = {'F','I','N','S', 0,0,0,12, 0,0,0,0, 0,0,0,0, 0,0,0,1};
+    ObsCollector hcol;
+    netSnifferFinsFeed(&ctx, &reqTuple, 0u, handshake.data(), handshake.size(), 1300u,
+                       NET_SNIFFER_QUALITY_OK, collectObs, &hcol);
+    CHECK(hcol.count == 0u);
+    CHECK(ctx.frames >= 1u);
+    CHECK(ctx.malformed == 0u);
     NetSnifferTuple s7Tuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 102u};
     NetSnifferTuple mbTuple = {0xC0A8010Au, 0xC0A80114u, 50000u, 502u};
     CHECK(netSnifferProtoProbe(&s7Tuple) == NET_SNIFFER_PROTO_S7COMM);

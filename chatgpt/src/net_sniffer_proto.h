@@ -36,6 +36,9 @@ enum NetSnifferObsKind : uint8_t {
     NET_SNIFFER_OBS_S7_SETUP                = 0x40,
     NET_SNIFFER_OBS_S7_READ_VAR             = 0x41,
     NET_SNIFFER_OBS_S7_WRITE_VAR            = 0x42,
+    NET_SNIFFER_OBS_FINS_READ               = 0x20,
+    NET_SNIFFER_OBS_FINS_WRITE              = 0x21,
+    NET_SNIFFER_OBS_FINS_ERROR              = 0x22,
     NET_SNIFFER_OBS_S7_ERROR                = 0x43,
     NET_SNIFFER_OBS_EXCEPTION               = 0x80
 };

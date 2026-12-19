@@ -34,10 +34,10 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 .net-sniffer .sniffer-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0 0}
 .net-sniffer .sniffer-tab{flex:1 1 0;min-width:0;width:auto;max-width:none;margin:0;border:2px solid #1e40af;border-radius:8px;background:#0f172a;color:#93c5fd;padding:8px 10px;font-size:13px;cursor:pointer;transition:all .2s ease;text-align:center;white-space:nowrap}
 .net-sniffer .sniffer-tab.active{background:#1d4ed8;color:#fff;border-color:#3b82f6;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
-.net-sniffer button{width:auto;max-width:none;margin:0;padding:5px 12px!important;min-height:30px!important;border-radius:8px!important;display:inline-block;font-size:12px!important;line-height:1.2}
-.net-sniffer .sniffer-tab{padding:8px 10px!important;min-height:32px!important;border-radius:8px!important;font-size:13px!important}
-.net-sniffer .rules-table .btn,.net-sniffer .rules-table button{padding:4px 10px!important;min-height:26px!important;border-radius:6px!important;font-size:12px!important}
-@media(max-width:480px){.net-sniffer .sniffer-tab{min-width:72px;padding:7px 6px!important;font-size:12px!important}}
+.net-sniffer button{width:auto;max-width:none;margin:0;padding:3px 10px!important;min-height:26px!important;border-radius:8px!important;display:inline-block;font-size:12px!important;line-height:1.15}
+.net-sniffer .sniffer-tab{padding:6px 10px!important;min-height:28px!important;border-radius:8px!important;font-size:13px!important}
+.net-sniffer .rules-table .btn,.net-sniffer .rules-table button{padding:3px 8px!important;min-height:22px!important;border-radius:6px!important;font-size:12px!important}
+@media(max-width:480px){.net-sniffer .sniffer-tab{min-width:72px;padding:5px 6px!important;font-size:12px!important;min-height:26px!important}}
 .net-sniffer button:disabled{opacity:.5;cursor:not-allowed}
 .net-sniffer .sniffer-panel{display:none}
 .net-sniffer .sniffer-panel.active{display:block}
@@ -49,7 +49,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 .net-sniffer .rules-table input[data-k='db']{min-width:82px}
 .net-sniffer .rules-table input[data-k='addr']{min-width:100px}
 .net-sniffer .rules-table select[data-k='addr_word']{min-width:96px}
-.net-sniffer .symbols-table .sniffer-sym-to-rule,.net-sniffer .symbols-table .sniffer-sym-remove{padding:3px 7px!important;min-height:26px!important;font-size:11px!important;border-radius:6px!important}
+.net-sniffer .symbols-table .sniffer-sym-to-rule,.net-sniffer .symbols-table .sniffer-sym-remove{padding:2px 6px!important;min-height:22px!important;font-size:11px!important;border-radius:6px!important}
 .net-sniffer .symbols-table input,.net-sniffer .symbols-table select{box-sizing:border-box;width:100%;min-width:64px;padding:4px 6px !important;font-size:12px !important}
 .net-sniffer .symbols-table input[data-k='name']{min-width:140px}
 .net-sniffer .symbols-table input[data-k='comment']{min-width:170px}
@@ -57,7 +57,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 .net-sniffer .rules-table input:disabled,.net-sniffer .rules-table select:disabled{opacity:.45;cursor:not-allowed}
 .net-sniffer .rules-table .sniffer-hits{font-family:monospace;font-size:12px;color:#93c5fd;white-space:nowrap}
 .net-sniffer .rules-table td:last-child{white-space:nowrap}
-.net-sniffer .rules-table .sniffer-move-up,.net-sniffer .rules-table .sniffer-move-down,.net-sniffer .rules-table .sniffer-remove{padding:3px 7px!important;min-height:26px!important;font-size:11px!important;border-radius:6px!important}
+.net-sniffer .rules-table .sniffer-move-up,.net-sniffer .rules-table .sniffer-move-down,.net-sniffer .rules-table .sniffer-remove{padding:2px 6px!important;min-height:22px!important;font-size:11px!important;border-radius:6px!important}
 .net-sniffer .rules-table input,.net-sniffer .rules-table select{box-sizing:border-box;width:100%;min-width:64px;padding:4px 6px !important;font-size:12px !important}
 .net-sniffer .rules-table input[data-k='label']{min-width:110px}
 .net-sniffer .rules-table input[data-k='unit']{min-width:64px}
@@ -109,7 +109,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
       <option value='0' data-i18n='snifferProtoAll'>All</option>
       <option value='1' data-i18n='snifferProtoModbus'>Modbus TCP</option>
       <option value='2' data-i18n='snifferProtoS7'>S7comm</option>
-      <option value='3' data-i18n='snifferProtoFins'>FINS (detect only)</option>
+      <option value='3' data-i18n='snifferProtoFins'>Omron FINS</option>
     </select>
     <button type='button' id='snifferRefresh' class='btn' title='Reload status and observed values' data-i18n-title='snifferTipRefresh' data-i18n='snifferBtnRefresh'>&#128260; Refresh</button>
     <span id='snifferMsg' class='msg' role='status'></span>
@@ -328,6 +328,9 @@ function snifferKindLabel(k) {
     case 6: return snifferT('snifferKindWriteRegister', 'Write single register');
     case 15: return snifferT('snifferKindWriteCoils', 'Write multiple coils');
     case 16: return snifferT('snifferKindWriteRegisters', 'Write multiple registers');
+    case 0x20: return snifferT('snifferKindFinsRead', 'FINS memory read');
+    case 0x21: return snifferT('snifferKindFinsWrite', 'FINS memory write');
+    case 0x22: return snifferT('snifferKindFinsError', 'FINS error');
     case 0x40: return snifferT('snifferKindS7Setup', 'S7 Setup Communication');
     case 0x41: return snifferT('snifferKindS7Read', 'S7 Read Var');
     case 0x42: return snifferT('snifferKindS7Write', 'S7 Write Var');

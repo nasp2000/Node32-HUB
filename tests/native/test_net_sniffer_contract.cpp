@@ -160,6 +160,7 @@ TEST_CASE("sniffer module has no send sockets or transmit APIs") {
         "net_sniffer_s7.h",
         "net_sniffer_s7.cpp",
         "net_sniffer_fins.h",
+        "net_sniffer_fins.cpp",
         "net_sniffer_store.h",
         "net_sniffer_store.cpp",
         "net_sniffer_match.h",
@@ -270,7 +271,8 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
     CHECK(integ.find("portMUX_INITIALIZER_UNLOCKED") != std::string::npos);
     CHECK(integ.find("modbusCsvWriteCount") == std::string::npos); // direct count lives in modbus_csv
     CHECK(integ.find("injectFn(line, len)") != std::string::npos);
-    CHECK(integ.find("NET_SNIFFER_PROTO_FINS) return") != std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_PROTO_FINS) return") == std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_OBS_FINS_READ") != std::string::npos);
 
     const std::string cfg = stripComments(readSrc("rs232_config_impl.h"));
     CHECK(cfg.find("netSnifferIntegrationSetRxInject") != std::string::npos);
