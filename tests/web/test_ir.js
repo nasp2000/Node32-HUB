@@ -106,11 +106,17 @@ async function boot(opts) {
     const asset = fs.readFileSync(ASSET, 'utf8');
     const en = fs.readFileSync(EN_UI, 'utf8');
     const pt = fs.readFileSync(PT_UI, 'utf8');
-    ['irPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabCalendar','irConfigPageBtn','irNoCalendar'].forEach(function (k) {
+    ['irPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabCalendar','irAcConfigLbl','irNoCalendar'].forEach(function (k) {
       assert(asset.indexOf('data-i18n=\'' + k + '\'') >= 0 || asset.indexOf('data-i18n="' + k + '"') >= 0, 'asset has ' + k);
       assert(en.indexOf('"' + k + '"') >= 0, 'en has ' + k);
       assert(pt.indexOf('"' + k + '"') >= 0, 'pt has ' + k);
     });
+    assert(asset.indexOf("href='/ir-config'") < 0, 'IR Climate has no IR Configuration link');
+    assert(asset.indexOf("id='irBrandConfig'") >= 0, 'single configuration selector');
+    ['irHaierEn','irBekoEn','irActiveBrand'].forEach(function (id) {
+      assert(asset.indexOf("id='" + id + "'") < 0, 'old selector removed: ' + id);
+    });
+    assert(asset.indexOf("irRoomTitle'>Room</h3>") >= 0 && asset.indexOf("🏠 Room") < 0, 'Room heading has no house emoji');
   }
 
   // 2. initial load renders status and config
@@ -140,7 +146,7 @@ async function boot(opts) {
   // 4. save config posts payload
   {
     const t = await boot();
-    t.doc.getElementById('irActiveBrand').value = 'haier';
+    t.doc.getElementById('irBrandConfig').value = 'haier';
     t.doc.getElementById('irTempSet').value = '22';
     t.doc.getElementById('irModeSet').value = 'heat';
     t.doc.getElementById('irSaveAll').click();
@@ -157,7 +163,7 @@ async function boot(opts) {
   // 5. invalid config shows error (range)
   {
     const t = await boot();
-    t.doc.getElementById('irActiveBrand').value = 'haier';
+    t.doc.getElementById('irBrandConfig').value = 'haier';
     t.doc.getElementById('irTempSet').value = '99';
     t.doc.getElementById('irSaveAll').click();
     await wait(40);

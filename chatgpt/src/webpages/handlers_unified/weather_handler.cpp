@@ -293,12 +293,26 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
 
 #if ENABLE_WIFI==1
 void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
-    (void)req;
     static String s_cache;
     static uint32_t s_cacheMs = 0;
     static bool s_cached = false;
     uint32_t nowMs = (uint32_t)millis();
-    if (s_cached && s_cache.length() > 0 && (uint32_t)(nowMs - s_cacheMs) < 600000u) {
+
+    // Optional coordinates from the page's location search keep the chosen
+    // city locally and bypass the Wi-Fi IP geolocation / IP cache.
+    bool customCoords = false;
+    double reqLat = 0.0, reqLon = 0.0;
+    {
+        String latStr = getQueryStr(req.query, "lat");
+        String lonStr = getQueryStr(req.query, "lon");
+        if (latStr.length() > 0 && lonStr.length() > 0) {
+            reqLat = strtod(latStr.c_str(), nullptr);
+            reqLon = strtod(lonStr.c_str(), nullptr);
+            if (reqLat >= -90.0 && reqLat <= 90.0 && reqLon >= -180.0 && reqLon <= 180.0) customCoords = true;
+        }
+    }
+
+    if (!customCoords && s_cached && s_cache.length() > 0 && (uint32_t)(nowMs - s_cacheMs) < 600000u) {
         res.sendJson(s_cache);
         return;
     }
@@ -306,25 +320,30 @@ void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
         res.sendJson(F("{\"ok\":false,\"msg\":\"wifi offline\"}"));
         return;
     }
-    String geoPayload;
-    {
-        HTTPClient http;
-        http.setReuse(false);
-        http.setTimeout(6000);
-        if (!http.begin("http://ip-api.com/json/?fields=status,message,city,country,countryCode,lat,lon")) {
-            res.sendJson(F("{\"ok\":false,\"msg\":\"geo unavailable\"}")); return;
-        }
-        int code = http.GET();
-        if (code != HTTP_CODE_OK) { http.end(); res.sendJson(F("{\"ok\":false,\"msg\":\"geo unavailable\"}")); return; }
-        geoPayload = http.getString();
-        http.end();
-    }
     Touch7GeoAuto geo;
-    if (!touch7GeoParseAuto(geoPayload.c_str(), &geo)) {
-        res.sendJson(F("{\"ok\":false,\"msg\":\"geo invalid\"}")); return;
-    }
-    String ccStr = "PT";
-    {
+    memset(&geo, 0, sizeof(geo));
+    String ccStr;
+    if (customCoords) {
+        geo.lat = reqLat;
+        geo.lon = reqLon;
+    } else {
+        String geoPayload;
+        {
+            HTTPClient http;
+            http.setReuse(false);
+            http.setTimeout(6000);
+            if (!http.begin("http://ip-api.com/json/?fields=status,message,city,country,countryCode,lat,lon")) {
+                res.sendJson(F("{\"ok\":false,\"msg\":\"geo unavailable\"}")); return;
+            }
+            int code = http.GET();
+            if (code != HTTP_CODE_OK) { http.end(); res.sendJson(F("{\"ok\":false,\"msg\":\"geo unavailable\"}")); return; }
+            geoPayload = http.getString();
+            http.end();
+        }
+        if (!touch7GeoParseAuto(geoPayload.c_str(), &geo)) {
+            res.sendJson(F("{\"ok\":false,\"msg\":\"geo invalid\"}")); return;
+        }
+        ccStr = "PT";
         int p = geoPayload.indexOf("\"countryCode\":\"");
         if (p >= 0) {
             int st = p + 15;
@@ -357,6 +376,7 @@ void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
     }
     SpiRamJsonDocument out(4096);
     out["ok"] = true;
+    out["custom"] = customCoords;
     {
         JsonObject loc = out.createNestedObject("location");
         loc["city"] = geo.city;
@@ -394,12 +414,82 @@ void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
     if (out.overflowed()) {
         res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"forecast too large\"}")); return;
     }
+    if (customCoords) {
+        String body; serializeJson(out, body); res.sendJson(body); return;
+    }
     serializeJson(out, s_cache);
     s_cacheMs = nowMs; s_cached = true;
     res.sendJson(s_cache);
 }
+
+void handleWeatherGeocodePost(HttpRequest& req, HttpResponse& res) {
+    if (WiFi.status() != WL_CONNECTED) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"wifi offline\"}"));
+        return;
+    }
+    SpiRamJsonDocument in(512);
+    if (deserializeJson(in, req.body) != DeserializationError::Ok) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"invalid request\"}")); return;
+    }
+    const char* raw = in["q"] | "";
+    String q(raw);
+    q.trim();
+    if (q.length() < 2 || q.length() > 64) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"type a city name\"}")); return;
+    }
+    char enc[220];
+    touch7GeoUrlEncode(q.c_str(), enc, sizeof(enc));
+    String url = String("https://geocoding-api.open-meteo.com/v1/search?name=") + enc +
+                 "&count=5&language=en&format=json";
+    String payload;
+    {
+        WiFiClientSecure cli;
+        cli.setInsecure();
+        cli.setTimeout(7000);
+        HTTPClient http;
+        http.setReuse(false);
+        http.setTimeout(8000);
+        if (!http.begin(cli, url)) {
+            res.sendJson(F("{\"ok\":false,\"msg\":\"search unavailable\"}")); return;
+        }
+        int code = http.GET();
+        if (code != HTTP_CODE_OK) {
+            http.end();
+            res.sendJson(F("{\"ok\":false,\"msg\":\"search unavailable\"}")); return;
+        }
+        payload = http.getString();
+        http.end();
+    }
+    SpiRamJsonDocument src(8192);
+    if (deserializeJson(src, payload) || !src["results"].is<JsonArray>()) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"search invalid\"}")); return;
+    }
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    JsonArray results = out.createNestedArray("results");
+    int n = 0;
+    for (JsonObject o : src["results"].as<JsonArray>()) {
+        if (n >= 5) break;
+        JsonObject r = results.createNestedObject();
+        r["name"] = (const char*)(o["name"] | "");
+        r["country"] = (const char*)(o["country"] | "");
+        r["country_code"] = (const char*)(o["country_code"] | "");
+        r["admin1"] = (const char*)(o["admin1"] | "");
+        r["lat"] = (double)(o["latitude"] | 0.0);
+        r["lon"] = (double)(o["longitude"] | 0.0);
+        n++;
+    }
+    if (out.overflowed()) {
+        res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"search too large\"}")); return;
+    }
+    String body; serializeJson(out, body); res.sendJson(body);
+}
 #else
 void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    res.sendJson(F("{\"ok\":false,\"msg\":\"wifi disabled\"}"));
+}
+void handleWeatherGeocodePost(HttpRequest& req, HttpResponse& res) {
     (void)req;
     res.sendJson(F("{\"ok\":false,\"msg\":\"wifi disabled\"}"));
 }

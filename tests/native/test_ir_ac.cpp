@@ -270,3 +270,17 @@ TEST_CASE("IR config atomic save failure does not commit target") {
     CHECK(fs.files["/config/ir.json"] == original);
     // tmp was written (rename failed) - acceptable; target preserved is the guarantee
 }
+
+TEST_CASE("IR learning stores a generic description of what the button does") {
+    IrLearning::Catalog cat;
+    IrLearning::init(cat);
+    uint16_t t[20]; fillTimings(t, 20, 500);
+    CHECK(IrLearning::add(cat, "tv_vol_up", "Volume up", t, 20));
+    const IrLearning::Command* c = IrLearning::get(cat, "tv_vol_up");
+    REQUIRE(c != nullptr);
+    CHECK(strcmp(c->button, "Volume up") == 0);
+    CHECK_FALSE(IrLearning::add(cat, "bad_desc", "Quote \"x", t, 20));
+    CHECK_FALSE(IrLearning::add(cat, "bad_desc2", " leading", t, 20));
+    CHECK_FALSE(IrLearning::add(cat, "bad_desc3", "123456789012345678901234567890123", t, 20));
+    CHECK_FALSE(IrLearning::add(cat, "no_desc", "", t, 20));
+}

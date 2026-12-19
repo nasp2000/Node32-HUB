@@ -11,12 +11,12 @@ namespace IrLearning {
 
 static const size_t kMaxCommands = 16;
 static const size_t kMaxNameLen = 24;
-static const size_t kMaxButtonLen = 16;
+static const size_t kMaxButtonLen = 32;
 static const size_t kMaxTimings = IrRx::kMaxCapture; // same limit as IrTx::kRawMaxTimings
 
 struct Command {
     char name[kMaxNameLen + 1];
-    char button[kMaxButtonLen + 1]; // e.g. ON/OFF/TEMP_UP/TEMP_DOWN/MODE/FAN
+    char button[kMaxButtonLen + 1]; // what the button does, e.g. "Power on" / "Volume up"
     uint16_t timings[kMaxTimings];
     uint16_t count;
     bool used;

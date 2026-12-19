@@ -30,6 +30,22 @@ static bool validName(const char* s, size_t maxLen) {
     return true;
 }
 
+// Free-text description of what the learned button does, generic for every IR
+// device: printable ASCII, spaces allowed inside, no quotes/backslashes so the
+// config JSON stays valid without escaping.
+static bool validButton(const char* s, size_t maxLen) {
+    if (!s || s[0] == '\0') return false;
+    size_t n = strlen(s);
+    if (n > maxLen) return false;
+    if (s[0] == ' ' || s[n - 1] == ' ') return false;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c < 0x20 || c > 0x7e) return false;
+        if (c == '"' || c == '\\') return false;
+    }
+    return true;
+}
+
 void init(Catalog& c) {
     memset(&c, 0, sizeof(c));
     c.count = 0;
@@ -53,7 +69,7 @@ int find(const Catalog& c, const char* name) {
 
 bool add(Catalog& c, const char* name, const char* button, const uint16_t* timings, size_t count) {
     if (!validName(name, kMaxNameLen)) return false;
-    if (!validName(button, kMaxButtonLen)) return false;
+    if (!validButton(button, kMaxButtonLen)) return false;
     if (!validTimings(timings, count)) return false;
     int existing = find(c, name);
     int slot = existing;

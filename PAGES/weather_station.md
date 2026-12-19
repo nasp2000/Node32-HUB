@@ -22,19 +22,27 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
     persistidos em SD ou LittleFS mirror com a cauda do anel PSRAM).
   - `GET /api/weather/outdoor` — previsão exterior (cache 10 min): localização
     por IP do Wi-Fi (`ip-api.com`) e previsão `api.open-meteo.com` (atual + 6
-    dias); sem Wi-Fi/serviço devolve `{ok:false}`.
+    dias); aceita `?lat=&lon=` (coordenadas escolhidas na página) para saltar
+    a geolocalização IP/cache; sem Wi-Fi/serviço devolve `{ok:false}`.
+  - `POST /api/weather/geocode` (`{q}`, 2..64 chars) — pesquisa de cidade em
+    `geocoding-api.open-meteo.com` (até 5 resultados: nome, admin1, país, lat/lon).
 - Tendências: cartões `ΔT 30 min` e `ΔT 1 h` calculados sobre o anel de histórico quando há amostras suficientes; sem amostras mostram `--`.
 - UI inclui estatísticas min/max/média do período carregado.
 - UI (`page_weather_asset.h`, renderer `weather_page_renderer.cpp`, rota `/weather`):
-  dashboard full-screen em gradiente azul, sem CSV; botão **Home** standard no
-  topo e **Save** no fundo (guarda o intervalo 24 h/7 d em `localStorage`).
-  Relógio/data NTP do dispositivo, localização do Wi-Fi, previsão exterior
-  (atual + 5 dias), widget interior com as medições da build (temperatura,
-  humidade, pressão, tendências, ΔT 30 min/1 h, orvalho, índice de calor,
-  sondas), estatísticas do período e gráfico Chart.js local; todos os controlos
-  com `title` + `data-i18n-title`, strings EN/PT (`weather*`). Valores
-  inválidos/sem leitura mostram `--`/`Invalid sensor`.
+  dashboard local full-screen, **aberto numa nova página** a partir do botão da
+  Home (`target='_blank' rel='noopener'`), sem Home/Save e sem CSV/gráficos
+  (Chart.js removido). Campo de pesquisa de cidade no topo (`#wLocForm`) com
+  lista de resultados, persistência local (`weather_loc`) e botão **Current
+  location** para voltar ao IP Wi-Fi; intervalo 24 h/7 d auto-guardado em
+  `localStorage` ao mudar. Fundo animado (`wxAurora`/`wxDrift`, desligado com
+  `prefers-reduced-motion`), cartões com relevo 3D (`translateZ`, sombras em
+  camadas) e ícones meteorológicos animados por código (`wx-ico ic-*`).
+  Relógio/data NTP, previsão exterior (atual + 5 dias), widget interior com as
+  medições da build (temperatura, humidade, pressão, tendências, ΔT 30 min/1 h,
+  orvalho, índice de calor, sondas) e estatísticas do período; todos os
+  controlos com `title` + `data-i18n-title`, strings EN/PT (`weather*`).
+  Valores inválidos/sem leitura mostram `--`/`Invalid sensor`.
 - Âmbito: as medições interiores vêm apenas do sensor da build (AHT20/BMP280); a previsão exterior vem da localização IP do Wi-Fi + Open-Meteo (não há sensor exterior nem comparação interior/exterior numérica).
 - Testes: `tests/native/test_weather_station.cpp` (12 casos) e
-  `tests/native/test_weather_routes_contract.cpp` (4 casos); página web coberta
+  `tests/native/test_weather_routes_contract.cpp` (5 casos); página web coberta
   por `tests/web/test_weather.js` + fixture `tests/web/pages/weather.html`.

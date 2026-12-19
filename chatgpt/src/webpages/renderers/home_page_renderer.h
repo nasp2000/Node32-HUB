@@ -148,6 +148,8 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(F("TCP Automation Node"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RS232)
                 out.print(F("RS232 Automation Node"));
+#elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_IR)
+                out.print(F("IR Automation Node"));
 #elif defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1
                 out.print(F("Industrial I/O &mdash; 8DI 8DO Controller"));
 #else
@@ -221,9 +223,10 @@ inline void streamHomePageToPrint(Print& out,
 #endif
 #if ENABLE_PAGE_IR==1
                 out.print(F("<a href='/ir' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeIr'>&#127777; Clima / IR</a>"));
+                out.print(F("<a href='/ir-config' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeIrConfig'>⚙️ IR Configuration</a>"));
 #endif
 #if ENABLE_PAGE_WEATHER==1
-                out.print(F("<a href='/weather' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeWeather'>&#127780; Weather Station</a>"));
+                out.print(F("<a href='/weather' target='_blank' rel='noopener' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeWeather'>&#127780; Weather Station</a>"));
 #endif
 #if ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1
                 out.print(F("<a href='/sensor-config' class='btn' data-i18n='navSensorAmbient' style='background:#0f5298;border-color:#ffffff'>🌡️ Sensor do Ambiente</a>"));

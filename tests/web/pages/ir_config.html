@@ -36,7 +36,6 @@
 <main class='page ir-cfg'><div class='wrap'>
   <div class='actions' style='margin-top:0;margin-bottom:10px;display:flex;justify-content:center;flex-wrap:wrap;gap:10px'>
     <a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a>
-    <a href='/ir' class='btn' data-i18n='irClimatePageBtn' title='IR Climate' data-i18n-title='irClimatePageBtn'>🌡️ IR Climate</a>
   </div>
   <h1 data-i18n='irConfigPageTitle'>⚙️ IR Configuration</h1>
   <div class='sub' data-i18n='irBrandSubtitle'>IR Automation Node</div>
@@ -48,18 +47,19 @@
     <button class='tab-btn' type='button' data-cfgtab='cfg-remotes' data-i18n='irTabSavedProfiles' title='Saved profiles' data-i18n-title='irTabSavedProfiles'>💾 Saved profiles</button>
   </div>
   <div id='cfg-learn' class='section-box tab-pane active'>
-    <h2 class='section-title' data-i18n='irAcIrTitle'>📡 A/C &amp; IR</h2>
-    <p class='hint' data-i18n='irLearnHelp'>1. Enter the learned profile name. 2. Press Learn and point the remote at the receiver. 3. Press Stop. 4. Press Save at the bottom of the page to store it.</p>
+    <h2 class='section-title' data-i18n='irAcIrTitle'>📡 Learn IR command</h2>
+    <p class='hint' data-i18n='irLearnHelp'>1. Enter the learned profile name. 2. Write what the button does. 3. Press Learn and point the remote at the receiver. 4. Press Stop. 5. Press Save in this tab to store it.</p>
     <div class='form-actions'>
       <button id='irLearnStart' class='btn' type='button' data-i18n='irBtnLearnStart' title='⏺️ Learn' data-i18n-title='irBtnLearnStart'>⏺️ Learn</button>
       <button id='irLearnStop' class='btn' type='button' data-i18n='irBtnLearnStop' title='⏹️ Stop' data-i18n-title='irBtnLearnStop'>⏹️ Stop</button>
     </div>
     <div class='form-grid'>
       <div class='form-item'><label for='irLearnName' data-i18n='irLearnProfileLbl'>Learned profile name</label><input id='irLearnName' type='text' maxlength='24' placeholder='profile_name' data-i18n-placeholder='irLearnNamePh' title='Learned profile name' data-i18n-title='irLearnProfileLbl'></div>
-      <div class='form-item'><label for='irLearnBtn' data-i18n='irLearnBtnLbl'>Logical button</label><select id='irLearnBtn' title='Logical button' data-i18n-title='irLearnBtnLbl'><option value='ON'>ON</option><option value='OFF'>OFF</option><option value='TEMP_UP'>TEMP_UP</option><option value='TEMP_DOWN'>TEMP_DOWN</option><option value='MODE'>MODE</option><option value='FAN'>FAN</option></select></div>
+      <div class='form-item'><label for='irLearnBtn' data-i18n='irLearnBtnLbl'>What the button does</label><input id='irLearnBtn' type='text' maxlength='32' placeholder='e.g. Power on' data-i18n-placeholder='irLearnBtnPh' title='Describe what the remote button does' data-i18n-title='irLearnBtnLbl'></div>
     </div>
     <div class='hint' id='irLearnMsg'></div>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblButton'>Button</th><th data-i18n='irTblCount'>Timings</th><th></th></tr></thead><tbody id='irLearnBody'><tr><td colspan='4' class='empty' data-i18n='irNoLearned'>No learned commands.</td></tr></tbody></table></div>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblButton'>What it does</th><th data-i18n='irTblCount'>Timings</th><th></th></tr></thead><tbody id='irLearnBody'><tr><td colspan='4' class='empty' data-i18n='irNoLearned'>No learned commands.</td></tr></tbody></table></div>
+    <div class='savebar'><button id='irLearnSave' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button></div>
   </div>
 
   <div id='cfg-smartir' class='section-box tab-pane'>
@@ -91,12 +91,9 @@
       <div class='form-item'><label for='irRemFan' data-i18n='irFanSetLbl'>Fan</label><select id='irRemFan' title='Fan' data-i18n-title='irFanSetLbl'><option value='auto'>Auto</option><option value='low' data-i18n='irFanLow'>Low</option><option value='med' data-i18n='irFanMed'>Medium</option><option value='high' data-i18n='irFanHigh'>High</option></select></div>
     </div>
     <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irActiveBrandLbl'>Brand</th><th></th></tr></thead><tbody id='irRemBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
+    <div class='savebar'><button id='irRemSave' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button><span id='irRemSaveMsg' class='hint'></span></div>
   </div>
 
-  <div class='savebar'>
-    <button id='irCfgSave' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button>
-    <span id='irCfgSaveMsg' class='hint'></span>
-  </div>
 </div></main>
 <script>
 (function () {
@@ -148,41 +145,74 @@
       body.innerHTML = html;
     }).catch(function () {});
   }
+  function fillCatalog(codes) {
+    var sel = el('irSmartCode'); if (!sel) return;
+    var arr = codes || [];
+    sel.innerHTML = '<option value="">--</option>' + arr.map(function (c) { return '<option value="' + String(c).replace(/"/g, '') + '">' + String(c) + '</option>'; }).join('');
+  }
   function loadCatalog() {
     var typ = el('irSmartType').value || 'climate';
-    fetch('/api/ir/smartir/catalog?type=' + encodeURIComponent(typ) + '&offset=0&limit=80', { cache: 'no-store' })
-      .then(function (r) { return r.json(); }).then(function (d) {
-        var sel = el('irSmartCode'); if (!sel) return;
-        var arr = (d && d.codes) || [];
-        sel.innerHTML = '<option value="">--</option>' + arr.map(function (c) { return '<option value="' + String(c).replace(/"/g, '') + '">' + String(c) + '</option>'; }).join('');
-      }).catch(function () {});
+    var sel = el('irSmartCode'); if (sel) sel.innerHTML = '<option value="">...</option>';
+    // Read the directory straight from GitHub in the browser (CORS); the
+    // firmware endpoint is only a fallback when the page has no GitHub access.
+    var gh = 'https://api.github.com/repos/smartHomeHub/SmartIR/contents/codes/' + encodeURIComponent(typ) + '?ref=master';
+    fetch(gh, { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (list) {
+        if (!Array.isArray(list)) throw new Error('bad list');
+        var out = [];
+        list.forEach(function (it) {
+          var n = String((it && it.name) || '');
+          if (n.length > 5 && n.slice(-5) === '.json') out.push(n.slice(0, -5));
+        });
+        if (!out.length) throw new Error('empty list');
+        fillCatalog(out);
+        msg('irSmartMsg', tr('irSmartLoaded', 'List loaded from GitHub.'), true);
+      })
+      .catch(function () {
+        return fetch('/api/ir/smartir/catalog?type=' + encodeURIComponent(typ) + '&offset=0&limit=80', { cache: 'no-store' })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (o) {
+            if (!o.ok || !o.j || !o.j.ok) throw new Error((o.j && o.j.msg) || 'catalog failed');
+            fillCatalog(o.j.codes || []);
+            msg('irSmartMsg', tr('irSmartLoaded', 'List loaded from GitHub.'), true);
+          });
+      })
+      .catch(function (e) {
+        fillCatalog([]);
+        msg('irSmartMsg', tr('irCatalogErr', 'Could not load SmartIR list') + (e && e.message ? ': ' + e.message : ''), false);
+      });
   }
+
   function importSmart() {
     var typ = el('irSmartType').value || 'climate';
     var code = el('irSmartCode').value || '';
     var url = code ? ('https://raw.githubusercontent.com/smartHomeHub/SmartIR/master/codes/' + typ + '/' + code + '.json') : el('irSmartUrl').value.trim();
-    if (!url) { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); return; }
+    if (!url) { msg('irSmartMsg', tr('irSmartNeedPick', 'Pick a SmartIR code or enter a URL first.'), false); return; }
     fetch('/api/ir/smartir/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url, name: el('irSmartName').value.trim(), type: typ }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { msg('irSmartMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { el('irSmartUrl').value = ''; el('irSmartName').value = ''; loadSmart(); } })
+      .then(function (o) { msg('irSmartMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { el('irSmartUrl').value = ''; el('irSmartName').value = ''; msg('irSmartMsg', tr('irSaved', 'Saved.'), true); loadSmart(); } })
       .catch(function () { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); });
   }
-  function saveAll() {
+  function saveLearned() {
     var name = el('irLearnName').value.trim();
-    var chain = Promise.resolve({ ok: true });
-    if (lastCapture >= 2 && name) {
-      chain = fetch('/api/ir/learn/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, button: el('irLearnBtn').value }) })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-        .then(function (o) { if (o.ok) { lastCapture = 0; msg('irLearnMsg', tr('irSaved', 'Saved.'), true); loadLearned(); } return o; });
-    }
+    var desc = (el('irLearnBtn').value || '').trim();
+    if (!name) { msg('irLearnMsg', tr('irLearnNeedName', 'Enter a learned profile name.'), false); return; }
+    if (!desc) { msg('irLearnMsg', tr('irLearnNeedDesc', 'Write what the button does.'), false); return; }
+    if (lastCapture < 2) { msg('irLearnMsg', tr('irLearnNoCapture', 'Capture a remote command first.'), false); return; }
+    fetch('/api/ir/learn/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, button: desc }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { if (o.ok) { lastCapture = 0; msg('irLearnMsg', tr('irSaved', 'Saved.'), true); loadLearned(); } else msg('irLearnMsg', (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), false); })
+      .catch(function () { msg('irLearnMsg', tr('irSaveErr', 'Save error'), false); });
+  }
+  function saveRemoteProfile() {
     var rname = el('irRemName').value.trim();
+    if (!rname) { msg('irRemSaveMsg', tr('irRemNeedName', 'Enter a profile name.'), false); return; }
     var res = { power: el('irRemPower').value === '1', mode: el('irRemMode').value, temp_c: Math.max(16, Math.min(30, parseInt(el('irRemTemp').value || '24', 10))), fan: el('irRemFan').value, swing: false };
-    var rchain = rname ? fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: rname, brand: el('irRemBrand').value, state: res }) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }) : Promise.resolve({ ok: true });
-    Promise.all([chain, rchain]).then(function (all) {
-      var ok = all.every(function (x) { return x && x.ok; });
-      msg('irCfgSaveMsg', ok ? tr('irSaved', 'Saved.') : tr('irSaveErr', 'Save error'), ok);
-      if (ok) { loadLearned(); loadRemotes(); }
-    }).catch(function () { msg('irCfgSaveMsg', tr('irSaveErr', 'Save error'), false); });
+    fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: rname, brand: el('irRemBrand').value, state: res }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { msg('irRemSaveMsg', o.ok ? tr('irSaved', 'Saved.') : ((o.j && o.j.msg) || tr('irSaveErr', 'Save error')), o.ok); if (o.ok) { el('irRemName').value = ''; loadRemotes(); } })
+      .catch(function () { msg('irRemSaveMsg', tr('irSaveErr', 'Save error'), false); });
   }
   el('irLearnStart').addEventListener('click', function () {
     fetch('/api/ir/learn/start', { method: 'POST' }).then(function (r) { return r.json(); }).then(function () { lastCapture = 0; msg('irLearnMsg', tr('irLearnStarted', 'Capture started.'), true); }).catch(function () { msg('irLearnMsg', tr('irErr', 'Error'), false); });
@@ -208,7 +238,8 @@
     fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', name: b.getAttribute('data-name') }) })
       .then(function (r) { return r.json(); }).then(function (o) { if (o.ok) loadRemotes(); });
   });
-  el('irCfgSave').addEventListener('click', saveAll);
+  el('irLearnSave').addEventListener('click', saveLearned);
+  el('irRemSave').addEventListener('click', saveRemoteProfile);
   var tabBtns = document.querySelectorAll('.ir-cfg .tab-btn');
   Array.prototype.forEach.call(tabBtns, function (b) {
     b.addEventListener('click', function () {

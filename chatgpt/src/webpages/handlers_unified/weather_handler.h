@@ -6,4 +6,5 @@
 void handleWeatherNowGet(HttpRequest& req, HttpResponse& res);
 void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res);
 void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res);
+void handleWeatherGeocodePost(HttpRequest& req, HttpResponse& res);
 #endif

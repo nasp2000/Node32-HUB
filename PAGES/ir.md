@@ -4,7 +4,7 @@
   calendário interativo (férias, exceções, feriados nacionais pelo país do Wi-Fi,
   municipais, temporários), override manual e seleção de perfil guardado. Config
   próprio do módulo A/C.
-- **`/ir-config` — aprendizagem/configuração IR partilhada:** comandos IR aprendidos
+- **`/ir-config` — página própria da Home (`homeIrConfig`), configuração genérica de remotos IR:** comandos IR aprendidos
   (nome do perfil, aprender/parar, enviar, apagar) e perfis remotos guardados
   (`/api/ir/remotes`). Todas as páginas IR (A/C, TV, etc.) consomem esta configuração
   e os perfis/modelos guardados.
@@ -85,3 +85,11 @@ aprendizagem raw, programação e controlo de temperatura.
   `med`→`mid`.
 - ESPHome não é importável (protocolos em C++); o parser SmartIR está em `ir_smartir.*` com testes nativos.
 - O pack Node32-IR **não tem ecrã OLED** (`ENABLE_LCD_SCREEN=0`); o PINOUT não lista ecrã.
+
+### Actualizações UI `/ir` + `/ir-config`
+- **Home:** botão próprio `⚙️ IR Configuration` (`homeIrConfig`, compilado com `ENABLE_PAGE_IR==1`); `/ir` e `/ir-config` deixam de ter links cruzados entre si.
+- **Perfis (`/ir`):** um só selector `irBrandConfig` — escolhe configuração incorporada (Haier/Beko) ou perfil guardado (`saved:<i>` de `/api/ir/remotes`); os flags `haier_enabled`/`bekko_enabled` são derivados da escolha. Título da Sala sem emoji.
+- **Calendário:** corrigido o `</div>` em falta do painel Perfis (o painel Calendário estava aninhado e ficava invisível); `tab-calendar` volta a renderizar a grelha e eventos.
+- **Learning genérico:** `irLearnBtn` é texto livre (32 chars, ASCII imprimível sem aspas/barra) — “O que o botão faz” (ex.: `Volume up`), válido para qualquer página IR; `IrLearning::add` valida com `validButton`.
+- **Save por tab (comum):** Learning tem o seu `💾 Save` (`irLearnSave` → `/api/ir/learn/save`) e Saved profiles tem `💾 Save` (`irRemSave` → `/api/ir/remotes`); SmartIR não tem Save porque o **Import** grava logo o perfil descarregado (código + nome).
+- **SmartIR catálogo:** o browser lê a listagem directamente de `api.github.com/repos/smartHomeHub/SmartIR/contents/codes/<tipo>?ref=master` (CORS); se falhar, o endpoint firmware `/api/ir/smartir/catalog` é fallback em streaming com `DeserializationOption::Filter` (só `name`, doc PSRAM 32768, HTTP/1.0 identity) em vez do doc 8192 que falhava. A página mostra erro de catálogo/“escolha um código” em vez de “Save error”.

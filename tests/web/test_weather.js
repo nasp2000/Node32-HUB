@@ -1,4 +1,4 @@
-// /weather page — full-screen dashboard: NTP clock, outdoor forecast, indoor readings, history, save.
+// /weather page — local dashboard: animated sky/cards/icons, city search, NTP clock, outdoor forecast, indoor readings, stats.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -12,17 +12,15 @@ function assertEq(a, e, m) { if (a === e) passed++; else { failed++; console.log
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function json(obj, status) { return Promise.resolve({ ok: (status || 200) < 400, status: status || 200, json: function () { return Promise.resolve(obj); } }); }
 function boot(fetchImpl) {
-  const calls = [], charts = [];
+  const calls = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', function () {});
   const dom = new JSDOM(fs.readFileSync(HTML, 'utf8'), {
     runScripts: 'dangerously', url: 'http://localhost/weather', virtualConsole: vc,
     beforeParse: function (w) {
-      w.Chart = function (ctx, cfg) { this.cfg = cfg; charts.push(cfg); this.destroy = function () {}; };
-      w.HTMLCanvasElement.prototype.getContext = function () { return {}; };
       w.fetch = function (url, init) { calls.push({ url: String(url), init: init || {} }); return fetchImpl(String(url), init || {}); };
     }
   });
-  return { dom: dom, w: dom.window, doc: dom.window.document, calls: calls, charts: charts };
+  return { dom: dom, w: dom.window, doc: dom.window.document, calls: calls };
 }
 function ntpTestTime() {
   const epoch = Math.floor(Date.now() / 1000);
@@ -47,14 +45,20 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
   const asset = fs.readFileSync(ASSET, 'utf8');
   const en = fs.readFileSync(EN, 'utf8');
   const pt = fs.readFileSync(PT, 'utf8');
-  ['weatherBlockTitle','weatherTemp','weatherRange24h','weatherRange7d','weatherOutdoorTip','weatherIndoorTitle','weatherForecast','weatherOutdoorUnavailable','weatherLocationOffline','weatherCondClear','weatherCondRain','weatherSaved','weatherSaved','weatherSaveErr'].forEach(function (k) {
+  ['weatherBlockTitle','weatherTemp','weatherRange24h','weatherRange7d','weatherOutdoorTip','weatherIndoorTitle','weatherForecast','weatherOutdoorUnavailable','weatherLocationOffline','weatherCondClear','weatherCondRain','weatherLocPh','weatherLocBtn','weatherLocTip','weatherLocAuto','weatherLocAutoTip','weatherLocSearching','weatherLocNone','weatherLocFail','weatherLocUse','weatherHistoryTitle'].forEach(function (k) {
     assert(en.indexOf('"' + k + '":') >= 0, 'EN has ' + k);
     assert(pt.indexOf('"' + k + '":') >= 0, 'PT has ' + k);
   });
   assert(asset.indexOf('R"WEATHER(') >= 0, 'asset raw literal');
   assert(asset.indexOf('csv') < 0, 'no csv references');
-  assert(asset.indexOf("class='actions nav-inicio'") >= 0, 'standard home nav');
-  assert(asset.indexOf("id='wSave'") >= 0, 'bottom save');
+  assert(asset.indexOf("class='actions nav-inicio'") < 0, 'no Home button');
+  assert(asset.indexOf("id='wSave'") < 0, 'no Save button');
+  assert(asset.indexOf("id='wLocForm'") >= 0 && asset.indexOf("id='wLocInput'") >= 0, 'city search field');
+  assert(asset.indexOf("id='wLocResults'") >= 0, 'city results container');
+  assert(asset.indexOf("iconClass") >= 0 && asset.indexOf("wx-ico") >= 0, 'animated weather icon classes');
+  assert(asset.indexOf("@keyframes wxAurora") >= 0 && asset.indexOf("@keyframes wxDrift") >= 0, 'animated background');
+  assert(asset.indexOf("translateZ(") >= 0, '3D raised cards');
+  assert(asset.indexOf("wChart") < 0 && asset.indexOf("chart.umd") < 0 && asset.indexOf("renderChart") < 0 && asset.indexOf("Chart(") < 0, 'no charts');
   const html = fs.readFileSync(HTML, 'utf8').split('<script')[0];
   const ctl = html.match(/<(?:input|select|button|canvas)\b[^>]*>/g) || [];
   assert(ctl.length >= 3 && ctl.every(function (t) { return /title=/.test(t) && /data-i18n-title=/.test(t); }), 'all controls have EN/PT tooltips');
@@ -82,13 +86,13 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
     assert(t.doc.getElementById('wForecast').textContent.indexOf('17/11') >= 0, 'forecast date');
     assertEq(t.doc.getElementById('wStatsT').textContent, 'min 23.4 / max 23.4 / avg 23.4 \u00b0C', 'temp stats');
     assertEq(t.doc.getElementById('wSts').textContent, '', 'no status');
-    assert(t.doc.getElementById('wChart').getAttribute('title').length > 0, 'chart tooltip');
-    assert(t.doc.getElementById('wSave').getAttribute('title').length > 0, 'save tooltip');
-    // save preferences bottom
+    assert(t.doc.getElementById('wOutIcon').className.indexOf('wx-ico') >= 0 && t.doc.getElementById('wOutIcon').className.indexOf('ic-partly') >= 0, 'outdoor icon animated class');
+    assert(t.doc.getElementById('wForecast').querySelector('.day .ic.wx-ico') !== null, 'forecast icons animated');
+    // range preference persists locally on change (no Save button)
     t.doc.getElementById('wRange').value = '7d';
-    t.doc.getElementById('wSave').click();
-    assertEq(t.w.localStorage.getItem('weather_range'), '7d', 'range saved locally');
-    assert(t.doc.getElementById('wSaveMsg').textContent.indexOf('Saved') >= 0, 'saved msg');
+    t.doc.getElementById('wRange').dispatchEvent(new t.w.Event('change'));
+    await wait(40);
+    assertEq(t.w.localStorage.getItem('weather_range'), '7d', 'range saved locally on change');
     t.w.close();
   }
 
@@ -128,12 +132,83 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
     assert(urls.length >= 2, '24h paginated');
     assert(urls[0].indexOf('range=24h&offset=0&limit=40') >= 0, 'first page 40');
     assert(urls[1].indexOf('offset=40') >= 0, 'second page offset 40');
-    assert(t.charts.length >= 1 && t.charts[0].data.datasets.length === 3, 'chart 3 datasets');
     t.doc.getElementById('wRange').value = '7d';
     t.doc.getElementById('wRange').dispatchEvent(new t.w.Event('change'));
     await wait(60);
     assert(urls.some(function (u) { return u.indexOf('range=7d&offset=0&limit=40') >= 0; }), '7d request');
+    assertEq(t.doc.getElementById('wStatsT').textContent, 'min 18.0 / max 18.0 / avg 18.0 \u00b0C', '7d stats updated');
     t.w.close();
+  }
+
+  // city search: type a name, pick a result, forecast uses custom coords and persists
+  {
+    const outdoorUrls = [];
+    const t = boot(function (u, init) {
+      if (u.indexOf('/api/weather/now') === 0) return json(NOW_OK);
+      if (u.indexOf('/api/weather/outdoor') === 0) { outdoorUrls.push(u); return json(OUT_OK); }
+      if (u.indexOf('/api/weather/history') === 0) return json({ ok: true, limit: 40, total: 0, samples: [] });
+      if (u.indexOf('/api/weather/geocode') === 0) {
+        if (init && init.method === 'POST') {
+          const body = JSON.parse(init.body || '{}');
+          if (body.q === 'Porto') return json({ ok: true, results: [
+            { name: 'Porto', admin1: 'Porto', country: 'Portugal', lat: 41.15, lon: -8.61 },
+            { name: 'Porto Alegre', admin1: 'Rio Grande do Sul', country: 'Brazil', lat: -30.03, lon: -51.23 }
+          ] });
+        }
+        return json({ ok: true, results: [] });
+      }
+      return json({});
+    });
+    await wait(80);
+    assertEq(outdoorUrls[0], '/api/weather/outdoor', 'default uses Wi-Fi IP location');
+    t.doc.getElementById('wLocInput').value = 'Porto';
+    t.doc.getElementById('wLocForm').dispatchEvent(new t.w.Event('submit', { cancelable: true, bubbles: true }));
+    await wait(80);
+    const results = t.doc.querySelectorAll('#wLocResults .wx-res');
+    assertEq(results.length, 2, 'geocode results rendered');
+    assert(results[0].textContent.indexOf('Portugal') >= 0, 'result shows country');
+    results[0].click();
+    await wait(80);
+    const custom = outdoorUrls[outdoorUrls.length - 1];
+    assert(custom.indexOf('/api/weather/outdoor?lat=41.15&lon=-8.61') === 0, 'forecast fetched with selected coords');
+    assert(t.doc.getElementById('wLoc').textContent.indexOf('Porto') >= 0, 'selected city label shown');
+    assertEq(t.doc.getElementById('wLocInput').value, 'Porto', 'search field shows city');
+    const stored = JSON.parse(t.w.localStorage.getItem('weather_loc'));
+    assert(stored && stored.name === 'Porto' && stored.lat === 41.15, 'selected location stored locally');
+    // no results message
+    t.doc.getElementById('wLocInput').value = 'Zzzzz';
+    t.doc.getElementById('wLocForm').dispatchEvent(new t.w.Event('submit', { cancelable: true, bubbles: true }));
+    await wait(80);
+    assert(t.doc.getElementById('wLocResults').textContent.indexOf('No city found') >= 0, 'empty search message');
+    // current location button clears the override
+    t.doc.getElementById('wLocAuto').click();
+    await wait(40);
+    assertEq(outdoorUrls[outdoorUrls.length - 1], '/api/weather/outdoor', 'auto button restores IP location');
+    assert(t.w.localStorage.getItem('weather_loc') === null, 'override removed from storage');
+    t.w.close();
+  }
+
+  // stored custom location loads on boot
+  {
+    const outdoorUrls = [];
+    const vc = new VirtualConsole(); vc.on('jsdomError', function () {});
+    const html = fs.readFileSync(HTML, 'utf8');
+    const dom = new JSDOM(html, { url: 'http://localhost/weather', runScripts: 'dangerously', virtualConsole: vc,
+      beforeParse: function (w) {
+        w.localStorage.setItem('weather_loc', JSON.stringify({ lat: 41.15, lon: -8.61, name: 'Porto', country: 'Portugal', admin1: 'Porto' }));
+        w.fetch = function (u) {
+          const url = String(u);
+          if (url.indexOf('/api/weather/now') === 0) return json(NOW_OK);
+          if (url.indexOf('/api/weather/outdoor') === 0) { outdoorUrls.push(url); return json(OUT_OK); }
+          if (url.indexOf('/api/weather/history') === 0) return json({ ok: true, limit: 40, total: 0, samples: [] });
+          return json({});
+        };
+      }
+    });
+    await wait(80);
+    assert(outdoorUrls[0].indexOf('lat=41.15&lon=-8.61') >= 0, 'stored location uses custom coords on boot');
+    assertEq(dom.window.document.getElementById('wLocInput').value, 'Porto', 'stored city restored in search field');
+    dom.window.close();
   }
   console.log('  ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);

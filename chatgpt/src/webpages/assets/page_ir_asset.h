@@ -47,7 +47,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 .chk-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0;font-size:12px}
 </style>
 <main class='page ir-page'><div class='wrap'>
-  <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a> <a href='/ir-config' class='btn' data-i18n='irConfigPageBtn' title='IR configuration' data-i18n-title='irConfigPageBtn'>⚙️ Configuration</a></div>
+  <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a></div>
   <h1 data-i18n='irPageTitle'>🌡️ IR Climate</h1>
   <div class='ir-brand-sub' data-i18n='irBrandSubtitle'>IR Automation Node</div>
 
@@ -81,7 +81,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       <div class='form-item'><label for='irSavedProfile' data-i18n='irSavedProfileLbl'>Saved profile</label><select id='irSavedProfile' title='Saved profile' data-i18n-title='irSavedProfileLbl'><option value=''>--</option></select></div>
       <div class='form-item'><label for='irSmartProfile' data-i18n='irSmartProfileLbl'>SmartIR model/profile</label><select id='irSmartProfile' title='SmartIR model/profile' data-i18n-title='irSmartProfileLbl'><option value=''>--</option></select></div>
     </div>
-    <h3 class='section-title' data-i18n='irRoomTitle'>🏠 Room</h3>
+    <h3 class='section-title' data-i18n='irRoomTitle'>Room</h3>
     <p class='hint' data-i18n='irRoomHint'>Quick A/C control and climate reading.</p>
     <div class='ac-grid'>
       <button id='irPowerOn' class='btn btn-primary' type='button' data-i18n='irBtnPowerOn' title='Power ON' data-i18n-title='irBtnPowerOn'>Power ON</button>
@@ -141,9 +141,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     <h3 class='section-title' data-i18n='irProfilesTitle'>⚙️ Profiles</h3>
     <p class='hint' data-i18n='irProfilesHint'>Enable brands and set base state per profile. Saved to /config/ir.json.</p>
     <div class='form-grid'>
-      <div class='form-item'><label for='irHaierEn' data-i18n='irHaierEnLbl'>Haier enabled</label><select id='irHaierEn' title='Haier enabled' data-i18n-title='irHaierEnLbl'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
-      <div class='form-item'><label for='irBekoEn' data-i18n='irBekoEnLbl'>Beko enabled</label><select id='irBekoEn' title='Beko enabled' data-i18n-title='irBekoEnLbl'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
-      <div class='form-item'><label for='irActiveBrand' data-i18n='irActiveBrandLbl'>Active brand</label><select id='irActiveBrand' title='Active brand' data-i18n-title='irActiveBrandLbl'><option value='haier'>Haier</option><option value='bekko'>Beko</option></select></div>
+      <div class='form-item'><label for='irBrandConfig' data-i18n='irAcConfigLbl'>Configuration / saved profile</label><select id='irBrandConfig' title='Choose a built-in configuration or a saved profile' data-i18n-title='irAcConfigLbl'><option value='haier'>Haier</option><option value='bekko'>Beko</option></select></div>
       <div class='form-item'><label for='irTempSet' data-i18n='irTempSetLbl'>Target temperature (°C)</label><input id='irTempSet' type='number' min='16' max='30' step='1' value='24' title='Target temperature (°C)' data-i18n-title='irTempSetLbl'></div>
       <div class='form-item'><label for='irModeSet' data-i18n='irModeSetLbl'>Mode</label><select id='irModeSet' title='Mode' data-i18n-title='irModeSetLbl'><option value='cool' data-i18n='irModeCool'>Cool</option><option value='heat' data-i18n='irModeHeat'>Heat</option><option value='auto' data-i18n='irModeAuto'>Auto</option><option value='dry' data-i18n='irModeDry'>Dry</option><option value='fan' data-i18n='irModeFan'>Fan</option></select></div>
       <div class='form-item'><label for='irFanSet' data-i18n='irFanSetLbl'>Fan</label><select id='irFanSet' title='Fan' data-i18n-title='irFanSetLbl'><option value='auto'>Auto</option><option value='low' data-i18n='irFanLow'>Low</option><option value='med' data-i18n='irFanMed'>Medium</option><option value='high' data-i18n='irFanHigh'>High</option></select></div>
@@ -165,6 +163,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       <th data-i18n='irHystLbl'>Hysteresis (°C)</th><th data-i18n='irMinOnLbl'>Min ON (s)</th><th data-i18n='irMinOffLbl'>Min OFF (s)</th>
       <th data-i18n='irFanSetLbl'>Fan</th><th data-i18n='irSwingSetLbl'>Swing</th>
     </tr></thead><tbody id='irProfBody'></tbody></table></div>
+  </div>
   </div>
   <div id='tab-calendar' class='tab-panel'>
   <div class='section-box'>
@@ -489,16 +488,16 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     if (d.override && d.override.active) $('irOverMsg').textContent = tr('irOverrideActive', 'Manual override') + ': ' + (d.override.remaining_s || 0) + ' s';
     else $('irOverMsg').textContent = '';
     if (d.profiles) {
-      $('irHaierEn').value = d.profiles.haier_enabled ? '1' : '0';
-      $('irBekoEn').value = d.profiles.bekko_enabled ? '1' : '0';
+      var bsel = $('irBrandConfig');
+      var savedChoice = bsel && bsel.value && bsel.value.indexOf('saved:') === 0;
+      if (bsel && !savedChoice) bsel.value = S.brand === 'bekko' ? 'bekko' : 'haier';
       var p = (S.brand === 'bekko') ? d.profiles.bekko : d.profiles.haier;
-      if (p) {
+      if (p && !savedChoice) {
         $('irTempSet').value = p.temp_c != null ? p.temp_c : 24;
         $('irModeSet').value = p.mode || 'cool';
         $('irFanSet').value = p.fan || 'auto';
         $('irSwingSet').value = p.swing ? '1' : '0';
       }
-      $('irActiveBrand').value = S.brand;
     }
   }
 
@@ -509,11 +508,11 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   function loadConfig() {
     fetch('/api/ir/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
-      $('irHaierEn').value = d.haier_enabled ? '1' : '0';
-      $('irBekoEn').value = d.bekko_enabled ? '1' : '0';
+      var savedCfg = $('irBrandConfig') && $('irBrandConfig').value && $('irBrandConfig').value.indexOf('saved:') === 0;
+      S.brand = (d.haier_enabled === false && d.bekko_enabled === true) ? 'bekko' : 'haier';
+      if ($('irBrandConfig') && !savedCfg) $('irBrandConfig').value = S.brand;
       S.schedule = normalizeSchedule(d.schedule);
       loadRemotes();
-      loadSmartir();
       loadSmartir();
       ctlEnabled = !!(d.control && d.control.enabled);
       activeProf = (d.control && typeof d.control.activeProfile === 'number') ? d.control.activeProfile : 0;
@@ -535,10 +534,23 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     };
   }
 
+  function selectedBrand() {
+    var sel = $('irBrandConfig');
+    if (sel && sel.value) {
+      var v = sel.value;
+      if (v.indexOf('saved:') === 0) {
+        var i = parseInt(v.slice(6), 10);
+        if (!isNaN(i) && S.remotes && S.remotes[i] && S.remotes[i].brand) return S.remotes[i].brand;
+      }
+      if (v === 'haier' || v === 'bekko') return v;
+    }
+    return S.brand || 'haier';
+  }
+
   function saveConfig() {
     var st = readStateFromForm();
-    var brand = $('irActiveBrand').value || 'haier';
-    var payload = { haier_enabled: $('irHaierEn').value === '1', bekko_enabled: $('irBekoEn').value === '1' };
+    var brand = selectedBrand();
+    var payload = { haier_enabled: brand === 'haier', bekko_enabled: brand === 'bekko' };
     payload[brand] = st;
     fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -547,7 +559,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   }
 
   function sendState(state) {
-    var brand = $('irActiveBrand').value || S.brand || 'haier';
+    var brand = selectedBrand();
     S.brand = brand; S.state = state;
     $('irProfile').textContent = brand; $('irAcState').textContent = fmtState(state);
     var sendUrl = selectedSmart ? '/api/ir/smartir/send' : '/api/ir/ac/send';
@@ -567,7 +579,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     var st = readStateFromForm();
     var act = $('irOverAction').value || 'on';
     if (act === 'off') st.power = false; else { st.power = true; if (act === 'auto') st.mode = 'auto'; }
-    var brand = $('irActiveBrand').value || S.brand || 'haier';
+    var brand = selectedBrand();
     fetch('/api/ir/override', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ brand: brand, state: st, minutes: minutes }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent', 'Command sent.') : (o.j && o.j.msg) || tr('irSendErr', 'Send failed'), o.ok); if (o.ok) loadStatus(); })
@@ -610,18 +622,37 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   function loadRemotes() {
     fetch('/api/ir/remotes', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       S.remotes = (d && d.remotes) || [];
-      var sel = $('irSavedProfile'); if (!sel) return;
-      sel.innerHTML = '<option value="">--</option>' + S.remotes.map(function (p, i) { return '<option value="' + i + '">' + String(p.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+      var sel = $('irSavedProfile'); if (sel) sel.innerHTML = '<option value="">--</option>' + S.remotes.map(function (p, i) { return '<option value="' + i + '">' + String(p.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+      var acc = $('irBrandConfig');
+      if (acc) {
+        var cur = acc.value;
+        var oldGroup = acc.querySelector("optgroup[data-saved='1']");
+        if (oldGroup) acc.removeChild(oldGroup);
+        if (S.remotes.length) {
+          var og = document.createElement('optgroup');
+          og.label = tr('irSavedProfilesGroup', 'Saved profiles');
+          og.setAttribute('data-saved', '1');
+          S.remotes.forEach(function (p, i) {
+            var o = document.createElement('option');
+            o.value = 'saved:' + i;
+            o.textContent = '\uD83D\uDCBE ' + String(p.name || '') + ' (' + (p.brand === 'bekko' ? 'Beko' : 'Haier') + ')';
+            og.appendChild(o);
+          });
+          acc.appendChild(og);
+        }
+        if (!cur || (cur.indexOf('saved:') === 0 && parseInt(cur.slice(6), 10) >= S.remotes.length)) acc.value = (S.brand === 'bekko' ? 'bekko' : 'haier');
+        else acc.value = cur;
+      }
     }).catch(function () {});
   }
   function saveAllIr() {
     S.schedule.enabled = $('irSchedEn').value === '1';
     S.schedule.holidayAsSunday = $('irSchedHolSun').value === '1';
-    var brand = $('irActiveBrand').value || S.brand || 'haier';
+    var brand = selectedBrand();
     S.brand = brand; S.state = readStateFromForm();
     var payload = {
-      haier_enabled: $('irHaierEn').value === '1',
-      bekko_enabled: $('irBekoEn').value === '1',
+      haier_enabled: brand === 'haier',
+      bekko_enabled: brand === 'bekko',
       [brand]: S.state,
       schedule: S.schedule,
       control: { enabled: $('irCtlEn').value === '1', activeProfile: parseInt($('irActiveProf').value, 10) || 0, adaptiveMaxMin: Math.max(0, Math.min(60, parseInt($('irAdaptiveMax').value || '0', 10) || 0)) },
@@ -693,9 +724,27 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     $('irModeBtn').addEventListener('click', function () { var st = readStateFromForm(); st.mode = cycleMode(st.mode); $('irModeSet').value = st.mode; sendState(st); });
     $('irFanBtn').addEventListener('click', function () { var st = readStateFromForm(); st.fan = cycleFan(st.fan); $('irFanSet').value = st.fan; sendState(st); });
     $('irSwingBtn').addEventListener('click', function () { var st = readStateFromForm(); st.swing = !st.swing; $('irSwingSet').value = st.swing ? '1':'0'; sendState(st); });
+    if ($('irBrandConfig')) $('irBrandConfig').addEventListener('change', function () {
+      var v = $('irBrandConfig').value || 'haier';
+      if (v.indexOf('saved:') === 0) {
+        var i = parseInt(v.slice(6), 10);
+        var p = S.remotes && S.remotes[i]; if (!p) return;
+        S.brand = p.brand || 'haier';
+        var st = p.state || {};
+        $('irTempSet').value = st.temp_c != null ? st.temp_c : 24;
+        $('irModeSet').value = st.mode || 'cool';
+        $('irFanSet').value = st.fan || 'auto';
+        $('irSwingSet').value = st.swing ? '1' : '0';
+        selectedSmart = '';
+        if ($('irSmartProfile')) $('irSmartProfile').value = '';
+      } else {
+        S.brand = v;
+        loadStatus();
+      }
+    });
     if ($('irSavedProfile')) $('irSavedProfile').addEventListener('change', function () {
       var i = parseInt($('irSavedProfile').value, 10); if (isNaN(i) || !S.remotes[i]) return;
-      var p = S.remotes[i]; S.brand = p.brand || 'haier'; if ($('irActiveBrand')) $('irActiveBrand').value = S.brand;
+      var p = S.remotes[i]; S.brand = p.brand || 'haier'; if ($('irBrandConfig') && $('irBrandConfig').value.indexOf('saved:') !== 0) $('irBrandConfig').value = S.brand;
       var st = p.state || {}; if ($('irTempSet')) $('irTempSet').value = st.temp_c || 24; if ($('irModeSet')) $('irModeSet').value = st.mode || 'cool'; if ($('irFanSet')) $('irFanSet').value = st.fan || 'auto'; if ($('irSwingSet')) $('irSwingSet').value = st.swing ? '1' : '0';
       selectedSmart = '';
     });
@@ -704,8 +753,8 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       var prof = null; for (var si = 0; si < S.smart.length; si++) if (S.smart[si].name === selectedSmart) { prof = S.smart[si]; break; }
       if (prof) {
         if ($('irTempSet')) { $('irTempSet').min = prof.min_temp || 16; $('irTempSet').max = prof.max_temp || 30; }
-        if ($('irActiveBrand')) $('irActiveBrand').disabled = true;
-      } else if ($('irActiveBrand')) $('irActiveBrand').disabled = false;
+        if ($('irBrandConfig')) $('irBrandConfig').disabled = true;
+      } else if ($('irBrandConfig')) $('irBrandConfig').disabled = false;
     });
 
   }

@@ -130,6 +130,14 @@ TEST_CASE("IR completeness: next_event, next 10, municipal holidays, control run
     CHECK(has(rt, "minOffS = 180"));
 
     std::string page = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(page, "</div>\n  <div id='tab-calendar' class='tab-panel'>"));
+    CHECK(has(page, "id='irBrandConfig'"));
+    CHECK_FALSE(has(page, "id='irHaierEn'"));
+    CHECK_FALSE(has(page, "id='irBekoEn'"));
+    CHECK_FALSE(has(page, "id='irActiveBrand'"));
+    CHECK_FALSE(has(page, "href='/ir-config'"));
+    CHECK(has(page, "irRoomTitle'>Room</h3>"));
+    CHECK_FALSE(has(page, "🏠 Room"));
     CHECK(has(page, "id='irWeeklyBody'"));
     CHECK(has(page, "id='irCalEvents'"));
     CHECK(has(page, "id='irCalType'"));
@@ -182,6 +190,10 @@ TEST_CASE("IR control profiles: config persistence, API, UI and base control run
     CHECK(has(page, "id='irCtlEn'"));
     CHECK(has(page, "id='irProfBody'"));
     CHECK(has(page, "saveProfiles"));
+    std::string home = readSrc("webpages/renderers/home_page_renderer.h");
+    CHECK(has(home, "href='/ir-config'"));
+    CHECK(has(home, "data-i18n='homeIrConfig'"));
+    CHECK(has(home, "IR Automation Node"));
 }
 
 TEST_CASE("IR adaptive start and weather delta-trends") {
@@ -217,6 +229,14 @@ TEST_CASE("IR split: /ir serves climate config, /ir-config serves shared learnin
     CHECK(has(cfg, "PAGE_IR_CONFIG"));
     CHECK(has(cfg, "irLearnProfileLbl"));
     CHECK(has(cfg, "irRemBody"));
+    CHECK(has(cfg, "id='irLearnSave'"));
+    CHECK(has(cfg, "id='irRemSave'"));
+    CHECK_FALSE(has(cfg, "id='irCfgSave'"));
+    CHECK(has(cfg, "id='irLearnBtn' type='text'"));
+    CHECK_FALSE(has(cfg, "href='/ir'"));
+    std::string lrn = readSrc("ir_learning.cpp");
+    CHECK(has(lrn, "validButton"));
+    CHECK(has(readSrc("ir_learning.h"), "kMaxButtonLen = 32"));
     std::string clim = readSrc("webpages/assets/page_ir_asset.h");
     CHECK(has(clim, "irSavedProfile"));
     CHECK_FALSE(has(clim, "tab-acir"));
@@ -238,6 +258,9 @@ TEST_CASE("SmartIR import endpoints, separate storage and pack has no OLED") {
     CHECK(has(h, "IrSmartIr::parseMeta"));
     CHECK(has(h, "IrSmartIr::findCommand"));
     CHECK(has(h, "IrSmartIr::decodeBroadlink"));
+    CHECK(has(h, "DeserializationOption::Filter(filter)"));
+    CHECK(has(h, "http.useHTTP10(true)"));
+    CHECK(has(h, "SpiRamJsonDocument src(32768)"));
     std::string cfg = readSrc("webpages/assets/page_ir_config_asset.h");
     CHECK(has(cfg, "irSmartBody"));
     CHECK(has(cfg, "irSmartImport"));

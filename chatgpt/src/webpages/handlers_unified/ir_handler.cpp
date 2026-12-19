@@ -883,14 +883,23 @@ void handleIrSmartIrCatalogGet(HttpRequest& req, HttpResponse& res) {
 #if ENABLE_WIFI==1
         if (WiFi.status() == WL_CONNECTED) {
             String url = String("https://api.github.com/repos/smartHomeHub/SmartIR/contents/codes/") + type + "?ref=master";
-            WiFiClientSecure cli; cli.setInsecure(); cli.setTimeout(8000);
-            HTTPClient http; http.setReuse(false); http.setTimeout(9000);
+            WiFiClientSecure cli; cli.setInsecure(); cli.setTimeout(15000);
+            HTTPClient http; http.setReuse(false); http.setTimeout(15000);
             if (http.begin(cli, url)) {
+                http.useHTTP10(true);   // identity body (no chunked framing) for the streaming parser
+                http.addHeader("User-Agent", "Node32-HUB");
+                http.addHeader("Accept", "application/vnd.github+json");
+                http.addHeader("Accept-Encoding", "identity");
                 int code = http.GET();
                 if (code == HTTP_CODE_OK) {
-                    String payload = http.getString();
-                    SpiRamJsonDocument src(8192);
-                    if (!deserializeJson(src, payload) && src.is<JsonArrayConst>()) {
+                    // Contents API returns ~400 KB for 400+ entries. Stream it
+                    // through a JSON filter that keeps only "name" instead of
+                    // buffering the whole response (8 KB doc overflowed before).
+                    StaticJsonDocument<96> filter;
+                    filter[0]["name"] = true;
+                    SpiRamJsonDocument src(32768);
+                    WiFiClient* stream = http.getStreamPtr();
+                    if (stream && !deserializeJson(src, *stream, DeserializationOption::Filter(filter)) && src.is<JsonArrayConst>()) {
                         String list;
                         for (JsonObjectConst o : src.as<JsonArrayConst>()) {
                             const char* nm = o["name"] | "";
@@ -900,7 +909,7 @@ void handleIrSmartIrCatalogGet(HttpRequest& req, HttpResponse& res) {
                                 list += String(nm).substring(0, nl - 5);
                             }
                         }
-                        s_catType = type; s_catCodes = list; s_catMs = nowMs;
+                        if (list.length()) { s_catType = type; s_catCodes = list; s_catMs = nowMs; }
                     }
                 }
                 http.end();

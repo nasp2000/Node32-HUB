@@ -32,7 +32,11 @@ TEST_CASE("Weather routes register now and history endpoints") {
     CHECK(has(r, "handleWeatherNowGet"));
     CHECK(has(r, "handleWeatherHistoryGet"));
     CHECK(has(r, "handleWeatherOutdoorGet"));
+    CHECK(has(r, "\"/api/weather/geocode\""));
+    CHECK(has(r, "handleWeatherGeocodePost"));
     CHECK(has(r, "registerApiRoute(\"GET\""));
+    CHECK(has(r, "registerApiRoute(\"POST\""));
+    CHECK(has(readSrc("webpages/handlers_unified/weather_handler.h"), "handleWeatherGeocodePost"));
 }
 
 TEST_CASE("Weather handler exposes required fields and params") {
@@ -53,6 +57,9 @@ TEST_CASE("Weather handler exposes required fields and params") {
     CHECK(has(h, "handleWeatherOutdoorGet"));
     CHECK(has(h, "ip-api.com"));
     CHECK(has(h, "api.open-meteo.com"));
+    CHECK(has(h, "geocoding-api.open-meteo.com"));
+    CHECK(has(h, "touch7GeoUrlEncode"));
+    CHECK(has(h, "customCoords"));
     CHECK(has(h, "forecast_days=6"));
 }
 
@@ -76,8 +83,22 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     CHECK(has(asset, "wClock"));
     CHECK(has(asset, "wLoc"));
     CHECK(has(asset, "wForecast"));
-    CHECK(has(asset, "wSave"));
-    CHECK(has(asset, "data-i18n='btnHome'"));
+    CHECK_FALSE(has(asset, "wSave"));
+    CHECK_FALSE(has(asset, "data-i18n='btnHome'"));
+    CHECK(has(asset, "id='wLocForm'"));
+    CHECK(has(asset, "id='wLocInput'"));
+    CHECK(has(asset, "id='wLocResults'"));
+    CHECK(has(asset, "id='wLocAuto'"));
+    CHECK(has(asset, "/api/weather/geocode"));
+    CHECK(has(asset, "weather_loc"));
+    CHECK(has(asset, "iconClass"));
+    CHECK(has(asset, "wx-ico"));
+    CHECK(has(asset, "@keyframes wxAurora"));
+    CHECK(has(asset, "@keyframes wxDrift"));
+    CHECK(has(asset, "translateZ("));
+    CHECK_FALSE(has(asset, "wChart"));
+    CHECK_FALSE(has(asset, "renderChart"));
+    CHECK_FALSE(has(asset, "chart.umd"));
     std::string charts = readSrc("webpages/assets/page_sensor_charts_asset.h");
     CHECK_FALSE(has(charts, "weatherBlock"));
     CHECK_FALSE(has(charts, "/api/weather/now"));
@@ -87,6 +108,8 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     CHECK(has(h, "isBMP280Available()"));
     std::string home = readSrc("webpages/renderers/home_page_renderer.h");
     CHECK(has(home, "href='/weather'"));
+    CHECK(has(home, "target='_blank'"));
+    CHECK(has(home, "rel='noopener'"));
     CHECK(has(home, "ENABLE_PAGE_WEATHER==1"));
 }
 
