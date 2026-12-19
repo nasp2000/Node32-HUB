@@ -159,6 +159,29 @@ async function run() {
   });
 
   // ------ Summary ------
+  test('SD and PSRAM uploads only store the file; Load into Workspace stays manual', function () {
+    var src = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'assets', 'grbl', 'grbl_sd.h'), 'utf8');
+    var sdA = src.indexOf('function uploadLocalFileToSd()');
+    var sdB = src.indexOf('function loadSelectedSdToWorkspace', sdA);
+    ok(sdA >= 0 && sdB > sdA, 'SD upload block found');
+    var sdBody = src.slice(sdA, sdB);
+    ok(sdBody.indexOf('loadSelectedSdToWorkspace') < 0, 'SD upload does not load workspace');
+    ok(sdBody.indexOf('useSdPath(') < 0, 'SD upload does not auto-select the uploaded file');
+    ok(sdBody.indexOf('selectedSdPath =') < 0, 'SD upload keeps the current selection');
+    ok(sdBody.indexOf('refreshSdFileList(true)') >= 0, 'SD upload still refreshes the list');
+
+    var psA = src.indexOf('function uploadToPsram()');
+    var psB = src.indexOf('function clearPsramFile', psA);
+    ok(psA >= 0 && psB > psA, 'PSRAM upload block found');
+    var psBody = src.slice(psA, psB);
+    ok(psBody.indexOf('loadSelectedPsramToWorkspace') < 0 && psBody.indexOf('loadSelectedSdToWorkspace') < 0, 'PSRAM upload does not load workspace');
+    ok(psBody.indexOf('refreshPsramFileStatus') >= 0, 'PSRAM upload still refreshes status');
+
+    var initSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages', 'assets', 'grbl', 'grbl_init.h'), 'utf8');
+    ok(initSrc.indexOf("bindClick('btn_grbl_sd_load', loadSelectedSdToWorkspace)") >= 0, 'SD Load button remains manual');
+    ok(initSrc.indexOf("bindClick('btn_grbl_psram_load', loadSelectedPsramToWorkspace)") >= 0, 'PSRAM Load button remains manual');
+  });
+
   var total = passed + failed;
   console.log('\n  Results: ' + passed + '/' + total + ' passed, ' + failed + ' failed\n');
   process.exit(failed > 0 ? 1 : 0);

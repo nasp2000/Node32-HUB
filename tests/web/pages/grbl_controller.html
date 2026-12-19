@@ -7155,16 +7155,12 @@ wid_heightmap: 'Height Map',
                 return;
               }
               var savedPath = data.file_path ? String(data.file_path) : targetPath;
-              useSdPath(savedPath);
               logLine('SD UPLOAD OK ' + savedPath);
               updateSdUploadUi(true, 100, wtSafe('grblSdUploadOk', '✅ File saved to SD successfully.'));
+              // Upload only: keep the current SD selection/workspace; the
+              // user selects the uploaded file and presses Load manually.
               refreshSdFileList(true).then(function() {
-                state.selectedSdPath = savedPath;
-                state.selectedSdType = 'file';
-                var selected = byId('grbl_sd_selected');
-                if (selected) selected.textContent = wtSafe('grblSdSelectedNow', 'Selected: ') + sdFileNameFromPath(savedPath);
                 renderSdBrowserList();
-                loadSelectedSdToWorkspace();
                 state.sdUploadActive = false;
                 setTimeout(function() { updateSdUploadUi(false, 0, ''); }, 1800);
               });

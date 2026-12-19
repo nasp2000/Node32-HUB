@@ -217,6 +217,9 @@ in `handlers_unified/grbl_handler.cpp`; engine in `grbl_web_api.cpp` / `grbl_sen
 - Board-side settings live in `ConfigManager` `config["grbl"]` (e.g. `log_enabled`) and SD
   auto-cleanup keys; **no page-triggered writes** to NVS/LittleFS.
 - Uploaded files persist on **SD** (or PSRAM VFS for the PSRAM upload path).
+  **Upload only stores the file**: it does not select or load it into the
+  workspace/preview; the user selects the file and clicks **Load into Workspace**
+  (or **Load PSRAM**) manually.
 
 ---
 
