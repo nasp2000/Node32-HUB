@@ -39,7 +39,7 @@
 - HW regression test failures for Waveshare
 
 ## Agent Rules
-1. **NEVER bump `FIRMWARE_VERSION_STR`** — only at commit/push
+1. **NEVER bump `FIRMWARE_VERSION_STR`** — only when the owner (Nuno) explicitly asks for a bump; default is no bump
 2. **NEVER run OTA** — prepare binary, owner uploads
 3. **Always run native tests** before reporting done
 4. **Never touch wifi/email core** — only Waveshare-specific email config

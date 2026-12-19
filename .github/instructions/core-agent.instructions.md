@@ -43,7 +43,7 @@
 - Build system changes (`platformio.ini`, pre-scripts)
 
 ## Agent Rules
-1. **NEVER bump `FIRMWARE_VERSION_STR`** — only at commit/push
+1. **NEVER bump `FIRMWARE_VERSION_STR`** — only when the owner (Nuno) explicitly asks for a bump; default is no bump
 2. **NEVER run OTA** — prepare binary, owner uploads
 3. **Atomic config writes**: `.tmp` → validate bytes>0 → remove original → rename
 4. **`littlefsBegin()` always** — never `littlefsMounted()`

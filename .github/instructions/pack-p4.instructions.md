@@ -38,7 +38,7 @@
 1. **CRITICAL: Never add delays, power cycles, or openFailCount restarts to `usbHostBegin()`** — caused regressions between v1.06 and HEAD
 2. **Never use eFuse** (`DIS_USB_SERIAL_JTAG` bricks some S3 — ESP-IDF #13946)
 3. **P4 has no root port power cycle support** — keep USB Host simple
-4. **NEVER bump `FIRMWARE_VERSION_STR`** — only at commit/push
+4. **NEVER bump `FIRMWARE_VERSION_STR`** — only when the owner (Nuno) explicitly asks for a bump; default is no bump
 5. **NEVER run OTA** — prepare binary, owner uploads
 6. **Always run native tests** before reporting done
 7. **PSRAM budget**: 16MB total VFS, 12MB max G-code per file

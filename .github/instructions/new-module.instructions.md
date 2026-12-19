@@ -112,7 +112,7 @@ matcher gets a copy of the line. Two sinks for the same reading = duplicate rows
 - **Web (jsdom)** for page logic — read the asset directly (`tests/web/test_*.js`).
 - Before commit: `python3 chatgpt/scripts/validate_pages.py`,
   `validate_i18n.py`, `validate_version.py`, the jsdom suite, `impeccable` 0 findings.
-- Version bump **only** at commit/push time and only on request; `FIRMWARE_VERSION_STR` and
+- Version bump **only** when the owner (Nuno) explicitly orders it; default is no bump; `FIRMWARE_VERSION_STR` and
   `HR_FW_VERSION` must match.
 - Log the session in `HISTORIC/<Pack>/HISTORICO.md` (date, symptom, cause, fix, commit).
 

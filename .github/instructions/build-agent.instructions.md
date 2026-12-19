@@ -32,10 +32,10 @@
 - HW regression test failure
 - Pre-script validation error
 - CI/CD pipeline issues
-- Firmware version bump needed (only at commit/push)
+- Firmware version bump needed (only when the owner explicitly asks; default no bump)
 
 ## Agent Rules
-1. **NEVER bump `FIRMWARE_VERSION_STR` during implementation** — only at commit/push
+1. **NEVER bump `FIRMWARE_VERSION_STR` during implementation** — only when the owner (Nuno) explicitly asks for a bump; default is no bump
 2. **Version locations**: `FIRMWARE_VERSION_STR` in `smtp_core_impl.h` + `_hreg[HR_FW_VERSION]` in `modbus_slave.cpp` (numeric, no dots)
 3. **Build environments**: `n16r8` (S3), `waveshare_8di8do` (S3 8DI8DO), `s3_touch7` (S3 touch LCD), `esp32p4` (P4 RISC-V), `esp32p4cam` (P4 + camera)
 4. **Native tests**: `python chatgpt/scripts/run_native_tests.py` (runs doctest)
