@@ -130,7 +130,7 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(F("Pigeon Race Management System"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_CAM)
                 out.print(F("IP Camera &mdash; Live Stream & Record"));
-#elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_CAM_P4)
+#elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_CAM)
                 out.print(F("IP Camera &mdash; Live Stream & Record"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RADIO)
                 out.print(F("Network Radio & MP3 Player"));

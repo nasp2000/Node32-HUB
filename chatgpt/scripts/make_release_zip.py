@@ -45,7 +45,7 @@ def newest_build_dir(pack):
     """Newest folder under build/ that holds exactly one firmware .bin.
 
     The layout is build/<board>/<pack>/<version>/<timestamp>/, but the depth
-    varies (P4 CAM also uses build/esp32p4/CAM_P4/...), so walk the tree
+    varies (P4 CAM also uses build/esp32p4/P4_CAM/...), so walk the tree
     instead of assuming a fixed number of levels.
     """
     if not os.path.isdir(BUILD_ROOT):
@@ -60,7 +60,7 @@ def newest_build_dir(pack):
     if not cands:
         return None
     if pack:
-        # Match the pack directory component exactly first (CAM vs CAM_P4 are
+        # Match the pack directory component exactly first (CAM vs P4_CAM are
         # different variants that may both exist locally).
         want = pack.lower()
         exact = [

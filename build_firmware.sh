@@ -16,7 +16,7 @@
 #   ./build_firmware.sh -e n16r8 -p RAMBOX --bg  same, detached from terminal
 #   ./build_firmware.sh -e n16r8 -p CAM          ESP32-S3 CAM board (SD 1-bit on 38/39/40)
 #   ./build_firmware.sh -b s3cam -p S3_CNC       same board, by name: -b s3cam|n16r8|8di8do|touch7|p4|p4cam
-#   ./build_firmware.sh -e esp32p4 -p CAM_P4     P4 camera pack (isolated 3.3.12 world)
+#   ./build_firmware.sh -e esp32p4 -p P4_CAM     P4 camera pack (isolated 3.3.12 world)
 #   ./build_firmware.sh -e n16r8 -p CAM --thirdparty   also write third-party.zip
 #   ./build_firmware.sh --all                    all boards, default packs
 #   ./build_firmware.sh --allpacks n16r8         all packs for one board
@@ -25,7 +25,7 @@
 #   ./build_firmware.sh --status                 background build status
 #
 # Boards: n16r8 | s3cam | waveshare_8di8do | s3_touch7 | esp32p4  (s3cam = ESP32-S3 CAM, SD + DVP)
-# Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO(alpha) S3_CNC(OTG only, no UART) WAVESHARE S3_TOUCH7(alpha) P4_CNC P4_USB_SERVER(alpha) P4_MODBUS CAM_P4(alpha)
+# Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO(alpha) S3_CNC(OTG only, no UART) WAVESHARE S3_TOUCH7(alpha) P4_CNC P4_USB_SERVER(alpha) P4_MODBUS P4_CAM(alpha)
 #
 # third-party.zip (LGPL sources + relinkable objects) is OPT-IN: interactive
 # builds ask "Include third-party .zip" (default N); CLI needs --thirdparty.
@@ -33,9 +33,9 @@
 #
 # DUAL-PLATFORM: pack_env_override() below routes packs to build envs, so a
 # platform bump can be trialled on one/two packs (S3 or P4) before a global
-# rollout. Today: CAM_P4 -> esp32p4cam (Arduino 3.3.12, needs ESP_Video MIPI);
+# rollout. Today: P4_CAM -> esp32p4cam (Arduino 3.3.12, needs ESP_Video MIPI);
 # everything else stays on 55.03.35 (heap regression arduino-esp32#12847).
-# CAM_P4 build isolation (its own core dir + .pio-p4cam tree) lives in
+# P4_CAM build isolation (its own core dir + .pio-p4cam tree) lives in
 # run_env_pio() — the whole flow is inside THIS script (no build_p4cam.sh).
 # To trial another pack, e.g. RAMBOX on 3.3.12: add [env:n16r8next] in
 # platformio.ini (extends = env:n16r8 + new platform URL) and one line here:
@@ -62,10 +62,10 @@ export CCACHE_MAXSIZE="4G"
 # ----------------------------------------------------------------------------
 # P4-CAM isolated world (Arduino 3.3.12 firmware package).
 # ----------------------------------------------------------------------------
-# CAM_P4 builds on [env:esp32p4cam], which pulls a DIFFERENT arduino-esp32
+# P4_CAM builds on [env:esp32p4cam], which pulls a DIFFERENT arduino-esp32
 # (3.3.12) than every other env (3.3.5). PlatformIO keeps ONE framework package
 # per core dir, so sharing a tree re-downloads ~322 MB and rebuilds fully on
-# every switch. CAM_P4 therefore gets its own core dir + build tree (the exact
+# every switch. P4_CAM therefore gets its own core dir + build tree (the exact
 # isolation build_p4cam.sh used to provide) while still running from THIS script.
 P4CAM_CORE_DIR="${P4CAM_CORE_DIR:-$HOME/.platformio-p4cam}"
 P4CAM_DIR="$CHATGPT/.pio-p4cam"
@@ -79,8 +79,8 @@ mkdir -p "$LOG_DIR"
 # Works for S3 and P4 packs alike; add one line per pack under trial.
 pack_env_override() {
   case "$1" in
-    # CAM_P4 — P4 camera pack (requires ESP_Video+USB)
-    CAM_P4) echo "esp32p4cam" ;;
+    # P4_CAM — P4 camera pack (requires ESP_Video+USB)
+    P4_CAM) echo "esp32p4cam" ;;
     *) echo "" ;;
   esac
 }
@@ -98,7 +98,7 @@ pack_define() {
     P4_CNC)        echo "-DSELECTED_PACK=PACK_P4_CNC " ;;
     P4_USB_SERVER) echo "-DSELECTED_PACK=PACK_P4_USB_SERVER " ;;
     P4_MODBUS)     echo "-DSELECTED_PACK=PACK_P4_MODBUS " ;;
-    CAM_P4)        echo "-DSELECTED_PACK=PACK_CAM_P4 " ;;
+    P4_CAM)        echo "-DSELECTED_PACK=PACK_P4_CAM " ;;
     *)             echo "" ;;
   esac
 }
@@ -337,12 +337,12 @@ if [[ $# -gt 0 ]]; then
                       waveshare_8di8do) ITEMS+=("waveshare_8di8do:WAVESHARE") ;;
                       s3_touch7)      ITEMS+=("s3_touch7:S3_TOUCH7") ;;
                       s3cam)          ITEMS+=("s3cam:S3_CNC" "s3cam:CAM") ;;  # board-agnostic pack + its own camera pack
-                      esp32p4)        ITEMS+=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:CAM_P4") ;;  # CAM_P4 enabled
+                      esp32p4)        ITEMS+=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM") ;;  # P4_CAM enabled
                       all)            ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO"
                                               "s3cam:S3_CNC" "s3cam:CAM"
                                               "waveshare_8di8do:WAVESHARE"
                                               "s3_touch7:S3_TOUCH7"
-                                              "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:CAM_P4") ;;  # +CAM_P4 now available
+                                              "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM") ;;  # +P4_CAM now available
                       *) die "--allpacks needs n16r8|s3cam|waveshare_8di8do|s3_touch7|esp32p4|all" ;;
                    esac
                    shift ;;
@@ -424,7 +424,7 @@ if [[ "${BOARD_PICK:-}" == "5" ]]; then
     s3cam)            ITEMS=("s3cam:S3_CNC" "s3cam:CAM") ;;
     waveshare_8di8do) ITEMS=("waveshare_8di8do:WAVESHARE") ;;
     s3_touch7)        ITEMS=("s3_touch7:S3_TOUCH7") ;;
-    esp32p4)          ITEMS=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:CAM_P4") ;;  # CAM_P4 via isolated 3.3.12 world
+    esp32p4)          ITEMS=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM") ;;  # P4_CAM via isolated 3.3.12 world
     *) echo "Invalid board."; exit 1 ;;
   esac
 elif [[ "${BOARD_PICK:-}" == "6" ]]; then
@@ -432,7 +432,7 @@ elif [[ "${BOARD_PICK:-}" == "6" ]]; then
          "s3cam:S3_CNC" "s3cam:CAM"
          "waveshare_8di8do:WAVESHARE"
          "s3_touch7:S3_TOUCH7"
-         "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:CAM_P4")  # CAM_P4 enabled
+         "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM")  # P4_CAM enabled
 elif [[ "${PACK_MENU:-}" == "n16r8" ]]; then
   while true; do
     echo ""
@@ -480,7 +480,7 @@ elif [[ "${PACK_MENU:-}" == "p4" ]]; then
       1) ITEMS=("esp32p4:NONE"); break ;;
       2) ITEMS=("esp32p4:P4_CNC"); break ;;
       3) ITEMS=("esp32p4:P4_USB_SERVER"); break ;;
-      4) ITEMS=("esp32p4:CAM_P4"); break ;;
+      4) ITEMS=("esp32p4:P4_CAM"); break ;;
       5) ITEMS=("esp32p4:P4_MODBUS"); break ;;
       *) echo "Invalid pack option." ;;
     esac

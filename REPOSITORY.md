@@ -74,11 +74,11 @@ Node32-HUB/
 cd chatgpt && pio run -e n16r8          # ...or raw PlatformIO
 
 # Boards: n16r8 | waveshare_8di8do | s3_touch7 | esp32p4 | esp32p4cam
-# Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO S3_CNC WAVESHARE S3_TOUCH7 P4_CNC P4_USB_SERVER CAM_P4
+# Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO S3_CNC WAVESHARE S3_TOUCH7 P4_CNC P4_USB_SERVER P4_CAM
 ```
 PlatformIO automatically downloads dependencies (`managed_components/`, `lib/`) on first build.
 
-CAM_P4 builds in an isolated Arduino 3.3.12 world (own `~/.platformio-p4cam` core dir + `.pio-p4cam` tree); everything else stays on 55.03.35.
+P4_CAM builds in an isolated Arduino 3.3.12 world (own `~/.platformio-p4cam` core dir + `.pio-p4cam` tree); everything else stays on 55.03.35.
 
 ### Repo hygiene (public repo — hard rules)
 

@@ -31,7 +31,7 @@
 // #define SELECTED_PACK PACK_S3_CNC         // S3 CNC GcodeSender (USB Host/OTG, lazy on the first page visit)
 // #define SELECTED_PACK PACK_P4_CNC         // P4 GcodeSender pack
 // #define SELECTED_PACK PACK_P4_USB_SERVER
-// #define SELECTED_PACK PACK_CAM_P4         // P4 camera pack (same pages as Cam-M)
+// #define SELECTED_PACK PACK_P4_CAM         // P4 camera pack (same pages as Cam-M)
 // #define SELECTED_PACK PACK_S3_TOUCH7      // TouchMeteo-7 (Waveshare ESP32-S3-Touch-LCD-7)
 // #define SELECTED_PACK PACK_P4_MODBUS      // P4 Modbus TCP + RS232 gateway (WiFi + Ethernet)
 // #define SELECTED_PACK PACK_IR             // Node32-IR (Haier/Beko IR climate + weather station)
@@ -73,8 +73,8 @@
 #ifndef PACK_WAVESHARE
 #define PACK_WAVESHARE 10
 #endif
-#ifndef PACK_CAM_P4
-#define PACK_CAM_P4 11
+#ifndef PACK_P4_CAM
+#define PACK_P4_CAM 11
 #endif
 #ifndef PACK_S3_TOUCH7
 #define PACK_S3_TOUCH7 12

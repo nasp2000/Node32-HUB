@@ -886,7 +886,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
         </div>
 
         <div id="pck-p4-cam" class="pck-content">
-            <h2>&#128247; PACK_CAM_P4: Cam-P4</h2>
+            <h2>&#128247; PACK_P4_CAM: Cam-P4</h2>
             <p>Enables: CAMERA (MIPI CSI-2), ETHERNET (RMII + IP101GRI), WIFI (C6), SDCARD, MODBUS, USB_HOST (UVC source), NTP, OTA, FTP. Disables: RS232, CAN, GRBL, proximity, LCD.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">27</td><td>Camera XCLK</td><td>MIPI CSI-2 lanes are internal; only the clock and SCCB are wired</td></tr>
@@ -895,7 +895,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
                 <tr><td class="gpio">39&ndash;44</td><td>SDMMC 4-bit</td><td>recordings and photos</td></tr>
                 <tr><td class="gpio">USB</td><td>Host OTG</td><td>optional UVC webcam source</td></tr>
             </tbody></table>
-            <div class="info">packs/pack_cam_p4.h &middot; <code>esp32p4cam</code> env</div>
+            <div class="info">packs/pack_p4_cam.h &middot; <code>esp32p4cam</code> env</div>
         </div>
     </div>
 

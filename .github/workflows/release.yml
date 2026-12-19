@@ -31,7 +31,7 @@ on:
           - S3_CNC
           - OEE
           # --- prepared, disabled for now -------------------------------
-          # - CAM_P4   # Cam-M P4 (same repo, tag gets the -p4 suffix)
+          # - P4_CAM   # Cam-M P4 (same repo, tag gets the -p4 suffix)
           # Not a release target (by decision): S3 Touch7 / pack S3_TOUCH7
           # (still too vanilla).
       version:

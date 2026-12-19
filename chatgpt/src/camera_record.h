@@ -58,7 +58,7 @@ bool cameraRecordStartEx(uint8_t fps, uint8_t framesizeVal, uint16_t w, uint16_t
 // Append one JPEG frame to the active recording.
 void cameraRecordFrame(const uint8_t* jpegData, size_t jpegLen);
 
-// --- Fase 1 (Tarefa 5): H.264 recording (CAM_P4 / P4 MIPI only) ---
+// --- Fase 1 (Tarefa 5): H.264 recording (P4_CAM / P4 MIPI only) ---
 // Fase 2: container 0=raw Annex B `.264`, 1=H.264-in-AVI (`.avi` with `H264`
 // fcc + SPS/PPS extradata; 480-byte fixed header). Raw stays the fallback.
 // MJPEG/AVI stays the default everywhere; H.264 is opt-in.

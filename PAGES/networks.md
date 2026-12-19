@@ -64,7 +64,7 @@ div.page.networks > div.wrap
 ```
 
 Single card, no tabs. Home link is the first child block of `.wrap` (project rule).
-The card renders only when its backend exists (JS gating, §6) — e.g. CAM_P4
+The card renders only when its backend exists (JS gating, §6) — e.g. P4_CAM
 (no Telnet) shows nothing on this page; its Modbus entry is on the home page.
 
 ---

@@ -1,5 +1,5 @@
 #pragma once
-// camera_p4_h264.h — Fase 1 (Tarefa 5): H.264 raw `.264` helpers for CAM_P4.
+// camera_p4_h264.h — Fase 1 (Tarefa 5): H.264 raw `.264` helpers for P4_CAM.
 //
 // Pure header, zero ESP32 deps — fully testable on Linux/MinGW.
 // Used by camera_record.cpp / camera_p4_h264_enc.cpp at runtime and by
@@ -29,7 +29,7 @@
 
 // --- Codec select -----------------------------------------------------------
 // Persisted in camera.json as `rec_codec`. 0 = MJPEG/AVI (default, all
-// boards), 1 = H.264 raw .264 (CAM_P4 / TARGET_BOARD_P4 only; other boards
+// boards), 1 = H.264 raw .264 (P4_CAM / TARGET_BOARD_P4 only; other boards
 // ignore it and keep MJPEG).
 #define CAM_REC_CODEC_MJPEG 0
 #define CAM_REC_CODEC_H264  1

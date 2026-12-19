@@ -12,7 +12,7 @@ ready to be passed to `gh release create --notes-file`.
 Usage:
   python chatgpt/scripts/release_notes.py --variant CAM_S3
   python chatgpt/scripts/release_notes.py --variant CAM_S3 --since HEAD~20 --out notes.md
-  python chatgpt/scripts/release_notes.py --variant CAM_P4 --version v1.120
+  python chatgpt/scripts/release_notes.py --variant P4_CAM --version v1.120
 """
 
 import argparse
@@ -212,8 +212,8 @@ PACK_WORDS = {
     "grbl": {"P4_CNC", "S3_CNC"},
     "amada": {"P4_CNC"},
     "ipg": {"P4_CNC"},
-    "camera": {"CAM_S3", "CAM_P4"},
-    "mjpeg": {"CAM_S3", "CAM_P4"},
+    "camera": {"CAM_S3", "P4_CAM"},
+    "mjpeg": {"CAM_S3", "P4_CAM"},
     "harmonica": {"RADIO"},
     "upnp": {"RADIO"},
     "oee": {"OEE"},

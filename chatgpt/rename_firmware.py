@@ -60,7 +60,7 @@ PACK_ID_MAP = {
     "7": "P4_USB_SERVER",  # PACK_P4_USB_SERVER
     "8": "S3_CNC",      # PACK_S3_CNC
     "10": "WAVESHARE",  # PACK_WAVESHARE
-    "11": "CAM_P4",     # PACK_CAM_P4
+    "11": "P4_CAM",     # PACK_P4_CAM
     "12": "S3_TOUCH7",  # PACK_S3_TOUCH7 (TouchMeteo-7)
     "14": "IR",         # PACK_IR (Node32-IR)
     "13": "P4_MODBUS",  # PACK_P4_MODBUS (Modbus-TCP)

@@ -381,13 +381,13 @@ void handleCameraConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["streamProfile"]     = cfg.stream_profile;
     doc["streamProfileName"] = cameraStreamProfileName(cfg.stream_profile);
     doc["source"]         = cfg.source;
-    // Fase 1 (Tarefa 5, CAM_P4 only): codec select + bitrate; h264Avail tells
+    // Fase 1 (Tarefa 5, P4_CAM only): codec select + bitrate; h264Avail tells
     // the Rec tab whether the Codec block applies (P4 MIPI + HW encoder).
     // Fase 2: container select (raw `.264` vs H.264-in-AVI).
     doc["rec_codec"]      = cfg.rec_codec;
     doc["h264_bitrate"]   = cfg.h264_bitrate;
     doc["h264_container"] = cfg.h264_container;
-    // Fase 5 (Tarefa 5, CAM_P4 only): vision foundation.
+    // Fase 5 (Tarefa 5, P4_CAM only): vision foundation.
     doc["vision_mode"]    = cfg.vision_mode;
     doc["vision_thresh"]  = cfg.vision_thresh;
     doc["vision_burst_n"] = cfg.vision_burst_n;

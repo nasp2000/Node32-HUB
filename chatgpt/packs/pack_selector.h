@@ -31,8 +31,8 @@
 #ifndef PACK_WAVESHARE
 #define PACK_WAVESHARE 10
 #endif
-#ifndef PACK_CAM_P4
-#define PACK_CAM_P4 11
+#ifndef PACK_P4_CAM
+#define PACK_P4_CAM 11
 #endif
 #ifndef PACK_S3_TOUCH7
 #define PACK_S3_TOUCH7 12
@@ -67,8 +67,8 @@
 #include "pack_s3_cnc_usb.h"
 #elif SELECTED_PACK == PACK_WAVESHARE
 #include "pack_waveshare.h"
-#elif SELECTED_PACK == PACK_CAM_P4
-#include "pack_cam_p4.h"
+#elif SELECTED_PACK == PACK_P4_CAM
+#include "pack_p4_cam.h"
 #elif SELECTED_PACK == PACK_S3_TOUCH7
 #include "pack_s3_touch7.h"
 #elif SELECTED_PACK == PACK_P4_MODBUS
@@ -76,7 +76,7 @@
 #elif SELECTED_PACK == PACK_IR
 #include "pack_ir.h"
 #elif SELECTED_PACK != PACK_NONE
-#error "Unknown SELECTED_PACK value. Use PACK_NONE, PACK_RAMBOX, PACK_CAM, PACK_RS232, PACK_ENVIRONMENT, PACK_RADIO, PACK_P4_CNC, PACK_P4_USB_SERVER, PACK_S3_CNC, PACK_WAVESHARE, PACK_CAM_P4, PACK_S3_TOUCH7, PACK_P4_MODBUS, or PACK_IR."
+#error "Unknown SELECTED_PACK value. Use PACK_NONE, PACK_RAMBOX, PACK_CAM, PACK_RS232, PACK_ENVIRONMENT, PACK_RADIO, PACK_P4_CNC, PACK_P4_USB_SERVER, PACK_S3_CNC, PACK_WAVESHARE, PACK_P4_CAM, PACK_S3_TOUCH7, PACK_P4_MODBUS, or PACK_IR."
 #endif
 
 // ---------------------------------------------------------------------------

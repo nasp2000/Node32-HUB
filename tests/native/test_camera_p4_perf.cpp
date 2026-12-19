@@ -3,7 +3,7 @@
 #include <cstring>
 #include <cstdint>
 
-// Pure helpers behind the CAM_P4 performance work:
+// Pure helpers behind the P4_CAM performance work:
 //   - resList ordering by pixel count (working modes lead the list)
 //   - fps ceiling choice for P4 vs the legacy enum
 // kModes mirrors the SENSOR table (all modes that exist); resList is only the

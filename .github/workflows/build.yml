@@ -134,7 +134,7 @@ jobs:
       fail-fast: false
       matrix:
         # One job per (board env, pack) — mirrors `build_firmware.sh --allpacks all`.
-        # CAM_P4 builds under esp32p4cam (Arduino 3.3.12 world), not esp32p4.
+        # P4_CAM builds under esp32p4cam (Arduino 3.3.12 world), not esp32p4.
         include:
           - env: n16r8
             pack: RAMBOX
@@ -174,8 +174,8 @@ jobs:
             pack: P4_MODBUS
             flags: "-DSELECTED_PACK=PACK_P4_MODBUS"
           - env: esp32p4cam
-            pack: CAM_P4
-            flags: "-DSELECTED_PACK=PACK_CAM_P4"
+            pack: P4_CAM
+            flags: "-DSELECTED_PACK=PACK_P4_CAM"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-pio

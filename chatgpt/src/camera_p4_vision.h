@@ -1,5 +1,5 @@
 #pragma once
-// camera_p4_vision.h — Fase 5 (Tarefa 5): Vision foundation for CAM_P4.
+// camera_p4_vision.h — Fase 5 (Tarefa 5): Vision foundation for P4_CAM.
 //
 // Pure header, zero ESP32 deps — fully testable on Linux/MinGW.
 // Decision layer for: dataset burst collection, 320x320 PPA preprocess

@@ -1,5 +1,5 @@
 #pragma once
-// camera_p4_vision_rt.h — Fase 5 (Tarefa 5): Vision foundation runtime (CAM_P4).
+// camera_p4_vision_rt.h — Fase 5 (Tarefa 5): Vision foundation runtime (P4_CAM).
 //
 // Dataset burst collection (N photos + label → SD/FTP), HW PPA preprocess
 // (full-res UYVY → 320x320), and the `.espdl` inference hook in its own task

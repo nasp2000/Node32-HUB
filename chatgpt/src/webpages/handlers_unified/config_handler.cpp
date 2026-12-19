@@ -603,7 +603,7 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
 
     syncGlobalVariables();
 #if ENABLE_RS232==1
-    // RS232 packs: re-apply UART config on POST. RS232=0 packs (CAM, CAM_P4,
+    // RS232 packs: re-apply UART config on POST. RS232=0 packs (CAM, P4_CAM,
     // ENVIRONMENT, RADIO, S3_TOUCH7, WAVESHARE — all also DB25/UNIKON=0, so no
     // UART machinery exists): skip — the light path only refreshes dead
     // RS232 globals (syncGlobalVariables() above already ran).

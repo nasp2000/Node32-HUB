@@ -27,13 +27,13 @@
       "slug": "cam-s3",
       "page": "cam-m"
     },
-    "CAM_P4": {
+    "P4_CAM": {
       "repo": "nasp2000/Node32-HUB",
       "product": "Cam-M",
       "variant": "ESP32-P4",
       "env": "esp32p4cam",
-      "pack": "CAM_P4",
-      "flags": "-DSELECTED_PACK=PACK_CAM_P4",
+      "pack": "P4_CAM",
+      "flags": "-DSELECTED_PACK=PACK_P4_CAM",
       "tag_suffix": "-cam-p4",
       "title_suffix": " (ESP32-P4)",
       "scopes": [
@@ -44,7 +44,7 @@
         "mjpeg"
       ],
       "paths": [
-        "chatgpt/packs/pack_cam_p4.h",
+        "chatgpt/packs/pack_p4_cam.h",
         "chatgpt/src/camera_*",
         "chatgpt/src/interfaces/ICameraController.h",
         "chatgpt/src/webpages/**/*camera*",

@@ -3,6 +3,8 @@
 ## New contributors: start here
 
 1. Fork the repo and clone your fork — or open it in a Codespace / VS Code with the Dev Containers extension (Python, PlatformIO, Node.js and C++ tools come preinstalled, see `.devcontainer/`).
+
+AI-assisted contributions and autonomous AI agents are welcome. They follow the same review, testing and attribution rules as any other contributor.
 2. Local setup (without Docker): Python 3 + PlatformIO (`pip install platformio`), Node.js 22 (for `tests/web`), `g++` + `make` (for native tests).
 3. First build: `./build_firmware.sh -e n16r8 -p RAMBOX` (or `pio run --project-dir chatgpt -e n16r8`).
 4. Before a PR: run the native tests (`python chatgpt/scripts/run_native_tests.py`) and the web tests (`cd tests/web && npm ci && node run_all.js`); update the `PAGES/<page>.md` doc if you touched a web page.

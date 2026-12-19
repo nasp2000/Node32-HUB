@@ -17,7 +17,7 @@
 // Same scope rule as camera_p4_backend.cpp: the esp_video ISP headers exist
 // only on the 3.3.12 P4 core used by the camera pack. Other P4 packs (3.3.5)
 // get stubs below so they keep linking without a camera.
-#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_CAM_P4)
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_CAM)
 
 #include "camera_p4_isp.h"
 #include "camera_p4_backend.h"   // public API declarations
@@ -190,6 +190,6 @@ void cameraP4IspEnd() {}
 bool cameraP4IspAvailable() { return false; }
 const char* cameraP4IspDiag() { return ""; }
 
-#endif  // SELECTED_PACK == PACK_CAM_P4
+#endif  // SELECTED_PACK == PACK_P4_CAM
 
 #endif  // TARGET_BOARD_P4

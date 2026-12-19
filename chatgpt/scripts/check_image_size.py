@@ -106,7 +106,7 @@ def format_report(env_name, result):
 def _self_test():
     cases = [
         # (size, slot, expected level)
-        (3_630_528, 5 * MIB, "ok"),                 # today's CAM_P4 image
+        (3_630_528, 5 * MIB, "ok"),                 # today's P4_CAM image
         (SIZE_WARN_BYTES, 5 * MIB, "ok"),           # boundary is exclusive
         (SIZE_WARN_BYTES + 1, 5 * MIB, "warn"),
         (SIZE_FAIL_BYTES, 5 * MIB, "warn"),         # exactly at fail is still a warning

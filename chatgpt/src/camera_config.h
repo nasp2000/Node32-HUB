@@ -63,12 +63,12 @@ struct CameraConfig {
     uint8_t     source;          // Capture source: 0=native (DVP/S3, CSI/P4), 1=USB UVC (P4 only, ignored on S3)
     uint16_t    p4_res_w;        // P4 MIPI override width (0=auto: framesize dims, lenient)
     uint16_t    p4_res_h;        // P4 MIPI override height (0=auto)
-    // Fase 1 (Tarefa 5, CAM_P4 only): 0=MJPEG/AVI (default), 1=H.264 raw .264
+    // Fase 1 (Tarefa 5, P4_CAM only): 0=MJPEG/AVI (default), 1=H.264 raw .264
     uint8_t     rec_codec;
     uint16_t    h264_bitrate;    // kbps, 1000–8000 (Rec tab slider, 1–8 Mbps)
-    // Fase 2 (CAM_P4 only): 0=raw `.264` (default), 1=H.264-in-AVI
+    // Fase 2 (P4_CAM only): 0=raw `.264` (default), 1=H.264-in-AVI
     uint8_t     h264_container;
-    // Fase 5 (Tarefa 5, CAM_P4 only): vision foundation — 0=Off, 1=Count,
+    // Fase 5 (Tarefa 5, P4_CAM only): vision foundation — 0=Off, 1=Count,
     // 2=Defect (placeholders); thresh 0–100; one-shot dataset burst.
     uint8_t     vision_mode;
     uint8_t     vision_thresh;

@@ -25,8 +25,8 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <sys/time.h>        // struct timeval (DQBUF timeout, CAM-62)
-#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_CAM_P4)
-#include <linux/videodev2.h>   // v4l2_fmtdesc + VIDIOC_ENUM_FMT (format diagnostic; CAM_P4 only: header exists solely on the 3.3.12 P4 core, all uses sit behind P4_HAVE_ESP_VIDEO)
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_CAM)
+#include <linux/videodev2.h>   // v4l2_fmtdesc + VIDIOC_ENUM_FMT (format diagnostic; P4_CAM only: header exists solely on the 3.3.12 P4 core, all uses sit behind P4_HAVE_ESP_VIDEO)
 #endif
 #include <cerrno>
 #include <cstring>
@@ -47,13 +47,13 @@ static inline void p4CamLog(const String &msg, int level = INFO) {
     sendVirtualMessage(msg, level, false, true);
 }
 
-// ESP_Video is an Arduino-ESP32 P4 library (3.3.11+). SCOPE: CAM_P4 pack only
+// ESP_Video is an Arduino-ESP32 P4 library (3.3.11+). SCOPE: P4_CAM pack only
 // ([env:esp32p4cam]). Other P4 packs build on 3.3.5 where the header is
 // absent — and they have no camera anyway, so the stub fallbacks below apply.
 // NOTE: the include must sit behind plain -D checks — NOT __has_include —
 // because the PlatformIO LDF only evaluates -D defines when scanning
 // dependencies; an __has_include guard makes LDF skip the lib and linking fails.
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && defined(SELECTED_PACK) && (SELECTED_PACK == PACK_CAM_P4)
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_CAM)
 #include <ESP_Video.h>
 #include <Wire.h>
 #define P4_HAVE_ESP_VIDEO 1
@@ -96,7 +96,7 @@ static bool s_usbIsocFound = false;
 // is the reference a working descriptor has to match.
 static char s_sensorFmt[96] = "";
 const char* cameraP4SensorFmt() { return s_sensorFmt; }
-// Shared SCCB/I2C0 arbitration (CAM_P4 only): the OV5647 SCCB bus (SDA7/SCL8)
+// Shared SCCB/I2C0 arbitration (P4_CAM only): the OV5647 SCCB bus (SDA7/SCL8)
 // is touched by TWO IDF/Arduino users on different tasks — the idle-time
 // presence probe (Arduino Wire, from the /api/camera/status handler) and the
 // ESP_Video sensor init (IDF esp_sccb, from the start path). A status poll
@@ -175,9 +175,9 @@ static volatile uint32_t s_lastConsumerMs = 0;   // CAM-90: last time a consumer
 static volatile bool s_capParked = false;        // CAM-90: capture parked (idle)
 static volatile uint8_t s_capBusy = 0;           // CAM-90: capture call in flight
 
-// ---- USB-UVC source state (CAM_P4 pack only: needs the ESP_Video-era
+// ---- USB-UVC source state (P4_CAM pack only: needs the ESP_Video-era
 // uvc_host headers and ENABLE_USB_HOST=1; other P4 packs have no camera) ----
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && defined(SELECTED_PACK) && (SELECTED_PACK == PACK_CAM_P4)
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1 && defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_CAM)
 #include <usb/uvc_host.h>
 #include <usb/usb_host.h>      // usb_host_device_addr_list_fill (find the UVC dev_addr)
 #define P4_HAVE_UVC 1
@@ -1702,7 +1702,7 @@ String cameraP4CsiResList() {
     return out;
 }
 
-// ---- Official sensor-mode switch via VIDIOC_S_SENSOR_FMT (CAM_P4 only) ----
+// ---- Official sensor-mode switch via VIDIOC_S_SENSOR_FMT (P4_CAM only) ----
 // Upstream esp_video proof (video_device_common.c): plain S_FMT on the
 // capture node can only REAFFIRM the current size (anything else -> EINVAL).
 // The supported runtime switch is VIDIOC_S_SENSOR_FMT with a full
@@ -1868,7 +1868,7 @@ static bool p4SetSensorFormat(uint16_t w, uint16_t h) {
              r == 0 ? INFO : WARN);
     return r == 0;
 }
-// ---- SCCB-direct sensor mode switch (CAM_P4 last resort) -------------------
+// ---- SCCB-direct sensor mode switch (P4_CAM last resort) -------------------
 // Kept as fallback when VIDIOC_S_SENSOR_FMT is refused: rewrites the sensor
 // mode registers straight over SCCB (same tables the vendored driver uses),
 // then S_FMTs the new size. Display shares the SCCB bus: a switch may glitch

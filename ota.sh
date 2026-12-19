@@ -182,7 +182,7 @@ pack_stage() {
         S3_TOUCH7)    echo "alpha" ;;
         S3_CNC)       echo "OTG only" ;;
         P4_USB_SERVER) echo "alpha" ;;
-        CAM_P4)         echo "alpha" ;;
+        P4_CAM)         echo "alpha" ;;
         RADIO)          echo "alpha" ;;
 
         *)            echo "" ;;

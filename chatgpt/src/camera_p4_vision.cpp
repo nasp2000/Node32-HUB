@@ -1,4 +1,4 @@
-// camera_p4_vision.cpp — Fase 5 (Tarefa 5): Vision foundation runtime (CAM_P4).
+// camera_p4_vision.cpp — Fase 5 (Tarefa 5): Vision foundation runtime (P4_CAM).
 //
 // Own FreeRTOS task (never blocks capture/record):
 //   - dataset burst: N JPEGs + label → /CAM/VISION/<label>/ (SD/FTP pickup)

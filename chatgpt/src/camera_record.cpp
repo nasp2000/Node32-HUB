@@ -837,7 +837,7 @@ bool cameraRecordStart(uint8_t fps, uint8_t framesizeVal, uint16_t w, uint16_t h
 }
 
 // ---------------------------------------------------------------------------
-// Fase 1 (Tarefa 5): H.264 recording (CAM_P4 / P4 MIPI only).
+// Fase 1 (Tarefa 5): H.264 recording (P4_CAM / P4 MIPI only).
 // Fase 2: container 0=raw Annex B `.264`, 1=H.264-in-AVI (`.avi`, `H264`
 // fccHandler/biCompression + SPS/PPS extradata in strf, 480-byte fixed
 // header so frame offsets never move). Raw stays the fallback default.
