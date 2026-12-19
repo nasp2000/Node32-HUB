@@ -42,6 +42,7 @@ struct State {
 
 static const uint8_t kTempMinC = 16;
 static const uint8_t kTempMaxC = 30;
+static const uint32_t kAcCarrierHz = IrTx::kNecCarrierHz;
 // 5 bytes * 8 bits * 2 + header(2) + trailer(1) = 83 timings
 static const size_t kAcFrameBytes = 5;
 static const size_t kAcTimingsCount = 2 + (kAcFrameBytes * 8 * 2) + 1;
