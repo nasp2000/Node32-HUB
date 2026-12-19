@@ -141,7 +141,7 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
 
     IrAc::State st = step.action.state;
     uint16_t timings[IrAc::kAcTimingsCount];
-    size_t n = IrAc::encodeState(step.action.brand, st, timings, IrAc::kAcTimingsCount);
+    size_t n = IrAc::encodeState((IrAc::Brand)step.action.brand, st, timings, IrAc::kAcTimingsCount);
     bool sent = false;
     if (n > 0) sent = IrTx::sendRaw(timings, n);
     uint8_t action = step.hasAction ? IrLog::kActionSchedule : IrLog::kActionOff;
