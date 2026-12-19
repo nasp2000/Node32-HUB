@@ -20,7 +20,7 @@ The firmware is organized around a **pack-based module system**, where each "pac
 
 * **Serial:** RS232, parallel port emulation, dual-RX line sniffing, and RS232 charts.
 * **Networking:** Wi-Fi, wired Ethernet (W5500), mDNS, NTP, and FTP client (upload and download). A passive **TCP sniffer** taps the Ethernet frames and identifies Modbus TCP, S7comm and Omron FINS flows.
-* **Industrial:** Modbus RTU/TCP (master and slave), **Siemens S7comm** (ISO-on-TCP, port 102: S7-1200/1500 data-block reads, the fallback for Modbus-TCP PLCs without MB_SERVER), **Omron FINS/TCP** (port 9600, DM word reads), CAN bus, proximity inputs, digital outputs and 8DI8DO relays, TDK-Lambda PSU monitoring (SCPI), IPG laser status, Amada structure lists, and OEE machine tracking with inactivity alerts.
+* **Industrial:** Modbus RTU/TCP (master and slave), Siemens S7comm and Omron FINS/TCP for PLCs, CAN bus, proximity inputs and digital outputs, and OEE machine tracking with inactivity alerts.
 * **Storage:** SD card, LittleFS, PSRAM-backed virtual filesystem, USB pen (TinyUSB MSC + FATFS), and FTP transfer.
 * **Web UI:** Real-time dashboards, configuration portal, file manager, sensor charts, task scheduler, and OTA updates (Wi-Fi + Ethernet) with a signed image check.
 * **Alerts & Notifications:** SMTP email with CSV/HTML reports; every source writes one day CSV through a shared sink (USB → SD → LittleFS).
