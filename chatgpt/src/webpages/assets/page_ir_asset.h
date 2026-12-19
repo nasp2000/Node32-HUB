@@ -48,8 +48,9 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 </style>
 <main class='page ir-page'><div class='wrap'>
   <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a></div>
-  <h1 data-i18n='irPageTitle'>🌡️ Climate / IR</h1>
+  <h1 data-i18n='irConfigPageTitle'>⚙️ IR Configuration</h1>
   <div class='ir-brand-sub' data-i18n='irBrandSubtitle'>IR Automation Node</div>
+  <p class='hint' data-i18n='irConfigSharedHint'>Shared IR configuration: learned commands, saved profiles, temperature control, schedules and holidays consumed by IR Climate and future IR pages.</p>
 
 <div class='toolbar'>
     <button id='irRefreshBtn' class='btn btn-secondary' type='button' data-i18n='irBtnRefresh' title='🔄 Refresh' data-i18n-title='irBtnRefresh'>🔄 Refresh</button>
