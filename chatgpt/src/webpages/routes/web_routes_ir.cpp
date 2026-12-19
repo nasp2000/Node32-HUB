@@ -28,6 +28,7 @@ void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("POST", "/api/ir/smartir/import", handleIrSmartIrImportPost);
     registerApiRoute("POST", "/api/ir/smartir/delete", handleIrSmartIrDeletePost);
     registerApiRoute("POST", "/api/ir/smartir/send",   handleIrSmartIrSendPost);
+    registerApiRoute("GET",  "/api/ir/smartir/catalog", handleIrSmartIrCatalogGet);
 
     registerPageGet("/ir", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

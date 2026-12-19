@@ -24,6 +24,8 @@ bool parseMeta(const char* json, size_t len, Meta& out);
 // Finds commands[<mode>][<fan>][<tempKey>] (or commands.<off> for mode "off").
 bool findCommand(const char* json, size_t len, const char* mode, const char* fan,
                  int tempC, std::string& b64Out);
+// Flat SmartIR commands (media_player/fan/light): commands[<command>] -> Base64.
+bool findFlatCommand(const char* json, size_t len, const char* command, std::string& b64Out);
 // Decodes Base64 Broadlink IR packet (0x26 0x00 ...) to IR timings in microseconds.
 bool decodeBroadlink(const char* b64, size_t b64Len, uint16_t* out, size_t cap, size_t& countOut);
 

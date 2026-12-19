@@ -17,5 +17,6 @@ void handleIrSmartIrGet(HttpRequest& req, HttpResponse& res);
 void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res);
 void handleIrSmartIrDeletePost(HttpRequest& req, HttpResponse& res);
 void handleIrSmartIrSendPost(HttpRequest& req, HttpResponse& res);
+void handleIrSmartIrCatalogGet(HttpRequest& req, HttpResponse& res);
 void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res);
 void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res);

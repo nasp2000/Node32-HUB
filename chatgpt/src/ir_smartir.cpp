@@ -289,6 +289,17 @@ bool findCommand(const char* json, size_t len, const char* mode, const char* fan
     return findCommandInObj(cmds, end, mode, fan ? fan : "auto", tempC, b64Out);
 }
 
+bool findFlatCommand(const char* json, size_t len, const char* command, std::string& b64Out) {
+    if (!json || len == 0 || !command || !command[0]) return false;
+    const char* end = json + len;
+    const char* root = skipWs(json, end);
+    const char* cmds = nullptr;
+    if (root >= end || *root != '{' || !findMember(root, end, "commands", cmds)) return false;
+    const char* v = nullptr;
+    if (!findMember(cmds, end, command, v)) return false;
+    return parseString(v, end, b64Out);
+}
+
 bool decodeBroadlink(const char* b64, size_t b64Len, uint16_t* out, size_t cap, size_t& countOut) {
     countOut = 0;
     if (!b64 || b64Len < 8 || !out || cap == 0) return false;

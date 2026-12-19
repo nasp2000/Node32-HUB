@@ -44,6 +44,15 @@ TEST_CASE("smartir: rejects invalid metadata") {
     CHECK_FALSE(parseMeta(bad, strlen(bad), m));
 }
 
+TEST_CASE("smartir: flat command lookup for TV/fan/light profiles") {
+    const char* tv = "{\"manufacturer\":\"Sony\",\"commands\":{\"power\":\"JgPOWER\",\"volume_up\":\"JgVOLUP\"}}";
+    std::string b;
+    CHECK(findFlatCommand(tv, strlen(tv), "power", b)); CHECK(b == "JgPOWER");
+    CHECK(findFlatCommand(tv, strlen(tv), "volume_up", b)); CHECK(b == "JgVOLUP");
+    CHECK_FALSE(findFlatCommand(tv, strlen(tv), "mute", b));
+    CHECK_FALSE(findFlatCommand(kSample, strlen(kSample), "power", b));
+}
+
 TEST_CASE("smartir: Broadlink Base64 decodes to us timings") {
     // Build a Broadlink packet: 26 00 len len, then LE u16 raw ticks (raw*269/1000 us).
     // Real sample prefix from SmartIR (JgC8AXE5Dio...) raw first values 14705, 10766, 3599.

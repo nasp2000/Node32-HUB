@@ -755,6 +755,8 @@ void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res) {
     IrSmartIr::Meta meta;
     if (!IrSmartIr::parseMeta(payload.c_str(), payload.length(), meta)) { sendBadRequest(res, "invalid SmartIR json"); return; }
     String name = in["name"] | "";
+    String stype = in["type"] | "";
+    if (!stype.length()) { if (url.indexOf("/fan/") >= 0) stype = "fan"; else if (url.indexOf("/light/") >= 0) stype = "light"; else stype = "climate"; }
     if (!name.length()) name = String(meta.model.c_str()) + "_" + String(meta.manufacturer.c_str());
     name = irSmartIrSafeName(name);
     if (!name.length()) name = "smartir";
@@ -774,6 +776,7 @@ void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res) {
             if (list.size() >= 8) break;
             JsonObject no = list.createNestedObject();
             no["name"] = nm; no["manufacturer"] = o["manufacturer"] | ""; no["model"] = o["model"] | "";
+            no["type"] = o["type"] | "climate";
             no["min_temp"] = o["min_temp"] | 16; no["max_temp"] = o["max_temp"] | 30; no["precision"] = o["precision"] | 1;
             JsonArray md = no.createNestedArray("modes");
             for (const char* m : meta.modes) md.add(m);
@@ -783,7 +786,7 @@ void handleIrSmartIrImportPost(HttpRequest& req, HttpResponse& res) {
     }
     if (list.size() < 8) {
         JsonObject no = list.createNestedObject();
-        no["name"] = name; no["manufacturer"] = meta.manufacturer.c_str(); no["model"] = meta.model.c_str();
+        no["name"] = name; no["type"] = stype; no["manufacturer"] = meta.manufacturer.c_str(); no["model"] = meta.model.c_str();
         no["min_temp"] = meta.minTemp; no["max_temp"] = meta.maxTemp; no["precision"] = meta.precision;
         JsonArray md = no.createNestedArray("modes"); for (const char* m : meta.modes) md.add(m);
         JsonArray fn = no.createNestedArray("fans"); for (const char* f : meta.fans) fn.add(f);
@@ -827,7 +830,11 @@ void handleIrSmartIrSendPost(HttpRequest& req, HttpResponse& res) {
     if ((size_t)f.size() > 200000) { f.close(); sendBadRequest(res, "profile too large"); return; }
     String payload = f.readString(); f.close();
     std::string b64;
-    if (!IrSmartIr::findCommand(payload.c_str(), payload.length(), mode.c_str(), fan.c_str(), temp, b64)) {
+    const char* command = in["command"] | "";
+    bool found = false;
+    if (command[0]) found = IrSmartIr::findFlatCommand(payload.c_str(), payload.length(), command, b64);
+    else found = IrSmartIr::findCommand(payload.c_str(), payload.length(), mode.c_str(), fan.c_str(), temp, b64);
+    if (!found) {
         sendBadRequest(res, "state not in profile"); return;
     }
     uint16_t timings[IrTx::kRawMaxTimings]; size_t n = 0;
@@ -841,6 +848,72 @@ void handleIrSmartIrSendPost(HttpRequest& req, HttpResponse& res) {
     SpiRamJsonDocument out(256); out["ok"] = sent; out["sent"] = sent; out["count"] = (uint32_t)n;
     if (!sent) out["msg"] = "tx not available";
     String body; serializeJson(out, body); if (!sent) res.code = 503; res.sendJson(body);
+}
+
+void handleIrSmartIrCatalogGet(HttpRequest& req, HttpResponse& res) {
+    String type = getQueryStr(req.query, "type");
+    if (type != "climate" && type != "fan" && type != "light") type = "climate";
+    int offset = getQueryInt(req.query, "offset", 0);
+    int limit = getQueryInt(req.query, "limit", 60);
+    if (offset < 0) offset = 0; if (limit < 1) limit = 1; if (limit > 80) limit = 80;
+    static String s_catType, s_catCodes;
+    static uint32_t s_catMs = 0;
+    uint32_t nowMs = (uint32_t)millis();
+    if (s_catType != type || s_catCodes.length() == 0 || (uint32_t)(nowMs - s_catMs) > 3600000u) {
+#if ENABLE_WIFI==1
+        if (WiFi.status() == WL_CONNECTED) {
+            String url = String("https://api.github.com/repos/smartHomeHub/SmartIR/contents/codes/") + type + "?ref=master";
+            WiFiClientSecure cli; cli.setInsecure(); cli.setTimeout(8000);
+            HTTPClient http; http.setReuse(false); http.setTimeout(9000);
+            if (http.begin(cli, url)) {
+                int code = http.GET();
+                if (code == HTTP_CODE_OK) {
+                    String payload = http.getString();
+                    SpiRamJsonDocument src(8192);
+                    if (!deserializeJson(src, payload) && src.is<JsonArrayConst>()) {
+                        String list;
+                        for (JsonObjectConst o : src.as<JsonArrayConst>()) {
+                            const char* nm = o["name"] | "";
+                            size_t nl = strlen(nm);
+                            if (nl > 5 && strcmp(nm + nl - 5, ".json") == 0) {
+                                if (list.length()) list += ',';
+                                list += String(nm).substring(0, nl - 5);
+                            }
+                        }
+                        s_catType = type; s_catCodes = list; s_catMs = nowMs;
+                    }
+                }
+                http.end();
+            }
+        } else {
+            res.sendJson(F("{\"ok\":false,\"msg\":\"wifi offline\"}")); return;
+        }
+#else
+        res.sendJson(F("{\"ok\":false,\"msg\":\"wifi disabled\"}")); return;
+#endif
+    }
+    if (s_catType != type || s_catCodes.length() == 0) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"catalog unavailable\"}")); return;
+    }
+    SpiRamJsonDocument out(2048);
+    out["ok"] = true; out["type"] = type;
+    JsonArray codes = out.createNestedArray("codes");
+    int total = 0, emitted = 0;
+    size_t start = 0;
+    while (start <= s_catCodes.length()) {
+        size_t comma = s_catCodes.indexOf(',', start);
+        String code = (comma == (size_t)-1) ? s_catCodes.substring(start) : s_catCodes.substring(start, comma);
+        if (code.length()) {
+            if (total >= offset && emitted < limit) { codes.add(code); emitted++; }
+            total++;
+        }
+        if (comma == (size_t)-1) break;
+        start = comma + 1;
+    }
+    out["total"] = total;
+    out["offset"] = offset;
+    out["limit"] = limit;
+    String body; serializeJson(out, body); res.sendJson(body);
 }
 
 void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res) {

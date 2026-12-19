@@ -28,6 +28,10 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
 .ir-cfg table{width:100%;border-collapse:collapse;font-size:12px}
 .ir-cfg th,.ir-cfg td{padding:6px 8px;border-bottom:1px solid #334155;text-align:left}
 .ir-cfg .empty{color:#94a3b8;text-align:center}
+.ir-cfg .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ir-cfg .tab-btn{padding:8px 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;cursor:pointer;font-size:13px}
+.ir-cfg .tab-btn.active{background:#1e40af;color:#fff;border-color:#1e40af}
+.ir-cfg .tab-pane{display:none}.ir-cfg .tab-pane.active{display:block}
 </style>
 <main class='page ir-cfg'><div class='wrap'>
   <div class='actions' style='margin-top:0;margin-bottom:10px;display:flex;justify-content:center;flex-wrap:wrap;gap:10px'>
@@ -38,7 +42,12 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
   <div class='sub' data-i18n='irBrandSubtitle'>IR Automation Node</div>
   <p class='hint' data-i18n='irConfigSharedHint'>Shared IR configuration: learned commands, saved profiles, temperature control, schedules and holidays consumed by IR Climate and future IR pages.</p>
 
-  <div class='section-box'>
+  <div class='tabs'>
+    <button class='tab-btn active' type='button' data-cfgtab='cfg-learn' data-i18n='irTabLearning' title='Learning' data-i18n-title='irTabLearning'>📡 Learning</button>
+    <button class='tab-btn' type='button' data-cfgtab='cfg-smartir' data-i18n='irTabSmartir' title='SmartIR' data-i18n-title='irTabSmartir'>⬇️ SmartIR</button>
+    <button class='tab-btn' type='button' data-cfgtab='cfg-remotes' data-i18n='irTabSavedProfiles' title='Saved profiles' data-i18n-title='irTabSavedProfiles'>💾 Saved profiles</button>
+  </div>
+  <div id='cfg-learn' class='section-box tab-pane active'>
     <h2 class='section-title' data-i18n='irAcIrTitle'>📡 A/C &amp; IR</h2>
     <p class='hint' data-i18n='irLearnHelp'>1. Enter the learned profile name. 2. Press Learn and point the remote at the receiver. 3. Press Stop. 4. Press Save at the bottom of the page to store it.</p>
     <div class='form-actions'>
@@ -53,18 +62,24 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
     <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblButton'>Button</th><th data-i18n='irTblCount'>Timings</th><th></th></tr></thead><tbody id='irLearnBody'><tr><td colspan='4' class='empty' data-i18n='irNoLearned'>No learned commands.</td></tr></tbody></table></div>
   </div>
 
-  <div class='section-box'>
+  <div id='cfg-smartir' class='section-box tab-pane'>
     <h2 class='section-title' data-i18n='irSmartTitle'>SmartIR import</h2>
     <p class='hint' data-i18n='irSmartHint'>Import a SmartIR climate JSON by URL (e.g. SmartIR GitHub raw link) — no manual copying.</p>
     <div class='form-grid'>
-      <div class='form-item'><label for='irSmartUrl' data-i18n='irSmartUrlLbl'>SmartIR JSON URL</label><input id='irSmartUrl' type='url' placeholder='https://raw.githubusercontent.com/SmartIR/...json' title='SmartIR JSON URL' data-i18n-title='irSmartUrlLbl'></div>
+      <div class='form-item'><label for='irSmartType' data-i18n='irSmartTypeLbl'>Type</label><select id='irSmartType' title='SmartIR type' data-i18n-title='irSmartTypeLbl'><option value='climate' data-i18n='irTabAcIr'>A/C & IR</option><option value='fan' data-i18n='irSmartTypeFan'>Fan</option><option value='light' data-i18n='irSmartTypeLight'>Light</option></select></div>
+      <div class='form-item'><label for='irSmartCode' data-i18n='irSmartCodeLbl'>SmartIR code (GitHub)</label><select id='irSmartCode' title='SmartIR code from GitHub' data-i18n-title='irSmartCodeLbl'><option value=''>--</option></select></div>
       <div class='form-item'><label for='irSmartName' data-i18n='irSmartNameLbl'>Profile name (optional)</label><input id='irSmartName' type='text' maxlength='24' placeholder='daikin_sala' title='Profile name (optional)' data-i18n-title='irSmartNameLbl'></div>
     </div>
-    <div class='form-actions'><button id='irSmartImport' class='btn btn-primary' type='button' data-i18n='irSmartImportBtn' title='Import SmartIR' data-i18n-title='irSmartImportBtn'>⬇️ Import SmartIR</button><span id='irSmartMsg' class='hint'></span></div>
+    <div class='form-actions'><button id='irSmartRefresh' class='btn' type='button' data-i18n='irSmartRefreshBtn' title='Refresh SmartIR GitHub list' data-i18n-title='irSmartRefreshBtn'>🔄 Refresh list</button><button id='irSmartImport' class='btn btn-primary' type='button' data-i18n='irSmartImportBtn' title='Import SmartIR' data-i18n-title='irSmartImportBtn'>⬇️ Import SmartIR</button><span id='irSmartMsg' class='hint'></span></div>
+    <details><summary data-i18n='irSmartUrlTitle'>Or import from URL</summary>
+      <div class='form-grid'>
+        <div class='form-item'><label for='irSmartUrl' data-i18n='irSmartUrlLbl'>SmartIR JSON URL</label><input id='irSmartUrl' type='url' placeholder='https://raw.githubusercontent.com/smartHomeHub/SmartIR/master/codes/climate/1100.json' title='SmartIR JSON URL' data-i18n-title='irSmartUrlLbl'></div>
+      </div>
+    </details>
     <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblManufacturer'>Manufacturer</th><th data-i18n='irTblModel'>Model</th><th></th></tr></thead><tbody id='irSmartBody'><tr><td colspan='4' class='empty' data-i18n='irSmartEmpty'>No SmartIR profiles imported.</td></tr></tbody></table></div>
   </div>
 
-  <div class='section-box'>
+  <div id='cfg-remotes' class='section-box tab-pane'>
     <h2 class='section-title' data-i18n='irSavedRemTitle'>Saved IR profiles</h2>
     <p class='hint' data-i18n='irRemHint'>Saved remote profiles are available in IR Climate and future IR pages.</p>
     <div class='form-grid'>
@@ -123,17 +138,31 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
       var body = el('irSmartBody'); if (!body) return;
       var arr = (d && d.profiles) || [], html = '';
       if (!arr.length) { body.innerHTML = '<tr><td colspan="4" class="empty">' + tr('irSmartEmpty', 'No SmartIR profiles imported.') + '</td></tr>'; return; }
-      var del = tr('irSmartDelBtn', 'Remove');
+      var del = tr('irSmartDelBtn', 'Remove'), testT = tr('irSmartTestBtn', 'Test IR');
       for (var i = 0; i < arr.length; i++) {
         var it = arr[i], nm = String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        html += '<tr><td>' + nm + '</td><td>' + String(it.manufacturer || '').replace(/</g, '&lt;') + '</td><td>' + String(it.model || '').replace(/</g, '&lt;') + '</td><td class="act"><button class="btn btn-del ir-smart-del" type="button" data-name="' + nm + '" title="' + del + '" data-i18n-title="irSmartDelBtn">&#128465;&#65039;</button></td></tr>';
+        html += '<tr><td>' + nm + '</td><td>' + String(it.manufacturer || '').replace(/</g, '&lt;') + '</td><td>' + String(it.model || '').replace(/</g, '&lt;') + '</td><td class="act">' +
+          '<button class="btn btn-ic ir-smart-test" type="button" data-name="' + nm + '" data-type="' + (it.type || 'climate') + '" title="' + testT + '" data-i18n-title="irSmartTestBtn">&#128228;</button>' +
+          '<button class="btn btn-del ir-smart-del" type="button" data-name="' + nm + '" title="' + del + '" data-i18n-title="irSmartDelBtn">&#128465;&#65039;</button></td></tr>';
       }
       body.innerHTML = html;
     }).catch(function () {});
   }
+  function loadCatalog() {
+    var typ = el('irSmartType').value || 'climate';
+    fetch('/api/ir/smartir/catalog?type=' + encodeURIComponent(typ) + '&offset=0&limit=80', { cache: 'no-store' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        var sel = el('irSmartCode'); if (!sel) return;
+        var arr = (d && d.codes) || [];
+        sel.innerHTML = '<option value="">--</option>' + arr.map(function (c) { return '<option value="' + String(c).replace(/"/g, '') + '">' + String(c) + '</option>'; }).join('');
+      }).catch(function () {});
+  }
   function importSmart() {
-    var url = el('irSmartUrl').value.trim(); if (!url) { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); return; }
-    fetch('/api/ir/smartir/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url, name: el('irSmartName').value.trim() }) })
+    var typ = el('irSmartType').value || 'climate';
+    var code = el('irSmartCode').value || '';
+    var url = code ? ('https://raw.githubusercontent.com/smartHomeHub/SmartIR/master/codes/' + typ + '/' + code + '.json') : el('irSmartUrl').value.trim();
+    if (!url) { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); return; }
+    fetch('/api/ir/smartir/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url, name: el('irSmartName').value.trim(), type: typ }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (o) { msg('irSmartMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { el('irSmartUrl').value = ''; el('irSmartName').value = ''; loadSmart(); } })
       .catch(function () { msg('irSmartMsg', tr('irSaveErr', 'Save error'), false); });
@@ -180,7 +209,28 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
       .then(function (r) { return r.json(); }).then(function (o) { if (o.ok) loadRemotes(); });
   });
   el('irCfgSave').addEventListener('click', saveAll);
+  var tabBtns = document.querySelectorAll('.ir-cfg .tab-btn');
+  Array.prototype.forEach.call(tabBtns, function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(tabBtns, function (x) { x.classList.remove('active'); });
+      var panes = document.querySelectorAll('.ir-cfg .tab-pane');
+      Array.prototype.forEach.call(panes, function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      var pane = el(b.getAttribute('data-cfgtab')); if (pane) pane.classList.add('active');
+    });
+  });
   el('irSmartImport').addEventListener('click', importSmart);
+  if (el('irSmartRefresh')) el('irSmartRefresh').addEventListener('click', loadCatalog);
+  if (el('irSmartType')) el('irSmartType').addEventListener('change', loadCatalog);
+  if (el('irSmartBody')) el('irSmartBody').addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('.ir-smart-test') : null; if (!b) return;
+    var nm = b.getAttribute('data-name'), typ = b.getAttribute('data-type') || 'climate';
+    var body = typ === 'climate' ? { name: nm, mode: 'cool', fan: 'auto', temp: 24 } : { name: nm, command: 'power' };
+    fetch('/api/ir/smartir/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { msg('irSmartMsg', o.ok ? tr('irSmartWorks', 'IR test sent — works!') : (o.j && o.j.msg) || tr('irSmartTestFail', 'IR test failed'), o.ok); })
+      .catch(function () { msg('irSmartMsg', tr('irSmartTestFail', 'IR test failed'), false); });
+  });
   el('irSmartBody').addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('.ir-smart-del') : null; if (!b) return;
     fetch('/api/ir/smartir/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: b.getAttribute('data-name') }) })
@@ -189,5 +239,6 @@ static const char PAGE_IR_CONFIG[] PROGMEM = R"IRCFG(<style>
   loadLearned();
   loadRemotes();
   loadSmart();
+  loadCatalog();
 })();
 </script>)IRCFG";

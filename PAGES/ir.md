@@ -74,6 +74,7 @@ aprendizagem raw, programação e controlo de temperatura.
 
 ## SmartIR (Home Assistant) — `/ir-config`
 
+- Catálogo online: `GET /api/ir/smartir/catalog?type=climate|fan|light&offset=&limit=` lê a lista de códigos do GitHub (`smartHomeHub/SmartIR`); o `/ir-config` tem tabs (Learning / SmartIR / Saved profiles), selector de código, importação, botão **Test IR** por perfil importado e Save no fundo.
 - Importação por URL de um JSON `climate` do SmartIR (`POST /api/ir/smartir/import {url,name?}`), sem cópia manual;
   o ficheiro original fica em `/config/ir_smartir/<nome>.json` e o índice em `/config/ir_smartir/index.json`
   (máx. 8 perfis), separado de `/config/ir.json`.

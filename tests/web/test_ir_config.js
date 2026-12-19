@@ -20,7 +20,8 @@ async function boot() {
         calls.push({ url: u, init: init || {}, body: body });
         if (u.indexOf('/api/ir/config') === 0) return json({ ok: true, learned: [{ name: 'power_on', button: 'ON', count: 3 }] });
         if (u.indexOf('/api/ir/remotes') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, remotes: [{ name: 'sala', brand: 'haier' }] });
-        if (u.indexOf('/api/ir/smartir') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, profiles: [{ name: 'daikin_sala', manufacturer: 'Daikin', model: 'FTXS25' }] });
+        if (u.indexOf('/api/ir/smartir/catalog') === 0) return json({ ok: true, type: 'climate', codes: ['1100', '1000'], total: 2 });
+        if (u.indexOf('/api/ir/smartir') === 0 && (!init || init.method !== 'POST')) return json({ ok: true, profiles: [{ name: 'daikin_sala', type: 'climate', manufacturer: 'Daikin', model: 'FTXS25' }] });
         if (u.indexOf('/api/ir/learn/stop') === 0) return json({ ok: true, count: 40 });
         return json({ ok: true });
       };
@@ -57,11 +58,16 @@ async function boot() {
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/send') === 0 && c.body.name === 'power_on'; }), 'learn send posted');
   t.doc.querySelector('#irLearnBody .ir-learn-del').click(); await wait(10);
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/delete') === 0 && c.body.name === 'power_on'; }), 'learn delete posted');
-  t.doc.getElementById('irSmartUrl').value = 'https://raw.githubusercontent.com/SmartIR/x.json';
+  assert(t.doc.getElementById('irSmartCode').options.length === 3, 'catalog codes loaded');
+  t.doc.getElementById('irSmartCode').value = '1100';
   t.doc.getElementById('irSmartName').value = 'daikin_sala';
   t.doc.getElementById('irSmartImport').click(); await wait(20);
   const sm = t.calls.find(function (c) { return c.url.indexOf('/api/ir/smartir/import') === 0 && c.body && c.body.url; });
-  assert(!!sm && sm.body.name === 'daikin_sala', 'smartir import posted');
+  assert(!!sm && sm.body.name === 'daikin_sala' && sm.body.url.indexOf('/codes/climate/1100.json') >= 0, 'smartir catalog import posted');
+  t.doc.querySelector('#irSmartBody .ir-smart-test').click(); await wait(10);
+  assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/smartir/send') === 0 && c.body && c.body.mode === 'cool'; }), 'smartir test send posted');
+  t.doc.querySelector(".ir-cfg .tab-btn[data-cfgtab='cfg-smartir']").click();
+  assert(t.doc.getElementById('cfg-smartir').classList.contains('active'), 'tabs switch');
   t.doc.querySelector('#irSmartBody .ir-smart-del').click(); await wait(10);
   assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/smartir/delete') === 0 && c.body && c.body.name === 'daikin_sala'; }), 'smartir delete posted');
   t.doc.querySelector('#irRemBody .ir-rem-del').click(); await wait(10);
