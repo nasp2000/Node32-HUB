@@ -13,27 +13,27 @@ The firmware is organized around a **pack-based module system**, where each "pac
 * **One codebase, many devices** — Build tailored firmware for each board without maintaining separate forks.
 * **Optimized footprint** — Only compile the specific features and modules your hardware actually needs.
 * **Production-ready & Fail-safe** — Built-in WDT, crash recovery, PSRAM management, and brownout detection.
-* **Dual-network redundancy** — Seamless coexistence of Wi-Fi and wired Ethernet for redundant connectivity.
+* **Dual-network redundancy** — Wi-Fi and wired Ethernet side by side on the boards that carry both.
 * **Web-based management** — Full configuration, live monitoring, file uploads, and event scheduling directly from any browser.
 
 ## Feature Modules
 
-* **Serial:** RS232, parallel port emulation, and dual-RX line sniffing.
-* **Networking:** Wi-Fi, Ethernet, mDNS, and NTP.
-* **Industrial:** Modbus RTU/TCP/Slave, CAN bus, proximity inputs, digital outputs, and OEE machine tracking with inactivity alerts.
-* **Storage:** SD card, LittleFS, PSRAM-backed virtual filesystem, and FTP uploads.
-* **Web UI:** Real-time dashboards, configuration portal, file manager, task scheduler, and OTA updates (Wi-Fi + Ethernet).
-* **Alerts & Notifications:** SMTP email and webhook-based alerts with storage attachments.
-* **Audio:** I2S DAC, MP3 hardware decoding, and internet radio streaming.
-* **Camera:** DVP and MIPI CSI-2 camera interface support.
-* **CNC & Automation:** USB Host G-code sender for GRBL controllers and USB/IP device sharing.
+* **Serial:** RS232, parallel port emulation, dual-RX line sniffing, and RS232 charts.
+* **Networking:** Wi-Fi, wired Ethernet (W5500), mDNS, NTP, and FTP client (upload and download).
+* **Industrial:** Modbus RTU/TCP (master and slave), CAN bus, proximity inputs, digital outputs and 8DI8DO relays, TDK-Lambda PSU monitoring (SCPI), IPG laser status, Amada structure lists, and OEE machine tracking with inactivity alerts.
+* **Storage:** SD card, LittleFS, PSRAM-backed virtual filesystem, USB pen (TinyUSB MSC + FATFS), and FTP transfer.
+* **Web UI:** Real-time dashboards, configuration portal, file manager, sensor charts, task scheduler, and OTA updates (Wi-Fi + Ethernet) with a signed image check.
+* **Alerts & Notifications:** SMTP email with CSV/HTML reports; every source writes one day CSV through a shared sink (USB → SD → LittleFS).
+* **Audio:** I2S DAC, MP3, FLAC, AAC, OGG/Opus and WAV playback, UPnP browsing, and internet radio streaming.
+* **Camera:** DVP and MIPI CSI-2 camera support (MJPEG stream, snapshots, AVI recording, timelapse and motion detection).
+* **CNC & Automation:** USB Host G-code sender for GRBL controllers and diode lasers — ESP32-P4 through hub port 0, or ESP32-S3 over USB-OTG — with toolpath preview, heatmap and USB/IP device sharing.
 * **Sensors:** Temperature, humidity, pressure, air quality, load cells, current/voltage, RTD, and sound level monitoring.
 * **Display:** LCD / OLED / TFT touch data visualization and status screens.
 
 ## Releases
 
-Pre-built firmware is published **in this repository**, one release per pack: the tag names the
-pack (`v1.120-cam-s3`, `v1.120-rambox`, …) and every release carries the flashable build folder
+Pre-built firmware is published **in this repository**, one release per build: the tag names the
+build (`v1.122-cam-s3`, `v1.122-rambox`, …) and every release carries the flashable build folder
 plus a separate `_third-party.zip` with the LGPL sources and relinkable objects.
 
 | Pack | Board | What it does | Download |
@@ -41,7 +41,8 @@ plus a separate `_third-party.zip` with the LGPL sources and relinkable objects.
 | [**Cam-M**](https://nasp2000.github.io/Node32-HUB/packs/cam-m.html) | ESP32-S3 N16R8 | Camera companion (MJPEG stream, snapshots, AVI/motion). | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=cam-s3) |
 | [**Rambox32**](https://nasp2000.github.io/Node32-HUB/packs/rambox32.html) | ESP32-S3 N16R8 | Pigeon-racing timing terminal (RS232: Unikon + Bricon, email alerts, OLED). | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=rambox) |
 | [**Harmonica Box**](https://nasp2000.github.io/Node32-HUB/packs/harmonica.html) | ESP32-S3 N16R8 | Internet radio and music streaming (I2S, UPnP, alarm clock). | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=radio) |
-| [**GcodeSender**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-P4 | G-code sender (USB Host + heatmap, web UI, SD/PSRAM). | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc) |
+| [**GcodeSender**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-P4 | G-code sender (USB Host on hub port 0, heatmap, web UI, SD/PSRAM). | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc) |
+| [**GcodeSender S3**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-S3 CAM | The same sender over USB-OTG (two USB-C sockets; the OTG one is the host), microSD on the CAM board. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc) |
 | [**Node32-OEE**](https://nasp2000.github.io/Node32-HUB/packs/node32-oee.html) | ESP32-S3 8DI8DO | Production counting & OEE terminal (8DI8DO, shifts + CSV, A×P×Q, email). | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=oee) |
 
 Each build folder contains `firmware.bin` (OTA-signed), `bootloader.bin`, `partitions.bin`,
@@ -51,6 +52,6 @@ its notes ([`RELEASES.md`](RELEASES.md)).
 
 ## License
 
-This project is licensed under the **MIT License** — you may freely use, copy, modify, merge, publish, distribute, sublicense, and sell the software (source code and pre-compiled binaries) for any purpose, commercial or non-commercial, provided the copyright notice is retained. Complete pre-built binaries are made available in dedicated per-board repositories (see the Releases section).
+This project is licensed under the **MIT License** — you may freely use, copy, modify, merge, publish, distribute, sublicense, and sell the software (source code and pre-compiled binaries) for any purpose, commercial or non-commercial, provided the copyright notice is retained. Complete pre-built binaries are published as releases in this repository (see the Releases section).
 
 See [LICENSE](LICENSE) for the full terms, and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for the open-source libraries this firmware links (LGPL-2.1/LGPL-3.0 compliance materials are generated by `scripts/package_third_party.py`).
