@@ -222,8 +222,8 @@ async function boot(opts) {
     };
     var t = await boot({ config: cfg, status: status });
     assertEq(t.doc.getElementById('irSchedEn').value, '1', 'schedule enabled select');
-    assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Seg Ter Qua Qui Sex') >= 0, 'weekly days rendered');
-    assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Haier ON Frio 24') >= 0, 'weekly action rendered');
+    assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Mon Tue Wed Thu Fri') >= 0, 'weekly days rendered');
+    assert(t.doc.getElementById('irWeeklyBody').textContent.indexOf('Haier ON Cool 24') >= 0, 'weekly action rendered');
     assert(t.doc.getElementById('irExBody').textContent.indexOf('2026-12-25 (24h)') >= 0, 'exception rendered');
     assert(t.doc.getElementById('irMunBody').textContent.indexOf('2026-06-13') >= 0, 'municipal holiday rendered');
     assert(t.doc.getElementById('irCalGrid').children.length > 28, 'calendar grid rendered');
@@ -312,6 +312,8 @@ async function boot(opts) {
     assertEq(t.doc.getElementById('irCtlEn').value, '1', 'control enabled shown');
     assertEq(t.doc.getElementById('irActiveProf').value, '2', 'active profile shown');
     assertEq(t.doc.getElementById('irPF2_target').value, '25.0', 'profile target shown');
+    Array.prototype.forEach.call(t.doc.querySelectorAll('#irProfBody input,#irProfBody select,#irProfBody button'), function (el) { assert(!!el.getAttribute('title') && !!el.getAttribute('data-i18n-title'), 'profile control tooltip: ' + el.id); });
+    Array.prototype.forEach.call(t.doc.querySelectorAll('#irWkAction input,#irWkAction select'), function (el) { assert(!!el.getAttribute('title') && !!el.getAttribute('data-i18n-title'), 'action control tooltip'); });
     t.doc.getElementById('irPF0_target').value = '23.5';
     t.doc.getElementById('irPF0_minOn').value = '240';
     t.doc.getElementById('irAdaptiveMax').value = '15';

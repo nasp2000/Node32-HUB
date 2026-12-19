@@ -1037,6 +1037,8 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "dfHelpContent": "F1 Help - F2 Menu - F3 View - F4 Edit - F5 Copy - F6 Rename/Move - F7 New Folder - F8 Delete - F9 Menu Bar - F10 Exit - Tab Switch Panel - Insert Select - Space Select (stay) - + Select by pattern - - Unselect by pattern - * Invert selection - Ctrl+R Refresh - Ctrl+L Refresh Left - Ctrl+U Swap Panels - Alt+F1/Alt+F2 Switch Storage - Backspace Parent Dir - Enter Open Dir / Download File",
   "sensorChartsTitle": "Local Processing Page",
   "weatherBlockTitle": "Weather station",
+  "weatherRangeTip": "Weather history range",
+  "weatherChartTip": "History chart (temperature, humidity, pressure)",
   "weatherTemp": "Temperature",
   "weatherHumidity": "Humidity",
   "weatherPressure": "Pressure",

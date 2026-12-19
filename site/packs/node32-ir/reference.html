@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node32-IR · every setting · Node32-HUB</title>
+<meta name="description" content="Every Node32-IR setting: pins, IR profiles, schedules, temperature control profiles, weather API, CSV and email reports.">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/print.css" media="print">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="masthead">
+    <a class="wordmark" href="../../">Node32<span>-HUB</span></a>
+    <nav>
+      <a href="../../#packs">Packs</a>
+      <a href="../../compare.html">Compare</a>
+      <a href="../../pinout.html">Pinout</a>
+      <a href="../../install.html">Flash</a>
+      <a href="../../search.html">Search</a>
+      <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="../../releases.html">Releases</a>
+    </nav>
+  </header>
+  <a class="back" href="../node32-ir.html">← Node32-IR</a>
+  <main id="main">
+    <section>
+      <h2>Hardware and pinout</h2>
+      <p>ESP32-S3 N16R8 devkit. Pins cross-checked against <a href="../../pinout.html">PINOUT.html</a> and <code>packs/pack_ir.h</code>.</p>
+      <table>
+        <thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>4</td><td>IR TX</td><td>TSAL6200, 38 kHz RMT carrier (<code>IR_TX_PIN</code>)</td></tr>
+          <tr><td>5</td><td>IR RX / learn</td><td>TSOP receiver input (<code>IR_RX_PIN</code>), raw capture</td></tr>
+          <tr><td>8/9</td><td>I2C1 SDA/SCL</td><td>AHT20 temperature/humidity + BMP280 pressure</td></tr>
+          <tr><td>21/48</td><td>I2C0 SDA/SCL</td><td>Optional OLED display</td></tr>
+          <tr><td>16/17</td><td>UART</td><td>Free (RS232 disabled in this pack)</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>Feature flags</h2>
+      <p><code>PACK_IR</code> (<code>n16r8</code> env): <code>ENABLE_IR_CLIMATE</code>, <code>ENABLE_IR_SCHEDULE</code>, <code>ENABLE_WEATHER_STATION</code>, <code>ENABLE_AHT20_BMP280</code>, <code>ENABLE_PAGE_IR</code>, <code>ENABLE_PAGE_WEATHER</code>, <code>ENABLE_FILESYSTEM</code>.</p>
+    </section>
+    <section>
+      <h2>API</h2>
+      <table>
+        <thead><tr><th>Endpoint</th><th>Method</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>/api/ir/status</code></td><td>GET</td><td>Sensors, A/C state, next event, learning, override, control</td></tr>
+          <tr><td><code>/api/ir/config</code></td><td>GET / POST</td><td>Brand states, learned commands, schedule, control profiles (atomic validation)</td></tr>
+          <tr><td><code>/api/ir/ac/send</code></td><td>POST</td><td>Send manual A/C state</td></tr>
+          <tr><td><code>/api/ir/override</code></td><td>POST</td><td>Manual ON/OFF/auto override (1–720 min)</td></tr>
+          <tr><td><code>/api/ir/learn/start|stop|save</code></td><td>POST</td><td>Capture and save raw IR commands</td></tr>
+          <tr><td><code>/api/ir/schedule/next</code></td><td>GET</td><td>Next transitions (up to 10)</td></tr>
+          <tr><td><code>/api/weather/now</code></td><td>GET</td><td>Current readings, dew point, heat index, trends, probe flags</td></tr>
+          <tr><td><code>/api/weather/history</code></td><td>GET</td><td>History <code>range=24h|7d</code>, <code>offset</code>, <code>limit</code>, <code>format=csv</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>Storage and reports</h2>
+      <ul>
+        <li>Config: <code>/config/ir.json</code> (atomic temp+rename) — brand states, learned commands, schedule, control/profiles/adaptive start.</li>
+        <li>Day CSV: <code>/{sys}/{sys}_IR_DD-MM-YYYY.csv</code> with <code>timestamp,temp_c,humidity_pct,pressure_hpa,profile,ac,mode,target_c,action,ok</code>.</li>
+        <li>RX line: <code>[IR] ...</code> injected into the shared RX buffer for alert rules.</li>
+        <li>EMAILDAY: reads the IR day CSV and appends min/max/avg stats, AC hours and top profile.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Pages</h2>
+      <ul>
+        <li><code>/ir</code> — Sala, Programação, Perfis, A/C &amp; IR, Calendário (EN/PT, tooltips on controls).</li>
+        <li><code>/weather</code> — Climate cards, ΔT trends, statistics, 24 h/7 d chart, CSV export (EN/PT, tooltips on controls).</li>
+      </ul>
+    </section>
+  </main>
+  <footer><p>Node32-HUB · <a href="https://github.com/nasp2000/Node32-HUB">Source</a> · <a href="../../pinout.html">Pinout</a></p></footer>
+</div>
+</body>
+</html>

@@ -67,6 +67,7 @@
             <button class="pck-btn" onclick="showPack('n16r8','cam',this)">&#128247; CAM</button>
             <button class="pck-btn" onclick="showPack('n16r8','rs232',this)">&#128225; RS232</button>
             <button class="pck-btn" onclick="showPack('n16r8','env',this)">&#127758; ENVIRONMENT</button>
+            <button class="pck-btn" onclick="showPack('n16r8','ir',this)">&#10052; IR</button>
             <button class="pck-btn active" onclick="showPack('n16r8','radio',this)">&#127911; RADIO</button>
             <button class="pck-btn" onclick="showPack('n16r8','s3cnc',this)">&#9881; S3 CNC</button>
             <button class="pck-btn" onclick="showPack('n16r8','sniffer',this)">&#128269; SNIFFER</button>
@@ -342,6 +343,20 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         </div>
 
         <!-- PACK_RADIO (default active) -->
+        <div id="pck-n16r8-ir" class="pck-content">
+            <h2>&#10052; PACK_IR: Node32-IR</h2>
+            <p>Enables: IR_CLIMATE (Haier/Bekko AC + raw learning), IR_SCHEDULE (weekly, exceptions, vacations, temporary, PT holidays, Europe/Lisbon DST), WEATHER_STATION, AHT20/BMP280, PAGE_IR, PAGE_WEATHER, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, RS232, MQ135, HX711, INA226, MAX31865, PROXIMITY, UDA1334A, RADIO.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-ir.local</code>. Storage: Flash LittleFS at <code>/config/ir.json</code> and <code>/data</code> (no TF socket, <code>ENABLE_SDCARD=0</code>). Pages: <code>/ir</code> (Climate / IR) and <code>/weather</code> (Weather Station).</p>
+            <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
+                <tr><td class="gpio">4</td><td>IR TX</td><td>TSAL6200 emitter, 38 kHz carrier (RMT), <code>IR_TX_PIN</code></td></tr>
+                <tr><td class="gpio">5</td><td>IR RX / learn</td><td>TSOP receiver input, <code>IR_RX_PIN</code>; raw timing capture/learning</td></tr>
+                <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (<code>Wire1</code>), <code>SENSOR_I2C0_SDA/SCL</code>; temperature/humidity/pressure</td></tr>
+                <tr><td class="gpio">16/17</td><td>Free UART pins</td><td>RS232 disabled in this pack (UART1/UART0 console use only)</td></tr>
+                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (optional)</td><td>I2C0 display, same as the N16R8 default</td></tr>
+            </tbody></table>
+            <div class="info">packs/pack_ir.h &middot; <code>n16r8</code> env</div>
+        </div>
+
         <div id="pck-n16r8-radio" class="pck-content active">
             <h2>&#127911; PACK_RADIO: Harmonica-BOX (Internet radio &amp; MP3 player)</h2>
             <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA, MDNS, NTP. Disables: ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
@@ -900,7 +915,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
     </div>
 
     <footer>
-        <p><strong>Firmware:</strong> Node32-Hub &bull; <strong>Updated:</strong> 2026-12-07 &bull; <strong>Sources:</strong> board_pins.h, eth_w5500.h, screen.h, modbus_core.h, sensor_*.h, sdcard.h, littlefs_manager.h, sniffer.h, packs/pack_*.h, audio_dac_uda1334a.h</p>
+        <p><strong>Firmware:</strong> Node32-Hub &bull; <strong>Updated:</strong> 2026-12-19 &bull; <strong>Sources:</strong> board_pins.h, eth_w5500.h, screen.h, modbus_core.h, sensor_*.h, sdcard.h, littlefs_manager.h, sniffer.h, packs/pack_*.h, pack_ir.h, audio_dac_uda1334a.h</p>
     </footer>
 </div>
 <script>

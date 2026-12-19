@@ -1037,6 +1037,8 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "dfHelpContent": "F1 Ajuda - F2 Menu - F3 Ver - F4 Editar - F5 Copiar - F6 Renomear/Mover - F7 Nova Pasta - F8 Apagar - F9 Barra Menu - F10 Sair - Tab Alternar Painel - Insert Selecionar - Espaço Selecionar (fica) - + Selecionar por padrão - - Desmarcar por padrão - * Inverter seleção - Ctrl+R Atualizar - Ctrl+L Atualizar Esq. - Ctrl+U Trocar Painéis - Alt+F1/Alt+F2 Mudar Storage - Backspace Diretório Pai - Enter Abrir Dir / Download",
   "sensorChartsTitle": "Página com Processamento Local",
   "weatherBlockTitle": "Estação meteorológica",
+  "weatherRangeTip": "Intervalo do histórico meteorológico",
+  "weatherChartTip": "Gráfico do histórico (temperatura, humidade, pressão)",
   "weatherTemp": "Temperatura",
   "weatherHumidity": "Humidade",
   "weatherPressure": "Pressão",

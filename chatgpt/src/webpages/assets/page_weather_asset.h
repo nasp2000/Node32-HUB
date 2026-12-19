@@ -19,7 +19,7 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
   <div class='whead'>
     <h1 data-i18n='weatherBlockTitle'>Weather station</h1>
     <div class='wctl'>
-      <select id='wRange' title='Weather history range' data-i18n-title='weatherBlockTitle'>
+      <select id='wRange' title='Weather station' data-i18n-title='weatherBlockTitle'>
         <option value='24h' data-i18n='weatherRange24h'>24 h</option>
         <option value='7d' data-i18n='weatherRange7d'>7 d</option>
       </select>
@@ -43,7 +43,7 @@ static const char PAGE_WEATHER[] PROGMEM = R"WEATHER(<main class='page weather-p
     <div class='wcard'><div class='wlbl' data-i18n='weatherStatsPress'>Pressure stats</div><div class='wval' id='wStatsP'>--</div></div>
   </div>
   <div id='wSts' class='wsts'></div>
-  <div class='wchart'><canvas id='wChart'></canvas></div>
+  <div class='wchart'><canvas id='wChart' title='History chart (temperature, humidity, pressure)' data-i18n-title='weatherChartTip'></canvas></div>
 </div>
 <script src='/vendor/chart.umd.min.js'></script>
 <script>

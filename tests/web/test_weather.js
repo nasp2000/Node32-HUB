@@ -63,6 +63,7 @@ const NOW_OK = { ok: true, valid: true, aht20_ok: true, bmp280_ok: true, temp_c:
     assert(t.doc.getElementById('wTrendP').textContent.indexOf('\u2193') === 0, 'pressure falling arrow');
     assert(t.doc.getElementById('wProbes').textContent.indexOf('AHT20: OK') >= 0, 'aht ok');
     assert(t.doc.getElementById('wProbes').textContent.indexOf('BMP280: OK') >= 0, 'bmp ok');
+    ['wRange','wCsv','wChart'].forEach(function (id) { var el = t.doc.getElementById(id); ok = !!(el && el.getAttribute('title') && el.getAttribute('data-i18n-title')); assert(ok, 'weather tooltip ' + id); });
     assert(t.doc.getElementById('wTrend30').textContent.indexOf('+0.8') >= 0, 'dt 30m shown');
     assert(t.doc.getElementById('wTrend60').textContent.indexOf('-1.2') >= 0, 'dt 1h shown');
     assertEq(t.doc.getElementById('wSts').textContent, '', 'no status error');

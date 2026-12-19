@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Compare the five packs · Node32-HUB</title>
+<title>Compare the six packs · Node32-HUB</title>
 <meta name="description" content="Cam-M, Rambox32, Harmonica Box, GcodeSender and Node32-OEE side by side: board, network, interfaces, sensors, storage and updates.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
@@ -28,7 +28,7 @@
 
   <section class="product-head">
     <h1>Compare</h1>
-    <p>Five packs, one codebase. The differences that decide a purchase are the board, the interfaces and what the device is allowed to do. Everything else is shared.</p>
+    <p>Six packs, one codebase. The differences that decide a purchase are the board, the interfaces and what the device is allowed to do. Everything else is shared.</p>
     <p class="note" style="margin-top:10px">Pins, buses and conflicts for every board: <a href="pinout.html"><b>PINOUT.html</b></a>, the same file the firmware is built against.</p>
   </section>
 
@@ -78,7 +78,15 @@
           <td data-label="Sensors and peripherals">Unikon Champ/Profi, Bricon modules <em>(experimental)</em></td>
           <td data-label="Storage">LittleFS + PSRAM <em>(no SD socket on the devkit)</em></td>
         </tr>
-        </table>
+                <tr>
+          <td data-label="Pack"><a href="packs/node32-ir.html"><b>Node32-IR</b></a></td>
+          <td data-label="Board">ESP32-S3 N16R8 devkit</td>
+          <td data-label="Network">Wi-Fi · <code>node32-ir.local</code></td>
+          <td data-label="Interfaces">IR TX GPIO4, IR RX/learn GPIO5, I2C AHT20/BMP280</td>
+          <td data-label="Sensors and peripherals">AHT20 temperature/humidity, BMP280 pressure, IR emitter/receiver</td>
+          <td data-label="Storage">LittleFS + PSRAM (no SD socket on the devkit)</td>
+        </tr>
+</table>
 
       <h2 style="margin-top:44px">Recommended hardware, as tested</h2>
       <table class="opts opts--wide">

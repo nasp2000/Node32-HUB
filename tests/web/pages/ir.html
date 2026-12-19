@@ -42,53 +42,53 @@
 </style>
 
 <div class='status-bar' style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px'>
-  <span class='ir-pill' style='background:#1e40af;padding:6px 10px;border-radius:6px;font-size:13px' data-i18n='irPageTitle'>🌡️ Clima / IR</span>
-  <a href='/' class='ir-pill' style='background:#334155;color:#e2e8f0;text-decoration:none;padding:6px 10px;border-radius:6px;font-size:13px' data-i18n='irBtnHome'>🏠 Início</a>
-  <button id='irRefreshBtn' class='btn btn-secondary' type='button' data-i18n='irBtnRefresh'>🔄 Atualizar</button>
+  <span class='ir-pill' style='background:#1e40af;padding:6px 10px;border-radius:6px;font-size:13px' data-i18n='irPageTitle'>🌡️ Climate / IR</span>
+  <a href='/' class='ir-pill' style='background:#334155;color:#e2e8f0;text-decoration:none;padding:6px 10px;border-radius:6px;font-size:13px' data-i18n='irBtnHome'>🏠 Home</a>
+  <button id='irRefreshBtn' class='btn btn-secondary' type='button' data-i18n='irBtnRefresh' title='🔄 Refresh' data-i18n-title='irBtnRefresh'>🔄 Refresh</button>
 </div>
 
 <div class='section-box'>
-  <h3 class='section-title' data-i18n='irStatusTitle'>📊 Estado</h3>
-  <p class='hint' data-i18n='irStatusHint'>Leitura de clima (AHT20/BMP280) e estado atual do A/C por IR.</p>
+  <h3 class='section-title' data-i18n='irStatusTitle'>📊 Status</h3>
+  <p class='hint' data-i18n='irStatusHint'>Climate reading (AHT20/BMP280) and current A/C IR state.</p>
   <div class='status-grid'>
-    <div class='status-item'><span class='status-label' data-i18n='irTempLbl'>Temperatura</span><span id='irTemp' class='status-value'>--</span></div>
-    <div class='status-item'><span class='status-label' data-i18n='irHumLbl'>Humidade</span><span id='irHum' class='status-value'>--</span></div>
-    <div class='status-item'><span class='status-label' data-i18n='irPressLbl'>Pressão</span><span id='irPress' class='status-value'>--</span></div>
-    <div class='status-item'><span class='status-label' data-i18n='irProfileLbl'>Perfil ativo</span><span id='irProfile' class='status-value'>--</span></div>
-    <div class='status-item'><span class='status-label' data-i18n='irAcStateLbl'>Estado A/C</span><span id='irAcState' class='status-value'>--</span></div>
-    <div class='status-item'><span class='status-label' data-i18n='irNextEventLbl'>Próximo evento</span><span id='irNext' class='status-value' data-i18n='irNone'>Nenhum</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='irTempLbl'>Temperature</span><span id='irTemp' class='status-value'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='irHumLbl'>Humidity</span><span id='irHum' class='status-value'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='irPressLbl'>Pressure</span><span id='irPress' class='status-value'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='irProfileLbl'>Active profile</span><span id='irProfile' class='status-value'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='irAcStateLbl'>A/C state</span><span id='irAcState' class='status-value'>--</span></div>
+    <div class='status-item'><span class='status-label' data-i18n='irNextEventLbl'>Next event</span><span id='irNext' class='status-value' data-i18n='irNone'>None</span></div>
   </div>
 </div>
 
 <div class='tabs'>
-  <button class='tab-btn active' data-tab='room' data-i18n='irTabRoom'>Sala</button>
-  <button class='tab-btn' data-tab='program' data-i18n='irTabProgram'>Programação</button>
-  <button class='tab-btn' data-tab='profiles' data-i18n='irTabProfiles'>Perfis</button>
-  <button class='tab-btn' data-tab='acir' data-i18n='irTabAcIr'>A/C &amp; IR</button>
-  <button class='tab-btn' data-tab='calendar' data-i18n='irTabCalendar'>Calendário</button>
+  <button class='tab-btn active' data-tab='room' data-i18n='irTabRoom' title='Room' data-i18n-title='irTabRoom'>Room</button>
+  <button class='tab-btn' data-tab='program' data-i18n='irTabProgram' title='Schedule' data-i18n-title='irTabProgram'>Schedule</button>
+  <button class='tab-btn' data-tab='profiles' data-i18n='irTabProfiles' title='Profiles' data-i18n-title='irTabProfiles'>Profiles</button>
+  <button class='tab-btn' data-tab='acir' data-i18n='irTabAcIr' title='A/C & IR' data-i18n-title='irTabAcIr'>A/C & IR</button>
+  <button class='tab-btn' data-tab='calendar' data-i18n='irTabCalendar' title='Calendar' data-i18n-title='irTabCalendar'>Calendar</button>
 </div>
 
 <div id='tab-room' class='tab-panel active'>
   <div class='section-box'>
-    <h3 class='section-title' data-i18n='irRoomTitle'>🏠 Sala</h3>
-    <p class='hint' data-i18n='irRoomHint'>Controlo rápido do A/C e leitura do clima.</p>
+    <h3 class='section-title' data-i18n='irRoomTitle'>🏠 Room</h3>
+    <p class='hint' data-i18n='irRoomHint'>Quick A/C control and climate reading.</p>
     <div class='ac-grid'>
-      <button id='irPowerOn' class='btn btn-primary' type='button' data-i18n='irBtnPowerOn'>Ligar</button>
-      <button id='irPowerOff' class='btn btn-danger' type='button' data-i18n='irBtnPowerOff'>Desligar</button>
-      <button id='irTempDown' class='btn btn-secondary' type='button' data-i18n='irBtnTempDown'>−°C</button>
-      <button id='irTempUp' class='btn btn-secondary' type='button' data-i18n='irBtnTempUp'>+°C</button>
-      <button id='irModeBtn' class='btn btn-secondary' type='button' data-i18n='irBtnMode'>Modo</button>
-      <button id='irFanBtn' class='btn btn-secondary' type='button' data-i18n='irBtnFan'>Ventilação</button>
-      <button id='irSwingBtn' class='btn btn-secondary' type='button' data-i18n='irBtnSwing'>Swing</button>
+      <button id='irPowerOn' class='btn btn-primary' type='button' data-i18n='irBtnPowerOn' title='Power ON' data-i18n-title='irBtnPowerOn'>Power ON</button>
+      <button id='irPowerOff' class='btn btn-danger' type='button' data-i18n='irBtnPowerOff' title='Power OFF' data-i18n-title='irBtnPowerOff'>Power OFF</button>
+      <button id='irTempDown' class='btn btn-secondary' type='button' data-i18n='irBtnTempDown' title='-°C' data-i18n-title='irBtnTempDown'>-°C</button>
+      <button id='irTempUp' class='btn btn-secondary' type='button' data-i18n='irBtnTempUp' title='+°C' data-i18n-title='irBtnTempUp'>+°C</button>
+      <button id='irModeBtn' class='btn btn-secondary' type='button' data-i18n='irBtnMode' title='Mode' data-i18n-title='irBtnMode'>Mode</button>
+      <button id='irFanBtn' class='btn btn-secondary' type='button' data-i18n='irBtnFan' title='Fan' data-i18n-title='irBtnFan'>Fan</button>
+      <button id='irSwingBtn' class='btn btn-secondary' type='button' data-i18n='irBtnSwing' title='Swing' data-i18n-title='irBtnSwing'>Swing</button>
     </div>
     <div class='form-grid'>
-      <div class='form-item'><label for='irOverAction' data-i18n='irOverrideLbl'>Sobreposição manual</label><select id='irOverAction'><option value='on' data-i18n='irOverOn'>Ligar</option><option value='off' data-i18n='irOverOff'>Desligar</option><option value='auto' data-i18n='irOverAuto'>Auto</option></select></div>
+      <div class='form-item'><label for='irOverAction' data-i18n='irOverrideLbl'>Manual override</label><select id='irOverAction' title='Manual override' data-i18n-title='irOverrideLbl'><option value='on' data-i18n='irOverOn'>On</option><option value='off' data-i18n='irOverOff'>Off</option><option value='auto' data-i18n='irOverAuto'>Auto</option></select></div>
     </div>
     <div class='form-actions'>
-      <span class='hint' data-i18n='irOverrideDur'>Duração</span>
-      <button id='irOver30' class='btn btn-secondary' type='button' title='30 min' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 30</button>
-      <button id='irOver60' class='btn btn-secondary' type='button' title='60 min' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 60</button>
-      <button id='irOver120' class='btn btn-secondary' type='button' title='120 min' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 120</button>
+      <span class='hint' data-i18n='irOverrideDur'>Duration</span>
+      <button id='irOver30' class='btn btn-secondary' type='button' title='Duration' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 30</button>
+      <button id='irOver60' class='btn btn-secondary' type='button' title='Duration' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 60</button>
+      <button id='irOver120' class='btn btn-secondary' type='button' title='Duration' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 120</button>
     </div>
     <div class='hint' id='irOverMsg' style='margin-top:6px'></div>
     <div class='hint' id='irSendMsg' style='margin-top:10px'></div>
@@ -97,142 +97,142 @@
 
 <div id='tab-program' class='tab-panel'>
   <div class='section-box'>
-    <h3 class='section-title' data-i18n='irProgramTitle'>🗓️ Programação</h3>
-    <p class='hint' data-i18n='irProgramHint'>Semanal, exceções, férias, programação temporária e feriados municipais.</p>
+    <h3 class='section-title' data-i18n='irProgramTitle'>🗓️ Schedule</h3>
+    <p class='hint' data-i18n='irProgramHint'>Weekly, exceptions, vacations, temporary programs and municipal holidays.</p>
     <div class='form-grid'>
-      <div class='form-item'><label for='irSchedEn' data-i18n='irSchedEnabled'>Programação ativa</label><select id='irSchedEn'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
-      <div class='form-item'><label for='irSchedHolSun' data-i18n='irHolAsSun'>Feriado como domingo</label><select id='irSchedHolSun'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
+      <div class='form-item'><label for='irSchedEn' data-i18n='irSchedEnabled'>Schedule enabled</label><select id='irSchedEn' title='Schedule enabled' data-i18n-title='irSchedEnabled'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
+      <div class='form-item'><label for='irSchedHolSun' data-i18n='irHolAsSun'>Holiday as Sunday</label><select id='irSchedHolSun' title='Holiday as Sunday' data-i18n-title='irHolAsSun'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
     </div>
-    <div class='form-actions'><button id='irSchedSave' class='btn btn-primary' type='button' data-i18n='irBtnSave'>💾 Guardar</button><span id='irSchedMsg' class='hint'></span></div>
+    <div class='form-actions'><button id='irSchedSave' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button><span id='irSchedMsg' class='hint'></span></div>
 
-    <h4 class='section-title' data-i18n='irWeeklyTitle'>Blocos semanais</h4>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDays'>Dias</th><th data-i18n='irTblTime'>Hora</th><th data-i18n='irTblAction'>Ação</th><th></th></tr></thead><tbody id='irWeeklyBody'><tr><td colspan='4' class='empty' data-i18n='irNoEvents'>Sem eventos programados.</td></tr></tbody></table></div>
+    <h4 class='section-title' data-i18n='irWeeklyTitle'>Weekly blocks</h4>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDays'>Days</th><th data-i18n='irTblTime'>Time</th><th data-i18n='irTblAction'>Action</th><th></th></tr></thead><tbody id='irWeeklyBody'><tr><td colspan='4' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
     <div class='chk-row'>
-      <label><input type='checkbox' id='irWkSun'> <span data-i18n='irDaySun'>Dom</span></label>
-      <label><input type='checkbox' id='irWkMon' checked> <span data-i18n='irDayMon'>Seg</span></label>
-      <label><input type='checkbox' id='irWkTue' checked> <span data-i18n='irDayTue'>Ter</span></label>
-      <label><input type='checkbox' id='irWkWed' checked> <span data-i18n='irDayWed'>Qua</span></label>
-      <label><input type='checkbox' id='irWkThu' checked> <span data-i18n='irDayThu'>Qui</span></label>
-      <label><input type='checkbox' id='irWkFri' checked> <span data-i18n='irDayFri'>Sex</span></label>
-      <label><input type='checkbox' id='irWkSat'> <span data-i18n='irDaySat'>Sáb</span></label>
+      <label><input type='checkbox' id='irWkSun' title='Sun' data-i18n-title='irDaySun'> <span data-i18n='irDaySun'>Sun</span></label>
+      <label><input type='checkbox' id='irWkMon' checked title='Mon' data-i18n-title='irDayMon'> <span data-i18n='irDayMon'>Mon</span></label>
+      <label><input type='checkbox' id='irWkTue' checked title='Tue' data-i18n-title='irDayTue'> <span data-i18n='irDayTue'>Tue</span></label>
+      <label><input type='checkbox' id='irWkWed' checked title='Wed' data-i18n-title='irDayWed'> <span data-i18n='irDayWed'>Wed</span></label>
+      <label><input type='checkbox' id='irWkThu' checked title='Thu' data-i18n-title='irDayThu'> <span data-i18n='irDayThu'>Thu</span></label>
+      <label><input type='checkbox' id='irWkFri' checked title='Fri' data-i18n-title='irDayFri'> <span data-i18n='irDayFri'>Fri</span></label>
+      <label><input type='checkbox' id='irWkSat' title='Sat' data-i18n-title='irDaySat'> <span data-i18n='irDaySat'>Sat</span></label>
     </div>
     <div class='form-grid'>
-      <div class='form-item'><label for='irWkStart' data-i18n='irStartLbl'>Início</label><input id='irWkStart' type='time' value='08:00'></div>
-      <div class='form-item'><label for='irWkEnd' data-i18n='irEndLbl'>Fim</label><input id='irWkEnd' type='time' value='18:00'></div>
+      <div class='form-item'><label for='irWkStart' data-i18n='irStartLbl'>Start</label><input id='irWkStart' type='time' value='08:00' title='Start' data-i18n-title='irStartLbl'></div>
+      <div class='form-item'><label for='irWkEnd' data-i18n='irEndLbl'>End</label><input id='irWkEnd' type='time' value='18:00' title='End' data-i18n-title='irEndLbl'></div>
     </div>
     <div class='form-grid' id='irWkAction'></div>
-    <div class='form-actions'><button id='irWkAdd' class='btn btn-secondary' type='button' data-i18n='irAddWeekly'>Adicionar bloco</button></div>
+    <div class='form-actions'><button id='irWkAdd' class='btn btn-secondary' type='button' data-i18n='irAddWeekly' title='Add block' data-i18n-title='irAddWeekly'>Add block</button></div>
 
-    <h4 class='section-title' data-i18n='irExceptionsTitle'>Exceções</h4>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Data</th><th data-i18n='irTblAction'>Ação</th><th></th></tr></thead><tbody id='irExBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>Sem eventos programados.</td></tr></tbody></table></div>
+    <h4 class='section-title' data-i18n='irExceptionsTitle'>Exceptions</h4>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Date</th><th data-i18n='irTblAction'>Action</th><th></th></tr></thead><tbody id='irExBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
     <div class='form-grid'>
-      <div class='form-item'><label for='irExDate' data-i18n='irTblDate'>Data</label><input id='irExDate' type='date'></div>
-      <div class='form-item'><label for='irExAllDay' data-i18n='irAllDayLbl'>Dia inteiro</label><select id='irExAllDay'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
-      <div class='form-item'><label for='irExStart' data-i18n='irStartLbl'>Início</label><input id='irExStart' type='time' value='08:00'></div>
-      <div class='form-item'><label for='irExEnd' data-i18n='irEndLbl'>Fim</label><input id='irExEnd' type='time' value='18:00'></div>
+      <div class='form-item'><label for='irExDate' data-i18n='irTblDate'>Date</label><input id='irExDate' type='date' title='Date' data-i18n-title='irTblDate'></div>
+      <div class='form-item'><label for='irExAllDay' data-i18n='irAllDayLbl'>All day</label><select id='irExAllDay' title='All day' data-i18n-title='irAllDayLbl'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
+      <div class='form-item'><label for='irExStart' data-i18n='irStartLbl'>Start</label><input id='irExStart' type='time' value='08:00' title='Start' data-i18n-title='irStartLbl'></div>
+      <div class='form-item'><label for='irExEnd' data-i18n='irEndLbl'>End</label><input id='irExEnd' type='time' value='18:00' title='End' data-i18n-title='irEndLbl'></div>
     </div>
     <div class='form-grid' id='irExAction'></div>
-    <div class='form-actions'><button id='irExAdd' class='btn btn-secondary' type='button' data-i18n='irAddException'>Adicionar exceção</button></div>
+    <div class='form-actions'><button id='irExAdd' class='btn btn-secondary' type='button' data-i18n='irAddException' title='Add exception' data-i18n-title='irAddException'>Add exception</button></div>
 
-    <h4 class='section-title' data-i18n='irVacationsTitle'>Férias</h4>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Data</th><th data-i18n='irTblAction'>Ação</th><th></th></tr></thead><tbody id='irVacBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>Sem eventos programados.</td></tr></tbody></table></div>
+    <h4 class='section-title' data-i18n='irVacationsTitle'>Vacations</h4>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Date</th><th data-i18n='irTblAction'>Action</th><th></th></tr></thead><tbody id='irVacBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
     <div class='form-grid'>
-      <div class='form-item'><label for='irVacStart' data-i18n='irStartLbl'>Início</label><input id='irVacStart' type='date'></div>
-      <div class='form-item'><label for='irVacEnd' data-i18n='irEndLbl'>Fim</label><input id='irVacEnd' type='date'></div>
+      <div class='form-item'><label for='irVacStart' data-i18n='irStartLbl'>Start</label><input id='irVacStart' type='date' title='Start' data-i18n-title='irStartLbl'></div>
+      <div class='form-item'><label for='irVacEnd' data-i18n='irEndLbl'>End</label><input id='irVacEnd' type='date' title='End' data-i18n-title='irEndLbl'></div>
     </div>
     <div class='form-grid' id='irVacAction'></div>
-    <div class='form-actions'><button id='irVacAdd' class='btn btn-secondary' type='button' data-i18n='irAddVacation'>Adicionar férias</button></div>
+    <div class='form-actions'><button id='irVacAdd' class='btn btn-secondary' type='button' data-i18n='irAddVacation' title='Add vacation' data-i18n-title='irAddVacation'>Add vacation</button></div>
 
-    <h4 class='section-title' data-i18n='irTemporaryTitle'>Programação temporária</h4>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Data</th><th data-i18n='irTblAction'>Ação</th><th></th></tr></thead><tbody id='irTmpBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>Sem eventos programados.</td></tr></tbody></table></div>
+    <h4 class='section-title' data-i18n='irTemporaryTitle'>Temporary program</h4>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Date</th><th data-i18n='irTblAction'>Action</th><th></th></tr></thead><tbody id='irTmpBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
     <div class='form-grid'>
-      <div class='form-item'><label for='irTmpStart' data-i18n='irStartLbl'>Início</label><input id='irTmpStart' type='datetime-local'></div>
-      <div class='form-item'><label for='irTmpEnd' data-i18n='irEndLbl'>Fim</label><input id='irTmpEnd' type='datetime-local'></div>
+      <div class='form-item'><label for='irTmpStart' data-i18n='irStartLbl'>Start</label><input id='irTmpStart' type='datetime-local' title='Start' data-i18n-title='irStartLbl'></div>
+      <div class='form-item'><label for='irTmpEnd' data-i18n='irEndLbl'>End</label><input id='irTmpEnd' type='datetime-local' title='End' data-i18n-title='irEndLbl'></div>
     </div>
     <div class='form-grid' id='irTmpAction'></div>
-    <div class='form-actions'><button id='irTmpAdd' class='btn btn-secondary' type='button' data-i18n='irAddTemporary'>Adicionar temporária</button></div>
+    <div class='form-actions'><button id='irTmpAdd' class='btn btn-secondary' type='button' data-i18n='irAddTemporary' title='Add temporary' data-i18n-title='irAddTemporary'>Add temporary</button></div>
 
-    <h4 class='section-title' data-i18n='irMunicipalTitle'>Feriados municipais</h4>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Data</th><th></th></tr></thead><tbody id='irMunBody'><tr><td colspan='2' class='empty' data-i18n='irNoEvents'>Sem eventos programados.</td></tr></tbody></table></div>
+    <h4 class='section-title' data-i18n='irMunicipalTitle'>Municipal holidays</h4>
+    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblDate'>Date</th><th></th></tr></thead><tbody id='irMunBody'><tr><td colspan='2' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
     <div class='form-grid'>
-      <div class='form-item'><label for='irMunDate' data-i18n='irTblDate'>Data</label><input id='irMunDate' type='date'></div>
+      <div class='form-item'><label for='irMunDate' data-i18n='irTblDate'>Date</label><input id='irMunDate' type='date' title='Date' data-i18n-title='irTblDate'></div>
     </div>
-    <div class='form-actions'><button id='irMunAdd' class='btn btn-secondary' type='button' data-i18n='irAddMunicipal'>Adicionar feriado</button></div>
+    <div class='form-actions'><button id='irMunAdd' class='btn btn-secondary' type='button' data-i18n='irAddMunicipal' title='Add holiday' data-i18n-title='irAddMunicipal'>Add holiday</button></div>
   </div>
 </div>
 
 <div id='tab-profiles' class='tab-panel'>
   <div class='section-box'>
-    <h3 class='section-title' data-i18n='irProfilesTitle'>⚙️ Perfis</h3>
-    <p class='hint' data-i18n='irProfilesHint'>Ative marcas e defina o estado base por perfil. Grava em /config/ir.json.</p>
+    <h3 class='section-title' data-i18n='irProfilesTitle'>⚙️ Profiles</h3>
+    <p class='hint' data-i18n='irProfilesHint'>Enable brands and set base state per profile. Saved to /config/ir.json.</p>
     <div class='form-grid'>
-      <div class='form-item'><label for='irHaierEn' data-i18n='irHaierEnLbl'>Haier ativo</label><select id='irHaierEn'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
-      <div class='form-item'><label for='irBekkoEn' data-i18n='irBekkoEnLbl'>Bekko/Beko ativo</label><select id='irBekkoEn'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
-      <div class='form-item'><label for='irActiveBrand' data-i18n='irActiveBrandLbl'>Marca ativa</label><select id='irActiveBrand'><option value='haier'>Haier</option><option value='bekko'>Bekko/Beko</option></select></div>
-      <div class='form-item'><label for='irTempSet' data-i18n='irTempSetLbl'>Temperatura alvo (°C)</label><input id='irTempSet' type='number' min='16' max='30' step='1' value='24'></div>
-      <div class='form-item'><label for='irModeSet' data-i18n='irModeSetLbl'>Modo</label><select id='irModeSet'><option value='cool' data-i18n='irModeCool'>Frio</option><option value='heat' data-i18n='irModeHeat'>Calor</option><option value='auto' data-i18n='irModeAuto'>Auto</option><option value='dry' data-i18n='irModeDry'>Secar</option><option value='fan' data-i18n='irModeFan'>Ventilar</option></select></div>
-      <div class='form-item'><label for='irFanSet' data-i18n='irFanSetLbl'>Ventilação</label><select id='irFanSet'><option value='auto'>Auto</option><option value='low' data-i18n='irFanLow'>Baixa</option><option value='med' data-i18n='irFanMed'>Média</option><option value='high' data-i18n='irFanHigh'>Alta</option></select></div>
-      <div class='form-item'><label for='irSwingSet' data-i18n='irSwingSetLbl'>Swing</label><select id='irSwingSet'><option value='0' data-i18n='irNo'>Não</option><option value='1' data-i18n='irYes'>Sim</option></select></div>
+      <div class='form-item'><label for='irHaierEn' data-i18n='irHaierEnLbl'>Haier enabled</label><select id='irHaierEn' title='Haier enabled' data-i18n-title='irHaierEnLbl'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
+      <div class='form-item'><label for='irBekkoEn' data-i18n='irBekkoEnLbl'>Bekko/Beko enabled</label><select id='irBekkoEn' title='Bekko/Beko enabled' data-i18n-title='irBekkoEnLbl'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
+      <div class='form-item'><label for='irActiveBrand' data-i18n='irActiveBrandLbl'>Active brand</label><select id='irActiveBrand' title='Active brand' data-i18n-title='irActiveBrandLbl'><option value='haier'>Haier</option><option value='bekko'>Bekko/Beko</option></select></div>
+      <div class='form-item'><label for='irTempSet' data-i18n='irTempSetLbl'>Target temperature (°C)</label><input id='irTempSet' type='number' min='16' max='30' step='1' value='24' title='Target temperature (°C)' data-i18n-title='irTempSetLbl'></div>
+      <div class='form-item'><label for='irModeSet' data-i18n='irModeSetLbl'>Mode</label><select id='irModeSet' title='Mode' data-i18n-title='irModeSetLbl'><option value='cool' data-i18n='irModeCool'>Cool</option><option value='heat' data-i18n='irModeHeat'>Heat</option><option value='auto' data-i18n='irModeAuto'>Auto</option><option value='dry' data-i18n='irModeDry'>Dry</option><option value='fan' data-i18n='irModeFan'>Fan</option></select></div>
+      <div class='form-item'><label for='irFanSet' data-i18n='irFanSetLbl'>Fan</label><select id='irFanSet' title='Fan' data-i18n-title='irFanSetLbl'><option value='auto'>Auto</option><option value='low' data-i18n='irFanLow'>Low</option><option value='med' data-i18n='irFanMed'>Medium</option><option value='high' data-i18n='irFanHigh'>High</option></select></div>
+      <div class='form-item'><label for='irSwingSet' data-i18n='irSwingSetLbl'>Swing</label><select id='irSwingSet' title='Swing' data-i18n-title='irSwingSetLbl'><option value='0' data-i18n='irNo'>No</option><option value='1' data-i18n='irYes'>Yes</option></select></div>
     </div>
     <div class='form-actions'>
-      <button id='irSaveConfig' class='btn btn-primary' type='button' data-i18n='irBtnSave'>💾 Guardar</button>
+      <button id='irSaveConfig' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button>
       <span id='irConfigMsg' class='hint' style='margin:0'></span>
     </div>
   </div>
   <div class='section-box'>
-    <h3 class='section-title' data-i18n='irCtlTitle'>Controlo por temperatura</h3>
-    <p class='hint' data-i18n='irCtlHint'>Perfis base (histerese, proteções) usados quando a programação está inativa.</p>
+    <h3 class='section-title' data-i18n='irCtlTitle'>Temperature control</h3>
+    <p class='hint' data-i18n='irCtlHint'>Base profiles (hysteresis, protections) used when the schedule is inactive.</p>
     <div class='form-grid'>
-      <div class='form-item'><label for='irCtlEn' data-i18n='irCtlEnLbl'>Controlo ativo</label><select id='irCtlEn'><option value='1' data-i18n='irYes'>Sim</option><option value='0' data-i18n='irNo'>Não</option></select></div>
-      <div class='form-item'><label for='irAdaptiveMax' data-i18n='irAdaptiveLbl'>Arranque adaptativo (min)</label><input id='irAdaptiveMax' type='number' min='0' max='60' value='0'></div>
-      <div class='form-item'><label for='irActiveProf' data-i18n='irActiveProfLbl'>Perfil base</label><select id='irActiveProf'>
-        <option value='0' data-i18n='irProf0'>Conforto</option><option value='1' data-i18n='irProf1'>Poupança</option><option value='2' data-i18n='irProf2'>Noturno</option><option value='3' data-i18n='irProf3'>Ausente</option><option value='4' data-i18n='irProf4'>Férias</option>
+      <div class='form-item'><label for='irCtlEn' data-i18n='irCtlEnLbl'>Control enabled</label><select id='irCtlEn' title='Control enabled' data-i18n-title='irCtlEnLbl'><option value='1' data-i18n='irYes'>Yes</option><option value='0' data-i18n='irNo'>No</option></select></div>
+      <div class='form-item'><label for='irAdaptiveMax' data-i18n='irAdaptiveLbl'>Adaptive start (min)</label><input id='irAdaptiveMax' type='number' min='0' max='60' value='0' title='Adaptive start (min)' data-i18n-title='irAdaptiveLbl'></div>
+      <div class='form-item'><label for='irActiveProf' data-i18n='irActiveProfLbl'>Base profile</label><select id='irActiveProf' title='Base profile' data-i18n-title='irActiveProfLbl'>
+        <option value='0' data-i18n='irProf0'>Comfort</option><option value='1' data-i18n='irProf1'>Eco</option><option value='2' data-i18n='irProf2'>Night</option><option value='3' data-i18n='irProf3'>Away</option><option value='4' data-i18n='irProf4'>Vacation</option>
       </select></div>
     </div>
     <div class='table-wrap'><table><thead><tr>
-      <th data-i18n='irProfileLbl'>Perfil</th><th data-i18n='irModeSetLbl'>Modo</th><th data-i18n='irTempSetLbl'>Alvo (°C)</th>
-      <th data-i18n='irHystLbl'>Histerese (°C)</th><th data-i18n='irMinOnLbl'>Mín. ON (s)</th><th data-i18n='irMinOffLbl'>Mín. OFF (s)</th>
-      <th data-i18n='irFanSetLbl'>Ventilação</th><th data-i18n='irSwingSetLbl'>Swing</th>
+      <th data-i18n='irProfileLbl'>Active profile</th><th data-i18n='irModeSetLbl'>Mode</th><th data-i18n='irTempSetLbl'>Target temperature (°C)</th>
+      <th data-i18n='irHystLbl'>Hysteresis (°C)</th><th data-i18n='irMinOnLbl'>Min ON (s)</th><th data-i18n='irMinOffLbl'>Min OFF (s)</th>
+      <th data-i18n='irFanSetLbl'>Fan</th><th data-i18n='irSwingSetLbl'>Swing</th>
     </tr></thead><tbody id='irProfBody'></tbody></table></div>
-    <div class='form-actions'><button id='irProfSave' class='btn btn-primary' type='button' data-i18n='irBtnSave'>💾 Guardar</button><span id='irProfMsg' class='hint'></span></div>
+    <div class='form-actions'><button id='irProfSave' class='btn btn-primary' type='button' data-i18n='irBtnSave' title='💾 Save' data-i18n-title='irBtnSave'>💾 Save</button><span id='irProfMsg' class='hint'></span></div>
   </div>
 </div>
 
 <div id='tab-acir' class='tab-panel'>
   <div class='section-box'>
-    <h3 class='section-title' data-i18n='irAcIrTitle'>📡 A/C &amp; IR</h3>
-    <p class='hint' data-i18n='irAcIrHint'>Envio manual e aprendizagem de comandos IR (raw). O envio usa o perfil/estado atual.</p>
+    <h3 class='section-title' data-i18n='irAcIrTitle'>📡 A/C & IR</h3>
+    <p class='hint' data-i18n='irAcIrHint'>Manual send and IR command learning (raw). Send uses current profile/state.</p>
     <div class='form-actions'>
-      <button id='irSendNow' class='btn btn-primary' type='button' data-i18n='irBtnSendNow'>📤 Enviar estado</button>
-      <button id='irLearnStart' class='btn btn-warn' type='button' data-i18n='irBtnLearnStart'>⏺️ Aprender</button>
-      <button id='irLearnStop' class='btn btn-secondary' type='button' data-i18n='irBtnLearnStop'>⏹️ Parar</button>
+      <button id='irSendNow' class='btn btn-primary' type='button' data-i18n='irBtnSendNow' title='📤 Send state' data-i18n-title='irBtnSendNow'>📤 Send state</button>
+      <button id='irLearnStart' class='btn btn-warn' type='button' data-i18n='irBtnLearnStart' title='⏺️ Learn' data-i18n-title='irBtnLearnStart'>⏺️ Learn</button>
+      <button id='irLearnStop' class='btn btn-secondary' type='button' data-i18n='irBtnLearnStop' title='⏹️ Stop' data-i18n-title='irBtnLearnStop'>⏹️ Stop</button>
     </div>
     <div class='form-grid' style='margin-top:12px'>
-      <div class='form-item'><label for='irLearnName' data-i18n='irLearnNameLbl'>Nome do comando</label><input id='irLearnName' type='text' maxlength='24' placeholder='power_on' data-i18n-placeholder='irLearnNamePh'></div>
-      <div class='form-item'><label for='irLearnBtn' data-i18n='irLearnBtnLbl'>Botão lógico</label><select id='irLearnBtn'><option value='ON'>ON</option><option value='OFF'>OFF</option><option value='TEMP_UP'>TEMP_UP</option><option value='TEMP_DOWN'>TEMP_DOWN</option><option value='MODE'>MODE</option><option value='FAN'>FAN</option></select></div>
+      <div class='form-item'><label for='irLearnName' data-i18n='irLearnNameLbl'>Command name</label><input id='irLearnName' type='text' maxlength='24' placeholder='power_on' data-i18n-placeholder='irLearnNamePh' title='Command name' data-i18n-title='irLearnNameLbl'></div>
+      <div class='form-item'><label for='irLearnBtn' data-i18n='irLearnBtnLbl'>Logical button</label><select id='irLearnBtn' title='Logical button' data-i18n-title='irLearnBtnLbl'><option value='ON'>ON</option><option value='OFF'>OFF</option><option value='TEMP_UP'>TEMP_UP</option><option value='TEMP_DOWN'>TEMP_DOWN</option><option value='MODE'>MODE</option><option value='FAN'>FAN</option></select></div>
     </div>
     <div class='form-actions'>
-      <button id='irLearnSave' class='btn btn-primary' type='button' data-i18n='irBtnLearnSave'>💾 Guardar comando</button>
+      <button id='irLearnSave' class='btn btn-primary' type='button' data-i18n='irBtnLearnSave' title='💾 Save command' data-i18n-title='irBtnLearnSave'>💾 Save command</button>
       <span id='irLearnMsg' class='hint' style='margin:0'></span>
     </div>
     <div class='table-wrap' style='margin-top:12px'>
-      <table><thead><tr><th data-i18n='irTblName'>Nome</th><th data-i18n='irTblButton'>Botão</th><th data-i18n='irTblCount'>Timings</th></tr></thead><tbody id='irLearnBody'><tr><td colspan='3' class='empty' data-i18n='irNoLearned'>Sem comandos aprendidos.</td></tr></tbody></table>
+      <table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblButton'>Button</th><th data-i18n='irTblCount'>Timings</th></tr></thead><tbody id='irLearnBody'><tr><td colspan='3' class='empty' data-i18n='irNoLearned'>No learned commands.</td></tr></tbody></table>
     </div>
   </div>
 </div>
 
 <div id='tab-calendar' class='tab-panel'>
   <div class='section-box'>
-    <h3 class='section-title' data-i18n='irCalendarTitle'>📅 Calendário</h3>
-    <p class='hint' data-i18n='irCalendarHint'>Vista mensal e próximas transições calculadas.</p>
+    <h3 class='section-title' data-i18n='irCalendarTitle'>📅 Calendar</h3>
+    <p class='hint' data-i18n='irCalendarHint'>Monthly view and next computed transitions.</p>
     <div class='form-actions'>
-      <button id='irCalPrev' class='btn btn-secondary' type='button' data-i18n='irCalPrev'>◀ Mês</button>
+      <button id='irCalPrev' class='btn btn-secondary' type='button' data-i18n='irCalPrev' title='◀ Month' data-i18n-title='irCalPrev'>◀ Month</button>
       <strong id='irCalMonth'></strong>
-      <button id='irCalNext' class='btn btn-secondary' type='button' data-i18n='irCalNext'>Mês ▶</button>
+      <button id='irCalNext' class='btn btn-secondary' type='button' data-i18n='irCalNext' title='Month ▶' data-i18n-title='irCalNext'>Month ▶</button>
     </div>
     <div id='irCalGrid' class='ir-cal'></div>
-    <h4 class='section-title' data-i18n='irNextEvents'>Próximas transições</h4>
-    <div id='irCalNextList' class='empty' data-i18n='irNoCalendar'>Sem calendário configurado.</div>
+    <h4 class='section-title' data-i18n='irNextEvents'>Next transitions</h4>
+    <div id='irCalNextList' class='empty' data-i18n='irNoCalendar'>No calendar configured.</div>
   </div>
 </div>
 
@@ -263,14 +263,15 @@
   }
   function actionFields(p) {
     var m = function (k, f) { return tr(k, f); };
-    var modeOpts = '<option value="0">' + m('irModeCool','Frio') + '</option><option value="1">' + m('irModeHeat','Calor') + '</option><option value="2">' + m('irModeAuto','Auto') + '</option><option value="3">' + m('irModeDry','Secar') + '</option><option value="4">' + m('irModeFan','Ventilar') + '</option>';
-    var fanOpts = '<option value="0">Auto</option><option value="1">' + m('irFanLow','Baixa') + '</option><option value="2">' + m('irFanMed','Média') + '</option><option value="3">' + m('irFanHigh','Alta') + '</option>';
-    return '<div class="form-item"><label for="' + p + 'Brand">' + m('irBrand','Marca') + '</label><select id="' + p + 'Brand"><option value="0">Haier</option><option value="1">Bekko/Beko</option></select></div>' +
-      '<div class="form-item"><label for="' + p + 'Power">' + m('irPower','Estado') + '</label><select id="' + p + 'Power"><option value="1">ON</option><option value="0">OFF</option></select></div>' +
-      '<div class="form-item"><label for="' + p + 'Mode">' + m('irModeSetLbl','Modo') + '</label><select id="' + p + 'Mode">' + modeOpts + '</select></div>' +
-      '<div class="form-item"><label for="' + p + 'Temp">' + m('irTempSetLbl','Temperatura alvo (°C)') + '</label><input id="' + p + 'Temp" type="number" min="16" max="30" value="24"></div>' +
-      '<div class="form-item"><label for="' + p + 'Fan">' + m('irFanSetLbl','Ventilação') + '</label><select id="' + p + 'Fan">' + fanOpts + '</select></div>' +
-      '<div class="form-item"><label for="' + p + 'Swing">' + m('irSwingSetLbl','Swing') + '</label><select id="' + p + 'Swing"><option value="0">' + m('irNo','Não') + '</option><option value="1">' + m('irYes','Sim') + '</option></select></div>';
+    var modeOpts = '<option value="0">' + m('irModeCool', 'Cool') + '</option><option value="1">' + m('irModeHeat', 'Heat') + '</option><option value="2">' + m('irModeAuto', 'Auto') + '</option><option value="3">' + m('irModeDry', 'Dry') + '</option><option value="4">' + m('irModeFan', 'Fan') + '</option>';
+    var fanOpts = '<option value="0">Auto</option><option value="1">' + m('irFanLow', 'Low') + '</option><option value="2">' + m('irFanMed', 'Medium') + '</option><option value="3">' + m('irFanHigh', 'High') + '</option>';
+    var bT = m('irBrand', 'Brand'), pT = m('irPower', 'State'), mT = m('irModeSetLbl', 'Mode'), tT = m('irTempSetLbl', 'Target temperature (°C)'), fT = m('irFanSetLbl', 'Fan'), sT = m('irSwingSetLbl', 'Swing');
+    return '<div class="form-item"><label for="' + p + 'Brand">' + bT + '</label><select id="' + p + 'Brand" title="' + bT + '" data-i18n-title="irBrand"><option value="0">Haier</option><option value="1">Bekko/Beko</option></select></div>' +
+      '<div class="form-item"><label for="' + p + 'Power">' + pT + '</label><select id="' + p + 'Power" title="' + pT + '" data-i18n-title="irPower"><option value="1">ON</option><option value="0">OFF</option></select></div>' +
+      '<div class="form-item"><label for="' + p + 'Mode">' + mT + '</label><select id="' + p + 'Mode" title="' + mT + '" data-i18n-title="irModeSetLbl">' + modeOpts + '</select></div>' +
+      '<div class="form-item"><label for="' + p + 'Temp">' + tT + '</label><input id="' + p + 'Temp" type="number" min="16" max="30" value="24" title="' + tT + '" data-i18n-title="irTempSetLbl"></div>' +
+      '<div class="form-item"><label for="' + p + 'Fan">' + fT + '</label><select id="' + p + 'Fan" title="' + fT + '" data-i18n-title="irFanSetLbl">' + fanOpts + '</select></div>' +
+      '<div class="form-item"><label for="' + p + 'Swing">' + sT + '</label><select id="' + p + 'Swing" title="' + sT + '" data-i18n-title="irSwingSetLbl"><option value="0">' + m('irNo', 'No') + '</option><option value="1">' + m('irYes', 'Yes') + '</option></select></div>';
   }
   function readAction(p) {
     return { brand: parseInt($(p + 'Brand').value, 10) || 0,
@@ -280,12 +281,12 @@
   }
   function actionSummary(a) {
     if (!a || !a.state) return '--';
-    var st = a.state; var modes = [tr('irModeCool','Frio'), tr('irModeHeat','Calor'), tr('irModeAuto','Auto'), tr('irModeDry','Secar'), tr('irModeFan','Ventilar')];
-    var fans = ['Auto', tr('irFanLow','Baixa'), tr('irFanMed','Média'), tr('irFanHigh','Alta')];
+    var st = a.state; var modes = [tr('irModeCool', 'Cool'), tr('irModeHeat', 'Heat'), tr('irModeAuto', 'Auto'), tr('irModeDry', 'Dry'), tr('irModeFan', 'Fan')];
+    var fans = ['Auto', tr('irFanLow', 'Low'), tr('irFanMed', 'Medium'), tr('irFanHigh', 'High')];
     return (a.brand === 1 ? 'Bekko/Beko' : 'Haier') + ' ' + (st.power ? 'ON' : 'OFF') + ' ' + modes[st.mode || 0] + ' ' + (st.tempC || 24) + '\u00b0C ' + fans[st.fan || 0] + (st.swing ? ' swing' : '');
   }
-  function delBtn(grp, idx) { return '<button class="btn btn-danger ir-del" type="button" data-grp="' + grp + '" data-idx="' + idx + '">' + tr('irRemove','Remover') + '</button>'; }
-  function emptyRow(cols) { return '<tr><td colspan="' + cols + '" class="empty">' + tr('irNoEvents','Sem eventos programados.') + '</td></tr>'; }
+  function delBtn(grp, idx) { var t = tr('irRemove', 'Remove'); return '<button class="btn btn-danger ir-del" type="button" data-grp="' + grp + '" data-idx="' + idx + '" title="' + t + '" data-i18n-title="irRemove">' + t + '</button>'; }
+  function emptyRow(cols) { return '<tr><td colspan="' + cols + '" class="empty">' + tr('irNoEvents', 'No scheduled events.') + '</td></tr>'; }
   function profileDefaults() {
     return [
       { mode: 1, targetDeci: 240, hystDeci: 5, minOnS: 180, minOffS: 180, fan: 0, swing: false },
@@ -297,19 +298,20 @@
   }
   function renderProfiles() {
     if (!profiles.length) profiles = profileDefaults();
-    var names = [tr('irProf0','Conforto'), tr('irProf1','Poupança'), tr('irProf2','Noturno'), tr('irProf3','Ausente'), tr('irProf4','Férias')];
-    var modeOpts = function (sel) { return '<option value="0"' + (sel===0?' selected':'') + '>' + tr('irProfOff','Off') + '</option><option value="1"' + (sel===1?' selected':'') + '>' + tr('irModeCool','Frio') + '</option><option value="2"' + (sel===2?' selected':'') + '>' + tr('irModeHeat','Calor') + '</option><option value="3"' + (sel===3?' selected':'') + '>' + tr('irModeAuto','Auto') + '</option>'; };
-    var fanOpts = function (sel) { return '<option value="0"' + (sel===0?' selected':'') + '>Auto</option><option value="1"' + (sel===1?' selected':'') + '>' + tr('irFanLow','Baixa') + '</option><option value="2"' + (sel===2?' selected':'') + '>' + tr('irFanMed','Média') + '</option><option value="3"' + (sel===3?' selected':'') + '>' + tr('irFanHigh','Alta') + '</option>'; };
+    var names = [tr('irProf0', 'Comfort'), tr('irProf1', 'Eco'), tr('irProf2', 'Night'), tr('irProf3', 'Away'), tr('irProf4', 'Vacation')];
+    var modeOpts = function (sel) { return '<option value="0"' + (sel===0?' selected':'') + '>' + tr('irProfOff', 'Off') + '</option><option value="1"' + (sel===1?' selected':'') + '>' + tr('irModeCool', 'Cool') + '</option><option value="2"' + (sel===2?' selected':'') + '>' + tr('irModeHeat', 'Heat') + '</option><option value="3"' + (sel===3?' selected':'') + '>' + tr('irModeAuto', 'Auto') + '</option>'; };
+    var fanOpts = function (sel) { return '<option value="0"' + (sel===0?' selected':'') + '>Auto</option><option value="1"' + (sel===1?' selected':'') + '>' + tr('irFanLow', 'Low') + '</option><option value="2"' + (sel===2?' selected':'') + '>' + tr('irFanMed', 'Medium') + '</option><option value="3"' + (sel===3?' selected':'') + '>' + tr('irFanHigh', 'High') + '</option>'; };
     var html = '';
     for (var i = 0; i < 5; i++) {
       var p = profiles[i] || profileDefaults()[i];
-      html += '<tr><td>' + names[i] + '</td><td><select id="irPF' + i + '_mode">' + modeOpts(p.mode) + '</select></td>' +
-        '<td><input id="irPF' + i + '_target" type="number" min="16" max="30" step="0.1" value="' + (p.targetDeci / 10).toFixed(1) + '"></td>' +
-        '<td><input id="irPF' + i + '_hyst" type="number" min="0.2" max="3" step="0.1" value="' + (p.hystDeci / 10).toFixed(1) + '"></td>' +
-        '<td><input id="irPF' + i + '_minOn" type="number" min="0" max="3600" value="' + (p.minOnS || 0) + '"></td>' +
-        '<td><input id="irPF' + i + '_minOff" type="number" min="0" max="3600" value="' + (p.minOffS || 0) + '"></td>' +
-        '<td><select id="irPF' + i + '_fan">' + fanOpts(p.fan) + '</select></td>' +
-        '<td><select id="irPF' + i + '_swing"><option value="0"' + (!p.swing?' selected':'') + '>' + tr('irNo','Não') + '</option><option value="1"' + (p.swing?' selected':'') + '>' + tr('irYes','Sim') + '</option></select></td></tr>';
+      var mt = tr('irModeSetLbl', 'Mode'), tt = tr('irTempSetLbl', 'Target temperature (°C)'), ht = tr('irHystLbl', 'Hysteresis (°C)'), ont = tr('irMinOnLbl', 'Min ON (s)'), offt = tr('irMinOffLbl', 'Min OFF (s)'), ft = tr('irFanSetLbl', 'Fan'), st = tr('irSwingSetLbl', 'Swing');
+      html += '<tr><td>' + names[i] + '</td><td><select id="irPF' + i + '_mode" title="' + mt + '" data-i18n-title="irModeSetLbl">' + modeOpts(p.mode) + '</select></td>' +
+        '<td><input id="irPF' + i + '_target" type="number" min="16" max="30" step="0.1" value="' + (p.targetDeci / 10).toFixed(1) + '" title="' + tt + '" data-i18n-title="irTempSetLbl"></td>' +
+        '<td><input id="irPF' + i + '_hyst" type="number" min="0.2" max="3" step="0.1" value="' + (p.hystDeci / 10).toFixed(1) + '" title="' + ht + '" data-i18n-title="irHystLbl"></td>' +
+        '<td><input id="irPF' + i + '_minOn" type="number" min="0" max="3600" value="' + (p.minOnS || 0) + '" title="' + ont + '" data-i18n-title="irMinOnLbl"></td>' +
+        '<td><input id="irPF' + i + '_minOff" type="number" min="0" max="3600" value="' + (p.minOffS || 0) + '" title="' + offt + '" data-i18n-title="irMinOffLbl"></td>' +
+        '<td><select id="irPF' + i + '_fan" title="' + ft + '" data-i18n-title="irFanSetLbl">' + fanOpts(p.fan) + '</select></td>' +
+        '<td><select id="irPF' + i + '_swing" title="' + st + '" data-i18n-title="irSwingSetLbl"><option value="0"' + (!p.swing?' selected':'') + '>' + tr('irNo', 'No') + '</option><option value="1"' + (p.swing?' selected':'') + '>' + tr('irYes', 'Yes') + '</option></select></td></tr>';
     }
     $('irProfBody').innerHTML = html;
     $('irCtlEn').value = ctlEnabled ? '1' : '0';
@@ -331,15 +333,15 @@
     var body = { control: { enabled: $('irCtlEn').value === '1', activeProfile: parseInt($('irActiveProf').value, 10) || 0, adaptiveMaxMin: Math.max(0, Math.min(60, parseInt($('irAdaptiveMax').value || '0', 10) || 0)) }, profiles: out };
     fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { setMsg('irProfMsg', o.ok ? tr('irSaved','Guardado.') : (o.j && o.j.msg) || tr('irSaveErr','Erro ao guardar'), o.ok); if (o.ok) loadConfig(); })
-      .catch(function () { setMsg('irProfMsg', tr('irSaveErr','Erro ao guardar'), false); });
+      .then(function (o) { setMsg('irProfMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) loadConfig(); })
+      .catch(function () { setMsg('irProfMsg', tr('irSaveErr', 'Save error'), false); });
   }
   function renderSchedule() {
     var sc = S.schedule;
     $('irSchedEn').value = sc.enabled ? '1' : '0';
     $('irSchedHolSun').value = sc.holidayAsSunday ? '1' : '0';
     var dayKeys = ['irDaySun','irDayMon','irDayTue','irDayWed','irDayThu','irDayFri','irDaySat'];
-    var dayFall = ['Dom','Seg','Ter','Qua','Qui','Sex','Sab'];
+    var dayFall = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     var h = '';
     for (var i = 0; i < sc.weekly.length; i++) {
       var r = sc.weekly[i];
@@ -373,7 +375,7 @@
     var base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + calOffset);
     var y = base.getFullYear(), m = base.getMonth();
     $('irCalMonth').textContent = pad2(m + 1) + '/' + y;
-    var names = [tr('irDaySun','Dom'), tr('irDayMon','Seg'), tr('irDayTue','Ter'), tr('irDayWed','Qua'), tr('irDayThu','Qui'), tr('irDayFri','Sex'), tr('irDaySat','Sab')];
+    var names = [tr('irDaySun', 'Sun'), tr('irDayMon', 'Mon'), tr('irDayTue', 'Tue'), tr('irDayWed', 'Wed'), tr('irDayThu', 'Thu'), tr('irDayFri', 'Fri'), tr('irDaySat', 'Sat')];
     var html = ''; for (var i = 0; i < 7; i++) html += '<div class="d h">' + names[i] + '</div>';
     var first = new Date(y, m, 1).getDay();
     for (i = 0; i < first; i++) html += '<div class="d"></div>';
@@ -390,7 +392,7 @@
     fetch('/api/ir/schedule/next', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var el = $('irCalNextList'); if (!el) return;
       var list = (d && d.next) || [];
-      if (!list.length) { el.className = 'empty'; el.textContent = tr('irNoCalendar','Sem calendário configurado.'); return; }
+      if (!list.length) { el.className = 'empty'; el.textContent = tr('irNoCalendar', 'No calendar configured.'); return; }
       el.className = '';
       var html = '';
       for (var i = 0; i < list.length; i++) {
@@ -407,8 +409,8 @@
     S.schedule.holidayAsSunday = $('irSchedHolSun').value === '1';
     fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schedule: S.schedule }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { setMsg('irSchedMsg', o.ok ? tr('irSaved','Guardado.') : (o.j && o.j.msg) || tr('irSaveErr','Erro ao guardar'), o.ok); if (o.ok) { loadConfig(); loadStatus(); } })
-      .catch(function () { setMsg('irSchedMsg', tr('irSaveErr','Erro ao guardar'), false); });
+      .then(function (o) { setMsg('irSchedMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { loadConfig(); loadStatus(); } })
+      .catch(function () { setMsg('irSchedMsg', tr('irSaveErr', 'Save error'), false); });
   }
 
   function fmtState(st) {
@@ -427,8 +429,8 @@
     if (ac.state) S.state = ac.state;
     $('irProfile').textContent = S.brand;
     $('irAcState').textContent = fmtState(S.state);
-    $('irNext').textContent = (d.next_event && d.next_event.label) ? d.next_event.label : tr('irNone', 'Nenhum');
-    if (d.override && d.override.active) $('irOverMsg').textContent = tr('irOverrideActive','Manual override') + ': ' + (d.override.remaining_s || 0) + ' s';
+    $('irNext').textContent = (d.next_event && d.next_event.label) ? d.next_event.label : tr('irNone', 'None');
+    if (d.override && d.override.active) $('irOverMsg').textContent = tr('irOverrideActive', 'Manual override') + ': ' + (d.override.remaining_s || 0) + ' s';
     else $('irOverMsg').textContent = '';
     if (d.profiles) {
       $('irHaierEn').value = d.profiles.haier_enabled ? '1' : '0';
@@ -463,7 +465,7 @@
       renderSchedule();
       var body = $('irLearnBody');
       var arr = d.learned || [];
-      if (!arr.length) { body.innerHTML = '<tr><td colspan="3" class="empty">' + tr('irNoLearned','Sem comandos aprendidos.') + '</td></tr>'; return; }
+      if (!arr.length) { body.innerHTML = '<tr><td colspan="3" class="empty">' + tr('irNoLearned', 'No learned commands.') + '</td></tr>'; return; }
       var html = '';
       for (var i = 0; i < arr.length; i++) {
         var it = arr[i];
@@ -490,8 +492,8 @@
     payload[brand] = st;
     fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { setMsg('irConfigMsg', o.ok ? tr('irSaved','Guardado.') : (o.j && o.j.msg) || tr('irSaveErr','Erro ao guardar'), o.ok); if (o.ok) loadStatus(); })
-      .catch(function () { setMsg('irConfigMsg', tr('irSaveErr','Erro ao guardar'), false); });
+      .then(function (o) { setMsg('irConfigMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) loadStatus(); })
+      .catch(function () { setMsg('irConfigMsg', tr('irSaveErr', 'Save error'), false); });
   }
 
   function sendState(state) {
@@ -500,8 +502,8 @@
     $('irProfile').textContent = brand; $('irAcState').textContent = fmtState(state);
     fetch('/api/ir/ac/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ brand: brand, state: state }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent','Comando enviado.') : (o.j && o.j.msg) || tr('irSendErr','Falha no envio'), o.ok); })
-      .catch(function () { setMsg('irSendMsg', tr('irSendErr','Falha no envio'), false); });
+      .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent', 'Command sent.') : (o.j && o.j.msg) || tr('irSendErr', 'Send failed'), o.ok); })
+      .catch(function () { setMsg('irSendMsg', tr('irSendErr', 'Send failed'), false); });
   }
 
   function cycleMode(m) { var order = ['cool','heat','auto','dry','fan']; var i = order.indexOf(m); return order[(i < 0 ? 0 : i + 1) % order.length]; }
@@ -514,8 +516,8 @@
     var brand = $('irActiveBrand').value || S.brand || 'haier';
     fetch('/api/ir/override', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ brand: brand, state: st, minutes: minutes }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent','Comando enviado.') : (o.j && o.j.msg) || tr('irSendErr','Falha no envio'), o.ok); if (o.ok) loadStatus(); })
-      .catch(function () { setMsg('irSendMsg', tr('irSendErr','Falha no envio'), false); });
+      .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent', 'Command sent.') : (o.j && o.j.msg) || tr('irSendErr', 'Send failed'), o.ok); if (o.ok) loadStatus(); })
+      .catch(function () { setMsg('irSendMsg', tr('irSendErr', 'Send failed'), false); });
   }
 
   function bind() {
@@ -525,12 +527,12 @@
     $('irWkAdd').addEventListener('click', function () {
       var mask = 0; if ($('irWkSun').checked) mask |= 1; if ($('irWkMon').checked) mask |= 2; if ($('irWkTue').checked) mask |= 4; if ($('irWkWed').checked) mask |= 8; if ($('irWkThu').checked) mask |= 16; if ($('irWkFri').checked) mask |= 32; if ($('irWkSat').checked) mask |= 64;
       var st = parseTimeStr($('irWkStart').value), en = parseTimeStr($('irWkEnd').value);
-      if (!mask || !st || !en) { setMsg('irSchedMsg', tr('irErr','Erro'), false); return; }
+      if (!mask || !st || !en) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
       S.schedule.weekly.push({ enabled: true, daysMask: mask, start: st, end: en, action: readAction('irWk') });
       renderSchedule(); saveSchedule();
     });
     $('irExAdd').addEventListener('click', function () {
-      var dt = parseDateStr($('irExDate').value); if (!dt) { setMsg('irSchedMsg', tr('irErr','Erro'), false); return; }
+      var dt = parseDateStr($('irExDate').value); if (!dt) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
       var allDay = $('irExAllDay').value === '1';
       var st = parseTimeStr($('irExStart').value) || { hour: 0, minute: 0 }, en = parseTimeStr($('irExEnd').value) || { hour: 23, minute: 59 };
       S.schedule.exceptions.push({ enabled: true, allDay: allDay, date: dt, start: st, end: en, action: readAction('irEx') });
@@ -538,18 +540,18 @@
     });
     $('irVacAdd').addEventListener('click', function () {
       var s1 = parseDateStr($('irVacStart').value), s2 = parseDateStr($('irVacEnd').value);
-      if (!s1 || !s2 || fmtDate(s1) > fmtDate(s2)) { setMsg('irSchedMsg', tr('irErr','Erro'), false); return; }
+      if (!s1 || !s2 || fmtDate(s1) > fmtDate(s2)) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
       S.schedule.vacations.push({ enabled: true, startDate: s1, endDate: s2, action: readAction('irVac') });
       renderSchedule(); saveSchedule();
     });
     $('irTmpAdd').addEventListener('click', function () {
       var s1 = parseDTStr($('irTmpStart').value), s2 = parseDTStr($('irTmpEnd').value);
-      if (!s1 || !s2 || fmtDT(s1) >= fmtDT(s2)) { setMsg('irSchedMsg', tr('irErr','Erro'), false); return; }
+      if (!s1 || !s2 || fmtDT(s1) >= fmtDT(s2)) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
       S.schedule.temporary.push({ enabled: true, start: s1, end: s2, action: readAction('irTmp') });
       renderSchedule(); saveSchedule();
     });
     $('irMunAdd').addEventListener('click', function () {
-      var d = parseDateStr($('irMunDate').value); if (!d) { setMsg('irSchedMsg', tr('irErr','Erro'), false); return; }
+      var d = parseDateStr($('irMunDate').value); if (!d) { setMsg('irSchedMsg', tr('irErr', 'Error'), false); return; }
       S.schedule.municipalHolidays.push(d);
       renderSchedule(); saveSchedule();
     });
@@ -584,17 +586,17 @@
     $('irSwingBtn').addEventListener('click', function () { var st = readStateFromForm(); st.swing = !st.swing; $('irSwingSet').value = st.swing ? '1':'0'; sendState(st); });
 
     $('irLearnStart').addEventListener('click', function () {
-      fetch('/api/ir/learn/start', { method: 'POST' }).then(function (r) { return r.json(); }).then(function () { setMsg('irLearnMsg', tr('irLearnStarted','Captura iniciada.'), true); }).catch(function(){ setMsg('irLearnMsg', tr('irErr','Erro'), false); });
+      fetch('/api/ir/learn/start', { method: 'POST' }).then(function (r) { return r.json(); }).then(function () { setMsg('irLearnMsg', tr('irLearnStarted', 'Capture started.'), true); }).catch(function(){ setMsg('irLearnMsg', tr('irErr', 'Error'), false); });
     });
     $('irLearnStop').addEventListener('click', function () {
-      fetch('/api/ir/learn/stop', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) { setMsg('irLearnMsg', tr('irLearnStopped','Captura parada. timings=') + (d.count||0), true); }).catch(function(){ setMsg('irLearnMsg', tr('irErr','Erro'), false); });
+      fetch('/api/ir/learn/stop', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) { setMsg('irLearnMsg', tr('irLearnStopped', 'Capture stopped. timings=') + (d.count||0), true); }).catch(function(){ setMsg('irLearnMsg', tr('irErr', 'Error'), false); });
     });
     $('irLearnSave').addEventListener('click', function () {
       var name = $('irLearnName').value.trim(); var button = $('irLearnBtn').value;
       fetch('/api/ir/learn/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, button: button }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-        .then(function (o) { setMsg('irLearnMsg', o.ok ? tr('irSaved','Guardado.') : (o.j && o.j.msg) || tr('irSaveErr','Erro ao guardar'), o.ok); if (o.ok) loadConfig(); })
-        .catch(function(){ setMsg('irLearnMsg', tr('irSaveErr','Erro ao guardar'), false); });
+        .then(function (o) { setMsg('irLearnMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) loadConfig(); })
+        .catch(function(){ setMsg('irLearnMsg', tr('irSaveErr', 'Save error'), false); });
     });
   }
 

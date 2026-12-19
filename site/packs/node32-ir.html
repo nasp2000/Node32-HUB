@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node32-IR · Node32-HUB</title>
+<meta name="description" content="Node32-IR firmware for ESP32-S3 N16R8: infrared A/C control (Haier/Bekko), temperature profiles, schedules, weather station and CSV/email reports.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/print.css" media="print">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Node32-HUB">
+<meta property="og:title" content="Node32-IR · Node32-HUB">
+<meta property="og:description" content="Infrared A/C control, schedules and weather station on ESP32-S3 N16R8.">
+<meta property="og:url" content="https://nasp2000.github.io/Node32-HUB/packs/node32-ir.html">
+<meta property="og:image" content="https://nasp2000.github.io/Node32-HUB/assets/og.png">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="masthead">
+    <a class="wordmark" href="../">Node32<span>-HUB</span></a>
+    <nav>
+      <a href="../#packs">Packs</a>
+      <a href="../compare.html">Compare</a>
+      <a href="../pinout.html">Pinout</a>
+      <a href="../install.html">Flash</a>
+      <a href="../search.html">Search</a>
+      <a href="https://github.com/nasp2000/Node32-HUB">Source</a>
+      <a href="../releases.html">Releases</a>
+    </nav>
+  </header>
+
+  <a class="back" href="../">← All packs</a>
+
+  <section class="product-head">
+    <h1>Node32-IR</h1>
+    <p>Climate station with infrared control of Haier and Bekko/Beko air conditioners, room temperature control, weekly schedules, holidays and a weather station on an ESP32-S3 N16R8.</p>
+  </section>
+
+  <a class="refstrip" href="node32-ir/reference.html">
+    <span class="k">Reference</span>
+    <span class="txt">
+      <span class="t">Every setting and API, field by field</span>
+      <span class="m">Pinout · IR · Schedules · Profiles · Weather · CSV · API</span>
+    </span>
+    <span class="g">Open →</span>
+  </a>
+
+  <main id="main">
+    <section>
+      <h2>What it does</h2>
+      <ul>
+        <li><b>Infrared A/C control:</b> own MIT NEC/raw transmitter and receiver, Haier and Bekko/Beko state encoders, raw command learning, manual send and 30/60/120 min override.</li>
+        <li><b>Temperature control:</b> hysteresis, <code>min_on</code>/<code>min_off</code>, five base profiles (Comfort, Eco, Night, Away, Vacation), sensor fault → OFF and adaptive start learning.</li>
+        <li><b>Schedules:</b> weekly blocks, date exceptions, vacations, temporary programs, Portuguese national and municipal holidays, Europe/Lisbon DST.</li>
+        <li><b>Weather station:</b> AHT20 temperature/humidity and BMP280 pressure, dew point, heat index, trends (including ΔT 30 min / 1 h), history chart 24 h / 7 d and CSV export on a dedicated <code>/weather</code> page.</li>
+        <li><b>Logging:</b> daily IR CSV on the shared storage sink, <code>[IR]</code> RX lines for alerts and EMAILDAY summary.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Hardware</h2>
+      <p>Fixed to the <strong>ESP32-S3 N16R8 devkit</strong>. Wire a TSAL6200 IR emitter on GPIO4, an IR receiver/TSOP on GPIO5 and an AHT20/BMP280 module on I2C1 (GPIO8 SDA / GPIO9 SCL). Storage uses LittleFS (no TF socket on the devkit).</p>
+      <p>Open the device pages at <code>/ir</code> (Climate / IR) and <code>/weather</code> (Weather Station); settings persist in <code>/config/ir.json</code>.</p>
+    </section>
+
+    <section>
+      <h2>Pages</h2>
+      <ul>
+        <li><b>/ir</b> — Sala (live state, manual send, override), Programação (weekly/exceptions/vacations/temporary/municipal), Perfis (A/C base + temperature profiles + adaptive start), A/C &amp; IR (learning), Calendário (month grid + next transitions).</li>
+        <li><b>/weather</b> — cards, trends, period statistics, 24 h / 7 d chart and CSV export.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Node32-HUB · <a href="https://github.com/nasp2000/Node32-HUB">Source</a> · <a href="../pinout.html">Pinout</a> · <a href="../compare.html">Compare packs</a></p>
+  </footer>
+</div>
+</body>
+</html>
