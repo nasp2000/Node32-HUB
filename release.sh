@@ -30,6 +30,8 @@ VARIANT=""
 DRY_RUN=0
 WAIT=0
 OVERWRITE=0
+ALL=0
+PREVIEW=0
 VERSION=""
 SINCE=""
 NOTES=""
@@ -42,6 +44,8 @@ while [ $# -gt 0 ]; do
     --dry-run)   DRY_RUN=1 ;;
     --wait)      WAIT=1 ;;
     --overwrite) OVERWRITE=1 ;;
+    --all)       ALL=1 ;;
+    --preview-notes) PREVIEW=1 ;;
     --version)   shift; VERSION="${1:-}" ;;
     --since)     shift; SINCE="${1:-}" ;;
     --notes)     shift; NOTES="${1:-}" ;;
@@ -53,9 +57,66 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-[ -n "$VARIANT" ] || usage 2
+[ -n "$VARIANT" ] || [ "$ALL" = "1" ] || [ "$PREVIEW" = "1" ] || usage 2
 
 cd "$ROOT"
+
+# --- variant list (enabled options in release.yml, manifest order) -------------
+enabled_variants() {
+  python3 - "$ROOT" <<'PYEOF'
+import json, re, sys
+root = sys.argv[1]
+wf = open(f"{root}/.github/workflows/release.yml", encoding="utf-8").read()
+block = wf[wf.index("options:"):wf.index("description:", wf.index("options:"))]
+enabled = re.findall(r"^\s+-\s+([A-Z0-9_]+)\s*$", block, re.M)
+manifest = json.load(open(f"{root}/.github/release_targets.json", encoding="utf-8"))["variants"]
+for key in manifest:
+    if key in enabled:
+        print(key)
+PYEOF
+}
+
+# --- preview: notes only, nothing dispatched ----------------------------------
+if [ "$PREVIEW" = "1" ]; then
+  if [ -n "$VARIANT" ]; then
+    variants=("$VARIANT")
+  else
+    mapfile -t variants < <(enabled_variants)
+  fi
+  for v in "${variants[@]}"; do
+    extra=()
+    [ -n "$VERSION" ] && extra+=(--version "$VERSION")
+    [ -n "$SINCE" ] && extra+=(--since "$SINCE")
+    [ -n "$NOTES" ] && extra+=(--notes "$NOTES")
+    echo "================ $v"
+    python3 chatgpt/scripts/release_notes.py --variant "$v" "${extra[@]}"
+    echo
+  done
+  exit 0
+fi
+
+# --- --all: one dispatch per enabled variant, sequentially ---------------------
+if [ "$ALL" = "1" ]; then
+  if [ -n "$BUMP" ]; then
+    echo "ERROR: --bump with --all is not supported; bump once with a single variant." >&2
+    exit 2
+  fi
+  mapfile -t variants < <(enabled_variants)
+  rc=0
+  for v in "${variants[@]}"; do
+    echo
+    echo "================ $v"
+    args=("$v")
+    [ "$DRY_RUN" = "1" ] && args+=("--dry-run")
+    [ "$WAIT" = "1" ] && args+=("--wait")
+    [ "$OVERWRITE" = "1" ] && args+=("--overwrite")
+    [ -n "$VERSION" ] && args+=("--version" "$VERSION")
+    [ -n "$SINCE" ] && args+=("--since" "$SINCE")
+    [ -n "$NOTES" ] && args+=("--notes" "$NOTES")
+    "$0" "${args[@]}" || rc=1
+  done
+  exit "$rc"
+fi
 
 # --- preflight: gh auth -------------------------------------------------------
 if ! gh auth status >/dev/null 2>&1; then
