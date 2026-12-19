@@ -34,8 +34,8 @@ TEST_CASE("IR AC brand name parsing") {
     IrAc::Brand b;
     CHECK(IrAc::brandFromName("haier", b)); CHECK(b == IrAc::kBrandHaier);
     CHECK(IrAc::brandFromName("Haier", b)); CHECK(b == IrAc::kBrandHaier);
-    CHECK(IrAc::brandFromName("bekko", b)); CHECK(b == IrAc::kBrandBekko);
-    CHECK(IrAc::brandFromName("Beko", b)); CHECK(b == IrAc::kBrandBekko);
+    CHECK(IrAc::brandFromName("bekko", b)); CHECK(b == IrAc::kBrandBeko);
+    CHECK(IrAc::brandFromName("Beko", b)); CHECK(b == IrAc::kBrandBeko);
     CHECK_FALSE(IrAc::brandFromName("samsung", b));
     CHECK_FALSE(IrAc::brandFromName(nullptr, b));
 }
@@ -55,7 +55,7 @@ TEST_CASE("IR AC encode/decode round-trip Haier") {
     CHECK(out.swing == s.swing);
 }
 
-TEST_CASE("IR AC encode/decode round-trip Bekko all modes") {
+TEST_CASE("IR AC encode/decode round-trip Beko all modes") {
     IrAc::State s = sampleState();
     s.swing = true;
     for (uint8_t mode = 0; mode < IrAc::kModeCount; mode++) {
@@ -64,11 +64,11 @@ TEST_CASE("IR AC encode/decode round-trip Bekko all modes") {
             s.tempC = temp;
             s.fan = (uint8_t)(temp % IrAc::kFanCount);
             uint16_t t[IrAc::kAcTimingsCount];
-            size_t n = IrAc::encodeState(IrAc::kBrandBekko, s, t, IrAc::kAcTimingsCount);
+            size_t n = IrAc::encodeState(IrAc::kBrandBeko, s, t, IrAc::kAcTimingsCount);
             REQUIRE(n == IrAc::kAcTimingsCount);
             IrAc::Brand b; IrAc::State out;
             REQUIRE(IrAc::decodeState(t, n, b, out));
-            CHECK(b == IrAc::kBrandBekko);
+            CHECK(b == IrAc::kBrandBeko);
             CHECK(out.mode == mode);
             CHECK(out.tempC == temp);
             CHECK(out.fan == s.fan);
@@ -83,7 +83,7 @@ TEST_CASE("IR AC invalid state rejected") {
     s.tempC = 40;
     CHECK(IrAc::encodeState(IrAc::kBrandHaier, s, t, IrAc::kAcTimingsCount) == 0);
     s = sampleState(); s.mode = 99;
-    CHECK(IrAc::encodeState(IrAc::kBrandBekko, s, t, IrAc::kAcTimingsCount) == 0);
+    CHECK(IrAc::encodeState(IrAc::kBrandBeko, s, t, IrAc::kAcTimingsCount) == 0);
     CHECK(IrAc::encodeState((IrAc::Brand)9, sampleState(), t, IrAc::kAcTimingsCount) == 0);
     CHECK(IrAc::encodeState(IrAc::kBrandHaier, sampleState(), t, 10) == 0);
 }
@@ -109,7 +109,7 @@ TEST_CASE("IR AC decode rejects checksum corruption") {
     uint16_t t[IrAc::kAcTimingsCount];
     size_t n = IrAc::encodeState(IrAc::kBrandHaier, s, t, IrAc::kAcTimingsCount);
     REQUIRE(n == IrAc::kAcTimingsCount);
-    // flip a data bit (bit 0 of byte 0 = brand, toggles Haier/Bekko but also checksum)
+    // flip a data bit (bit 0 of byte 0 = brand, toggles Haier/Beko but also checksum)
     uint16_t bad[IrAc::kAcTimingsCount]; memcpy(bad, t, sizeof(t));
     // change first data bit space from 0->1 or 1->0
     bad[3] = (bad[3] > 1000) ? 500 : 1500;

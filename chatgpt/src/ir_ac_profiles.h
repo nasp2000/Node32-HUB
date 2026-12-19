@@ -1,5 +1,5 @@
 #pragma once
-// AC state + brand encoders (Haier / Bekko). Own MIT encoding.
+// AC state + brand encoders (Haier / Beko). Own MIT encoding.
 // State is packed into a 5-byte frame and emitted as mark/space timings (us).
 
 #include <stddef.h>
@@ -11,7 +11,7 @@ namespace IrAc {
 
 enum Brand : uint8_t {
     kBrandHaier = 0,
-    kBrandBekko = 1,
+    kBrandBeko = 1,
     kBrandCount = 2
 };
 

@@ -11,6 +11,7 @@ void registerWeatherRoutes(AsyncWebServer& server, const WebRouteContext& contex
     (void)server;
     registerApiRoute("GET", "/api/weather/now",     handleWeatherNowGet);
     registerApiRoute("GET", "/api/weather/history", handleWeatherHistoryGet);
+    registerApiRoute("GET", "/api/weather/outdoor", handleWeatherOutdoorGet);
 #if ENABLE_PAGE_WEATHER==1
     registerPageGet("/weather", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

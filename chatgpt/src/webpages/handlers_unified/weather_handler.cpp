@@ -15,6 +15,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#if ENABLE_WIFI==1
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include "../../touch7_geo.h"
+#endif
 
 extern SensorAHT20_BMP280 environmentalSensor;
 
@@ -142,6 +148,25 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
     doc["trends"]["temp_1h"] = WeatherStation::trendLabel(t60Trend);
     if (have30) doc["trends"]["temp_30m_c"] = d30 / 10.0; else doc["trends"]["temp_30m_c"] = nullptr;
     if (have60) doc["trends"]["temp_1h_c"] = d60 / 10.0; else doc["trends"]["temp_1h_c"] = nullptr;
+    {
+        time_t nowT = time(nullptr);
+        bool timeOk = (nowT > 1700000000);
+        JsonObject tmObj = doc.createNestedObject("time");
+        tmObj["valid"] = timeOk;
+        tmObj["epoch"] = (long long)nowT;
+        if (timeOk) {
+            struct tm ltm;
+            if (localtime_r(&nowT, &ltm) != nullptr) {
+                char tbuf[24];
+                snprintf(tbuf, sizeof(tbuf), "%04d-%02d-%02dT%02d:%02d:%02d",
+                         ltm.tm_year + 1900, ltm.tm_mon + 1, ltm.tm_mday,
+                         ltm.tm_hour, ltm.tm_min, ltm.tm_sec);
+                tmObj["local"] = tbuf;
+            } else {
+                tmObj["valid"] = false;
+            }
+        }
+    }
 
     String body; serializeJson(doc, body); res.sendJson(body);
 }
@@ -172,14 +197,11 @@ static bool weatherSeriesNth(const std::vector<char, PsramAllocatorStd<char>>& v
 
 void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
     String range = getQueryStr(req.query, "range");
-    String format = getQueryStr(req.query, "format");
-    const bool isCsv = (format == "csv");
     int offset = getQueryInt(req.query, "offset", 0);
     int limit = getQueryInt(req.query, "limit", 40);
     if (offset < 0) offset = 0;
     if (limit < 1) limit = 1;
-    const int maxLimit = isCsv ? 120 : 40; // keep JSON page under 4 KB
-    if (limit > maxLimit) limit = maxLimit;
+    if (limit > 40) limit = 40; // keep JSON page under 4 KB
     if (range != "7d") range = "24h";
 
     uint32_t windowSec = (range == "7d") ? (7UL * 24UL * 3600UL) : (24UL * 3600UL);
@@ -195,44 +217,27 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
     const bool hasWindow = (nowTs > 1700000000);
 
     SpiRamJsonDocument doc(4096);
-    JsonArray arr;
-    String out;
-    if (isCsv) {
-        out.reserve(128 + (size_t)limit * 48);
-        out += "ts,temp_c,humidity_pct,pressure_hpa\n";
-    } else {
-        doc["ok"] = true;
-        doc["range"] = range;
-        doc["offset"] = offset;
-        doc["limit"] = limit;
-        arr = doc.createNestedArray("samples");
-    }
+    doc["ok"] = true;
+    doc["range"] = range;
+    doc["offset"] = offset;
+    doc["limit"] = limit;
+    JsonArray arr = doc.createNestedArray("samples");
     int total = 0;
     int emitted = 0;
     auto emitRow = [&](uint32_t ts, double t, double h, double p) {
         if (fromTs != 0 && ts < fromTs) return;
         if (ts > endLimit) return;
         if (total >= offset && emitted < limit) {
-            if (isCsv) {
-                char line[96];
-                snprintf(line, sizeof(line), "%lu,%.2f,%.2f,%.2f\n",
-                         (unsigned long)ts, t, h, p);
-                out += line;
-            } else {
-                JsonObject o = arr.createNestedObject();
-                o["ts"] = ts;
-                o["temp_c"] = t;
-                o["humidity_pct"] = h;
-                o["pressure_hpa"] = p;
-            }
+            JsonObject o = arr.createNestedObject();
+            o["ts"] = ts;
+            o["temp_c"] = t;
+            o["humidity_pct"] = h;
+            o["pressure_hpa"] = p;
             emitted++;
         }
         total++;
     };
 
-    // 1. Persisted history (.chart on SD, or LittleFS mirror when SD is absent):
-    //    walk the requested local days oldest -> newest, head ends at ringOldest
-    //    so the live ring tail never duplicates persisted rows.
     if (hasWindow) {
         time_t cursor = (fromTs != 0) ? (time_t)fromTs : nowTs;
         struct tm dayTm;
@@ -265,11 +270,6 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
         }
     }
 
-    // 2. Live ring tail (samples newer than the persisted head).
-    time_t nowCheck = nowTs;
-    struct tm lt;
-    localtime_r(&nowCheck, &lt);
-    // Ensure local ring tail emitted only up to endLimit.
     for (uint16_t i = 0; i < ringCount; i++) {
         const HistoryPoint& s = hist.getPoint(i);
         if (s.timestamp == 0) continue;
@@ -278,12 +278,6 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
         emitRow(s.timestamp, s.getTempAvg(), s.getHumidity(), s.getPressure());
     }
 
-    if (isCsv) {
-        res.contentType = "text/csv";
-        res.body = out;
-        res.code = 200;
-        return;
-    }
     doc["total"] = total;
     if (doc.overflowed()) {
         res.code = 500;
@@ -293,14 +287,122 @@ void handleWeatherHistoryGet(HttpRequest& req, HttpResponse& res) {
     String body; serializeJson(doc, body); res.sendJson(body);
 #else
     (void)fromTs;
-    if (isCsv) {
-        res.contentType = "text/csv";
-        res.body = "ts,temp_c,humidity_pct,pressure_hpa\n";
-        res.code = 200;
-        return;
-    }
     res.sendJson(F("{\"ok\":true,\"range\":\"24h\",\"offset\":0,\"limit\":0,\"total\":0,\"samples\":[]}"));
 #endif
 }
+
+#if ENABLE_WIFI==1
+void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    static String s_cache;
+    static uint32_t s_cacheMs = 0;
+    static bool s_cached = false;
+    uint32_t nowMs = (uint32_t)millis();
+    if (s_cached && s_cache.length() > 0 && (uint32_t)(nowMs - s_cacheMs) < 600000u) {
+        res.sendJson(s_cache);
+        return;
+    }
+    if (WiFi.status() != WL_CONNECTED) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"wifi offline\"}"));
+        return;
+    }
+    String geoPayload;
+    {
+        HTTPClient http;
+        http.setReuse(false);
+        http.setTimeout(6000);
+        if (!http.begin("http://ip-api.com/json/?fields=status,message,city,country,countryCode,lat,lon")) {
+            res.sendJson(F("{\"ok\":false,\"msg\":\"geo unavailable\"}")); return;
+        }
+        int code = http.GET();
+        if (code != HTTP_CODE_OK) { http.end(); res.sendJson(F("{\"ok\":false,\"msg\":\"geo unavailable\"}")); return; }
+        geoPayload = http.getString();
+        http.end();
+    }
+    Touch7GeoAuto geo;
+    if (!touch7GeoParseAuto(geoPayload.c_str(), &geo)) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"geo invalid\"}")); return;
+    }
+    String ccStr = "PT";
+    {
+        int p = geoPayload.indexOf("\"countryCode\":\"");
+        if (p >= 0) {
+            int st = p + 15;
+            if (st + 2 <= (int)geoPayload.length()) ccStr = geoPayload.substring(st, st + 2);
+        }
+    }
+    char coord[64];
+    snprintf(coord, sizeof(coord), "?latitude=%.4f&longitude=%.4f", geo.lat, geo.lon);
+    String url = String("https://api.open-meteo.com/v1/forecast") + String(coord) +
+        String("&current=temperature_2m,relative_humidity_2m,surface_pressure,weather_code,is_day"
+               "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
+               "&timezone=auto&forecast_days=6");
+    String payload;
+    {
+        WiFiClientSecure cli;
+        cli.setInsecure();
+        cli.setTimeout(7000);
+        HTTPClient http;
+        http.setReuse(false);
+        http.setTimeout(8000);
+        if (!http.begin(cli, url)) { res.sendJson(F("{\"ok\":false,\"msg\":\"forecast unavailable\"}")); return; }
+        int code = http.GET();
+        if (code != HTTP_CODE_OK) { http.end(); res.sendJson(F("{\"ok\":false,\"msg\":\"forecast unavailable\"}")); return; }
+        payload = http.getString();
+        http.end();
+    }
+    SpiRamJsonDocument fx(4096);
+    if (deserializeJson(fx, payload) || fx["current"].isNull() || fx["daily"].isNull()) {
+        res.sendJson(F("{\"ok\":false,\"msg\":\"forecast invalid\"}")); return;
+    }
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    {
+        JsonObject loc = out.createNestedObject("location");
+        loc["city"] = geo.city;
+        loc["country"] = geo.country;
+        loc["country_code"] = ccStr;
+        loc["lat"] = geo.lat;
+        loc["lon"] = geo.lon;
+    }
+    {
+        JsonObject cur = out.createNestedObject("current");
+        cur["temp_c"] = (float)(fx["current"]["temperature_2m"] | 0.0);
+        cur["humidity_pct"] = (float)(fx["current"]["relative_humidity_2m"] | 0.0);
+        cur["pressure_hpa"] = (float)(fx["current"]["surface_pressure"] | 0.0);
+        cur["weather_code"] = (int)(fx["current"]["weather_code"] | 3);
+        cur["is_day"] = ((int)(fx["current"]["is_day"] | 1)) != 0;
+        cur["sunrise"] = (const char*)(fx["daily"]["sunrise"][0] | "--:--");
+        cur["sunset"] = (const char*)(fx["daily"]["sunset"][0] | "--:--");
+    }
+    {
+        JsonArray days = out.createNestedArray("daily");
+        JsonArray dtime = fx["daily"]["time"];
+        JsonArray dcode = fx["daily"]["weather_code"];
+        JsonArray dmax = fx["daily"]["temperature_2m_max"];
+        JsonArray dmin = fx["daily"]["temperature_2m_min"];
+        int n = (int)dtime.size();
+        if (n > 6) n = 6;
+        for (int i = 0; i < n; i++) {
+            JsonObject d = days.createNestedObject();
+            d["date"] = (const char*)(dtime[i] | "");
+            d["weather_code"] = (int)(dcode[i] | 3);
+            d["max_c"] = (float)(dmax[i] | 0.0);
+            d["min_c"] = (float)(dmin[i] | 0.0);
+        }
+    }
+    if (out.overflowed()) {
+        res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"forecast too large\"}")); return;
+    }
+    serializeJson(out, s_cache);
+    s_cacheMs = nowMs; s_cached = true;
+    res.sendJson(s_cache);
+}
+#else
+void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    res.sendJson(F("{\"ok\":false,\"msg\":\"wifi disabled\"}"));
+}
+#endif
 
 #endif // ENABLE_WEATHER_STATION

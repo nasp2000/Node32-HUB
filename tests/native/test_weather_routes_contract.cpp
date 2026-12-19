@@ -28,8 +28,10 @@ TEST_CASE("Weather routes register now and history endpoints") {
     std::string r = readSrc("webpages/routes/web_routes_weather.cpp");
     CHECK(has(r, "\"/api/weather/now\""));
     CHECK(has(r, "\"/api/weather/history\""));
+    CHECK(has(r, "\"/api/weather/outdoor\""));
     CHECK(has(r, "handleWeatherNowGet"));
     CHECK(has(r, "handleWeatherHistoryGet"));
+    CHECK(has(r, "handleWeatherOutdoorGet"));
     CHECK(has(r, "registerApiRoute(\"GET\""));
 }
 
@@ -43,9 +45,15 @@ TEST_CASE("Weather handler exposes required fields and params") {
     CHECK(has(h, "range"));
     CHECK(has(h, "offset"));
     CHECK(has(h, "limit"));
-    CHECK(has(h, "format"));
-    CHECK(has(h, "text/csv"));
+    CHECK_FALSE(has(h, "text/csv"));
+    CHECK_FALSE(has(h, "format=csv"));
     CHECK(has(h, "samples"));
+    CHECK(has(h, "chartHistoryReadSensorJson"));
+    CHECK(has(h, "time(nullptr)"));
+    CHECK(has(h, "handleWeatherOutdoorGet"));
+    CHECK(has(h, "ip-api.com"));
+    CHECK(has(h, "api.open-meteo.com"));
+    CHECK(has(h, "forecast_days=6"));
 }
 
 TEST_CASE("Weather routes wired in webpage_impl") {
@@ -62,7 +70,14 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     std::string asset = readSrc("webpages/assets/page_weather_asset.h");
     CHECK(has(asset, "PAGE_WEATHER"));
     CHECK(has(asset, "loadHistory"));
-    CHECK(has(asset, "exportCsv"));
+    CHECK_FALSE(has(asset, "exportCsv"));
+    CHECK_FALSE(has(asset, "csv"));
+    CHECK(has(asset, "wOutTemp"));
+    CHECK(has(asset, "wClock"));
+    CHECK(has(asset, "wLoc"));
+    CHECK(has(asset, "wForecast"));
+    CHECK(has(asset, "wSave"));
+    CHECK(has(asset, "data-i18n='btnHome'"));
     std::string charts = readSrc("webpages/assets/page_sensor_charts_asset.h");
     CHECK_FALSE(has(charts, "weatherBlock"));
     CHECK_FALSE(has(charts, "/api/weather/now"));
@@ -82,9 +97,9 @@ TEST_CASE("Weather history merges persisted chart with ring and keeps JSON page 
     CHECK(has(h, "chartHistoryReadSensorJson"));
     CHECK(has(h, "chartHistorySensorPathForDate"));
     CHECK(has(h, "ringOldest"));
-    CHECK(has(h, "isCsv ? 120 : 40"));
+    CHECK(has(h, "limit > 40"));
     std::string page = readSrc("webpages/assets/page_weather_asset.h");
-    CHECK(has(page, "limit: 40"));
+    CHECK(has(page, "limit = 40"));
     CHECK(has(page, "offset += step"));
     std::string ir = readSrc("webpages/handlers_unified/ir_handler.cpp");
     CHECK(has(ir, "SpiRamJsonDocument doc(8192)"));

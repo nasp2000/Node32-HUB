@@ -1,7 +1,7 @@
 # Node32-IR — `/ir`
 
 Página dedicada do pack **Node32-IR** (ESP32-S3 N16R8, `PACK_IR = 14`): comando de
-A/C por infravermelho (Haier e Bekko/Beko, codificação MIT própria), perfis,
+A/C por infravermelho (Haier e Beko, codificação MIT própria), perfis,
 aprendizagem raw, programação e controlo de temperatura.
 
 - Página: `chatgpt/src/webpages/assets/page_ir_asset.h` → `/ir` (abas Sala,
@@ -14,7 +14,7 @@ aprendizagem raw, programação e controlo de temperatura.
   - `POST /api/ir/learn/start|stop|save` (catálogo raw máx. 16 comandos)
   - `GET /api/ir/schedule/next` (próximas transições, 14 dias; `{ok,enabled,now,current,next[]}`)
 - Persistência: `/config/ir.json` (escrita atómica tmp+rename via
-  `IrConfigStore`, `ir_config.cpp`): perfis Haier/Bekko, comandos aprendidos e
+  `IrConfigStore`, `ir_config.cpp`): perfis Haier/Beko, comandos aprendidos e
   calendário (`schedule`). Configs antigas sem `schedule` carregam defaults.
 - Módulos puros (host-testáveis): `ir_tx.h`/`ir_rx.h` (NEC, NEC-ext, Samsung, Sony SIRC, RC5, RC6 mode 0 + raw), `ir_ac_profiles.*`,
   `ir_learning.*`, `ir_schedule.*` (semanal, exceções, férias, temporária, feriados PT

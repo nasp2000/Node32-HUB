@@ -106,7 +106,8 @@ async function boot(opts) {
     const asset = fs.readFileSync(ASSET, 'utf8');
     const en = fs.readFileSync(EN_UI, 'utf8');
     const pt = fs.readFileSync(PT_UI, 'utf8');
-    ['irPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabAcIr','irBtnSendNow','irBtnLearnSave','irNoCalendar'].forEach(function (k) {
+    ['irPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabAcIr','irBtnSendNow','irLearnProfileLbl','irNoCalendar'].forEach(function (k) {
+      assert(en.indexOf('"irBtnSend":') >= 0 && pt.indexOf('"irBtnSend":') >= 0, 'irBtnSend i18n');
       assert(asset.indexOf('data-i18n=\'' + k + '\'') >= 0 || asset.indexOf('data-i18n="' + k + '"') >= 0, 'asset has ' + k);
       assert(en.indexOf('"' + k + '"') >= 0, 'en has ' + k);
       assert(pt.indexOf('"' + k + '"') >= 0, 'pt has ' + k);
@@ -143,14 +144,14 @@ async function boot(opts) {
     t.doc.getElementById('irActiveBrand').value = 'haier';
     t.doc.getElementById('irTempSet').value = '22';
     t.doc.getElementById('irModeSet').value = 'heat';
-    t.doc.getElementById('irSaveConfig').click();
+    t.doc.getElementById('irSaveAll').click();
     await wait(40);
     const post = t.calls.find(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
     assert(!!post, 'config POST sent');
     const body = JSON.parse(post.init.body);
     assertEq(body.haier.temp_c, 22, 'temp posted');
     assertEq(body.haier.mode, 'heat', 'mode posted');
-    assert(t.doc.getElementById('irConfigMsg').textContent.length > 0, 'save message shown');
+    assert(t.doc.getElementById('irSaveAllMsg').textContent.length > 0, 'save message shown');
     t.dom.window.close();
   }
 
@@ -159,9 +160,9 @@ async function boot(opts) {
     const t = await boot();
     t.doc.getElementById('irActiveBrand').value = 'haier';
     t.doc.getElementById('irTempSet').value = '99';
-    t.doc.getElementById('irSaveConfig').click();
+    t.doc.getElementById('irSaveAll').click();
     await wait(40);
-    const msg = t.doc.getElementById('irConfigMsg').textContent;
+    const msg = t.doc.getElementById('irSaveAllMsg').textContent;
     assert(msg.toLowerCase().indexOf('invalid') >= 0 || msg.length > 0, 'error shown');
     t.dom.window.close();
   }
@@ -190,7 +191,7 @@ async function boot(opts) {
     await wait(30);
     assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/stop') === 0; }), 'learn stop called');
     t.doc.getElementById('irLearnName').value = 'power_on';
-    t.doc.getElementById('irLearnSave').click();
+    t.doc.getElementById('irSaveAll').click();
     await wait(40);
     const save = t.calls.find(function (c) { return c.url.indexOf('/api/ir/learn/save') === 0; });
     assert(!!save, 'learn save called');
@@ -234,8 +235,12 @@ async function boot(opts) {
     t.doc.getElementById('irWkAction').querySelector('#irWkMode').value = '1';
     t.doc.getElementById('irWkAction').querySelector('#irWkTemp').value = '21';
     t.doc.getElementById('irWkAdd').click();
-    await wait(50);
+    await wait(10);
     var posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
+    assertEq(posts.length, 0, 'add does not auto-save');
+    t.doc.getElementById('irSaveAll').click();
+    await wait(50);
+    posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
     assert(posts.length >= 1, 'schedule POST sent');
     var body = JSON.parse(posts[posts.length - 1].init.body);
     assert(!!body.schedule, 'schedule in POST body');
@@ -244,8 +249,13 @@ async function boot(opts) {
     assertEq(body.schedule.weekly[1].action.state.tempC, 21, 'new weekly temp');
     // delete a municipal holiday posts updated schedule
     t.doc.querySelector('#irMunBody .ir-del').click();
+    await wait(10);
+    posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
+    var nBefore = posts.length;
+    t.doc.getElementById('irSaveAll').click();
     await wait(50);
     posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
+    assert(posts.length > nBefore, 'delete saved with bottom save');
     body = JSON.parse(posts[posts.length - 1].init.body);
     assertEq(body.schedule.municipalHolidays.length, 0, 'municipal deleted');
     t.dom.window.close();
@@ -317,7 +327,7 @@ async function boot(opts) {
     t.doc.getElementById('irPF0_target').value = '23.5';
     t.doc.getElementById('irPF0_minOn').value = '240';
     t.doc.getElementById('irAdaptiveMax').value = '15';
-    t.doc.getElementById('irProfSave').click();
+    t.doc.getElementById('irSaveAll').click();
     await wait(50);
     var posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/config') === 0 && c.init.method === 'POST'; });
     assert(posts.length >= 1, 'profiles POST sent');

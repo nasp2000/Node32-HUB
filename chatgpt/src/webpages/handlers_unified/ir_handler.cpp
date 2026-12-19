@@ -15,6 +15,11 @@
 #include "../../languages/lang_active.h"
 #include "../../sensors/sensor_aht20_bmp280.h"
 #include <ArduinoJson.h>
+#if ENABLE_WIFI==1
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#endif
 #include "../../psram_helpers.h"
 #include <LittleFS.h>
 #include <stdio.h>
@@ -439,7 +444,7 @@ void handleIrAcSendPost(HttpRequest& req, HttpResponse& res) {
     IrAc::Brand brand;
     if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
     IrConfigStore::IrConfig cfg; loadIrConfig(cfg);
-    IrAc::State st = (brand == IrAc::kBrandBekko) ? cfg.bekko : cfg.haier;
+    IrAc::State st = (brand == IrAc::kBrandBeko) ? cfg.bekko : cfg.haier;
     String serr;
     if (doc["state"].is<JsonObjectConst>()) {
         if (!stateFromJson(doc["state"], st, serr)) { sendBadRequest(res, serr.c_str()); return; }
@@ -453,7 +458,7 @@ void handleIrAcSendPost(HttpRequest& req, HttpResponse& res) {
     if (n == 0) { sendBadRequest(res, "encode failed"); return; }
     bool sent = IrTx::sendRaw(timings, n);
     // Persist last state for the brand (atomic) so status reflects it.
-    if (brand == IrAc::kBrandBekko) cfg.bekko = st; else cfg.haier = st;
+    if (brand == IrAc::kBrandBeko) cfg.bekko = st; else cfg.haier = st;
     IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend());
     irRuntimeNoteAction(st, sent);
     SpiRamJsonDocument out(256);
@@ -474,7 +479,7 @@ void handleIrOverridePost(HttpRequest& req, HttpResponse& res) {
     if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
     IrConfigStore::IrConfig cfg;
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
-    IrAc::State st = (brand == IrAc::kBrandBekko) ? cfg.bekko : cfg.haier;
+    IrAc::State st = (brand == IrAc::kBrandBeko) ? cfg.bekko : cfg.haier;
     String serr;
     if (doc["state"].is<JsonObjectConst>()) {
         if (!stateFromJson(doc["state"], st, serr)) { sendBadRequest(res, serr.c_str()); return; }
@@ -533,6 +538,158 @@ void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res) {
     out["ok"] = true;
     out["count"] = (uint32_t)cfg.learned.count;
     String body; serializeJson(out, body); res.sendJson(body);
+}
+
+void handleIrLearnDeletePost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(256);
+    if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    const char* name = doc["name"] | "";
+    if (!name[0]) { sendBadRequest(res, "name required"); return; }
+    IrConfigStore::IrConfig cfg;
+    if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
+    if (!IrLearning::remove(cfg.learned, name)) { sendBadRequest(res, "command not found"); return; }
+    if (!IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend())) {
+        res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"save failed\"}")); return;
+    }
+    SpiRamJsonDocument out(256);
+    out["ok"] = true;
+    out["count"] = (uint32_t)cfg.learned.count;
+    String body; serializeJson(out, body); res.sendJson(body);
+}
+
+void handleIrLearnSendPost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(256);
+    if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    const char* name = doc["name"] | "";
+    if (!name[0]) { sendBadRequest(res, "name required"); return; }
+    IrConfigStore::IrConfig cfg;
+    if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
+    const IrLearning::Command* cmd = IrLearning::get(cfg.learned, name);
+    if (!cmd) { sendBadRequest(res, "command not found"); return; }
+    bool sent = IrTx::sendRaw(cmd->timings, cmd->count);
+    SpiRamJsonDocument out(256);
+    out["ok"] = sent;
+    out["sent"] = sent;
+    out["name"] = cmd->name;
+    out["button"] = cmd->button;
+    if (!sent) out["msg"] = "tx not available";
+    String body; serializeJson(out, body);
+    if (!sent) res.code = 503;
+    res.sendJson(body);
+}
+
+void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res) {
+    int year = getQueryInt(req.query, "year", 0);
+    if (year == 0) {
+        time_t nowT = time(nullptr);
+        struct tm lt;
+        if (nowT > 1700000000 && localtime_r(&nowT, &lt) != nullptr) year = lt.tm_year + 1900;
+    }
+    if (year < 2000 || year > 2100) { sendBadRequest(res, "invalid year"); return; }
+    String country = getQueryStr(req.query, "country");
+    country.toUpperCase();
+    if (country.length() != 2) country = "";
+
+#if ENABLE_WIFI==1
+    if (country.length() == 0 && WiFi.status() == WL_CONNECTED) {
+        HTTPClient http;
+        http.setReuse(false);
+        http.setTimeout(5000);
+        if (http.begin("http://ip-api.com/json/?fields=status,countryCode")) {
+            int code = http.GET();
+            if (code == HTTP_CODE_OK) {
+                String payload = http.getString();
+                SpiRamJsonDocument gd(512);
+                if (!deserializeJson(gd, payload)) {
+                    const char* cc = gd["countryCode"] | "";
+                    if (strlen(cc) == 2) { country = cc; country.toUpperCase(); }
+                }
+            }
+            http.end();
+        }
+    }
+#endif
+    if (country.length() != 2) country = "PT";
+
+    static String s_cacheKey;
+    static String s_cacheBody;
+    static uint32_t s_cacheMs = 0;
+    String key = country + ":" + String(year);
+    uint32_t nowMs = (uint32_t)millis();
+    if (s_cacheKey == key && s_cacheBody.length() > 0 && (uint32_t)(nowMs - s_cacheMs) < 21600000u) {
+        res.sendJson(s_cacheBody);
+        return;
+    }
+
+    SpiRamJsonDocument out(4096);
+    out["ok"] = true;
+    out["country"] = country;
+    out["year"] = year;
+    JsonArray arr = out.createNestedArray("holidays");
+    bool fetched = false;
+#if ENABLE_WIFI==1
+    if (WiFi.status() == WL_CONNECTED) {
+        String url = String("https://date.nager.at/api/v3/PublicHolidays/") + String(year) + "/" + country;
+        WiFiClientSecure cli;
+        cli.setInsecure();
+        cli.setTimeout(6000);
+        HTTPClient http;
+        http.setReuse(false);
+        http.setTimeout(7000);
+        if (http.begin(cli, url)) {
+            int code = http.GET();
+            if (code == HTTP_CODE_OK) {
+                String payload = http.getString();
+                SpiRamJsonDocument src(8192);
+                if (!deserializeJson(src, payload) && src.is<JsonArrayConst>()) {
+                    JsonArrayConst ja = src.as<JsonArrayConst>();
+                    int n = 0;
+                    for (JsonObjectConst o : ja) {
+                        if (n >= 24) break;
+                        const char* dt = o["date"] | "";
+                        const char* nm = o["localName"] | (o["name"] | "");
+                        if (!dt[0]) continue;
+                        JsonObject h = arr.createNestedObject();
+                        h["date"] = dt;
+                        h["name"] = nm;
+                        n++;
+                    }
+                    fetched = true;
+                    out["source"] = "nager";
+                }
+            }
+            http.end();
+        }
+    }
+#endif
+    if (!fetched) {
+        out["source"] = (country == "PT") ? "pt-builtin" : "unavailable";
+        if (country == "PT") {
+            static const uint8_t mdays[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
+            bool leap = ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0));
+            for (int m = 1; m <= 12; m++) {
+                int dm = mdays[m - 1] + ((m == 2 && leap) ? 1 : 0);
+                for (int d = 1; d <= dm; d++) {
+                    IrSchedule::Date dd = {(int16_t)year, (uint8_t)m, (uint8_t)d};
+                    if (IrSchedule::isPortugueseNationalHoliday(dd)) {
+                        char buf[16];
+                        snprintf(buf, sizeof(buf), "%04d-%02d-%02d", year, m, d);
+                        JsonObject h = arr.createNestedObject();
+                        h["date"] = buf;
+                        h["name"] = "Feriado nacional";
+                    }
+                }
+            }
+        }
+    }
+    if (out.overflowed()) {
+        res.code = 500;
+        res.sendJson(F("{\"ok\":false,\"msg\":\"holidays too large\"}"));
+        return;
+    }
+    String body; serializeJson(out, body);
+    s_cacheKey = key; s_cacheBody = body; s_cacheMs = nowMs;
+    res.sendJson(body);
 }
 
 void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {

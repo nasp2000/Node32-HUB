@@ -332,7 +332,7 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
     if (idx >= IrConfigStore::kProfileCount) idx = 0;
     IrControl::Profile base = s_cfg.profiles[idx];
     if (!base.valid) return;
-    uint8_t brand = (s_cfg.bekkoEnabled && !s_cfg.haierEnabled) ? (uint8_t)IrAc::kBrandBekko : (uint8_t)IrAc::kBrandHaier;
+    uint8_t brand = (s_cfg.bekkoEnabled && !s_cfg.haierEnabled) ? (uint8_t)IrAc::kBrandBeko : (uint8_t)IrAc::kBrandHaier;
     irRuntimeRunControl(base, brand, IrLog::kActionAuto, (uint32_t)t);
 }
 

@@ -345,7 +345,7 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_RADIO (default active) -->
         <div id="pck-n16r8-ir" class="pck-content">
             <h2>&#10052; PACK_IR: Node32-IR</h2>
-            <p>Enables: IR_CLIMATE (Haier/Bekko AC + raw learning), IR_SCHEDULE (weekly, exceptions, vacations, temporary, PT holidays, Europe/Lisbon DST), WEATHER_STATION, AHT20/BMP280, PAGE_IR, PAGE_WEATHER, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, RS232, MQ135, HX711, INA226, MAX31865, PROXIMITY, UDA1334A, RADIO.</p>
+            <p>Enables: IR_CLIMATE (Haier/Beko AC + raw learning), IR_SCHEDULE (weekly, exceptions, vacations, temporary, PT holidays, Europe/Lisbon DST), WEATHER_STATION, AHT20/BMP280, PAGE_IR, PAGE_WEATHER, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, RS232, MQ135, HX711, INA226, MAX31865, PROXIMITY, UDA1334A, RADIO.</p>
             <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-ir.local</code>. Storage: Flash LittleFS at <code>/config/ir.json</code> and <code>/data</code> (no TF socket, <code>ENABLE_SDCARD=0</code>). Pages: <code>/ir</code> (Climate / IR) and <code>/weather</code> (Weather Station).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">4</td><td>IR TX</td><td>TSAL6200 emitter, 38 kHz carrier (RMT), <code>IR_TX_PIN</code></td></tr>

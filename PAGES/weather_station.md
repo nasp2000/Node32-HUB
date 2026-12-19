@@ -15,22 +15,26 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
   `ENABLE_WEATHER_STATION==1`):
   - `GET /api/weather/now` — JSON < 4 KB: `temp_c`, `humidity_pct`,
     `pressure_hpa`, `temp_bmp280_c`, `dew_point_c`, `heat_index_c`,
-    `aht20_ok`/`bmp280_ok`, `valid`, `trends{temperature,pressure,valid}`.
-    Tendências comparam a amostra mais recente com a mais antiga do anel de
-    histórico (limiares 0,5 °C / 0,5 hPa).
-  - `GET /api/weather/history?range=24h|7d&offset=&limit=&format=csv` —
-    paginado (`limit` 1..40 JSON / 1..120 CSV, resposta < 4 KB; histórico faz merge dos ficheiros `.chart` persistidos (SD ou LittleFS mirror) com a cauda do anel PSRAM); `format=csv` devolve
-    `ts,temp_c,humidity_pct,pressure_hpa` com cabeçalho.
+    `aht20_ok`/`bmp280_ok`, `valid`, `trends{temperature,pressure,temp_30m,temp_1h,temp_30m_c,temp_1h_c,valid}`,
+    `time{valid,epoch,local}` (hora NTP do dispositivo).
+  - `GET /api/weather/history?range=24h|7d&offset=&limit=` — paginado
+    (`limit` 1..40, resposta JSON < 4 KB; sem CSV; merge dos ficheiros `.chart`
+    persistidos em SD ou LittleFS mirror com a cauda do anel PSRAM).
+  - `GET /api/weather/outdoor` — previsão exterior (cache 10 min): localização
+    por IP do Wi-Fi (`ip-api.com`) e previsão `api.open-meteo.com` (atual + 6
+    dias); sem Wi-Fi/serviço devolve `{ok:false}`.
 - Tendências: cartões `ΔT 30 min` e `ΔT 1 h` calculados sobre o anel de histórico quando há amostras suficientes; sem amostras mostram `--`.
 - UI inclui estatísticas min/max/média do período carregado.
 - UI (`page_weather_asset.h`, renderer `weather_page_renderer.cpp`, rota `/weather`):
-  cartões de temperatura, humidade, pressão, tendência (setas ↑/↓/→), ponto de
-  orvalho, índice de calor e validade das sondas; selector 24 h/7 d com gráfico
-  Chart.js (T/humidade/pressão); botão Exportar CSV; strings em
-  `lang_en_ui.h`/`lang_pt_ui.h` (`weather*`). Valores inválidos/sem leitura
-  mostram `--`/`Invalid sensor` (só usa `lastReading` com `r.valid` e sondas
-  disponíveis).
-- Âmbito: **sem fonte exterior** — a estação usa apenas a temperatura/humidade/pressão do sensor da build (AHT20/BMP280); não há comparação interior/exterior nem tendência exterior.
+  dashboard full-screen em gradiente azul, sem CSV; botão **Home** standard no
+  topo e **Save** no fundo (guarda o intervalo 24 h/7 d em `localStorage`).
+  Relógio/data NTP do dispositivo, localização do Wi-Fi, previsão exterior
+  (atual + 5 dias), widget interior com as medições da build (temperatura,
+  humidade, pressão, tendências, ΔT 30 min/1 h, orvalho, índice de calor,
+  sondas), estatísticas do período e gráfico Chart.js local; todos os controlos
+  com `title` + `data-i18n-title`, strings EN/PT (`weather*`). Valores
+  inválidos/sem leitura mostram `--`/`Invalid sensor`.
+- Âmbito: as medições interiores vêm apenas do sensor da build (AHT20/BMP280); a previsão exterior vem da localização IP do Wi-Fi + Open-Meteo (não há sensor exterior nem comparação interior/exterior numérica).
 - Testes: `tests/native/test_weather_station.cpp` (12 casos) e
   `tests/native/test_weather_routes_contract.cpp` (4 casos); página web coberta
   por `tests/web/test_weather.js` + fixture `tests/web/pages/weather.html`.

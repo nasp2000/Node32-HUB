@@ -207,7 +207,7 @@ TEST_CASE("schedule: config JSON round-trip preserves schedule and keeps backwar
     cfg.schedule.weekly[0].daysMask = (uint8_t)(1u << 2); // Tuesday
     cfg.schedule.weekly[0].start = Tm(8,30);
     cfg.schedule.weekly[0].end = Tm(17,45);
-    cfg.schedule.weekly[0].action = Act(true, IrAc::kModeHeat, 21, IrAc::kFanLow, IrAc::kBrandBekko);
+    cfg.schedule.weekly[0].action = Act(true, IrAc::kModeHeat, 21, IrAc::kFanLow, IrAc::kBrandBeko);
     cfg.schedule.exceptions[0].used = true;
     cfg.schedule.exceptions[0].enabled = true;
     cfg.schedule.exceptions[0].date = D(2026,12,24);
@@ -234,7 +234,7 @@ TEST_CASE("schedule: config JSON round-trip preserves schedule and keeps backwar
     CHECK(out.schedule.weekly[0].daysMask == (uint8_t)(1u << 2));
     CHECK(out.schedule.weekly[0].start.hour == 8);
     CHECK(out.schedule.weekly[0].end.minute == 45);
-    CHECK(out.schedule.weekly[0].action.brand == IrAc::kBrandBekko);
+    CHECK(out.schedule.weekly[0].action.brand == IrAc::kBrandBeko);
     CHECK(out.schedule.weekly[0].action.state.tempC == 21);
     CHECK(out.schedule.exceptions[0].used == true);
     CHECK(compareDate(out.schedule.exceptions[0].date, D(2026,12,24)) == 0);
@@ -260,7 +260,7 @@ TEST_CASE("schedule: parseScheduleJson validates config API payload and rejects 
     CHECK_FALSE(sc.holidayAsSunday);
     CHECK(sc.weekly[0].used);
     CHECK(sc.weekly[0].start.hour == 7);
-    CHECK(sc.weekly[0].action.brand == IrAc::kBrandBekko);
+    CHECK(sc.weekly[0].action.brand == IrAc::kBrandBeko);
     CHECK(sc.weekly[0].action.state.tempC == 22);
 
     const char* bad = "{\"enabled\":true,\"weekly\":[{\"enabled\":true,\"daysMask\":5,\"start\":{\"hour\":25,\"minute\":0},\"end\":{\"hour\":19,\"minute\":0}}]}";

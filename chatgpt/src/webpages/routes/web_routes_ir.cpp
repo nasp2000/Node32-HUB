@@ -17,7 +17,10 @@ void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("POST", "/api/ir/learn/start",   handleIrLearnStartPost);
     registerApiRoute("POST", "/api/ir/learn/stop",    handleIrLearnStopPost);
     registerApiRoute("POST", "/api/ir/learn/save",    handleIrLearnSavePost);
+    registerApiRoute("POST", "/api/ir/learn/delete",  handleIrLearnDeletePost);
+    registerApiRoute("POST", "/api/ir/learn/send",    handleIrLearnSendPost);
     registerApiRoute("GET",  "/api/ir/schedule/next", handleIrScheduleNextGet);
+    registerApiRoute("GET",  "/api/ir/holidays",       handleIrHolidaysGet);
 
     registerPageGet("/ir", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

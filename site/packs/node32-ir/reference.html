@@ -56,7 +56,8 @@
           <tr><td><code>/api/ir/learn/start|stop|save</code></td><td>POST</td><td>Capture and save raw IR commands</td></tr>
           <tr><td><code>/api/ir/schedule/next</code></td><td>GET</td><td>Next transitions (up to 10)</td></tr>
           <tr><td><code>/api/weather/now</code></td><td>GET</td><td>Current readings, dew point, heat index, trends, probe flags</td></tr>
-          <tr><td><code>/api/weather/history</code></td><td>GET</td><td>History <code>range=24h|7d</code>, <code>offset</code>, <code>limit</code>, <code>format=csv</code></td></tr>
+          <tr><td><code>/api/weather/history</code></td><td>GET</td><td>History <code>range=24h|7d</code>, <code>offset</code>, <code>limit</code></td></tr>
+          <tr><td><code>/api/weather/outdoor</code></td><td>GET</td><td>Outdoor forecast and Wi-Fi IP location (Open-Meteo)</td></tr>
         </tbody>
       </table>
     </section>
@@ -73,7 +74,7 @@
       <h2>Pages</h2>
       <ul>
         <li><code>/ir</code> — Sala, Programação, Perfis, A/C &amp; IR, Calendário (EN/PT, tooltips on controls).</li>
-        <li><code>/weather</code> — Climate cards, ΔT trends, statistics, 24 h/7 d chart, CSV export (EN/PT, tooltips on controls).</li>
+        <li><code>/weather</code> — Full-screen dashboard: NTP clock, Wi-Fi location, outdoor forecast, indoor build sensor widget, ΔT trends, statistics and local chart (EN/PT, tooltips on controls).</li>
       </ul>
     </section>
   </main>

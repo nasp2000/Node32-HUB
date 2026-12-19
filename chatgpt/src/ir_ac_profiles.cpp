@@ -53,20 +53,20 @@ bool validState(const State& s) {
 const char* brandName(Brand b) {
     switch (b) {
         case kBrandHaier: return "haier";
-        case kBrandBekko: return "bekko";
+        case kBrandBeko: return "bekko";
         default: return "unknown";
     }
 }
 
 bool brandFromName(const char* name, Brand& out) {
     if (!name) return false;
-    // accept bekko/beko
+    // accept beko (legacy spelling also accepted)
     const char* n = name;
     bool isHaier = (n[0]=='h'||n[0]=='H') && (n[1]=='a'||n[1]=='A') && (n[2]=='i'||n[2]=='I') && (n[3]=='e'||n[3]=='E') && (n[4]=='r'||n[4]=='R') && n[5]=='\0';
     if (isHaier) { out = kBrandHaier; return true; }
-    bool isBekko = (n[0]=='b'||n[0]=='B') && (n[1]=='e'||n[1]=='E') && (n[2]=='k'||n[2]=='K') && (n[3]=='k'||n[3]=='K') && (n[4]=='o'||n[4]=='O') && n[5]=='\0';
+    bool isBekoLegacy = (n[0]=='b'||n[0]=='B') && (n[1]=='e'||n[1]=='E') && (n[2]=='k'||n[2]=='K') && (n[3]=='k'||n[3]=='K') && (n[4]=='o'||n[4]=='O') && n[5]=='\0';
     bool isBeko  = (n[0]=='b'||n[0]=='B') && (n[1]=='e'||n[1]=='E') && (n[2]=='k'||n[2]=='K') && (n[3]=='o'||n[3]=='O') && n[4]=='\0';
-    if (isBekko || isBeko) { out = kBrandBekko; return true; }
+    if (isBeko || isBekoLegacy) { out = kBrandBeko; return true; }
     return false;
 }
 

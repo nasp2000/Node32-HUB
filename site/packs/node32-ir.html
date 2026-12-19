@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Node32-IR · Node32-HUB</title>
-<meta name="description" content="Node32-IR firmware for ESP32-S3 N16R8: infrared A/C control (Haier/Bekko), temperature profiles, schedules, weather station and CSV/email reports.">
+<meta name="description" content="Node32-IR firmware for ESP32-S3 N16R8: infrared A/C control (Haier/Beko), temperature profiles, schedules, weather station and CSV/email reports.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/print.css" media="print">
@@ -35,7 +35,7 @@
 
   <section class="product-head">
     <h1>Node32-IR</h1>
-    <p>Climate station with infrared control of Haier and Bekko/Beko air conditioners, room temperature control, weekly schedules, holidays and a weather station on an ESP32-S3 N16R8.</p>
+    <p>Climate station with infrared control of Haier and Beko air conditioners, room temperature control, weekly schedules, holidays and a weather station on an ESP32-S3 N16R8.</p>
   </section>
 
   <a class="refstrip" href="node32-ir/reference.html">
@@ -51,10 +51,10 @@
     <section>
       <h2>What it does</h2>
       <ul>
-        <li><b>Infrared A/C control:</b> own MIT NEC/raw transmitter and receiver, Haier and Bekko/Beko state encoders, raw command learning, manual send and 30/60/120 min override.</li>
+        <li><b>Infrared A/C control:</b> own MIT NEC/raw transmitter and receiver, Haier and Beko state encoders, raw command learning, manual send and 30/60/120 min override.</li>
         <li><b>Temperature control:</b> hysteresis, <code>min_on</code>/<code>min_off</code>, five base profiles (Comfort, Eco, Night, Away, Vacation), sensor fault → OFF and adaptive start learning.</li>
         <li><b>Schedules:</b> weekly blocks, date exceptions, vacations, temporary programs, Portuguese national and municipal holidays, Europe/Lisbon DST.</li>
-        <li><b>Weather station:</b> AHT20 temperature/humidity and BMP280 pressure, dew point, heat index, trends (including ΔT 30 min / 1 h), history chart 24 h / 7 d and CSV export on a dedicated <code>/weather</code> page.</li>
+        <li><b>Weather station:</b> AHT20 temperature/humidity and BMP280 pressure, dew point, heat index, trends (including ΔT 30 min / 1 h), history chart 24 h / 7 d and a full-screen outdoor forecast + indoor build sensor dashboard on a dedicated <code>/weather</code> page.</li>
         <li><b>Logging:</b> daily IR CSV on the shared storage sink, <code>[IR]</code> RX lines for alerts and EMAILDAY summary.</li>
       </ul>
     </section>
@@ -69,7 +69,7 @@
       <h2>Pages</h2>
       <ul>
         <li><b>/ir</b> — Sala (live state, manual send, override), Programação (weekly/exceptions/vacations/temporary/municipal), Perfis (A/C base + temperature profiles + adaptive start), A/C &amp; IR (learning), Calendário (month grid + next transitions).</li>
-        <li><b>/weather</b> — cards, trends, period statistics, 24 h / 7 d chart and CSV export.</li>
+        <li><b>/weather</b> — full-screen dashboard with NTP clock, Wi-Fi IP location, outdoor forecast, indoor build sensor widget, trends, statistics and local chart.</li>
       </ul>
     </section>
   </main>

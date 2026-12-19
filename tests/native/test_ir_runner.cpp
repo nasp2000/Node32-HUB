@@ -176,13 +176,13 @@ TEST_CASE("runner: disabled schedule resets applied state") {
 
 TEST_CASE("runner: brand is preserved in off transition") {
     ScheduleConfig cfg = CfgWithWeekly();
-    cfg.weekly[0].action = Act(true, IrAc::kModeCool, 24, IrAc::kBrandBekko);
+    cfg.weekly[0].action = Act(true, IrAc::kModeCool, 24, IrAc::kBrandBeko);
     State s; init(s);
     step(cfg, DT(2026, 6, 15, 10, 0), s);
     Step st = step(cfg, DT(2026, 6, 15, 18, 0), s);
     CHECK(st.shouldSend);
     CHECK_FALSE(st.hasAction);
-    CHECK(st.action.brand == IrAc::kBrandBekko);
+    CHECK(st.action.brand == IrAc::kBrandBeko);
     CHECK_FALSE(st.action.state.power);
 }
 
