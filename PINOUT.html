@@ -315,7 +315,7 @@ MAX31865 VSPI (override MISO and CS from defaults!):
 
         <!-- PACK_RS232 -->
         <div id="pck-n16r8-rs232" class="pck-content">
-            <h2>&#128225; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, Amada, IPG, email, FTP)</h2>
+            <h2>&#128268; PACK_RS232: Node32-RS232 (RS232 terminal, TDK-Lambda, Amada, IPG, email, FTP)</h2>
             <p>Enables: RS232 (+ charts, XON/XOFF), TDK_LAMBDA, STRUCTURES_PAGE (Amada ISQ20), IPG_LASER, SMTP, SCHEDULER, FTP_CLIENT, FILESYSTEM, LCD_SCREEN, NTP, MDNS, PAGE_MONITOR, PAGE_FILES, PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, PAGE_FTP. Disables: ETHERNET, SDCARD, DB25, SNIFFER, CAMERA, MODBUS, CAN, TELNET, all sensors, UDA1334A, ASYNC_WEBSOCKET.</p>
             <p>The three instruments (TDK-Lambda, Amada, IPG Laser) share <strong>UART2</strong>: the <code>/rs232</code> &rarr; <strong>Modules</strong> tab keeps at most one active, applies that device's default link on activation (TDK 9600&nbsp;8N1/1.5&nbsp;s, Amada 115200&nbsp;8N1, IPG 57600&nbsp;8N1) and marks the other two inactive. <strong>Deactivate all</strong> frees the port for other RS232 links; the Configuration tab can always override the active profile.</p>
             <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>node32-rs232.local</code>. PSRAM is a storage layer, not a pack: this build keeps its configuration and logs in LittleFS on flash.</p>
@@ -882,7 +882,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
         </div>
 
         <div id="pck-p4-modbus" class="pck-content">
-            <h2>&#128268; PACK_P4_MODBUS: Node32-TCP</h2>
+            <h2>&#127760; PACK_P4_MODBUS: Node32-TCP</h2>
             <p>Enables: MODBUS_TCP (master + slave :502), ETHERNET (RMII + IP101GRI), WIFI (C6),
                SDCARD, SMTP, NTP, OTA, FTP upload, charts (Modbus series), recipients/alerts, commands.
                Disables: RS232, MODBUS_RTU/RS485, DB25, sniffer, TELNET, GRBL, USB host, camera, CAN,

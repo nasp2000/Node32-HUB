@@ -26,7 +26,7 @@
 #define PACK_SYSTEM_NAME   "Node32-TCP"
 #define PACK_BRAND_NAME    "Node32-TCP"
 #define PACK_EMAIL_SUBJECT "Node32-TCP"
-#define PACK_EMOJI         "🔌"
+#define PACK_EMOJI         "🌐"
 
 // --- Two networks at once: Ethernet for the machine, WiFi for the internet ---
 #undef ENABLE_WIFI

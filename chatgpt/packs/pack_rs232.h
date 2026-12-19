@@ -4,7 +4,7 @@
 // Board lock:   ESP32-S3 N16R8 only
 // System name:  Node32-RS232
 // AP SSID:      NODE32-HUB
-// Branding:     enabled, emoji 🤖, name "Node32-RS232"
+// Branding:     enabled, emoji 🔌, name "Node32-RS232"
 // Access page:  NOT restricted
 //
 // Features ON:  WIFI, WIFI_WEB_SERVER, NTP, OTA, HTTP_BASIC_AUTH, SMTP,
@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 #define PACK_SYSTEM_NAME "Node32-RS232"
 #define PACK_EMAIL_SUBJECT "Node32-RS232"
-#define PACK_EMOJI "🤖"
+#define PACK_EMOJI "🔌"
 #define PACK_BRAND_NAME "Node32-RS232"
 
 #if (defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1) || \
