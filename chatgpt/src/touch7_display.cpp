@@ -833,6 +833,14 @@ static void evtReboot(lv_event_t* e) {
 
 bool Touch7Display::begin() {
     if (_ready) return true;
+#if defined(TOUCH7_TEST_NO_PANEL) && TOUCH7_TEST_NO_PANEL
+    // Diagnostic build (PLATFORMIO_BUILD_FLAGS=-DTOUCH7_TEST_NO_PANEL=1):
+    // skip panel/expander init so serial+web tell whether the RGB path or its
+    // backlight load triggers a reset loop.
+    T7LOG("TEST: panel disabled (TOUCH7_TEST_NO_PANEL)");
+    log_i("[TOUCH7] TEST: panel disabled (TOUCH7_TEST_NO_PANEL)");
+    return false;
+#endif
     // NOTE: log_i goes to UART0 (visible on the UART monitor even when USB
     // CDC is not enumerated yet). Steps pinpoint an early-boot I2C abort.
     T7LOG("step 1: begin entry");
