@@ -9,8 +9,8 @@
 #define IR_SCHEDULE_POLL_S 30
 #endif
 
-#if ENABLE_IR_CLIMATE==1
 #include "ir_ac_profiles.h"
+#if ENABLE_IR_CLIMATE==1
 void irRuntimeNoteAction(const IrAc::State& st, bool sent);
 void irRuntimeReloadConfig();
 void irRuntimeTick();
