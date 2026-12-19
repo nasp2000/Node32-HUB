@@ -106,8 +106,7 @@ async function boot(opts) {
     const asset = fs.readFileSync(ASSET, 'utf8');
     const en = fs.readFileSync(EN_UI, 'utf8');
     const pt = fs.readFileSync(PT_UI, 'utf8');
-    ['irConfigPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabAcIr','irBtnSendNow','irLearnProfileLbl','irNoCalendar'].forEach(function (k) {
-      assert(en.indexOf('"irBtnSend":') >= 0 && pt.indexOf('"irBtnSend":') >= 0, 'irBtnSend i18n');
+    ['irPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabCalendar','irConfigPageBtn','irNoCalendar'].forEach(function (k) {
       assert(asset.indexOf('data-i18n=\'' + k + '\'') >= 0 || asset.indexOf('data-i18n="' + k + '"') >= 0, 'asset has ' + k);
       assert(en.indexOf('"' + k + '"') >= 0, 'en has ' + k);
       assert(pt.indexOf('"' + k + '"') >= 0, 'pt has ' + k);
@@ -131,9 +130,9 @@ async function boot(opts) {
   {
     const t = await boot();
     const btns = t.doc.querySelectorAll('.tab-btn');
-    btns[3].click(); // A/C & IR
+    btns[3].click(); // Calendar
     await wait(10);
-    assert(t.doc.getElementById('tab-acir').classList.contains('active'), 'acir tab active');
+    assert(t.doc.getElementById('tab-calendar').classList.contains('active'), 'calendar tab active');
     assert(!t.doc.getElementById('tab-room').classList.contains('active'), 'room hidden');
     t.dom.window.close();
   }
@@ -170,7 +169,7 @@ async function boot(opts) {
   // 6. send state posts brand+state
   {
     const t = await boot();
-    t.doc.getElementById('irSendNow').click();
+    t.doc.getElementById('irPowerOn').click();
     await wait(40);
     const post = t.calls.find(function (c) { return c.url.indexOf('/api/ir/ac/send') === 0; });
     assert(!!post, 'send POST');
@@ -178,34 +177,6 @@ async function boot(opts) {
     assertEq(body.brand, 'haier', 'brand sent');
     assertEq(body.state.power, true, 'state sent');
     assert(t.doc.getElementById('irSendMsg').textContent.length > 0, 'send msg shown');
-    t.dom.window.close();
-  }
-
-  // 7. learn start/stop/save
-  {
-    const t = await boot();
-    t.doc.getElementById('irLearnStart').click();
-    await wait(30);
-    assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/start') === 0; }), 'learn start called');
-    t.doc.getElementById('irLearnStop').click();
-    await wait(30);
-    assert(t.calls.some(function (c) { return c.url.indexOf('/api/ir/learn/stop') === 0; }), 'learn stop called');
-    t.doc.getElementById('irLearnName').value = 'power_on';
-    t.doc.getElementById('irSaveAll').click();
-    await wait(40);
-    const save = t.calls.find(function (c) { return c.url.indexOf('/api/ir/learn/save') === 0; });
-    assert(!!save, 'learn save called');
-    const body = JSON.parse(save.init.body);
-    assertEq(body.name, 'power_on', 'learn name');
-    assertEq(body.button, 'ON', 'learn button');
-    t.dom.window.close();
-  }
-
-  // 8. learned table renders
-  {
-    const t = await boot();
-    const body = t.doc.getElementById('irLearnBody').textContent;
-    assert(body.indexOf('power_on') >= 0, 'learned command shown');
     t.dom.window.close();
   }
 

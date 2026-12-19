@@ -174,6 +174,7 @@ const LangStrings LANG_PT PROGMEM = {
     /* pageTitleAmbient     */ "🌡️ Sensor Ambiental",
     /* pageTitleNetSniffer  */ "📡 Sniffer de Rede",
     /* pageTitleIr          */ "🌡️ Clima IR",
+    /* pageTitleIrConfig    */ "⚙️ Configuração IR",
     /* pageTitleWeather     */ "🌦️ Estação Meteorológica",
 
     // --- API messages surfaced in the browser (JSON responses) ---
@@ -418,6 +419,7 @@ const LangStrings LANG_EN PROGMEM = {
     /* pageTitleAmbient     */ "🌡️ Environment Sensor",
     /* pageTitleNetSniffer  */ "📡 Network Sniffer",
     /* pageTitleIr          */ "🌡️ IR Climate",
+    /* pageTitleIrConfig    */ "⚙️ IR Configuration",
     /* pageTitleWeather     */ "🌦️ Weather Station",
 
     // --- API messages surfaced in the browser (JSON responses) ---

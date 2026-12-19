@@ -47,10 +47,9 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 .chk-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0;font-size:12px}
 </style>
 <main class='page ir-page'><div class='wrap'>
-  <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a></div>
-  <h1 data-i18n='irConfigPageTitle'>⚙️ IR Configuration</h1>
+  <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='otaTipHome'>🏠 Home</a> <a href='/ir-config' class='btn' data-i18n='irConfigPageBtn' title='IR configuration' data-i18n-title='irConfigPageBtn'>⚙️ Configuration</a></div>
+  <h1 data-i18n='irPageTitle'>🌡️ IR Climate</h1>
   <div class='ir-brand-sub' data-i18n='irBrandSubtitle'>IR Automation Node</div>
-  <p class='hint' data-i18n='irConfigSharedHint'>Shared IR configuration: learned commands, saved profiles, temperature control, schedules and holidays consumed by IR Climate and future IR pages.</p>
 
 <div class='toolbar'>
     <button id='irRefreshBtn' class='btn btn-secondary' type='button' data-i18n='irBtnRefresh' title='🔄 Refresh' data-i18n-title='irBtnRefresh'>🔄 Refresh</button>
@@ -73,12 +72,14 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   <button class='tab-btn active' data-tab='room' data-i18n='irTabRoom' title='Room' data-i18n-title='irTabRoom'>Room</button>
   <button class='tab-btn' data-tab='program' data-i18n='irTabProgram' title='Schedule' data-i18n-title='irTabProgram'>Schedule</button>
   <button class='tab-btn' data-tab='profiles' data-i18n='irTabProfiles' title='Profiles' data-i18n-title='irTabProfiles'>Profiles</button>
-  <button class='tab-btn' data-tab='acir' data-i18n='irTabAcIr' title='A/C & IR' data-i18n-title='irTabAcIr'>A/C & IR</button>
   <button class='tab-btn' data-tab='calendar' data-i18n='irTabCalendar' title='Calendar' data-i18n-title='irTabCalendar'>Calendar</button>
 </div>
 
 <div id='tab-room' class='tab-panel active'>
   <div class='section-box'>
+    <div class='form-grid'>
+      <div class='form-item'><label for='irSavedProfile' data-i18n='irSavedProfileLbl'>Saved profile</label><select id='irSavedProfile' title='Saved profile' data-i18n-title='irSavedProfileLbl'><option value=''>--</option></select></div>
+    </div>
     <h3 class='section-title' data-i18n='irRoomTitle'>🏠 Room</h3>
     <p class='hint' data-i18n='irRoomHint'>Quick A/C control and climate reading.</p>
     <div class='ac-grid'>
@@ -164,38 +165,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       <th data-i18n='irFanSetLbl'>Fan</th><th data-i18n='irSwingSetLbl'>Swing</th>
     </tr></thead><tbody id='irProfBody'></tbody></table></div>
   </div>
-  <div class='section-box'>
-    <h3 class='section-title' data-i18n='irSavedRemTitle'>Saved IR profiles</h3>
-    <div class='form-grid'>
-      <div class='form-item'><label for='irRemName' data-i18n='irRemNameLbl'>Profile name</label><input id='irRemName' type='text' maxlength='24' placeholder='living_room' data-i18n-placeholder='irRemNamePh' title='Profile name' data-i18n-title='irRemNameLbl'></div>
-    </div>
-    <div class='form-actions'><button id='irRemSave' class='btn btn-secondary' type='button' data-i18n='irRemSaveBtn' title='Save profile' data-i18n-title='irRemSaveBtn'>💾 Save profile</button><span id='irRemMsg' class='hint'></span></div>
-    <div class='table-wrap'><table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irActiveBrandLbl'>Brand</th><th></th></tr></thead><tbody id='irRemBody'><tr><td colspan='3' class='empty' data-i18n='irNoEvents'>No scheduled events.</td></tr></tbody></table></div>
-  </div>
-</div>
-
-<div id='tab-acir' class='tab-panel'>
-  <div class='section-box'>
-    <h3 class='section-title' data-i18n='irAcIrTitle'>📡 A/C & IR</h3>
-    <p class='hint' data-i18n='irAcIrHint'>Manual send and IR command learning (raw). Send uses current profile/state.</p>
-    <p class='hint' data-i18n='irLearnHelp'>1. Enter the learned profile name. 2. Press Learn and point the remote at the receiver. 3. Press Stop. 4. Press Save at the bottom of the page to store it.</p>
-    <div class='form-actions'>
-      <button id='irSendNow' class='btn btn-primary' type='button' data-i18n='irBtnSendNow' title='📤 Send state' data-i18n-title='irBtnSendNow'>📤 Send state</button>
-      <button id='irLearnStart' class='btn btn-warn' type='button' data-i18n='irBtnLearnStart' title='⏺️ Learn' data-i18n-title='irBtnLearnStart'>⏺️ Learn</button>
-      <button id='irLearnStop' class='btn btn-secondary' type='button' data-i18n='irBtnLearnStop' title='⏹️ Stop' data-i18n-title='irBtnLearnStop'>⏹️ Stop</button>
-    </div>
-    <div class='form-grid' style='margin-top:12px'>
-      <div class='form-item'><label for='irLearnName' data-i18n='irLearnProfileLbl'>Learned profile name</label><input id='irLearnName' type='text' maxlength='24' placeholder='profile_name' data-i18n-placeholder='irLearnNamePh' title='Learned profile name' data-i18n-title='irLearnProfileLbl'></div>
-      <div class='form-item'><label for='irLearnBtn' data-i18n='irLearnBtnLbl'>Logical button</label><select id='irLearnBtn' title='Logical button' data-i18n-title='irLearnBtnLbl'><option value='ON'>ON</option><option value='OFF'>OFF</option><option value='TEMP_UP'>TEMP_UP</option><option value='TEMP_DOWN'>TEMP_DOWN</option><option value='MODE'>MODE</option><option value='FAN'>FAN</option></select></div>
-    </div>
-    <div class='hint' id='irLearnMsg' style='margin-top:6px'></div>
-    <div class='table-wrap' style='margin-top:12px'>
-      <table><thead><tr><th data-i18n='irTblName'>Name</th><th data-i18n='irTblButton'>Button</th><th data-i18n='irTblCount'>Timings</th><th></th></tr></thead><tbody id='irLearnBody'><tr><td colspan='4' class='empty' data-i18n='irNoLearned'>No learned commands.</td></tr></tbody></table>
-    </div>
-  </div>
-</div>
-
-<div id='tab-calendar' class='tab-panel'>
+  <div id='tab-calendar' class='tab-panel'>
   <div class='section-box'>
     <h3 class='section-title' data-i18n='irCalendarTitle'>📅 Calendar</h3>
     <p class='hint' data-i18n='irCalendarHint'>Click a day to mark vacations, exceptions, holidays or a temporary program. Weekends and holidays are highlighted; national holidays follow the Wi-Fi location country.</p>
@@ -545,19 +515,6 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       profiles = (d.profiles && d.profiles.length) ? d.profiles : profileDefaults();
       renderProfiles();
       renderSchedule();
-      var body = $('irLearnBody');
-      var arr = d.learned || [];
-      if (!arr.length) { body.innerHTML = '<tr><td colspan="4" class="empty">' + tr('irNoLearned', 'No learned commands.') + '</td></tr>'; return; }
-      var html = '';
-      var sendT = tr('irBtnSend', 'Send'), delT = tr('irRemove', 'Remove');
-      for (var i = 0; i < arr.length; i++) {
-        var it = arr[i];
-        var nm = String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        html += '<tr><td>' + nm + '</td><td>' + (it.button || '') + '</td><td>' + (it.count || 0) + '</td>' +
-          '<td><button class="btn btn-secondary ir-learn-send" type="button" data-name="' + nm + '" title="' + sendT + '" data-i18n-title="irBtnSend">' + sendT + '</button> ' +
-          '<button class="btn btn-danger ir-learn-del" type="button" data-name="' + nm + '" title="' + delT + '" data-i18n-title="irRemove">' + delT + '</button></td></tr>';
-      }
-      body.innerHTML = html;
     }).catch(function () {});
   }
 
@@ -621,30 +578,12 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     }
     return out;
   }
-  function renderRemotes() {
-    var body = $('irRemBody'); if (!body) return;
-    if (!S.remotes || !S.remotes.length) { body.innerHTML = '<tr><td colspan="3" class="empty">' + tr('irNoEvents', 'No scheduled events.') + '</td></tr>'; return; }
-    var html = '';
-    for (var i = 0; i < S.remotes.length; i++) {
-      var it = S.remotes[i];
-      var del = tr('irRemove', 'Remove');
-      html += '<tr><td>' + String(it.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</td><td>' + (it.brand || 'haier') + '</td><td><button class="btn btn-danger ir-rem-del" type="button" data-name="' + String(it.name || '').replace(/"/g, '&quot;') + '" title="' + del + '" data-i18n-title="irRemove">' + del + '</button></td></tr>';
-    }
-    body.innerHTML = html;
-  }
   function loadRemotes() {
     fetch('/api/ir/remotes', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      S.remotes = (d && d.remotes) || []; renderRemotes();
+      S.remotes = (d && d.remotes) || [];
+      var sel = $('irSavedProfile'); if (!sel) return;
+      sel.innerHTML = '<option value="">--</option>' + S.remotes.map(function (p, i) { return '<option value="' + i + '">' + String(p.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
     }).catch(function () {});
-  }
-  function saveRemote() {
-    var name = $('irRemName').value.trim();
-    if (!name) { setMsg('irRemMsg', tr('irSaveErr', 'Save error'), false); return; }
-    var st = readStateFromForm();
-    fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, brand: S.brand || 'haier', state: st }) })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (o) { setMsg('irRemMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) { $('irRemName').value = ''; loadRemotes(); } })
-      .catch(function () { setMsg('irRemMsg', tr('irSaveErr', 'Save error'), false); });
   }
   function saveAllIr() {
     S.schedule.enabled = $('irSchedEn').value === '1';
@@ -659,18 +598,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
       control: { enabled: $('irCtlEn').value === '1', activeProfile: parseInt($('irActiveProf').value, 10) || 0, adaptiveMaxMin: Math.max(0, Math.min(60, parseInt($('irAdaptiveMax').value || '0', 10) || 0)) },
       profiles: collectProfiles()
     };
-    var chain = Promise.resolve();
-    var lname = ($('irLearnName') ? $('irLearnName').value.trim() : '');
-    if (lastCaptureCount >= 2 && lname) {
-      chain = fetch('/api/ir/learn/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: lname, button: $('irLearnBtn').value }) })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-        .then(function (o) {
-          if (!o.ok) { setMsg('irLearnMsg', (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), false); throw o; }
-          lastCaptureCount = 0;
-          setMsg('irLearnMsg', tr('irSaved', 'Saved.'), true);
-        });
-    }
-    chain.then(function () {
+    Promise.resolve().then(function () {
       return fetch('/api/ir/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
     }).then(function (o) {
@@ -684,8 +612,6 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
 
   function bind() {
     $('irSaveAll').addEventListener('click', saveAllIr);
-    if ($('irRemSave')) $('irRemSave').addEventListener('click', saveRemote);
-    if ($('irRemBody')) $('irRemBody').addEventListener('click', function (ev) { var b = ev.target && ev.target.closest ? ev.target.closest('.ir-rem-del') : null; if (!b) return; var nm = b.getAttribute('data-name'); fetch('/api/ir/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', name: nm }) }).then(function (r) { return r.json(); }).then(function (o) { if (o && o.ok) { setMsg('irRemMsg', tr('irSaved', 'Saved.'), true); loadRemotes(); } }); });
     ['irWk','irCalAction'].forEach(function (p) { var el = $(p + 'Action'); if (el) el.innerHTML = actionFields(p); });
     $('irWkAdd').addEventListener('click', function () {
       var mask = 0; if ($('irWkSun').checked) mask |= 1; if ($('irWkMon').checked) mask |= 2; if ($('irWkTue').checked) mask |= 4; if ($('irWkWed').checked) mask |= 8; if ($('irWkThu').checked) mask |= 16; if ($('irWkFri').checked) mask |= 32; if ($('irWkSat').checked) mask |= 64;
@@ -727,23 +653,7 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
         if (p) p.classList.add('active');
       });
     });
-    $('irLearnBody').addEventListener('click', function (ev) {
-      var b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b) return;
-      var nm = b.getAttribute('data-name'); if (!nm) return;
-      if (b.classList.contains('ir-learn-send')) {
-        fetch('/api/ir/learn/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm }) })
-          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-          .then(function (o) { setMsg('irLearnMsg', o.ok ? tr('irSent', 'Command sent.') : (o.j && o.j.msg) || tr('irSendErr', 'Send failed'), o.ok); })
-          .catch(function () { setMsg('irLearnMsg', tr('irSendErr', 'Send failed'), false); });
-      } else if (b.classList.contains('ir-learn-del')) {
-        fetch('/api/ir/learn/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm }) })
-          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-          .then(function (o) { setMsg('irLearnMsg', o.ok ? tr('irSaved', 'Saved.') : (o.j && o.j.msg) || tr('irSaveErr', 'Save error'), o.ok); if (o.ok) loadConfig(); })
-          .catch(function () { setMsg('irLearnMsg', tr('irSaveErr', 'Save error'), false); });
-      }
-    });
     $('irRefreshBtn').addEventListener('click', function () { loadStatus(); loadConfig(); });
-    $('irSendNow').addEventListener('click', function () { sendState(readStateFromForm()); });
     $('irOver30').addEventListener('click', function () { sendOverride(30); });
     $('irOver60').addEventListener('click', function () { sendOverride(60); });
     $('irOver120').addEventListener('click', function () { sendOverride(120); });
@@ -755,12 +665,6 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
     $('irFanBtn').addEventListener('click', function () { var st = readStateFromForm(); st.fan = cycleFan(st.fan); $('irFanSet').value = st.fan; sendState(st); });
     $('irSwingBtn').addEventListener('click', function () { var st = readStateFromForm(); st.swing = !st.swing; $('irSwingSet').value = st.swing ? '1':'0'; sendState(st); });
 
-    $('irLearnStart').addEventListener('click', function () {
-      fetch('/api/ir/learn/start', { method: 'POST' }).then(function (r) { return r.json(); }).then(function () { lastCaptureCount = 0; setMsg('irLearnMsg', tr('irLearnStarted', 'Capture started.'), true); }).catch(function(){ setMsg('irLearnMsg', tr('irErr', 'Error'), false); });
-    });
-    $('irLearnStop').addEventListener('click', function () {
-      fetch('/api/ir/learn/stop', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) { lastCaptureCount = d.count || 0; setMsg('irLearnMsg', tr('irLearnStopped', 'Capture stopped. timings=') + lastCaptureCount, true); }).catch(function(){ setMsg('irLearnMsg', tr('irErr', 'Error'), false); });
-    });
   }
 
   bind();

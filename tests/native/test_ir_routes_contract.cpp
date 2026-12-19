@@ -56,7 +56,7 @@ TEST_CASE("IR page asset has tabs and data-i18n") {
     CHECK(has(p, "data-tab='room'"));
     CHECK(has(p, "data-tab='program'"));
     CHECK(has(p, "data-tab='profiles'"));
-    CHECK(has(p, "data-tab='acir'"));
+    CHECK(has(p, "data-tab='calendar'"));
     CHECK(has(p, "data-tab='calendar'"));
     CHECK(has(p, "data-i18n='irPageTitle'"));
     CHECK(has(p, "data-i18n='irBtnSave'"));
@@ -131,10 +131,9 @@ TEST_CASE("IR completeness: next_event, next 10, municipal holidays, control run
 
     std::string page = readSrc("webpages/assets/page_ir_asset.h");
     CHECK(has(page, "id='irWeeklyBody'"));
-    CHECK(has(page, "id='irExBody'"));
-    CHECK(has(page, "id='irVacBody'"));
-    CHECK(has(page, "id='irTmpBody'"));
-    CHECK(has(page, "id='irMunBody'"));
+    CHECK(has(page, "id='irCalEvents'"));
+    CHECK(has(page, "id='irCalType'"));
+    CHECK(has(page, "id='irSavedProfile'"));
     CHECK(has(page, "id='irCalGrid'"));
     CHECK(has(page, "loadNextEvents"));
 
@@ -203,4 +202,25 @@ TEST_CASE("IR adaptive start and weather delta-trends") {
     std::string wp = readSrc("webpages/assets/page_weather_asset.h");
     CHECK(has(wp, "id='wTrend30'"));
     CHECK(has(wp, "id='wTrend60'"));
+}
+
+
+TEST_CASE("IR split: /ir serves climate config, /ir-config serves shared learning") {
+    std::string r = readSrc("webpages/routes/web_routes_ir.cpp");
+    CHECK(has(r, "registerPageGet(\"/ir\""));
+    CHECK(has(r, "registerPageGet(\"/ir-config\""));
+    CHECK(has(r, "streamIrPageToPrint"));
+    CHECK(has(r, "streamIrConfigPageToPrint"));
+    CHECK(has(r, "\"/api/ir/remotes\""));
+    CHECK(has(r, "\"/api/ir/holidays\""));
+    std::string cfg = readSrc("webpages/assets/page_ir_config_asset.h");
+    CHECK(has(cfg, "PAGE_IR_CONFIG"));
+    CHECK(has(cfg, "irLearnProfileLbl"));
+    CHECK(has(cfg, "irRemBody"));
+    std::string clim = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(clim, "irSavedProfile"));
+    CHECK_FALSE(has(clim, "tab-acir"));
+    std::string wp = readSrc("webpages/assets/page_weather_asset.h");
+    CHECK(has(wp, "wOutTemp"));
+    CHECK_FALSE(has(wp, "csv"));
 }

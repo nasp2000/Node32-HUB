@@ -1,4 +1,13 @@
-# Node32-IR — `/ir`
+# Node32-IR — `/ir` (IR Climate) + `/ir-config` (IR learning)
+
+- **`/ir` — IR Climate (só A/C):** sala, perfis base/temperatura, programação semanal,
+  calendário interativo (férias, exceções, feriados nacionais pelo país do Wi-Fi,
+  municipais, temporários), override manual e seleção de perfil guardado. Config
+  próprio do módulo A/C.
+- **`/ir-config` — aprendizagem/configuração IR partilhada:** comandos IR aprendidos
+  (nome do perfil, aprender/parar, enviar, apagar) e perfis remotos guardados
+  (`/api/ir/remotes`). Todas as páginas IR (A/C, TV, etc.) consomem esta configuração
+  e os perfis/modelos guardados.
 
 Página dedicada do pack **Node32-IR** (ESP32-S3 N16R8, `PACK_IR = 14`): comando de
 A/C por infravermelho (Haier e Beko, codificação MIT própria), perfis,
