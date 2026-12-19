@@ -4,12 +4,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ir_tx.h"
+#include "ir_rx.h"
+
 namespace IrLearning {
 
 static const size_t kMaxCommands = 16;
 static const size_t kMaxNameLen = 24;
 static const size_t kMaxButtonLen = 16;
-static const size_t kMaxTimings = 512; // matches IrRx::kMaxCapture / IrTx::kRawMaxTimings
+static const size_t kMaxTimings = IrRx::kMaxCapture; // same limit as IrTx::kRawMaxTimings
 
 struct Command {
     char name[kMaxNameLen + 1];
