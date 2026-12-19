@@ -163,6 +163,9 @@
 #ifndef ENABLE_IR_CLIMATE
   #define ENABLE_IR_CLIMATE          0   // IR climate controller (TX/RX)
 #endif
+#ifndef ENABLE_WEATHER_STATION
+  #define ENABLE_WEATHER_STATION     0   // Weather station (AHT20/BMP280)
+#endif
 #ifndef ENABLE_PAGE_IR
   #define ENABLE_PAGE_IR             ENABLE_IR_CLIMATE
 #endif
