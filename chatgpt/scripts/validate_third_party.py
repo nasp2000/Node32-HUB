@@ -118,6 +118,64 @@ def parse_notice():
     return out
 
 
+
+def check_libdeps_pins(platformio=None):
+    """Every `lib_deps` entry is pinned to an exact version (no ^, ~, range).
+
+    The registry pull of Adafruit Unified Sensor (1.1.15 -> 1.2.0) shipped an
+    unannounced install change; pins are the contract, the notices follow them.
+    """
+    platformio = platformio or os.path.join(CHATGPT_DIR, "platformio.ini")
+    errors, pinned = [], 0
+    try:
+        lines = open(platformio, encoding="utf-8", errors="ignore").read().splitlines()
+    except OSError:
+        return [f"cannot read {platformio}"], 0
+    in_block = False
+    for raw in lines:
+        line = raw.strip()
+        if not in_block:
+            if re.match(r"^lib_deps\s*=", line):
+                in_block = True
+                after = line.split("=", 1)[1].strip()
+                if after and not after.startswith(";"):
+                    # single-line form (rare): fall through to the evaluator
+                    raw_entries = [after]
+                else:
+                    raw_entries = []
+            else:
+                continue
+        else:
+            if not line or line.startswith((";", "#")):
+                continue
+            if not raw.startswith((" ", "\t")):
+                in_block = False
+                continue
+            raw_entries = [line]
+        for entry in raw_entries:
+            entry = entry.split(" ;")[0].strip().rstrip(",")
+            if not entry or entry.startswith((";", "${", "file://")):
+                continue
+            if entry.startswith(("http://", "https://")):
+                m = re.search(r"#(v?\d+\.\d+(?:\.\d+)*)$", entry)
+                if not m:
+                    errors.append(f"{entry} — URL without a #vX.Y.Z tag")
+                else:
+                    pinned += 1
+                continue
+            if "@" not in entry:
+                errors.append(f"{entry} — no @ version")
+                continue
+            ver = entry.rsplit("@", 1)[1].strip()
+            if not re.match(r"^\d+\.\d+(?:\.\d+)*$", ver):
+                errors.append(f"{entry} — version {ver!r} is not exact (no ^, ~ or range)")
+            else:
+                pinned += 1
+    if not pinned and not errors:
+        errors.append("no lib_deps entries found — parser out of date?")
+    return errors, pinned
+
+
 def main():
     strict = "--strict" in sys.argv or os.environ.get("STRICT", "0").strip().lower() in ("1", "true", "yes", "on")
     # The bundle is generated *during* a release build (rename_firmware.py), so
@@ -150,6 +208,14 @@ def main():
         for v in sorted(installed):
             warnings.append(f"version drift '{name}': installed {v}, notices say '{cell}'")
 
+    pin_errors, pin_count = check_libdeps_pins()
+    if pin_errors:
+        print("[third-party] lib_deps must be pinned to an exact version:")
+        for e in pin_errors:
+            print(f"  - {e}")
+        print("[third-party] pin them (e.g. vendor/Name @ X.Y.Z) and update SBOM.md + notices")
+        return 1
+
     bundle_missing = not os.path.isdir(BUNDLE)
     if bundle_missing:
         note = ("third-party/ bundle missing — run "
@@ -169,7 +235,7 @@ def main():
         if strict:
             return 1
     else:
-        print(f"[third-party] SBOM/notices in sync ({len(libs)} libraries checked)")
+        print(f"[third-party] SBOM/notices in sync ({len(libs)} libraries checked, {pin_count} lib_deps pinned)")
     return 0
 
 

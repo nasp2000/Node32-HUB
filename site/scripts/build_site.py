@@ -99,7 +99,8 @@ def rewrite_versions(tree, data):
     for slug, info in data.items():
         page = info.get("page") or slug
         targets = [os.path.join(tree, "packs", f"{page}.html"),
-                   os.path.join(tree, "packs", page, "reference.html")]
+                   os.path.join(tree, "packs", page, "reference.html"),
+                   os.path.join(tree, "common", "reference.html")]
         for path in targets:
             if not os.path.isfile(path):
                 continue
@@ -110,7 +111,7 @@ def rewrite_versions(tree, data):
                        lambda m: m.group(1) + info["version"] + m.group(2), s)
             if "data-slug=" not in s:
                 s = re.sub(r"Download v\d+\.\d+", f"Download {info['version']}", s)
-                s = re.sub(r"firmware v\d+\.\d+", f"firmware {info['version']}", s)
+                s = re.sub(r"([Ff])irmware v\d+\.\d+", rf"\g<1>irmware {info['version']}", s)
             s = re.sub(rf"releases/tag/v\d+\.\d+-{re.escape(slug)}", f"releases/tag/{info['tag']}", s)
             if s != before:
                 open(path, "w", encoding="utf-8").write(s)

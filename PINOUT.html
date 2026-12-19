@@ -329,12 +329,11 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_ENVIRONMENT -->
         <div id="pck-n16r8-env" class="pck-content">
             <h2>&#127758; PACK_ENVIRONMENT: Environmental sensors</h2>
-            <p>Enables: AHT20/BMP280, MQ135, RS232 (+ charts), SMTP, SCHEDULER, LCD_SCREEN, NTP, MDNS, FILESYSTEM. Disables: ETHERNET, SDCARD, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
-            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>. Storage: no TF socket, so <code>ENABLE_SDCARD=0</code> — sensor history, CSV and <code>.chart</code> persist in <strong>LittleFS</strong> at the same paths (SD first when a carrier wires a socket on 39/38/40 and sets <code>ENABLE_SDCARD 1</code> in STEP 1); RS232 session data uses the PSRAM VFS.</p>
+            <p>Enables: AHT20/BMP280, MQ135, SMTP, SCHEDULER, LCD_SCREEN, NTP, MDNS, FILESYSTEM. Disables: ETHERNET, SDCARD, RS232, DB25, MODBUS, CAN, TELNET, CAMERA, HX711, INA226, SOUND_SENSOR, MAX31865, PROXIMITY, UDA1334A, STRUCTURES_PAGE.</p>
+            <p>Fixed to the <strong>N16R8 devkit</strong>; answers at <code>homee32.local</code>. Storage: no TF socket, so <code>ENABLE_SDCARD=0</code> — sensor history, CSV and <code>.chart</code> persist in <strong>LittleFS</strong> at the same paths (SD first when a carrier wires a socket on 39/38/40 and sets <code>ENABLE_SDCARD 1</code> in STEP 1).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">5</td><td>MQ135 AOUT</td><td>ADC1_CH1 (voltage divider for 5&nbsp;V); shared with HX711 DATA, the sound sensor and MAX31865 CS, one at a time</td></tr>
                 <tr><td class="gpio">8/9</td><td>AHT20/BMP280 SDA/SCL</td><td>I2C1 (Wire1)</td></tr>
-                <tr><td class="gpio">16/17</td><td>RS232 RX/TX (UART2)</td><td>MAX3232 or SZFYD, same as the RS232 pack</td></tr>
                 <tr><td class="gpio">21/48</td><td>OLED SDA/SCL (I2C0)</td><td>SSD1306 status display</td></tr>
                 <tr><td class="gpio">39/38/40</td><td>SDMMC CLK/CMD/D0</td><td>optional microSD (not fitted on the devkit; only with <code>ENABLE_SDCARD=1</code>)</td></tr>
 
@@ -358,14 +357,13 @@ MAX31865 VSPI (override MISO and CS from defaults!):
 
         <div id="pck-n16r8-radio" class="pck-content active">
             <h2>&#127911; PACK_RADIO: Harmonica-BOX (Internet radio &amp; MP3 player)</h2>
-            <p>Enables: UDA1334A (I2S DAC), SDCARD, LCD_SCREEN, WIFI, OTA, MDNS, NTP. Disables: ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
+            <p>Enables: UDA1334A (I2S DAC), SDCARD, WIFI, OTA, MDNS, NTP. Disables: LCD_SCREEN (no OLED in this pack), ETHERNET, RS232, DB25, MODBUS, CAN, all sensors, TELNET, CAMERA, SMTP.</p>
             <p>Answers at <code>harmonica-box.local</code>; Wi-Fi only, this pack does not build the Ethernet stack. Storage: <strong>SDCARD stays compiled</strong> because the local MP3 library needs the Harmonica Box TF socket (SDMMC 1-bit on 39/38/40); on a bare N16R8 without a socket the pack still boots and plays network streams (<code>/api/radio/status</code> reports <code>sd_mounted=false</code>).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">41</td><td>BCLK</td><td>UDA1334A module BCLK (I2S bit clock)</td></tr>
                 <tr><td class="gpio">42</td><td>WSEL</td><td>UDA1334A module WSEL (word select / LRCK)</td></tr>
                 <tr><td class="gpio">19</td><td>DIN</td><td>UDA1334A module DIN (I2S data, ESP32 DOUT)</td></tr>
                 <tr><td class="gpio">1</td><td>MUTE</td><td>UDA1334A module MUTE, <b>OPTIONAL</b> (HIGH = silence; LOW = audio on)</td></tr>
-                <tr><td class="gpio">21/48</td><td>OLED SDA/SCL</td><td>Display SSD1306</td></tr>
             </tbody></table>
             <h3>🔩 UDA1334A module ↔ ESP32: wiring</h3>
             <table><thead><tr><th>Module pin</th><th>ESP32</th><th>Notes</th></tr></thead><tbody>
@@ -884,8 +882,8 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
         <div id="pck-p4-modbus" class="pck-content">
             <h2>&#127760; PACK_P4_MODBUS: Node32-TCP</h2>
             <p>Enables: MODBUS_TCP (master + slave :502), ETHERNET (RMII + IP101GRI), WIFI (C6),
-               SDCARD, SMTP, NTP, OTA, FTP upload, charts (Modbus series), recipients/alerts, commands.
-               Disables: RS232, MODBUS_RTU/RS485, DB25, sniffer, TELNET, GRBL, USB host, camera, CAN,
+               SDCARD, USB_HOST + USB_MSC_STORAGE (USB pen, FAT32 day-file sink), SMTP, NTP, OTA, FTP upload, charts (Modbus series), recipients/alerts, commands.
+               Disables: RS232, MODBUS_RTU/RS485, DB25, sniffer, TELNET, GRBL, camera, CAN,
                sensors, LCD, Amada structures page.</p>
             <p>Ethernet and WiFi are up at the same time: the PLC lives on the Ethernet subnet (Modbus TCP),
                email and reports leave through the WiFi default route. Keep the PLC VLAN without a gateway.</p>

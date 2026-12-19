@@ -7,6 +7,9 @@ on:
     paths:
       - 'chatgpt/**'
       - 'tests/**'
+      - 'site/**'
+      - 'PINOUT.html'
+      - '.github/release_targets.json'
       - '.github/workflows/test.yml'
       - '.github/scripts/**'
   pull_request:
@@ -14,6 +17,9 @@ on:
     paths:
       - 'chatgpt/**'
       - 'tests/**'
+      - 'site/**'
+      - 'PINOUT.html'
+      - '.github/release_targets.json'
       - '.github/workflows/test.yml'
       - '.github/scripts/**'
 
@@ -38,7 +44,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r tests/requirements.txt
       - name: Python static tests (PSRAM guards + image budget)
-        run: python -m pytest tests/test_psram_guards.py tests/test_image_size_gate.py -v
+        run: python -m pytest tests/test_psram_guards.py tests/test_image_size_gate.py tests/test_release_notes.py -v
+      - name: Docs guards (PINOUT flags, site manifest/links, lib_deps pins)
+        run: |
+          python3 chatgpt/scripts/validate_pinout.py
+          python3 site/scripts/validate_site.py
+          python3 chatgpt/scripts/validate_third_party.py
 
   # ── Native C++ unit tests (modbus CRC, charset, string utils, etc.) ──
   native:

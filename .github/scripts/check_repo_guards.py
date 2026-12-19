@@ -10,6 +10,10 @@ Checks:
      any other repo secret only in release.yml.
   4. Agent guide size: root AGENTS.md <= 12000 chars, nested AGENTS.md <= 30000 chars
      (skipped when the files are not tracked / not present).
+  5. The cheap validators: version consistency, PINOUT.html against the packs,
+     the site against the release manifest, and lib_deps pins/notices.
+  6. Docs follow the change (warnings only): pack/pin edits without PINOUT.html or a
+     site reference; web page edits without a PAGES/*.md change.
 
 Run locally from the repo root:  python3 .github/scripts/check_repo_guards.py
 """
@@ -27,6 +31,7 @@ AGENTS_ROOT_CAP = 12000
 AGENTS_NESTED_CAP = 30000
 
 problems = []
+warnings = []
 
 
 def load_allowlist():
@@ -91,19 +96,22 @@ def _dup_key_loader():
     return Loader
 
 
+def tracked_workflows():
+    """Workflows in the index only — local, git-ignored files are not the repo."""
+    out = subprocess.run(["git", "ls-files", ".github/workflows"], cwd=ROOT,
+                         capture_output=True, text=True, check=True).stdout.split()
+    return [p for p in out if p.endswith((".yml", ".yaml"))]
+
+
 def check_workflows():
-    wf_dir = os.path.join(ROOT, ".github", "workflows")
-    if not os.path.isdir(wf_dir):
-        return
     Loader = _dup_key_loader()
     if Loader is None:
         print("SKIP: pyyaml not installed — workflow YAML check skipped")
         return
     import yaml
-    for name in sorted(os.listdir(wf_dir)):
-        if not (name.endswith(".yml") or name.endswith(".yaml")):
-            continue
-        path = os.path.join(wf_dir, name)
+    for rel in sorted(tracked_workflows()):
+        path = os.path.join(ROOT, rel)
+        name = os.path.basename(rel)
         try:
             with open(path, encoding="utf-8") as fh:
                 data = yaml.load(fh, Loader=Loader)
@@ -126,14 +134,8 @@ SECRET_ALLOWED = {
 
 
 def check_secrets():
-    wf_dir = os.path.join(ROOT, ".github", "workflows")
-    if not os.path.isdir(wf_dir):
-        return
-    for name in sorted(os.listdir(wf_dir)):
-        if not (name.endswith(".yml") or name.endswith(".yaml")):
-            continue
-        rel = f".github/workflows/{name}"
-        with open(os.path.join(wf_dir, name), encoding="utf-8", errors="replace") as fh:
+    for rel in sorted(tracked_workflows()):
+        with open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         for secret in set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text)):
             if secret == "GITHUB_TOKEN":
@@ -161,16 +163,66 @@ def check_agents_docs():
                 problems.append(f"{rel} too long: {n} chars (cap {AGENTS_NESTED_CAP})")
 
 
+def run_validators():
+    """Cheap guards that own their own checks; a failure here blocks the push."""
+    scripts = [
+        ("version", "chatgpt/scripts/validate_version.py"),
+        ("pinout", "chatgpt/scripts/validate_pinout.py"),
+        ("site", "site/scripts/validate_site.py"),
+        ("third-party", "chatgpt/scripts/validate_third_party.py"),
+    ]
+    for label, rel in scripts:
+        path = os.path.join(ROOT, rel)
+        if not os.path.isfile(path):
+            problems.append(f"{label}: missing script {rel}")
+            continue
+        r = subprocess.run([sys.executable, path], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode != 0:
+            tail = " | ".join((r.stdout + r.stderr).strip().splitlines()[-4:])
+            problems.append(f"{label}: {tail}")
+
+
+def changed_files():
+    env = os.environ.get("DOCS_GUARD_FILES")
+    if env is not None:
+        return [f.strip() for f in env.replace(",", "\n").splitlines() if f.strip()]
+    r = subprocess.run(["git", "diff", "--name-only", "HEAD~1", "HEAD"], cwd=ROOT,
+                       capture_output=True, text=True)
+    return r.stdout.split() if r.returncode == 0 else []
+
+
+def check_docs_follow_changes():
+    """Advisory: the AGENTS rule that a pin/pack/page change carries its docs."""
+    files = changed_files()
+    if not files:
+        return
+    pins = [f for f in files if f == "chatgpt/src/board_pins.h" or f == "chatgpt/user_config.h"
+            or re.match(r"chatgpt/packs/pack_[a-z0-9_]+\.h$", f)]
+    docs = [f for f in files if f == "PINOUT.html" or f.startswith("site/packs/")]
+    if pins and not docs:
+        warnings.append("pins/pack changed (" + ", ".join(pins[:3]) + ") without PINOUT.html "
+                        "or site/packs/* — update the hardware docs (AGENTS: hardware changes)")
+    web = [f for f in files if f.startswith("chatgpt/src/webpages/")
+           and not f.endswith("generated_gzip_assets.h")]
+    pages = [f for f in files if f.startswith("PAGES/") and f.endswith(".md")]
+    if web and not pages:
+        warnings.append("web pages changed (" + ", ".join(web[:3]) + ") without a PAGES/*.md change")
+
+
 def main():
     check_blobs()
     check_workflows()
     check_secrets()
     check_agents_docs()
+    run_validators()
+    check_docs_follow_changes()
     if problems:
         print("REPO GUARDS FAILED:")
         for p in problems:
             print("  - " + p)
         return 1
+    for w in warnings:
+        print("WARN: " + w)
     print("repo guards OK")
     return 0
 
