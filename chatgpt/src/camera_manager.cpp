@@ -1352,6 +1352,42 @@ void cameraLoop() {
 bool cameraIsReady()          { return s_ready; }
 bool cameraStreamIsActive()   { return s_streamActive; }
 
+// Shared viewer registry: /cam/stream, /sustain and the RTSP server all count
+// against the same CAM_MAX_MJPEG_CLIENTS slots.
+static volatile int s_viewerClients = 0;
+static volatile uint32_t s_viewerLastByteMs = 0;
+
+int cameraStreamClients() { return s_viewerClients; }
+void cameraStreamResetClients() {
+    s_viewerClients = 0;
+    s_viewerLastByteMs = 0;
+}
+bool cameraStreamViewerAcquire() {
+    const uint32_t now = millis();
+    const uint32_t since = s_viewerLastByteMs ? (now - s_viewerLastByteMs) : 0;
+    switch (cameraStreamAdmission(s_viewerClients, since, s_viewerLastByteMs != 0)) {
+      case CAM_STREAM_ADMIT:
+        s_viewerClients++;
+        return true;
+      case CAM_STREAM_EVICT_ZOMBIES:
+        camLog("[CAM] Stream slots stale 20s: evicting zombie viewers", WARN);
+        s_viewerClients = 1;
+        s_viewerLastByteMs = now;
+        return true;
+      default:
+        return false;
+    }
+}
+void cameraStreamViewerNoteByte() { s_viewerLastByteMs = millis(); }
+void cameraStreamViewerRelease() {
+    if (s_viewerClients > 0) s_viewerClients--;
+    if (s_viewerClients <= 0) {
+        s_viewerClients = 0;
+        s_viewerLastByteMs = 0;
+        cameraStreamStop();
+    }
+}
+
 // P1: MHz the esp_camera driver is really clocking the sensor at (0 when the
 // camera is stopped, and always 0 on P4 — MIPI/UVC have their own clock).
 uint8_t cameraXclkActiveMhz() { return s_activeXclkMhz; }

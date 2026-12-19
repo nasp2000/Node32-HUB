@@ -4068,8 +4068,9 @@ static void ethernetHandleTestManifestGet(EthernetClient& client) {
 
 #include "psram_helpers.h"
 #include "camera_manager.h"
+#include "camera_rtsp_proto.h"
+#include <time.h>
 
-#include "psram_helpers.h"
 
 // ── MJPEG stream (multipart/x-mixed-replace) ─────────────────────────
 // Blocking loop — while actively streaming, other Ethernet clients queue.
@@ -4077,6 +4078,10 @@ static void ethernetHandleTestManifestGet(EthernetClient& client) {
 static void ethernetHandleCameraStreamGet(EthernetClient& client) {
     if (!cameraIsReady()) {
         ethernetBootstrapSendResponse(client, "503 Service Unavailable", "text/plain", String(F("Camera not ready")));
+        return;
+    }
+    if (!cameraStreamViewerAcquire()) {
+        ethernetBootstrapSendResponse(client, "503 Service Unavailable", "text/plain", String(F("Stream busy")));
         return;
     }
     if (!cameraStreamIsActive()) cameraStreamStart();
@@ -4127,10 +4132,81 @@ static void ethernetHandleCameraStreamGet(EthernetClient& client) {
         client.print(F("\r\n"));
         cameraStreamFrameUnpin(pin.slot);
         cameraStreamFrameSent();
+        cameraStreamViewerNoteByte();
         delay(10);
     }
     // Client disconnected or error — clean up
+    cameraStreamViewerRelease();
     client.stop();
+}
+
+static bool ethernetQueryHasFlag(const String& query, const char* key) {
+    const int n = (int)strlen(key);
+    int pos = 0;
+    while (pos < (int)query.length()) {
+        int amp = query.indexOf('&', pos);
+        if (amp < 0) amp = query.length();
+        if (amp - pos == n + 2 && query[pos + n] == '=' && query[pos + n + 1] == '1') {
+            bool match = true;
+            for (int i = 0; i < n; i++) {
+                if (query[pos + i] != key[i]) { match = false; break; }
+            }
+            if (match) return true;
+        }
+        pos = amp + 1;
+    }
+    return false;
+}
+
+// GET /sustain?video=1|srt=1|audio=1 over Ethernet (blocking like /cam/stream).
+static void ethernetHandleCameraSustainGet(EthernetClient& client, const String& query) {
+    if (ethernetQueryHasFlag(query, "video")) {
+        ethernetHandleCameraStreamGet(client);
+        return;
+    }
+    if (ethernetQueryHasFlag(query, "srt")) {
+        if (!cameraIsReady()) {
+            ethernetBootstrapSendResponse(client, "503 Service Unavailable", "text/plain", String(F("Camera not ready")));
+            return;
+        }
+        client.println(F("HTTP/1.1 200 OK"));
+        client.println(F("Content-Type: application/x-subrip; charset=utf-8"));
+        client.println(F("Cache-Control: no-cache, no-store, must-revalidate"));
+        client.println(F("Pragma: no-cache"));
+        client.println(F("Expires: 0"));
+        client.println(F("Connection: close"));
+        client.println();
+        client.setTimeout(10);
+        const uint32_t startMs = millis();
+        uint32_t index = 0;
+        while (client.connected()) {
+            esp_task_wdt_reset();
+            while (client.available()) client.read();
+            uint16_t w = 0, h = 0;
+            cameraGetOutputDimensions(w, h);
+            char text[96];
+            time_t now = time(nullptr);
+            struct tm tmv;
+            localtime_r(&now, &tmv);
+            const bool haveTime = (tmv.tm_year + 1900) >= 2020;
+            camSrtBuildTelemetryLine(text, sizeof(text), haveTime,
+                                     tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday,
+                                     tmv.tm_hour, tmv.tm_min, tmv.tm_sec,
+                                     w, h, (uint8_t)cameraStreamFps(), cameraStreamFramesSentTotal());
+            const uint32_t rel = millis() - startMs;
+            char entry[256];
+            size_t n = camSrtBuildEntry(entry, sizeof(entry), ++index, rel, rel + 1000UL, text);
+            if (n > 0) client.write((const uint8_t*)entry, n);
+            delay(1000);
+        }
+        client.stop();
+        return;
+    }
+    if (ethernetQueryHasFlag(query, "audio")) {
+        ethernetBootstrapSendResponse(client, "503 Service Unavailable", "text/plain", String(F("Camera audio not available")));
+        return;
+    }
+    ethernetBootstrapSendResponse(client, "400 Bad Request", "text/plain", String(F("Specify video=1, srt=1 or audio=1")));
 }
 
 static void ethernetHandleCameraStatusGet(EthernetClient& client) {

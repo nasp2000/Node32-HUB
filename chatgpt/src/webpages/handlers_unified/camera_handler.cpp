@@ -6,6 +6,9 @@ void storNoteSdWrite(uint64_t bytes);
 #include <ArduinoJson.h>
 #include <time.h>
 #include "../../camera_manager.h"
+#include "../../camera_rtsp.h"
+#include "../../camera_rtsp_proto.h"
+#include "../../runtime_environment.h"
 #include "../../camera_config.h"
 #include "../../camera_record_naming.h"  // P6: photo name with ms (pure helper)
 #include "../../camera_resolution.h"
@@ -227,7 +230,6 @@ String cameraBuildStatusJson() {
         doc["psramDrop"] = ringDrop;
     }
 #endif
-    extern int cameraStreamClients();
     doc["streamClients"] = cameraStreamClients();
     doc["freeHeap"] = (uint32_t)ESP.getFreeHeap();
     doc["minHeap"] = (uint32_t)ESP.getMinFreeHeap();
@@ -256,6 +258,12 @@ String cameraBuildStatusJson() {
     }
 #endif
     doc["streamCache"] = cameraStreamIsActive();
+    doc["sustainVideo"] = "/sustain?video=1";
+    doc["sustainSrt"] = "/sustain?srt=1";
+#if ENABLE_CAMERA_RTSP==1
+    doc["rtspPort"] = CAM_RTSP_DEFAULT_PORT;
+    doc["rtspUrl"] = String(F("rtsp://")) + getCurrentNetworkIPString() + ":" + String(CAM_RTSP_DEFAULT_PORT) + "/stream";
+#endif
     doc["motion"] = cameraMotionActive();
     doc["motionScore"] = cameraMotionScore();
     doc["motionEvents"] = cameraMotionEventCount();
@@ -309,8 +317,8 @@ void handleCameraStartPost(HttpRequest& req, HttpResponse& res) {
 void handleCameraStopPost(HttpRequest& req, HttpResponse& res) {
     (void)req;
     cameraStop();
-    extern void cameraStreamResetClients();
     cameraStreamResetClients();
+    cameraRtspStopAll();
     res.sendJson(F("{\"success\":true,\"message\":\"Camera stopped\"}"));
 }
 

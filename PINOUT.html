@@ -308,7 +308,8 @@ MAX31865 VSPI (override MISO and CS from defaults!):
         <!-- PACK_CAM -->
         <div id="pck-n16r8-cam" class="pck-content">
             <h2>&#128247; PACK_CAM: Camera monitoring</h2>
-            <p>Enables: CAMERA, SDCARD, OTA, FTP_CLIENT, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SCHEDULER, SMTP and GOOGLE_EMAIL (no email in this pack).</p>
+            <p>Enables: CAMERA, CAMERA_RTSP, SDCARD, OTA, FTP_CLIENT, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SCHEDULER, SMTP and GOOGLE_EMAIL (no email in this pack).</p>
+            <p>Streams: MJPEG UI, <code>rtsp://&lt;ip&gt;:554/stream</code> (VLC/NVR/HA) and <code>/sustain?video=1</code> / <code>?srt=1</code>.</p>
             <p>Answers at <code>cam-m.local</code>.</p>
             <p>Fixed for <strong>TARGET_BOARD_S3_CAM</strong> (dedicated camera pins). See board_pins.h.</p>
         </div>
@@ -899,7 +900,8 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
 
         <div id="pck-p4-cam" class="pck-content">
             <h2>&#128247; PACK_P4_CAM: Cam-P4</h2>
-            <p>Enables: CAMERA (MIPI CSI-2), ETHERNET (RMII + IP101GRI), WIFI (C6), SDCARD, MODBUS, USB_HOST (UVC source), NTP, OTA, FTP. Disables: RS232, CAN, GRBL, proximity, LCD.</p>
+            <p>Enables: CAMERA (MIPI CSI-2), CAMERA_RTSP, ETHERNET (RMII + IP101GRI), WIFI (C6), SDCARD, MODBUS, USB_HOST (UVC source), NTP, OTA, FTP. Disables: RS232, CAN, GRBL, proximity, LCD.</p>
+            <p>Streams: MJPEG UI, <code>rtsp://&lt;ip&gt;:554/stream</code> (VLC/NVR/HA) and <code>/sustain?video=1</code> / <code>?srt=1</code>.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">27</td><td>Camera XCLK</td><td>MIPI CSI-2 lanes are internal; only the clock and SCCB are wired</td></tr>
                 <tr><td class="gpio">7/8</td><td>Camera SCCB SDA/SCL</td><td>shared I2C with LCD/RTC</td></tr>

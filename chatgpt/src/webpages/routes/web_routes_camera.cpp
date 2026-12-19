@@ -12,6 +12,8 @@
 #include "../../camera_manager.h"
 #include "../../camera_stream_policy.h"  // CAM_MAX_MJPEG_CLIENTS + admission
 #include "../../camera_stream_wire.h"    // contiguous header+JPEG+CRLF framing
+#include "../../camera_rtsp_proto.h"     // SRT cue formatting (pure)
+#include <time.h>
 #include "../../camera_record.h"
 #include "../../psram_helpers.h"
 #include "../../direct_log.h"
@@ -43,8 +45,6 @@ struct MjpegStreamState {
     ~MjpegStreamState() { if (pinned) cameraStreamFrameUnpin(pin.slot); }
 };
 
-// Last millis() at which fillMjpegBuffer() pushed bytes to any viewer.
-static volatile uint32_t s_lastMjpegByteMs = 0;
 static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) {
     const bool beganPart = (s->phase == 0);
     if (s->phase == 0) {
@@ -141,7 +141,7 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
     }
     const size_t n = camMjpegWireFill(&s->wire, s->frameBuf, s->frameLen, buf, maxLen);
     if (n > 0) {
-        s_lastMjpegByteMs = millis();
+        cameraStreamViewerNoteByte();
         if (camMjpegWireDone(&s->wire, s->frameLen)) {
             s->phase = 0;
             s->lastSendMs = millis();   // P5a: one frame fully pushed
@@ -152,13 +152,6 @@ static size_t fillMjpegBuffer(MjpegStreamState* s, uint8_t* buf, size_t maxLen) 
     return RESPONSE_TRY_AGAIN;
 }
 
-// Active MJPEG viewer count. Each viewer pins the published frame only while it
-// is being sent (zero-copy), so no extra capture or per-viewer copy.
-// Two-viewer policy (P6): on S3 every viewer has its own mailbox holding a
-// reference on the driver's buffer, and the P4 ring keeps writer + 2 pinned +
-// 1 slack — so a slow viewer no longer starves the other one. The 3rd gets 503
-// (CAM_MAX_MJPEG_CLIENTS in camera_stream_policy.h, rollback = 1).
-static volatile int s_mjpegClients = 0;
 // ACK timeout for long-lived MJPEG responses (CAM-67): AsyncClient aborts a
 // connection whose sent data goes unacknowledged for
 // CONFIG_ASYNC_TCP_MAX_ACK_TIME (5 s default). Any WiFi TX stall longer than
@@ -167,13 +160,74 @@ static volatile int s_mjpegClients = 0;
 // at 168 s mid-transfer). 30 s survives real-world stalls; genuinely dead
 // clients are still reaped by the 20 s zombie eviction, so slots cannot leak.
 
-// Diagnostics for /api/camera/status (proves the viewer policy live).
-int cameraStreamClients() {
-    return s_mjpegClients;
+// MJPEG multipart pump shared by /cam/stream and /sustain?video=1.
+static void streamMjpegResponse(AsyncWebServerRequest* req) {
+    if (!cameraIsReady()) { req->send(503, "text/plain", "Camera not ready"); return; }
+    if (!cameraStreamViewerAcquire()) { req->send(503, "text/plain", "Stream busy"); return; }
+
+    // Latency/throughput: disable Nagle for this viewer so every chunked
+    // fill leaves the socket immediately instead of waiting to coalesce.
+    // This is the TCP-side equivalent of a larger output chunk and needs no
+    // library change (AsyncClient::setNoDelay).
+    // Survival: raise the ACK timeout (CAM-67, default 5 s aborts the
+    // stream on any WiFi TX stall) alongside setNoDelay.
+    if (req->client()) { req->client()->setNoDelay(true); req->client()->setAckTimeout(30000); }
+
+    if (!cameraStreamIsActive()) {
+        if (!req->client() || !req->client()->connected()) { cameraStreamViewerRelease(); return; }
+        cameraStreamStart();
+    }
+
+    MjpegStreamState* state = new MjpegStreamState();
+    AsyncWebServerResponse* resp = req->beginChunkedResponse(
+        "multipart/x-mixed-replace; boundary=--frame",
+        [state](uint8_t* buf, size_t maxLen, size_t /*index*/) -> size_t {
+            return fillMjpegBuffer(state, buf, maxLen);
+        });
+
+    if (!resp) { cameraStreamViewerRelease(); delete state; req->send(500, "text/plain", "Internal Server Error"); return; }
+
+    resp->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    resp->addHeader("Pragma", "no-cache");
+    resp->addHeader("Expires", "0");
+    resp->addHeader("X-Accel-Buffering", "no");
+
+    directLogPrintln("[CAM] Stream viewer connected");
+    req->onDisconnect([state]() {
+        delete state;
+        cameraStreamViewerRelease();
+        char msg[48];
+        snprintf(msg, sizeof(msg), "[CAM] Stream viewer left (clients=%d)", cameraStreamClients());
+        directLogPrintln(msg);
+    });
+    req->send(resp);
 }
 
-void cameraStreamResetClients() {
-    s_mjpegClients = 0;
+// /sustain?srt=1 — SubRip stream with a timestamp + camera telemetry line.
+struct SrtStreamState {
+    uint32_t index = 0;
+    uint32_t startMs = 0;
+};
+
+static size_t fillSrtBuffer(SrtStreamState* s, uint8_t* buf, size_t maxLen) {
+    const uint32_t rel = millis() - s->startMs;
+    uint16_t w = 0, h = 0;
+    cameraGetOutputDimensions(w, h);
+    char text[96];
+    time_t now = time(nullptr);
+    struct tm tmv;
+    localtime_r(&now, &tmv);
+    const bool haveTime = (tmv.tm_year + 1900) >= 2020;
+    camSrtBuildTelemetryLine(text, sizeof(text), haveTime,
+                             tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday,
+                             tmv.tm_hour, tmv.tm_min, tmv.tm_sec,
+                             w, h, (uint8_t)cameraStreamFps(), cameraStreamFramesSentTotal());
+    s->index++;
+    char entry[256];
+    size_t n = camSrtBuildEntry(entry, sizeof(entry), s->index, rel, rel + 1000UL, text);
+    if (n > maxLen) n = maxLen;
+    if (n > 0) memcpy(buf, entry, n);
+    return n;
 }
 
 static void registerCameraApiRoutes(AsyncWebServer& server, const WebRouteContext& context) {
@@ -301,77 +355,40 @@ static auto fillAviPlayBuffer = [](AviPlayState* s, uint8_t* buf, size_t maxLen)
 
     // ── MJPEG stream (multipart/x-mixed-replace) ────────────────
     registerPageGet("/cam/stream", [&context](AsyncWebServerRequest* req) {
-        if (!context.ensureBasicAuth(req)) { req->send(401); return; }
-        if (!cameraIsReady()) { req->send(503, "text/plain", "Camera not ready"); return; }
-        // Viewer policy: CAM_MAX_MJPEG_CLIENTS (2). Each viewer owns a private
-        // pump state fed from the published frame — no extra captures. On S3 a
-        // viewer costs a REFERENCE on the driver's buffer (P4), not a copy; the
-        // P4 ring gives each viewer one of its 3 slots. Extras get 503 instead
-        // of starving WiFi/heap.
-        // Zombie eviction (CAM-63): dead TCP without FIN leaks slots, so every
-        // in-page retry 503s forever and only a full refresh (page unload
-        // closes the browser sockets) recovers. A live stream always moves
-        // bytes — fresh or re-sent frames — so no bytes for 20 s means the
-        // counted viewers are gone: reset the counter (live response objects
-        // keep working untouched) and accept the newcomer.
-        uint32_t sinceLastByteMs = s_lastMjpegByteMs ? (millis() - s_lastMjpegByteMs) : 0;
-        switch (cameraStreamAdmission(s_mjpegClients, sinceLastByteMs, s_lastMjpegByteMs != 0)) {
-          case CAM_STREAM_ADMIT:
-            break;
-          case CAM_STREAM_EVICT_ZOMBIES:
-            directLogPrintln("[CAM] Stream slots stale 20s: evicting zombie viewers");
-            s_mjpegClients = 0;
-            break;
-          case CAM_STREAM_BUSY:
-          default:
-            req->send(503, "text/plain", "Stream busy");
+        if (!context.ensureBasicAuth(req)) { req->send(401, "text/plain", "Unauthorized"); return; }
+        streamMjpegResponse(req);
+    });
+
+    // ── /sustain — VLC/NVR/HA friendly streams (video, SRT, audio) ──
+    registerPageGet("/sustain", [&context](AsyncWebServerRequest* req) {
+        if (!context.ensureBasicAuth(req)) { req->send(401, "text/plain", "Unauthorized"); return; }
+        const bool video = req->hasParam("video") && req->getParam("video")->value() == "1";
+        const bool srt   = req->hasParam("srt")   && req->getParam("srt")->value() == "1";
+        const bool audio = req->hasParam("audio") && req->getParam("audio")->value() == "1";
+        if (video) { streamMjpegResponse(req); return; }
+        if (srt) {
+            if (!cameraIsReady()) { req->send(503, "text/plain", "Camera not ready"); return; }
+            SrtStreamState* state = new SrtStreamState();
+            state->startMs = millis();
+            AsyncWebServerResponse* resp = req->beginChunkedResponse(
+                "application/x-subrip; charset=utf-8",
+                [state](uint8_t* buf, size_t maxLen, size_t /*index*/) -> size_t {
+                    return fillSrtBuffer(state, buf, maxLen);
+                });
+            if (!resp) { delete state; req->send(500, "text/plain", "Internal Server Error"); return; }
+            resp->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            resp->addHeader("Pragma", "no-cache");
+            resp->addHeader("Expires", "0");
+            req->onDisconnect([state]() { delete state; });
+            req->send(resp);
             return;
         }
-
-        // Latency/throughput: disable Nagle for this viewer so every chunked
-        // fill leaves the socket immediately instead of waiting to coalesce.
-        // This is the TCP-side equivalent of a larger output chunk and needs no
-        // library change (AsyncClient::setNoDelay).
-        // Survival: raise the ACK timeout (CAM-67, default 5 s aborts the
-        // stream on any WiFi TX stall) alongside setNoDelay.
-        if (req->client()) { req->client()->setNoDelay(true); req->client()->setAckTimeout(30000); }
-
-        if (!cameraStreamIsActive()) {
-            if (!req->client() || !req->client()->connected()) return;
-            cameraStreamStart();
+        if (audio) {
+            // Audio capture is a separate feature flag; never fake a WAV track.
+            req->send(503, "text/plain", "Camera audio not available");
+            return;
         }
-        s_mjpegClients++;
-
-        MjpegStreamState* state = new MjpegStreamState();
-
-        AsyncWebServerResponse* resp = req->beginChunkedResponse(
-            "multipart/x-mixed-replace; boundary=--frame",
-            [state](uint8_t* buf, size_t maxLen, size_t /*index*/) -> size_t {
-                return fillMjpegBuffer(state, buf, maxLen);
-            });
-
-        if (!resp) { s_mjpegClients--; delete state; req->send(500, "text/plain", "Internal Server Error"); return; }
-
-        resp->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-        resp->addHeader("Pragma", "no-cache");
-        resp->addHeader("Expires", "0");
-        resp->addHeader("X-Accel-Buffering", "no");
-
-        directLogPrintln("[CAM] Stream viewer connected");
-        req->onDisconnect([state]() {
-            delete state;
-            if (s_mjpegClients > 0) s_mjpegClients--;
-            // Last viewer left: stop pre-capture so cameraLoop() idles and
-            // the snapshot path falls back to single direct captures.
-            if (s_mjpegClients <= 0) {
-                s_mjpegClients = 0;
-                cameraStreamStop();
-            }
-            char msg[48];
-            snprintf(msg, sizeof(msg), "[CAM] Stream viewer left (clients=%d)", s_mjpegClients);
-            directLogPrintln(msg);
-        });
-        req->send(resp);
+        req->send(400, "text/plain", "Specify video=1, srt=1 or audio=1");
     });
 
     // ── Raw stream page: zero-chrome fullscreen MJPEG for a second PC ──
@@ -414,7 +431,7 @@ static auto fillAviPlayBuffer = [](AviPlayState* s, uint8_t* buf, size_t maxLen)
     // ── AVI playback (recorded file as MJPEG) ────────────────────
 #if ENABLE_SDCARD==1
     registerPageGet("/cam/playback", [&context](AsyncWebServerRequest* req) {
-        if (!context.ensureBasicAuth(req)) { req->send(401); return; }
+        if (!context.ensureBasicAuth(req)) { req->send(401, "text/plain", "Unauthorized"); return; }
         String file = req->hasArg("file") ? req->arg("file") : String();
         file.replace("%2F", "/"); file.replace("%2f", "/");
         bool badPath = true;

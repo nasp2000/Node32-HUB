@@ -619,6 +619,8 @@ static bool ethernetBootstrapHandleClient() {
         ethernetHandleCameraMotionDiffGet(client);
     } else if (method == F("GET") && path == F("/cam/stream")) {
         ethernetHandleCameraStreamGet(client);
+    } else if (method == F("GET") && path == F("/sustain")) {
+        ethernetHandleCameraSustainGet(client, query);
     #endif // ENABLE_CAMERA
     } else if (method == F("GET") && path == F("/api/sd-buffers")) {
         ethernetHandleSdBuffersGet(client);

@@ -297,6 +297,12 @@ line (camera must be ON; detection pauses while streaming).
 All `/api/camera/*` registered via `registerApiRoute()` (WiFi + Ethernet).
 Responses < 4 KB (binary snapshot excepted).
 
+Streams outside the UI (auth same as web; WiFi + Ethernet):
+- `GET /sustain?video=1` — multipart MJPEG (same shared pump as `/cam/stream`, counts as one of the 2 viewers).
+- `GET /sustain?srt=1` — SubRip stream (`application/x-subrip`) with timestamp + resolution/fps/frame telemetry; opens in VLC as subtitles.
+- `GET /sustain?audio=1` — `503` until camera audio capture (`ENABLE_CAMERA_AUDIO`) exists.
+- RTSP (flag `ENABLE_CAMERA_RTSP`, enabled in Cam-M/Cam-P4): `rtsp://<ip>:554/stream`, MJPEG/RTP payload type 26, TCP interleaved or UDP unicast, Basic auth when web auth is on. `/api/camera/status` reports `rtspUrl`, `rtspPort`, `sustainVideo`, `sustainSrt`. Buffers (`reqBuf` 1 KB, `pktBuf` 1400 B per client) in PSRAM; 2 clients share the same viewer slots.
+
 ---
 
 ## 8. Persistence

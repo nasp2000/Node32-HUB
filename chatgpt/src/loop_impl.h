@@ -12,6 +12,7 @@ static void bootLogDrainQueue();
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
 #include "weekly_rollup.h"   // once-a-day Modbus/TDK/Amada/IPG weekly files
 #include "webpages/handlers_unified/ws_camera.h"  // P9: /ws/cam status push (no-op off flag)
+#include "camera_rtsp.h"    // RTSP/RTP-JPEG server tick (no-op off flag)
 #if ENABLE_NET_SNIFFER==1
 #include "net_sniffer.h"
 #endif
@@ -102,6 +103,9 @@ void loop() {
     cameraMaybeAutoStart(); // Task 3: boot auto-start when auto_mode != 0 (no-op otherwise)
     cameraLoop(); // Non-critical camera ticks only (record/motion/park): the
                   // capture pump runs on its own task (cameraPumpTask, P3).
+#if ENABLE_CAMERA==1 && ENABLE_CAMERA_RTSP==1
+    cameraRtspLoop(); // RTSP client requests + RTP-JPEG frames (loop-driven)
+#endif
     // P9: push the camera status to /ws/cam clients (immediate on change, 1 Hz
     // heartbeat with the frame counter). No-op unless ENABLE_ASYNC_WEBSOCKET, and
     // cheap when nobody is connected, so it runs before the camera gates.

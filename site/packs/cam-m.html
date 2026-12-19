@@ -54,6 +54,7 @@
       <h2>What it does</h2>
       <ul>
         <li><b>MJPEG stream</b>: up to two viewers at once, zero-copy from the PSRAM frame cache.</li>
+        <li><b>RTSP and subtitles</b>: <code>rtsp://&lt;ip&gt;:554/stream</code> for VLC, NVRs and Home Assistant, plus <code>/sustain?video=1</code> and <code>/sustain?srt=1</code> for timestamped telemetry subtitles.</li>
         <li><b>Snapshots</b>: one tap writes a JPEG to <code>/CAM/PHOTOS/</code>.</li>
         <li><b>AVI recording</b>: background writer, adaptive SD flush, dated folders, staged until NTP sets the clock.</li>
         <li><b>Motion detection</b>: grayscale difference on a 40×30 grid, with sensitivity, confirm time, cooldown and a region of interest; the action is record or photo.</li>
@@ -102,7 +103,7 @@
       <dl class="spectable">
         <div><dt>Board</dt><dd>ESP32-S3 N16R8</dd></div>
         <div><dt>Sensor</dt><dd>OV2640 / OV3660 / OV5640</dd></div>
-        <div><dt>Stream</dt><dd>MJPEG, 2 viewers</dd></div>
+        <div><dt>Stream</dt><dd>MJPEG + RTSP, 2 viewers</dd></div>
         <div><dt>Storage</dt><dd>microSD + PSRAM</dd></div>
         <div><dt>Update</dt><dd>USB, OTA</dd></div>
         <div><dt>Address</dt><dd>cam-m.local</dd></div>

@@ -54,6 +54,10 @@
 #undef ENABLE_CAMERA
 #define ENABLE_CAMERA 1
 
+// RTSP + /sustain (VLC/NVR/HA): enabled on camera packs, 0 RAM when off
+#undef ENABLE_CAMERA_RTSP
+#define ENABLE_CAMERA_RTSP 1
+
 #undef ENABLE_OTA
 #define ENABLE_OTA 1
 

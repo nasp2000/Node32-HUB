@@ -557,6 +557,12 @@
 // misconfigured builds that enable PSRAM-dependent modules on boards
 // without PSRAM support.
 
+// RTSP requires the camera module; silently disable it otherwise.
+#if ENABLE_CAMERA_RTSP==1 && ENABLE_CAMERA==0
+  #undef  ENABLE_CAMERA_RTSP
+  #define ENABLE_CAMERA_RTSP 0
+#endif
+
 // Camera requires PSRAM >= 4 MB (esp-camera buffers).
 #if ENABLE_CAMERA==1
   #if !defined(BOARD_HAS_PSRAM) || BOARD_HAS_PSRAM==0

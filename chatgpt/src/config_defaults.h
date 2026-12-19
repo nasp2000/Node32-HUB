@@ -23,6 +23,9 @@
 #ifndef ENABLE_CAMERA
   #define ENABLE_CAMERA             0
 #endif
+#ifndef ENABLE_CAMERA_RTSP
+  #define ENABLE_CAMERA_RTSP        0
+#endif
 
 // --- mDNS ---
 #ifndef ENABLE_MDNS

@@ -65,6 +65,14 @@ void cameraStreamStop();
 
 // Returns true if a stream session is currently active.
 bool cameraStreamIsActive();
+// Shared viewer admission (HTTP /cam/stream, /sustain, RTSP). The policy is
+// CAM_MAX_MJPEG_CLIENTS with the 20 s zombie eviction; the last release stops
+// the pre-capture stream.
+int  cameraStreamClients();
+void cameraStreamResetClients();
+bool cameraStreamViewerAcquire();
+void cameraStreamViewerRelease();
+void cameraStreamViewerNoteByte();
 
 // millis() of the last frame cameraLoop()'s staging pump fed to the MJPEG
 // recorder (0 = never). The recorder's idle pump uses it as a fallback
