@@ -271,3 +271,4 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<main class='page ir-page'><div cla
   loadConfig();
 })();
 </script>
+)HTML";
