@@ -81,6 +81,16 @@
       <button id='irFanBtn' class='btn btn-secondary' type='button' data-i18n='irBtnFan'>Ventilação</button>
       <button id='irSwingBtn' class='btn btn-secondary' type='button' data-i18n='irBtnSwing'>Swing</button>
     </div>
+    <div class='form-grid'>
+      <div class='form-item'><label for='irOverAction' data-i18n='irOverrideLbl'>Sobreposição manual</label><select id='irOverAction'><option value='on' data-i18n='irOverOn'>Ligar</option><option value='off' data-i18n='irOverOff'>Desligar</option><option value='auto' data-i18n='irOverAuto'>Auto</option></select></div>
+    </div>
+    <div class='form-actions'>
+      <span class='hint' data-i18n='irOverrideDur'>Duração</span>
+      <button id='irOver30' class='btn btn-secondary' type='button' title='30 min' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 30</button>
+      <button id='irOver60' class='btn btn-secondary' type='button' title='60 min' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 60</button>
+      <button id='irOver120' class='btn btn-secondary' type='button' title='120 min' data-i18n-title='irOverrideDur'><span data-i18n='irMin'>min</span> 120</button>
+    </div>
+    <div class='hint' id='irOverMsg' style='margin-top:6px'></div>
     <div class='hint' id='irSendMsg' style='margin-top:10px'></div>
   </div>
 </div>
@@ -352,6 +362,8 @@
     $('irProfile').textContent = S.brand;
     $('irAcState').textContent = fmtState(S.state);
     $('irNext').textContent = (d.next_event && d.next_event.label) ? d.next_event.label : tr('irNone', 'Nenhum');
+    if (d.override && d.override.active) $('irOverMsg').textContent = tr('irOverrideActive','Manual override') + ': ' + (d.override.remaining_s || 0) + ' s';
+    else $('irOverMsg').textContent = '';
     if (d.profiles) {
       $('irHaierEn').value = d.profiles.haier_enabled ? '1' : '0';
       $('irBekkoEn').value = d.profiles.bekko_enabled ? '1' : '0';
@@ -423,6 +435,17 @@
   function cycleMode(m) { var order = ['cool','heat','auto','dry','fan']; var i = order.indexOf(m); return order[(i < 0 ? 0 : i + 1) % order.length]; }
   function cycleFan(f) { var order = ['auto','low','med','high']; var i = order.indexOf(f); return order[(i < 0 ? 0 : i + 1) % order.length]; }
 
+  function sendOverride(minutes) {
+    var st = readStateFromForm();
+    var act = $('irOverAction').value || 'on';
+    if (act === 'off') st.power = false; else { st.power = true; if (act === 'auto') st.mode = 'auto'; }
+    var brand = $('irActiveBrand').value || S.brand || 'haier';
+    fetch('/api/ir/override', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ brand: brand, state: st, minutes: minutes }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (o) { setMsg('irSendMsg', o.ok ? tr('irSent','Comando enviado.') : (o.j && o.j.msg) || tr('irSendErr','Falha no envio'), o.ok); if (o.ok) loadStatus(); })
+      .catch(function () { setMsg('irSendMsg', tr('irSendErr','Falha no envio'), false); });
+  }
+
   function bind() {
     ['irWk','irEx','irVac','irTmp'].forEach(function (p) { var el = $(p + 'Action'); if (el) el.innerHTML = actionFields(p); });
     $('irSchedSave').addEventListener('click', saveSchedule);
@@ -476,6 +499,9 @@
     $('irRefreshBtn').addEventListener('click', function () { loadStatus(); loadConfig(); });
     $('irSaveConfig').addEventListener('click', saveConfig);
     $('irSendNow').addEventListener('click', function () { sendState(readStateFromForm()); });
+    $('irOver30').addEventListener('click', function () { sendOverride(30); });
+    $('irOver60').addEventListener('click', function () { sendOverride(60); });
+    $('irOver120').addEventListener('click', function () { sendOverride(120); });
     $('irPowerOn').addEventListener('click', function () { var st = readStateFromForm(); st.power = true; sendState(st); });
     $('irPowerOff').addEventListener('click', function () { var st = readStateFromForm(); st.power = false; sendState(st); });
     $('irTempUp').addEventListener('click', function () { var st = readStateFromForm(); st.temp_c = Math.min(30, (st.temp_c||24)+1); $('irTempSet').value = st.temp_c; sendState(st); });

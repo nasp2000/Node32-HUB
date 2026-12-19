@@ -5,6 +5,7 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res);
 void handleIrConfigGet(HttpRequest& req, HttpResponse& res);
 void handleIrConfigPost(HttpRequest& req, HttpResponse& res);
 void handleIrAcSendPost(HttpRequest& req, HttpResponse& res);
+void handleIrOverridePost(HttpRequest& req, HttpResponse& res);
 void handleIrLearnStartPost(HttpRequest& req, HttpResponse& res);
 void handleIrLearnStopPost(HttpRequest& req, HttpResponse& res);
 void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res);

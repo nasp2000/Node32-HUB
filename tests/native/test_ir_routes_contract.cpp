@@ -142,3 +142,23 @@ TEST_CASE("IR completeness: next_event, next 10, municipal holidays, control run
     CHECK(has(sched, "municipalCount"));
     CHECK(has(sched, "isMunicipalHoliday"));
 }
+
+TEST_CASE("IR manual override: route, handler, runtime expiry and room UI") {
+    std::string r = readSrc("webpages/routes/web_routes_ir.cpp");
+    CHECK(has(r, "\"/api/ir/override\""));
+    CHECK(has(r, "handleIrOverridePost"));
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "handleIrOverridePost"));
+    CHECK(has(h, "irRuntimeSetOverride"));
+    CHECK(has(h, "irRuntimeOverrideActive"));
+    CHECK(has(h, "override"));
+    std::string rt = readSrc("ir_runtime.cpp");
+    CHECK(has(rt, "irOverrideStillActive"));
+    CHECK(has(rt, "s_overrideDurMs"));
+    CHECK(has(rt, "irRuntimeSetOverride"));
+    std::string page = readSrc("webpages/assets/page_ir_asset.h");
+    CHECK(has(page, "id='irOver30'"));
+    CHECK(has(page, "id='irOver60'"));
+    CHECK(has(page, "id='irOver120'"));
+    CHECK(has(page, "sendOverride"));
+}

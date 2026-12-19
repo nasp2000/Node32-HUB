@@ -243,6 +243,18 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
             }
         }
     }
+    {
+        uint32_t remS = 0;
+        IrAc::State ovrSt;
+        bool ovrActive = irRuntimeOverrideActive(&remS, &ovrSt);
+        JsonObject ovr = doc.createNestedObject("override");
+        ovr["active"] = ovrActive;
+        ovr["remaining_s"] = remS;
+        if (ovrActive) {
+            JsonObject ost = ovr.createNestedObject("state");
+            stateToJson(ost, ovrSt);
+        }
+    }
     doc["learned_count"] = (uint32_t)cfg.learned.count;
 
     String out;
@@ -411,6 +423,35 @@ void handleIrAcSendPost(HttpRequest& req, HttpResponse& res) {
     out["ok"] = sent;
     out["brand"] = IrAc::brandName(brand);
     out["timings"] = (uint32_t)n;
+    if (!sent) out["msg"] = "tx not available";
+    String body; serializeJson(out, body);
+    if (!sent) res.code = 503;
+    res.sendJson(body);
+}
+
+void handleIrOverridePost(HttpRequest& req, HttpResponse& res) {
+    SpiRamJsonDocument doc(512);
+    if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
+    const char* brandStr = doc["brand"] | "haier";
+    IrAc::Brand brand;
+    if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
+    IrConfigStore::IrConfig cfg;
+    if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
+    IrAc::State st = (brand == IrAc::kBrandBekko) ? cfg.bekko : cfg.haier;
+    String serr;
+    if (doc["state"].is<JsonObjectConst>()) {
+        if (!stateFromJson(doc["state"], st, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    } else {
+        JsonVariantConst root = doc.as<JsonVariantConst>();
+        if (!stateFromJson(root, st, serr)) { sendBadRequest(res, serr.c_str()); return; }
+    }
+    long minutes = doc["minutes"] | 30;
+    if (minutes < 1 || minutes > 720) { sendBadRequest(res, "invalid minutes"); return; }
+    bool sent = irRuntimeSetOverride(st, brand, (uint32_t)minutes);
+    SpiRamJsonDocument out(256);
+    out["ok"] = sent;
+    out["sent"] = sent;
+    out["minutes"] = (uint32_t)minutes;
     if (!sent) out["msg"] = "tx not available";
     String body; serializeJson(out, body);
     if (!sent) res.code = 503;

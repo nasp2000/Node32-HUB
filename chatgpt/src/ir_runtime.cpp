@@ -33,6 +33,11 @@ static IrControl::Memory s_ctrlMem;
 static bool s_ctrlInit = false;
 static IrAc::State s_lastProgramState = {false, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
 static bool s_hasProgramState = false;
+static bool s_overrideActive = false;
+static uint32_t s_overrideStartMs = 0;
+static uint32_t s_overrideDurMs = 0;
+static IrAc::State s_overrideState = {false, IrAc::kModeCool, 24, IrAc::kFanAuto, false};
+static bool irRuntimeSendAction(const IrSchedule::Action& a, uint8_t logAction);
 
 static bool irRuntimeReadFile(const char* path, std::string& out, void* ctx) {
     (void)ctx;
@@ -58,6 +63,39 @@ static void irRuntimeEnsureConfig() {
     }
     IrRunner::init(s_runner);
     s_schedLoaded = true;
+}
+
+static bool irOverrideStillActive(uint32_t nowMs) {
+    if (!s_overrideActive) return false;
+    if ((uint32_t)(nowMs - s_overrideStartMs) >= s_overrideDurMs) {
+        s_overrideActive = false;
+        return false;
+    }
+    return true;
+}
+
+bool irRuntimeOverrideActive(uint32_t* remainingS, IrAc::State* stateOut) {
+    if (!irOverrideStillActive((uint32_t)millis())) return false;
+    uint32_t elapsed = (uint32_t)((uint32_t)millis() - s_overrideStartMs);
+    uint32_t remMs = (s_overrideDurMs > elapsed) ? (s_overrideDurMs - elapsed) : 0;
+    if (remainingS) *remainingS = (remMs + 999u) / 1000u;
+    if (stateOut) *stateOut = s_overrideState;
+    return true;
+}
+
+void irRuntimeClearOverride() { s_overrideActive = false; }
+
+bool irRuntimeSetOverride(const IrAc::State& st, IrAc::Brand brand, uint32_t minutes) {
+    if (minutes == 0) return false;
+    s_overrideState = st;
+    s_overrideStartMs = (uint32_t)millis();
+    s_overrideDurMs = minutes * 60000u;
+    s_overrideActive = true;
+    s_hasProgramState = false;
+    IrSchedule::Action a{};
+    a.brand = (uint8_t)brand;
+    a.state = st;
+    return irRuntimeSendAction(a, IrLog::kActionManual);
 }
 
 void irRuntimeReloadConfig() {
@@ -176,6 +214,7 @@ static void irRuntimePollSchedule(uint32_t nowMs) {
     now.time.hour = (uint8_t)lt.tm_hour;
     now.time.minute = (uint8_t)lt.tm_min;
 
+    if (irOverrideStillActive(nowMs)) return;
     IrRunner::Step step = IrRunner::step(s_cfg.schedule, now, s_runner);
     if (step.shouldSend && !step.hasAction) {
         s_ctrlInit = false;

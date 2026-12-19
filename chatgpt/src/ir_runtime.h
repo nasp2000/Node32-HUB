@@ -14,8 +14,14 @@
 void irRuntimeNoteAction(const IrAc::State& st, bool sent);
 void irRuntimeReloadConfig();
 void irRuntimeTick();
+bool irRuntimeSetOverride(const IrAc::State& st, IrAc::Brand brand, uint32_t minutes);
+void irRuntimeClearOverride();
+bool irRuntimeOverrideActive(uint32_t* remainingS = nullptr, IrAc::State* stateOut = nullptr);
 #else
 static inline void irRuntimeNoteAction(const IrAc::State&, bool) {}
 static inline void irRuntimeReloadConfig() {}
 static inline void irRuntimeTick() {}
+static inline bool irRuntimeSetOverride(const IrAc::State&, IrAc::Brand, uint32_t) { return false; }
+static inline void irRuntimeClearOverride() {}
+static inline bool irRuntimeOverrideActive(uint32_t* = nullptr, IrAc::State* = nullptr) { return false; }
 #endif

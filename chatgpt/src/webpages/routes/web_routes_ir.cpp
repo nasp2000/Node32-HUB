@@ -13,6 +13,7 @@ void registerIrRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("GET",  "/api/ir/config",        handleIrConfigGet);
     registerApiRoute("POST", "/api/ir/config",        handleIrConfigPost);
     registerApiRoute("POST", "/api/ir/ac/send",       handleIrAcSendPost);
+    registerApiRoute("POST", "/api/ir/override",      handleIrOverridePost);
     registerApiRoute("POST", "/api/ir/learn/start",   handleIrLearnStartPost);
     registerApiRoute("POST", "/api/ir/learn/stop",    handleIrLearnStopPost);
     registerApiRoute("POST", "/api/ir/learn/save",    handleIrLearnSavePost);

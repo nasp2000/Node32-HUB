@@ -82,6 +82,12 @@ async function boot(opts) {
           if (!lb.name) return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ ok: false, msg: 'name and button required' }); } });
           return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true, count: 2 }); } });
         }
+        if (u.indexOf('/api/ir/override') === 0 && init && init.method === 'POST') {
+          var ob = {};
+          try { ob = JSON.parse(init.body || '{}'); } catch (e) { return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ ok: false, msg: 'invalid json' }); } }); }
+          if (!(ob.minutes > 0)) return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ ok: false, msg: 'invalid minutes' }); } });
+          return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true, sent: true, minutes: ob.minutes }); } });
+        }
         if (u.indexOf('/api/ir/schedule/next') === 0) return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true, next: [] }); } });
         return Promise.resolve({ ok: true, json: function () { return Promise.resolve({}); } });
       };
@@ -265,6 +271,29 @@ async function boot(opts) {
     assert(el.textContent.indexOf('2026-12-20 08:00') >= 0, 'next transition shown');
     assert(el.textContent.indexOf('weekly') >= 0, 'next transition reason shown');
     dom.window.close();
+  }
+
+  // 11. manual override buttons post state/minutes
+  {
+    var cfg = makeConfig();
+    cfg.schedule = { enabled: false, holidayAsSunday: true, municipalHolidays: [], weekly: [], exceptions: [], vacations: [], temporary: [] };
+    var t = await boot({ config: cfg });
+    t.doc.getElementById('irOverAction').value = 'off';
+    t.doc.getElementById('irOver30').click();
+    await wait(40);
+    t.doc.getElementById('irOverAction').value = 'auto';
+    t.doc.getElementById('irOver120').click();
+    await wait(40);
+    var posts = t.calls.filter(function (c) { return c.url.indexOf('/api/ir/override') === 0 && c.init.method === 'POST'; });
+    assertEq(posts.length, 2, 'override posts');
+    var b1 = JSON.parse(posts[0].init.body);
+    assertEq(b1.minutes, 30, 'override 30 minutes');
+    assertEq(b1.state.power, false, 'override off power false');
+    var b2 = JSON.parse(posts[1].init.body);
+    assertEq(b2.minutes, 120, 'override 120 minutes');
+    assertEq(b2.state.power, true, 'override on power true');
+    assertEq(b2.state.mode, 'auto', 'override auto mode');
+    t.dom.window.close();
   }
 
   console.log('  ' + passed + ' passed, ' + failed + ' failed');
