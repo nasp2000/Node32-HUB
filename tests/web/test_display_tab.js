@@ -87,7 +87,7 @@ test('the fragment is a tab body with the controls the script needs', function (
    'disp_cards_seconds', 'disp_scroll', 'disp_night_on', 'disp_night_start',
    'disp_night_end', 'disp_night_brightness', 'disp_night_row',
    'disp_theme', 'disp_clock', 'disp_theme_row', 'disp_clock_row', 'disp_scroll_row',
-   'disp_src1', 'disp_src2', 'disp_src3', 'disp_clock24']
+   'disp_src1', 'disp_src2', 'disp_src3', 'disp_clock24', 'disp_refresh']
     .forEach(function (id) { ok(BODY.indexOf("id='" + id + "'") >= 0, id + ' missing'); });
   ok(BODY.indexOf("data-i18n='settTabDisplay'") < 0, 'tab button belongs to the page, not the panel');
   // The rows are flex boxes: [hidden] alone loses to `display:flex`, so the
@@ -119,6 +119,7 @@ test('the OLED payload fills the controls and draws the preview', async function
   is(d.getElementById('disp_cards_seconds').value, '10', 'cadence loaded');
   is(d.getElementById('disp_scroll').checked, true, 'scroll loaded');
   is(d.getElementById('disp_src1').value, 'auto', 'line source loaded');
+  ok(d.getElementById('disp_refresh'), 'preview has a manual refresh button');
   is(d.getElementById('disp_clock24').checked, true, '24h clock loaded');
   is(d.getElementById('disp_scroll_row').hidden, false, 'scroll offered on OLED');
   is(d.getElementById('disp_night_row').hidden, false, 'night block offered on OLED');
@@ -216,19 +217,28 @@ test('the cards source only exists when the view prints line 3', async function 
   is(opt.hidden, true, 'cards option hidden without a card line');
 });
 
-test('the preview polls every 5 s only while the tab is visible', async function () {
+test('the preview only refreshes on demand (button, no automatic timer)', async function () {
   const { w, seen } = await boot(payload());
-  is(seen.interval, 5000, '5 s timer registered');
-  ok(typeof seen.tick === 'function', 'tick captured');
-  const root = w.document.getElementById('sec-display');
-  root.hidden = false;
-  seen.tick();
+  is(seen.interval, 0, 'no periodic timer registered');
+  is(seen.gets, 1, 'initial GET only');
+  w.document.getElementById('disp_refresh').click();
   await new Promise(function (r) { setTimeout(r, 0); });
-  is(seen.gets, 2, 'visible tab refreshes');
-  root.hidden = true;
-  seen.tick();
+  is(seen.gets, 2, 'refresh button reloads the preview');
+});
+
+test('each line can compose more than one field, in order', async function () {
+  const { w, seen } = await boot(payload({ sources: { l1: 'clock,temp', l2: 'auto', l3: 'auto' } }));
+  const d = w.document;
+  is(d.getElementById('disp_l1').textContent, '21:04 | Temp: 24.1C', 'saved multi-field line previews');
+  const sel = d.getElementById('disp_src1');
+  sel.querySelector("option[value='clock']").selected = true;
+  sel.querySelector("option[value='temp']").selected = true;
+  sel.querySelector("option[value='date']").selected = true;
+  sel.dispatchEvent(new w.Event('change'));
+  is(d.getElementById('disp_l1').textContent, '21:04 | 02/12/2026 | Temp: 24.1C', 'three fields composed');
+  d.getElementById('disp_save').click();
   await new Promise(function (r) { setTimeout(r, 0); });
-  is(seen.gets, 2, 'hidden tab makes no request');
+  is(seen.posts[0].sources.l1, 'clock,date,temp', 'save sends the field list');
 });
 
 test('without the panel the script stays inert', async function () {

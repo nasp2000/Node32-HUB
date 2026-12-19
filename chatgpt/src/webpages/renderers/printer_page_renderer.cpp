@@ -48,13 +48,28 @@ ready(function(){
     var k=FIELD_KEY[src];
     return k?(f[k]||''):'';
   }
+  function selectedSources(n){
+    var sel=byId('disp_src'+n);
+    if(!sel)return ['auto'];
+    var out=[], opts=sel.options;
+    for(var i=0;i<opts.length;i++)if(opts[i].selected&&!opts[i].hidden)out.push(opts[i].value);
+    return out.length?out:['auto'];
+  }
+  function lineExpr(n){
+    var a=selectedSources(n), fields=[];
+    for(var i=0;i<a.length;i++)if(a[i]!=='auto'&&fields.indexOf(a[i])<0)fields.push(a[i]);
+    return fields.length?fields.slice(0,4).join(','):'auto';
+  }
   function composeLine(n){
     if(!st||!st.ok)return '';
-    var sel=byId('disp_src'+n);
-    var src=sel?sel.value:'auto';
-    var pv=st.preview||{};
-    if(src==='auto')return pv['a'+n]||pv['l'+n]||'';
-    return fieldValue(src);
+    var a=selectedSources(n), pv=st.preview||{}, parts=[];
+    if(a.length===1&&a[0]==='auto')return pv['a'+n]||pv['l'+n]||'';
+    for(var i=0;i<a.length&&parts.length<4;i++){
+      if(a[i]==='auto')continue;
+      var v=fieldValue(a[i]);
+      if(v)parts.push(v);
+    }
+    return parts.join(' | ');
   }
   function applyLocal(){
     var b=parseInt(byId('disp_brightness').value,10)||100;
@@ -91,20 +106,19 @@ ready(function(){
     byId('disp_line2').checked=!!lines.l2;
     byId('disp_line3').checked=!!lines.l3;
     var sources=st.sources||{};
-    byId('disp_src1').value=sources.l1||'auto';
-    byId('disp_src2').value=sources.l2||'auto';
-    byId('disp_src3').value=sources.l3||'auto';
-    byId('disp_clock24').checked=!!st.clock24h;
-    // Options follow the pack: a field the firmware does not send stays empty,
-    // so its option is hidden (cards additionally needs a card line).
-    ['disp_src1','disp_src2','disp_src3'].forEach(function(id){
-      var opts=byId(id).options;
-      for(var k=0;k<opts.length;k++){
-        var v=opts[k].value;
-        var off=(v!=='auto')&&(!fieldValue(v)||(v==='cards'&&!caps.content));
-        opts[k].hidden=off;
+    ['disp_src1','disp_src2','disp_src3'].forEach(function(id,n){
+      var sel=byId(id), list=String(sources['l'+(n+1)]||'auto').split(','), any=false;
+      for(var k=0;k<sel.options.length;k++){
+        var v=sel.options[k].value, off=(v!=='auto')&&(!fieldValue(v)||(v==='cards'&&!caps.content));
+        sel.options[k].hidden=off;
+        sel.options[k].selected=!off&&list.indexOf(v)>=0;
+        if(sel.options[k].selected)any=true;
       }
+      if(!any)for(var k2=0;k2<sel.options.length;k2++)if(sel.options[k2].value==='auto')sel.options[k2].selected=true;
+      sel._autoWas=!!(sel.options[0]&&sel.options[0].value==='auto'&&sel.options[0].selected);
     });
+    byId('disp_clock24').checked=!!st.clock24h;
+    // Options follow the pack: unavailable fields stay hidden (see above).
     byId('disp_content').value=st.content;
     byId('disp_cards_seconds').value=String(st.cardsSeconds||5);
     byId('disp_scroll').checked=!!st.scroll;
@@ -137,9 +151,23 @@ ready(function(){
   byId('disp_content').addEventListener('change',applyLocal);
   byId('disp_cards_seconds').addEventListener('change',applyLocal);
   byId('disp_night_brightness').addEventListener('input',applyLocal);
-  byId('disp_src1').addEventListener('change',applyLocal);
-  byId('disp_src2').addEventListener('change',applyLocal);
-  byId('disp_src3').addEventListener('change',applyLocal);
+  function sourceChanged(ev){
+    var sel=ev.target&&ev.target.id&&byId(ev.target.id);
+    if(sel&&sel.multiple){
+      var auto=sel.options[0]&&sel.options[0].value==='auto'?sel.options[0]:null;
+      var other=0;
+      for(var i=1;i<sel.options.length;i++)if(sel.options[i].selected)other++;
+      if(auto&&auto.selected&&other){
+        if(sel._autoWas===false){for(var j=1;j<sel.options.length;j++)sel.options[j].selected=false;}
+        else auto.selected=false;
+      }
+      sel._autoWas=!!(auto&&auto.selected);
+    }
+    applyLocal();
+  }
+  byId('disp_src1').addEventListener('change',sourceChanged);
+  byId('disp_src2').addEventListener('change',sourceChanged);
+  byId('disp_src3').addEventListener('change',sourceChanged);
   var boxes=['disp_line1','disp_line2','disp_line3'];
   for(var i=0;i<boxes.length;i++){byId(boxes[i]).addEventListener('change',applyLocal);}
   byId('disp_save').addEventListener('click',function(){
@@ -149,7 +177,7 @@ ready(function(){
               content:byId('disp_content').value,
               cardsSeconds:parseInt(byId('disp_cards_seconds').value,10)||5,
               scroll:byId('disp_scroll').checked,
-              sources:{l1:byId('disp_src1').value,l2:byId('disp_src2').value,l3:byId('disp_src3').value},
+              sources:{l1:lineExpr(1),l2:lineExpr(2),l3:lineExpr(3)},
               clock24h:byId('disp_clock24').checked,
               night:{on:byId('disp_night_on').checked,
                      start:parseInt(byId('disp_night_start').value,10)||0,
@@ -165,8 +193,8 @@ ready(function(){
   });
   var tab=document.querySelector("[data-panel='sec-display']");
   if(tab)tab.addEventListener('click',load);
-  // Auto-refresh while this tab is the visible one (5 s, no request otherwise).
-  setInterval(function(){if(root.hidden||document.hidden||busy)return;load();},5000);
+  var refresh=byId('disp_refresh');
+  if(refresh)refresh.addEventListener('click',load);
   load();
 });
 })();</script>)JSDISP";
@@ -185,6 +213,23 @@ size_t streamPrinterPageToPrint(Print& out) {
 
     out.print(FPSTR(PAGE_PRINTER_BODY));
     n += strlen_P(PAGE_PRINTER_BODY);
+
+    // Tabs are gated at compile time exactly like the panels they open: a pack
+    // without a screen (or without SD storage) never receives that button.
+    out.print(FPSTR(PAGE_PRINTER_TABS_OPEN));
+    n += strlen_P(PAGE_PRINTER_TABS_OPEN);
+#if ENABLE_PAGE_SDCARD==1
+    out.print(FPSTR(PAGE_PRINTER_TAB_STORAGE));
+    n += strlen_P(PAGE_PRINTER_TAB_STORAGE);
+#endif
+#if ENABLE_LCD_SCREEN==1
+    out.print(FPSTR(PAGE_PRINTER_TAB_DISPLAY));
+    n += strlen_P(PAGE_PRINTER_TAB_DISPLAY);
+#endif
+    out.print(FPSTR(PAGE_PRINTER_TABS_CLOSE));
+    n += strlen_P(PAGE_PRINTER_TABS_CLOSE);
+    out.print(FPSTR(PAGE_PRINTER_BODY_REST));
+    n += strlen_P(PAGE_PRINTER_BODY_REST);
 
 #if ENABLE_PAGE_SDCARD==1
     // Storage tab: the same fragment the old /sdcard page rendered, now a panel.

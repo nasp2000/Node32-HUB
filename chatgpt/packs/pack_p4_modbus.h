@@ -2,7 +2,7 @@
 
 // ── Modbus-TCP ───────────────────────────────────────────────────────────────
 // Board lock:   ESP32-P4 only (forces TARGET_BOARD_P4 in user_config.h)
-// System name:  Modbus-TCP
+// System name:  Node32-TCP (Modbus-TCP gateway)
 // Use case:     Industrial bridge on a PLC machine network:
 //                 - Ethernet RMII (onboard PHY) for Modbus TCP master + slave :502
 //                 - WiFi (on-module ESP32-C6 over SDIO) on the local network with
@@ -23,9 +23,9 @@
 //
 // Flags not listed here follow user_config.h / config_defaults.h.
 
-#define PACK_SYSTEM_NAME   "Modbus-TCP"
-#define PACK_BRAND_NAME    "Modbus-TCP"
-#define PACK_EMAIL_SUBJECT "Modbus-TCP"
+#define PACK_SYSTEM_NAME   "Node32-TCP"
+#define PACK_BRAND_NAME    "Node32-TCP"
+#define PACK_EMAIL_SUBJECT "Node32-TCP"
 #define PACK_EMOJI         "🔌"
 
 // --- Two networks at once: Ethernet for the machine, WiFi for the internet ---

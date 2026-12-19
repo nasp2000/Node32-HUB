@@ -22,6 +22,8 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
             #sec-display .disp-line.disp-dim{color:#93c5fd}
             #sec-display .disp-meta{font-size:12px;color:#94a3b8;margin-top:10px;text-align:center}
             #sec-display .disp-save{display:flex;gap:8px;justify-content:center;margin-top:14px}
+            #sec-display .disp-refresh{display:flex;justify-content:center;margin-top:10px}
+            #sec-display .disp-row select[multiple]{min-width:160px;height:auto;padding:4px}
           </style>
           <div class='disp-grid'>
             <div class='disp-controls'>
@@ -47,7 +49,7 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                 <legend data-i18n='dispSources'>Line content</legend>
                 <div class='disp-row'>
                   <label for='disp_src1' data-i18n='dispSrcLine1'>Line 1</label>
-                  <select id='disp_src1'>
+                  <select id='disp_src1' multiple size='4'>
                     <option value='auto' data-i18n='dispSrcAuto'>Auto</option>
                     <option value='clock' data-i18n='dispSrcClock'>Clock</option>
                     <option value='date' data-i18n='dispSrcDate'>Date</option>
@@ -67,7 +69,7 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                 </div>
                 <div class='disp-row'>
                   <label for='disp_src2' data-i18n='dispSrcLine2'>Line 2</label>
-                  <select id='disp_src2'>
+                  <select id='disp_src2' multiple size='4'>
                     <option value='auto' data-i18n='dispSrcAuto'>Auto</option>
                     <option value='clock' data-i18n='dispSrcClock'>Clock</option>
                     <option value='date' data-i18n='dispSrcDate'>Date</option>
@@ -87,7 +89,7 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                 </div>
                 <div class='disp-row'>
                   <label for='disp_src3' data-i18n='dispSrcLine3'>Line 3</label>
-                  <select id='disp_src3'>
+                  <select id='disp_src3' multiple size='4'>
                     <option value='auto' data-i18n='dispSrcAuto'>Auto</option>
                     <option value='clock' data-i18n='dispSrcClock'>Clock</option>
                     <option value='date' data-i18n='dispSrcDate'>Date</option>
@@ -173,6 +175,7 @@ const char PAGE_DISPLAY_SETTINGS[] PROGMEM = R"DISPLAY(
                 <div id='disp_l3' class='disp-line'>&#8212;</div>
               </div>
               <div id='disp_meta' class='disp-meta' data-i18n='dispPreviewHint'>Preview of the status screen (drawn by this page).</div>
+              <div class='disp-refresh'><button type='button' class='btn' id='disp_refresh' data-i18n='dispRefresh' data-i18n-title='dispTipRefresh' title='Refresh the screen preview now'>🔄 Refresh</button></div>
             </div>
           </div>
         </div>

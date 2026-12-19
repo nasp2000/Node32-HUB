@@ -94,6 +94,8 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "dispSrcGas": "Gas",
   "dispSrcTdk": "TDK power",
   "dispClock24": "24-hour clock",
+  "dispRefresh": "🔄 Refresh",
+  "dispTipRefresh": "Refresh the screen preview now",
   "dispPreviewHint": "Preview of the status screen (drawn by this page).",
   "dispUnavailable": "Preview unavailable",
   "dispSaving": "Saving...",

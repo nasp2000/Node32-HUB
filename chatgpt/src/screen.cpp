@@ -279,20 +279,20 @@ void ScreenManager::applyDisplaySettings() {
 void ScreenManager::applyScheduledBrightness() {
 #if SCREEN_TYPE != 3
     if (!lcdInitialized) return;
-    uint8_t percent = configManager.getDisplayBrightness();   // 10..100
+    bool inNightWindow = false;
     if (configManager.getDisplayNightEnabled()) {
         const time_t nowEpoch = time(nullptr);
         if (nowEpoch > 1700000000L) {          // NTP synced (2023+); skip before
             struct tm tmNow;
             localtime_r(&nowEpoch, &tmNow);
-            if (screenNightActive((uint8_t)tmNow.tm_hour,
-                                  configManager.getDisplayNightStart(),
-                                  configManager.getDisplayNightEnd())) {
-                const uint8_t night = configManager.getDisplayNightBrightness();
-                if (night < percent) percent = night;   // night never brightens
-            }
+            inNightWindow = screenNightActive((uint8_t)tmNow.tm_hour,
+                                              configManager.getDisplayNightStart(),
+                                              configManager.getDisplayNightEnd());
         }
     }
+    const uint8_t percent = screenScheduledBrightness(
+        configManager.getDisplayBrightness(), inNightWindow,
+        configManager.getDisplayNightBrightness());
     setBrightness(screenBrightnessToContrast(percent));
 #endif
 }
@@ -945,14 +945,14 @@ void ScreenManager::showStatusScreen() {
         screenPreviewSet(fields_.date, sizeof(fields_.date), "--/--/----");
     }
 
-    // Per-line source: nullptr = auto (keep the template line).
-    const char* srcValue;
-    srcValue = screenLineSourceValue(configManager.getDisplayLineSource(1), fields_);
-    if (srcValue) line1 = srcValue;
-    srcValue = screenLineSourceValue(configManager.getDisplayLineSource(2), fields_);
-    if (srcValue) line2 = srcValue;
-    srcValue = screenLineSourceValue(configManager.getDisplayLineSource(3), fields_);
-    if (srcValue) line3 = srcValue;
+    // Per-line source expressions (comma-separated, max 4 fields; auto keeps template).
+    char composed[96];
+    String expr = configManager.getDisplayLineExpr(1);
+    if (screenLineCompose(expr.c_str(), fields_, composed, sizeof(composed))) line1 = composed;
+    expr = configManager.getDisplayLineExpr(2);
+    if (screenLineCompose(expr.c_str(), fields_, composed, sizeof(composed))) line2 = composed;
+    expr = configManager.getDisplayLineExpr(3);
+    if (screenLineCompose(expr.c_str(), fields_, composed, sizeof(composed))) line3 = composed;
 
     // Pack-specific status layouts live in src/screen/view_*.h (one file
     // per pack, selected by screen/view_selector.h). Only the shared line

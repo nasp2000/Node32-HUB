@@ -26,13 +26,20 @@ function block(file, tag) {
   return m[1];
 }
 
-const BODY = block(PRINTER, 'BODY');
+const BODY_PREFIX = block(PRINTER, 'BODY');
+const BODY_REST = block(PRINTER, 'BODYREST');
+const TABS_OPEN = block(PRINTER, 'TABSOPEN');
+const TAB_STORAGE = block(PRINTER, 'TABSTO');
+const TAB_DISPLAY = block(PRINTER, 'TABDI');
+const TABS_CLOSE = block(PRINTER, 'TABSCLOSE');
+const BODY = BODY_PREFIX + TABS_OPEN + TAB_STORAGE + TAB_DISPLAY + TABS_CLOSE + BODY_REST;
 const STORAGE_BODY = block(STORAGE, 'STORAGE');
 const TABS = block(RENDERER, 'JSTABS');
 
-// What the renderer prints for a build with the storage page enabled.
+// What the renderer prints per pack: optional buttons follow their panel flags.
 function pageHtml(withStorage, withDisplay) {
-  return '<!doctype html><html><body>' + BODY +
+  const tabs = TABS_OPEN + (withStorage ? TAB_STORAGE : '') + (withDisplay ? TAB_DISPLAY : '') + TABS_CLOSE;
+  return '<!doctype html><html><body>' + BODY_PREFIX + tabs + BODY_REST +
     (withStorage ? "<section id='sec-storage' role='tabpanel' aria-label='Storage' hidden>" + STORAGE_BODY + '</section>' : '') +
     (withDisplay ? "<section id='sec-display' role='tabpanel' aria-label='Display' hidden><div id='disp_panel'></div></section>" : '') +
     TABS + '</body></html>';
@@ -122,23 +129,32 @@ test('#storage opens the Storage tab directly (old /sdcard links)', async functi
   is(w.document.getElementById('sett-save-row').hidden, true, 'system Save hidden');
 });
 
-test('a build without the storage page hides its tab and keeps the rest usable', async function () {
+test('no-display build never renders the Display tab button (gated like the panel)', async function () {
+  const w = await boot(true, 'http://localhost/printer', false);
+  const bar = w.document.getElementById('sett-tabs');
+  is(bar.getElementsByTagName('button').length, 3, 'only System, Language and Storage buttons');
+  ok(bar.querySelector("[data-panel='sec-display']") === null, 'Display tab button absent from markup');
+  bar.getElementsByTagName('button')[1].click();
+  is(shown(w).join(','), 'sec-language', 'other tabs still work');
+  const src = fs.readFileSync(RENDERER, 'utf8');
+  ok(/#if ENABLE_LCD_SCREEN==1\s*\n\s*out\.print\(FPSTR\(PAGE_PRINTER_TAB_DISPLAY\)\)/.test(src),
+    'Display tab button is compiled only with ENABLE_LCD_SCREEN');
+});
+
+test('a build without storage renders no Storage button and keeps the rest usable', async function () {
   const w = await boot(false);
-  const btns = w.document.getElementById('sett-tabs').getElementsByTagName('button');
-  is(btns[2].style.display, 'none', 'storage button hidden');
-  is(btns[3].style.display, 'none', 'display button hidden too (no panel in this build)');
-  btns[2].click();                       // a dead button must not blank the page
-  is(shown(w).join(','), 'sec-system', 'clicking the dead tab keeps System');
-  btns[3].click();
-  is(shown(w).join(','), 'sec-system', 'the dead display tab keeps System');
-  btns[1].click();
+  const bar = w.document.getElementById('sett-tabs');
+  is(bar.getElementsByTagName('button').length, 2, 'only System and Language buttons');
+  ok(bar.querySelector("[data-panel='sec-storage']") === null, 'Storage button absent');
+  ok(bar.querySelector("[data-panel='sec-display']") === null, 'Display button absent too');
+  bar.getElementsByTagName('button')[1].click();
   is(shown(w).join(','), 'sec-language', 'other tabs still work');
 });
 
 test('a #storage deep link without the panel leaves the system tabs visible', async function () {
   const w = await boot(false, 'http://localhost/printer#storage');
-  is(shown(w).join(','), 'sec-system,sec-language', 'all system panels visible');
-  is(w.document.getElementById('sett-tabs').getElementsByTagName('button')[2].style.display, 'none', 'storage button hidden');
+  is(shown(w).join(','), 'sec-system', 'lands on System');
+  is(w.document.getElementById('sett-tabs').getElementsByTagName('button').length, 2, 'no dead Storage button');
 });
 
 (async function run() {

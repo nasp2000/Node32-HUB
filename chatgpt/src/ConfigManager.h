@@ -1338,6 +1338,33 @@ public:
         return (line == 1) ? "display_line1_source"
              : (line == 2) ? "display_line2_source" : "display_line3_source";
     }
+    String getDisplayLineExpr(uint8_t line) {
+        const char* key = displayLineSourceKey(line);
+        if (!config.containsKey("system") || !config["system"].containsKey(key)) return String("auto");
+        const char* v = config["system"][key].as<const char*>();
+        return (v && v[0]) ? String(v) : String("auto");
+    }
+    void setDisplayLineExpr(uint8_t line, const char* expr) {
+        String clean;
+        int count = 0;
+        const char* p = expr ? expr : "auto";
+        while (*p && count < 4) {
+            while (*p == ' ' || *p == ',') p++;
+            if (!*p) break;
+            char id[16]; size_t n = 0;
+            while (*p && *p != ',' && n + 1 < sizeof(id)) id[n++] = *p++;
+            id[n] = 0;
+            while (n > 0 && id[n - 1] == ' ') id[--n] = 0;
+            uint8_t src = screenLineSourceFromId(id);
+            if (src == SCREEN_SRC_AUTO && strcmp(id, "auto") != 0) { count++; continue; }
+            if (clean.length()) clean += ',';
+            clean += screenLineSourceId(src);
+            count++;
+        }
+        if (!clean.length()) clean = "auto";
+        config["system"][displayLineSourceKey(line)] = clean;
+        markDirtyAndScheduleSave();
+    }
     uint8_t getDisplayLineSource(uint8_t line) {
         const char* key = displayLineSourceKey(line);
         if (!config.containsKey("system") || !config["system"].containsKey(key)) return SCREEN_SRC_AUTO;

@@ -47,9 +47,9 @@ void handleDisplayConfigGet(HttpRequest& req, HttpResponse& res) {
     info.canNight     = screenHasNightBrightness();
     info.canScroll    = (SCREEN_TYPE != 3);
     info.canTheme     = (SCREEN_TYPE == 3);
-    info.src1         = configManager.getDisplayLineSource(1);
-    info.src2         = configManager.getDisplayLineSource(2);
-    info.src3         = configManager.getDisplayLineSource(3);
+    { String e1 = configManager.getDisplayLineExpr(1); strncpy(info.src1, e1.c_str(), sizeof(info.src1)-1); info.src1[sizeof(info.src1)-1]=0; }
+    { String e2 = configManager.getDisplayLineExpr(2); strncpy(info.src2, e2.c_str(), sizeof(info.src2)-1); info.src2[sizeof(info.src2)-1]=0; }
+    { String e3 = configManager.getDisplayLineExpr(3); strncpy(info.src3, e3.c_str(), sizeof(info.src3)-1); info.src3[sizeof(info.src3)-1]=0; }
     info.clock24h     = configManager.getDisplayClock24h();
     info.preview      = &screenManager.preview();
     info.fields       = &screenManager.fields();
@@ -98,9 +98,9 @@ void handleDisplayConfigPost(HttpRequest& req, HttpResponse& res) {
     if (doc.containsKey("scroll")) configManager.setDisplayScrollEnabled(doc["scroll"].as<bool>());
     if (doc["sources"].is<JsonObject>()) {
         JsonObject sources = doc["sources"].as<JsonObject>();
-        if (sources.containsKey("l1")) configManager.setDisplayLineSource(1, screenLineSourceFromId(sources["l1"].as<const char*>()));
-        if (sources.containsKey("l2")) configManager.setDisplayLineSource(2, screenLineSourceFromId(sources["l2"].as<const char*>()));
-        if (sources.containsKey("l3")) configManager.setDisplayLineSource(3, screenLineSourceFromId(sources["l3"].as<const char*>()));
+        if (sources.containsKey("l1")) configManager.setDisplayLineExpr(1, sources["l1"].as<const char*>());
+        if (sources.containsKey("l2")) configManager.setDisplayLineExpr(2, sources["l2"].as<const char*>());
+        if (sources.containsKey("l3")) configManager.setDisplayLineExpr(3, sources["l3"].as<const char*>());
     }
     if (doc.containsKey("clock24h")) configManager.setDisplayClock24h(doc["clock24h"].as<bool>());
     if (doc["night"].is<JsonObject>()) {

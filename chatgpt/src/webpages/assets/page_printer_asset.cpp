@@ -6,13 +6,23 @@ const char PAGE_PRINTER_HEAD[] PROGMEM = R"HEAD(<!DOCTYPE html><html><head><meta
 const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOverlay' style='display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,25,41,0.95);z-index:99999;align-items:center;justify-content:center'><div style='text-align:center'><div style='border:4px solid #1e40af;border-top:4px solid #3b82f6;border-radius:50%;width:50px;height:50px;animation:spin 1s linear infinite;margin:0 auto'></div><p style='color:#e6f1ff;margin-top:15px;font-size:14px' data-i18n='loading'>Processing...</p></div></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}#man_date::-webkit-calendar-picker-indicator,#man_time::-webkit-calendar-picker-indicator{opacity:.9;cursor:pointer}</style><main class='page'><div class='wrap'>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' data-i18n-title='printerTipHome' title='🏠 Go to home page'>🏠 Home</a></div>
 <h1 data-i18n='settPageTitle'>⚙️ System Settings</h1>
-<div id='sett-tabs' class='prn-tab-bar' role='tablist'>
+)BODY";
+
+const char PAGE_PRINTER_TABS_OPEN[] PROGMEM = R"TABSOPEN(<div id='sett-tabs' class='prn-tab-bar' role='tablist'>
 <button type='button' class='prn-tab-btn active' role='tab' aria-selected='true' aria-controls='sec-system' data-panel='sec-system' data-i18n='settTabSystem'>System</button>
 <button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-language' data-panel='sec-language' data-i18n='settTabLanguage'>Language / NTP</button>
-<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-storage' data-panel='sec-storage' data-i18n='settTabStorage'>Storage</button>
-<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-display' data-panel='sec-display' data-i18n='settTabDisplay'>Display</button>
-</div>
+)TABSOPEN";
 
+const char PAGE_PRINTER_TAB_STORAGE[] PROGMEM = R"TABSTO(<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-storage' data-panel='sec-storage' data-i18n='settTabStorage'>Storage</button>
+)TABSTO";
+
+const char PAGE_PRINTER_TAB_DISPLAY[] PROGMEM = R"TABDI(<button type='button' class='prn-tab-btn' role='tab' aria-selected='false' aria-controls='sec-display' data-panel='sec-display' data-i18n='settTabDisplay'>Display</button>
+)TABDI";
+
+const char PAGE_PRINTER_TABS_CLOSE[] PROGMEM = R"TABSCLOSE(</div>
+)TABSCLOSE";
+
+const char PAGE_PRINTER_BODY_REST[] PROGMEM = R"BODYREST(
 <form id='printer-form' action='/api/config' method='POST'><input type='hidden' name='_html' value='1'>
 
 <div id='sec-system' style='border:2px solid #3b82f6;border-radius:8px;padding:16px;background:#0f172a;margin-top:16px;text-align:center'>
@@ -68,7 +78,7 @@ const char PAGE_PRINTER_BODY[] PROGMEM = R"BODY(</head><body><div id='loadingOve
 
 
 <div id='sett-save-row' style='text-align:center;margin-top:20px'><button type='submit' class='btn' style='padding:10px 24px' data-i18n='btnSave' data-i18n-title='printerTipSave' title='Save printer config'>💾 Save</button></div></form>
-)BODY";
+)BODYREST";
 
 const char PAGE_PRINTER_SCRIPT[] PROGMEM = R"PJS(<script>
 function mdnsHost(name){name=String(name||'Node32-HUB').toLowerCase();var out='';for(var i=0;i<name.length;i++){var code=name.charCodeAt(i);var ch=name[i];if((code>=97&&code<=122)||(code>=48&&code<=57))out+=ch;else if(out.length&&out[out.length-1]!=='-')out+='-';}while(out.length&&out.charAt(out.length-1)==='-')out=out.slice(0,-1);return out||'node32hub'}

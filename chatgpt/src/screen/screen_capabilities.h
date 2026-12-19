@@ -28,6 +28,11 @@ constexpr uint8_t screenBrightnessToContrast(uint8_t percent) {
     return (uint8_t)(((uint16_t)(percent < 10 ? 10 : (percent > 100 ? 100 : percent)) * 255u) / 100u);
 }
 
+// Day level outside the night window; inside it the night level is used as-is.
+constexpr uint8_t screenScheduledBrightness(uint8_t dayPercent, bool inNightWindow, uint8_t nightPercent) {
+    return inNightWindow ? nightPercent : dayPercent;
+}
+
 // The 0.96" generic template draws line 1/2/3 separately, and the Touch7
 // showStatus() takes the same three lines. The 2.42" views print their own
 // fields (IP/storage/card), so a line toggle there would be a dead switch.

@@ -226,3 +226,26 @@ TEST_CASE("Status and Storage surfaces render the USB pen when reported") {
     CHECK(aj.find("sdStatusUsbPen") != std::string::npos);
     CHECK(aj.find("usb_pen_mounted") != std::string::npos);
 }
+
+TEST_CASE("T54: printer tab buttons are gated by the same flags as their panels") {
+    const std::string renderer = readSrc("webpages/renderers/printer_page_renderer.cpp");
+    CHECK(renderer.find("#if ENABLE_PAGE_SDCARD==1\n    out.print(FPSTR(PAGE_PRINTER_TAB_STORAGE));") != std::string::npos);
+    CHECK(renderer.find("#if ENABLE_LCD_SCREEN==1\n    out.print(FPSTR(PAGE_PRINTER_TAB_DISPLAY));") != std::string::npos);
+    const std::string asset = readSrc("webpages/assets/page_printer_asset.cpp");
+    CHECK(asset.find("PAGE_PRINTER_TAB_DISPLAY[] PROGMEM") != std::string::npos);
+    CHECK(asset.find("data-panel='sec-display'") != std::string::npos);
+    CHECK(asset.find("PAGE_PRINTER_BODY_REST[] PROGMEM") != std::string::npos);
+}
+
+TEST_CASE("T59b: pack names and home hero subtitles") {
+    const std::string rs232 = readSrc("../packs/pack_rs232.h");
+    CHECK(rs232.find("#define PACK_BRAND_NAME \"Node32-RS232\"") != std::string::npos);
+    const std::string tcp = readSrc("../packs/pack_p4_modbus.h");
+    CHECK(tcp.find("#define PACK_SYSTEM_NAME   \"Node32-TCP\"") != std::string::npos);
+    CHECK(tcp.find("#define PACK_BRAND_NAME    \"Node32-TCP\"") != std::string::npos);
+    CHECK(tcp.find("#define PACK_EMAIL_SUBJECT \"Node32-TCP\"") != std::string::npos);
+    CHECK(tcp.find("Node32-Ethernet") == std::string::npos);
+    const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
+    CHECK(home.find("TCP Automation Node") != std::string::npos);
+    CHECK(home.find("RS232 Automation Node") != std::string::npos);
+}

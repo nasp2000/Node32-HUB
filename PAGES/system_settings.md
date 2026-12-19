@@ -82,7 +82,7 @@ Streamed from `fragments_display_asset.cpp` inside `#sec-display`. Two columns
 | Rotation 0° / 180° | `disp_rotation` | `SCREEN_TYPE != 3` (I2C OLED; the RGB panel is fixed) |
 | Lines: Network / Uptime / Cards | `disp_line1..3` | `SCREEN_TYPE 1` (generic 3-line) and `SCREEN_TYPE 3` (Touch7 `showStatus`) |
 | Content: all cards / primary card only | `disp_content` | when the view prints line 3 (`screenViewConsumesCards()`) |
-| Line content: Line 1 / 2 / 3 source | `disp_src1..3` | every pack; `cards` only where the view prints line 3 |
+| Line content: Line 1 / 2 / 3 source (multi-select, up to 4 fields) | `disp_src1..3` | every pack; `cards` only where the view prints line 3; fields join in option order with `" | "` |
 | 24-hour clock | `disp_clock24` | every pack |
 | Card rotation 5 / 10 / 20 s | `disp_cards_seconds` | every pack (the line-3 cycle) |
 | Scroll long lines | `disp_scroll` | `SCREEN_TYPE != 3` (marquee exists on the line-based templates) |
@@ -122,12 +122,18 @@ uses (no extra request, no device rendering). To add a field: add an id to
 `dispSrc*` label. A build without the module leaves the buffer empty and the
 page hides that option — no per-pack list to maintain.
 
-Night brightness only lowers the panel between the two hours (wrap supported,
-end exclusive) and never brightens above the base value; it is re-evaluated at
+Night brightness uses the night level as-is between the two hours (wrap
+supported, end exclusive; `screenScheduledBrightness()`); it is re-evaluated at
 boot and once a minute (`applyScheduledBrightness()`, NTP-synced clock only).
-The preview refreshes every 5 s **while the Display tab is visible** (no request
-otherwise); cadence feeds the same `ScreenManager` rotation tick used by the
-status screen, and the scroll toggle drives `ScreenManager::setScrollEnabled()`.
+The preview refreshes only on demand (`#disp_refresh` → `GET /api/display`; no
+automatic poll, no request unless the button is pressed). Cadence feeds the same
+`ScreenManager` rotation tick used by the status screen, and the scroll toggle
+drives `ScreenManager::setScrollEnabled()`.
+
+The tab bar is compiled server-side: `Display` only with `ENABLE_LCD_SCREEN==1`
+(`PAGE_PRINTER_TAB_DISPLAY`) and `Storage` only with `ENABLE_PAGE_SDCARD==1`
+(`PAGE_PRINTER_TAB_STORAGE`), matching the panels. Packs without a display never
+receive the Display button in the HTML.
 
 ## 4. Inputs
 
@@ -191,7 +197,8 @@ default `true` when unset) and an `ntp` object with `server`/`timezone`
   `"`/`\` escaped, control bytes flattened, always NUL-terminated.
 - `POST` → partial save: `brightness` (int), `rotation` (0/2), `l1/l2/l3`
   (bool), `content` (`all`/`primary`), `cardsSeconds` (5/10/20), `scroll`
-  (bool), `night:{on,start,end,brightness}`, `sources:{l1,l2,l3}` (ids),
+  (bool), `night:{on,start,end,brightness}`, `sources:{l1,l2,l3}` (comma
+  separated ids, max 4; `auto` keeps the template line),
   `clock24h` (bool), `theme` (0..5) and `clock` (0..4, Touch7 only, validated
   by `touch7ThemeValid`/`touch7ClockValid`).
   Invalid JSON → 400 `apiJsonInvalid`;

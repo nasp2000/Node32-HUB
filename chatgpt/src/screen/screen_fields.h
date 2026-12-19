@@ -85,3 +85,37 @@ inline const char* screenLineSourceValue(uint8_t src, const ScreenFieldValues& f
         default:                 return nullptr;
     }
 }
+
+// Composes a legacy single id or a comma-separated list (max 4 fields) with
+// " | " separators. Returns false when nothing is composed (keep template).
+inline bool screenLineCompose(const char* expr, const ScreenFieldValues& f, char* out, size_t outSize) {
+    if (!expr || !out || outSize == 0) return false;
+    out[0] = 0;
+    size_t used = 0;
+    int count = 0;
+    const char* p = expr;
+    while (*p && count < 4) {
+        while (*p == ' ' || *p == ',') p++;
+        if (!*p) break;
+        char id[16];
+        size_t n = 0;
+        while (*p && *p != ',' && n + 1 < sizeof(id)) id[n++] = *p++;
+        id[n] = 0;
+        while (n > 0 && id[n - 1] == ' ') id[--n] = 0;
+        if (strcmp(id, "auto") == 0) { count++; continue; }
+        uint8_t src = screenLineSourceFromId(id);
+        const char* val = screenLineSourceValue(src, f);
+        if (!val || !val[0]) { count++; continue; }
+        size_t vl = strlen(val);
+        const char* sep = (used > 0) ? " | " : "";
+        size_t sl = strlen(sep);
+        if (used + sl + vl + 1 > outSize) break;
+        memcpy(out + used, sep, sl);
+        used += sl;
+        memcpy(out + used, val, vl);
+        used += vl;
+        out[used] = 0;
+        count++;
+    }
+    return used > 0;
+}

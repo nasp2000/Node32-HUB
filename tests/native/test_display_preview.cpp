@@ -60,9 +60,9 @@ ScreenPreviewInfo baseInfo() {
     in.canNight = true;
     in.canScroll = true;
     in.canTheme = false;
-    in.src1 = SCREEN_SRC_CLOCK;
-    in.src2 = SCREEN_SRC_STORAGE;
-    in.src3 = SCREEN_SRC_AUTO;
+    screenPreviewSet(in.src1, sizeof(in.src1), "clock");
+    screenPreviewSet(in.src2, sizeof(in.src2), "storage");
+    screenPreviewSet(in.src3, sizeof(in.src3), "auto");
     in.clock24h = true;
     static ScreenFieldValues fields{};
     fields.valid = true;
@@ -256,6 +256,20 @@ TEST_CASE("line sources round-trip and resolve to their field") {
     CHECK(screenLineSourceValue(SCREEN_SRC_AUTO, f) == nullptr);   // keep the template line
 }
 
+TEST_CASE("a line composes multiple selected fields in order") {
+    ScreenFieldValues f{};
+    screenPreviewSet(f.clock, sizeof(f.clock), "21:04");
+    screenPreviewSet(f.temp, sizeof(f.temp), "Temp: 24.1C");
+    screenPreviewSet(f.hum, sizeof(f.hum), "Hum: 55%");
+    char out[96];
+    CHECK(screenLineCompose("clock,temp,hum", f, out, sizeof(out)));
+    CHECK(std::string(out) == "21:04 | Temp: 24.1C | Hum: 55%");
+    CHECK(screenLineCompose("auto,clock", f, out, sizeof(out)));
+    CHECK(std::string(out) == "21:04");
+    CHECK_FALSE(screenLineCompose("auto", f, out, sizeof(out)));
+    CHECK_FALSE(screenLineCompose("", f, out, sizeof(out)));
+}
+
 TEST_CASE("night window wraps midnight and end is exclusive") {
     CHECK(screenNightActive(20, 20, 8));
     CHECK(screenNightActive(23, 20, 8));
@@ -275,6 +289,12 @@ TEST_CASE("brightness percent maps onto the contrast register") {
     CHECK(screenBrightnessToContrast(100) == 255);
     CHECK(screenBrightnessToContrast(0) == 25);     // clamped low
     CHECK(screenBrightnessToContrast(200) == 255);  // clamped high
+}
+
+TEST_CASE("scheduled brightness uses the night level inside the window") {
+    CHECK(screenScheduledBrightness(100, false, 30) == 100);
+    CHECK(screenScheduledBrightness(100, true, 30) == 30);
+    CHECK(screenScheduledBrightness(20, true, 30) == 30);  // night level is exact
 }
 
 TEST_CASE("OLED brightness never undoes itself through dim()") {

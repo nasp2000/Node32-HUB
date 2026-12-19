@@ -1334,6 +1334,9 @@ def printer_page_html(src, seed):
     display = (assets / 'fragments_display_asset.cpp').read_text(encoding='utf-8')
 
     html = rstr(src, 'PAGE_PRINTER_HEAD') + rstr(src, 'PAGE_PRINTER_BODY')
+    html += (rstr(src, 'PAGE_PRINTER_TABS_OPEN') + rstr(src, 'PAGE_PRINTER_TAB_STORAGE') +
+             rstr(src, 'PAGE_PRINTER_TAB_DISPLAY') + rstr(src, 'PAGE_PRINTER_TABS_CLOSE') +
+             rstr(src, 'PAGE_PRINTER_BODY_REST'))
     html += "<section id='sec-storage' role='tabpanel' aria-label='Storage' hidden>"
     html += rstr(storage, 'PAGE_STORAGE_SETTINGS') + '</section>'
     html += "<section id='sec-display' role='tabpanel' aria-label='Display' hidden>"

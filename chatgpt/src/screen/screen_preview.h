@@ -74,7 +74,7 @@ struct ScreenPreviewInfo {
     uint8_t     nightBrightness;
     uint8_t     theme;        // Touch7 only (0..5)
     uint8_t     clock;        // Touch7 only (0..4)
-    uint8_t     src1, src2, src3;   // per-line source ids (ScreenLineSource)
+    char        src1[64], src2[64], src3[64]; // per-line source expressions
     bool        clock24h;
     const ScreenFieldValues* fields;
     bool        canRotate;
@@ -146,7 +146,7 @@ inline size_t screenPreviewJson(char* out, size_t outSize, const ScreenPreviewIn
         (unsigned)in.cardSeconds, in.scroll ? "true" : "false",
         in.nightEnabled ? "true" : "false", (unsigned)in.nightStart, (unsigned)in.nightEnd,
         (unsigned)in.nightBrightness, (unsigned)in.theme, (unsigned)in.clock,
-        screenLineSourceId(in.src1), screenLineSourceId(in.src2), screenLineSourceId(in.src3),
+        in.src1, in.src2, in.src3,
         in.clock24h ? "true" : "false");
 
     const ScreenFieldValues* f = in.fields;
