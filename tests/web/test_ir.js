@@ -106,7 +106,7 @@ async function boot(opts) {
     const asset = fs.readFileSync(ASSET, 'utf8');
     const en = fs.readFileSync(EN_UI, 'utf8');
     const pt = fs.readFileSync(PT_UI, 'utf8');
-    ['irPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabAcIr','irBtnSendNow','irLearnProfileLbl','irNoCalendar'].forEach(function (k) {
+    ['irConfigPageTitle','irBtnSave','irTabRoom','irTabProfiles','irTabAcIr','irBtnSendNow','irLearnProfileLbl','irNoCalendar'].forEach(function (k) {
       assert(en.indexOf('"irBtnSend":') >= 0 && pt.indexOf('"irBtnSend":') >= 0, 'irBtnSend i18n');
       assert(asset.indexOf('data-i18n=\'' + k + '\'') >= 0 || asset.indexOf('data-i18n="' + k + '"') >= 0, 'asset has ' + k);
       assert(en.indexOf('"' + k + '"') >= 0, 'en has ' + k);
