@@ -2993,6 +2993,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "grblViewModeTop": "Topo (XY)",
   "homeAlertsTitle": "🚨 Alertas",
   "homeCamera": "📷 Câmara",
+  "homeIr": "🌡️ Clima / IR",
   "homeEcra": "📱 Espelho do ecrã",
   "homeIna226": "⚡ Monitor INA226 Corrente/Potência",
   "homeProximity": "📍 Gestão de Produção e OEE",

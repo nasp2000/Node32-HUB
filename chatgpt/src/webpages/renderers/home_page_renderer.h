@@ -178,7 +178,7 @@ inline void streamHomePageToPrint(Print& out,
                     (ENABLE_UDA1334A==1) || (ENABLE_CAMERA==1) ||
                     (ENABLE_STRUCTURES_PAGE==1) || (ENABLE_RS232==1) || (ENABLE_SNIFFER==1) ||
                     (ENABLE_USBIP_SERVER==1) || (ENABLE_GRBL==1) || (ENABLE_TDK_LAMBDA==1) ||
-                    (ENABLE_IPG_LASER==1);
+                    (ENABLE_IPG_LASER==1) || (ENABLE_PAGE_IR==1);
                 if (kHasAnyModule) {
                 out.print(F("<div class='home-section'><h2 style='margin:0 0 12px 0;font-size:18px;color:#60a5fa' data-i18n='homeModulesTitle'>&#128300; Modules</h2>"));
                 }
@@ -226,6 +226,9 @@ inline void streamHomePageToPrint(Print& out,
 #endif
 #if ENABLE_CAMERA==1
                 out.print(F("<a href='/camera' target='_blank' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeCamera'>&#128247; Camera</a>"));
+#endif
+#if ENABLE_PAGE_IR==1
+                out.print(F("<a href='/ir' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeIr'>&#127777; Clima / IR</a>"));
 #endif
 #if ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1
                 out.print(F("<a href='/sensor-config' class='btn' data-i18n='navSensorAmbient' style='background:#0f5298;border-color:#ffffff'>🌡️ Sensor do Ambiente</a>"));
