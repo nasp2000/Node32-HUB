@@ -63,3 +63,36 @@ TEST_CASE("IR page asset has tabs and data-i18n") {
     CHECK(has(p, "/api/ir/status"));
     CHECK(has(p, "/api/ir/ac/send"));
 }
+
+TEST_CASE("IR integration hooks: CSV sink, RX line, runtime tick and EMAILDAY") {
+    std::string sink = readSrc("ir_log_sink.cpp");
+    CHECK(has(sink, "modbusCsvAppendRowsForDay"));
+    CHECK(has(sink, "\"IR\""));
+    CHECK(has(sink, "[IR]"));
+    CHECK(has(sink, "injectDataToRXBuffer"));
+
+    std::string runtime = readSrc("ir_runtime.cpp");
+    CHECK(has(runtime, "irLogPublish"));
+    CHECK(has(runtime, "kActionSample"));
+    CHECK(has(runtime, "kActionManual"));
+    CHECK(has(runtime, "kActionError"));
+
+    std::string loop = readSrc("loop_impl.h");
+    CHECK(has(loop, "ir_runtime.h"));
+    CHECK(has(loop, "irRuntimeTick();"));
+
+    std::string handler = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(handler, "ir_runtime.h"));
+    CHECK(has(handler, "irRuntimeNoteAction"));
+
+    std::string report = readSrc("ir_report.h");
+    CHECK(has(report, "IrLog::buildReportLine"));
+    CHECK(has(report, "dayDataFile(sys, \"IR\""));
+
+    std::string cmd = readSrc("command_executor.cpp");
+    CHECK(has(cmd, "ir_report.h"));
+    CHECK(has(cmd, "irDayReportBuild"));
+
+    std::string csvh = readSrc("modbus_csv.h");
+    CHECK(has(csvh, "ENABLE_MODBUS==1 || ENABLE_IR_CLIMATE==1"));
+}

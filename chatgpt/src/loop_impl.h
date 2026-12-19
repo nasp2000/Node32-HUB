@@ -18,6 +18,9 @@ static void bootLogDrainQueue();
 #include "p4_clock.h"        // P6: one clock read per hot pass / opt-in bench
 #if SCREEN_TYPE == 3
 #include "touch7_log.h" // T7LOG heartbeat (loop alive proof on UART0)
+#if ENABLE_IR_CLIMATE==1
+#include "ir_runtime.h"
+#endif
 #endif
 
 // loop() function - executed repeatedly
@@ -113,6 +116,9 @@ void loop() {
 #endif
 #if ENABLE_IPG_LASER == 1
     ipgLaserUpdate();
+#if ENABLE_IR_CLIMATE==1
+    irRuntimeTick();
+#endif
 #endif
 #if ENABLE_TDK_LAMBDA == 1
     tdkLambdaUpdate();   // poll cycle, profile detection, LittleFS CSV window

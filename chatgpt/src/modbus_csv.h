@@ -7,7 +7,7 @@
 
 #include "feature_flags.h"
 
-#if ENABLE_MODBUS==1
+#if ENABLE_MODBUS==1 || ENABLE_IR_CLIMATE==1
 
 // One append per device poll (rows already newline-terminated). Called by the
 // polling task only when at least one register has "Log" enabled.

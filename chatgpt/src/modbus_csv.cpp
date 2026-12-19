@@ -8,7 +8,7 @@
 #include "modbus_csv.h"
 
 #include "feature_flags.h"
-#if ENABLE_MODBUS==1
+#if ENABLE_MODBUS==1 || ENABLE_IR_CLIMATE==1
 
 #include <time.h>
 

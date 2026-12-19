@@ -10,6 +10,7 @@
 #include "../../ir_schedule.h"
 #include "../../ir_rx.h"
 #include "../../ir_tx.h"
+#include "../../ir_runtime.h"
 #include <time.h>
 #include "../../languages/lang_active.h"
 #include "../../sensors/sensor_aht20_bmp280.h"
@@ -266,6 +267,7 @@ void handleIrAcSendPost(HttpRequest& req, HttpResponse& res) {
     // Persist last state for the brand (atomic) so status reflects it.
     if (brand == IrAc::kBrandBekko) cfg.bekko = st; else cfg.haier = st;
     IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend());
+    irRuntimeNoteAction(st, sent);
     SpiRamJsonDocument out(256);
     out["ok"] = sent;
     out["brand"] = IrAc::brandName(brand);
