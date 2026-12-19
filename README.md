@@ -1,33 +1,49 @@
 # Node32-HUB
 
-**Node32-HUB** is a modular, multi-protocol firmware framework for ESP32-S3 and ESP32-P4 microcontrollers. It turns a single board into a versatile industrial communication hub, data logger, automation controller, or IoT gateway. Thanks to compile-time feature flags, it can be tailored to fit absolutely any use case.
+![Node32-HUB — firmware packs for ESP32-S3 and ESP32-P4](site/assets/og.png)
 
-> **Visit the site:** [Node32-HUB](https://nasp2000.github.io/Node32-HUB/)
+**One firmware family for ESP32-S3 and ESP32-P4 boards.** A pack is one `pack_*.h`: it picks the modules the device needs and the build leaves everything else out.
+
+**Latest:** v1.122 · MIT first-party, LGPL compliance bundle with every release · no cloud
+
+> **Site:** [nasp2000.github.io/Node32-HUB](https://nasp2000.github.io/Node32-HUB/) — [Compare the packs](https://nasp2000.github.io/Node32-HUB/compare.html) · [Pinout](https://nasp2000.github.io/Node32-HUB/pinout.html) · [Releases](https://nasp2000.github.io/Node32-HUB/releases.html)
+
+## Quick start
+
+1. **Pick a pack** — [compare the five](https://nasp2000.github.io/Node32-HUB/compare.html) or look at the table under [Releases](#releases).
+2. **Flash** — the build folder has `firmware.bin`, `bootloader.bin`, `partitions.bin` and `flash_command.txt`; flash over USB with the [WebFlasher](https://github.com/nasp2000/webflasher_Node32-HUB) or `esptool`, or upload it at `http://<device-ip>/ota`. Guide: [how to flash](https://nasp2000.github.io/Node32-HUB/install.html).
+3. **Wire it** — [PINOUT.html](PINOUT.html) has every board, pack and pin; each pack's reference lists its own bill of materials and wiring.
 
 ## Architecture
 
-The firmware is organized around a **pack-based module system**, where each "pack" defines a specific device personality by enabling relevant features. Because these modules are independent, a single codebase can generate firmware for completely different use cases, allowing you to mix and match features in endless configurations. 
+```
+chatgpt/src/       modules (serial, network, sensors, audio, camera, PLC…)
+chatgpt/packs/     one pack_*.h per device personality
+tests/             native doctest and jsdom suites
+site/              the GitHub Pages site (generated from PINOUT.html and the releases)
+```
+
+A module is behind an `ENABLE_*` flag: disabled at compile time means no code and no RAM. A pack defines the flags, name and branding; the same tree builds an RS232 terminal, a camera, a radio or a CNC sender. Details: [ARCHITECTURE.md](ARCHITECTURE.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for adding a pack or a module.
 
 ## Why Node32-HUB?
 
-* **One codebase, many devices** — Build tailored firmware for each board without maintaining separate forks.
-* **Optimized footprint** — Only compile the specific features and modules your hardware actually needs.
-* **Production-ready & Fail-safe** — Built-in WDT, crash recovery, PSRAM management, and brownout detection.
-* **Dual-network redundancy** — Wi-Fi and wired Ethernet side by side on the boards that carry both.
-* **Web-based management** — Full configuration, live monitoring, file uploads, and event scheduling directly from any browser.
+* **One tree, 13 packs** — no forks: every board builds from the same source.
+* **Compile-time modules** — `ENABLE_X 0` removes the module; heap goes to what the pack uses.
+* **Signed OTA** — the image is checked against a built-in RSA-2048 key before it boots.
+* **One web UI, Wi-Fi or Ethernet** — the same pages on both interfaces.
 
 ## Feature Modules
 
-* **Serial:** RS232, RS232 charts, dual-RX line sniffing, parallel port (DB25).
+* **Serial:** RS232, RS232 charts, dual-RX line sniffing, parallel port (DB25) — [Rambox32](https://nasp2000.github.io/Node32-HUB/packs/rambox32.html).
 * **Networking:** Wi-Fi, Ethernet (W5500), mDNS, NTP, FTP client, and a passive TCP sniffer for Modbus TCP, S7comm and Omron FINS.
-* **Industrial:** Modbus RTU/TCP master and slave, Siemens S7comm, Omron FINS/TCP, CAN bus, proximity inputs, digital outputs, OEE tracking.
+* **Industrial:** Modbus RTU/TCP master and slave, Siemens S7comm, Omron FINS/TCP, CAN bus, proximity inputs, digital outputs, OEE tracking — [Node32-OEE](https://nasp2000.github.io/Node32-HUB/packs/node32-oee.html).
 * **Storage:** SD card, LittleFS, PSRAM filesystem, USB pen.
-* **Web UI:** dashboards, configuration, file manager, charts, scheduler, signed OTA updates.
+* **Web UI:** dashboards, configuration, file manager, charts, scheduler, signed OTA updates — [shared pages](https://nasp2000.github.io/Node32-HUB/common/reference.html).
 * **Email:** SMTP reports with CSV/HTML; one day-CSV sink per source (USB → SD → LittleFS).
-* **Audio:** I2S DAC, MP3/FLAC/AAC/OGG-Opus/WAV, UPnP, internet radio.
-* **Camera:** DVP and MIPI CSI-2 — MJPEG stream, snapshots, AVI recording, timelapse, motion.
-* **CNC:** GRBL and diode lasers over USB Host (ESP32-P4 hub port 0) or USB-OTG (ESP32-S3); toolpath preview, heatmap, USB/IP.
-* **Sensors:** temperature, humidity, pressure, air quality, load cell, current/voltage, RTD, sound.
+* **Audio:** I2S DAC, MP3/FLAC/AAC/OGG-Opus/WAV, UPnP, internet radio — [Harmonica Box](https://nasp2000.github.io/Node32-HUB/packs/harmonica.html).
+* **Camera:** DVP and MIPI CSI-2 — MJPEG stream, snapshots, AVI recording, timelapse, motion — [Cam-M](https://nasp2000.github.io/Node32-HUB/packs/cam-m.html).
+* **CNC:** GRBL and diode lasers over USB Host (ESP32-P4 hub port 0) or USB-OTG (ESP32-S3); toolpath preview, heatmap, USB/IP — [GcodeSender](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html).
+* **Sensors:** temperature, humidity, pressure, air quality, load cell, current/voltage, RTD, sound — [pinout](https://nasp2000.github.io/Node32-HUB/pinout.html).
 * **IR:** infrared control — command learning, schedules, temperature control — and a weather station.
 * **Display:** OLED, LCD, TFT touch status screens.
 
@@ -46,13 +62,14 @@ Pre-built firmware lives in this repository, one release per build (`v1.122-cam-
 | [**GcodeSender S3**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-S3 CAM | Same sender over USB-OTG; microSD on the CAM board. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc) |
 | [**Node32-OEE**](https://nasp2000.github.io/Node32-HUB/packs/node32-oee.html) | ESP32-S3 8DI8DO | Production counting and OEE: 8DI8DO, shifts, CSV, email. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=oee) |
 
-Each build folder contains `firmware.bin` (OTA-signed), `bootloader.bin`, `partitions.bin`,
-`flash_command.txt` and the licence notices; flash over USB (WebFlasher/esptool) or upload
-`firmware.bin` at `http://<device-ip>/ota`. Sources for any release are the commit recorded in
-its notes ([`RELEASES.md`](RELEASES.md)).
+The code also carries packs that are not published yet (for example `P4_MODBUS`). Each build
+folder contains the signed `firmware.bin`, `bootloader.bin`, `partitions.bin`,
+`flash_command.txt` and the licence notices; the sources for a release are the commit recorded
+in its notes ([`RELEASES.md`](RELEASES.md)). Flash with the WebFlasher over USB, or upload
+`firmware.bin` at `http://<device-ip>/ota`.
 
 ## License
 
-This project is licensed under the **MIT License** — you may freely use, copy, modify, merge, publish, distribute, sublicense, and sell the software (source code and pre-compiled binaries) for any purpose, commercial or non-commercial, provided the copyright notice is retained. Complete pre-built binaries are published as releases in this repository (see the Releases section).
-
-See [LICENSE](LICENSE) for the full terms, and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for the open-source libraries this firmware links (LGPL-2.1/LGPL-3.0 compliance materials are generated by `scripts/package_third_party.py`).
+MIT for the first-party code: use, copy, modify and sell, keeping the copyright notice. The
+firmware links LGPL libraries; their sources, relinkable objects and licence texts travel in
+each release's `_third-party.zip`. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
