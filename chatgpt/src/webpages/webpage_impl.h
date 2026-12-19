@@ -29,6 +29,9 @@
 #if ENABLE_IR_CLIMATE == 1
 #include "routes/web_routes_ir.h"
 #endif
+#if ENABLE_WEATHER_STATION == 1
+#include "routes/web_routes_weather.h"
+#endif
 #include "routes/web_routes_access.h"
 #if ENABLE_PROXIMITY==1
 #include "routes/web_routes_proximity.h"
@@ -111,6 +114,9 @@ inline void setupWebServer(AsyncWebServer& server) {
 #endif
 #if ENABLE_IR_CLIMATE == 1
     registerIrRoutes(server, routeContext);
+#endif
+#if ENABLE_WEATHER_STATION == 1
+    registerWeatherRoutes(server, routeContext);
 #endif
     registerAccessRoutes(server, routeContext);
 #if ENABLE_PROXIMITY==1

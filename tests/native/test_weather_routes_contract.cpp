@@ -1,0 +1,55 @@
+// test_weather_routes_contract.cpp — static contract for /api/weather routes.
+
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+
+#include <cstdio>
+#include <string>
+
+#ifndef SRC_DIR_PATH
+#define SRC_DIR_PATH "../../chatgpt/src"
+#endif
+
+static std::string readSrc(const char* rel) {
+    std::string path = std::string(SRC_DIR_PATH) + "/" + rel;
+    FILE* f = fopen(path.c_str(), "rb");
+    REQUIRE_MESSAGE(f != nullptr, "cannot read " << path);
+    std::string out; char buf[4096]; size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    fclose(f);
+    return out;
+}
+
+static bool has(const std::string& s, const char* needle) {
+    return s.find(needle) != std::string::npos;
+}
+
+TEST_CASE("Weather routes register now and history endpoints") {
+    std::string r = readSrc("webpages/routes/web_routes_weather.cpp");
+    CHECK(has(r, "\"/api/weather/now\""));
+    CHECK(has(r, "\"/api/weather/history\""));
+    CHECK(has(r, "handleWeatherNowGet"));
+    CHECK(has(r, "handleWeatherHistoryGet"));
+    CHECK(has(r, "registerApiRoute(\"GET\""));
+}
+
+TEST_CASE("Weather handler exposes required fields and params") {
+    std::string h = readSrc("webpages/handlers_unified/weather_handler.cpp");
+    CHECK(has(h, "dew_point_c"));
+    CHECK(has(h, "heat_index_c"));
+    CHECK(has(h, "trends"));
+    CHECK(has(h, "pressure_hpa"));
+    CHECK(has(h, "humidity_pct"));
+    CHECK(has(h, "range"));
+    CHECK(has(h, "offset"));
+    CHECK(has(h, "limit"));
+    CHECK(has(h, "format"));
+    CHECK(has(h, "text/csv"));
+    CHECK(has(h, "samples"));
+}
+
+TEST_CASE("Weather routes wired in webpage_impl") {
+    std::string w = readSrc("webpages/webpage_impl.h");
+    CHECK(has(w, "web_routes_weather.h"));
+    CHECK(has(w, "registerWeatherRoutes"));
+}
