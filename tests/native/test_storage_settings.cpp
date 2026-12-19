@@ -246,6 +246,6 @@ TEST_CASE("T59b: pack names and home hero subtitles") {
     CHECK(tcp.find("#define PACK_EMAIL_SUBJECT \"Node32-TCP\"") != std::string::npos);
     CHECK(tcp.find("Node32-Ethernet") == std::string::npos);
     const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
-    CHECK(home.find("TCP Automation Node") != std::string::npos);
+    CHECK(home.find("TCP/IP Automation Node") != std::string::npos);
     CHECK(home.find("RS232 Automation Node") != std::string::npos);
 }

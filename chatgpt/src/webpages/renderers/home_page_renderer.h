@@ -145,7 +145,7 @@ inline void streamHomePageToPrint(Print& out,
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_USB_SERVER)
                 out.print(F("USB/IP Device Sharing Hub"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
-                out.print(F("TCP Automation Node"));
+                out.print(F("TCP/IP Automation Node"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RS232)
                 out.print(F("RS232 Automation Node"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_IR)
