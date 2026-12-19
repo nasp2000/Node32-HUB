@@ -160,3 +160,59 @@ TEST_CASE("IR Sony SIRC 12/15 bit decode") {
     t[0] = 1000;
     CHECK_FALSE(IrRx::decodeSony(t, n).ok);
 }
+
+static size_t buildManchesterTimings(const uint8_t* levels, size_t nCells, uint32_t halfUs, uint16_t* out) {
+    size_t n = 0, i = 0;
+    while (i < nCells) {
+        size_t j = i;
+        while (j < nCells && levels[j] == levels[i]) j++;
+        out[n++] = (uint16_t)((j - i) * halfUs);
+        i = j;
+    }
+    return n;
+}
+
+TEST_CASE("IR RC5 decode Manchester frame and reject bad start") {
+    // bits: S1=1,S2=1,toggle=1,addr=0x12 (10010),cmd=0x2A (101010)
+    uint8_t bits[14] = {1,1,1, 1,0,0,1,0, 1,0,1,0,1,0};
+    uint8_t cells[64]; size_t nc = 0;
+    for (int i = 0; i < 14; i++) {
+        if (bits[i]) { cells[nc++] = 1; cells[nc++] = 0; }
+        else { cells[nc++] = 0; cells[nc++] = 1; }
+    }
+    // Start bit cells begin with mark? bits[0]=1 -> [1,0]; yes.
+    uint16_t timings[64];
+    size_t nt = buildManchesterTimings(cells, nc, 889, timings);
+    IrRx::Rc5Result r = IrRx::decodeRc5(timings, nt);
+    CHECK(r.ok); CHECK(r.toggle); CHECK(r.address == 0x12); CHECK(r.command == 0x2A);
+    // break start bit S2=0
+    bits[1] = 0; nc = 0;
+    for (int i = 0; i < 14; i++) {
+        if (bits[i]) { cells[nc++] = 1; cells[nc++] = 0; }
+        else { cells[nc++] = 0; cells[nc++] = 1; }
+    }
+    nt = buildManchesterTimings(cells, nc, 889, timings);
+    CHECK_FALSE(IrRx::decodeRc5(timings, nt).ok);
+}
+
+TEST_CASE("IR RC6 mode 0 decode") {
+    // leader 6T/2T, then start=1, mode=000, trailer=0, addr=0xA5, cmd=0x3C
+    uint16_t timings[96]; size_t nt = 0;
+    timings[nt++] = 2666; timings[nt++] = 889;
+    uint8_t bits[21];
+    bits[0] = 1; bits[1] = 0; bits[2] = 0; bits[3] = 0; bits[4] = 0;
+    for (int i = 0; i < 8; i++) bits[5 + i] = (0xA5 >> (7 - i)) & 1;
+    for (int i = 0; i < 8; i++) bits[13 + i] = (0x3C >> (7 - i)) & 1;
+    uint8_t cells[96]; size_t nc = 0;
+    for (int i = 0; i < 21; i++) {
+        if (bits[i]) { cells[nc++] = 1; cells[nc++] = 0; }
+        else { cells[nc++] = 0; cells[nc++] = 1; }
+    }
+    uint16_t body[96];
+    size_t nb = buildManchesterTimings(cells, nc, 444, body);
+    for (size_t i = 0; i < nb; i++) timings[nt++] = body[i];
+    IrRx::Rc6Result r = IrRx::decodeRc6(timings, nt);
+    CHECK(r.ok); CHECK(r.mode == 0); CHECK(r.address == 0xA5); CHECK(r.command == 0x3C); CHECK_FALSE(r.toggle);
+    timings[0] = 9000;
+    CHECK_FALSE(IrRx::decodeRc6(timings, nt).ok);
+}

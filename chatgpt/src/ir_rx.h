@@ -39,6 +39,23 @@ struct SonyResult {
     uint16_t rawCount;
 };
 
+struct Rc5Result {
+    bool ok;
+    bool toggle;
+    uint8_t address;
+    uint8_t command;
+    uint16_t rawCount;
+};
+
+struct Rc6Result {
+    bool ok;
+    bool toggle;
+    uint8_t mode;
+    uint8_t address;
+    uint8_t command;
+    uint16_t rawCount;
+};
+
 struct Capture {
     uint16_t timingsUs[kMaxCapture];
     size_t count;
@@ -181,6 +198,93 @@ inline SonyResult decodeSony(const uint16_t* t, size_t n) {
     if (bits == 12) { r.command = (uint8_t)(data & 0x7F); r.device = (uint8_t)((data >> 7) & 0x1F); }
     else if (bits == 15) { r.command = (uint8_t)(data & 0xFF); r.device = (uint8_t)((data >> 8) & 0x7F); }
     else { r.command = (uint8_t)(data & 0x7F); r.device = (uint8_t)((data >> 7) & 0x1F); r.extended = (uint8_t)((data >> 12) & 0xFF); }
+    return r;
+}
+
+// Expand mark/space microsecond timings into half-bit level cells (1 = mark).
+// Returns cell count, 0 on malformed input.
+inline size_t expandHalfBits(const uint16_t* t, size_t n, uint32_t halfUs,
+                             uint8_t* cells, size_t cellCap) {
+    if (!t || !cells || halfUs == 0) return 0;
+    size_t out = 0;
+    for (size_t i = 0; i < n; i++) {
+        uint32_t dur = t[i];
+        uint32_t cnt = (dur + halfUs / 2u) / halfUs;
+        if (cnt < 1u) cnt = 1u;
+        if (cnt > 8u) return 0;
+        uint8_t lvl = (i & 1u) ? 0u : 1u;
+        if (out + cnt > cellCap) return 0;
+        for (uint32_t k = 0; k < cnt; k++) cells[out++] = lvl;
+    }
+    return out;
+}
+
+// RC5: 14 bits (2 start + toggle + 5 address + 6 command), Manchester, T=889 us.
+// Accepts either Manchester polarity as long as the two start bits are 1.
+inline Rc5Result decodeRc5(const uint16_t* t, size_t n) {
+    Rc5Result r = {false, false, 0, 0, (uint16_t)n};
+    uint8_t cells[48];
+    size_t nc = expandHalfBits(t, n, 889u, cells, sizeof(cells));
+    if (nc < 28) return r;
+    for (int pol = 0; pol < 2; pol++) {
+        uint8_t bits[14];
+        bool ok = true;
+        for (size_t b = 0; b < 14; b++) {
+            uint8_t a = cells[b * 2], c = cells[b * 2 + 1];
+            if (a == c) { ok = false; break; }
+            uint8_t val = (a == 1 && c == 0) ? 1u : 0u;
+            if (pol) val = (uint8_t)(1u - val);
+            bits[b] = val;
+        }
+        if (!ok) continue;
+        if (bits[0] != 1 || bits[1] != 1) continue;
+        r.ok = true;
+        r.toggle = bits[2] != 0;
+        uint8_t addr = 0, cmd = 0;
+        for (size_t i = 0; i < 5; i++) addr = (uint8_t)((addr << 1) | bits[3 + i]);
+        for (size_t i = 0; i < 6; i++) cmd = (uint8_t)((cmd << 1) | bits[8 + i]);
+        r.address = addr;
+        r.command = cmd;
+        return r;
+    }
+    return r;
+}
+
+// RC6 mode 0: 36 kHz, T=444 us, leader 6T mark + 2T space, then
+// start(1) + mode(3, 000) + trailer(2 half-bits) + 8-bit address + 8-bit command
+// Manchester MSB-first. Returns ok only for mode 0.
+inline Rc6Result decodeRc6(const uint16_t* t, size_t n) {
+    Rc6Result r = {false, false, 0, 0, 0, (uint16_t)n};
+    if (!t || n < 8) return r;
+    if (!near(t[0], 2666, 450) || !near(t[1], 889, 250)) return r;
+    uint8_t cells[80];
+    size_t nc = expandHalfBits(t + 2, n - 2, 444u, cells, sizeof(cells));
+    if (nc < 42) return r;
+    for (int pol = 0; pol < 2; pol++) {
+        uint8_t bits[21];
+        bool ok = true;
+        for (size_t b = 0; b < 21; b++) {
+            uint8_t a = cells[b * 2], c = cells[b * 2 + 1];
+            if (a == c) { ok = false; break; }
+            uint8_t val = (a == 1 && c == 0) ? 1u : 0u;
+            if (pol) val = (uint8_t)(1u - val);
+            bits[b] = val;
+        }
+        if (!ok) continue;
+        if (bits[0] != 1) continue;
+        uint8_t mode = (uint8_t)((bits[1] << 2) | (bits[2] << 1) | bits[3]);
+        if (mode != 0) continue;
+        bool toggle = bits[4] != 0;
+        uint8_t addr = 0, cmd = 0;
+        for (size_t i = 0; i < 8; i++) addr = (uint8_t)((addr << 1) | bits[5 + i]);
+        for (size_t i = 0; i < 8; i++) cmd = (uint8_t)((cmd << 1) | bits[13 + i]);
+        r.ok = true;
+        r.toggle = toggle;
+        r.mode = mode;
+        r.address = addr;
+        r.command = cmd;
+        return r;
+    }
     return r;
 }
 

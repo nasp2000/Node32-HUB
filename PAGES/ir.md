@@ -16,7 +16,7 @@ aprendizagem raw, programação e controlo de temperatura.
 - Persistência: `/config/ir.json` (escrita atómica tmp+rename via
   `IrConfigStore`, `ir_config.cpp`): perfis Haier/Bekko, comandos aprendidos e
   calendário (`schedule`). Configs antigas sem `schedule` carregam defaults.
-- Módulos puros (host-testáveis): `ir_tx.h`/`ir_rx.h` (NEC, NEC-ext, Samsung, Sony SIRC + raw), `ir_ac_profiles.*`,
+- Módulos puros (host-testáveis): `ir_tx.h`/`ir_rx.h` (NEC, NEC-ext, Samsung, Sony SIRC, RC5, RC6 mode 0 + raw), `ir_ac_profiles.*`,
   `ir_learning.*`, `ir_schedule.*` (semanal, exceções, férias, temporária, feriados PT
   fixos+móveis, DST Europe/Lisbon), `ir_control.*` (histerese, min_on/min_off,
   override manual), `ir_runner.*` (transições do calendário -> decisão de envio),
