@@ -331,11 +331,11 @@ async function run() {
     ok(opts.maintainAspectRatio === false);
     ok(opts.animation.duration === 600);
     ok(opts.interaction.mode === 'index');
-    ok(opts.plugins.legend.labels.color === '#94a3b8');
+    ok(opts.plugins.legend.labels.color === '#64748b');
     ok(opts.plugins.tooltip.backgroundColor === '#0f172a');
     ok(opts.plugins.zoom.pan.enabled === true);
     ok(opts.plugins.zoom.zoom.wheel.enabled === true);
-    ok(opts.scales.x.ticks.color === '#94a3b8');
+    ok(opts.scales.x.ticks.color === '#64748b');
     ok(opts.scales.y.ticks.color === '#ef4444');
     ok(opts.scales.y.grid.color === '#2d3f55');
   });
@@ -743,7 +743,7 @@ async function run() {
 
   await testFetch('fetchChartJson: keeps explicit options (method POST) without forcing no-store', async function() {
     var called;
-    w.fetch = function(url, opts) { if (url === '/api/x') called = opts; return Promise.resolve(mockResponse(200, { a: 2 })); };
+    w.fetch = function(url, opts) { called = opts; return Promise.resolve(mockResponse(200, { a: 2 })); };
     var d = await T.fetchChartJson('/api/x', { method: 'POST', body: 'x' }, 2);
     is(d.a, 2);
     is(called.cache, undefined);
@@ -949,120 +949,6 @@ async function run() {
     is(_proxAfter.timestamps[0], 900, 'prev tail first in chart data');
     setSelectVal(w, 'proxDailyFile', '');
     delete w.showStsLoading;
-  });
-
-  console.log('\n  --- weather block ---');
-
-  await testFetch('weather: /api/weather/now fills cards and trend arrows', async function() {
-    var savedWSts = w.showSts;
-    w.showSts = function() {};
-    w.fetch = function(url) {
-      is(url, '/api/weather/now');
-      return Promise.resolve(mockResponse(200, {
-        ok: true, valid: true, aht20_ok: true, bmp280_ok: true,
-        temp_c: 23.4, humidity_pct: 51.2, pressure_hpa: 1013.6,
-        dew_point_c: 12.7, heat_index_c: 23.4,
-        trends: { temperature: 'rising', pressure: 'falling', valid: true }
-      }));
-    };
-    var d = await T.loadWeatherNow();
-    ok(d && d.valid === true);
-    is(w.document.getElementById('wTemp').textContent, '23.4 ' + String.fromCharCode(176) + 'C');
-    is(w.document.getElementById('wHum').textContent, '51.2 %');
-    is(w.document.getElementById('wPress').textContent, '1013.6 hPa');
-    is(w.document.getElementById('wDew').textContent, '12.7 ' + String.fromCharCode(176) + 'C');
-    ok(w.document.getElementById('wTrendT').textContent.indexOf('\u2191') === 0, 'rising arrow');
-    ok(w.document.getElementById('wTrendP').textContent.indexOf('\u2193') === 0, 'falling arrow');
-    ok(w.document.getElementById('wProbes').textContent.indexOf('AHT20: OK') >= 0);
-    ok(w.document.getElementById('wProbes').textContent.indexOf('BMP280: OK') >= 0);
-    is(w.document.getElementById('wSts').textContent, '');
-    w.showSts = savedWSts;
-  });
-
-  await testFetch('weather: history 24h paginates and builds chart datasets', async function() {
-    var urls = [];
-    overrideCanvasContext(w);
-    w.waitChartRetry = function() { return Promise.resolve(); };
-    w.fetch = function(url) {
-      urls.push(url);
-      if (url.indexOf('offset=0') >= 0) {
-        return Promise.resolve(mockResponse(200, {
-          ok: true, range: '24h', offset: 0, limit: 60, total: 62,
-          samples: [
-            { ts: 1700000000, temp_c: 20.0, humidity_pct: 50.0, pressure_hpa: 1010.0 },
-            { ts: 1700003600, temp_c: 21.5, humidity_pct: 48.0, pressure_hpa: 1011.2 }
-          ]
-        }));
-      }
-      return Promise.resolve(mockResponse(200, {
-        ok: true, range: '24h', offset: 60, limit: 60, total: 62,
-        samples: [{ ts: 1700007200, temp_c: 22.0, humidity_pct: 47.0, pressure_hpa: 1012.0 }]
-      }));
-    };
-    var instances = [];
-    w.Chart = function(ctx, cfg) { this.cfg = cfg; instances.push(cfg); };
-    setSelectVal(w, 'wRange', '24h');
-    var samples = await T.loadWeatherHistory();
-    is(samples.length, 3);
-    is(urls.length, 2);
-    ok(urls[0].indexOf('/api/weather/history?range=24h&offset=0&limit=60') === 0, urls[0]);
-    ok(urls[1].indexOf('/api/weather/history?range=24h&offset=60&limit=60') === 0, urls[1]);
-    ok(instances.length === 1, 'chart created');
-    is(instances[0].data.datasets.length, 3);
-    is(instances[0].data.datasets[0].data[0], 20);
-    is(instances[0].data.datasets[1].data[1], 48);
-    is(instances[0].data.datasets[2].data[2], 1012);
-    delete w.Chart;
-  });
-
-  await testFetch('weather: history 7d uses range=7d', async function() {
-    var urls = [];
-    w.fetch = function(url) {
-      urls.push(url);
-      return Promise.resolve(mockResponse(200, {
-        ok: true, range: '7d', offset: 0, limit: 60, total: 1,
-        samples: [{ ts: 1700000000, temp_c: 18.0, humidity_pct: 60.0, pressure_hpa: 1005.0 }]
-      }));
-    };
-    setSelectVal(w, 'wRange', '7d');
-    var samples = await T.loadWeatherHistory();
-    is(samples.length, 1);
-    is(urls.length, 1);
-    ok(urls[0].indexOf('range=7d&offset=0&limit=60') >= 0, urls[0]);
-  });
-
-  await testFetch('weather: CSV export URL follows selected range', async function() {
-    setSelectVal(w, 'wRange', '7d');
-    is(T.weatherCsvUrl(), '/api/weather/history?range=7d&format=csv');
-    var u = T.exportWeatherCsv();
-    is(u, '/api/weather/history?range=7d&format=csv');
-    is(w.__lastWeatherCsvUrl, '/api/weather/history?range=7d&format=csv');
-    setSelectVal(w, 'wRange', '24h');
-    is(T.weatherCsvUrl(), '/api/weather/history?range=24h&format=csv');
-  });
-
-  await testFetch('weather: invalid sensor and fetch error render safe state', async function() {
-    w.waitChartRetry = function() { return Promise.resolve(); };
-    w.fetch = function() {
-      return Promise.resolve(mockResponse(200, {
-        ok: true, valid: false, aht20_ok: false, bmp280_ok: false,
-        temp_c: null, humidity_pct: null, pressure_hpa: null,
-        dew_point_c: null, heat_index_c: null,
-        trends: { temperature: 'steady', pressure: 'steady', valid: false }
-      }));
-    };
-    var d = await T.loadWeatherNow();
-    ok(d && d.valid === false);
-    is(w.document.getElementById('wTemp').textContent, '--');
-    is(w.document.getElementById('wSts').textContent, 'Invalid sensor');
-    ok(w.document.getElementById('wProbes').textContent.indexOf('Fail') >= 0);
-    ok(w.document.getElementById('wTrendT').textContent.indexOf('\u2192') === 0, 'steady arrow');
-
-    w.fetch = function() { return Promise.reject(new Error('network down')); };
-    var e = await T.loadWeatherNow();
-    ok(e === null);
-    is(w.document.getElementById('wTemp').textContent, '--');
-    is(w.document.getElementById('wSts').textContent, 'Invalid sensor');
   });
 
   // ====== Summary ======

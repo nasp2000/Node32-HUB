@@ -42,10 +42,17 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
     SpiRamJsonDocument doc(2048);
 
     SensorReading r = environmentalSensor.getLastReading();
-    bool hasTemp = (r.temperature_aht20 > -100.0f && r.temperature_aht20 < 125.0f);
-    bool hasHum = (r.humidity >= 0.0f && r.humidity <= 100.0f);
-    bool hasPress = (r.pressure > 100.0f && r.pressure < 1200.0f);
-    bool hasBmpTemp = (r.temperature_bmp280 > -100.0f && r.temperature_bmp280 < 125.0f);
+    if (!r.valid && environmentalSensor.isInitialized()) {
+        environmentalSensor.update();
+        r = environmentalSensor.getLastReading();
+    }
+    const bool readingValid = r.valid && environmentalSensor.isInitialized();
+    const bool aht20Ok = readingValid && environmentalSensor.isAHT20Available();
+    const bool bmp280Ok = readingValid && environmentalSensor.isBMP280Available();
+    bool hasTemp = aht20Ok && (r.temperature_aht20 > -40.0f && r.temperature_aht20 < 85.0f);
+    bool hasHum = aht20Ok && (r.humidity >= 0.0f && r.humidity <= 100.0f);
+    bool hasPress = bmp280Ok && (r.pressure > 300.0f && r.pressure < 1100.0f);
+    bool hasBmpTemp = bmp280Ok && (r.temperature_bmp280 > -40.0f && r.temperature_bmp280 < 85.0f);
 
     int16_t tempCx10 = hasTemp ? (int16_t)lroundf(r.temperature_aht20 * 10.0f) : 0;
     int16_t humPctx10 = hasHum ? (int16_t)lroundf(r.humidity * 10.0f) : 0;
@@ -53,8 +60,8 @@ void handleWeatherNowGet(HttpRequest& req, HttpResponse& res) {
 
     doc["ok"] = true;
     doc["valid"] = hasTemp || hasHum || hasPress;
-    doc["aht20_ok"] = hasTemp || hasHum;
-    doc["bmp280_ok"] = hasPress || hasBmpTemp;
+    doc["aht20_ok"] = aht20Ok;
+    doc["bmp280_ok"] = bmp280Ok;
     if (hasTemp) doc["temp_c"] = r.temperature_aht20; else doc["temp_c"] = nullptr;
     if (hasHum) doc["humidity_pct"] = r.humidity; else doc["humidity_pct"] = nullptr;
     if (hasPress) doc["pressure_hpa"] = r.pressure; else doc["pressure_hpa"] = nullptr;

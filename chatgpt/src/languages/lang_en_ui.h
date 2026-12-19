@@ -2994,6 +2994,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "homeAlertsTitle": "🚨 Alerts",
   "homeCamera": "📷 Camera",
   "homeIr": "🌡️ Climate / IR",
+  "homeWeather": "🌦️ Weather Station",
   "homeEcra": "📱 Screen mirror",
   "homeIna226": "⚡ INA226 Current/Power Monitor",
   "homeProximity": "📍 Production Management and OEE",

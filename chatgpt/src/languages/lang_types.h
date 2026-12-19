@@ -187,6 +187,7 @@ struct LangStrings {
     const char* pageTitleAmbient;
     const char* pageTitleNetSniffer;
     const char* pageTitleIr;
+    const char* pageTitleWeather;
 
     // --- API messages surfaced in the browser (JSON responses) ---
     const char* apiTouch7NoMemory;

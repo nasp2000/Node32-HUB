@@ -166,6 +166,9 @@
 #ifndef ENABLE_PAGE_IR
   #define ENABLE_PAGE_IR             ENABLE_IR_CLIMATE
 #endif
+#ifndef ENABLE_PAGE_WEATHER
+  #define ENABLE_PAGE_WEATHER        ENABLE_WEATHER_STATION
+#endif
 
 // --- Ethernet ---
 #ifndef ENABLE_ETHERNET

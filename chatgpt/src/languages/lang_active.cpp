@@ -174,6 +174,7 @@ const LangStrings LANG_PT PROGMEM = {
     /* pageTitleAmbient     */ "🌡️ Sensor Ambiental",
     /* pageTitleNetSniffer  */ "📡 Sniffer de Rede",
     /* pageTitleIr          */ "🌡️ Clima / IR",
+    /* pageTitleWeather     */ "🌦️ Estação Meteorológica",
 
     // --- API messages surfaced in the browser (JSON responses) ---
     /* apiTouch7NoMemory  */ "sem memória",    /* apiErrOtaBegin          */ "Falha ao iniciar Update.begin | Update.error=",
@@ -417,6 +418,7 @@ const LangStrings LANG_EN PROGMEM = {
     /* pageTitleAmbient     */ "🌡️ Environment Sensor",
     /* pageTitleNetSniffer  */ "📡 Network Sniffer",
     /* pageTitleIr          */ "🌡️ Climate / IR",
+    /* pageTitleWeather     */ "🌦️ Weather Station",
 
     // --- API messages surfaced in the browser (JSON responses) ---
     /* apiTouch7NoMemory  */ "out of memory",    /* apiErrOtaBegin          */ "Update.begin failed | Update.error=",

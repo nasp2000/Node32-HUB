@@ -1,8 +1,8 @@
 # Estação meteorológica — WeatherStation
 
-Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION` +
-`ENABLE_AHT20_BMP280`), sem página própria: o bloco **Clima** vive na página de
-Monitoring Charts (`/sensor-charts`, ver `PAGES/sensor_charts.md`).
+Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
+`ENABLE_PAGE_WEATHER` + `ENABLE_AHT20_BMP280`) com página própria em `/weather`
+(link **Weather Station** na Home). A página `/sensor-charts` não é alterada.
 
 - Núcleo puro: `chatgpt/src/weather_station.h/.cpp` (C++ puro, host-testável)
   - `Reading` (`tempCx10`, `humPctx10`, `pressHpaX10`, `valid`, `ts`) e
@@ -21,10 +21,13 @@ Monitoring Charts (`/sensor-charts`, ver `PAGES/sensor_charts.md`).
   - `GET /api/weather/history?range=24h|7d&offset=&limit=&format=csv` —
     paginado (`limit` 1..120, JSON < 4 KB); `format=csv` devolve
     `ts,temp_c,humidity_pct,pressure_hpa` com cabeçalho.
-- UI (`page_sensor_charts_asset.h`): cartões de temperatura, humidade, pressão,
-  tendência (setas ↑/↓/→), ponto de orvalho, índice de calor e validade das
-  sondas; selector 24 h/7 d com gráfico Chart.js (T/humidade/pressão); botão
-  Exportar CSV; strings em `lang_en_ui.h`/`lang_pt_ui.h` (`weather*`).
+- UI (`page_weather_asset.h`, renderer `weather_page_renderer.cpp`, rota `/weather`):
+  cartões de temperatura, humidade, pressão, tendência (setas ↑/↓/→), ponto de
+  orvalho, índice de calor e validade das sondas; selector 24 h/7 d com gráfico
+  Chart.js (T/humidade/pressão); botão Exportar CSV; strings em
+  `lang_en_ui.h`/`lang_pt_ui.h` (`weather*`). Valores inválidos/sem leitura
+  mostram `--`/`Invalid sensor` (só usa `lastReading` com `r.valid` e sondas
+  disponíveis).
 - Testes: `tests/native/test_weather_station.cpp` (12 casos) e
-  `tests/native/test_weather_routes_contract.cpp` (3 casos); bloco web coberto
-  por `tests/web/test_sensor_charts.js`.
+  `tests/native/test_weather_routes_contract.cpp` (4 casos); página web coberta
+  por `tests/web/test_weather.js` + fixture `tests/web/pages/weather.html`.

@@ -184,7 +184,6 @@ var _testNames = [
   'prodDayBoundary','prodDayDates','dayBoundaryTs','ensureDayBoundary',
   'dayProdData','_dayBoundary','_dayBoundaryLoading',
   'loadRS232Data','loadModbusData','loadProximityData','loadData','syncPresetRange',
-  'wT','weatherArrow','weatherTrendText','weatherFmt','weatherSelectedRange','weatherHistoryUrl','weatherCsvUrl','renderWeatherNow','loadWeatherNow','renderWeatherChart','loadWeatherHistory','exportWeatherCsv','cachedWeatherSamples',
   'T','AP','APJ','BN','sw','onSearch','addPlay','playToggle',
   'radioStop','radioNext','radioPrev','playUrl','updUI','setVol',
   'togSh','togRp','loadFav','addFav','favPlay','favDel',

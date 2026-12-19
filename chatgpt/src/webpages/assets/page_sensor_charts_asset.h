@@ -225,17 +225,6 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 
 /* V7: Highlighted current value */
 .sval-live{font-weight:900;transition:color .5s}
-
-/* Weather station block */
-.wbox{background:var(--panel);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;margin:10px 0}
-.whead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.wtitle{font-size:13px;font-weight:800;color:var(--acc-text)}
-.wcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px}
-.wcard{background:var(--bg);border:1px solid var(--bdr);border-radius:8px;padding:6px 8px}
-.wlbl{font-size:10px;color:var(--txt2);text-transform:uppercase;letter-spacing:.3px}
-.wval{font-size:15px;font-weight:900;color:var(--txt);margin-top:2px}
-.wsts{font-size:11px;color:#f59e0b;min-height:14px}
-.wchart{height:200px}
 </style>
 </head>
 <body>
@@ -499,31 +488,6 @@ canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
   <span class='edge'>⏱️ <strong id='lastUpd'>--</strong></span>
   <span class='mid'>👁️ <strong id='viewInfo'>--</strong></span>
   <span class='edge'>📊 <strong id='ptCount'>--</strong></span>
-</div>
-
-<!-- ===== WEATHER STATION ===== -->
-<div class='wbox' id='weatherBlock'>
-  <div class='whead'>
-    <span class='wtitle' data-i18n='weatherBlockTitle'>Weather station</span>
-    <div class='cb-actions'>
-      <select id='wRange' onchange='loadWeatherHistory()' title='Weather history range' data-i18n-title='weatherBlockTitle'>
-        <option value='24h' data-i18n='weatherRange24h'>24 h</option>
-        <option value='7d' data-i18n='weatherRange7d'>7 d</option>
-      </select>
-      <button class='tbtn' onclick='exportWeatherCsv()' title='Export CSV' data-i18n-title='weatherExportCsv' data-i18n='weatherExportCsv'>Export CSV</button>
-    </div>
-  </div>
-  <div class='wcards'>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherTemp'>Temperature</div><div class='wval' id='wTemp'>--</div></div>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherHumidity'>Humidity</div><div class='wval' id='wHum'>--</div></div>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherPressure'>Pressure</div><div class='wval' id='wPress'>--</div></div>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherTrend'>Trend</div><div class='wval' id='wTrendT'>--</div><div class='wval' id='wTrendP'>--</div></div>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherDewPoint'>Dew point</div><div class='wval' id='wDew'>--</div></div>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherHeatIndex'>Heat index</div><div class='wval' id='wHeat'>--</div></div>
-    <div class='wcard'><div class='wlbl' data-i18n='weatherProbes'>Probes</div><div class='wval' id='wProbes'>--</div></div>
-  </div>
-  <div id='wSts' class='wsts'></div>
-  <div class='wchart'><canvas id='cvW'></canvas></div>
 </div>
 
 <!-- ===== CHARTS ===== -->
@@ -3269,111 +3233,6 @@ function _applyAutoRefresh() {
 }
 
 // ===== INIT =====
-// ===== WEATHER STATION =====
-var cachedWeatherSamples=[];
-function wT(k){
-  try{var raw=localStorage.getItem('ui_lang_cache');if(raw){var d=JSON.parse(raw);if(d&&d[k])return d[k];}}catch(e){}
-  if(typeof window._t==='function'){var v=window._t(k,'');if(v)return v;}
-  var defs={weatherOk:'OK',weatherFail:'Fail',weatherInvalid:'Invalid sensor',weatherNoData:'No data',
-    weatherTrendRising:'Rising',weatherTrendFalling:'Falling',weatherTrendSteady:'Steady'};
-  return defs[k]||k;
-}
-function weatherArrow(t){if(t==='rising')return '\u2191';if(t==='falling')return '\u2193';return '\u2192';}
-function weatherTrendText(t){
-  var key=(t==='rising')?'weatherTrendRising':(t==='falling')?'weatherTrendFalling':'weatherTrendSteady';
-  return weatherArrow(t)+' '+wT(key);
-}
-function weatherFmt(v,suffix){
-  if(v===null||v===undefined||isNaN(v))return '--';
-  return Number(v).toFixed(1)+(suffix||'');
-}
-function weatherSelectedRange(){
-  var s=document.getElementById('wRange');
-  return (s&&s.value==='7d')?'7d':'24h';
-}
-function weatherHistoryUrl(range,offset,limit,csv){
-  var q='/api/weather/history?range='+encodeURIComponent(range||'24h');
-  if(csv)return q+'&format=csv';
-  return q+'&offset='+encodeURIComponent(String(offset||0))+'&limit='+encodeURIComponent(String(limit||60));
-}
-function weatherCsvUrl(){return weatherHistoryUrl(weatherSelectedRange(),0,0,true);}
-function renderWeatherNow(d){
-  function el(id){return document.getElementById(id);}
-  var t=el('wTemp'),h=el('wHum'),p=el('wPress'),tt=el('wTrendT'),tp=el('wTrendP'),
-      dw=el('wDew'),hi=el('wHeat'),pr=el('wProbes'),st=el('wSts');
-  var valid=!!(d&&d.valid);
-  if(t)t.textContent=weatherFmt(d&&d.temp_c,' \u00b0C');
-  if(h)h.textContent=weatherFmt(d&&d.humidity_pct,' %');
-  if(p)p.textContent=weatherFmt(d&&d.pressure_hpa,' hPa');
-  if(dw)dw.textContent=weatherFmt(d&&d.dew_point_c,' \u00b0C');
-  if(hi)hi.textContent=weatherFmt(d&&d.heat_index_c,' \u00b0C');
-  var tr=(d&&d.trends)||{};
-  if(tt)tt.textContent=weatherTrendText(tr.temperature||'steady');
-  if(tp)tp.textContent=weatherTrendText(tr.pressure||'steady');
-  if(pr){
-    var aok=d&&d.aht20_ok,bok=d&&d.bmp280_ok;
-    pr.textContent='AHT20: '+(aok?wT('weatherOk'):wT('weatherFail'))+' / BMP280: '+(bok?wT('weatherOk'):wT('weatherFail'));
-  }
-  if(st)st.textContent=valid?'':wT('weatherInvalid');
-}
-async function loadWeatherNow(){
-  try{
-    var d=await fetchChartJson('/api/weather/now',null,1);
-    renderWeatherNow(d);
-    return d;
-  }catch(e){
-    renderWeatherNow(null);
-    return null;
-  }
-}
-function renderWeatherChart(samples){
-  var cv=document.getElementById('cvW');
-  if(!cv||typeof Chart==='undefined')return null;
-  var labels=[],dt=[],dh=[],dp=[];
-  (samples||[]).forEach(function(s){
-    var d=new Date((s.ts||0)*1000);
-    labels.push(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
-    dt.push(s.temp_c);dh.push(s.humidity_pct);dp.push(s.pressure_hpa);
-  });
-  if(window.weatherChart&&typeof window.weatherChart.destroy==='function')window.weatherChart.destroy();
-  var ctx=cv.getContext('2d');
-  window.weatherChart=new Chart(ctx,{type:'line',
-    data:{labels:labels,datasets:[
-      {label:wT('weatherTemp'),data:dt,borderColor:'#ef4444',tension:.3,pointRadius:2,yAxisID:'y'},
-      {label:wT('weatherHumidity'),data:dh,borderColor:'#3b82f6',tension:.3,pointRadius:2,yAxisID:'y1'},
-      {label:wT('weatherPressure'),data:dp,borderColor:'#10b981',tension:.3,pointRadius:2,yAxisID:'y2'}]},
-    options:{responsive:true,maintainAspectRatio:false,scales:{
-      y:{position:'left'},y1:{position:'right',grid:{drawOnChartArea:false}},y2:{display:false}}}});
-  return window.weatherChart;
-}
-async function loadWeatherHistory(){
-  var range=weatherSelectedRange(),all=[],offset=0,limit=60,pages=0;
-  try{
-    while(pages<20){
-      var d=await fetchChartJson(weatherHistoryUrl(range,offset,limit,false),null,1);
-      pages++;
-      var samples=(d&&d.samples)||[];
-      all=all.concat(samples);
-      var total=(d&&typeof d.total==='number')?d.total:(offset+samples.length);
-      offset+=limit;
-      if(offset>=total||samples.length===0)break;
-    }
-  }catch(e){}
-  cachedWeatherSamples=all;
-  renderWeatherChart(all);
-  return all;
-}
-function exportWeatherCsv(){
-  var url=weatherCsvUrl();
-  window.__lastWeatherCsvUrl=url;
-  try{
-    var a=document.createElement('a');
-    a.href=url;a.download='';a.target='_blank';
-    document.body.appendChild(a);a.click();document.body.removeChild(a);
-  }catch(e){}
-  return url;
-}
-
 window.addEventListener('load',async function(){
   // Check if Chart.js loaded from CDN — fails when device has no internet access
   if(typeof Chart==='undefined'){
@@ -3432,7 +3291,6 @@ window.addEventListener('load',async function(){
   });
 
   await refreshCharts();
-  try{ await loadWeatherNow(); await loadWeatherHistory(); }catch(e){}
 
   // Restore auto-refresh interval preference and start timer
   try{var _arS=parseInt(localStorage.getItem('sc_ar')||'300');var _arEl=document.getElementById('arInterval');if(_arEl)_arEl.value=String(_arS);}catch(e){}

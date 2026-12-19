@@ -288,14 +288,3 @@ this device"** banner with the concrete reason:
 
 `chartNoSourcesNeeded(caps, rs232Cols)` is pure and covered by
 `tests/web/test_charts_sources.js` (6 cases).
-
-
-## Bloco Clima (Node32-IR)
-
-Com `ENABLE_WEATHER_STATION==1` a página mostra no topo um bloco `#weatherBlock`:
-cartões (temperatura, humidade, pressão, tendência ↑/↓/→, ponto de orvalho, índice
-de calor, sondas AHT20/BMP280), selector 24 h/7 d que pagina
-`/api/weather/history` e desenha T/humidade/pressão em Chart.js (`#cvW`), e botão
-Exportar CSV (`/api/weather/history?range=...&format=csv`). Dados de
-`/api/weather/now`; strings `weather*` em `lang_en_ui.h`/`lang_pt_ui.h`. Ver
-`PAGES/weather_station.md`.

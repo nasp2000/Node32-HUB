@@ -53,3 +53,24 @@ TEST_CASE("Weather routes wired in webpage_impl") {
     CHECK(has(w, "web_routes_weather.h"));
     CHECK(has(w, "registerWeatherRoutes"));
 }
+
+TEST_CASE("Weather dedicated page route and sensor validity fix") {
+    std::string w = readSrc("webpages/routes/web_routes_weather.cpp");
+    CHECK(has(w, "registerPageGet(\"/weather\""));
+    CHECK(has(w, "streamWeatherPageToPrint"));
+    CHECK(has(w, "ENABLE_PAGE_WEATHER==1"));
+    std::string asset = readSrc("webpages/assets/page_weather_asset.h");
+    CHECK(has(asset, "PAGE_WEATHER"));
+    CHECK(has(asset, "loadHistory"));
+    CHECK(has(asset, "exportCsv"));
+    std::string charts = readSrc("webpages/assets/page_sensor_charts_asset.h");
+    CHECK_FALSE(has(charts, "weatherBlock"));
+    CHECK_FALSE(has(charts, "/api/weather/now"));
+    std::string h = readSrc("webpages/handlers_unified/weather_handler.cpp");
+    CHECK(has(h, "r.valid && environmentalSensor.isInitialized()"));
+    CHECK(has(h, "isAHT20Available()"));
+    CHECK(has(h, "isBMP280Available()"));
+    std::string home = readSrc("webpages/renderers/home_page_renderer.h");
+    CHECK(has(home, "href='/weather'"));
+    CHECK(has(home, "ENABLE_PAGE_WEATHER==1"));
+}
