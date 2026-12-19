@@ -26,6 +26,7 @@ PACK_VARIANTS = [
     "PACK_PROXIMITY",
     "PACK_RS232",
     "PACK_3D_PRINTER",
+    "PACK_IR",
 ]
 
 

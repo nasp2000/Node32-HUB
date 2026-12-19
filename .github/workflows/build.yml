@@ -151,6 +151,9 @@ jobs:
           - env: n16r8
             pack: ENVIRONMENT
             flags: "-DSELECTED_PACK=PACK_ENVIRONMENT"
+          - env: n16r8
+            pack: IR
+            flags: "-DSELECTED_PACK=PACK_IR"
 
           - env: n16r8
             pack: RADIO
