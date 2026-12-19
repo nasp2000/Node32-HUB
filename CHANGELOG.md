@@ -1,18 +1,8 @@
 # Changelog
 
-All notable changes to this project are documented here, in English.
+The changelog for each build is its GitHub release body: at most five one-line
+items, generated from the commits between releases
+(`chatgpt/scripts/release_notes.py`).
 
-## [Unreleased]
-
-- Internal-heap recovery, measured on the three live boards (no API or behaviour change): GET routes of the unified registry and of the pages are dispatched from the single `onNotFound` catch-all instead of one `AsyncWebServer` handler each (`.24` `web_legacy` 11 -> 3 KB, `web_api` 15 -> 9 KB), the AsyncTCP service task stack is 14 KB instead of the library's 16 KB on both S3 web envs, `HEAP_TRACE_MAX` 32 with marks splitting the WiFi bring-up, the NTP block and the `applyRS232Config` preamble. Results: `.24` `boot_ok` 159 -> 175 KB (target 170 reached, `free_heap` 177 KB, frag 26 %), `.9` (CAM) 155 KB free / `min_free` 142 KB after the OTA reboot (was 130 KB / 59 KB, pressure `warn` -> `normal`), `.29` (WAVESHARE) `free_heap` 148 KB and pressure still `shed` — its 65-67 % fragmentation survives a reboot, so `max_alloc` stays at ~48 KB and the A series does not address it: that needs a dedicated pass at the boot allocation order (open issue, not a silent fix).
-- Releases now carry two assets: the build folder exactly as `./build_firmware.sh` produces it (firmware, bootloader/partitions, flash instructions, licence notices) and, separately, the LGPL compliance bundle (sources + relinkable objects + licences). The bundle is no longer packed inside the firmware zip, and the workflow refuses to publish if it is missing.
-- Release automation: manual `Release firmware` workflow (`.github/workflows/release.yml`) builds one pack variant, packages the resulting build folder and publishes the zip to the variant's target repo; pack→repo mapping in `.github/release_targets.json` (pilot: `CAM_S3` → Cam-M). The workflow verifies the OTA signature of the packaged zip and refuses to publish an image the device would reject.
-- Releases no longer create provenance tags in this repository: the exact source of each build is recorded in `RELEASES.md` and in the release body (`built from <commit>`), and the notes of the next release are bounded by that commit. The tags page no longer shows per-release source zips; nothing else changes.
-- `THIRD_PARTY_NOTICES`: ESP_Video 3.3.11 → 3.3.12, matching the framework actually linked by the `esp32p4cam` platform (`SBOM.md` already said 3.3.12). Caught by the new strict compliance check on the first run.
-- Release notes are English-only: the generator lists only conventional commits (`type(scope): text`) and reports how many legacy/free-form subjects it omitted; an invalid `--since` now fails instead of producing empty notes.
-- `./release.sh <variant>` now preflights before spending CI time: clean tree, `HEAD` pushed, and no existing release tag in the target repo (`--bump X.YYY` bumps both version sources and pushes in one command).
-- CI flags SBOM/notices drift on every push (`validate_third_party.py --strict` after each matrix build), instead of only on release day.
-- Native tests now report their real result: `run_native_tests.py` propagates the exit code, so a failing suite fails the build/release gate instead of printing `FAIL` under a green tick.
-- Fresh clones can build the native suite again: the three suites that compile the real `ConfigManager` skip cleanly when the git-ignored `.pio` libdeps are absent (they run once dependencies are installed).
-- Dependency pin: `Adafruit GFX Library` 1.12.6 → **1.13.0**. The old pin was silently ignored (a transitive `>= 1.11.11` requirement made PlatformIO install 1.13.0 and keep 1.12.6 as an unused copy), so fresh builds already linked 1.13.0; the pin, `SBOM.md` and `THIRD_PARTY_NOTICES` now match reality.
-- Public release cleanup: hardcoded LAN IPs and default test credentials removed from HW scripts and test docs; agent instructions untracked; build artifacts untracked; GitHub source archives carry the full tree.
+- [Releases](https://github.com/nasp2000/Node32-HUB/releases) — every published build and its notes
+- [README](README.md) — packs, builds and how to flash

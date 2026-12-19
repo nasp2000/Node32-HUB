@@ -156,3 +156,4 @@ SHARE/
 # AGENTS.md fica local (regra Nuno)
 AGENTS.md
 !.github/workflows/repo-guards.yml
+!.github/workflows/link-check.yml
