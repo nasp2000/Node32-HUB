@@ -239,6 +239,13 @@ TEST_CASE("IR split: /ir serves climate config, /ir-config serves shared learnin
     CHECK_FALSE(has(cfg, "href='/ir'"));
     std::string lrn = readSrc("ir_learning.cpp");
     CHECK(has(lrn, "validButton"));
+    std::string h = readSrc("webpages/handlers_unified/ir_handler.cpp");
+    CHECK(has(h, "class IrCfgHolder"));
+    CHECK(has(h, "ps_malloc(sizeof(IrConfigStore::IrConfig))"));
+    CHECK_FALSE(has(h, "IrConfigStore::IrConfig cfg;"));
+    std::string cfgc = readSrc("ir_config.cpp");
+    CHECK(has(cfgc, "IrConfig& cfg = out;"));
+    CHECK_FALSE(has(cfgc, "    IrConfig cfg;"));
     CHECK(has(readSrc("ir_learning.h"), "kMaxButtonLen = 32"));
     std::string clim = readSrc("webpages/assets/page_ir_asset.h");
     CHECK(has(clim, "irSavedProfile"));

@@ -218,8 +218,6 @@ static const char PAGE_IR[] PROGMEM = R"HTML(<style>
   S.remotes = [];
   S.smart = [];
   var selectedSmart = '';
-  S.smart = [];
-  var selectedSmart = '';
   var lastCaptureCount = 0;
   var ctlEnabled = false, activeProf = 0, adaptiveMax = 0, profiles = [];
   function tr(k, fb) { return (window.t && window.t(k)) || fb; }

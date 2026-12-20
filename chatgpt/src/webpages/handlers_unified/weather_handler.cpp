@@ -353,7 +353,7 @@ void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
     char coord[64];
     snprintf(coord, sizeof(coord), "?latitude=%.4f&longitude=%.4f", geo.lat, geo.lon);
     String url = String("https://api.open-meteo.com/v1/forecast") + String(coord) +
-        String("&current=temperature_2m,relative_humidity_2m,surface_pressure,weather_code,is_day"
+        String("&current=temperature_2m,relative_humidity_2m,surface_pressure,weather_code,is_day,apparent_temperature,wind_speed_10m"
                "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
                "&timezone=auto&forecast_days=6");
     String payload;
@@ -392,6 +392,8 @@ void handleWeatherOutdoorGet(HttpRequest& req, HttpResponse& res) {
         cur["pressure_hpa"] = (float)(fx["current"]["surface_pressure"] | 0.0);
         cur["weather_code"] = (int)(fx["current"]["weather_code"] | 3);
         cur["is_day"] = ((int)(fx["current"]["is_day"] | 1)) != 0;
+        cur["feels_c"] = (float)(fx["current"]["apparent_temperature"] | 0.0);
+        cur["wind_kmh"] = (float)(fx["current"]["wind_speed_10m"] | 0.0);
         cur["sunrise"] = (const char*)(fx["daily"]["sunrise"][0] | "--:--");
         cur["sunset"] = (const char*)(fx["daily"]["sunset"][0] | "--:--");
     }

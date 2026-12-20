@@ -61,6 +61,10 @@ TEST_CASE("Weather handler exposes required fields and params") {
     CHECK(has(h, "touch7GeoUrlEncode"));
     CHECK(has(h, "customCoords"));
     CHECK(has(h, "forecast_days=6"));
+    CHECK(has(h, "wind_speed_10m"));
+    CHECK(has(h, "apparent_temperature"));
+    CHECK(has(h, "cur[\"wind_kmh\"]"));
+    CHECK(has(h, "cur[\"feels_c\"]"));
 }
 
 TEST_CASE("Weather routes wired in webpage_impl") {
@@ -106,6 +110,14 @@ TEST_CASE("Weather dedicated page route and sensor validity fix") {
     CHECK(has(asset, "height:100vh;height:100dvh"));
     CHECK(has(asset, "width:100vw!important"));
     CHECK(has(asset, "grid-template-columns:minmax(0,1.1fr) minmax(0,1.12fr) minmax(0,.9fr)"));
+    CHECK(has(asset, "class='wx-bg'"));
+    CHECK(has(asset, "wx-bg-rain"));
+    CHECK(has(asset, "applyWeatherBg"));
+    CHECK(has(asset, "bg-storm"));
+    CHECK(has(asset, "rgba(22,78,124,.38)"));
+    CHECK(has(asset, "id='wOutFeels'"));
+    CHECK(has(asset, "id='wOutWind'"));
+    CHECK(has(asset, "id='wOutRange'"));
     std::string charts = readSrc("webpages/assets/page_sensor_charts_asset.h");
     CHECK_FALSE(has(charts, "weatherBlock"));
     CHECK_FALSE(has(charts, "/api/weather/now"));

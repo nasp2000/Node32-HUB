@@ -25,6 +25,7 @@
 #include "../../psram_helpers.h"
 #include <LittleFS.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern SensorAHT20_BMP280 environmentalSensor;
@@ -98,6 +99,20 @@ static bool loadIrConfig(IrConfigStore::IrConfig& cfg) {
     if (!fb.readFile(IR_CONFIG_DEFAULT_PATH, data, fb.ctx)) return true;
     return IrConfigStore::fromJson(data.c_str(), data.size(), cfg);
 }
+
+// IrConfig is ~18 KB. AsyncTCP task stack is only 14 KB, so web handlers must
+// never put it on the stack; keep it in PSRAM (fallback heap) per request.
+class IrCfgHolder {
+    IrConfigStore::IrConfig* p_;
+public:
+    IrCfgHolder() : p_(nullptr) {
+        if (psramFound()) p_ = (IrConfigStore::IrConfig*)ps_malloc(sizeof(IrConfigStore::IrConfig));
+        if (!p_) p_ = (IrConfigStore::IrConfig*)malloc(sizeof(IrConfigStore::IrConfig));
+    }
+    ~IrCfgHolder() { free(p_); }
+    bool ok() const { return p_ != nullptr; }
+    IrConfigStore::IrConfig& get() { return *p_; }
+};
 
 static void sendBadRequest(HttpResponse& res, const char* msg) {
     res.code = 400;
@@ -194,7 +209,9 @@ static bool irNowLocalTime(IrSchedule::DateTime& out) {
 
 void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
 
     SpiRamJsonDocument doc(3072);
@@ -296,7 +313,9 @@ void handleIrStatusGet(HttpRequest& req, HttpResponse& res) {
 
 void handleIrConfigGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
     // Large schedules + profiles + learned entries can exceed 4 KB; the PSRAM
     // pool covers the max schema so the response is never silently truncated.
@@ -420,7 +439,9 @@ void handleIrConfigPost(HttpRequest& req, HttpResponse& res) {
     SpiRamJsonDocument doc(8192);
     DeserializationError err = deserializeJson(doc, req.body);
     if (err) { sendBadRequest(res, "invalid json"); return; }
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
 
     if (doc["haier_enabled"].is<bool>()) cfg.haierEnabled = doc["haier_enabled"].as<bool>();
@@ -465,7 +486,10 @@ void handleIrAcSendPost(HttpRequest& req, HttpResponse& res) {
     const char* brandStr = doc["brand"] | "haier";
     IrAc::Brand brand;
     if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
-    IrConfigStore::IrConfig cfg; loadIrConfig(cfg);
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
+    loadIrConfig(cfg);
     IrAc::State st = (brand == IrAc::kBrandBeko) ? cfg.bekko : cfg.haier;
     String serr;
     if (doc["state"].is<JsonObjectConst>()) {
@@ -499,7 +523,9 @@ void handleIrOverridePost(HttpRequest& req, HttpResponse& res) {
     const char* brandStr = doc["brand"] | "haier";
     IrAc::Brand brand;
     if (!IrAc::brandFromName(brandStr, brand)) { sendBadRequest(res, "invalid brand"); return; }
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
     IrAc::State st = (brand == IrAc::kBrandBeko) ? cfg.bekko : cfg.haier;
     String serr;
@@ -548,7 +574,10 @@ void handleIrLearnSavePost(HttpRequest& req, HttpResponse& res) {
     if (!name[0] || !button[0]) { sendBadRequest(res, "name and button required"); return; }
     const IrRx::Capture& cap = IrRx::capture();
     if (cap.count < 2) { sendBadRequest(res, "no capture"); return; }
-    IrConfigStore::IrConfig cfg; loadIrConfig(cfg);
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
+    loadIrConfig(cfg);
     if (!IrLearning::add(cfg.learned, name, button, cap.timingsUs, cap.count)) {
         sendBadRequest(res, "invalid or full catalog");
         return;
@@ -567,7 +596,9 @@ void handleIrLearnDeletePost(HttpRequest& req, HttpResponse& res) {
     if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
     const char* name = doc["name"] | "";
     if (!name[0]) { sendBadRequest(res, "name required"); return; }
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
     if (!IrLearning::remove(cfg.learned, name)) { sendBadRequest(res, "command not found"); return; }
     if (!IrConfigStore::saveAtomic(IR_CONFIG_DEFAULT_PATH, cfg, irBackend())) {
@@ -584,7 +615,9 @@ void handleIrLearnSendPost(HttpRequest& req, HttpResponse& res) {
     if (deserializeJson(doc, req.body)) { sendBadRequest(res, "invalid json"); return; }
     const char* name = doc["name"] | "";
     if (!name[0]) { sendBadRequest(res, "name required"); return; }
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     if (!loadIrConfig(cfg)) { sendBadRequest(res, "config read failed"); return; }
     const IrLearning::Command* cmd = IrLearning::get(cfg.learned, name);
     if (!cmd) { sendBadRequest(res, "command not found"); return; }
@@ -1069,7 +1102,9 @@ void handleIrHolidaysGet(HttpRequest& req, HttpResponse& res) {
 
 void handleIrScheduleNextGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
-    IrConfigStore::IrConfig cfg;
+    IrCfgHolder cfgHold;
+    if (!cfgHold.ok()) { res.code = 500; res.sendJson(F("{\"ok\":false,\"msg\":\"out of memory\"}")); return; }
+    IrConfigStore::IrConfig& cfg = cfgHold.get();
     loadIrConfig(cfg);
     SpiRamJsonDocument out(4096);
     out["ok"] = true;

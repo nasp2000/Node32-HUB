@@ -48,3 +48,5 @@ Módulo meteorológico do pack Node32-IR (`ENABLE_WEATHER_STATION`,
 - Testes: `tests/native/test_weather_station.cpp` (12 casos) e
   `tests/native/test_weather_routes_contract.cpp` (5 casos); página web coberta
   por `tests/web/test_weather.js` + fixture `tests/web/pages/weather.html`.
+- **Fundo vivo pelo tempo atual:** classes no `.weather-page` (`wx-day`/`wx-night` + `bg-clear|partly|cloud|fog|drizzle|rain|snow|storm` + `is-breezy|is-windy`) aplicadas por `applyWeatherBg()` a partir de `weather_code`, `is_day` e `wind_kmh`; camadas `.wx-bg-*` animadas (sol/raios, lua/estrelas, nuvens à deriva, chuva em duas velocidades, neve, nevoeiro, vento e relâmpago em trovoada) com `prefers-reduced-motion` a desligar.
+- **Widgets translúcidos e painel cheio:** cartões `.wx-card`/`.wcard` com vidro transparente (`rgba(...,.38/.48)` + blur 2px) e texto branco com sombra; previsão mostra 6 dias em linhas esticadas, interior em 2 colunas de detalhes, exterior com `feels_c`, `wind_kmh` e máximo/mínimo de hoje (`wOutRange`), preenchendo a altura do ecrã sem scroll.

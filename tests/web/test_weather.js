@@ -32,20 +32,21 @@ function ntpTestTime() {
 const NOW_OK = Object.assign({ ok: true, valid: true, aht20_ok: true, bmp280_ok: true, temp_c: 23.4, humidity_pct: 51.2, pressure_hpa: 1013.6, dew_point_c: 12.7, heat_index_c: 24.1,
   trends: { temperature: 'rising', pressure: 'falling', valid: true, temp_30m: 'rising', temp_30m_c: 0.8, temp_1h: 'falling', temp_1h_c: -1.2 } }, { time: ntpTestTime() });
 const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat: 38.7, lon: -9.1 },
-  current: { temp_c: 18.2, humidity_pct: 64, pressure_hpa: 1015, weather_code: 1, is_day: true, sunrise: '07:30', sunset: '17:20' },
+  current: { temp_c: 18.2, humidity_pct: 64, pressure_hpa: 1015, weather_code: 1, is_day: true, sunrise: '07:30', sunset: '17:20', feels_c: 19.1, wind_kmh: 22 },
   daily: [
     { date: '2023-11-14', weather_code: 1, max_c: 20, min_c: 12 },
     { date: '2023-11-15', weather_code: 3, max_c: 19, min_c: 11 },
     { date: '2023-11-16', weather_code: 61, max_c: 17, min_c: 10 },
     { date: '2023-11-17', weather_code: 0, max_c: 21, min_c: 9 },
-    { date: '2023-11-18', weather_code: 80, max_c: 18, min_c: 10 }
+    { date: '2023-11-18', weather_code: 80, max_c: 18, min_c: 10 },
+    { date: '2023-11-19', weather_code: 0, max_c: 22, min_c: 11 }
   ] };
 (async function run() {
   console.log('test_weather.js');
   const asset = fs.readFileSync(ASSET, 'utf8');
   const en = fs.readFileSync(EN, 'utf8');
   const pt = fs.readFileSync(PT, 'utf8');
-  ['weatherBlockTitle','weatherTemp','weatherOutdoorTip','weatherIndoorTitle','weatherForecast','weatherOutdoorUnavailable','weatherLocationOffline','weatherCondClear','weatherCondRain','weatherLocPh','weatherLocBtn','weatherLocTip','weatherLocAuto','weatherLocAutoTip','weatherLocSearching','weatherLocNone','weatherLocFail','weatherLocUse'].forEach(function (k) {
+  ['weatherBlockTitle','weatherTemp','weatherOutdoorTip','weatherIndoorTitle','weatherForecast','weatherOutdoorUnavailable','weatherLocationOffline','weatherCondClear','weatherCondRain','weatherLocPh','weatherLocBtn','weatherLocTip','weatherLocAuto','weatherLocAutoTip','weatherLocSearching','weatherLocNone','weatherLocFail','weatherLocUse','weatherToday','weatherTodayTip','weatherFeels','weatherWind'].forEach(function (k) {
     assert(en.indexOf('"' + k + '":') >= 0, 'EN has ' + k);
     assert(pt.indexOf('"' + k + '":') >= 0, 'PT has ' + k);
   });
@@ -63,6 +64,10 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
   assert(asset.indexOf("height:100vh;height:100dvh") >= 0 && asset.indexOf("width:100vw!important") >= 0 && asset.indexOf("overflow:hidden") >= 0, 'full-viewport fixed page, no scroll');
   assert(asset.indexOf("grid-template-columns:minmax(0,1.1fr) minmax(0,1.12fr) minmax(0,.9fr)") >= 0, 'three horizontal columns');
   assert(asset.indexOf("class='wx-col'") < 0 && asset.indexOf("class='wx-card wx-hero'") >= 0 && asset.indexOf("class='wx-card wx-indoor'") >= 0 && asset.indexOf("class='wx-card wx-week'") >= 0, 'outdoor, indoor, forecast are sibling columns');
+  assert(asset.indexOf("class='wx-bg'") >= 0 && asset.indexOf("wx-bg-rain") >= 0 && asset.indexOf("wx-bg-clouds") >= 0 && asset.indexOf("wx-bg-sun") >= 0 && asset.indexOf("wx-bg-wind") >= 0 && asset.indexOf("wx-bg-snow") >= 0, 'weather background layers');
+  assert(asset.indexOf('function applyWeatherBg') >= 0 && asset.indexOf("wx-night") >= 0 && asset.indexOf("bg-storm") >= 0, 'dynamic background follows current weather');
+  assert(asset.indexOf('rgba(22,78,124,.38)') >= 0 && asset.indexOf('rgba(4,20,42,.48)') >= 0, 'translucent widget glass');
+  assert(asset.indexOf("id='wOutFeels'") >= 0 && asset.indexOf("id='wOutWind'") >= 0 && asset.indexOf("id='wOutRange'") >= 0, 'feels/wind/today range fill panel');
   const html = fs.readFileSync(HTML, 'utf8').split('<script')[0];
   const ctl = html.match(/<(?:input|select|button|canvas)\b[^>]*>/g) || [];
   assert(ctl.length >= 3 && ctl.every(function (t) { return /title=/.test(t) && /data-i18n-title=/.test(t); }), 'all controls have EN/PT tooltips');
@@ -86,12 +91,33 @@ const OUT_OK = { ok: true, location: { city: 'Lisboa', country: 'Portugal', lat:
     assertEq(t.doc.getElementById('wOutTemp').textContent, '18.2\u00b0C', 'outdoor temp');
     assertEq(t.doc.getElementById('wOutCond').textContent, 'Partly cloudy', 'outdoor condition');
     assertEq(t.doc.getElementById('wOutHum').textContent, '64.0 %', 'outdoor humidity');
-    assert(t.doc.getElementById('wForecast').querySelectorAll('.day').length === 5, '5-day forecast');
+    assertEq(t.doc.getElementById('wOutFeels').textContent, '19.1 \u00b0C', 'outdoor feels like');
+    assertEq(t.doc.getElementById('wOutWind').textContent, '22.0 km/h', 'outdoor wind');
+    assertEq(t.doc.getElementById('wOutRange').textContent, '20\u00b0 / 12\u00b0', 'today high/low');
+    assert(t.doc.getElementById('wForecast').querySelectorAll('.day').length === 6, '6-day forecast');
+    const page = t.doc.querySelector('.weather-page');
+    assert(page.classList.contains('wx-day') && page.classList.contains('bg-partly') && page.classList.contains('is-breezy') && !page.classList.contains('is-windy'), 'day/partly/breezy background class');
     assert(t.doc.getElementById('wForecast').textContent.indexOf('17/11') >= 0, 'forecast date');
     assertEq(t.doc.getElementById('wSts').textContent, '', 'no status');
     assert(t.doc.getElementById('wOutIcon').className.indexOf('wx-ico') >= 0 && t.doc.getElementById('wOutIcon').className.indexOf('ic-partly') >= 0, 'outdoor icon animated class');
     assert(t.doc.getElementById('wForecast').querySelector('.day .ic.wx-ico') !== null, 'forecast icons animated');
     assert(!t.calls || true, 'no history');
+    t.w.close();
+  }
+
+  // storm night sets the animated background condition
+  {
+    const storm = JSON.parse(JSON.stringify(OUT_OK));
+    storm.current.weather_code = 95; storm.current.is_day = false; storm.current.wind_kmh = 35;
+    const t = boot(function (u) {
+      if (u.indexOf('/api/weather/now') === 0) return json(NOW_OK);
+      if (u.indexOf('/api/weather/outdoor') === 0) return json(storm);
+      return json({ ok: true });
+    });
+    await wait(80);
+    const page = t.doc.querySelector('.weather-page');
+    assert(page.classList.contains('wx-night') && page.classList.contains('bg-storm') && page.classList.contains('is-windy'), 'storm night windy background');
+    assert(!page.classList.contains('wx-day') && !page.classList.contains('bg-partly'), 'old condition classes cleared');
     t.w.close();
   }
 

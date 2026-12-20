@@ -486,7 +486,9 @@ bool parseControlJson(const char* json, size_t len, IrConfig& cfg) {
 
 bool fromJson(const char* json, size_t len, IrConfig& out) {
     if (!json || len == 0) return false;
-    IrConfig cfg;
+    // Parse directly into the caller's buffer: IrConfig is ~18 KB, far larger
+    // than the AsyncTCP task stack (14 KB), so a local copy crashes web handlers.
+    IrConfig& cfg = out;
     setDefaults(cfg);
     const char* end = json + len;
     const char* p; bool b;
@@ -523,7 +525,6 @@ bool fromJson(const char* json, size_t len, IrConfig& out) {
     } else {
         IrSchedule::setDefaults(cfg.schedule);
     }
-    out = cfg;
     return true;
 }
 
