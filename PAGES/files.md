@@ -17,6 +17,8 @@ storage backends**: microSD card, internal Flash (LittleFS), PSRAM virtual files
 (optionally, when mounted) a **USB Pen** (`storage=usb`). The USB option appears first in the
 storage selector only while `/usb` is mounted and is the **default storage** when mounted
 (active sink priority: USB pen → SD → LittleFS/PSRAM); it uses a VFS wrapper around the
+FAT32 pen (reads/writes/deletes/renames work; `CTRL_SYNC`/`SYNCHRONIZE CACHE` is advisory so
+pens that reject opcode 0x35 still report delete/mkdir success while the write is already done).
 FAT32 mount, so the same fs::FS actions and download path apply.
 Server-rendered table (pagination 10/page, sortable by name or date), keyboard shortcuts,
 context menu and multi-select deletion.

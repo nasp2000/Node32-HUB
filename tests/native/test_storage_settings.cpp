@@ -227,6 +227,24 @@ TEST_CASE("Status and Storage surfaces render the USB pen when reported") {
     CHECK(aj.find("usb_pen_mounted") != std::string::npos);
 }
 
+TEST_CASE("USB pen status details and delete safety") {
+    const std::string usb = readSrc("usb_msc_storage.cpp");
+    CHECK(usb.find("(void)mscSyncCache();") != std::string::npos);
+    CHECK(usb.find("return mscSyncCache() ? RES_OK : RES_ERROR;") == std::string::npos);
+    CHECK(usb.find("storNoteUsbWrite(n)") != std::string::npos);
+    const std::string st = readSrc("webpages/renderers/status_page_renderer.cpp");
+    CHECK(st.find("usb_pen_active") != std::string::npos);
+    CHECK(st.find("usb_pen_format") != std::string::npos);
+    CHECK(st.find("usb_pen_write_count_total") != std::string::npos);
+    CHECK(st.find("usb_pen_today_writes") != std::string::npos);
+    const std::string payload = readSrc("system_status_payload.h");
+    CHECK(payload.find("usb_pen_avg_writes_day") != std::string::npos);
+    CHECK(payload.find("usb_pen_bytes_written_total_mb") != std::string::npos);
+    const std::string tasks = readSrc("sd_tasks_impl.h");
+    CHECK(tasks.find("storNoteUsbWrite") != std::string::npos);
+    CHECK(tasks.find("\"usbtw\"") != std::string::npos);
+}
+
 TEST_CASE("T54: printer tab buttons are gated by the same flags as their panels") {
     const std::string renderer = readSrc("webpages/renderers/printer_page_renderer.cpp");
     CHECK(renderer.find("#if ENABLE_PAGE_SDCARD==1\n    out.print(FPSTR(PAGE_PRINTER_TAB_STORAGE));") != std::string::npos);
