@@ -521,6 +521,14 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
             out["usb_pen_free_mb"] = (int)(usbFree / (1024ULL * 1024ULL));
             out["usb_pen_usage_pct"] = (usbTotal > 0) ? (int)((usbUsed * 100ULL) / usbTotal) : 0;
         }
+        uint64_t usbWriteTotal = storUsbTotalW();
+        uint64_t usbBytesTotal = storUsbTotalB();
+        out["usb_pen_write_count_total"] = (unsigned long)usbWriteTotal;
+        out["usb_pen_bytes_written_total_mb"] = (int)(usbBytesTotal / (1024ULL * 1024ULL));
+        out["usb_pen_today_writes"] = storUsbTodayW();
+        out["usb_pen_today_bytes"] = (unsigned long)storUsbTodayB();
+        out["usb_pen_avg_writes_day"] = (unsigned long)(usbWriteTotal / (uint64_t)storDaysTracked());
+        out["usb_pen_avg_bytes_day"] = (unsigned long)(usbBytesTotal / (uint64_t)storDaysTracked());
     }
 #endif
 

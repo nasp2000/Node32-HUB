@@ -55,12 +55,17 @@ void nvsIncrementWriteCount(uint64_t bytes);
 // Daily storage stats (defined in sd_tasks_impl.h)
 void storNoteSdWrite(uint64_t bytes);
 void storNoteLfsWrite(uint64_t bytes);
+void storNoteUsbWrite(uint64_t bytes);
 bool storNoteCfgSave();
 void storNoteCfgSaveForced();
 void storPersistDaily(bool force);
 uint32_t storDaysTracked();
 uint32_t storSdTodayW();
 uint64_t storSdTodayB();
+uint32_t storUsbTodayW();
+uint64_t storUsbTodayB();
+uint32_t storUsbTotalW();
+uint64_t storUsbTotalB();
 uint32_t storLfsTodayW();
 uint64_t storLfsTodayB();
 uint32_t storCfgToday();

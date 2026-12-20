@@ -269,6 +269,10 @@ struct StorDayBank {
     std::atomic<uint64_t> sdB{0};
     std::atomic<uint32_t> lfsW{0};
     std::atomic<uint64_t> lfsB{0};
+    std::atomic<uint32_t> usbW{0};
+    std::atomic<uint64_t> usbB{0};
+    std::atomic<uint32_t> usbTW{0};
+    std::atomic<uint64_t> usbTB{0};
     std::atomic<uint32_t> cfg{0};
     uint32_t day = 0;        // YYYYMMDD of the open bucket (0 = none)
     uint32_t firstDay = 0;   // first day ever seen (anchors the average)
@@ -305,6 +309,12 @@ static void storDayPersistLocked(Preferences& prefs, StorDayBank* b) {
     prefs.putULong(k, b->lfsW.load());
     snprintf(k, sizeof(k), "lfsb%u", b->day);
     prefs.putULong64(k, b->lfsB.load());
+    snprintf(k, sizeof(k), "usb%u", b->day);
+    prefs.putULong(k, b->usbW.load());
+    snprintf(k, sizeof(k), "usbb%u", b->day);
+    prefs.putULong64(k, b->usbB.load());
+    prefs.putULong("usbtw", b->usbTW.load());
+    prefs.putULong64("usbtb", b->usbTB.load());
     snprintf(k, sizeof(k), "cfg%u", b->day);
     prefs.putULong(k, b->cfg.load());
     prefs.putULong("firstday", b->firstDay);
@@ -319,8 +329,10 @@ static void storDayRotate(uint32_t day, Preferences& prefs, StorDayBank* b) {
         snprintf(k, sizeof(k), "sdb%u", b->day); prefs.remove(k);
         snprintf(k, sizeof(k), "lfs%u", b->day); prefs.remove(k);
         snprintf(k, sizeof(k), "lfsb%u", b->day); prefs.remove(k);
+        snprintf(k, sizeof(k), "usb%u", b->day); prefs.remove(k);
+        snprintf(k, sizeof(k), "usbb%u", b->day); prefs.remove(k);
         snprintf(k, sizeof(k), "cfg%u", b->day); prefs.remove(k);
-        b->sdW.store(0); b->sdB.store(0); b->lfsW.store(0); b->lfsB.store(0); b->cfg.store(0);
+        b->sdW.store(0); b->sdB.store(0); b->lfsW.store(0); b->lfsB.store(0); b->usbW.store(0); b->usbB.store(0); b->cfg.store(0);
     }
     if (!b->firstDay) b->firstDay = day;
     b->day = day;
@@ -330,6 +342,8 @@ static void storDayRotate(uint32_t day, Preferences& prefs, StorDayBank* b) {
     snprintf(k, sizeof(k), "sdb%u", day); b->sdB.store(prefs.getULong64(k, 0));
     snprintf(k, sizeof(k), "lfs%u", day); b->lfsW.store(prefs.getULong(k, 0));
     snprintf(k, sizeof(k), "lfsb%u", day); b->lfsB.store(prefs.getULong64(k, 0));
+    snprintf(k, sizeof(k), "usb%u", day); b->usbW.store(prefs.getULong(k, 0));
+    snprintf(k, sizeof(k), "usbb%u", day); b->usbB.store(prefs.getULong64(k, 0));
     snprintf(k, sizeof(k), "cfg%u", day); b->cfg.store(prefs.getULong(k, 0));
     uint32_t fd = prefs.getULong("firstday", b->firstDay);
     b->firstDay = fd ? fd : day;
@@ -379,6 +393,16 @@ void storNoteLfsWrite(uint64_t bytes) {
     storPersistDaily(false);
 }
 
+void storNoteUsbWrite(uint64_t bytes) {
+    StorDayBank* b = storBucket();
+    if (!b) return;
+    b->usbW.fetch_add(1);
+    b->usbB.fetch_add(bytes);
+    b->usbTW.fetch_add(1);
+    b->usbTB.fetch_add(bytes);
+    storPersistDaily(false);
+}
+
 // Config-file save gate: max STOR_CFG_MAX_DAY routine saves per day.
 // Returns false when the budget is spent (caller keeps dirty for tomorrow).
 // Forced saves (reboot/OTA) bypass via storNoteCfgSaveForced().
@@ -406,6 +430,8 @@ void storLoadDaily() {
     Preferences prefs;
     if (!prefs.begin("storage_stats", true)) return;
     b->firstDay = prefs.getULong("firstday", 0);
+    b->usbTW.store(prefs.getULong("usbtw", 0));
+    b->usbTB.store(prefs.getULong64("usbtb", 0));
     prefs.end();
     if (!d) return;
     Preferences pw;
@@ -417,6 +443,8 @@ void storLoadDaily() {
         snprintf(k, sizeof(k), "sdb%u", d); b->sdB.store(pw.getULong64(k, 0));
         snprintf(k, sizeof(k), "lfs%u", d); b->lfsW.store(pw.getULong(k, 0));
         snprintf(k, sizeof(k), "lfsb%u", d); b->lfsB.store(pw.getULong64(k, 0));
+        snprintf(k, sizeof(k), "usb%u", d); b->usbW.store(pw.getULong(k, 0));
+        snprintf(k, sizeof(k), "usbb%u", d); b->usbB.store(pw.getULong64(k, 0));
         snprintf(k, sizeof(k), "cfg%u", d); b->cfg.store(pw.getULong(k, 0));
     }
     pw.end();
@@ -434,6 +462,10 @@ uint32_t storDaysTracked() {
 }
 uint32_t storSdTodayW() { StorDayBank* b = storBank(); return b ? b->sdW.load() : 0; }
 uint64_t storSdTodayB() { StorDayBank* b = storBank(); return b ? b->sdB.load() : 0; }
+uint32_t storUsbTodayW() { StorDayBank* b = storBank(); return b ? b->usbW.load() : 0; }
+uint64_t storUsbTodayB() { StorDayBank* b = storBank(); return b ? b->usbB.load() : 0; }
+uint32_t storUsbTotalW() { StorDayBank* b = storBank(); return b ? b->usbTW.load() : 0; }
+uint64_t storUsbTotalB() { StorDayBank* b = storBank(); return b ? b->usbTB.load() : 0; }
 uint32_t storLfsTodayW() { StorDayBank* b = storBank(); return b ? b->lfsW.load() : 0; }
 uint64_t storLfsTodayB() { StorDayBank* b = storBank(); return b ? b->lfsB.load() : 0; }
 uint32_t storCfgToday() { StorDayBank* b = storBank(); return b ? b->cfg.load() : 0; }

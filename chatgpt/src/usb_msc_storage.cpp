@@ -33,6 +33,7 @@
 
 #include "usb_host_manager.h"
 #include "commands.h"
+#include "ConfigManager.h"
 #include "ff.h"
 #include "diskio.h"
 #include "esp_vfs_fat.h"
@@ -527,7 +528,10 @@ static DRESULT _msc_ioctl(BYTE /*pdrv*/, BYTE cmd, void* buff) {
     switch (cmd) {
         case CTRL_SYNC:
             if (!s_mounted || !s_dev) return RES_NOTRDY;
-            return mscSyncCache() ? RES_OK : RES_ERROR;
+            // SYNCHRONIZE CACHE is advisory; some pens reject 0x35 after a
+            // completed write. A failed flush must not fail delete/mkdir.
+            (void)mscSyncCache();
+            return RES_OK;
         case GET_SECTOR_COUNT:
             if (!s_mounted) return RES_NOTRDY;
             *(DWORD*)buff = (DWORD)(s_part_sectors ? s_part_sectors : s_blocks);
@@ -700,6 +704,7 @@ bool usbMscAppendFile(const char* relPath, const String& data) {
     const bool ok = (n == 0) || (fwrite(data.c_str(), 1, n, f) == n);
     fflush(f);      // make the append durable before we close (safe to yank)
     fclose(f);      // closes the file, keeps the volume mounted
+    if (ok) storNoteUsbWrite(n);
     if (ok && !s_firstWriteLogged) {
         s_firstWriteLogged = true;
         sendVirtualMessage(String(F("USB pen: first file write OK -> ")) + full, INFO);
