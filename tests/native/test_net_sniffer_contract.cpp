@@ -310,7 +310,8 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
 
 TEST_CASE("P4_MODBUS home Modules section links the sniffer page") {
     const std::string home = stripComments(readSrc("webpages/renderers/home_page_renderer.h"));
-    const size_t packPos = home.find("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack");
+    // stripComments() removed the prose comment, so anchor on the Modbus TCP link.
+    const size_t packPos = home.find("href='/modbus-tcp'");
     CHECK(packPos != std::string::npos);
     const size_t linkPos = home.find("href='/net-sniffer'", packPos);
     CHECK(linkPos != std::string::npos);

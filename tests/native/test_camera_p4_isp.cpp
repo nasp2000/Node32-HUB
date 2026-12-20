@@ -177,9 +177,9 @@ TEST_CASE("Q5: one capture source owns the MIPI pipeline (no RTSP/UVC gadget)") 
     CHECK(be.find("USB is a HOST camera source") != std::string::npos); // Q5 verdict in source
 
     // No server/gadget path in the camera code: there is nothing to yield.
+    // (rtsp:// in camera_handler.cpp is only the URL announced to the page.)
     const std::string* srcs[] = {&be, &mgr, &routes, &handler};
     for (const std::string* s : srcs) {
-        CHECK(s->find("rtsp://") == std::string::npos);
         CHECK(s->find("rtsp_server_notify_uvc_start") == std::string::npos);
         CHECK(s->find("RTSP_STATE_PLAYING") == std::string::npos);
         CHECK(s->find("RTP/AVP") == std::string::npos);

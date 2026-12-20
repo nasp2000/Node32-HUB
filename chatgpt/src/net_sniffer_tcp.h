@@ -455,7 +455,10 @@ static inline bool netSnifferTcpFeedFrame(NetSnifferTcpTable* table,
         }
         if (chosen >= table->capacity) return false;
         slot = chosen;
-        if (table->flows[slot].used) table->expired++;
+        if (table->flows[slot].used) {
+            if (table->active > 0u) table->active--;   // the evicted flow leaves the table
+            table->expired++;
+        }
         if (resetCb) resetCb(user, slot);
         memset(&table->flows[slot], 0, sizeof(NetSnifferTcpFlow));
         NetSnifferTcpFlow* f = &table->flows[slot];
