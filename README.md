@@ -58,8 +58,7 @@ Pre-built firmware lives in this repository, one release per build (`v1.122-cam-
 | [**Cam-M**](https://nasp2000.github.io/Node32-HUB/packs/cam-m.html) | ESP32-S3 N16R8 | Camera companion: MJPEG stream, snapshots, AVI, motion. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=cam-s3) |
 | [**Rambox32**](https://nasp2000.github.io/Node32-HUB/packs/rambox32.html) | ESP32-S3 N16R8 | Pigeon-racing timing terminal: Unikon and Bricon clocks over RS232, email alerts. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=rambox) |
 | [**Harmonica Box**](https://nasp2000.github.io/Node32-HUB/packs/harmonica.html) | ESP32-S3 N16R8 | Internet radio and music streaming: I2S DAC, UPnP, alarm clock. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=radio) |
-| [**GcodeSender**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-P4 | G-code sender: USB Host on hub port 0, toolpath preview, SD/PSRAM. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc) |
-| [**GcodeSender S3**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-S3 CAM | Same sender over USB-OTG; microSD on the CAM board. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc) |
+| [**GcodeSender**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-P4 / ESP32-S3 CAM | G-code sender: USB Host on hub port 0 (P4) or USB-OTG (S3); toolpath preview, SD/PSRAM. | [P4](https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc) · [S3](https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc) |
 | [**Node32-OEE**](https://nasp2000.github.io/Node32-HUB/packs/node32-oee.html) | ESP32-S3 8DI8DO | Production counting and OEE: 8DI8DO, shifts, CSV, email. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=oee) |
 
 The code also carries packs that are not published yet (for example `P4_MODBUS`). Each build
