@@ -91,7 +91,11 @@ def main():
         page = meta.get("page", slug)
         path = pages.get(page)
         if not path:
-            errors.append(f"variant {key}: page site/packs/{page}.html missing")
+            msg = f"variant {key}: page site/packs/{page}.html missing"
+            if key in enabled:
+                errors.append(msg)
+            else:
+                warnings.append(msg + " (variant not enabled, no site page yet)")
             continue
         if f"releases?q={slug}" not in texts[path]:
             msg = f"variant {key}: site/packs/{page}.html has no releases?q={slug} link"

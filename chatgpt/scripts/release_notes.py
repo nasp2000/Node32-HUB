@@ -75,6 +75,12 @@ def load_manifest():
     return data.get("variants", data)
 
 
+def load_common_paths():
+    with open(MANIFEST, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return tuple(data.get("common_paths", []))
+
+
 def load_variant(key):
     variants = load_manifest()
     if key not in variants:
@@ -220,6 +226,16 @@ PACK_WORDS = {
     "proximity": {"OEE"},
     "waveshare": {"OEE"},
     "8di8do": {"OEE"},
+    "s7": {"P4_MODBUS"},
+    "omron": {"P4_MODBUS"},
+    "gcodesender": {"P4_CNC", "S3_CNC"},
+    "g-code": {"P4_CNC", "S3_CNC"},
+    "gcode": {"P4_CNC", "S3_CNC"},
+    "rambox": {"RAMBOX"},
+    "harmonica": {"RADIO"},
+    "cam-m": {"CAM_S3"},
+    "weather": {"IR"},
+    "smartir": {"IR"},
 }
 
 
@@ -231,14 +247,28 @@ def mentions_other_pack(text, key):
     return False
 
 
-def belongs(subject, files, variant, other_scopes=frozenset()):
+LOOSE = re.compile(r"^(?P<scope>[A-Za-z][A-Za-z0-9_-]*):\s*\S")
+
+
+def loose_scope(subject):
+    """`cam: ...`, `ir: ...`, `weather: ...` — repo style without the type word."""
+    m = LOOSE.match(subject)
+    if not m:
+        return None
+    if m.group("scope").lower() in SECTION_TITLES:
+        return None   # a real type: `fix: ...`, `docs: ...`
+    return m.group("scope").lower()
+
+
+def belongs(subject, files, variant, other_scopes=frozenset(), common_paths=()):
     """A pack's notes carry its own changes and the shared ones — never another pack's."""
     scopes = {s.lower() for s in variant.get("scopes", [])}
-    paths = variant.get("paths", [])
+    paths = list(variant.get("paths", [])) + list(common_paths)
 
     m = CONVENTIONAL.match(subject)
-    if m and m.group("scope"):
-        commit_scopes = {s.strip().lower() for s in m.group("scope").split(",")}
+    raw_scope = m.group("scope") if (m and m.group("scope")) else loose_scope(subject)
+    if raw_scope:
+        commit_scopes = {s.strip().lower() for s in raw_scope.split(",")}
         if commit_scopes & scopes:
             return True
         # scoped to another pack only: its change, not ours, even if it touched a
@@ -255,9 +285,13 @@ def belongs(subject, files, variant, other_scopes=frozenset()):
 
 def parse(subject):
     m = CONVENTIONAL.match(subject)
-    if not m:
-        return None, subject.strip()
-    return m.group("type").lower(), m.group("text").strip()
+    if m and m.group("type").lower() in SECTION_TITLES:
+        return m.group("type").lower(), m.group("text").strip()
+    if loose_scope(subject):
+        return "feat", subject.split(":", 1)[1].strip()
+    if m:
+        return m.group("type").lower(), m.group("text").strip()
+    return None, subject.strip()
 
 
 def pick_base(args, variant, target_tag, version=""):
@@ -297,7 +331,7 @@ def clean_item(item):
     return short
 
 
-def render(key, variant, version, since, extra_notes, include_non_conventional=False, other_scopes=frozenset()):
+def render(key, variant, version, since, extra_notes, include_non_conventional=False, other_scopes=frozenset(), common_paths=()):
     rev_range = f"{since}..HEAD" if since else "HEAD"
     commits = collect_commits(rev_range)
 
@@ -305,7 +339,7 @@ def render(key, variant, version, since, extra_notes, include_non_conventional=F
     seen = set()
     omitted = 0
     for _sha, subject, files in commits:
-        if not belongs(subject, files, variant, other_scopes):
+        if not belongs(subject, files, variant, other_scopes, common_paths):
             continue
         ctype, text = parse(subject)
         if ctype not in SECTION_TITLES and not include_non_conventional:
@@ -382,7 +416,7 @@ def main():
             others |= {x.lower() for x in other.get("scopes", [])}
     others -= {x.lower() for x in variant.get("scopes", [])}
     notes = render(args.variant, variant, args.version, since, args.extra_notes,
-                   args.include_non_conventional, frozenset(others))
+                   args.include_non_conventional, frozenset(others), load_common_paths())
 
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

@@ -157,3 +157,4 @@ SHARE/
 AGENTS.md
 !.github/workflows/repo-guards.yml
 !.github/workflows/link-check.yml
+!.github/workflows/readme-latest.yml

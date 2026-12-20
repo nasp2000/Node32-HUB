@@ -209,6 +209,78 @@
         "PAGES/inactivity_alerts.md"
       ],
       "page": "node32-oee"
+    },
+    "P4_MODBUS": {
+      "repo": "nasp2000/Node32-HUB",
+      "product": "Node32-TCP",
+      "variant": "ESP32-P4",
+      "env": "esp32p4",
+      "pack": "P4_MODBUS",
+      "flags": "-DSELECTED_PACK=PACK_P4_MODBUS",
+      "tag_suffix": "-p4modbus",
+      "title_suffix": "",
+      "scopes": [
+        "p4-modbus",
+        "p4_modbus",
+        "modbus-tcp",
+        "s7",
+        "omron",
+        "sniffer",
+        "net-sniffer"
+      ],
+      "paths": [
+        "chatgpt/packs/pack_p4_modbus.h",
+        "chatgpt/src/s7_*",
+        "chatgpt/src/omron_*",
+        "chatgpt/src/net_sniffer*",
+        "chatgpt/src/sniffer_*",
+        "chatgpt/src/modbus_*",
+        "chatgpt/src/webpages/**/*modbus*",
+        "chatgpt/src/webpages/**/*sniffer*",
+        "PAGES/modbus.md",
+        "PAGES/s7.md",
+        "PAGES/omron.md",
+        "PAGES/net_sniffer.md"
+      ],
+      "slug": "p4modbus"
+    },
+    "IR": {
+      "repo": "nasp2000/Node32-HUB",
+      "product": "Node32-IR",
+      "variant": "ESP32-S3 N16R8",
+      "env": "n16r8",
+      "pack": "IR",
+      "flags": "-DSELECTED_PACK=PACK_IR",
+      "tag_suffix": "-ir",
+      "title_suffix": "",
+      "page": "node32-ir",
+      "slug": "ir",
+      "scopes": [
+        "ir",
+        "weather",
+        "smartir",
+        "infrared"
+      ],
+      "paths": [
+        "chatgpt/packs/pack_ir.h",
+        "chatgpt/src/ir_*",
+        "chatgpt/src/weather_*",
+        "chatgpt/src/webpages/**/*ir*",
+        "chatgpt/src/webpages/**/*weather*",
+        "PAGES/ir.md",
+        "PAGES/weather_station.md"
+      ]
     }
-  }
+  },
+  "common_paths": [
+    "chatgpt/src/ConfigManager.*",
+    "chatgpt/src/smtp_core_impl.h",
+    "chatgpt/src/sd_tasks_impl.h",
+    "chatgpt/src/system_status_payload.h",
+    "chatgpt/src/usb_msc_storage.cpp",
+    "chatgpt/src/webpages/core_css.h",
+    "chatgpt/src/webpages/auto_js.h",
+    "chatgpt/src/webpages/renderers/status_page_renderer.cpp",
+    "chatgpt/src/webpages/renderers/page_render_common.h"
+  ]
 }

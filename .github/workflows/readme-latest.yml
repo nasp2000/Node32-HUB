@@ -1,0 +1,41 @@
+# README "Latest:" follows the newest published release tag (no firmware build).
+name: readme-latest
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-latest
+  cancel-in-progress: false
+
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Update README latest version
+        run: python3 .github/scripts/update_readme_latest.py
+      - name: Commit and push when it changed
+        run: |
+          if git diff --quiet README.md; then
+            echo "README already at the latest release"
+            exit 0
+          fi
+          git config user.name "nasp2000"
+          git config user.email "nasp2000@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs(readme): latest release (no bump)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::could not push README update"
+          exit 1

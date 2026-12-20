@@ -4,7 +4,7 @@
 
 **One firmware family for ESP32-S3 and ESP32-P4 boards.** A pack is one `pack_*.h`: it picks the modules the device needs and the build leaves everything else out.
 
-**Latest:** v1.122 · MIT first-party, LGPL compliance bundle with every release · no cloud
+**Latest:** v1.123 · MIT first-party, LGPL compliance bundle with every release · no cloud
 
 > **Site:** [nasp2000.github.io/Node32-HUB](https://nasp2000.github.io/Node32-HUB/) — [Compare the packs](https://nasp2000.github.io/Node32-HUB/compare.html) · [Pinout](https://nasp2000.github.io/Node32-HUB/pinout.html) · [Releases](https://nasp2000.github.io/Node32-HUB/releases.html)
 
