@@ -23,6 +23,7 @@
 #include "network_status_payload.h"
 #include "network_runtime_state.h"
 #include "network_hybrid_manager.h"
+#include "network_mdns.h"
 #include "psram_helpers.h"
 #include "psram_vfs.h"
 #include "sd_diagnostics.h"
@@ -106,6 +107,9 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
     out["charset"] = configManager.getPrinterCharsetMode();
     out["ntp_server"] = configManager.getNtpServer();
     out["timezone"] = configManager.getNtpTimezone();
+    out["feature_mdns"] = (ENABLE_MDNS == 1);
+    out["mdns_enabled"] = configManager.getMdnsEnabled();
+    out["mdns_active"] = mdnsIsActive();
 
 #if ENABLE_ETHERNET==1
     {

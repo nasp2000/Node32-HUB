@@ -15,7 +15,9 @@
 #if ENABLE_MDNS == 1
 void ensureMdns();
 void stopMdns();
+bool mdnsIsActive();
 #else
 inline void ensureMdns() {}
 inline void stopMdns() {}
+inline bool mdnsIsActive() { return false; }
 #endif

@@ -70,7 +70,8 @@ TEST_CASE("LPT-1/STR-1: section=system returns every key those pages read") {
     // Keys the LPT page assigns from `d.*`.
     CHECK(hasAll(system, {"printer_emulation_mode", "charset_mode",
                           "autoEmailEnabledTimeout", "autoEmailDisabledTimeout",
-                          "auto_send", "max_lines", "min_content_length"}));
+                          "auto_send", "max_lines", "min_content_length",
+                          "mdns_enabled"}));
     // Structures block read by the structures page.
     CHECK(hasAll(system, {"structures", "auto_detect", "amada_isq20_mtf1",
                           "amada_isq20_awse", "amada_filter_headers", "amada_header_every"}));

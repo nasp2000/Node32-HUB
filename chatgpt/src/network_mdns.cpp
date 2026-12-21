@@ -60,6 +60,10 @@ void ensureMdns() {
     }
 }
 
+bool mdnsIsActive() {
+    return mdnsStarted;
+}
+
 void stopMdns() {
     if (mdnsStarted) {
         MDNS.end();

@@ -93,3 +93,23 @@ TEST_CASE("smtp: a configured account is never overwritten by the defaults (vari
     CHECK(cm.getSmtpUsername() == "oficina@exemplo.pt");
     CHECK(cm.getSmtpPort() == 465);
 }
+
+TEST_CASE("system: mdns_enabled off then back on persists both transitions (variation 3)") {
+    nativeResetConfigStorage();
+    ConfigManager cm;
+    CHECK(cm.loadConfig());
+    CHECK(cm.getMdnsEnabled() == true);
+    cm.setMdnsEnabled(false);
+    CHECK(cm.saveSection("system"));
+
+    ConfigManager off;
+    CHECK(off.loadConfig());
+    CHECK(off.getMdnsEnabled() == false);
+
+    // Re-enable from the restored instance and persist again.
+    off.setMdnsEnabled(true);
+    CHECK(off.saveSection("system"));
+    ConfigManager on;
+    CHECK(on.loadConfig());
+    CHECK(on.getMdnsEnabled() == true);
+}

@@ -108,3 +108,26 @@ TEST_CASE("RS232-1: the RS232 API routes stay behind ENABLE_RS232") {
     REQUIRE(open != std::string::npos);
     CHECK(routes.find("#endif", open) > gate);
 }
+
+TEST_CASE("MDNS-1: Settings marker-only disables mDNS and applies it at runtime") {
+    const std::string handler = readSrc("webpages/handlers_unified/config_handler.cpp");
+    CHECK(handler.find("#include \"../../network_mdns.h\"") != std::string::npos);
+    // The unchecked checkbox sends only the hidden marker: it must still set false.
+    CHECK(handler.find("mdns_enabled_present") != std::string::npos);
+    CHECK(handler.find("bool mdnsKey = bodyHasKey") != std::string::npos);
+    CHECK(handler.find("bool mdnsOn = mdnsKey &&") != std::string::npos);
+    CHECK(handler.find("configManager.setMdnsEnabled(mdnsOn);") != std::string::npos);
+    CHECK(handler.find("ensureMdns();") != std::string::npos);
+    // Old guard skipped marker-only (unchecked) bodies.
+    CHECK(handler.find("bodyHasKey(req.body, req.contentType, \"mdns_enabled\") || mv.length()") == std::string::npos);
+
+    const std::string mdns = readSrc("network_mdns.cpp");
+    CHECK(mdns.find("bool enabled = configManager.getMdnsEnabled();") != std::string::npos);
+    CHECK(mdns.find("if (!enabled) return;") != std::string::npos);
+    CHECK(mdns.find("MDNS.end();") != std::string::npos);
+    CHECK(mdns.find("bool mdnsIsActive()") != std::string::npos);
+
+    const std::string status = readSrc("system_status_payload.h");
+    CHECK(status.find("out[\"mdns_enabled\"] = configManager.getMdnsEnabled();") != std::string::npos);
+    CHECK(status.find("out[\"mdns_active\"] = mdnsIsActive();") != std::string::npos);
+}

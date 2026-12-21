@@ -20,6 +20,7 @@
 #include "../../network_saved_profiles.h"
 #include "../../web_shared_logic.h"
 #include "../../feature_flags.h"
+#include "../../network_mdns.h"
 #include "../../config_int_field.h" // strict numeric POST validation (ACC-2)
 #include "../../access_limits.h"    // one range table shared with the page (ACC-5)
 #include "../../password_field_input.h" // empty password = keep current (ACC-3)
@@ -351,15 +352,15 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
     v = bodyValue(req.body, req.contentType, "system_name");
     if (v.length()) { v = stripControlChars(v); configManager.setSystemName(v); appendToken(msg, upd, "System Name "); }
 
-    // mDNS toggle: accept the key itself (robust for direct API/harness calls)
-    // OR the legacy hidden-input marker. Only apply when a value is actually
-    // present, so a marker-only legacy body never silently disables mDNS.
-    if (bodyHasKey(req.body, req.contentType, "mdns_enabled") || req.body.indexOf("mdns_enabled_present") >= 0) {
-        String mv = bodyValue(req.body, req.contentType, "mdns_enabled");
-        if (bodyHasKey(req.body, req.contentType, "mdns_enabled") || mv.length()) {
-            configManager.setMdnsEnabled(mv == "1" || mv == "true" || mv == "on");
-            appendToken(msg, upd, "mDNS ");
-        }
+    // mDNS toggle: the key carries the checked state; the form hidden marker
+    // says the checkbox was on the page, so marker-only means unchecked (off).
+    bool mdnsKey = bodyHasKey(req.body, req.contentType, "mdns_enabled");
+    if (mdnsKey || req.body.indexOf("mdns_enabled_present") >= 0) {
+        String mv = mdnsKey ? bodyValue(req.body, req.contentType, "mdns_enabled") : String();
+        bool mdnsOn = mdnsKey && (mv == "1" || mv == "true" || mv == "on");
+        configManager.setMdnsEnabled(mdnsOn);
+        ensureMdns(); // stop now when off; start now when back on
+        appendToken(msg, upd, "mDNS ");
     }
 
     v = bodyValue(req.body, req.contentType, "system_language");
