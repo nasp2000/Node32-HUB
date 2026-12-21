@@ -171,6 +171,36 @@ assert(dataH.indexOf('ENABLE_USBIP_SERVER == 1') >= 0, 'USB server gate checks f
 ['/api/can/status','/api/dualfile/list','/api/tdk-lambda-status','/api/touch7-config','/api/usb-server-status','/api/unikon-status','/api/bricon-status','/api/buzzer-config','/api/ftp-status','/api/hx711-config','/api/ina226-config','/api/max31865-config','/api/sound-config','/api/bh1750-config','/api/display'].forEach(function (r) {
   assert(dataH.indexOf('"' + r + '"') >= 0, 'extended matrix has ' + r);
 });
+// final 17 routes + /api-reference: every registered /api route must be in the matrix
+var finalRoutes = [
+  '/api/bootstrap-status','/api/config/email','/api/config/printer','/api/config/rs232',
+  '/api/config/structures','/api/config/wifi','/api/heap-snapshot','/api/ipg-laser-commands',
+  '/api/ipg-laser-log','/api/ipg-laser-status','/api/version','/api/status-basic',
+  '/api/buzzer-test','/api/can/send','/api/ipg-laser-send','/api/proximity/save-all',
+  '/api/unikon-config','/api-reference'
+];
+finalRoutes.forEach(function (r) {
+  assert(dataH.indexOf('"' + r + '"') >= 0, 'final matrix has ' + r);
+});
+var registry = fs.readFileSync(path.join(__dirname, '../../chatgpt/src/webpages/routes/route_registry_api.cpp'), 'utf8');
+var regRoutes = [];
+var re = /\{"(GET|POST)",\s*"(\/api[^"]+)"\}/g, mm;
+while ((mm = re.exec(registry)) !== null) { if (regRoutes.indexOf(mm[2]) < 0) regRoutes.push(mm[2]); }
+regRoutes.forEach(function (r) {
+  assert(dataH.indexOf('"' + r + '"') >= 0, 'registry route present in matrix: ' + r);
+});
+
+// section counts must match the array lengths the renderer iterates
+var secMatches = dataH.match(/API_ROWS_\d+, \d+ \}/g) || [];
+var arrayMatches = dataH.match(/static const ApiRow API_ROWS_\d+\[\] PROGMEM/g) || [];
+assertEq(secMatches.length, arrayMatches.length, 'one section count per row array');
+dataH.replace(/API_ROWS_(\d+), (\d+) \}/g, function (all, idx, count) {
+  var m = dataH.match(new RegExp('static const ApiRow API_ROWS_' + idx + '\\[\\] PROGMEM = \\{([\\s\\S]*?)\\n\\};'));
+  var actual = m ? (m[1].match(/\{F_\w+,/g) || []).length : -1;
+  assertEq(Number(count), actual, 'section count matches array ' + idx);
+  return all;
+});
+
 // simulated packs (JS render): RS232 negative, Node32-IR positive, P4_MODBUS sniffer, waveshare negative
 var irPack = [
   { k:'apiRefSecIr', t:'IR / Climate', rows:[

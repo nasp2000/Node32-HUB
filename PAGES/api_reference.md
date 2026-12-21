@@ -48,9 +48,10 @@ div.page.api-reference > div.wrap
 The list is **vertical**: every line is one API — name plus a clickable endpoint link.
 No tables, no `<details>`, no runtime `_F` feature hiding. The data is emitted at
 compile time by `api_reference_renderer.h` from the single matrix in
-`api_reference_data.h` (25 sections, 370 rows; all `/api` routes registered in
-`web_routes_*.cpp` plus static routes such as `/api/status` and
-`/api/firmware-upload`). Only rows whose feature flag is enabled in the built pack
+`api_reference_data.h` (26 sections, 389 rows; all `/api` routes in
+`route_registry_api.cpp` plus static routes such as `/api/status` and
+`/api/firmware-upload`). Section counts match their row arrays exactly — the
+renderer iterates by that count, so stale counts would silently drop endpoints. Only rows whose feature flag is enabled in the built pack
 are emitted into `window._AR`.
 
 When a pack has more than ~12 rows, groups are shown as tabs (`.api-tab` +

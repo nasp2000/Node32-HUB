@@ -75,6 +75,12 @@ static const ApiRow API_ROWS_0[] PROGMEM = {
   {F_DISPLAY, 'P', "/api/display", "apiRefDescADisplay02", "Saves display/OLED configuration"},
   {F_BUZZER, 'G', "/api/buzzer-config", "apiRefDescABuzzerConfig", "Buzzer configuration"},
   {F_BUZZER, 'P', "/api/buzzer-stop", "apiRefDescABuzzerStop", "Stops the buzzer"},
+  {F_NONE, 'G', "/api/bootstrap-status", "apiRefDescABootstrapStatus", "Bootstrap status (startup diagnostics)"},
+  {F_NONE, 'G', "/api/heap-snapshot", "apiRefDescAHeapSnapshot", "Heap snapshot (memory usage by region)"},
+  {F_NONE, 'G', "/api/version", "apiRefDescAVersion", "Firmware version and build info"},
+  {F_NONE, 'G', "/api/status-basic", "apiRefDescAStatusBasic", "Basic system status (lightweight)"},
+  {F_BUZZER, 'P', "/api/buzzer-test", "apiRefDescABuzzerTest", "Runs a buzzer test pattern"},
+  {F_NONE, 'G', "/api-reference", "apiRefDescAApiReference", "This API reference page"},
 };
 
 static const ApiRow API_ROWS_1[] PROGMEM = {
@@ -83,6 +89,11 @@ static const ApiRow API_ROWS_1[] PROGMEM = {
   {F_NONE, 'G', "/api/configs", "apiRefDescAConfigs", "List of config snapshots (backup/restore)"},
   {F_NONE, 'G', "/api/lang", "apiRefDescALang", "Active language JSON for i18n"},
   {F_NONE, 'P', "/api/datetime-set", "apiRefDescADatetimeSet", "Sets device date/time"},
+  {F_NONE, 'G', "/api/config/email", "apiRefDescAConfigEmail", "Email configuration"},
+  {F_NONE, 'G', "/api/config/printer", "apiRefDescAConfigPrinter", "Printer configuration"},
+  {F_NONE, 'G', "/api/config/rs232", "apiRefDescAConfigRs232", "RS232 configuration"},
+  {F_NONE, 'G', "/api/config/structures", "apiRefDescAConfigStructures", "Structures configuration"},
+  {F_NONE, 'G', "/api/config/wifi", "apiRefDescAConfigWifi", "WiFi configuration"},
 };
 
 static const ApiRow API_ROWS_2[] PROGMEM = {
@@ -99,8 +110,6 @@ static const ApiRow API_ROWS_2[] PROGMEM = {
   {F_NONE, 'G', "/api/rs232-history", "apiRefDescARs232History", "RS232 history data (paginated)"},
   {F_RS232, 'G', "/api/rs232-modules", "apiRefDescARs232Modules", "Lists RS232 modules/profiles"},
   {F_RS232, 'P', "/api/rs232-modules", "apiRefDescARs232Modules02", "Activates an RS232 module/profile"},
-  {F_IPG, 'G', "/api/ipg-laser-available", "apiRefDescAIpgLaserAvailable", "IPG laser module availability"},
-  {F_IPG, 'P', "/api/ipg-laser-clear", "apiRefDescAIpgLaserClear", "Clears IPG laser state/log"},
 };
 
 static const ApiRow API_ROWS_3[] PROGMEM = {
@@ -219,6 +228,7 @@ static const ApiRow API_ROWS_7[] PROGMEM = {
   {F_PROXIMITY, 'P', "/api/proximity/reset-total", "apiRefDescAProximityResetTotal", "Resets total counter"},
   {F_PROXIMITY, 'P', "/api/proximity/oee-reset", "apiRefDescAProximityOeeReset", "Resets OEE counters"},
   {F_PROXIMITY, 'P', "/api/proximity/test-email", "apiRefDescAProximityTestEmail", "Sends a proximity test email"},
+  {F_PROXIMITY, 'P', "/api/proximity/save-all", "apiRefDescAProximitySaveAll", "Saves all proximity settings"},
 };
 
 static const ApiRow API_ROWS_8[] PROGMEM = {
@@ -426,6 +436,7 @@ static const ApiRow API_ROWS_19[] PROGMEM = {
   {F_CAN, 'G', "/api/can/config", "apiRefDescACanConfig", "CAN configuration"},
   {F_CAN, 'P', "/api/can/clear", "apiRefDescACanClear", "Clears CAN buffers/counters"},
   {F_CAN, 'P', "/api/can/restart", "apiRefDescACanRestart", "Restarts CAN interface"},
+  {F_CAN, 'P', "/api/can/send", "apiRefDescACanSend", "Sends a CAN frame"},
 };
 static const ApiRow API_ROWS_20[] PROGMEM = {
   {F_DUALFILE, 'G', "/api/dualfile/list", "apiRefDescADualfileList", "Lists files (dual pane)"},
@@ -479,6 +490,7 @@ static const ApiRow API_ROWS_23[] PROGMEM = {
   {F_UNIKON, 'P', "/api/unikon-poll-w", "apiRefDescAUnikonPollW", "Polls Unikon (W)"},
   {F_UNIKON, 'P', "/api/unikon-sync-calendar", "apiRefDescAUnikonSyncCalendar", "Syncs Unikon calendar"},
   {F_UNIKON, 'P', "/api/unikon-reset", "apiRefDescAUnikonReset", "Resets Unikon state"},
+  {F_UNIKON, 'P', "/api/unikon-config", "apiRefDescAUnikonConfig", "Saves Unikon configuration"},
 };
 static const ApiRow API_ROWS_24[] PROGMEM = {
   {F_BRICON, 'G', "/api/bricon-status", "apiRefDescABriconStatus", "Bricon status"},
@@ -493,34 +505,43 @@ static const ApiRow API_ROWS_24[] PROGMEM = {
   {F_BRICON, 'P', "/api/bricon-reset", "apiRefDescABriconReset", "Resets Bricon state"},
   {F_BRICON, 'P', "/api/bricon-email-pombal", "apiRefDescABriconEmailPombal", "Emails Bricon pombal report"},
 };
+static const ApiRow API_ROWS_25[] PROGMEM = {
+  {F_IPG, 'G', "/api/ipg-laser-available", "apiRefDescAIpgLaserAvailable", "IPG laser module availability"},
+  {F_IPG, 'G', "/api/ipg-laser-status", "apiRefDescAIpgLaserStatus", "IPG laser status"},
+  {F_IPG, 'G', "/api/ipg-laser-commands", "apiRefDescAIpgLaserCommands", "IPG laser command log"},
+  {F_IPG, 'G', "/api/ipg-laser-log", "apiRefDescAIpgLaserLog", "IPG laser device log"},
+  {F_IPG, 'P', "/api/ipg-laser-send", "apiRefDescAIpgLaserSend", "Sends a command to the IPG laser"},
+  {F_IPG, 'P', "/api/ipg-laser-clear", "apiRefDescAIpgLaserClear", "Clears IPG laser state/log"},
+};
 static const ApiSec API_SECS[] PROGMEM = {
-  {F_NONE, "apiRefSecStatus", "Status & Monitor", API_ROWS_0, 11 },
-  {F_NONE, "apiRefSecConfig", "Config Global", API_ROWS_1, 4 },
-  {F_RS232, "apiRefSecRs232", "RS232", API_ROWS_2, 11 },
-  {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 20 },
-  {F_NONE, "apiRefSecEmail", "Email", API_ROWS_4, 10 },
+  {F_NONE, "apiRefSecStatus", "Status & Monitor", API_ROWS_0, 24 },
+  {F_NONE, "apiRefSecConfig", "Config Global", API_ROWS_1, 10 },
+  {F_RS232, "apiRefSecRs232", "RS232", API_ROWS_2, 13 },
+  {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 25 },
+  {F_NONE, "apiRefSecEmail", "Email", API_ROWS_4, 18 },
   {F_NONE, "apiRefSecScheduled", "Comandos Agendados", API_ROWS_5, 10 },
-  {F_SENSORS, "apiRefSecSensors", "Sensores", API_ROWS_6, 18 },
-  {F_PROXIMITY, "apiRefSecProximity", "Proximidade", API_ROWS_7, 14 },
+  {F_SENSORS, "apiRefSecSensors", "Sensores", API_ROWS_6, 30 },
+  {F_PROXIMITY, "apiRefSecProximity", "Proximidade", API_ROWS_7, 21 },
   {F_MODBUS, "apiRefSecModbus", "Modbus", API_ROWS_8, 15 },
-  {F_SDCARD, "apiRefSecSdcard", "SD Card / Files", API_ROWS_9, 14 },
+  {F_SDCARD, "apiRefSecSdcard", "SD Card / Files", API_ROWS_9, 16 },
   {F_OTA, "apiRefSecOta", "OTA & Sistema", API_ROWS_10, 6 },
-  {F_GRBL, "apiRefSecGrbl", "GRBL G-Code Sender", API_ROWS_11, 26 },
-  {F_CAMERA, "apiRefSecCamera", "Camera", API_ROWS_12, 3 },
-  {F_UDA1334A, "apiRefSecAudio", "Audio / Radio", API_ROWS_13, 17 },
+  {F_GRBL, "apiRefSecGrbl", "GRBL G-Code Sender", API_ROWS_11, 35 },
+  {F_CAMERA, "apiRefSecCamera", "Camera", API_ROWS_12, 16 },
+  {F_UDA1334A, "apiRefSecAudio", "Audio / Radio", API_ROWS_13, 43 },
   {F_NONE, "apiRefSecAccess", "Access Control", API_ROWS_14, 4 },
   {F_DO_OUT, "apiRefSecDigitalOut", "Digital Outputs", API_ROWS_15, 3 },
   {F_IR, "apiRefSecIr", "IR / Climate", API_ROWS_16, 19 },
   {F_WEATHER, "apiRefSecWeather", "Weather", API_ROWS_17, 4 },
   {F_NET_SNIFFER, "apiRefSecNetSniffer", "Network Sniffer", API_ROWS_18, 8 },
-  {F_CAN, "apiRefSecCan", "CAN Bus", API_ROWS_19, 5 },
+  {F_CAN, "apiRefSecCan", "CAN Bus", API_ROWS_19, 6 },
   {F_DUALFILE, "apiRefSecDualfile", "Dual File Manager", API_ROWS_20, 4 },
   {F_TDK, "apiRefSecTdk", "TDK-Lambda", API_ROWS_21, 17 },
   {F_TOUCH7, "apiRefSecTouch7", "Touch7 / Falas", API_ROWS_22, 12 },
-  {F_UNIKON, "apiRefSecUnikon", "Unikon", API_ROWS_23, 12 },
+  {F_UNIKON, "apiRefSecUnikon", "Unikon", API_ROWS_23, 13 },
   {F_BRICON, "apiRefSecBricon", "Bricon", API_ROWS_24, 11 },
+  {F_IPG, "apiRefSecIpgLaser", "IPG Laser", API_ROWS_25, 6 },
 };
-static const uint8_t API_SEC_COUNT = 25;
+static const uint8_t API_SEC_COUNT = 26;
 
 inline bool apiFeatOn(uint8_t f) {
   switch (f) {
