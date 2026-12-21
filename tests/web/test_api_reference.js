@@ -149,5 +149,59 @@ assert(dataH.indexOf('F_RS232') >= 0, 'data has RS232 gate');
 assert(dataH.indexOf('F_UDA1334A') >= 0, 'data has UDA1334A gate');
 assert(dataH.indexOf('ENABLE_GRBL == 1') >= 0, 'GRBL gate checks flag');
 
+// extended modules: matrix must contain every newly added module/section and its gate
+['F_IR','F_WEATHER','F_NET_SNIFFER','F_CAN','F_DUALFILE','F_TDK','F_TOUCH7','F_USB_SERVER','F_UNIKON','F_BRICON','F_BUZZER','F_FTP','F_HX711','F_INA226','F_MAX31865','F_SOUND','F_BH1750','F_DISPLAY'].forEach(function (t) {
+  assert(dataH.indexOf(t) >= 0, 'data has gate ' + t);
+});
+assert(dataH.indexOf('ENABLE_IR_CLIMATE == 1') >= 0, 'IR gate checks flag');
+assert(dataH.indexOf('ENABLE_WEATHER_STATION == 1') >= 0, 'weather gate checks flag');
+assert(dataH.indexOf('ENABLE_NET_SNIFFER == 1') >= 0, 'net sniffer gate checks flag');
+assert(dataH.indexOf('ENABLE_TDK_LAMBDA == 1') >= 0, 'TDK gate checks flag');
+assert(dataH.indexOf('ENABLE_USBIP_SERVER == 1') >= 0, 'USB server gate checks flag');
+
+// Node32-IR-like pack: IR + weather routes present in the matrix, gated by IR/weather flags
+['/api/ir/status','/api/ir/config','/api/ir/ac/send','/api/ir/learn/start','/api/ir/smartir/catalog','/api/weather/now','/api/weather/history'].forEach(function (r) {
+  assert(dataH.indexOf('"' + r + '"') >= 0, 'IR/weather matrix has ' + r);
+});
+// P4_MODBUS-like pack: net sniffer section present
+['/api/net-sniffer/status','/api/net-sniffer/values','/api/net-sniffer/config'].forEach(function (r) {
+  assert(dataH.indexOf('"' + r + '"') >= 0, 'sniffer matrix has ' + r);
+});
+// other modules from the registry
+['/api/can/status','/api/dualfile/list','/api/tdk-lambda-status','/api/touch7-config','/api/usb-server-status','/api/unikon-status','/api/bricon-status','/api/buzzer-config','/api/ftp-status','/api/hx711-config','/api/ina226-config','/api/max31865-config','/api/sound-config','/api/bh1750-config','/api/display'].forEach(function (r) {
+  assert(dataH.indexOf('"' + r + '"') >= 0, 'extended matrix has ' + r);
+});
+// simulated packs (JS render): RS232 negative, Node32-IR positive, P4_MODBUS sniffer, waveshare negative
+var irPack = [
+  { k:'apiRefSecIr', t:'IR / Climate', rows:[
+    {m:'G',p:'/api/ir/status',k:'apiRefDescAIrStatus',n:'IR status'},
+    {m:'G',p:'/api/ir/config',k:'apiRefDescAIrConfig',n:'IR config'},
+    {m:'G',p:'/api/weather/now',k:'apiRefDescAWeatherNow',n:'Weather now'}
+  ]}
+];
+var rIr = routes(render(irPack));
+assert(rIr.indexOf('/api/ir/status') >= 0, 'IR pack shows /api/ir/status');
+assert(rIr.indexOf('/api/ir/config') >= 0, 'IR pack shows /api/ir/config');
+assert(rIr.indexOf('/api/weather/now') >= 0, 'IR pack shows /api/weather/now');
+['/api/grbl/status','/api/camera/status','/api/modbus/live','/api/net-sniffer/status','/api/tdk-lambda-status','/api/touch7-config'].forEach(function (r) {
+  assert(rIr.indexOf(r) < 0, 'IR pack hides ' + r);
+});
+var snifferPack = [
+  { k:'apiRefSecNetSniffer', t:'Network Sniffer', rows:[
+    {m:'G',p:'/api/net-sniffer/status',k:'apiRefDescANetSnifferStatus',n:'Sniffer status'}
+  ]}
+];
+var rSniffer = routes(render(snifferPack));
+assert(rSniffer.indexOf('/api/net-sniffer/status') >= 0, 'P4_MODBUS-like shows /api/net-sniffer/status');
+assert(rSniffer.indexOf('/api/ir/status') < 0, 'P4_MODBUS-like hides IR');
+assert(rSniffer.indexOf('/api/grbl/status') < 0, 'P4_MODBUS-like hides GRBL');
+var rsExtended = r1.concat([]);
+['/api/ir/status','/api/weather/now','/api/net-sniffer/status','/api/tdk-lambda-status','/api/touch7-config','/api/can/status','/api/dualfile/list','/api/unikon-status','/api/bricon-status'].forEach(function (r) {
+  assert(rsExtended.indexOf(r) < 0, 'RS232 negative: no ' + r);
+});
+['/api/grbl/status','/api/camera/status','/api/ir/status'].forEach(function (r) {
+  assert(r2.indexOf(r) < 0, 'waveshare negative: no ' + r);
+});
+
 console.log('\nResults: ' + passed + '/' + (passed+failed) + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

@@ -25,7 +25,7 @@ Browsable catalog of the HTTP API endpoints that exist in the **built pack**. Ea
 | Auth | WiFi: `ensureBasicAuth` + `allowHtmlClient` |
 | Caching | `Cache-Control: no-cache, no-store, must-revalidate`, no ETag |
 
-Renderer order: shell (`streamPageShellStart`) → `<script>var _F={...}</script>` → `API_REFERENCE_PAGE` (HTML + inline JS) → auto-JS footer → shell end (`chatgpt/src/webpages/renderers/api_reference_renderer.h:11-45`).
+Renderer order: shell (`streamPageShellStart`) → `<script>var _AR=[...]</script>` (compile-time, pack-filtered) → `API_REFERENCE_PAGE` (HTML + inline JS) → auto-JS footer → shell end (`chatgpt/src/webpages/renderers/api_reference_renderer.h`).
 
 ---
 
@@ -33,117 +33,114 @@ Renderer order: shell (`streamPageShellStart`) → `<script>var _F={...}</script
 
 ```
 div.page.api-reference > div.wrap
- ├ div.actions.nav-inicio > a.btn[href='/'][data-i18n='btnHome']  ← always first child of .wrap
- ├ H1 "🔍 API Reference"  [data-i18n='apiRefTitle']  (English fallback; PT served from packs)
- ├ 16× <details>  (native disclosure widgets, no JS needed to expand)
- │   └ summary [data-i18n] + <span class="cnt">N</span>
- │   └ div.table-wrapper > table
- │       ├ tr header: Método | Rota | Descrição
- │       └ tr per endpoint: <span class="m g|p|d">GET|POST|DEL</span> | <td class="r">/api/…</td> | <td class="ds">…</td>
- └ <script>  (link wiring + try-buttons + _F filtering)
+ ├ div.actions.nav-inicio > a.btn[href='/'][data-i18n='btnHome']  ← first child
+ ├ H1 "🔍 API Reference"  [data-i18n='apiRefTitle']  (English fallback)
+ ├ div.api-tabs       (only when total rows > 12 — one .api-tab per group/chunk)
+ ├ div.api-body       (one .api-panel per group; 'on' class = visible)
+ │   └ div.api-list > div.api-row-wrap*  (one per endpoint)
+ │       └ div.api-row
+ │           ├ span.m.g|p|d     (GET|POST|DEL badge)
+ │           ├ span.api-name    (i18n name, fallback English)
+ │           └ a.api-route      (clickable /api/... or /cam/... link)
+ └ <script>  (builds rows from window._AR; GET rows also fetch inline)
 ```
 
-Sections (badge → verified row count): Status 11, Config Global 4, RS232 11, Rede 20,
-Email 12, Comandos Agendados 10, Sensores 18, Proximidade 14, Modbus 15, SD Card 14,
-OTA & Sistema 6, GRBL 28→**26**, Câmara 3, Áudio 16→**17**, Controlo de Acesso 4,
-Saídas Digitais 2 (see finding APIR-1).
+The list is **vertical**: every line is one API — name plus a clickable endpoint link.
+No tables, no `<details>`, no runtime `_F` feature hiding. The data is emitted at
+compile time by `api_reference_renderer.h` from the single matrix in
+`api_reference_data.h` (25 sections, 370 rows; all `/api` routes registered in
+`web_routes_*.cpp` plus static routes such as `/api/status` and
+`/api/firmware-upload`). Only rows whose feature flag is enabled in the built pack
+are emitted into `window._AR`.
+
+When a pack has more than ~12 rows, groups are shown as tabs (`.api-tab` +
+`.api-panel`). Any single section with more than 12 rows is split into 12-row chunks
+named `Section (1)`, `Section (2)`, …; the rest stay one tab per section.
 
 ---
 
 ## 4. Inputs / buttons
 
-The page has **no form inputs** (`<input>`/`<select>`/submit). All interaction:
+No form inputs (`<input>`/`<select>`/submit). All interaction:
 
 | Control | Behaviour |
 |---|---|
-| 🏠 Home link (`btnHome`, fallback `"🏠 Home"`) | link `/` — first child of `.wrap` |
-| `<details>/<summary>` per section | native expand/collapse; no server round-trip |
-| Route link (GET rows only) | opens pretty-printed JSON in a new tab via blob URL (`page_api_reference_asset.h:346-357`) |
-| `▶` try-button (GET rows only) | toggles hidden response row with `<pre class="api-pre">` showing pretty JSON or raw text inline (`:360-384`); `…` while loading, `▲` when open |
-| Feature filtering | automatic: rows/sections with `data-feat="<key>"` hidden when `_F[key]` is falsy (`:387`) |
-
-`POST`/`DEL` rows render badge + route + description only — no link, no try-button (see APIR-3).
+| 🏠 Home link (`btnHome`) | link `/` — first child of `.wrap` |
+| `.api-tab` button | switch visible `.api-panel` (only rendered when `total > 12`) |
+| `.api-route` link (all rows) | clickable route; opens target `_blank` by default |
+| `.api-route` on GET rows | `preventDefault` → `fetch(route,{cache:'no-store'})` → pretty JSON (raw-text fallback) shown in `<pre class="api-pre">` under the row; clicking again toggles it; on network error opens route in new tab |
+| Post/DEL rows | link only — no inline fetch (avoids accidental writes) |
 
 ---
 
-## 5. Client-side logic (inline JS in `page_api_reference_asset.h:334-388`)
+## 5. Client-side logic (inline JS in `page_api_reference_asset.h`)
 
-- **Base-URL bootstrap** (`:335-337`) — `fetch('/api/status', {cache:'no-store'})`, builds
-  `base = 'http://' + (d.ip_address || location.hostname) + port` so endpoint links use the
-  device IP even when opened via mDNS/hostname.
-- **GET-row wiring** (`:338-384`) — selects `span.g` only (i.e. GET badges): extracts the
-  route from the sibling cell, replaces cell text with `<a class="r" target="_blank">`,
-  click handler `preventDefault` → `fetch(url)` → `JSON.stringify(JSON.parse(t), null, 2)`
-  fallback raw → blob → `window.open(blob)`. A `▶` button + hidden 3-colspan response row
-  is inserted after each GET row for inline testing (`'Erro: ' + e` on failure).
-- **Feature filtering** (`:387`) — `if (typeof _F !== 'undefined')` hide every
-  `[data-feat="<key>"]` whose `_F[key]` is falsy. No arrow functions — project rule honoured.
+- **Source of truth** — `window._AR = [ {k,t,rows:[{m,p,k,n}]} ]`, injected by the
+  renderer. `m` is `G`/`P`/`D`, `p` the route, `k` the i18n key, `n` the English name.
+- **Row builder** — for each section, build `.api-row` with method badge, i18n name
+  (`data-i18n`) and `<a class="api-route">`. No arrow functions (project rule).
+- **Grouping** — `useTabs = total > 12`. Sections with >12 rows are chunked into
+  12-row groups; tabs are created only in tab mode. Non-tab mode shows simple section
+  headings.
+- **Click-to-test** — GET links call `fetch` with `{cache:'no-store'}` and render the
+  response inline in a `<pre>`; errors fall back to `window.open`. POST/DEL keep
+  normal links.
 - **auto.js exemption** — the firmware-version hard-reload check skips this page and
-  `/status` (`chatgpt/src/webpages/auto_js.h:984`).
+  `/status` (`chatgpt/src/webpages/auto_js.h`).
 
 ---
 
 ## 6. Server API
 
-The page has **no dedicated JSON endpoint** — the endpoint table is a hand-maintained
-static table in the asset, NOT generated from `route_registry_api.cpp`. It therefore
-drifts from the real registry (see APIR-2). Runtime fetches issued by the page:
-
-| Fetch | Purpose |
-|---|---|
-| `GET /api/status` (`{cache:'no-store'}`) | resolve device IP for absolute endpoint URLs |
-| `GET <any GET route in the table>` | try-button inline response / new-tab pretty JSON |
+No dedicated JSON endpoint. The list is compile-time data from
+`api_reference_data.h`, not generated at runtime from `route_registry_api.cpp`.
+Runtime fetch issued by the page: `GET <any GET route>` when its link is clicked
+(no base-URL bootstrap anymore — links use the route directly).
 
 ---
 
 ## 7. Persistence
 
-Stateless reference page: no saves, no NVS, no LittleFS, no config sections. Nothing to
-persist; verified — the asset contains no form and the JS issues only `GET` requests.
+Stateless reference page: no saves, no NVS, no LittleFS, no config sections. GET
+clicks are read-only probes; POST/DEL are links only.
 
 ---
 
-## 8. Runtime engine (flag injection + granularity)
+## 8. Runtime engine (compile-time filtering)
 
-`streamApiReferencePage()` emits `var _F={modbus, proximity, sdcard, mq135, ota, sniffer,
-db25, debug_api, ethernet, rs232, telnet, sensors, do_out, grbl, camera, uda1334a}`
-from compile-time flags (`api_reference_renderer.h:16-37`). Notable mappings:
-`sensors = (ENABLE_AHT20_BMP280 || ENABLE_MQ135)`, `do_out = BOARD_HAS_TCA9554_DO`,
-`debug_api` is `#ifdef`-guarded (defaults `0`). Filtering granularity is mixed:
-`Status`, `Rede` and `Comandos Agendados` `<details>` carry **no** `data-feat` — only
-individual rows are flagged (`sniffer`, `telnet`/`ethernet`, `modbus` respectively),
-while `RS232`, `Sensors`, `Proximity`, `Modbus`, `SDCard`, `OTA`, `GRBL`, `Camera`,
-`Audio`, `DigitalOut` flag the whole `<details>` block (row-level extras: `mq135`,
-`do_out` under Proximity, `debug_api` under OTA).
+`streamApiReferencePage()` iterates `API_SECS` and `apiFeatOn(feat)` in
+`api_reference_data.h`; each enabled section emits only its enabled rows as
+`var _AR=[...]`. Feature helpers use the real firmware macros: e.g.
+`F_IR = ENABLE_IR_CLIMATE`, `F_WEATHER = ENABLE_WEATHER_STATION`,
+`F_NET_SNIFFER = ENABLE_NET_SNIFFER`, `F_CAN = ENABLE_CAN`,
+`F_DUALFILE = ENABLE_DUALFILE`, `F_TDK = ENABLE_TDK_LAMBDA`,
+`F_TOUCH7` (`SELECTED_PACK == PACK_S3_TOUCH7`), `F_USB_SERVER = ENABLE_USBIP_SERVER`,
+`F_UNIKON`, `F_BRICON`, `F_BUZZER`, `F_IPG`, `F_FTP`, plus the pre-existing
+RS232/sensor/SD/Modbus/GRBL/Camera/Audio gates. The renderer has no `PACK_P4_MODBUS`
+exclusion; the home button is emitted for all packs when
+`ENABLE_API_REFERENCE_PAGE==1`.
 
 ---
 
 ## 9. i18n keys
 
-**Added (full PT/EN coverage, `lang_en_ui.h` + `lang_pt_ui.h`):** 209 key(s) — `apiRefDescAAccessConfig`, `apiRefDescAAccessConfig02`, `apiRefDescAAccessKickAll`, `apiRefDescACameraStart`, `apiRefDescACameraStatus`, `apiRefDescAChartCaps`, `apiRefDescAClearApLock`, `apiRefDescAClearBuffer`, `apiRefDescAConfig`, `apiRefDescAConfig02`, `apiRefDescAConfigAccessPoint`, `apiRefDescAConfigAccessPoint02`, `apiRefDescAConfigSavedNetworks`, `apiRefDescAConfigSavedNetworks02`, `apiRefDescAConfigSavedNetworks03`, `apiRefDescAConfigs`, `apiRefDescADailyReboot`, `apiRefDescADailyReboot02`, `apiRefDescADb25Inject`, `apiRefDescADoSet`, `apiRefDescADoStatus`, `apiRefDescAEmailTest`, `apiRefDescAEmaildayExtraEmails`, `apiRefDescAEmaildayExtraEmails02`, `apiRefDescAEnableOta`, `apiRefDescAEthConfig`, `apiRefDescAEthStatus`, `apiRefDescAFactoryReset`, `apiRefDescAFirmwareUpload`, `apiRefDescAGrblAutoDetectBaud`, `apiRefDescAGrblCancel`, `apiRefDescAGrblControlToke` … (209 no total). HTML fallback text is English; PT is served from the packs.
-
-Used by the page: `btnHome`, `apiRefTitle`, `apiRefMethod`, `apiRefRoute`,
-`apiRefDescription`, `apiRefSecStatus/Config/Rs232/Network/Email/Scheduled/Sensors/
-Proximity/Modbus/Sdcard/Ota/Grbl/Camera/Audio/Access/DigitalOut`, `apiRefTestBtn`
-(`data-i18n-title` on try-buttons). All exist in `chatgpt/src/languages/lang_en_ui.h`
-(`apiRef*` block, e.g. `apiRefTitle`/`apiRefHome` at `:1729-1730`)
-with matching entries in `lang_pt_ui.h`. `apiRefHome`
-(`lang_en_ui.h:1730`) is defined but **never used** — the Home link uses `btnHome`
-(`page_api_reference_asset.h:33`); see APIR-4.
+`apiRefSec*` (section titles) and `apiRefDesc*` (row names) exist in both
+`chatgpt/src/languages/lang_en_ui.h` and `lang_pt_ui.h` (EN/PT pairs). The matrix
+carries the key on every section/row; the asset sets `data-i18n` on `.api-name` and
+section headings and falls back to the English `n`/`t` text when a key is missing.
+Home uses `btnHome`; title uses `apiRefTitle`. `audit_i18n.py` reports the full set
+in sync (no new keys missing).
 
 ---
 
-## 10. Review findings & improvement ideas
+## 10. Tests & verification
 
-| # | Finding | Severity | Suggested fix |
-|---|---|---|---|
-| APIR-1 | **Stale count badges.** GRBL badge says `28` but the section holds 26 endpoint rows (`page_api_reference_asset.h:248` vs `:251-276`); Audio badge says `16` but holds 17 rows (`:291` vs `:294-310`). Verified by script; all other 14 badges match. | Low | Fix badges to `26`/`17`, or generate counts from the DOM at load instead of hard-coding. |
-| APIR-2 | **Static table omits registered API areas.** No CAN (`/api/can/*`, `route_registry_api.cpp:108-110`), buzzer/sound (`:104`, `:196`), HX711/INA226/MAX31865 (`:136-137`, `:145`, POSTs `:309-319`), unikon/usb-server/ipg-laser/printer/structures families, `/api/do/config` (`web_routes_do.cpp:39-40`), or radio extras (`toggle/seek/eq/schedule/resume/sleep/upnp/library/playlists`, `web_routes_audio.cpp:142-172`). Table is hand-edited so it silently drifts. | Medium | Generate the table from `route_registry_api.cpp` at build time (pre-script) or add a checklist step to `agents/docs/self-test.md`. |
-| APIR-3 | **Only GET rows are interactive.** Row wiring selects `span.g` (`page_api_reference_asset.h:338`), so POST/DEL routes get no link and no try-button — over half the Modbus/GRBL/SD rows are inert. | Low | Extend try-buttons to POST (empty-body probe with confirm) or mark non-GET rows as reference-only via a legend. |
-| APIR-4 | **Dead `apiRefHome` key + hardcoded PT `<title>`.** `apiRefHome` is defined in both language files (`lang_en_ui.h:1730`) but never referenced (Home link uses `btnHome`). HTML fallbacks are English now (fixed since the finding was written); remaining PT hardcoded string is the `<title>` emitted by `streamApiReferencePage()` (`api_reference_renderer.h:12`, UTF-8 bytes for "Referência de API", no `data-i18n`). | Low | Drop `apiRefHome`; pass the title through the i18n dict like the H1. |
-| APIR-5 | **No web tests.** `tests/web/` has zero coverage for this page (grep for `api-reference\|apiRef` finds nothing); badge drift (APIR-1) would have been caught by a row-count assertion. | Low | Add a DOM test: badge number equals row count per `<details>`, and every `td.r` route exists in `route_registry_api.cpp`. |
-| APIR-6 | **The `▶` try-button is laid out as a full-width pill under the route.** `page_api_reference_asset.h:396` styles it as `.try-btn{…padding:1px 6px;font-size:11px;…}` and appends it to the route cell, but `core.css` has a global `button,a.btn{display:block;width:100%;max-width:420px;margin:6px auto;min-height:40px;padding:8px 24px !important;border-radius:9999px !important}` — the `!important` wins over `.try-btn`, so every GET row grows to ~110 px with the button centred on its own line instead of sitting inline next to the route (visible in `PAGES/desktop/api_reference.png`, 6 735 px tall mostly because of this). Fix: give the asset's rule the specificity/`!important` it needs (`td.r .try-btn{display:inline-block!important;width:auto!important;min-height:0!important;padding:1px 6px!important;border-radius:4px!important}`) or scope the core rule to `.btn` only. | Medium | `page_api_reference_asset.h` (`.try-btn`), `core_css.h` (`button,a.btn`) | open |
-| APIR-7 | **APIR-4 is only half true: several HTML fallbacks are still Portuguese.** The `data-i18n` attributes are all present, but the fallback text behind them is PT in this asset — `<th>Rota</th>` (`apiRefRoute`), and the summaries `Config Global`, `Comandos Agendados`, `Sensores`, `Proximidade`, `OTA & Sistema` (the others are EN: `Status & Monitor`, `Rede / WiFi / Ethernet`, `Email`, `SD Card / Files`, `GRBL G-Code Sender`, `Access Control`, `Digital Outputs`). `AGENTS.md` requires English fallbacks; they only surface on a cold cache or when `/api/lang` fails, which is exactly what the smoke capture shows. Fix: translate those five summaries + the `Rota` header in the asset (keep the `data-i18n` keys). | Low | `page_api_reference_asset.h` | open |
+`tests/web/test_api_reference.js` (jsdom) asserts RS232 excludes GRBL/camera/modbus/
+radio/proximity/IR/weather/sniffer/TDK/Touch7, waveshare shows proximity+modbus,
+CNC shows GRBL, radio shows radio, Node32-IR-like matrix shows
+`/api/ir/*` + `/api/weather/*`, P4_MODBUS-like shows `/api/net-sniffer/*`, and tab
+rendering for >12 rows. Full suite: `node tests/web/run_all.js` — all green;
+`python3 tests/web/audit_i18n.py` — exit 0.
 
 ---
 

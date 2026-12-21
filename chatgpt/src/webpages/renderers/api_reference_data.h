@@ -19,6 +19,25 @@ enum ApiFeat : uint8_t {
   F_ETHERNET = 13,
   F_MQ135 = 14,
   F_DEBUG_API = 15,
+  F_IR = 16,
+  F_WEATHER = 17,
+  F_NET_SNIFFER = 18,
+  F_CAN = 19,
+  F_DUALFILE = 20,
+  F_TDK = 21,
+  F_TOUCH7 = 22,
+  F_USB_SERVER = 23,
+  F_UNIKON = 24,
+  F_BRICON = 25,
+  F_BUZZER = 26,
+  F_IPG = 27,
+  F_FTP = 28,
+  F_HX711 = 29,
+  F_INA226 = 30,
+  F_MAX31865 = 31,
+  F_SOUND = 32,
+  F_BH1750 = 33,
+  F_DISPLAY = 34,
 };
 
 struct ApiRow {
@@ -49,6 +68,13 @@ static const ApiRow API_ROWS_0[] PROGMEM = {
   {F_NONE, 'G', "/api/sensor-flags", "apiRefDescASensorFlags", "Sensor enable flags"},
   {F_NONE, 'G', "/api/self-test", "apiRefDescASelfTest", "Full device audit (features, pages, config health, modules)"},
   {F_NONE, 'G', "/api/test-manifest", "apiRefDescATestManifest", "Test contract for the AI agent (device, capabilities, pages, api)"},
+  {F_NONE, 'G', "/api/health", "apiRefDescAHealth", "Health check (minimal status)"},
+  {F_NONE, 'G', "/api/i2c-scan", "apiRefDescAI2cScan", "I2C bus scan result"},
+  {F_NONE, 'G', "/api/selftest", "apiRefDescASelftest", "Self-test report (alias)"},
+  {F_DISPLAY, 'G', "/api/display", "apiRefDescADisplay", "Display/OLED configuration"},
+  {F_DISPLAY, 'P', "/api/display", "apiRefDescADisplay02", "Saves display/OLED configuration"},
+  {F_BUZZER, 'G', "/api/buzzer-config", "apiRefDescABuzzerConfig", "Buzzer configuration"},
+  {F_BUZZER, 'P', "/api/buzzer-stop", "apiRefDescABuzzerStop", "Stops the buzzer"},
 };
 
 static const ApiRow API_ROWS_1[] PROGMEM = {
@@ -56,6 +82,7 @@ static const ApiRow API_ROWS_1[] PROGMEM = {
   {F_NONE, 'P', "/api/config", "apiRefDescAConfig02", "Saves config per section (section is required in the payload)"},
   {F_NONE, 'G', "/api/configs", "apiRefDescAConfigs", "List of config snapshots (backup/restore)"},
   {F_NONE, 'G', "/api/lang", "apiRefDescALang", "Active language JSON for i18n"},
+  {F_NONE, 'P', "/api/datetime-set", "apiRefDescADatetimeSet", "Sets device date/time"},
 };
 
 static const ApiRow API_ROWS_2[] PROGMEM = {
@@ -70,6 +97,10 @@ static const ApiRow API_ROWS_2[] PROGMEM = {
   {F_NONE, 'G', "/api/rs232-cols", "apiRefDescARs232Cols", "RS232 chart column settings"},
   {F_NONE, 'G', "/api/rs232-history-files", "apiRefDescARs232HistoryFiles", "Lists RS232 history files on SD"},
   {F_NONE, 'G', "/api/rs232-history", "apiRefDescARs232History", "RS232 history data (paginated)"},
+  {F_RS232, 'G', "/api/rs232-modules", "apiRefDescARs232Modules", "Lists RS232 modules/profiles"},
+  {F_RS232, 'P', "/api/rs232-modules", "apiRefDescARs232Modules02", "Activates an RS232 module/profile"},
+  {F_IPG, 'G', "/api/ipg-laser-available", "apiRefDescAIpgLaserAvailable", "IPG laser module availability"},
+  {F_IPG, 'P', "/api/ipg-laser-clear", "apiRefDescAIpgLaserClear", "Clears IPG laser state/log"},
 };
 
 static const ApiRow API_ROWS_3[] PROGMEM = {
@@ -93,6 +124,11 @@ static const ApiRow API_ROWS_3[] PROGMEM = {
   {F_TELNET, 'P', "/api/telnet-toggle", "apiRefDescATelnetToggle", "Enables/disables Telnet"},
   {F_ETHERNET, 'G', "/api/eth-status", "apiRefDescAEthStatus", "Ethernet link state (W5500)"},
   {F_ETHERNET, 'P', "/api/eth-config", "apiRefDescAEthConfig", "Saves Ethernet config (static IP, gateway)"},
+  {F_TELNET, 'P', "/api/telnet-config", "apiRefDescATelnetConfig", "Saves Telnet configuration"},
+  {F_USB_SERVER, 'G', "/api/usb-server-status", "apiRefDescAUsbServerStatus", "USB server status"},
+  {F_USB_SERVER, 'G', "/api/usb-server-config", "apiRefDescAUsbServerConfig", "USB server configuration"},
+  {F_USB_SERVER, 'G', "/api/usb-server-devices", "apiRefDescAUsbServerDevices", "USB server connected devices"},
+  {F_USB_SERVER, 'P', "/api/usb-server-config", "apiRefDescAUsbServerConfig02", "Saves USB server configuration"},
 };
 
 static const ApiRow API_ROWS_4[] PROGMEM = {
@@ -106,6 +142,14 @@ static const ApiRow API_ROWS_4[] PROGMEM = {
   {F_NONE, 'P', "/api/emailday-extra-emails", "apiRefDescAEmaildayExtraEmails02", "Saves extra recipients for the SD daily report"},
   {F_NONE, 'G', "/api/logday-extra-emails", "apiRefDescALogdayExtraEmails", "Extra recipients for the logs daily report"},
   {F_NONE, 'P', "/api/logday-extra-emails", "apiRefDescALogdayExtraEmails02", "Saves extra recipients for the logs daily report"},
+  {F_NONE, 'P', "/api/email-reset", "apiRefDescAEmailReset", "Resets email state/counters"},
+  {F_FTP, 'G', "/api/ftp-status", "apiRefDescAFtpStatus", "FTP client status"},
+  {F_FTP, 'P', "/api/ftp-test", "apiRefDescAFtpTest", "Tests FTP connection"},
+  {F_FTP, 'P', "/api/ftp-upload-now", "apiRefDescAFtpUploadNow", "Triggers an FTP upload now"},
+  {F_FTP, 'G', "/api/ftp-folders", "apiRefDescAFtpFolders", "Lists FTP folders"},
+  {F_NONE, 'P', "/api/inactivity-alert-test", "apiRefDescAInactivityAlertTest", "Sends a test inactivity alert"},
+  {F_NONE, 'G', "/api/oee-alert-config", "apiRefDescAOeeAlertConfig", "OEE alert configuration"},
+  {F_NONE, 'P', "/api/oee-alert-config", "apiRefDescAOeeAlertConfig02", "Saves OEE alert configuration"},
 };
 
 static const ApiRow API_ROWS_5[] PROGMEM = {
@@ -140,6 +184,18 @@ static const ApiRow API_ROWS_6[] PROGMEM = {
   {F_MQ135, 'P', "/api/mq135-config", "apiRefDescAMq135Config02", "Saves the MQ-135 configuration"},
   {F_MQ135, 'P', "/api/mq135-measure", "apiRefDescAMq135Measure", "Immediate MQ-135 reading"},
   {F_MQ135, 'P', "/api/mq135-calibrate-r0", "apiRefDescAMq135CalibrateR0", "Ro calibration in clean air"},
+  {F_NONE, 'P', "/api/sensor-history-compact", "apiRefDescASensorHistoryCompact", "Compacts/cleans sensor history"},
+  {F_HX711, 'G', "/api/hx711-config", "apiRefDescAHx711Config", "HX711 scale configuration"},
+  {F_HX711, 'P', "/api/hx711-measure", "apiRefDescAHx711Measure", "Immediate HX711 reading"},
+  {F_HX711, 'P', "/api/hx711-tare", "apiRefDescAHx711Tare", "Tares the HX711 scale"},
+  {F_INA226, 'G', "/api/ina226-config", "apiRefDescAIna226Config", "INA226 configuration"},
+  {F_INA226, 'P', "/api/ina226-measure", "apiRefDescAIna226Measure", "Immediate INA226 reading"},
+  {F_MAX31865, 'G', "/api/max31865-config", "apiRefDescAMax31865Config", "MAX31865 configuration"},
+  {F_MAX31865, 'P', "/api/max31865-measure", "apiRefDescAMax31865Measure", "Immediate MAX31865 reading"},
+  {F_SOUND, 'G', "/api/sound-config", "apiRefDescASoundConfig", "Sound sensor configuration"},
+  {F_SOUND, 'P', "/api/sound-measure", "apiRefDescASoundMeasure", "Immediate sound sensor reading"},
+  {F_BH1750, 'G', "/api/bh1750-config", "apiRefDescABh1750Config", "BH1750 light sensor configuration"},
+  {F_BH1750, 'P', "/api/bh1750-measure", "apiRefDescABh1750Measure", "Immediate BH1750 reading"},
 };
 
 static const ApiRow API_ROWS_7[] PROGMEM = {
@@ -157,6 +213,12 @@ static const ApiRow API_ROWS_7[] PROGMEM = {
   {F_NONE, 'G', "/api/proximity-chart-data", "apiRefDescAProximityChartData", "Proximity chart data"},
   {F_DO_OUT, 'G', "/api/proximity/tca9554", "apiRefDescAProximityTca9554", "TCA9554 output relay configuration (DO)"},
   {F_DO_OUT, 'P', "/api/proximity/tca9554", "apiRefDescAProximityTca955402", "Saves the TCA9554 relay configuration"},
+  {F_PROXIMITY, 'G', "/api/proximity/events", "apiRefDescAProximityEvents", "Proximity event log"},
+  {F_PROXIMITY, 'G', "/api/proximity/oee", "apiRefDescAProximityOee", "OEE summary from proximity"},
+  {F_PROXIMITY, 'G', "/api/proximity/shift-history", "apiRefDescAProximityShiftHistory", "Shift history"},
+  {F_PROXIMITY, 'P', "/api/proximity/reset-total", "apiRefDescAProximityResetTotal", "Resets total counter"},
+  {F_PROXIMITY, 'P', "/api/proximity/oee-reset", "apiRefDescAProximityOeeReset", "Resets OEE counters"},
+  {F_PROXIMITY, 'P', "/api/proximity/test-email", "apiRefDescAProximityTestEmail", "Sends a proximity test email"},
 };
 
 static const ApiRow API_ROWS_8[] PROGMEM = {
@@ -192,6 +254,8 @@ static const ApiRow API_ROWS_9[] PROGMEM = {
   {F_NONE, 'P', "/api/sd/rename", "apiRefDescASdRename", "Renames a file or directory"},
   {F_NONE, 'P', "/api/sd/delete", "apiRefDescASdDelete", "Removes a file or directory"},
   {F_NONE, 'P', "/api/sd/delete-multiple", "apiRefDescASdDeleteMultiple", "Removes multiple files at once"},
+  {F_SDCARD, 'P', "/api/sd/mutex-reset", "apiRefDescASdMutexReset", "Resets the SD mutex"},
+  {F_SDCARD, 'P', "/api/sd/reset-write-counter", "apiRefDescASdResetWriteCounter", "Resets the SD write counter"},
 };
 
 static const ApiRow API_ROWS_10[] PROGMEM = {
@@ -230,12 +294,34 @@ static const ApiRow API_ROWS_11[] PROGMEM = {
   {F_NONE, 'P', "/api/grbl/psram-upload", "apiRefDescAGrblPsramUpload", "Uploads G-code to the PSRAM buffer"},
   {F_NONE, 'P', "/api/grbl/psram-stream", "apiRefDescAGrblPsramStream", "Starts streaming the PSRAM buffer to GRBL"},
   {F_NONE, 'P', "/api/grbl/psram-clear", "apiRefDescAGrblPsramClear", "Clears the PSRAM buffer"},
+  {F_GRBL, 'P', "/api/grbl/transport", "apiRefDescAGrblTransport", "Selects GRBL transport"},
+  {F_GRBL, 'P', "/api/grbl/override", "apiRefDescAGrblOverride", "Sends a real-time GRBL override"},
+  {F_GRBL, 'P', "/api/grbl/resume-alarm", "apiRefDescAGrblResumeAlarm", "Resumes from GRBL alarm"},
+  {F_GRBL, 'G', "/api/grbl/probe-grid", "apiRefDescAGrblProbeGrid", "Probe grid status/data"},
+  {F_GRBL, 'P', "/api/grbl/probe-grid", "apiRefDescAGrblProbeGrid02", "Starts/configures probe grid"},
+  {F_GRBL, 'P', "/api/grbl/probe-grid-cancel", "apiRefDescAGrblProbeGridCancel", "Cancels probe grid"},
+  {F_GRBL, 'G', "/api/grbl/height-map", "apiRefDescAGrblHeightMap", "Height map data"},
+  {F_GRBL, 'P', "/api/grbl/height-map-enable", "apiRefDescAGrblHeightMapEnable", "Enables/disables height map"},
+  {F_GRBL, 'P', "/api/grbl/height-map-clear", "apiRefDescAGrblHeightMapClear", "Clears height map"},
 };
 
 static const ApiRow API_ROWS_12[] PROGMEM = {
   {F_NONE, 'G', "/api/camera/status", "apiRefDescACameraStatus", "Camera state (ready, model, FPS, heap)"},
   {F_NONE, 'G', "/cam/snapshot", "apiRefDescCSnapshot", "Captures a single JPEG frame (image/jpeg)"},
   {F_NONE, 'P', "/api/camera/start", "apiRefDescACameraStart", "Starts the camera asynchronously"},
+  {F_CAMERA, 'G', "/api/camera/config", "apiRefDescACameraConfig", "Camera configuration"},
+  {F_CAMERA, 'P', "/api/camera/config", "apiRefDescACameraConfig02", "Saves camera configuration"},
+  {F_CAMERA, 'P', "/api/camera/stop", "apiRefDescACameraStop", "Stops the camera"},
+  {F_CAMERA, 'G', "/api/camera/recording", "apiRefDescACameraRecording", "Recording state"},
+  {F_CAMERA, 'P', "/api/camera/recording/start", "apiRefDescACameraRecordingStart", "Starts recording"},
+  {F_CAMERA, 'P', "/api/camera/recording/stop", "apiRefDescACameraRecordingStop", "Stops recording"},
+  {F_CAMERA, 'G', "/api/camera/last-photo", "apiRefDescACameraLastPhoto", "Last captured photo info"},
+  {F_CAMERA, 'P', "/api/camera/photo", "apiRefDescACameraPhoto", "Captures a photo"},
+  {F_CAMERA, 'G', "/api/camera/files", "apiRefDescACameraFiles", "Lists camera files"},
+  {F_CAMERA, 'P', "/api/camera/delete", "apiRefDescACameraDelete", "Deletes a camera file"},
+  {F_CAMERA, 'P', "/api/camera/motion/reset", "apiRefDescACameraMotionReset", "Resets motion detection state"},
+  {F_CAMERA, 'P', "/api/camera/vision/burst", "apiRefDescACameraVisionBurst", "Triggers a vision burst"},
+  {F_CAMERA, 'P', "/api/camera/vision/reset", "apiRefDescACameraVisionReset", "Resets vision state"},
 };
 
 static const ApiRow API_ROWS_13[] PROGMEM = {
@@ -256,6 +342,32 @@ static const ApiRow API_ROWS_13[] PROGMEM = {
   {F_NONE, 'P', "/api/uda1334a-config", "apiRefDescAUda1334aConfig02", "Saves the DAC configuration"},
   {F_NONE, 'P', "/api/uda1334a-test", "apiRefDescAUda1334aTest", "Test tone on the DAC"},
   {F_NONE, 'P', "/api/uda1334a-timing", "apiRefDescAUda1334aTiming", "60s test: measures the real I2S clock vs expected"},
+  {F_UDA1334A, 'P', "/api/radio/toggle", "apiRefDescARadioToggle", "Toggles play/pause"},
+  {F_UDA1334A, 'P', "/api/radio/seek", "apiRefDescARadioSeek", "Seeks within current track"},
+  {F_UDA1334A, 'G', "/api/radio/artwork", "apiRefDescARadioArtwork", "Current artwork image"},
+  {F_UDA1334A, 'G', "/api/radio/search", "apiRefDescARadioSearch", "Searches radio/library"},
+  {F_UDA1334A, 'G', "/api/radio/stations/search", "apiRefDescARadioStationsSearch", "Searches radio stations"},
+  {F_UDA1334A, 'G', "/api/radio/stations/tags", "apiRefDescARadioStationsTags", "Lists station tags"},
+  {F_UDA1334A, 'G', "/api/radio/stations/countries", "apiRefDescARadioStationsCountries", "Lists station countries"},
+  {F_UDA1334A, 'G', "/api/radio/stations/default", "apiRefDescARadioStationsDefault", "Default station list"},
+  {F_UDA1334A, 'G', "/api/radio/library", "apiRefDescARadioLibrary", "Lists local media library"},
+  {F_UDA1334A, 'G', "/api/radio/library/art", "apiRefDescARadioLibraryArt", "Library item artwork"},
+  {F_UDA1334A, 'G', "/api/radio/playlists", "apiRefDescARadioPlaylists", "Lists playlists"},
+  {F_UDA1334A, 'P', "/api/radio/playlist/save", "apiRefDescARadioPlaylistSave", "Saves a playlist"},
+  {F_UDA1334A, 'P', "/api/radio/playlist/load", "apiRefDescARadioPlaylistLoad", "Loads a playlist"},
+  {F_UDA1334A, 'P', "/api/radio/playlist/delete", "apiRefDescARadioPlaylistDelete", "Deletes a playlist"},
+  {F_UDA1334A, 'P', "/api/radio/shuffle", "apiRefDescARadioShuffle", "Toggles shuffle"},
+  {F_UDA1334A, 'P', "/api/radio/repeat", "apiRefDescARadioRepeat", "Sets repeat mode"},
+  {F_UDA1334A, 'G', "/api/radio/resume", "apiRefDescARadioResume", "Resume state"},
+  {F_UDA1334A, 'P', "/api/radio/resume", "apiRefDescARadioResume02", "Saves/sets resume state"},
+  {F_UDA1334A, 'P', "/api/radio/sleep", "apiRefDescARadioSleep", "Sets sleep timer"},
+  {F_UDA1334A, 'G', "/api/radio/eq", "apiRefDescARadioEq", "Equalizer settings"},
+  {F_UDA1334A, 'G', "/api/radio/schedule", "apiRefDescARadioSchedule", "Radio schedule"},
+  {F_UDA1334A, 'G', "/api/radio/upnp/servers", "apiRefDescARadioUpnpServers", "Lists UPnP/DLNA servers"},
+  {F_UDA1334A, 'G', "/api/radio/upnp/browse", "apiRefDescARadioUpnpBrowse", "Browses UPnP/DLNA content"},
+  {F_UDA1334A, 'P', "/api/radio/upnp/discover", "apiRefDescARadioUpnpDiscover", "Discovers UPnP/DLNA servers"},
+  {F_UDA1334A, 'P', "/api/radio/i2s-poc", "apiRefDescARadioI2sPoc", "I2S proof-of-concept test"},
+  {F_UDA1334A, 'P', "/api/radio/mp3-test", "apiRefDescARadioMp3Test", "MP3 playback test"},
 };
 
 static const ApiRow API_ROWS_14[] PROGMEM = {
@@ -268,8 +380,119 @@ static const ApiRow API_ROWS_14[] PROGMEM = {
 static const ApiRow API_ROWS_15[] PROGMEM = {
   {F_NONE, 'G', "/api/do/status", "apiRefDescADoStatus", "Current state of the digital outputs (TCA9554 / DO)"},
   {F_NONE, 'P', "/api/do/set", "apiRefDescADoSet", "Enables or disables a digital output by index"},
+  {F_DO_OUT, 'G', "/api/do/config", "apiRefDescADoConfig", "Digital outputs configuration"},
 };
 
+static const ApiRow API_ROWS_16[] PROGMEM = {
+  {F_IR, 'G', "/api/ir/status", "apiRefDescAIrStatus", "IR status"},
+  {F_IR, 'G', "/api/ir/config", "apiRefDescAIrConfig", "IR configuration"},
+  {F_IR, 'P', "/api/ir/config", "apiRefDescAIrConfig02", "Saves IR configuration"},
+  {F_IR, 'P', "/api/ir/ac/send", "apiRefDescAIrAcSend", "Sends AC IR command"},
+  {F_IR, 'P', "/api/ir/override", "apiRefDescAIrOverride", "Overrides IR state"},
+  {F_IR, 'P', "/api/ir/learn/start", "apiRefDescAIrLearnStart", "Starts IR learning"},
+  {F_IR, 'P', "/api/ir/learn/stop", "apiRefDescAIrLearnStop", "Stops IR learning"},
+  {F_IR, 'P', "/api/ir/learn/save", "apiRefDescAIrLearnSave", "Saves learned IR code"},
+  {F_IR, 'P', "/api/ir/learn/delete", "apiRefDescAIrLearnDelete", "Deletes learned IR code"},
+  {F_IR, 'P', "/api/ir/learn/send", "apiRefDescAIrLearnSend", "Sends learned IR code"},
+  {F_IR, 'G', "/api/ir/schedule/next", "apiRefDescAIrScheduleNext", "Next IR schedule event"},
+  {F_IR, 'G', "/api/ir/holidays", "apiRefDescAIrHolidays", "IR holiday calendar"},
+  {F_IR, 'G', "/api/ir/remotes", "apiRefDescAIrRemotes", "Lists IR remotes"},
+  {F_IR, 'P', "/api/ir/remotes", "apiRefDescAIrRemotes02", "Saves IR remotes"},
+  {F_IR, 'G', "/api/ir/smartir", "apiRefDescAIrSmartir", "SmartIR state"},
+  {F_IR, 'P', "/api/ir/smartir/import", "apiRefDescAIrSmartirImport", "Imports SmartIR profile"},
+  {F_IR, 'P', "/api/ir/smartir/delete", "apiRefDescAIrSmartirDelete", "Deletes SmartIR profile"},
+  {F_IR, 'P', "/api/ir/smartir/send", "apiRefDescAIrSmartirSend", "Sends SmartIR command"},
+  {F_IR, 'G', "/api/ir/smartir/catalog", "apiRefDescAIrSmartirCatalog", "SmartIR catalog"},
+};
+static const ApiRow API_ROWS_17[] PROGMEM = {
+  {F_WEATHER, 'G', "/api/weather/now", "apiRefDescAWeatherNow", "Current weather reading"},
+  {F_WEATHER, 'G', "/api/weather/history", "apiRefDescAWeatherHistory", "Weather history"},
+  {F_WEATHER, 'G', "/api/weather/outdoor", "apiRefDescAWeatherOutdoor", "Outdoor weather data"},
+  {F_WEATHER, 'P', "/api/weather/geocode", "apiRefDescAWeatherGeocode", "Geocodes weather location"},
+};
+static const ApiRow API_ROWS_18[] PROGMEM = {
+  {F_NET_SNIFFER, 'G', "/api/net-sniffer/status", "apiRefDescANetSnifferStatus", "Network sniffer status"},
+  {F_NET_SNIFFER, 'G', "/api/net-sniffer/values", "apiRefDescANetSnifferValues", "Sniffer captured values"},
+  {F_NET_SNIFFER, 'P', "/api/net-sniffer/enable", "apiRefDescANetSnifferEnable", "Enables/disables sniffer"},
+  {F_NET_SNIFFER, 'G', "/api/net-sniffer/config", "apiRefDescANetSnifferConfig", "Sniffer configuration"},
+  {F_NET_SNIFFER, 'P', "/api/net-sniffer/config", "apiRefDescANetSnifferConfig02", "Saves sniffer configuration"},
+  {F_NET_SNIFFER, 'G', "/api/net-sniffer/hits", "apiRefDescANetSnifferHits", "Sniffer hit counters"},
+  {F_NET_SNIFFER, 'G', "/api/net-sniffer/flows", "apiRefDescANetSnifferFlows", "Sniffer network flows"},
+  {F_NET_SNIFFER, 'G', "/api/net-sniffer/learn", "apiRefDescANetSnifferLearn", "Sniffer learned data"},
+};
+static const ApiRow API_ROWS_19[] PROGMEM = {
+  {F_CAN, 'G', "/api/can/status", "apiRefDescACanStatus", "CAN bus status"},
+  {F_CAN, 'G', "/api/can/frames", "apiRefDescACanFrames", "Recent CAN frames"},
+  {F_CAN, 'G', "/api/can/config", "apiRefDescACanConfig", "CAN configuration"},
+  {F_CAN, 'P', "/api/can/clear", "apiRefDescACanClear", "Clears CAN buffers/counters"},
+  {F_CAN, 'P', "/api/can/restart", "apiRefDescACanRestart", "Restarts CAN interface"},
+};
+static const ApiRow API_ROWS_20[] PROGMEM = {
+  {F_DUALFILE, 'G', "/api/dualfile/list", "apiRefDescADualfileList", "Lists files (dual pane)"},
+  {F_DUALFILE, 'P', "/api/dualfile/copy", "apiRefDescADualfileCopy", "Copies a file"},
+  {F_DUALFILE, 'G', "/api/dualfile/view", "apiRefDescADualfileView", "Views a file"},
+  {F_DUALFILE, 'P', "/api/dualfile/write", "apiRefDescADualfileWrite", "Writes a file"},
+};
+static const ApiRow API_ROWS_21[] PROGMEM = {
+  {F_TDK, 'G', "/api/tdk-lambda-available", "apiRefDescATdkLambdaAvailable", "TDK-Lambda availability"},
+  {F_TDK, 'G', "/api/tdk-lambda-status", "apiRefDescATdkLambdaStatus", "TDK-Lambda status"},
+  {F_TDK, 'G', "/api/tdk-lambda-commands", "apiRefDescATdkLambdaCommands", "TDK-Lambda command log"},
+  {F_TDK, 'G', "/api/tdk-lambda-log", "apiRefDescATdkLambdaLog", "TDK-Lambda device log"},
+  {F_TDK, 'G', "/api/tdk-lambda-config", "apiRefDescATdkLambdaConfig", "TDK-Lambda configuration"},
+  {F_TDK, 'P', "/api/tdk-lambda-config", "apiRefDescATdkLambdaConfig02", "Saves TDK-Lambda configuration"},
+  {F_TDK, 'G', "/api/tdk-lambda-samples", "apiRefDescATdkLambdaSamples", "TDK-Lambda samples"},
+  {F_TDK, 'G', "/api/tdk-lambda-csv", "apiRefDescATdkLambdaCsv", "TDK-Lambda CSV export"},
+  {F_TDK, 'P', "/api/tdk-lambda-send", "apiRefDescATdkLambdaSend", "Sends command to TDK-Lambda"},
+  {F_TDK, 'P', "/api/tdk-lambda-clear", "apiRefDescATdkLambdaClear", "Clears TDK-Lambda log/state"},
+  {F_TDK, 'P', "/api/tdk-lambda-csv-flush", "apiRefDescATdkLambdaCsvFlush", "Flushes TDK-Lambda CSV"},
+  {F_TDK, 'P', "/api/tdk-lambda-selftest", "apiRefDescATdkLambdaSelftest", "Runs TDK-Lambda self-test"},
+  {F_TDK, 'P', "/api/tdk-lambda-rs232-defaults", "apiRefDescATdkLambdaRs232Defaults", "Applies TDK-Lambda RS232 defaults"},
+  {F_TDK, 'G', "/api/tdk-program", "apiRefDescATdkProgram", "TDK program state"},
+  {F_TDK, 'P', "/api/tdk-program", "apiRefDescATdkProgram02", "Saves TDK program"},
+  {F_TDK, 'P', "/api/tdk-program-start", "apiRefDescATdkProgramStart", "Starts TDK program"},
+  {F_TDK, 'P', "/api/tdk-program-stop", "apiRefDescATdkProgramStop", "Stops TDK program"},
+};
+static const ApiRow API_ROWS_22[] PROGMEM = {
+  {F_TOUCH7, 'G', "/api/touch7-config", "apiRefDescATouch7Config", "Touch7 configuration"},
+  {F_TOUCH7, 'G', "/api/touch7-forecast", "apiRefDescATouch7Forecast", "Touch7 weather forecast"},
+  {F_TOUCH7, 'P', "/api/touch7-weather-refresh", "apiRefDescATouch7WeatherRefresh", "Refreshes Touch7 weather"},
+  {F_TOUCH7, 'G', "/api/touch7-geo", "apiRefDescATouch7Geo", "Touch7 geolocation"},
+  {F_TOUCH7, 'G', "/api/touch7-autoloc", "apiRefDescATouch7Autoloc", "Touch7 auto-location"},
+  {F_TOUCH7, 'P', "/api/touch7-tap", "apiRefDescATouch7Tap", "Touch7 tap event"},
+  {F_TOUCH7, 'G', "/api/touch7-frame", "apiRefDescATouch7Frame", "Touch7 frame/screenshot"},
+  {F_TOUCH7, 'G', "/api/touch7-pclk", "apiRefDescATouch7Pclk", "Touch7 panel clock info"},
+  {F_TOUCH7, 'P', "/api/touch7-peer-refresh", "apiRefDescATouch7PeerRefresh", "Refreshes Touch7 peers"},
+  {F_TOUCH7, 'G', "/api/falas", "apiRefDescAFalas", "Falas (speech) list/status"},
+  {F_TOUCH7, 'P', "/api/falas-play", "apiRefDescAFalasPlay", "Plays a fala"},
+  {F_TOUCH7, 'P', "/api/falas-delete", "apiRefDescAFalasDelete", "Deletes a fala"},
+};
+static const ApiRow API_ROWS_23[] PROGMEM = {
+  {F_UNIKON, 'G', "/api/unikon-status", "apiRefDescAUnikonStatus", "Unikon status"},
+  {F_UNIKON, 'G', "/api/unikon-arrivals", "apiRefDescAUnikonArrivals", "Unikon arrivals"},
+  {F_UNIKON, 'G', "/api/unikon-registrations", "apiRefDescAUnikonRegistrations", "Unikon registrations"},
+  {F_UNIKON, 'G', "/api/unikon-contests", "apiRefDescAUnikonContests", "Unikon contests"},
+  {F_UNIKON, 'G', "/api/unikon-pombal", "apiRefDescAUnikonPombal", "Unikon loft/pombal data"},
+  {F_UNIKON, 'P', "/api/unikon-sync-pombal", "apiRefDescAUnikonSyncPombal", "Syncs Unikon pombal"},
+  {F_UNIKON, 'P', "/api/unikon-email-pombal", "apiRefDescAUnikonEmailPombal", "Emails Unikon pombal report"},
+  {F_UNIKON, 'P', "/api/unikon-poll", "apiRefDescAUnikonPoll", "Polls Unikon device"},
+  {F_UNIKON, 'P', "/api/unikon-sync-zp", "apiRefDescAUnikonSyncZp", "Syncs Unikon ZP"},
+  {F_UNIKON, 'P', "/api/unikon-poll-w", "apiRefDescAUnikonPollW", "Polls Unikon (W)"},
+  {F_UNIKON, 'P', "/api/unikon-sync-calendar", "apiRefDescAUnikonSyncCalendar", "Syncs Unikon calendar"},
+  {F_UNIKON, 'P', "/api/unikon-reset", "apiRefDescAUnikonReset", "Resets Unikon state"},
+};
+static const ApiRow API_ROWS_24[] PROGMEM = {
+  {F_BRICON, 'G', "/api/bricon-status", "apiRefDescABriconStatus", "Bricon status"},
+  {F_BRICON, 'G', "/api/bricon-arrivals", "apiRefDescABriconArrivals", "Bricon arrivals"},
+  {F_BRICON, 'G', "/api/bricon-registrations", "apiRefDescABriconRegistrations", "Bricon registrations"},
+  {F_BRICON, 'G', "/api/bricon-contests", "apiRefDescABriconContests", "Bricon contests"},
+  {F_BRICON, 'G', "/api/bricon-pombal", "apiRefDescABriconPombal", "Bricon loft/pombal data"},
+  {F_BRICON, 'P', "/api/bricon-config", "apiRefDescABriconConfig", "Saves Bricon configuration"},
+  {F_BRICON, 'P', "/api/bricon-poll", "apiRefDescABriconPoll", "Polls Bricon device"},
+  {F_BRICON, 'P', "/api/bricon-sync-pombal", "apiRefDescABriconSyncPombal", "Syncs Bricon pombal"},
+  {F_BRICON, 'P', "/api/bricon-sync-calendar", "apiRefDescABriconSyncCalendar", "Syncs Bricon calendar"},
+  {F_BRICON, 'P', "/api/bricon-reset", "apiRefDescABriconReset", "Resets Bricon state"},
+  {F_BRICON, 'P', "/api/bricon-email-pombal", "apiRefDescABriconEmailPombal", "Emails Bricon pombal report"},
+};
 static const ApiSec API_SECS[] PROGMEM = {
   {F_NONE, "apiRefSecStatus", "Status & Monitor", API_ROWS_0, 11 },
   {F_NONE, "apiRefSecConfig", "Config Global", API_ROWS_1, 4 },
@@ -286,9 +509,18 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_CAMERA, "apiRefSecCamera", "Camera", API_ROWS_12, 3 },
   {F_UDA1334A, "apiRefSecAudio", "Audio / Radio", API_ROWS_13, 17 },
   {F_NONE, "apiRefSecAccess", "Access Control", API_ROWS_14, 4 },
-  {F_DO_OUT, "apiRefSecDigitalOut", "Digital Outputs", API_ROWS_15, 2 },
+  {F_DO_OUT, "apiRefSecDigitalOut", "Digital Outputs", API_ROWS_15, 3 },
+  {F_IR, "apiRefSecIr", "IR / Climate", API_ROWS_16, 19 },
+  {F_WEATHER, "apiRefSecWeather", "Weather", API_ROWS_17, 4 },
+  {F_NET_SNIFFER, "apiRefSecNetSniffer", "Network Sniffer", API_ROWS_18, 8 },
+  {F_CAN, "apiRefSecCan", "CAN Bus", API_ROWS_19, 5 },
+  {F_DUALFILE, "apiRefSecDualfile", "Dual File Manager", API_ROWS_20, 4 },
+  {F_TDK, "apiRefSecTdk", "TDK-Lambda", API_ROWS_21, 17 },
+  {F_TOUCH7, "apiRefSecTouch7", "Touch7 / Falas", API_ROWS_22, 12 },
+  {F_UNIKON, "apiRefSecUnikon", "Unikon", API_ROWS_23, 12 },
+  {F_BRICON, "apiRefSecBricon", "Bricon", API_ROWS_24, 11 },
 };
-static const uint8_t API_SEC_COUNT = 16;
+static const uint8_t API_SEC_COUNT = 25;
 
 inline bool apiFeatOn(uint8_t f) {
   switch (f) {
@@ -318,6 +550,30 @@ inline bool apiFeatOn(uint8_t f) {
 #else
       return false;
 #endif
+    case F_IR: return ENABLE_IR_CLIMATE == 1;
+    case F_WEATHER: return ENABLE_WEATHER_STATION == 1;
+    case F_NET_SNIFFER: return ENABLE_NET_SNIFFER == 1;
+    case F_CAN: return ENABLE_CAN == 1;
+    case F_DUALFILE: return ENABLE_DUALFILE == 1;
+    case F_TDK: return ENABLE_TDK_LAMBDA == 1;
+    case F_TOUCH7:
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
+      return true;
+#else
+      return false;
+#endif
+    case F_USB_SERVER: return ENABLE_USBIP_SERVER == 1;
+    case F_UNIKON: return ENABLE_UNIKON == 1;
+    case F_BRICON: return ENABLE_BRICON == 1;
+    case F_BUZZER: return ENABLE_BUZZER == 1;
+    case F_IPG: return ENABLE_IPG_LASER == 1;
+    case F_FTP: return ENABLE_FTP_CLIENT == 1;
+    case F_HX711: return ENABLE_HX711 == 1;
+    case F_INA226: return ENABLE_INA226 == 1;
+    case F_MAX31865: return ENABLE_MAX31865 == 1;
+    case F_SOUND: return ENABLE_SOUND_SENSOR == 1;
+    case F_BH1750: return ENABLE_BH1750 == 1;
+    case F_DISPLAY: return ENABLE_LCD_SCREEN == 1;
     default: return false;
   }
 }
