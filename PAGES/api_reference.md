@@ -1,27 +1,12 @@
 # API Reference — `/api-reference`
 
-> One-stop reference for the **API reference page**: purpose, layout, filters/navigation,
-> client logic, backing data source, feature-flag filtering engine and i18n. Written for
-> both humans and AI agents.
-
-> Screenshot: `desktop/api_reference.png` (1440 × 6735, **smoke capture** — no live board
-> serves the route: the flag is 0 in `user_config.h` and in every pack). Rendered from this
-> asset with the page shell of `streamPageShellStart()` and the `_F` object of the Waveshare
-> pack, all 16 `<details>` opened; `_F` filters out the six sections that pack has off (RS232,
-> Sensores, Modbus, GRBL, Câmara, Áudio) leaving 10 sections / 97 rows. It documents
-> **APIR-6** (each `▶` try-button is rendered by `core.css` as a full-width pill on its own
-> line) and **APIR-7** (PT fallbacks). Index and proof in `desktop/README.md` §3.12.
+> Reference for the **API reference page**: purpose, layout, data source and filtering. Written for humans and AI agents.
 
 ---
 
 ## 1. Objective
 
-Browsable catalog of the firmware HTTP API surface: 16 collapsible per-feature sections
-listing method + route + description for 274 `/api` endpoints (173 GET + 154 POST routes
-in the registry). Every `GET` row is live-probed —
-clicking the route opens a pretty-printed JSON response in a new tab, and a `▶` try-button
-expands the response inline. Sections/rows not compiled into the firmware are hidden
-client-side via injected feature flags. Fully stateless: no forms, no saves.
+Browsable catalog of the HTTP API endpoints that exist in the **built pack**. Each row shows the API name and a clickable route link (GET rows also fetch/expand the response inline). The list is pack-specific: only endpoints whose feature flags are enabled for that pack are emitted.
 
 ---
 
@@ -30,14 +15,15 @@ client-side via injected feature flags. Fully stateless: no forms, no saves.
 | Item | Value |
 |---|---|
 | Page URL | `GET /api-reference` |
-| Feature flag | `ENABLE_API_REFERENCE_PAGE` (`chatgpt/src/config_defaults.h:102-103`, default `1`); forced `0` in `chatgpt/user_config.h:285` and in packs `radio`, `environment`, `psram`, `cam`, `waveshare`, `rambox` (e.g. `chatgpt/packs/pack_waveshare.h:159-160`, `chatgpt/packs/pack_rambox.h:116-117`) |
-| WiFi server | `chatgpt/src/webpages/routes/web_routes_core.cpp:273-292` — streams via `streamApiReferencePage()` |
-| Ethernet (W5500) | `chatgpt/src/ethernet_bootstrap_routes.h:235` (`GET /api-reference` branch) → `streamSharedApiReferencePage()` (`chatgpt/src/web_shared_pages.cpp:260`; decl `chatgpt/src/web_shared_pages.h:71`) |
-| Registry entry | `{"GET", "/api-reference"}` (`chatgpt/src/webpages/routes/route_registry_api.cpp:295`, 173 GET + 154 POST routes total, 274 under `/api`) |
-| Manifests | `PAGE("/api-reference", ENABLE_API_REFERENCE_PAGE)` in `chatgpt/src/webpages/handlers_unified/test_manifest_handler.cpp:313` and `chatgpt/src/webpages/handlers_unified/selftest_handler.cpp:164` |
-| Home link | `SYSTEM_SECTION_API_REF_BUTTON` gated at `chatgpt/src/webpages/renderers/home_page_renderer.h:412`; also linked from `chatgpt/src/webpages/assets/fragments_system_asset.cpp:21` (`"🔌 Referência de API"`) |
-| Auth | WiFi: `ensureBasicAuth` + `allowHtmlClient` (`web_routes_core.cpp:275-276`) — subject to session limits |
-| Caching | `Cache-Control: no-cache, no-store, must-revalidate`, **no ETag** (`web_routes_core.cpp:285`) |
+| Feature flag | `ENABLE_API_REFERENCE_PAGE` (`chatgpt/src/config_defaults.h`, default `1`); enabled per-pack in `chatgpt/user_config.h` / pack headers as needed |
+| WiFi server | `chatgpt/src/webpages/routes/web_routes_core.cpp` (`/api-reference`, `/api-reference/`, GET) |
+| Ethernet (W5500) | `chatgpt/src/ethernet_bootstrap_routes.h` → `streamSharedApiReferencePage()` (`chatgpt/src/web_shared_pages.*`) |
+| Renderer | `chatgpt/src/webpages/renderers/api_reference_renderer.h` (`streamApiReferencePage`) |
+| Data matrix (single source) | `chatgpt/src/webpages/renderers/api_reference_data.h` (`ApiSec`/`ApiRow` + `apiFeatOn()`) |
+| Page fragment | `chatgpt/src/webpages/assets/page_api_reference_asset.h` |
+| Home link | `SYSTEM_SECTION_API_REF_BUTTON` in `chatgpt/src/webpages/renderers/home_page_renderer.h`, placed before Firmware Update (OTA); shown when `ENABLE_API_REFERENCE_PAGE==1` (including PACK_P4_MODBUS) |
+| Auth | WiFi: `ensureBasicAuth` + `allowHtmlClient` |
+| Caching | `Cache-Control: no-cache, no-store, must-revalidate`, no ETag |
 
 Renderer order: shell (`streamPageShellStart`) → `<script>var _F={...}</script>` → `API_REFERENCE_PAGE` (HTML + inline JS) → auto-JS footer → shell end (`chatgpt/src/webpages/renderers/api_reference_renderer.h:11-45`).
 

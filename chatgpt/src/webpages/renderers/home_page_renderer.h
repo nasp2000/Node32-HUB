@@ -480,7 +480,7 @@ inline void streamHomePageToPrint(Print& out,
 #if ENABLE_PAGE_ACCESS==1
                 out.print(FPSTR(SYSTEM_SECTION_ACCESS_BUTTON));
 #endif
-#if ENABLE_API_REFERENCE_PAGE==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
+#if ENABLE_API_REFERENCE_PAGE==1
                 out.print(FPSTR(SYSTEM_SECTION_API_REF_BUTTON));
 #endif
 #if ENABLE_OTA==1
