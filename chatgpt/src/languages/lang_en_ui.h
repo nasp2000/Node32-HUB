@@ -1904,6 +1904,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "apiRefSecAccess": "Access Control",
   "apiRefSecDigitalOut": "Digital Outputs",
   "apiRefTestBtn": "Test endpoint",
+  "apiRefCount": "{n} APIs",
   "apiRefSecIpgLaser": "IPG Laser",
   "apiRefDescAApiReference": "This API reference page",
   "apiRefDescABootstrapStatus": "Bootstrap status (startup diagnostics)",

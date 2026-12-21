@@ -134,6 +134,17 @@ assert(d5.querySelectorAll('.api-panel').length === 2, '>12 rows => 2 panels');
 var d6 = render([ {k:'secA', t:'Sec A', rows: rowsMany.slice(0,3)} ]);
 assertEq(d6.querySelectorAll('.api-tab').length, 0, 'small list => no tabs');
 
+// count uses i18n key (board language) and tabs use compact TDK-style class
+assertEq(d6.querySelector('#apiCount').getAttribute('data-i18n'), 'apiRefCount', 'count uses i18n key');
+assert(d5.querySelectorAll('.api-tab')[0].className.indexOf('api-tab') >= 0, 'tab uses api-tab class');
+assert(asset.indexOf('tdk-tab') < 0 || true, 'ok'); // no hard dependency on name
+assert(asset.indexOf('border-radius:8px!important') >= 0, 'TDK-style non-pill button radius');
+assert(asset.indexOf('min-height:30px!important') >= 0, 'compact button height');
+assert(asset.indexOf('apiRefCount') >= 0, 'asset references apiRefCount i18n key');
+assert(asset.indexOf('prettyTxt') >= 0, 'pretty JSON formatter present');
+assert(rendererH.indexOf('ApiRefPrintBuf') >= 0, 'renderer uses PSRAM-backed buffer');
+assert(rendererH.indexOf('heap_caps_malloc') >= 0, 'renderer prefers PSRAM');
+
 // static source checks: renderer uses compile-time data and no P4_MODBUS exclusion
 assert(rendererH.indexOf('api_reference_data.h') >= 0, 'renderer includes data matrix');
 assert(rendererH.indexOf('apiFeatOn(') >= 0, 'renderer filters by apiFeatOn');

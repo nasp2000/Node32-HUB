@@ -35,14 +35,15 @@ Renderer order: shell (`streamPageShellStart`) → `<script>var _AR=[...]</scrip
 div.page.api-reference > div.wrap
  ├ div.actions.nav-inicio > a.btn[href='/'][data-i18n='btnHome']  ← first child
  ├ H1 "🔍 API Reference"  [data-i18n='apiRefTitle']  (English fallback)
- ├ div.api-tabs       (only when total rows > 12 — one .api-tab per group/chunk)
+ ├ p#apiCount[data-i18n='apiRefCount']  (count follows board language)
+ ├ div.api-tabs       (only when total rows > 12 — one compact .api-tab per group/chunk)
  ├ div.api-body       (one .api-panel per group; 'on' class = visible)
  │   └ div.api-list > div.api-row-wrap*  (one per endpoint)
  │       └ div.api-row
  │           ├ span.m.g|p|d     (GET|POST|DEL badge)
  │           ├ span.api-name    (i18n name, fallback English)
  │           └ a.api-route      (clickable /api/... or /cam/... link)
- └ <script>  (builds rows from window._AR; GET rows also fetch inline)
+ └ <script>  (builds rows from window._AR; GET rows fetch pretty JSON inline)
 ```
 
 The list is **vertical**: every line is one API — name plus a clickable endpoint link.
@@ -67,10 +68,9 @@ No form inputs (`<input>`/`<select>`/submit). All interaction:
 | Control | Behaviour |
 |---|---|
 | 🏠 Home link (`btnHome`) | link `/` — first child of `.wrap` |
-| `.api-tab` button | switch visible `.api-panel` (only rendered when `total > 12`) |
-| `.api-route` link (all rows) | clickable route; opens target `_blank` by default |
-| `.api-route` on GET rows | `preventDefault` → `fetch(route,{cache:'no-store'})` → pretty JSON (raw-text fallback) shown in `<pre class="api-pre">` under the row; clicking again toggles it; on network error opens route in new tab |
-| Post/DEL rows | link only — no inline fetch (avoids accidental writes) |
+| `.api-tab` button | switch visible `.api-panel` (only rendered when `total > 12`); compact TDK-style rectangular button (no pill), overrides core.css `!important` |
+| `.api-route` link (GET) | `preventDefault` → `fetch(route,{cache:'no-store'})` → pretty-printed JSON (raw-text fallback) shown in `<pre class="api-pre">`; click again toggles; on network error opens route in new tab |
+| `.api-route` link (POST/DEL) | shows a pretty-printed method/URL note inline (no accidental write) and keeps the route available |
 
 ---
 
@@ -83,9 +83,13 @@ No form inputs (`<input>`/`<select>`/submit). All interaction:
 - **Grouping** — `useTabs = total > 12`. Sections with >12 rows are chunked into
   12-row groups; tabs are created only in tab mode. Non-tab mode shows simple section
   headings.
-- **Click-to-test** — GET links call `fetch` with `{cache:'no-store'}` and render the
-  response inline in a `<pre>`; errors fall back to `window.open`. POST/DEL keep
-  normal links.
+- **i18n** — names/sections use `data-i18n`; count uses `apiRefCount` (`{n}`) and
+  tab/heading labels are refreshed from `window._lang` on `data-i18n-ready`, so the
+  page follows the board language setting.
+- **Click-to-test** — GET links `fetch` with `{cache:'no-store'}` and render a
+  pretty-printed JSON response (`JSON.stringify(JSON.parse(t),null,2)`, raw fallback)
+  inline in a `<pre>`; errors fall back to `window.open`. POST/DEL show a pretty
+  method/URL note (no accidental write).
 - **auto.js exemption** — the firmware-version hard-reload check skips this page and
   `/status` (`chatgpt/src/webpages/auto_js.h`).
 
@@ -111,15 +115,16 @@ clicks are read-only probes; POST/DEL are links only.
 
 `streamApiReferencePage()` iterates `API_SECS` and `apiFeatOn(feat)` in
 `api_reference_data.h`; each enabled section emits only its enabled rows as
-`var _AR=[...]`. Feature helpers use the real firmware macros: e.g.
-`F_IR = ENABLE_IR_CLIMATE`, `F_WEATHER = ENABLE_WEATHER_STATION`,
-`F_NET_SNIFFER = ENABLE_NET_SNIFFER`, `F_CAN = ENABLE_CAN`,
-`F_DUALFILE = ENABLE_DUALFILE`, `F_TDK = ENABLE_TDK_LAMBDA`,
-`F_TOUCH7` (`SELECTED_PACK == PACK_S3_TOUCH7`), `F_USB_SERVER = ENABLE_USBIP_SERVER`,
-`F_UNIKON`, `F_BRICON`, `F_BUZZER`, `F_IPG`, `F_FTP`, plus the pre-existing
-RS232/sensor/SD/Modbus/GRBL/Camera/Audio gates. The renderer has no `PACK_P4_MODBUS`
+`var _AR=[...]`. Feature helpers use the real firmware macros (IR/weather/sniffer/
+CAN/dualfile/TDK/Touch7/USB-server/Unikon/Bricon/buzzer/IPG/FTP plus
+RS232/sensor/SD/Modbus/GRBL/Camera/Audio). The renderer has no `PACK_P4_MODBUS`
 exclusion; the home button is emitted for all packs when
 `ENABLE_API_REFERENCE_PAGE==1`.
+
+Heap/PSRAM: `_AR` JSON is assembled into a PSRAM-backed `ApiRefPrintBuf`
+(`heap_caps_malloc` SPIRAM, fallback heap, grows by realloc) and written in one
+chunk, avoiding many tiny chunked `Print` writes. The page fragment itself stays in
+PROGMEM.
 
 ---
 
