@@ -311,7 +311,7 @@
 
 // --- 2J - BUILD OPTIONS ---------------------------------------------------
   #define ENABLE_DEBUG_LOGS         0   // Verbose debug logging      (default: 1, keep 0 in production)
-  #define ENABLE_API_REFERENCE_PAGE 0   // /api-reference page        (default: 1, saves flash when 0)
+  #define ENABLE_API_REFERENCE_PAGE 1   // /api-reference page        (default: 1, saves flash when 0)
 //  #define ENABLE_SENSOR_CONFIG_PAGE 1   // Sensor config web page     (default: 1)
   #define ENABLE_STRUCTURES_PAGE    0   // Amada ISQ20 welding page   (default: 1)
 // #define ENABLE_OTA                1   // OTA firmware update        (default: 1)
