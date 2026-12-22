@@ -189,6 +189,7 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
         req->send(hresp.code, hresp.contentType, hresp.body);
     });
 
+    registerRoutePresence("POST", "/api/restart");
     server.on("/api/restart", HTTP_POST, [&context](AsyncWebServerRequest* req) {
         if (!context.ensureBasicAuth(req)) return;
         HeavyApiRequestGuard guard(req, "/api/restart", 5000UL);
@@ -200,6 +201,7 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
         performRestartActions();
     });
 
+    registerRoutePresence("POST", "/api/test");
     server.on("/api/test", HTTP_POST, [&context](AsyncWebServerRequest* req) {
         if (!context.ensureBasicAuth(req)) return;
         HttpRequest hreq;
@@ -236,6 +238,7 @@ static void registerCoreAdminRoutes(AsyncWebServer& server, const WebRouteContex
     registerApiRoute("GET", "/api/db25-inject", handleDb25InjectGet);
 #endif
 
+    registerRoutePresence("POST", "/api/factory-reset");
     server.on("/api/factory-reset", HTTP_POST, [&context](AsyncWebServerRequest* req) {
         if (!context.ensureBasicAuth(req)) return;
         HttpRequest hreq;

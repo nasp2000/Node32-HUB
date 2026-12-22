@@ -172,6 +172,7 @@ static void registerUda1334aApiRoutes(AsyncWebServer& server, const WebRouteCont
     registerApiRoute("POST", "/api/radio/upnp/discover", handleUpnpDiscoverPost);
 
     // POST /api/uda1334a-config (body accum)
+    registerRoutePresence("POST", "/api/uda1334a-config");
     server.on("/api/uda1334a-config", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -181,6 +182,7 @@ static void registerUda1334aApiRoutes(AsyncWebServer& server, const WebRouteCont
         });
 
     // POST /api/radio/queue (body accum)
+    registerRoutePresence("POST", "/api/radio/queue");
     server.on("/api/radio/queue", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,

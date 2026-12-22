@@ -1,5 +1,6 @@
 // Handlers for system and RS232 command APIs.
 
+#include "../routes/route_registry_api.h"
 #include "command_api_handler.h"
 
 #include <Arduino.h>
@@ -269,6 +270,11 @@ void sendRs232CommandJsonResponse(AsyncWebServerRequest* request, const String& 
 
 void registerCommandApiRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     (void)context;
+    registerRoutePresence("POST", "/api/system-command");
+    registerRoutePresence("POST", "/api/rs232-command");
+#if ENABLE_MODBUS==1
+    registerRoutePresence("POST", "/api/modbus-command");
+#endif
 
     server.on(
         "/api/system-command",

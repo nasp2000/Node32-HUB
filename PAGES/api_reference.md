@@ -6,7 +6,7 @@
 
 ## 1. Objective
 
-Browsable catalog of the HTTP API endpoints that exist in the **built pack**. Each row shows the API name and a clickable route link (GET rows also fetch/expand the response inline). The list is pack-specific: only endpoints whose feature flags are enabled for that pack are emitted.
+Browsable catalog of the HTTP API endpoints that exist in the **built pack**. Each row shows the API name and a clickable route link (GET rows also fetch/expand the response inline). The list is pack-specific: only rows whose feature flags are enabled **and** whose `method + path` is actually registered in the current build are emitted (via `isRouteRegistered()`).
 
 ---
 
@@ -25,7 +25,7 @@ Browsable catalog of the HTTP API endpoints that exist in the **built pack**. Ea
 | Auth | WiFi: `ensureBasicAuth` + `allowHtmlClient` |
 | Caching | `Cache-Control: no-cache, no-store, must-revalidate`, no ETag |
 
-Renderer order: shell (`streamPageShellStart`) → `<script>var _AR=[...]</script>` (compile-time, pack-filtered) → `API_REFERENCE_PAGE` (HTML + inline JS) → auto-JS footer → shell end (`chatgpt/src/webpages/renderers/api_reference_renderer.h`).
+Renderer order: shell (`streamPageShellStart`) → `<script>var _AR=[...]</script>` (pack-filtered by feature flags and registered-route presence) → `API_REFERENCE_PAGE` (HTML + inline JS) → auto-JS footer → shell end (`chatgpt/src/webpages/renderers/api_reference_renderer.h`).
 
 ---
 
@@ -47,17 +47,17 @@ div.page.api-reference > div.wrap
 ```
 
 The list is **vertical**: every line is one API — name plus a clickable endpoint link.
-No tables, no `<details>`, no runtime `_F` feature hiding. The data is emitted at
-compile time by `api_reference_renderer.h` from the single matrix in
-`api_reference_data.h` (26 sections, 389 rows; all `/api` routes in
-`route_registry_api.cpp` plus static routes such as `/api/status` and
-`/api/firmware-upload`). Section counts match their row arrays exactly — the
-renderer iterates by that count, so stale counts would silently drop endpoints. Only rows whose feature flag is enabled in the built pack
-are emitted into `window._AR`.
+No tables, no `<details>`, no runtime `_F` feature hiding. The data is emitted by
+`api_reference_renderer.h` from the single matrix in
+`api_reference_data.h` (26 sections, 389 rows). Section counts match their row arrays
+exactly — the renderer iterates by that count, so stale counts would silently drop
+endpoints. Only rows whose feature flag is enabled in the built pack **and** whose
+method+path is registered at runtime (`isRouteRegistered()` in
+`route_registry_api.cpp`) are emitted into `window._AR`, and tab counts are computed
+from those visible rows only.
 
 When a pack has more than ~12 rows, groups are shown as tabs (`.api-tb` +
-`.api-panel`). Any single section with more than 12 rows is split into 12-row chunks
-named `Section (1)`, `Section (2)`, …; the rest stay one tab per section.
+`.api-panel`), one tab per section (full label, wrapping, no chunking).
 
 ---
 
@@ -97,8 +97,11 @@ No form inputs (`<input>`/`<select>`/submit). All interaction:
 
 ## 6. Server API
 
-No dedicated JSON endpoint. The list is compile-time data from
-`api_reference_data.h`, not generated at runtime from `route_registry_api.cpp`.
+No dedicated JSON endpoint. The list comes from the static matrix in
+`api_reference_data.h`, filtered at render time against the live registration
+tables in `route_registry_api.cpp` (`s_routes`, `s_pageGet`, `s_presence`, plus the
+six Ethernet bootstrap GETs when `ENABLE_ETHERNET==1`). Manual `server.on()` routes
+in the matrix call `registerRoutePresence()` next to their registration.
 Runtime fetch issued by the page: `GET <any GET route>` when its link is clicked
 (no base-URL bootstrap anymore — links use the route directly).
 
@@ -111,15 +114,16 @@ clicks are read-only probes; POST/DEL are links only.
 
 ---
 
-## 8. Runtime engine (compile-time filtering)
+## 8. Runtime engine (feature + registration filtering)
 
 `streamApiReferencePage()` iterates `API_SECS` and `apiFeatOn(feat)` in
-`api_reference_data.h`; each enabled section emits only its enabled rows as
-`var _AR=[...]`. Feature helpers use the real firmware macros (IR/weather/sniffer/
-CAN/dualfile/TDK/Touch7/USB-server/Unikon/Bricon/buzzer/IPG/FTP plus
-RS232/sensor/SD/Modbus/GRBL/Camera/Audio). The renderer has no `PACK_NODE32_TCP`
-exclusion; the home button is emitted for all packs when
-`ENABLE_API_REFERENCE_PAGE==1`.
+`api_reference_data.h`; each enabled section emits only rows passing both
+`apiFeatOn(row.feat)` and `apiRowRegistered(row.method, row.route)` →
+`isRouteRegistered()` (`route_registry_api.cpp`), as `var _AR=[...]`. Feature
+helpers use the real firmware macros (IR/weather/sniffer/CAN/dualfile/TDK/Touch7/
+USB-server/Unikon/Bricon/buzzer/IPG/FTP plus RS232/sensor/SD/Modbus/GRBL/Camera/
+Audio). The renderer has no `PACK_NODE32_TCP` exclusion; the home button is emitted
+for all packs when `ENABLE_API_REFERENCE_PAGE==1`.
 
 Heap/PSRAM: `_AR` JSON is assembled into a PSRAM-backed `ApiRefPrintBuf`
 (`heap_caps_malloc` SPIRAM, fallback heap, grows by realloc) and written in one
@@ -144,8 +148,12 @@ in sync (no new keys missing).
 `tests/web/test_api_reference.js` (jsdom) asserts RS232 excludes GRBL/camera/modbus/
 radio/proximity/IR/weather/sniffer/TDK/Touch7, waveshare shows proximity+modbus,
 CNC shows GRBL, radio shows radio, Node32-IR-like matrix shows
-`/api/ir/*` + `/api/weather/*`, Node32-TCP-like shows `/api/net-sniffer/*`, and tab
-rendering for >12 rows. Full suite: `node tests/web/run_all.js` — all green;
+`/api/ir/*` + `/api/weather/*`, Node32-TCP-like shows `/api/net-sniffer/*`, tab
+rendering for >12 rows, and a cam-m regression that parses the pack flags plus
+`#if` guards around every registration and renders `_AR` with presence filtering
+(no email/OEE/inactivity/proximity/GRBL/RS232 rows; enabled camera/FTP rows kept;
+tab counts equal visible rows). Native: `tests/native/test_route_registry.cpp`
+covers presence dedup/cap/exact method+path. Full suite: `node tests/web/run_all.js`;
 `python3 tests/web/audit_i18n.py` — exit 0.
 
 ---
@@ -155,11 +163,11 @@ rendering for >12 rows. Full suite: `node tests/web/run_all.js` — all green;
 | Concern | File |
 |---|---|
 | Page HTML/CSS/JS (PROGMEM) | `chatgpt/src/webpages/assets/page_api_reference_asset.h` |
-| Renderer + `_F` injection | `chatgpt/src/webpages/renderers/api_reference_renderer.h` |
+| Renderer + feature/registration filter | `chatgpt/src/webpages/renderers/api_reference_renderer.h` |
 | WiFi route | `chatgpt/src/webpages/routes/web_routes_core.cpp:273-292` |
 | Ethernet route | `chatgpt/src/ethernet_bootstrap_routes.h:231-237` |
 | Ethernet shared wrapper | `chatgpt/src/web_shared_pages.cpp:260`, `chatgpt/src/web_shared_pages.h:71` |
-| Ground-truth endpoint list | `chatgpt/src/webpages/routes/route_registry_api.cpp` (327 entries: 173 GET + 154 POST, 274 under `/api`) |
+| Ground-truth endpoint registry | `chatgpt/src/webpages/routes/route_registry_api.{h,cpp}` (`registerApiRoute`, `registerPageGet`, `registerRoutePresence`, `isRouteRegistered`) |
 | Flag default | `chatgpt/src/config_defaults.h:102-103` (local override `chatgpt/user_config.h:285`) |
 | Home entry point | `chatgpt/src/webpages/renderers/home_page_renderer.h:412` |
 | Manifests (self-test / test contract) | `chatgpt/src/webpages/handlers_unified/selftest_handler.cpp:160`, `.../test_manifest_handler.cpp:291` |

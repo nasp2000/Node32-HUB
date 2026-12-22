@@ -271,6 +271,7 @@ void registerRs232TemplateRoutes(AsyncWebServer& server, const WebRouteContext& 
         sendRs232TemplatesList(request);
     });
 
+    registerRoutePresence("POST", "/api/rs232-templates");
     server.on(
         "/api/rs232-templates",
         HTTP_POST,
@@ -419,6 +420,7 @@ void registerRs232TemplateRoutes(AsyncWebServer& server, const WebRouteContext& 
             sendRs232TemplatesSnapshot(request, true);
         });
 
+    registerRoutePresence("DELETE", "/api/rs232-templates");
     server.on("/api/rs232-templates", HTTP_DELETE, [](AsyncWebServerRequest* request) {
         if (!request->hasParam("name")) {
             request->send(400, "application/json", "{\"success\":false,\"error\":\"missing name\"}");
@@ -444,6 +446,7 @@ void registerRs232TemplateRoutes(AsyncWebServer& server, const WebRouteContext& 
         sendRs232TemplatesSnapshot(request, true);
     });
 
+    registerRoutePresence("POST", "/api/rs232-apply");
     server.on(
         "/api/rs232-apply",
         HTTP_POST,

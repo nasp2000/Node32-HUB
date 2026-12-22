@@ -8,12 +8,14 @@
 #include <ArduinoJson.h>
 
 #include "../../ConfigManager.h"
+#include "../../feature_flags.h"
 #include "../../recipient_slot_json.h" // shared slot shape incl. active (RECIP-6)
 #include "../../psram_helpers.h"
 
 extern ConfigManager configManager;
 
 void registerRecipientRoutes(AsyncWebServer& server, const WebRouteContext& context) {
+#if ENABLE_PAGE_RECIPIENTS==1
     registerPageGet("/api/recipients", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
 
@@ -93,5 +95,8 @@ void registerRecipientRoutes(AsyncWebServer& server, const WebRouteContext& cont
         serializeJson(doc, *response);
         request->send(response);
     });
-
+#else
+    (void)server;
+    (void)context;
+#endif
 }

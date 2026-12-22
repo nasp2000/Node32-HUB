@@ -19,6 +19,7 @@ extern unsigned long otaEnabledUntil;
 
 void registerOtaAdminRoutes(AsyncWebServer& server, const WebRouteContext& context) {
 #if ENABLE_OTA==1
+    registerRoutePresence("POST", "/api/firmware-upload");
     server.on(
         "/api/firmware-upload",
         HTTP_POST,

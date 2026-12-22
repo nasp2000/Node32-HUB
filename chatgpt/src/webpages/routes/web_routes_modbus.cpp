@@ -128,6 +128,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
     registerApiRoute("POST", "/api/modbus/reset-stats", handleModbusResetStatsPost);
 
     // Body-accum POST routes
+    registerRoutePresence("POST", "/api/modbus/config");
     server.on("/api/modbus/config", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -136,6 +137,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
             MbBodyAccum::config(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/modbus/poll-now");
     server.on("/api/modbus/poll-now", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -152,6 +154,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
             MbBodyAccum::pollInterval(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/modbus/rtu-write");
     server.on("/api/modbus/rtu-write", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -160,6 +163,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
             MbBodyAccum::rtuWrite(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/modbus/scan-rtu");
     server.on("/api/modbus/scan-rtu", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -168,6 +172,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
             MbBodyAccum::scanRtu(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/modbus/scan-tcp");
     server.on("/api/modbus/scan-tcp", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -176,6 +181,7 @@ void registerModbusApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
             MbBodyAccum::scanTcp(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/modbus/write");
     server.on("/api/modbus/write", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,

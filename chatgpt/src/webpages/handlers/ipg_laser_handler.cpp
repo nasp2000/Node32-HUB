@@ -48,6 +48,7 @@ static void sendIpgLaserStatus(AsyncWebServerRequest* request) {
 
 void registerIpgLaserApiRoutes(AsyncWebServer& server, const WebRouteContext& context) {
 #if ENABLE_IPG_LASER == 1
+    registerRoutePresence("POST", "/api/ipg-laser-send");
     registerPageGet("/api/ipg-laser-status", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         sendIpgLaserStatus(request);

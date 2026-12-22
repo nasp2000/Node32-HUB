@@ -1,6 +1,7 @@
 // can_handlers.cpp
 // REST API handlers for CAN bus operations.
 
+#include "../routes/route_registry_api.h"
 #include "../../languages/lang_active.h"
 #include "can_handlers.h"
 #include "../../feature_flags.h"
@@ -17,6 +18,7 @@ void registerCanApiRoutes(AsyncWebServer& server, const WebRouteContext& context
 #if ENABLE_CAN==1
 
     // POST /api/can/send — transmit one CAN frame
+    registerRoutePresence("POST", "/api/can/send");
     server.on("/api/can/send", HTTP_POST,
         [](AsyncWebServerRequest*) {},  // empty body handler (body received below)
         nullptr,
@@ -100,6 +102,7 @@ void registerCanApiRoutes(AsyncWebServer& server, const WebRouteContext& context
             String(F("{\"success\":false,\"message\":\"")) + L(activeLang->apiCanNotCompiled) + F("\"}"));
     };
     server.on("/api/can/config",  HTTP_POST, canDisabled);
+    registerRoutePresence("POST", "/api/can/send");
     server.on("/api/can/send",    HTTP_POST, canDisabled);
     (void)context;
 

@@ -390,6 +390,7 @@ void registerFilesApiRoutes(AsyncWebServer& server, const WebRouteContext& conte
         request->send(response);
     });
 
+    registerRoutePresence("POST", "/api/sd/delete-multiple");
     server.on("/api/sd/delete-multiple", HTTP_POST,
         [](AsyncWebServerRequest* request) { },
         nullptr,

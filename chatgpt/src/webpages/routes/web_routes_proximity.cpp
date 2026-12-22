@@ -135,6 +135,7 @@ static void registerProximityApiRoutes(AsyncWebServer& server, const WebRouteCon
     registerApiRoute("POST","/api/proximity/test-email",     handleProximityTestEmailPost);
 
     // Body-accum POST routes — exact match to avoid prefix shadowing.
+    registerRoutePresence("POST", "/api/proximity/config");
     server.on(AsyncURIMatcher::exact("/api/proximity/config"), HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -144,6 +145,7 @@ static void registerProximityApiRoutes(AsyncWebServer& server, const WebRouteCon
             ProxBodyAccum::config(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/proximity/shift-config");
     server.on(AsyncURIMatcher::exact("/api/proximity/shift-config"), HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -153,6 +155,7 @@ static void registerProximityApiRoutes(AsyncWebServer& server, const WebRouteCon
             ProxBodyAccum::shiftConfig(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/proximity/shiftday-emails");
     server.on(AsyncURIMatcher::exact("/api/proximity/shiftday-emails"), HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -163,6 +166,7 @@ static void registerProximityApiRoutes(AsyncWebServer& server, const WebRouteCon
         });
 
 #if defined(BOARD_HAS_TCA9554_DO) && BOARD_HAS_TCA9554_DO == 1
+    registerRoutePresence("POST", "/api/proximity/tca9554");
     server.on(AsyncURIMatcher::exact("/api/proximity/tca9554"), HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,
@@ -173,6 +177,7 @@ static void registerProximityApiRoutes(AsyncWebServer& server, const WebRouteCon
         });
 #endif
 
+    registerRoutePresence("POST", "/api/proximity/save-all");
     server.on(AsyncURIMatcher::exact("/api/proximity/save-all"), HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,

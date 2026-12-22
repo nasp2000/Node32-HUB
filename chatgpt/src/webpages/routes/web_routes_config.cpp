@@ -566,6 +566,7 @@ void registerSensorApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
 
     // ---- Body-accum POST routes (stay manual) ----------------------------------------
 #if ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1
+    registerRoutePresence("POST", "/api/sensor-config");
     server.on("/api/sensor-config", HTTP_POST,
         [](AsyncWebServerRequest* request) {},
         nullptr,
@@ -576,6 +577,7 @@ void registerSensorApiRoutes(AsyncWebServer& server, const WebRouteContext& cont
 #endif
 
 #if ENABLE_MQ135==1
+    registerRoutePresence("POST", "/api/mq135-config");
     server.on("/api/mq135-config", HTTP_POST,
         [](AsyncWebServerRequest* request) {},
         nullptr,

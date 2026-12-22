@@ -5,7 +5,13 @@
 #include <new>
 #include "../assets/page_api_reference_asset.h"
 #include "api_reference_data.h"
+#include "../routes/route_registry_api.h"
 #include "page_render_common.h"
+
+static inline bool apiRowRegistered(char method, const char* path) {
+    const char* m = (method == 'G') ? "GET" : (method == 'D') ? "DELETE" : "POST";
+    return isRouteRegistered(String(m), String(path));
+}
 
 struct ApiRefPrintBuf : Print {
     char* buf;
@@ -64,7 +70,7 @@ inline size_t streamApiReferencePage(Print& out) {
         for (uint8_t ri = 0; ri < sec.count; ri++) {
             ApiRow row;
             memcpy_P(&row, &sec.rows[ri], sizeof(row));
-            if (apiFeatOn(row.feat)) vis++;
+            if (apiFeatOn(row.feat) && apiRowRegistered(row.method, row.route)) vis++;
         }
         if (vis == 0) continue;
         if (!firstSec) { target->print(','); n++; }
@@ -76,7 +82,7 @@ inline size_t streamApiReferencePage(Print& out) {
         for (uint8_t ri = 0; ri < sec.count; ri++) {
             ApiRow row;
             memcpy_P(&row, &sec.rows[ri], sizeof(row));
-            if (!apiFeatOn(row.feat)) continue;
+            if (!apiFeatOn(row.feat) || !apiRowRegistered(row.method, row.route)) continue;
             if (!firstRow) { target->print(','); n++; }
             firstRow = false;
             target->print(F("{\"m\":\"")); target->print(row.method);

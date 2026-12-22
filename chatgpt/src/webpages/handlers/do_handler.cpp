@@ -5,6 +5,7 @@
 //   POST /api/do/set             -- set one channel: {"ch":0,"state":true}
 //                                   or set all:     {"mask":255}
 
+#include "../routes/route_registry_api.h"
 #include "do_handler.h"
 
 #if defined(BOARD_HAS_TCA9554_DO) && BOARD_HAS_TCA9554_DO == 1
@@ -22,6 +23,7 @@
 void registerDoApiRoutes(AsyncWebServer& server, const WebRouteContext& context) {
 
     // POST /api/do/set — {"ch":N,"state":true} or {"mask":M}
+    registerRoutePresence("POST", "/api/do/set");
     server.on("/api/do/set", HTTP_POST,
         [](AsyncWebServerRequest*) {},
         nullptr,

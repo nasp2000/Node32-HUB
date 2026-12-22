@@ -25,6 +25,7 @@ static void registerAccessApiRoutes(AsyncWebServer& server, const WebRouteContex
     (void)context;
 
     // POST /api/access-config — kept manual due to HeavyApiRequestGuard
+    registerRoutePresence("POST", "/api/access-config");
     server.on("/api/access-config", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         HeavyApiRequestGuard guard(request, "/api/access-config", 3000UL);

@@ -47,6 +47,7 @@ static void registerStorageAdminRoutes(AsyncWebServer& server, const WebRouteCon
 #endif
     });
 
+    registerRoutePresence("POST", "/api/sd-action");
     server.on("/api/sd-action", HTTP_POST, [&context](AsyncWebServerRequest* req) {
         if (!context.ensureBasicAuth(req)) return;
         HttpRequest hreq;

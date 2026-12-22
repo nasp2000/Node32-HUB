@@ -425,6 +425,7 @@ static void registerGrblControllerApiRoutes(AsyncWebServer& server, const WebRou
 
     // ---- Manual POST upload endpoints (body accumulators) ----
 
+    registerRoutePresence("POST", "/api/grbl/psram-upload");
     server.on("/api/grbl/psram-upload", HTTP_POST,
         [](AsyncWebServerRequest* request) { grblPsramUploadFinal(request); },
         nullptr,
@@ -433,6 +434,7 @@ static void registerGrblControllerApiRoutes(AsyncWebServer& server, const WebRou
             grblPsramUploadHandler(request, data, len, index, total);
         });
 
+    registerRoutePresence("POST", "/api/grbl/upload-gcode-stream");
     server.on("/api/grbl/upload-gcode-stream", HTTP_POST,
         [](AsyncWebServerRequest* request) { grblUploadStreamFinal(request); },
         nullptr,

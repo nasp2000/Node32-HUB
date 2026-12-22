@@ -292,3 +292,46 @@ TEST_CASE("A1b: table is GET-only and capped without crashing") {
     CHECK(t.dispatch("POST", "/a") == 0);   // POST keeps its own handler
     CHECK(t.dispatch("GET", "/a") == 1);
 }
+
+// ── Presence-only registrations: /api-reference filters by exact method+path ──
+// Production registerRoutePresence()/isRouteRegistered() also consult the API
+// and page GET tables; here the presence table alone is mirrored (dedup + cap).
+namespace {
+
+struct PresenceTable {
+    std::vector<std::pair<std::string, std::string>> entries;
+    static const size_t MAX_ENTRIES = 4;    // production ROUTE_PRESENCE_MAX scaled down
+    bool add(const std::string& method, const std::string& path) {
+        for (const auto& e : entries) if (e.first == method && e.second == path) return false;
+        if (entries.size() >= MAX_ENTRIES) return false;
+        entries.push_back({method, path});
+        return true;
+    }
+    bool has(const std::string& method, const std::string& path) const {
+        for (const auto& e : entries) if (e.first == method && e.second == path) return true;
+        return false;
+    }
+    size_t count() const { return entries.size(); }
+};
+
+}  // namespace
+
+TEST_CASE("presence matches exact method+path and deduplicates") {
+    PresenceTable t;
+    CHECK(t.add("POST", "/api/restart"));
+    CHECK_FALSE(t.add("POST", "/api/restart"));   // idempotent (setup can re-run)
+    CHECK(t.has("POST", "/api/restart"));
+    CHECK_FALSE(t.has("GET", "/api/restart"));    // method matters
+    CHECK_FALSE(t.has("POST", "/api/other"));
+    CHECK(t.count() == 1);
+}
+
+TEST_CASE("presence table is capped without crashing") {
+    PresenceTable t;
+    CHECK(t.add("POST", "/a")); CHECK(t.add("DELETE", "/a"));
+    CHECK(t.add("POST", "/b")); CHECK(t.add("POST", "/c"));
+    CHECK_FALSE(t.add("POST", "/d"));
+    CHECK(t.count() == 4);
+    CHECK(t.has("DELETE", "/a"));
+    CHECK_FALSE(t.has("POST", "/d"));
+}

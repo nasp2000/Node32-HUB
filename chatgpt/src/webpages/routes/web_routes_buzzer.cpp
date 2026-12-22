@@ -54,6 +54,7 @@ static void registerBuzzerApiRoutes(AsyncWebServer& server, const WebRouteContex
             BuzzerBodyAccum::config(request, data, len, index, total);
         });
     // POST /api/buzzer-test (body accum)
+    registerRoutePresence("POST", "/api/buzzer-test");
     server.on("/api/buzzer-test", HTTP_POST,
         [](AsyncWebServerRequest* request) { (void)request; },
         nullptr,

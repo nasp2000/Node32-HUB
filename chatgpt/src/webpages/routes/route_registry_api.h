@@ -55,3 +55,13 @@ bool isKnownApiPath(const String& path);
 // test manifest so the AI agent can discover every API without a parallel list.
 size_t registeredApiRouteCount();
 bool registeredApiRouteAt(size_t i, const char*& method, const char*& path);
+
+// Presence-only registration for routes served by manual server.on() handlers
+// (body/upload/multipart routes that cannot use registerApiRoute dispatch).
+// Makes them discoverable by isRouteRegistered() without affecting dispatch.
+void registerRoutePresence(const char* method, const char* path);
+
+// True when method+path is registered in this build (API registry, page GET
+// table, or explicit presence). Used to filter the /api-reference matrix so a
+// pack only lists endpoints that actually exist.
+bool isRouteRegistered(const String& method, const String& path);

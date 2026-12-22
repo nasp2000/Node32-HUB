@@ -88,6 +88,7 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
         request->send(hresp.code, hresp.contentType, hresp.body);
     });
 
+    registerRoutePresence("POST", "/api/config/saved_networks");
     server.on("/api/config/saved_networks", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         HttpRequest hreq;
@@ -98,6 +99,7 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
         request->send(hresp.code, hresp.contentType, hresp.body);
     });
 
+    registerRoutePresence("DELETE", "/api/config/saved_networks");
     server.on("/api/config/saved_networks", HTTP_DELETE, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         HttpRequest hreq;
@@ -117,6 +119,7 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
         request->send(hresp.code, hresp.contentType, hresp.body);
     });
 
+    registerRoutePresence("POST", "/api/config/access-point");
     server.on("/api/config/access-point", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         HttpRequest hreq;
@@ -137,6 +140,7 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
     });
 
     // --- POST: WiFi Switch Network ---
+    registerRoutePresence("POST", "/api/wifi-switch-network");
     server.on("/api/wifi-switch-network", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         HttpRequest hreq;
@@ -148,6 +152,7 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
     });
 
     // --- POST: WiFi Disable (deferred driver shutdown via timer) ---
+    registerRoutePresence("POST", "/api/wifi-disable");
     server.on("/api/wifi-disable", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;
         HttpRequest hreq;

@@ -145,9 +145,11 @@ assert(asset.indexOf('prettyTxt') >= 0, 'pretty JSON formatter present');
 assert(rendererH.indexOf('ApiRefPrintBuf') >= 0, 'renderer uses PSRAM-backed buffer');
 assert(rendererH.indexOf('heap_caps_malloc') >= 0, 'renderer prefers PSRAM');
 
-// static source checks: renderer uses compile-time data and no NODE32_TCP exclusion
+// static source checks: renderer uses compile-time data + runtime route registration filter
 assert(rendererH.indexOf('api_reference_data.h') >= 0, 'renderer includes data matrix');
 assert(rendererH.indexOf('apiFeatOn(') >= 0, 'renderer filters by apiFeatOn');
+assert(rendererH.indexOf('apiRowRegistered(') >= 0, 'renderer filters by registered route presence');
+assert(rendererH.indexOf('isRouteRegistered(') >= 0, 'renderer consults route registry');
 assert(rendererH.indexOf('PACK_NODE32_TCP') < 0, 'renderer has no NODE32_TCP exclusion');
 assert(asset.indexOf('api-row') >= 0, 'asset uses vertical list rows');
 assert(asset.indexOf('data-feat=') < 0, 'asset no longer relies on data-feat hiding');
@@ -244,5 +246,203 @@ var rsExtended = r1.concat([]);
   assert(r2.indexOf(r) < 0, 'waveshare negative: no ' + r);
 });
 
+
+// ---- cam-m regression: compiled/registered routes only ----
+// Parse cam-m flags from config_defaults.h + pack_cam.h, then evaluate the
+// #if guards around every registration to prove the packed endpoints match
+// what the runtime registry actually holds.
+var srcRoot = path.join(__dirname, '../../chatgpt/src');
+var flags = {};
+function readDefs(fp) {
+  fs.readFileSync(fp, 'utf8').split('\n').forEach(function (l) {
+    var m = l.match(/^\s*#define\s+(\w+)\s+([^\s\/\(]+)/);
+    if (m) { flags[m[1]] = /^\d+$/.test(m[2]) ? Number(m[2]) : (flags[m[2]] || 0); return; }
+    m = l.match(/^\s*#undef\s+(\w+)/);
+    if (m) delete flags[m[1]];
+  });
+}
+readDefs(path.join(srcRoot, 'config_defaults.h'));
+readDefs(path.join(__dirname, '../../chatgpt/packs/pack_cam.h'));
+
+function evalCond(expr) {
+  var e = expr.replace(/\/\/.*$/, '').replace(/defined\s*\(\s*(\w+)\s*\)/g, function (_, n) { return (flags[n] !== undefined) ? '1' : '0'; });
+  e = e.replace(/\b[A-Za-z_]\w*\b/g, function (n) { return n === 'true' ? '1' : n === 'false' ? '0' : '(flags.' + n + '||0)'; });
+  try { return !!new Function('flags', 'return (' + e + ')')(flags); } catch (ex) { return false; }
+}
+
+var activeRegs = [];
+function scanRegs(dir) {
+  fs.readdirSync(dir).forEach(function (n) {
+    var fp = path.join(dir, n), st = fs.statSync(fp);
+    if (st.isDirectory()) { scanRegs(fp); return; }
+    if (!/\.(cpp|h)$/.test(fp)) return;
+    var lines = fs.readFileSync(fp, 'utf8').replace(/\\\s*\n/g, ' ').split('\n');
+    var stack = [];
+    lines.forEach(function (l) {
+      var s = l.trim();
+      var head = s.match(/^#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$/);
+      if (head) {
+        var k = head[1], arg = head[2].trim();
+        if (k === 'if' || k === 'ifdef' || k === 'ifndef') {
+          var ex = k === 'if' ? arg : (k === 'ifdef' ? 'defined(' + arg + ')' : '!defined(' + arg + ')');
+          var parent = stack.length ? stack[stack.length - 1].active : true;
+          var v = parent && evalCond(ex);
+          stack.push({ parent: parent, active: v, taken: v });
+        } else if (k === 'elif' && stack.length) {
+          var fr = stack[stack.length - 1], v2 = fr.parent && !fr.taken && evalCond(arg);
+          fr.active = v2; if (v2) fr.taken = true;
+        } else if (k === 'else' && stack.length) {
+          var fr2 = stack[stack.length - 1]; fr2.active = fr2.parent && !fr2.taken; fr2.taken = true;
+        } else if (k === 'endif' && stack.length) stack.pop();
+        return;
+      }
+      if (stack.length && !stack[stack.length - 1].active) return;
+      if (s.indexOf('//') === 0) return;
+      var res = [
+        [s.match(/registerApiRoute\(\s*"([A-Z]+)"\s*,\s*"([^"]+)"/), function (m) { return [m[1], m[2]]; }],
+        [s.match(/registerPageGet\(\s*"([^"]+)"/), function (m) { return ['GET', m[1]]; }],
+        [s.match(/registerRoutePresence\(\s*"([A-Z]+)"\s*,\s*"([^"]+)"/), function (m) { return [m[1], m[2]]; }],
+        [s.match(/server\.on\(\s*(?:AsyncURIMatcher::exact\()?"([^"]+)"\)?\s*,\s*HTTP_([A-Z]+)/), function (m) { return [m[2], m[1]]; }]
+      ];
+      res.forEach(function (r) {
+        if (r[0]) { var pair = r[1](r[0]); activeRegs.push({ m: pair[0], p: pair[1], f: path.basename(fp) }); }
+      });
+    });
+  });
+}
+scanRegs(path.join(srcRoot, 'webpages'));
+function regActive(method, p) {
+  return activeRegs.some(function (r) { return r.m === method && r.p === p; });
+}
+
+// cam-m flags: SMTP/GOOGLE_EMAIL/PAGE_RECIPIENTS/PAGE_ALERTS/PROXIMITY/MODBUS/
+// RS232/GRBL/UDA1334A/IR/NET_SNIFFER/TDK/TOUCH7/sensors are all 0;
+// CAMERA/SDCARD/OTA/FTP_CLIENT/PAGE_FTP/API_REFERENCE_PAGE are 1.
+var camForbidden = [
+  ['POST', '/api/email-test'], ['POST', '/api/email-reset'],
+  ['GET', '/api/emailday-extra-emails'], ['POST', '/api/logday-extra-emails'],
+  ['GET', '/api/inactivity-alert-config'], ['POST', '/api/inactivity-alert-test'],
+  ['GET', '/api/oee-alert-config'], ['GET', '/api/recipient-slot'],
+  ['GET', '/api/proximity'], ['GET', '/api/modbus/live'], ['GET', '/api/rs232-status'],
+  ['GET', '/api/grbl/status'], ['GET', '/api/radio/status'],
+  ['GET', '/api/touch7-config'], ['GET', '/api/net-sniffer/status'], ['GET', '/api/ir/status']
+];
+camForbidden.forEach(function (it) {
+  assert(!regActive(it[0], it[1]), 'cam-m does not register ' + it[0] + ' ' + it[1]);
+});
+['/api/status','/api/config','/api/version','/api/camera/status','/cam/snapshot',
+ '/api/camera/config','/api/sd-status','/api/ftp-status','/api-reference'].forEach(function (p) {
+  assert(regActive('GET', p), 'cam-m registers GET ' + p);
+});
+
+var recipH = fs.readFileSync(path.join(srcRoot, 'webpages/handlers/recipients_handler.cpp'), 'utf8');
+assert(/#if ENABLE_PAGE_RECIPIENTS==1\s+registerPageGet\("\/api\/recipients"/.test(recipH),
+  'recipient GET APIs are guarded by ENABLE_PAGE_RECIPIENTS in their own handler');
+
+// Build the exact _AR that the renderer emits for cam-m (feature gate AND
+// registered route presence), render it, and check tab counts reflect it.
+var featFlags = {
+  F_RS232: 'ENABLE_RS232', F_SNIFFER: 'ENABLE_SNIFFER', F_MODBUS: 'ENABLE_MODBUS',
+  F_SENSORS: 'ENABLE_AHT20_BMP280', F_PROXIMITY: 'ENABLE_PROXIMITY', F_SDCARD: 'ENABLE_SDCARD',
+  F_OTA: 'ENABLE_OTA', F_GRBL: 'ENABLE_GRBL', F_CAMERA: 'ENABLE_CAMERA',
+  F_UDA1334A: 'ENABLE_UDA1334A', F_TELNET: 'ENABLE_TELNET', F_ETHERNET: 'ENABLE_ETHERNET',
+  F_MQ135: 'ENABLE_MQ135', F_IR: 'ENABLE_IR_CLIMATE', F_WEATHER: 'ENABLE_WEATHER_STATION',
+  F_NET_SNIFFER: 'ENABLE_NET_SNIFFER', F_CAN: 'ENABLE_CAN', F_DUALFILE: 'ENABLE_DUALFILE',
+  F_TDK: 'ENABLE_TDK_LAMBDA', F_USB_SERVER: 'ENABLE_USBIP_SERVER', F_UNIKON: 'ENABLE_UNIKON',
+  F_BRICON: 'ENABLE_BRICON', F_BUZZER: 'ENABLE_BUZZER', F_IPG: 'ENABLE_IPG_LASER',
+  F_FTP: 'ENABLE_FTP_CLIENT', F_HX711: 'ENABLE_HX711', F_INA226: 'ENABLE_INA226',
+  F_MAX31865: 'ENABLE_MAX31865', F_SOUND: 'ENABLE_SOUND_SENSOR', F_BH1750: 'ENABLE_BH1750',
+  F_DISPLAY: 'ENABLE_LCD_SCREEN'
+};
+function featOn(f) { if (f === 'F_NONE') return true; var k = featFlags[f]; return k ? flags[k] === 1 : false; }
+var normM = { G: 'GET', P: 'POST', D: 'DELETE' };
+var matrixSecs = [];
+var secRe = /\{(F_\w+),\s*"([^"]+)",\s*"([^"]+)",\s*(API_ROWS_\d+),\s*(\d+)\s*\}/g, sm;
+while ((sm = secRe.exec(dataH)) !== null) {
+  var arrRe = new RegExp('static const ApiRow ' + sm[4] + '\\[\\] PROGMEM = \\{([\\s\\S]*?)\\n\\};');
+  var arrM = dataH.match(arrRe);
+  var rowRe2 = /\{(F_\w+),\s*'([GPD])',\s*"([^"]+)"[^}]*\}/g, rm, rows = [];
+  if (arrM) while ((rm = rowRe2.exec(arrM[1])) !== null) {
+    if (featOn(rm[1]) && regActive(normM[rm[2]], rm[3])) {
+      rows.push({ m: rm[2], p: rm[3], k: '', n: rm[3] });
+    }
+  }
+  if (featOn(sm[1]) && rows.length) matrixSecs.push({ k: sm[2], t: sm[3], rows: rows });
+}
+var dCam = render(matrixSecs);
+var camRendered = routes(dCam);
+var camNames = names(dCam);
+assertEq(camRendered.length, camNames.length, 'cam-m every row has a name');
+assertEq(camRendered.length, matrixSecs.reduce(function (a, sec) { return a + sec.rows.length; }, 0), 'cam-m total rendered count matches visible rows');
+var camTabs = dCam.querySelectorAll('.api-tb');
+assertEq(camTabs.length, matrixSecs.length, 'cam-m one tab per visible section');
+matrixSecs.forEach(function (sec, idx) {
+  assert(camTabs[idx].textContent.indexOf('(' + sec.rows.length + ')') > 0, 'cam-m tab count matches visible rows: ' + sec.k);
+});
+['/api/email-test','/api/email-reset','/api/emailday-extra-emails','/api/logday-extra-emails',
+ '/api/inactivity-alert-config','/api/inactivity-alert-test','/api/oee-alert-config',
+ '/api/recipients','/api/recipient-slots','/api/recipient-slot','/api/proximity',
+ '/api/modbus/live','/api/grbl/status','/api/radio/status'].forEach(function (p) {
+  assert(camRendered.indexOf(p) < 0, 'cam-m rendered page hides ' + p);
+});
+assert(camRendered.indexOf('/api/camera/status') >= 0, 'cam-m rendered page shows /api/camera/status');
+assert(camRendered.indexOf('/api/ftp-status') >= 0, 'cam-m rendered page shows enabled FTP /api/ftp-status');
+assert(camRendered.indexOf('/api-reference') >= 0, 'cam-m rendered page shows /api-reference');
+
+// registry presence helper exists
+var regH = fs.readFileSync(path.join(__dirname, '../../chatgpt/src/webpages/routes/route_registry_api.h'), 'utf8');
+var regCpp = fs.readFileSync(path.join(__dirname, '../../chatgpt/src/webpages/routes/route_registry_api.cpp'), 'utf8');
+assert(regH.indexOf('isRouteRegistered(') >= 0, 'registry exposes isRouteRegistered');
+assert(regH.indexOf('registerRoutePresence(') >= 0, 'registry exposes registerRoutePresence');
+assert(regCpp.indexOf('s_pageGet') >= 0 && regCpp.indexOf('s_presence') >= 0, 'registry checks page/presence tables');
+assert(/#if ENABLE_ETHERNET==1[\s\S]{0,300}s_ethBootstrapGet/.test(regCpp),
+  'Ethernet bootstrap-only paths are gated by ENABLE_ETHERNET');
+assertEq(flags.ENABLE_ETHERNET, 0, 'cam-m has Ethernet disabled');
+
+// manual server.on routes in matrix must be marked present in code
+var manualPresence = [
+  ['/api/can/send','can_handlers.cpp'],
+  ['/api/do/set','do_handler.cpp'],
+  ['/api/sd/delete-multiple','files_api_handler.cpp'],
+  ['/api/rs232-templates','rs232_template_handler.cpp'],
+  ['/api/unikon-config','unikon_handler.cpp'],
+  ['/api/access-config','web_routes_access.cpp'],
+  ['/api/uda1334a-config','web_routes_audio.cpp'],
+  ['/api/radio/queue','web_routes_audio.cpp'],
+  ['/api/buzzer-test','web_routes_buzzer.cpp'],
+  ['/api/sensor-config','web_routes_config.cpp'],
+  ['/api/mq135-config','web_routes_config.cpp'],
+  ['/api/restart','web_routes_core.cpp'],
+  ['/api/test','web_routes_core.cpp'],
+  ['/api/factory-reset','web_routes_core.cpp'],
+  ['/api/modbus/config','web_routes_modbus.cpp'],
+  ['/api/grbl/psram-upload','web_routes_monitor.cpp'],
+  ['/api/grbl/upload-gcode-stream','web_routes_monitor.cpp'],
+  ['/api/config/saved_networks','web_routes_network.cpp'],
+  ['/api/wifi-disable','web_routes_network.cpp'],
+  ['/api/sd-action','web_routes_storage.cpp'],
+  ['/api/proximity/save-all','web_routes_proximity.cpp'],
+  ['/api/system-command','command_api_handler.cpp'],
+  ['/api/ipg-laser-send','ipg_laser_handler.cpp'],
+  ['/api/firmware-upload','ota_admin_handler.cpp']
+];
+manualPresence.forEach(function(it){
+  var p=it[0], f=it[1];
+  var found=false;
+  function scan(dir){
+    fs.readdirSync(dir).forEach(function(n){
+      var fp=path.join(dir,n); var st=fs.statSync(fp);
+      if(st.isDirectory()) scan(fp);
+      else if(fp.endsWith('.cpp')||fp.endsWith('.h')){
+        var t=fs.readFileSync(fp,'utf8');
+        if(t.indexOf('"'+p+'"')>=0 && t.indexOf('registerRoutePresence(')>=0 && fp.indexOf(f)>=0) found=true;
+      }
+    });
+  }
+  scan(path.join(__dirname,'../../chatgpt/src/webpages'));
+  assert(found, 'manual route has presence registration: '+p+' ('+f+')');
+});
+
 console.log('\nResults: ' + passed + '/' + (passed+failed) + ' passed, ' + failed + ' failed');
+
 if (failed) process.exit(1);

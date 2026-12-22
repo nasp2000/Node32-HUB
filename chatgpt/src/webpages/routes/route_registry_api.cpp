@@ -1,6 +1,7 @@
 #include "route_registry_api.h"
 #include "web_route_context.h"
 #include <ESPAsyncWebServer.h>
+#include "../../feature_flags.h"
 #include "../../touch7_display.h" // T7-29 cross-task flash lock (no-op off T7)
 
 // Local-processing heartbeat without pulling webpage_impl.h (which needs the
@@ -600,10 +601,71 @@ static const LegacyRoute s_legacyRoutes[] = {
 
 static const size_t s_legacyCount = sizeof(s_legacyRoutes) / sizeof(s_legacyRoutes[0]);
 
+struct RoutePresenceEntry {
+    const char* method;
+    const char* path;
+};
+
+static RoutePresenceEntry* s_presence = nullptr;
+static size_t s_presenceCount = 0;
+static const size_t ROUTE_PRESENCE_MAX = 192;
+
+void registerRoutePresence(const char* method, const char* path) {
+    if (!method || !path) return;
+    if (!s_presence) {
+        void* mem = heap_caps_malloc(ROUTE_PRESENCE_MAX * sizeof(RoutePresenceEntry), MALLOC_CAP_SPIRAM);
+        if (!mem) mem = heap_caps_malloc(ROUTE_PRESENCE_MAX * sizeof(RoutePresenceEntry), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (!mem) return;
+        s_presence = (RoutePresenceEntry*)mem;
+        memset(s_presence, 0, ROUTE_PRESENCE_MAX * sizeof(RoutePresenceEntry));
+    }
+    for (size_t i = 0; i < s_count; i++) {
+        if (strcmp(s_routes[i].method, method) == 0 && strcmp(s_routes[i].path, path) == 0) return;
+    }
+    for (size_t i = 0; i < s_presenceCount; i++) {
+        if (strcmp(s_presence[i].method, method) == 0 && strcmp(s_presence[i].path, path) == 0) return;
+    }
+    if (s_presenceCount >= ROUTE_PRESENCE_MAX) return;
+    s_presence[s_presenceCount].method = method;
+    s_presence[s_presenceCount].path = path;
+    s_presenceCount++;
+}
+
+bool isRouteRegistered(const String& method, const String& path) {
+    for (size_t i = 0; i < s_count; i++) {
+        if (method == s_routes[i].method && path == s_routes[i].path) return true;
+    }
+    for (size_t i = 0; i < s_pageGetCount; i++) {
+        if (method == "GET" && path == s_pageGet[i].path) return true;
+    }
+    for (size_t i = 0; i < s_presenceCount; i++) {
+        if (method == s_presence[i].method && path == s_presence[i].path) return true;
+    }
+#if ENABLE_ETHERNET==1
+    // Served directly by ethernet_bootstrap_routes.h (no AsyncWebServer route).
+    static const char* const s_ethBootstrapGet[] = {
+        "/api/bootstrap-status", "/api/config/email", "/api/config/printer",
+        "/api/config/rs232", "/api/config/structures", "/api/config/wifi"
+    };
+    if (method == "GET") {
+        for (size_t i = 0; i < sizeof(s_ethBootstrapGet) / sizeof(s_ethBootstrapGet[0]); i++) {
+            if (path == s_ethBootstrapGet[i]) return true;
+        }
+    }
+#endif
+    return false;
+}
+
 bool isKnownApiPath(const String& path) {
     // Check registered API routes
     for (size_t i = 0; i < s_count; i++) {
         if (path == s_routes[i].path) return true;
+    }
+    for (size_t i = 0; i < s_pageGetCount; i++) {
+        if (path == s_pageGet[i].path) return true;
+    }
+    for (size_t i = 0; i < s_presenceCount; i++) {
+        if (path == s_presence[i].path) return true;
     }
     // Check legacy route table
     for (size_t i = 0; i < s_legacyCount; i++) {

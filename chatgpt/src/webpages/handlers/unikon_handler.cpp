@@ -1,3 +1,4 @@
+#include "../routes/route_registry_api.h"
 #include "unikon_handler.h"
 #include "../../feature_flags.h"
 #include "../../direct_log.h"
@@ -16,6 +17,7 @@ extern ConfigManager configManager;
 void registerUnikonApiRoutes(AsyncWebServer& server, const WebRouteContext& context) {
 #if ENABLE_UNIKON == 1
     // POST /api/unikon-config — save configuration from form fields
+    registerRoutePresence("POST", "/api/unikon-config");
     server.on("/api/unikon-config", HTTP_POST, [&context](AsyncWebServerRequest* request) {
         directLogPrintln(F("[UNIKON] POST /api/unikon-config received"));
         if (!context.ensureBasicAuth(request)) {
