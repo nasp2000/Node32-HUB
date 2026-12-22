@@ -61,7 +61,7 @@ Pre-built firmware lives in this repository, one release per build (`v1.122-cam-
 | [**GcodeSender**](https://nasp2000.github.io/Node32-HUB/packs/gcodesender.html) | ESP32-P4 / ESP32-S3 CAM | G-code sender: USB Host on hub port 0 (P4) or USB-OTG (S3); toolpath preview, SD/PSRAM. | [P4](https://github.com/nasp2000/Node32-HUB/releases?q=p4cnc) · [S3](https://github.com/nasp2000/Node32-HUB/releases?q=s3cnc) |
 | [**Node32-OEE**](https://nasp2000.github.io/Node32-HUB/packs/node32-oee.html) | ESP32-S3 8DI8DO | Production counting and OEE: 8DI8DO, shifts, CSV, email. | [releases](https://github.com/nasp2000/Node32-HUB/releases?q=oee) |
 
-The code also carries packs that are not published yet (for example `P4_MODBUS`). Each build
+The code also carries packs that are not published yet (for example `NODE32_TCP`). Each build
 folder contains the signed `firmware.bin`, `bootloader.bin`, `partitions.bin`,
 `flash_command.txt` and the licence notices; the sources for a release are the commit recorded
 in its notes ([`RELEASES.md`](RELEASES.md)). Flash with the WebFlasher over USB, or upload

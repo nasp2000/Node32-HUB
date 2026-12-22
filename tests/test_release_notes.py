@@ -96,14 +96,14 @@ def test_loose_scope_style_kept_for_its_pack():
 def test_common_paths_reach_every_pack():
     v = _variants()
     common = rn.load_common_paths()
-    for key in ("RAMBOX", "RADIO", "OEE", "P4_MODBUS", "IR"):
+    for key in ("RAMBOX", "RADIO", "OEE", "NODE32_TCP", "IR"):
         assert rn.belongs("feat(storage): USB pen write counters",
                           ["chatgpt/src/ConfigManager.h"], v[key], _other_scopes(key), common) is True
 
 
 def test_new_pack_words_never_cross():
     assert rn.mentions_other_pack("charts read S7/Omron series", "RAMBOX") is True
-    assert rn.mentions_other_pack("charts read S7/Omron series", "P4_MODBUS") is False
+    assert rn.mentions_other_pack("charts read S7/Omron series", "NODE32_TCP") is False
     assert rn.mentions_other_pack("preserve GcodeSender controls", "RADIO") is True
     assert rn.mentions_other_pack("weather background", "RADIO") is True
     assert rn.mentions_other_pack("weather background", "IR") is False

@@ -93,5 +93,5 @@
 
 // --- Build guard: this pack only exists for the ESP32-P4 board profile ---
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1
-#error "PACK_P4_MODBUS is fixed to TARGET_BOARD_P4 (ESP32-P4 only)."
+#error "PACK_NODE32_TCP is fixed to TARGET_BOARD_P4 (ESP32-P4 only)."
 #endif

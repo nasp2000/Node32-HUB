@@ -145,10 +145,10 @@ assert(asset.indexOf('prettyTxt') >= 0, 'pretty JSON formatter present');
 assert(rendererH.indexOf('ApiRefPrintBuf') >= 0, 'renderer uses PSRAM-backed buffer');
 assert(rendererH.indexOf('heap_caps_malloc') >= 0, 'renderer prefers PSRAM');
 
-// static source checks: renderer uses compile-time data and no P4_MODBUS exclusion
+// static source checks: renderer uses compile-time data and no NODE32_TCP exclusion
 assert(rendererH.indexOf('api_reference_data.h') >= 0, 'renderer includes data matrix');
 assert(rendererH.indexOf('apiFeatOn(') >= 0, 'renderer filters by apiFeatOn');
-assert(rendererH.indexOf('PACK_P4_MODBUS') < 0, 'renderer has no P4_MODBUS exclusion');
+assert(rendererH.indexOf('PACK_NODE32_TCP') < 0, 'renderer has no NODE32_TCP exclusion');
 assert(asset.indexOf('api-row') >= 0, 'asset uses vertical list rows');
 assert(asset.indexOf('data-feat=') < 0, 'asset no longer relies on data-feat hiding');
 assert(asset.indexOf('<details') < 0, 'asset no longer uses details/summary');
@@ -174,7 +174,7 @@ assert(dataH.indexOf('ENABLE_USBIP_SERVER == 1') >= 0, 'USB server gate checks f
 ['/api/ir/status','/api/ir/config','/api/ir/ac/send','/api/ir/learn/start','/api/ir/smartir/catalog','/api/weather/now','/api/weather/history'].forEach(function (r) {
   assert(dataH.indexOf('"' + r + '"') >= 0, 'IR/weather matrix has ' + r);
 });
-// P4_MODBUS-like pack: net sniffer section present
+// Node32-TCP-like pack: net sniffer section present
 ['/api/net-sniffer/status','/api/net-sniffer/values','/api/net-sniffer/config'].forEach(function (r) {
   assert(dataH.indexOf('"' + r + '"') >= 0, 'sniffer matrix has ' + r);
 });
@@ -212,7 +212,7 @@ dataH.replace(/API_ROWS_(\d+), (\d+) \}/g, function (all, idx, count) {
   return all;
 });
 
-// simulated packs (JS render): RS232 negative, Node32-IR positive, P4_MODBUS sniffer, waveshare negative
+// simulated packs (JS render): RS232 negative, Node32-IR positive, NODE32_TCP sniffer, waveshare negative
 var irPack = [
   { k:'apiRefSecIr', t:'IR / Climate', rows:[
     {m:'G',p:'/api/ir/status',k:'apiRefDescAIrStatus',n:'IR status'},
@@ -233,9 +233,9 @@ var snifferPack = [
   ]}
 ];
 var rSniffer = routes(render(snifferPack));
-assert(rSniffer.indexOf('/api/net-sniffer/status') >= 0, 'P4_MODBUS-like shows /api/net-sniffer/status');
-assert(rSniffer.indexOf('/api/ir/status') < 0, 'P4_MODBUS-like hides IR');
-assert(rSniffer.indexOf('/api/grbl/status') < 0, 'P4_MODBUS-like hides GRBL');
+assert(rSniffer.indexOf('/api/net-sniffer/status') >= 0, 'Node32-TCP-like shows /api/net-sniffer/status');
+assert(rSniffer.indexOf('/api/ir/status') < 0, 'Node32-TCP-like hides IR');
+assert(rSniffer.indexOf('/api/grbl/status') < 0, 'Node32-TCP-like hides GRBL');
 var rsExtended = r1.concat([]);
 ['/api/ir/status','/api/weather/now','/api/net-sniffer/status','/api/tdk-lambda-status','/api/touch7-config','/api/can/status','/api/dualfile/list','/api/unikon-status','/api/bricon-status'].forEach(function (r) {
   assert(rsExtended.indexOf(r) < 0, 'RS232 negative: no ' + r);

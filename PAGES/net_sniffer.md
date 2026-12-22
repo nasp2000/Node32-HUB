@@ -16,7 +16,7 @@ No configuration writes, raw payload, credentials or CSV sink exist on this page
 - API: `GET /api/net-sniffer/status` and `GET /api/net-sniffer/values` share the
   same feature guard and registry (WiFi + Ethernet).
 - Flag: `ENABLE_NET_SNIFFER` defaults to `0` (`config_defaults.h`); enabled only in
-  `pack_p4_modbus.h`. Validator requires `ENABLE_ETHERNET == 1` and
+  `pack_node32_tcp.h`. Validator requires `ENABLE_ETHERNET == 1` and
   `TARGET_BOARD_P4 == 1`.
 - Static page, manual refresh only (no background polling, no `auto.js` writes).
 
@@ -159,7 +159,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   - routes/handlers are GET-only (`/api/net-sniffer/status`,
     `/api/net-sniffer/values`, page `/net-sniffer`), with no POST/config save,
     Serial/virtual log or mutation path.
-- Regression: full CI matrix (including P4_MODBUS build, native host/jsdom, static
+- Regression: full CI matrix (including NODE32_TCP build, native host/jsdom, static
   and Analyze) must be green on the Phase 6 commit; no merge/OTA performed.
 - **Still pending (hardware/bench, Phase 0):** real promiscuous-mode handle,
   switch mirror traffic, sustained pps/drop/latency measurement under flood and
@@ -187,7 +187,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   45 056 B = **636 416 B (~621.5 KiB)** plus 4 KiB worker stack. Live readings
   are taken from the board API; bench/OTA measurement remains pending.
 - **Ethernet/MAC behaviour:** the module is compile-time (`ENABLE_NET_SNIFFER`,
-  `pack_p4_modbus`). Enabling/disabling requires flashing/reboot, not a runtime
+  `pack_node32_tcp`). Enabling/disabling requires flashing/reboot, not a runtime
   toggle; there is no config endpoint and no MAC/netif reconfiguration. The
   lwIP input wrapper is installed idempotently at Ethernet begin and re-applied
   after every netif reinit; it only reads pbuf copies and returns

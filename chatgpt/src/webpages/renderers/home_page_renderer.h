@@ -144,7 +144,7 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(F("CNC Motion & G-code Control"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_USB_SERVER)
                 out.print(F("USB/IP Device Sharing Hub"));
-#elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
+#elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
                 out.print(F("TCP/IP Automation Node"));
 #elif defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RS232)
                 out.print(F("RS232 Automation Node"));
@@ -257,7 +257,7 @@ inline void streamHomePageToPrint(Print& out,
                 // RS232 port (was last; now charts closes the section)
                 out.print(F("<a href='/rs232' class='btn' data-i18n='homeRS232' style='background:#0f5298;border-color:#ffffff'>&#128300; Porta RS232</a>"));
 #endif
-#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_P4_MODBUS)
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
                 // Modbus is a module in this pack: config page + live data, not in Networks/Monitoring.
                 out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
 #if ENABLE_NET_SNIFFER==1
@@ -352,7 +352,7 @@ inline void streamHomePageToPrint(Print& out,
 
             if (strncmp(tokenBuffer, "%%EXPLORADOR_FICHEIROS%%", explorerTokenLen) == 0) {
                 streamHomeProgmemSpan(out, segmentStart, cursor);
-#if ENABLE_MODBUS==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
+#if ENABLE_MODBUS==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_NODE32_TCP)
                 {
                     JsonVariant _mbSec = configManager.getSection("modbus");
                     // "Any Modbus module active": RTU, the TCP client or the
@@ -440,7 +440,7 @@ inline void streamHomePageToPrint(Print& out,
 
             if (strncmp(tokenBuffer, "%%NETWORKS_BUTTON%%", networksButtonTokenLen) == 0) {
                 streamHomeProgmemSpan(out, segmentStart, cursor);
-#if ENABLE_TELNET==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
+#if ENABLE_TELNET==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_NODE32_TCP)
                 out.print(F("<a href='/networks' class='btn'>&#127760; Outras Redes</a>"));
 #endif
                 cursor += networksButtonTokenLen;
@@ -465,7 +465,7 @@ inline void streamHomePageToPrint(Print& out,
 #endif
                 // Modbus TCP entry: Networks section, below FTP Upload.
                 // The config page itself stays at /modbus-tcp (Modbus pages).
-#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)
+#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_NODE32_TCP)
                 out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
 #endif
                 cursor += ftpButtonTokenLen;

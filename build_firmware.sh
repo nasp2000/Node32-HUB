@@ -25,7 +25,7 @@
 #   ./build_firmware.sh --status                 background build status
 #
 # Boards: n16r8 | s3cam | waveshare_8di8do | s3_touch7 | esp32p4  (s3cam = ESP32-S3 CAM, SD + DVP)
-# Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO(alpha) S3_CNC(OTG only, no UART) WAVESHARE S3_TOUCH7(alpha) P4_CNC P4_USB_SERVER(alpha) P4_MODBUS P4_CAM(alpha)
+# Packs : NONE RAMBOX CAM RS232 ENVIRONMENT RADIO(alpha) S3_CNC(OTG only, no UART) WAVESHARE S3_TOUCH7(alpha) P4_CNC P4_USB_SERVER(alpha) NODE32_TCP P4_CAM(alpha)
 #
 # third-party.zip (LGPL sources + relinkable objects) is OPT-IN: interactive
 # builds ask "Include third-party .zip" (default N); CLI needs --thirdparty.
@@ -97,7 +97,7 @@ pack_define() {
     S3_TOUCH7)     echo "-DSELECTED_PACK=PACK_S3_TOUCH7 -DTARGET_BOARD_S3_TOUCH7=1" ;;
     P4_CNC)        echo "-DSELECTED_PACK=PACK_P4_CNC " ;;
     P4_USB_SERVER) echo "-DSELECTED_PACK=PACK_P4_USB_SERVER " ;;
-    P4_MODBUS)     echo "-DSELECTED_PACK=PACK_P4_MODBUS " ;;
+    NODE32_TCP)     echo "-DSELECTED_PACK=PACK_NODE32_TCP " ;;
     P4_CAM)        echo "-DSELECTED_PACK=PACK_P4_CAM " ;;
     *)             echo "" ;;
   esac
@@ -337,12 +337,12 @@ if [[ $# -gt 0 ]]; then
                       waveshare_8di8do) ITEMS+=("waveshare_8di8do:WAVESHARE") ;;
                       s3_touch7)      ITEMS+=("s3_touch7:S3_TOUCH7") ;;
                       s3cam)          ITEMS+=("s3cam:S3_CNC" "s3cam:CAM") ;;  # board-agnostic pack + its own camera pack
-                      esp32p4)        ITEMS+=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM") ;;  # P4_CAM enabled
+                      esp32p4)        ITEMS+=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:NODE32_TCP" "esp32p4:P4_CAM") ;;  # P4_CAM enabled
                       all)            ITEMS+=("n16r8:RAMBOX" "n16r8:CAM" "n16r8:RS232" "n16r8:ENVIRONMENT" "n16r8:RADIO"
                                               "s3cam:S3_CNC" "s3cam:CAM"
                                               "waveshare_8di8do:WAVESHARE"
                                               "s3_touch7:S3_TOUCH7"
-                                              "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM") ;;  # +P4_CAM now available
+                                              "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:NODE32_TCP" "esp32p4:P4_CAM") ;;  # +P4_CAM now available
                       *) die "--allpacks needs n16r8|s3cam|waveshare_8di8do|s3_touch7|esp32p4|all" ;;
                    esac
                    shift ;;
@@ -424,7 +424,7 @@ if [[ "${BOARD_PICK:-}" == "5" ]]; then
     s3cam)            ITEMS=("s3cam:S3_CNC" "s3cam:CAM") ;;
     waveshare_8di8do) ITEMS=("waveshare_8di8do:WAVESHARE") ;;
     s3_touch7)        ITEMS=("s3_touch7:S3_TOUCH7") ;;
-    esp32p4)          ITEMS=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM") ;;  # P4_CAM via isolated 3.3.12 world
+    esp32p4)          ITEMS=("esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:NODE32_TCP" "esp32p4:P4_CAM") ;;  # P4_CAM via isolated 3.3.12 world
     *) echo "Invalid board."; exit 1 ;;
   esac
 elif [[ "${BOARD_PICK:-}" == "6" ]]; then
@@ -432,7 +432,7 @@ elif [[ "${BOARD_PICK:-}" == "6" ]]; then
          "s3cam:S3_CNC" "s3cam:CAM"
          "waveshare_8di8do:WAVESHARE"
          "s3_touch7:S3_TOUCH7"
-         "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:P4_MODBUS" "esp32p4:P4_CAM")  # P4_CAM enabled
+         "esp32p4:P4_CNC" "esp32p4:P4_USB_SERVER" "esp32p4:NODE32_TCP" "esp32p4:P4_CAM")  # P4_CAM enabled
 elif [[ "${PACK_MENU:-}" == "n16r8" ]]; then
   while true; do
     echo ""
@@ -472,7 +472,7 @@ elif [[ "${PACK_MENU:-}" == "p4" ]]; then
     echo "  2 - P4 GcodeSender pack (USB Host + GcodeSender)"
     echo "  3 - P4 USB Server pack (USB Host + USB/IP) [ALPHA]"
     echo "  4 - P4 Camera pack (same pages as Cam-M) [ALPHA]"
-    echo "  5 - P4 Modbus pack (Modbus TCP + RS232, Ethernet + WiFi)"
+    echo "  5 - Node32-TCP pack (Modbus TCP, Ethernet + WiFi)"
     echo ""
     read -r -p "Pack [1/2/3/4/5] (Enter=1): " PK
     [[ -z "$PK" ]] && PK=1
@@ -481,7 +481,7 @@ elif [[ "${PACK_MENU:-}" == "p4" ]]; then
       2) ITEMS=("esp32p4:P4_CNC"); break ;;
       3) ITEMS=("esp32p4:P4_USB_SERVER"); break ;;
       4) ITEMS=("esp32p4:P4_CAM"); break ;;
-      5) ITEMS=("esp32p4:P4_MODBUS"); break ;;
+      5) ITEMS=("esp32p4:NODE32_TCP"); break ;;
       *) echo "Invalid pack option." ;;
     esac
   done

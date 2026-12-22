@@ -171,8 +171,8 @@ jobs:
             pack: P4_USB_SERVER
             flags: "-DSELECTED_PACK=PACK_P4_USB_SERVER"
           - env: esp32p4
-            pack: P4_MODBUS
-            flags: "-DSELECTED_PACK=PACK_P4_MODBUS"
+            pack: NODE32_TCP
+            flags: "-DSELECTED_PACK=PACK_NODE32_TCP"
           - env: esp32p4cam
             pack: P4_CAM
             flags: "-DSELECTED_PACK=PACK_P4_CAM"

@@ -10,7 +10,7 @@
 #include "chart_ring_serve.h" // PSRAM-first serve math shared by all .chart endpoints
 #include "chart_mirror_guard.h" // RS232 .chart mirror cadence (SD-8)
 #include "rs232_capture_policy.h" // ONE .csv per port when a module owns it
-#include "rs232_modules.h" // Rs232ModuleId/rs232ModulesActive/rs232ModuleFileTag used below (include order is not guaranteed by chatgpt.ino: P4_MODBUS pulled this file before setup_impl.h)
+#include "rs232_modules.h" // Rs232ModuleId/rs232ModulesActive/rs232ModuleFileTag used below (include order is not guaranteed by chatgpt.ino: NODE32_TCP pulled this file before setup_impl.h)
 #include "usb_msc_storage.h" // optional USB pen sink + space for auto-cleanup
 #include <FS.h>
 // QUEUE PROCESSOR TASK - Runs independently every 5s

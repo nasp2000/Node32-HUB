@@ -52,23 +52,23 @@ function run() {
     var home = src('webpages/renderers/home_page_renderer.h');
     ok(home.indexOf('#if ENABLE_TELNET==1 || ENABLE_MODBUS_TCP==1') < 0, 'widened guard reverted');
   });
-  test('modbus-tcp button on home Networks section, right after FTP (non-P4_MODBUS)', function() {
+  test('modbus-tcp button on home Networks section, right after FTP (non-NODE32_TCP)', function() {
     var home = src('webpages/renderers/home_page_renderer.h');
     ok(home.indexOf("out.print(F(\"<a href='/ftp' class='btn' data-i18n='homeFtp'>&#128229; FTP Upload</a>\"));") >= 0, 'FTP button present');
-    // Two entries by design (P4_MODBUS pack v1.121): the pack keeps its own
+    // Two entries by design (NODE32_TCP pack v1.121): the pack keeps its own
     // module-section button; every other pack gets the one below FTP Upload.
     var ftpPos = home.indexOf("href='/ftp'");
     var mbAfterFtp = home.indexOf("href='/modbus-tcp'", ftpPos);
     ok(mbAfterFtp >= 0, 'modbus button present after the FTP button');
-    ok(home.indexOf("#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_P4_MODBUS)") >= 0,
-      'after-FTP entry gated on ENABLE_MODBUS_TCP and not the P4_MODBUS pack');
-    // The P4_MODBUS pack instead shows it in its module section (config + live data).
-    ok(home.indexOf("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack") >= 0,
-      'P4_MODBUS pack has its own module-section button');
+    ok(home.indexOf("#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_NODE32_TCP)") >= 0,
+      'after-FTP entry gated on ENABLE_MODBUS_TCP and not the NODE32_TCP pack');
+    // The NODE32_TCP pack instead shows it in its module section (config + live data).
+    ok(home.indexOf("SELECTED_PACK == PACK_NODE32_TCP)\n                // Modbus is a module in this pack") >= 0,
+      'NODE32_TCP pack has its own module-section button');
     // The passive net-sniffer page is reachable from that same pack module section.
-    var packPos = home.indexOf("SELECTED_PACK == PACK_P4_MODBUS)\n                // Modbus is a module in this pack");
+    var packPos = home.indexOf("SELECTED_PACK == PACK_NODE32_TCP)\n                // Modbus is a module in this pack");
     var snifPos = home.indexOf("href='/net-sniffer'", packPos);
-    ok(snifPos > packPos && snifPos - packPos < 900, 'P4_MODBUS home module section links /net-sniffer');
+    ok(snifPos > packPos && snifPos - packPos < 900, 'NODE32_TCP home module section links /net-sniffer');
     ok(home.lastIndexOf('#if ENABLE_NET_SNIFFER==1', snifPos) > packPos,
       '/net-sniffer home link gated on ENABLE_NET_SNIFFER==1');
   });

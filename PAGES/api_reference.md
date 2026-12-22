@@ -21,7 +21,7 @@ Browsable catalog of the HTTP API endpoints that exist in the **built pack**. Ea
 | Renderer | `chatgpt/src/webpages/renderers/api_reference_renderer.h` (`streamApiReferencePage`) |
 | Data matrix (single source) | `chatgpt/src/webpages/renderers/api_reference_data.h` (`ApiSec`/`ApiRow` + `apiFeatOn()`) |
 | Page fragment | `chatgpt/src/webpages/assets/page_api_reference_asset.h` |
-| Home link | `SYSTEM_SECTION_API_REF_BUTTON` in `chatgpt/src/webpages/renderers/home_page_renderer.h`, placed before Firmware Update (OTA); shown when `ENABLE_API_REFERENCE_PAGE==1` (including PACK_P4_MODBUS) |
+| Home link | `SYSTEM_SECTION_API_REF_BUTTON` in `chatgpt/src/webpages/renderers/home_page_renderer.h`, placed before Firmware Update (OTA); shown when `ENABLE_API_REFERENCE_PAGE==1` (including PACK_NODE32_TCP) |
 | Auth | WiFi: `ensureBasicAuth` + `allowHtmlClient` |
 | Caching | `Cache-Control: no-cache, no-store, must-revalidate`, no ETag |
 
@@ -117,7 +117,7 @@ clicks are read-only probes; POST/DEL are links only.
 `api_reference_data.h`; each enabled section emits only its enabled rows as
 `var _AR=[...]`. Feature helpers use the real firmware macros (IR/weather/sniffer/
 CAN/dualfile/TDK/Touch7/USB-server/Unikon/Bricon/buzzer/IPG/FTP plus
-RS232/sensor/SD/Modbus/GRBL/Camera/Audio). The renderer has no `PACK_P4_MODBUS`
+RS232/sensor/SD/Modbus/GRBL/Camera/Audio). The renderer has no `PACK_NODE32_TCP`
 exclusion; the home button is emitted for all packs when
 `ENABLE_API_REFERENCE_PAGE==1`.
 
@@ -144,7 +144,7 @@ in sync (no new keys missing).
 `tests/web/test_api_reference.js` (jsdom) asserts RS232 excludes GRBL/camera/modbus/
 radio/proximity/IR/weather/sniffer/TDK/Touch7, waveshare shows proximity+modbus,
 CNC shows GRBL, radio shows radio, Node32-IR-like matrix shows
-`/api/ir/*` + `/api/weather/*`, P4_MODBUS-like shows `/api/net-sniffer/*`, and tab
+`/api/ir/*` + `/api/weather/*`, Node32-TCP-like shows `/api/net-sniffer/*`, and tab
 rendering for >12 rows. Full suite: `node tests/web/run_all.js` — all green;
 `python3 tests/web/audit_i18n.py` — exit 0.
 

@@ -39,7 +39,7 @@ SECTIONS = {
     "n16r8-s3cnc": ("PACK_S3_CNC", "s3_cnc_usb"),
     "p4-cnc": ("PACK_P4_CNC", "p4_cnc"),
     "p4-usb": ("PACK_P4_USB_SERVER", "p4_usb_server"),
-    "p4-modbus": ("PACK_P4_MODBUS", "p4_modbus"),
+    "p4-node32tcp": ("PACK_NODE32_TCP", "node32_tcp"),
     "p4-cam": ("PACK_P4_CAM", "p4_cam"),
     "ws8di8do-waveshare": ("PACK_WAVESHARE", "waveshare"),
 }

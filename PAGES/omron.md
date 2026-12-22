@@ -78,7 +78,7 @@ the values in the form (no save needed) and shows `OK node <n>` or the error.
 | Piece | Where |
 |---|---|
 | FINS/TCP codec (handshake, Memory Area Read DM, MRES) | `chatgpt/src/omron_client.{h,cpp}` |
-| Flag (off by default, on in PACK_P4_MODBUS) | `config_defaults.h`, `packs/pack_p4_modbus.h` |
+| Flag (off by default, on in PACK_NODE32_TCP) | `config_defaults.h`, `packs/pack_node32_tcp.h` |
 | Device fields `omronNode`, `omronArea` | `modbus_core.h`, `modbus_runtime.cpp`, `modbus_handler.cpp` |
 | Poll `protocol=2`, session reuse | `modbus_poll.cpp` (`_pollDeviceOmron`) |
 | Day CSV tag `OMRON` | `_finishDevicePoll` |

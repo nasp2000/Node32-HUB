@@ -258,7 +258,7 @@ TEST_CASE("T54: printer tab buttons are gated by the same flags as their panels"
 TEST_CASE("T59b: pack names and home hero subtitles") {
     const std::string rs232 = readSrc("../packs/pack_rs232.h");
     CHECK(rs232.find("#define PACK_BRAND_NAME \"Node32-RS232\"") != std::string::npos);
-    const std::string tcp = readSrc("../packs/pack_p4_modbus.h");
+    const std::string tcp = readSrc("../packs/pack_node32_tcp.h");
     CHECK(tcp.find("#define PACK_SYSTEM_NAME   \"Node32-TCP\"") != std::string::npos);
     CHECK(tcp.find("#define PACK_BRAND_NAME    \"Node32-TCP\"") != std::string::npos);
     CHECK(tcp.find("#define PACK_EMAIL_SUBJECT \"Node32-TCP\"") != std::string::npos);

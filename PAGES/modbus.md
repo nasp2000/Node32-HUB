@@ -399,7 +399,7 @@ Driven by a S7-1200 polling setup (PLC holds the values, Node32 only reads):
 - **RTU tab** — with `ENABLE_MODBUS_RTU=0` the `/modbus-rtu` route does not exist; the
   renderer injects `.mb-rtu,.mb-rtu-sep{display:none!important}` and both the TCP and Live
   pages mark the RTU nav link, its separator and the live empty-state link with those
-  classes, so no dead RTU entry is shown (a TCP-only pack like P4_MODBUS).
+  classes, so no dead RTU entry is shown (a TCP-only pack like NODE32_TCP).
 - **Charts get data for every logged register** — `_logToSd` always sends the minimal
   key line `mb_<id>_<label>, <value>` (a `[MODBUS] ...` line would be skipped by the
   parser), truncated to 15 chars because `ChartColumnDef::key` is 16 bytes. The

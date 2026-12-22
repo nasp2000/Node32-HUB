@@ -63,7 +63,7 @@ PACK_ID_MAP = {
     "11": "P4_CAM",     # PACK_P4_CAM
     "12": "S3_TOUCH7",  # PACK_S3_TOUCH7 (TouchMeteo-7)
     "14": "IR",         # PACK_IR (Node32-IR)
-    "13": "P4_MODBUS",  # PACK_P4_MODBUS (Modbus-TCP)
+    "13": "NODE32_TCP",  # PACK_NODE32_TCP (Modbus-TCP)
 }
 
 
