@@ -283,8 +283,9 @@ TEST_CASE("DualFile entry moved from Home to File Explorer on every P4 pack") {
     const std::string files = readSrc("webpages/handlers/files_page_handler.cpp");
     CHECK(files.find("#if ENABLE_DUALFILE==1") != std::string::npos);
     CHECK(files.find("<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page' data-i18n-title='filesTipHome'>&#127968; Home</a></div>") != std::string::npos);
-    CHECK(files.find("<div class='actions files-dual-row'") != std::string::npos);
-    CHECK(files.find("<a href='/dualfile' target='_blank' rel='noopener' class='btn' data-i18n='homeDualFile' title='Open the local two-panel file manager in a new tab' data-i18n-title='filesTipDualFile'>") != std::string::npos);
+    CHECK(files.find("<div class='files-dual-row' style='display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:12px") != std::string::npos);
+    CHECK(files.find("<a href='/dualfile' target='_blank' rel='noopener' class='btn files-dual-btn' style='margin-left:auto;flex:0 0 auto;") != std::string::npos);
+    CHECK(files.find("background:linear-gradient(135deg,#2563eb,#1d4ed8)!important") != std::string::npos);
     CHECK(files.find("data-i18n='filesDualDesc'") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_cnc.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_usb_server.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);

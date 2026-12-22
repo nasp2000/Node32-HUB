@@ -33,7 +33,7 @@ context menu and multi-select deletion.
 | Feature flag | `ENABLE_PAGE_FILES` (page route) — storage backends gated by `ENABLE_SDCARD`, `ENABLE_FILESYSTEM`, PSRAM VFS, and USB Pen by `ENABLE_USB_MSC_STORAGE` |
 | WiFi server | `web_routes_storage.cpp:78` → `registerFilesPageRoute` (`handlers/files_page_handler.cpp:96`) |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:199` → `ethernetStreamFilesPage` |
-| Entry | Home page "🗂 Files" button; on P4 packs with `ENABLE_DUALFILE==1` the header has a second centred row with a regular (non-pill) **Dual File Manager** button + description + tooltip, opening `/dualfile` in a new tab |
+| Entry | Home page "🗂 Files" button; on P4 packs with `ENABLE_DUALFILE==1` a second row has the description on the **left** and a prominent **Dual File Manager** CTA button aligned **right** on the same line, opening `/dualfile` in a new tab |
 | Session limit | **max 3 concurrent browser sessions** (per-IP, 2 min idle eviction, `charts_exempt` = never evict) → else 503 "Explorer Busy" |
 | Caching | `Cache-Control: no-cache, must-revalidate` + `Pragma: no-cache` + `Expires: 0`; `CSP` header set |
 | Auth | `ensureBasicAuth` + `allowHtmlClient`; SD listing acquires the SD mutex (8 s fail-fast → 503 "SD Ocupado") |
@@ -48,9 +48,9 @@ asset). All text is injected server-side; PT hardcoded fallbacks throughout (fin
 ```
 main.page > div.wrap
  ├ [🏠 Home]                          (#nav-inicio, centred alone; tooltip filesTipHome)
- ├ .actions.files-dual-row             (P4 packs with ENABLE_DUALFILE; second line, regular .btn, not pill)
- │  ├ [🗃️ Dual File Manager ↗]          (opens /dualfile in a new tab; tooltip filesTipDualFile)
- │  └ desc "Local two-panel file manager (copy, move, edit) — opens in a new tab." (filesDualDesc)
+ ├ .files-dual-row (P4 packs with ENABLE_DUALFILE; single row, nowrap, space-between)
+ │  ├ desc left (flex 1, left-aligned, filesDualDesc)
+ │  └ [🗃️ Dual File Manager ↗] right (larger CTA with `!important` overrides: gradient #2563eb→#1d4ed8, 15px bold, 40px min-height, 10px radius, glow shadow, tooltip filesTipDualFile)
  ├ H1 "🗂 File Explorer"
  ├ Green hint bar: right-click menu · Ctrl+A select all · Delete · Esc clear
  ├ Storage stats card
@@ -87,7 +87,7 @@ Download links point to `/api/sd/download?storage=…&path=…` with a 2 s in-pr
 
 | Button | Trigger | Behaviour |
 |---|---|---|
-| 🗃️ Dual File Manager (new tab) | `<a href='/dualfile' target='_blank' rel='noopener'>` in `.actions.files-dual-row` below Home (P4 packs, `ENABLE_DUALFILE==1`) | opens the local Dual File Manager (`/dualfile`) in a new tab; description line `filesDualDesc`, tooltip `filesTipDualFile` |
+| 🗃️ Dual File Manager (new tab) | `<a href='/dualfile' target='_blank' rel='noopener' class='btn files-dual-btn'>` right-aligned in `.files-dual-row` next to description (P4 packs, `ENABLE_DUALFILE==1`) | prominent CTA opens `/dualfile` in a new tab; description left `filesDualDesc`, tooltip `filesTipDualFile` |
 | ✅ Select | `selectAllFiles()` | check all |
 | ☒ Clear | `clearAllFiles()` | uncheck all |
 | 🔄 Sort | toggle URL `sort=name\|date` | reload sorted |
