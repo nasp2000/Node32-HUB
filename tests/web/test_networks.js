@@ -62,14 +62,18 @@ function run() {
     ok(mbAfterFtp >= 0, 'modbus button present after the FTP button');
     ok(home.indexOf("#if ENABLE_MODBUS_TCP==1 && !(defined(SELECTED_PACK) && SELECTED_PACK == PACK_NODE32_TCP)") >= 0,
       'after-FTP entry gated on ENABLE_MODBUS_TCP and not the NODE32_TCP pack');
-    // The NODE32_TCP pack instead shows it in its module section (config + live data).
-    ok(home.indexOf("SELECTED_PACK == PACK_NODE32_TCP)\n                // Modbus is a module in this pack") >= 0,
-      'NODE32_TCP pack has its own module-section button');
+    // The NODE32_TCP pack instead shows Protocols + the active protocol
+    // module button (Modbus TCP / S7 / Omron) in its module section.
+    var protocolsPos = home.indexOf("href='/protocols'");
+    ok(protocolsPos >= 0, 'NODE32_TCP home module section links /protocols');
+    var packGuard = home.lastIndexOf("#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)", protocolsPos);
+    ok(packGuard >= 0 && protocolsPos - packGuard < 4000, 'Protocols button lives in the NODE32_TCP module section');
+    ok(home.indexOf("data-i18n='homeProtocols'", protocolsPos) > protocolsPos, 'Protocols button has i18n key');
+    ok(home.indexOf("tcpModulesActive()", protocolsPos) > protocolsPos, 'active protocol module drives the module button');
     // The passive net-sniffer page is reachable from that same pack module section.
-    var packPos = home.indexOf("SELECTED_PACK == PACK_NODE32_TCP)\n                // Modbus is a module in this pack");
-    var snifPos = home.indexOf("href='/net-sniffer'", packPos);
-    ok(snifPos > packPos && snifPos - packPos < 900, 'NODE32_TCP home module section links /net-sniffer');
-    ok(home.lastIndexOf('#if ENABLE_NET_SNIFFER==1', snifPos) > packPos,
+    var snifPos = home.indexOf("href='/net-sniffer'", protocolsPos);
+    ok(snifPos > protocolsPos && snifPos - protocolsPos < 6000, 'NODE32_TCP home module section links /net-sniffer');
+    ok(home.lastIndexOf('#if ENABLE_NET_SNIFFER==1', snifPos) > protocolsPos,
       '/net-sniffer home link gated on ENABLE_NET_SNIFFER==1');
   });
   test('selftest/test manifests expect /networks under ENABLE_TELNET only', function() {
