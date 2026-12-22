@@ -744,6 +744,7 @@ void handleUsbServerConfigPost(HttpRequest& req, HttpResponse& res) {
     input.port = (uint16_t)portRaw;
     input.recvTimeoutMs = (uint16_t)recvTimeoutRaw;
     input.inWaitTimeoutMs = (uint16_t)inWaitTimeoutRaw;
+    input.allowedClients = bodyValue(req.body, req.contentType, "allowed_clients");
 
     String responseBody;
     bool ok = sharedWebApplyUsbServerConfig(input, responseBody);
@@ -758,6 +759,18 @@ void handleUsbServerDevicesGet(HttpRequest& req, HttpResponse& res) {
 #if ENABLE_USBIP_SERVER==1
     (void)req;
     res.send(200, "application/json", sharedWebBuildUsbServerDevicesJson());
+#else
+    (void)req;
+    res.send(501, "application/json", "{\"status\":\"disabled\"}");
+#endif
+}
+
+void handleUsbServerDisconnectPost(HttpRequest& req, HttpResponse& res) {
+#if ENABLE_USBIP_SERVER==1
+    (void)req;
+    const uint32_t n = usbipServerDisconnectClients();
+    String body = String(F("{\"success\":true,\"disconnected\":")) + String((unsigned long)n) + F("}");
+    res.send(200, "application/json", body);
 #else
     (void)req;
     res.send(501, "application/json", "{\"status\":\"disabled\"}");

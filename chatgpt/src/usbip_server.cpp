@@ -17,6 +17,7 @@
 
 #include "direct_log.h"
 #include "usb_host_manager.h"
+#include "usbip_allowlist.h"
 
 namespace {
 
@@ -176,9 +177,63 @@ static uint32_t s_lastTxBytes = 0;
 static uint32_t s_lastThroughputTick = 0;
 static uint8_t s_lastDeviceCount = 0;
 
+static char s_allowedCsv[192] = "";
+static portMUX_TYPE s_allowLock = portMUX_INITIALIZER_UNLOCKED;
+static int s_clientFds[USBIP_MAX_CLIENTS] = {-1, -1, -1, -1};
+static portMUX_TYPE s_clientFdLock = portMUX_INITIALIZER_UNLOCKED;
+static char s_activeImportIp[16] = "";
+static char s_activeImportBusid[32] = "";
+static portMUX_TYPE s_activeImportLock = portMUX_INITIALIZER_UNLOCKED;
+
 struct UsbIpClientTaskCtx {
     int clientFd;
+    uint32_t clientIpHost;
 };
+
+static void formatIpv4Host(uint32_t ipHost, char* out, size_t cap) {
+    if (!out || cap == 0) return;
+    snprintf(out, cap, "%u.%u.%u.%u",
+             (unsigned)((ipHost >> 24) & 0xFFu), (unsigned)((ipHost >> 16) & 0xFFu),
+             (unsigned)((ipHost >> 8) & 0xFFu), (unsigned)(ipHost & 0xFFu));
+}
+
+static bool clientIpAllowed(uint32_t ipHost) {
+    char csv[sizeof(s_allowedCsv)];
+    portENTER_CRITICAL(&s_allowLock);
+    memcpy(csv, s_allowedCsv, sizeof(csv));
+    portEXIT_CRITICAL(&s_allowLock);
+    return usbip_allowlist::matches(ipHost, csv);
+}
+
+static void setActiveImport(uint32_t ipHost, const char* busid) {
+    portENTER_CRITICAL(&s_activeImportLock);
+    formatIpv4Host(ipHost, s_activeImportIp, sizeof(s_activeImportIp));
+    strlcpy(s_activeImportBusid, busid ? busid : "", sizeof(s_activeImportBusid));
+    portEXIT_CRITICAL(&s_activeImportLock);
+}
+
+static void clearActiveImport() {
+    portENTER_CRITICAL(&s_activeImportLock);
+    s_activeImportIp[0] = '\0';
+    s_activeImportBusid[0] = '\0';
+    portEXIT_CRITICAL(&s_activeImportLock);
+}
+
+static void trackClientFd(int fd) {
+    portENTER_CRITICAL(&s_clientFdLock);
+    for (uint8_t i = 0; i < USBIP_MAX_CLIENTS; ++i) {
+        if (s_clientFds[i] < 0) { s_clientFds[i] = fd; break; }
+    }
+    portEXIT_CRITICAL(&s_clientFdLock);
+}
+
+static void untrackClientFd(int fd) {
+    portENTER_CRITICAL(&s_clientFdLock);
+    for (uint8_t i = 0; i < USBIP_MAX_CLIENTS; ++i) {
+        if (s_clientFds[i] == fd) { s_clientFds[i] = -1; break; }
+    }
+    portEXIT_CRITICAL(&s_clientFdLock);
+}
 
 static inline uint16_t swap16(uint16_t v, bool pack) {
     return pack ? htons(v) : ntohs(v);
@@ -675,7 +730,7 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
     return true;
 }
 
-static bool handleImport(int fd, uint16_t clientVersion) {
+static bool handleImport(int fd, uint16_t clientVersion, uint32_t clientIpHost) {
     UsbIpImportRequest req = {};
     if (!netRecvAll(fd, &req, sizeof(req))) return false;
     req.busid[sizeof(req.busid) - 1] = '\0';
@@ -694,7 +749,9 @@ static bool handleImport(int fd, uint16_t clientVersion) {
         return netSendAll(fd, &replyHdr, sizeof(replyHdr));
     }
 
+    setActiveImport(clientIpHost, dev.busid);
     const bool ok = runImportSession(fd, dev, clientVersion);
+    clearActiveImport();
     (void)xSemaphoreGive(s_importSessionLock);
     return ok;
 }
@@ -737,7 +794,7 @@ static bool setupListenSocket() {
     return true;
 }
 
-static void handleClient(int clientFd) {
+static void handleClient(int clientFd, uint32_t clientIpHost) {
     s_stats.accepted_clients++;
 
     timeval tv = {};
@@ -763,7 +820,7 @@ static void handleClient(int clientFd) {
             continue;
         }
         if (op.code == OP_REQ_IMPORT) {
-            if (!handleImport(clientFd, clientVersion)) break;
+            if (!handleImport(clientFd, clientVersion, clientIpHost)) break;
             continue;
         }
 
@@ -771,6 +828,7 @@ static void handleClient(int clientFd) {
         break;
     }
 
+    untrackClientFd(clientFd);
     closeSocketIfOpen(clientFd);
     if (s_stats.active_clients > 0) s_stats.active_clients--;
 }
@@ -783,8 +841,9 @@ static void usbipClientTask(void* arg) {
     }
 
     const int clientFd = ctx->clientFd;
-    free(ctx);
-    handleClient(clientFd);
+    const uint32_t clientIpHost = ctx->clientIpHost;
+    heap_caps_free(ctx);
+    handleClient(clientFd, clientIpHost);
     vTaskDelete(nullptr);
 }
 
@@ -806,6 +865,15 @@ static void usbipServerTask(void* /*arg*/) {
             continue;
         }
 
+        const uint32_t clientIpHost = ntohl(clientAddr.sin_addr.s_addr);
+        if (!clientIpAllowed(clientIpHost)) {
+            char ipStr[16];
+            formatIpv4Host(clientIpHost, ipStr, sizeof(ipStr));
+            directLogPrintln(String("[USBIP] client ") + ipStr + F(" rejected by allowlist"));
+            closeSocketIfOpen(clientFd);
+            continue;
+        }
+
         if (s_stats.active_clients >= USBIP_MAX_CLIENTS) {
             directLogPrintln(String("[USBIP] max clients reached (") + String((unsigned)USBIP_MAX_CLIENTS) + ") rejecting");
             closeSocketIfOpen(clientFd);
@@ -815,7 +883,8 @@ static void usbipServerTask(void* /*arg*/) {
         // Reserve a client slot before task creation to avoid accept-time races.
         s_stats.active_clients++;
 
-        UsbIpClientTaskCtx* ctx = reinterpret_cast<UsbIpClientTaskCtx*>(malloc(sizeof(UsbIpClientTaskCtx)));
+        UsbIpClientTaskCtx* ctx = reinterpret_cast<UsbIpClientTaskCtx*>(
+            heap_caps_malloc(sizeof(UsbIpClientTaskCtx), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if (!ctx) {
             directLogPrintln(F("[USBIP] failed to alloc client task context"));
             if (s_stats.active_clients > 0) s_stats.active_clients--;
@@ -823,11 +892,14 @@ static void usbipServerTask(void* /*arg*/) {
             continue;
         }
         ctx->clientFd = clientFd;
+        ctx->clientIpHost = clientIpHost;
+        trackClientFd(clientFd);
 
         TaskHandle_t clientTask = nullptr;
         if (xTaskCreatePinnedToCore(usbipClientTask, "usbip_cli", 6144, ctx, 3, &clientTask, tskNO_AFFINITY) != pdPASS) {
             directLogPrintln(F("[USBIP] failed to create client task"));
-            free(ctx);
+            untrackClientFd(clientFd);
+            heap_caps_free(ctx);
             if (s_stats.active_clients > 0) s_stats.active_clients--;
             closeSocketIfOpen(clientFd);
             continue;
@@ -841,6 +913,42 @@ static void usbipServerTask(void* /*arg*/) {
 }
 
 } // namespace
+
+void usbipServerSetAllowedClients(const char* csv) {
+    portENTER_CRITICAL(&s_allowLock);
+    if (!csv) {
+        s_allowedCsv[0] = '\0';
+    } else {
+        strlcpy(s_allowedCsv, csv, sizeof(s_allowedCsv));
+    }
+    portEXIT_CRITICAL(&s_allowLock);
+}
+
+uint32_t usbipServerDisconnectClients() {
+    int fds[USBIP_MAX_CLIENTS];
+    portENTER_CRITICAL(&s_clientFdLock);
+    for (uint8_t i = 0; i < USBIP_MAX_CLIENTS; ++i) fds[i] = s_clientFds[i];
+    portEXIT_CRITICAL(&s_clientFdLock);
+    uint32_t n = 0;
+    for (uint8_t i = 0; i < USBIP_MAX_CLIENTS; ++i) {
+        if (fds[i] >= 0) {
+            (void)shutdown(fds[i], SHUT_RDWR);
+            n++;
+        }
+    }
+    return n;
+}
+
+void usbipServerGetActiveImport(char* ipOut, size_t ipCap, char* busidOut, size_t busidCap) {
+    char ip[sizeof(s_activeImportIp)];
+    char busid[sizeof(s_activeImportBusid)];
+    portENTER_CRITICAL(&s_activeImportLock);
+    memcpy(ip, s_activeImportIp, sizeof(ip));
+    memcpy(busid, s_activeImportBusid, sizeof(busid));
+    portEXIT_CRITICAL(&s_activeImportLock);
+    if (ipOut && ipCap) strlcpy(ipOut, ip, ipCap);
+    if (busidOut && busidCap) strlcpy(busidOut, busid, busidCap);
+}
 
 void usbipServerBegin() {
     if (s_running) return;
@@ -907,6 +1015,8 @@ void usbipServerStop() {
     if (!s_running) return;
 
     s_running = false;
+    (void)usbipServerDisconnectClients();
+    clearActiveImport();
     usbHostSetRxHook(nullptr, nullptr);
     portENTER_CRITICAL(&s_rxBridge.lock);
     s_rxBridge.active = false;

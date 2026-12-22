@@ -17,7 +17,7 @@
 
 ## 1. Objective
 
-Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices**, and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout). Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
+Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices**, and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout, client IP allowlist) plus a **Disconnect clients** button while clients are connected. Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
 
 > **Hub rule (P8):** FS/LS devices must sit on a P4 **root port**. Behind a
 > high-speed hub the ESP-IDF 5.5 host stack has no transaction translator, so
@@ -37,7 +37,8 @@ Expose local USB-CDC devices (via the USB Host stack) to network clients using t
 | WiFi server | `web_routes_network.cpp:250-271` — guarded by `#if ENABLE_USBIP_SERVER==1` (`:250`), streams via `streamUsbServerPageToPrint()` (`:265`) |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:169-175` — serves `streamSharedUsbServerPage()` when enabled, else `404 not found` |
 | API (GET) | `GET /api/usb-server-status`, `GET /api/usb-server-config`, `GET /api/usb-server-devices` (`web_routes_network.cpp:55-57`); manifest `route_registry_api.cpp:206-208` |
-| API (POST) | `POST /api/usb-server-config` (`web_routes_network.cpp:58`; manifest `route_registry_api.cpp:399`) |
+| API (POST disconnect) | `POST /api/usb-server-disconnect` — shuts down every connected client socket, returns `{success, disconnected}` (`web_routes_network.cpp:59`) |
+| API (POST) | `POST /api/usb-server-config` (`web_routes_network.cpp:58`; manifest `route_registry_api.cpp:399`), `POST /api/usb-server-disconnect` (`:59`) |
 | Home link | `home_page_renderer.h:160-162` — `🧩 USB Server (USB/IP)` button, emitted only when `ENABLE_USBIP_SERVER==1` |
 | Auth / caching | `ensureBasicAuth` + `allowHtmlClient` + ETag/`private, max-age=15, must-revalidate`, same pattern as other pages (`web_routes_network.cpp:252-264`) |
 | Session exemption | ALWAYS exempt (local processing) — unconditional `window._localPagesNeverExpire=true`, never kicked by time |
@@ -63,6 +64,7 @@ div.page.usb-server > div.wrap
      │   ├ input #usb_server_port (number 1–65535, 3240)
      │   ├ input #usb_server_recv_timeout (number 100–60000, 1200)
      │   ├ input #usb_server_in_wait (number 20–5000, 220)
+ │   ├ input #usb_server_allowed (text, 160, allowed_clients)
      │   ├ #usb_server_msg.desc (save feedback line)
      │   └ [💾 Save] (#usb_server_save — inside the form since USB-5)
      └ (nothing after the form)
@@ -99,12 +101,12 @@ No other buttons. Status/devices refresh on load and every 6 s via `setInterval`
 ## 6. Client-side logic (inline JS in `page_usb_server_asset.cpp:53-202`)
 
 - **`t(k, fb)`** (`:63-68`) — `window._t` wrapper with fallback; no arrow functions, project rules honoured.
-- **`loadConfig()`** (`:74-84`) — `GET /api/usb-server-config`, fills checkbox + 3 numeric fields; silently returns unless `j.success === true` (no error path).
-- **`loadStatus()`** (`:86-104`) — `GET /api/usb-server-status`, renders one line: `State: <Running/Stopped> | <PortLbl>: <port> | <ClientsLbl>: <n> | RX: <n> B | TX: <n> B`. Failure sets `usbServerNoData` / `usbServerStatusError`.
+- **`loadConfig()`** (`:74-84`) — `GET /api/usb-server-config`, fills checkbox + 3 numeric fields + `allowed_clients`.
+- **`loadStatus()`** (`:86-104`) — `GET /api/usb-server-status`, renders one line (active import IP/busid appended when present) and shows the Disconnect button while `active_clients > 0`: `State: <Running/Stopped> | <PortLbl>: <port> | <ClientsLbl>: <n> | RX: <n> B | TX: <n> B`. Failure sets `usbServerNoData` / `usbServerStatusError`.
 - **`hex2` / `hex4` / `speedText()`** (`:106-126`) — format VID:PID/BCD as uppercase hex, map speed 1/2/3/5 to Low/Full/High/Super else Unknown.
 - **`loadDevices()`** (`:128-161`) — `GET /api/usb-server-devices`, one text line per device: `Slot <s> | Addr <a> | Speed <t> | VID:PID <hhhh:hhhh> | BCD 0x<hhhh> | IF <c>/<s>/<p> | IN 0x<hh> OUT 0x<hh> | RX <n> B TX <n> B`. Empty list → `usbServerDevicesNone`. Note: the server also sends `description` per device but the JS never renders it (see USB-3).
 - **Save handler** (`:163-191`) — as in section 5; uses `d.success`-style `j.success` check.
-- **Boot + poll** (`:193-200`) — `loadConfig().then(loadStatus + loadDevices)`; then 6 s interval for status + devices (no visibility check, no `.catch` on the initial chain — see USB-4).
+- **Boot + poll** (`:193-200`) — `loadConfig().then(loadStatus + loadDevices)`; 6 s interval skipped while `document.hidden`.
 
 ---
 
@@ -160,7 +162,7 @@ Related read-only surface: `GET /api/eth-status` embeds `usbip_enabled/running/p
 
 `configManager.saveSection("usb_server")` → **`/config/usb_server.json`** (4 KB budget, `ConfigManager.cpp:808-821`).
 
-- Defaults seeded at boot: `enabled=true, port=3240, recv_timeout_ms=1200, in_wait_timeout_ms=220` (`ConfigManager.cpp:210-213`, re-ensured `:433-437`).
+- Defaults seeded at boot: `enabled=true, port=3240, recv_timeout_ms=1200, in_wait_timeout_ms=220, allowed_clients=""` (`ConfigManager.cpp:210-213`, re-ensured `:433-437`).
 - Load merges `/config/usb_server.json` → `config["usb_server"]` (`:1085-1103`, `:1231-1234`); atomic write via `writeJsonAtomic` (`:2203-2208`).
 - Save path: `markDirtyAndScheduleSave()` + `saveSection("usb_server")`; on success the runtime config is pushed live via `usbipServerSetRuntimeConfig()` (restarts listener if running) (`web_shared_logic.cpp:381-392`).
 - Self-test tracks the `usb_server` stem (`selftest_handler.cpp:26`) and the `usbip_server` flag (`:89`).
@@ -173,9 +175,9 @@ Implemented in `usbip_server.cpp` (guarded `#if ENABLE_USBIP_SERVER == 1`, `:4`)
 
 - **Boot**: `setup_impl.h:309-320` loads `config["usb_server"]` into `UsbIpRuntimeConfig` via `usbipServerSetRuntimeConfig()`, then `usbipServerBegin()`. Loop calls the (currently no-op) `usbipServerUpdate()` + health ping (`loop_blocks.h:692-695`).
 - **Begin/stop** (`usbip_server.cpp:826-881`): allocates a 16 KB RX bridge buffer in PSRAM (`MALLOC_CAP_SPIRAM`, `:831`), hooks USB RX mirror (`usbHostSetRxHook(usbHostRxMirrorCb)`), spawns `usbip_srv` task (6 KB stack, prio 4). `usbipServerSetRuntimeConfig()` (`:895-911`) clamps bad values to defaults, stops the server if running, restarts if `enabled`.
-- **Protocol** (`:721-822`): TCP listener (backlog 2), max 4 clients (`USBIP_MAX_CLIENTS`, `:26`); per-client task handles `OP_REQ_DEVLIST` (lists connected CDC devices as bus `1-<devaddr>`) and `OP_REQ_IMPORT` (binds one device; single import session owns the RX bridge via mutex, `:672-680`). URB subset: EP0 SET_LINE_CODING / SET_CONTROL_LINE_STATE forwarded to `usbHostSetLineCoding` / `usbHostSetDtrRts` (`:425-484`); bulk OUT forwarded via `usbHostSend` (`:403-423`); bulk IN served from the RX mirror ring (drops oldest on overflow, `:260-283`), capped at 1024 B per reply (`:627-642`).
+- **Allowlist + management**: accept checks `clientIpAllowed()` (`usbip_allowlist.h`; empty = any; non-empty = IPv4/CIDR match, invalid fails closed), logs rejects; active import IP/busid is tracked under `s_activeImportLock` and exposed in status JSON; `usbipServerDisconnectClients()` shuts down tracked client fds; client task context is allocated in PSRAM (`MALLOC_CAP_SPIRAM`). Per-client task handles `OP_REQ_DEVLIST` (lists connected CDC devices as bus `1-<devaddr>`) and `OP_REQ_IMPORT` (binds one device; single import session owns the RX bridge via mutex, `:672-680`). URB subset: EP0 SET_LINE_CODING / SET_CONTROL_LINE_STATE forwarded to `usbHostSetLineCoding` / `usbHostSetDtrRts` (`:425-484`); bulk OUT forwarded via `usbHostSend` (`:403-423`); bulk IN served from the RX mirror ring (drops oldest on overflow, `:260-283`), capped at 1024 B per reply (`:627-642`).
 - **Compile guards**: `ENABLE_USBIP_SERVER=1` requires `ENABLE_USB_HOST=1` (`pack_validator.h:34-36`; auto-downgrade in `user_config.h:393-398`), P4 target only (`user_config.h:400-408`), and PSRAM (`user_config.h:503-505`). Only pack enabling it is `pack_p4_usb_server.h:25-29` (`ENABLE_USB_HOST=1`, `ENABLE_USBIP_SERVER=1`).
-- **Stubs**: when disabled, all API is inline no-op/false (`usbip_server.h:65-71`).
+- **Stubs**: when disabled, all API is inline no-op/false (`usbip_server.h`).
 
 ---
 
@@ -199,7 +201,9 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | USB-4 | **FIXED** — `.catch` added to initial `loadConfig().then(...)` chain; on failure shows error in status and devices divs. | Low | Fixed. |
 | USB-5 | **FIXED** — Save button moved inside `<form id='usb_server_form'>`. | Info | Fixed. |
 | USB-6 | **FIXED** — Added `usbServerRxLbl`/`usbServerTxLbl` i18n keys and `usbServerThroughput` for B/s display. Status line now uses `t('usbServerRxLbl','RX')` and `t('usbServerTxLbl','TX')`. | Info | Fixed. |
-| USB-7 | **All three section cards are force-centred, so form labels do not line up with their inputs.** `core.css` carries an inline-style sniffing rule — `div[style*='border:2px solid'][style*='border-radius:8px'][style*='background:#0f172a']{padding:20px!important;margin-top:20px!important;text-align:center}` — and this page's Status / USB Devices / Configuration boxes use exactly that inline style, so all three inherit `text-align:center`. Measured on the smoke render (`PAGES/desktop/usb_server.png`, 2026-11-18): 3/3 cards computed `center`; `TCP Port:`, `Timeout RX (ms):` and `Timeout IN (ms):` sit centred above left-aligned values, and the four `usbServerInfoDesc` rows are centred too. Cosmetic, but it is a global rule keyed on inline CSS (a page that keeps this look would have to add its own `text-align:left`). Fix: scope the rule (e.g. `.card` class) or add `#usb_server_form{text-align:left}`. | Low | open |
+| USB-7 | **FIXED** — cards now use `.usb-card` (no inline sniff match); form labels/inputs left-aligned, Home remains centred. | Low | Fixed. |
+| USB-8 | **Client allowlist + visible/acceptable client management** — empty allowlist allowed any LAN client and there was no way to see or disconnect a connected client. | Medium | **fixed:** `allowed_clients` config + `usbip_allowlist.h` accept check; active import IP/busid in status; `POST /api/usb-server-disconnect` + button. |
+| USB-7-old | **All three section cards are force-centred, so form labels do not line up with their inputs.** `core.css` carries an inline-style sniffing rule — `div[style*='border:2px solid'][style*='border-radius:8px'][style*='background:#0f172a']{padding:20px!important;margin-top:20px!important;text-align:center}` — and this page's Status / USB Devices / Configuration boxes use exactly that inline style, so all three inherit `text-align:center`. Measured on the smoke render (`PAGES/desktop/usb_server.png`, 2026-11-18): 3/3 cards computed `center`; `TCP Port:`, `Timeout RX (ms):` and `Timeout IN (ms):` sit centred above left-aligned values, and the four `usbServerInfoDesc` rows are centred too. Cosmetic, but it is a global rule keyed on inline CSS (a page that keeps this look would have to add its own `text-align:left`). Fix: scope the rule (e.g. `.card` class) or add `#usb_server_form{text-align:left}`. | Low | open |
 
 ---
 
@@ -208,6 +212,7 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | Concern | File |
 |---|---|
 | Page HTML/JS (PROGMEM) | `chatgpt/src/webpages/assets/page_usb_server_asset.cpp` (+ `.h:5`) |
+| IP allowlist parser | `chatgpt/src/usbip_allowlist.h` (host-testable, IPv4/CIDR, fail-closed) |
 | Renderer (shell + asset stream) | `chatgpt/src/webpages/renderers/usb_server_page_renderer.{h,cpp}` |
 | WiFi routes (page + 4 APIs) | `chatgpt/src/webpages/routes/web_routes_network.cpp:54-59,250-271` |
 | Ethernet page mirror | `chatgpt/src/ethernet_bootstrap_routes.h:169-175` |
@@ -221,4 +226,4 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | Home button | `chatgpt/src/webpages/renderers/home_page_renderer.h:160-162` |
 | Route manifest | `chatgpt/src/webpages/routes/route_registry_api.cpp:206-208,261,399` |
 | i18n | `chatgpt/src/languages/lang_en_ui.h:824-854,1841-1846` (+ `lang_pt_ui.h` mirrors) |
-| Tests | none — `tests/web/` has no `test_usb*` file (verified dir listing); self-test only lists flag/stem (`selftest_handler.cpp:26,89`) |
+| Tests | `tests/native/test_usbip_protocol.cpp` (allowlist parser/match/validation), `test_storage_settings.cpp` (USB server wiring + page controls); no dedicated jsdom file for `/usb-server` |

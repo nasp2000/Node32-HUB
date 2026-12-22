@@ -337,11 +337,13 @@ request->send(503, "text/html; charset=UTF-8",
             char b[24]; snprintf(b,sizeof(b),"%.2f MB", mb); res->print(b);
         };
     res->print(F("<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta http-equiv='Cache-Control' content='no-cache, must-revalidate'><meta http-equiv='Pragma' content='no-cache'><meta http-equiv='Expires' content='0'><title>MicroSD</title><link rel='stylesheet' href='/core.css'></head><body><div id='loadingOverlay' style='display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,25,41,0.95);z-index:99999;align-items:center;justify-content:center'><div style='text-align:center'><div style='border:4px solid #1e40af;border-top:4px solid #3b82f6;border-radius:50%;width:50px;height:50px;animation:spin 1s linear infinite;margin:0 auto'></div><p style='color:#e6f1ff;margin-top:15px;font-size:14px' data-i18n='loading'>Processing...</p></div></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}</style><main class='page'><div class='wrap'>"));
-    res->print(F("<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome'>&#127968; Home</a>"));
+    res->print(F("<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page' data-i18n-title='filesTipHome'>&#127968; Home</a></div>"));
 #if ENABLE_DUALFILE==1
-    res->print(F("<a href='/dualfile' target='_blank' class='btn' data-i18n='homeDualFile'>&#128193; Dual File</a>"));
-#endif
+    res->print(F("<div class='actions files-dual-row' style='margin:2px 0 10px'>"));
+    res->print(F("<a href='/dualfile' target='_blank' rel='noopener' class='btn' data-i18n='homeDualFile' title='Open the local two-panel file manager in a new tab' data-i18n-title='filesTipDualFile'>&#128193; Dual File Manager</a>"));
+    res->print(F("<div class='desc' style='text-align:center;font-size:12px;color:#94a3b8;max-width:520px;margin-top:2px' data-i18n='filesDualDesc'>Local two-panel file manager (copy, move, edit) — opens in a new tab.</div>"));
     res->print(F("</div>"));
+#endif
     res->print(F("<h1 data-i18n='navFiles'>&#128193; File Explorer</h1>"));
     res->print(F("<div style='background:#064e3b;border-left:4px solid #10b981;border-radius:4px;padding:8px 12px;font-size:12px;color:#d1fae5;margin:12px 0' data-i18n-html='filesShortcutHint'>&#128161; <strong>Right-click:</strong> Context menu | &#9000;&#65039; <strong>Ctrl+A:</strong> Select all | <strong>Delete:</strong> Delete | <strong>Esc:</strong> Clear</div>"));
 

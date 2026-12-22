@@ -336,7 +336,7 @@ function run() {
     is(dd.style.display, 'block', 'dropdown is visible');
     ok(dd.innerHTML.indexOf('View') >= 0);
     ok(dd.innerHTML.indexOf('Upload') >= 0, 'Upload menu item present');
-    ok(dd.innerHTML.indexOf('FTP Upload') >= 0, 'FTP Upload menu item present');
+    ok(dd.innerHTML.indexOf('FTP Remote') >= 0, 'FTP Remote menu item present');
     ok(dd.innerHTML.indexOf('Download') >= 0);
     ok(dd.innerHTML.indexOf('Exit') >= 0);
     T.closeMenu();
@@ -387,20 +387,50 @@ function run() {
     ok(typeof T.uploadFile === 'function');
   });
 
-  test('FTP Upload menu item opens /ftp in a new tab', function() {
+  test('FTP Remote menu item loads the remote dir in the active panel (no redirect)', function() {
     var opened = null;
     var oldOpen = w.open;
+    var savedLoad = T.loadPanel;
+    var loadedSide = null;
     w.open = function(u, t) { opened = [u, t]; };
+    T.loadPanel = function(side) { loadedSide = side; };
     try {
+      T.state.active = 'left';
+      T.state.left.storage = 'sd';
+      T.state.left.path = '/logs';
       T.openMenu('file');
       var dd = w.document.getElementById('menu-dropdown');
       var item = null;
       var nodes = dd.querySelectorAll('.md-item');
-      for (var i = 0; i < nodes.length; i++) if (nodes[i].textContent === 'FTP Upload') item = nodes[i];
-      ok(item, 'FTP Upload item found');
+      for (var i = 0; i < nodes.length; i++) if (nodes[i].textContent === 'FTP Remote') item = nodes[i];
+      ok(item, 'FTP Remote item found');
       item.click();
-      ok(opened && opened[0] === '/ftp' && opened[1] === '_blank', 'opened /ftp in new tab');
-    } finally { w.open = oldOpen; }
+      ok(opened === null, 'no page redirect / new tab');
+      is(loadedSide, 'left');
+      is(T.state.left.storage, 'ftp');
+      is(T.state.left.path, '/');
+    } finally {
+      w.open = oldOpen;
+      T.loadPanel = savedLoad;
+      T.state.left.storage = 'sd';
+      T.state.left.path = '/';
+    }
+  });
+  test('FTP storage is offered in the selectors and read-only guards block writes', function() {
+    var l = w.document.getElementById('stor-left');
+    is(l.querySelector('option[value="ftp"]').textContent, 'FTP');
+    T.state.left.storage = 'ftp';
+    var oldPrompt = w.prompt;
+    var prompted = false;
+    w.prompt = function() { prompted = true; return 'x'; };
+    try {
+      T.renameFile();
+      ok(!prompted, 'rename blocked before prompt');
+      is(T.state.left.storage, 'ftp');
+    } finally {
+      w.prompt = oldPrompt;
+      T.state.left.storage = 'sd';
+    }
   });
 
   test('file upload input element exists', function() {
@@ -573,6 +603,45 @@ function run() {
     }
     ok(T.state.left.selected[0]);
     ok(T.state.left.selected[1]);
+  });
+
+  // === USB pen storage option ===
+  console.log('  --- USB pen storage ---');
+  test('storage selectors include USB', function() {
+    var l = w.document.getElementById('stor-left');
+    var r = w.document.getElementById('stor-right');
+    is(l.querySelector('option[value="usb"]').textContent, 'USB');
+    is(r.querySelector('option[value="usb"]').textContent, 'USB');
+  });
+  test('cycleStorage reaches USB and saves/restores start state', function() {
+    var savedLoad = T.loadPanel;
+    var calls = 0;
+    T.loadPanel = function() { calls++; };
+    try {
+      is(T.state.left.storage, 'sd');
+      T.cycleStorage('left');
+      T.cycleStorage('left');
+      T.cycleStorage('left');
+      is(T.state.left.storage, 'usb');
+      ok(calls > 0, 'loadPanel called');
+    } finally {
+      T.loadPanel = savedLoad;
+      T.state.left.storage = 'sd';
+      T.state.left.path = '/';
+    }
+  });
+
+  test('swapPanels keeps storage selectors in sync', function() {
+    T.state.left.storage = 'sd';
+    T.state.right.storage = 'flash';
+    w.document.getElementById('stor-left').value = 'sd';
+    w.document.getElementById('stor-right').value = 'flash';
+    T.swapPanels();
+    is(w.document.getElementById('stor-left').value, 'flash');
+    is(w.document.getElementById('stor-right').value, 'sd');
+    T.swapPanels();
+    is(w.document.getElementById('stor-left').value, 'sd');
+    is(w.document.getElementById('stor-right').value, 'flash');
   });
 
   // === Function keys + menu placement ===

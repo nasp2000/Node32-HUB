@@ -464,6 +464,7 @@ void setup(){ // setup function added (missing caused undefined reference at lin
         usbCfg.listen_port = (uint16_t)(usbServer["port"] | 3240);
         usbCfg.recv_timeout_ms = (uint16_t)(usbServer["recv_timeout_ms"] | 1200);
         usbCfg.in_wait_timeout_ms = (uint16_t)(usbServer["in_wait_timeout_ms"] | 220);
+        usbipServerSetAllowedClients((const char*)(usbServer["allowed_clients"] | ""));
         usbipServerSetRuntimeConfig(usbCfg);
     }
     usbipServerBegin(); // Start USB/IP TCP server (bring-up scaffold)

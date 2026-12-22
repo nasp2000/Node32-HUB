@@ -1,5 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include "usbip_allowlist.h"
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
@@ -278,4 +279,32 @@ TEST_CASE("USB/IP cmd_submit setup byte parsing") {
     CHECK(bRequest == 0x20);
     CHECK(wValue == 0x01C2);
     CHECK(wLength == 7);
+}
+
+TEST_CASE("USB/IP allowlist parses IPv4 and CIDR rules") {
+    uint32_t ip = 0;
+    CHECK(usbip_allowlist::parseIpv4("192.168.1.29", 12, ip));
+    CHECK(ip == 0xC0A8011Du);
+    CHECK(!usbip_allowlist::parseIpv4("256.1.1.1", 9, ip));
+    CHECK(!usbip_allowlist::parseIpv4("1.2.3", 5, ip));
+    uint32_t net = 0; uint8_t prefix = 0;
+    CHECK(usbip_allowlist::parseRule("10.0.0.0/8", 10, net, prefix));
+    CHECK(prefix == 8);
+    CHECK(!usbip_allowlist::parseRule("10.0.0.0/33", 11, net, prefix));
+}
+
+TEST_CASE("USB/IP allowlist validation and matching") {
+    CHECK(usbip_allowlist::listValid(""));
+    CHECK(usbip_allowlist::listValid("  "));
+    CHECK(usbip_allowlist::listValid("192.168.1.29, 10.0.0.0/8"));
+    CHECK(!usbip_allowlist::listValid("192.168.1.29,"));
+    CHECK(!usbip_allowlist::listValid("not-an-ip"));
+    CHECK(!usbip_allowlist::listValid("10.0.0.0/33"));
+    const uint32_t host = 0x0A000005u; // 10.0.0.5
+    CHECK(usbip_allowlist::matches(host, ""));
+    CHECK(usbip_allowlist::matches(host, "10.0.0.0/8"));
+    CHECK(usbip_allowlist::matches(host, "192.168.1.5, 10.0.0.5"));
+    CHECK(!usbip_allowlist::matches(host, "192.168.1.0/24"));
+    CHECK(!usbip_allowlist::matches(host, "10.0.0.5, garbage"));
+    CHECK(usbip_allowlist::matches(0xC0A8011Du, "192.168.1.29/32"));
 }

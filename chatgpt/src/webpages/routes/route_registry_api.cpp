@@ -588,6 +588,7 @@ static const LegacyRoute s_legacyRoutes[] = {
     {"POST", "/api/unikon-sync-pombal"},
     {"POST", "/api/unikon-sync-zp"},
     {"POST", "/api/usb-server-config"},
+    {"POST", "/api/usb-server-disconnect"},
     {"POST", "/api/wifi-disable"},
     {"POST", "/api/wifi-disable-ap"},
     {"POST", "/api/wifi-enable"},

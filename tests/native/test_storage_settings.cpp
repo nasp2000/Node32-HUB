@@ -282,9 +282,61 @@ TEST_CASE("DualFile entry moved from Home to File Explorer on every P4 pack") {
     CHECK(home.find("href='/dualfile'") == std::string::npos);
     const std::string files = readSrc("webpages/handlers/files_page_handler.cpp");
     CHECK(files.find("#if ENABLE_DUALFILE==1") != std::string::npos);
-    CHECK(files.find("<a href='/dualfile' target='_blank' class='btn' data-i18n='homeDualFile'>&#128193; Dual File</a>") != std::string::npos);
+    CHECK(files.find("<div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Back to the home page' data-i18n-title='filesTipHome'>&#127968; Home</a></div>") != std::string::npos);
+    CHECK(files.find("<div class='actions files-dual-row'") != std::string::npos);
+    CHECK(files.find("<a href='/dualfile' target='_blank' rel='noopener' class='btn' data-i18n='homeDualFile' title='Open the local two-panel file manager in a new tab' data-i18n-title='filesTipDualFile'>") != std::string::npos);
+    CHECK(files.find("data-i18n='filesDualDesc'") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_cnc.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_usb_server.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
     CHECK(readSrc("../packs/pack_node32_tcp.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_cam.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
+}
+
+TEST_CASE("All P4 packs mount USB pens and DualFile browses USB storage") {
+    CHECK(readSrc("../packs/pack_p4_cnc.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
+    CHECK(readSrc("../packs/pack_p4_cam.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
+    CHECK(readSrc("../packs/pack_p4_usb_server.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
+    CHECK(readSrc("../packs/pack_node32_tcp.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
+    const std::string df = readSrc("webpages/handlers_unified/dualfile_handler.cpp");
+    CHECK(df.find("storageType == \"usb\"") != std::string::npos);
+    CHECK(df.find("usbMscFileSystem()") != std::string::npos);
+    CHECK(df.find("usbMscSpace(total, freeBytes)") != std::string::npos);
+    const std::string asset = readSrc("webpages/assets/page_dualfile_asset.h");
+    CHECK(asset.find("<option value=\"usb\">USB</option>") != std::string::npos);
+    CHECK(asset.find("storages=['sd','flash','psram','usb','ftp']") != std::string::npos);
+}
+
+TEST_CASE("DualFile remote FTP panel is read-only and uses FTP config") {
+    const std::string df = readSrc("webpages/handlers_unified/dualfile_handler.cpp");
+    CHECK(df.find("#include \"../../ftp_client.h\"") != std::string::npos);
+    CHECK(df.find("ftpRemoteDirListPage(") != std::string::npos);
+    CHECK(df.find("ftpRemoteReadFilePage(") != std::string::npos);
+    CHECK(df.find("FTP remote is read-only") != std::string::npos);
+    CHECK(df.find("MALLOC_CAP_SPIRAM") != std::string::npos);
+    const std::string asset = readSrc("webpages/assets/page_dualfile_asset.h");
+    CHECK(asset.find("<option value=\"ftp\">FTP</option>") != std::string::npos);
+    CHECK(asset.find("{ label: 'FTP Remote'") != std::string::npos);
+    CHECK(asset.find("window.open('/ftp'") == std::string::npos);
+    const std::string ftp = readSrc("ftp_client.cpp");
+    CHECK(ftp.find("ftpRemoteDirListPage(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteReadFilePage(") != std::string::npos);
+    const std::string fh = readSrc("webpages/handlers_unified/files_handler.cpp");
+    CHECK(fh.find("storageType == \"ftp\"") != std::string::npos);
+}
+
+TEST_CASE("USB Server allowlist and client disconnect wiring") {
+    const std::string cfg = readSrc("ConfigManager.cpp");
+    CHECK(cfg.find("config[\"usb_server\"][\"allowed_clients\"] = \"\";") != std::string::npos);
+    const std::string srv = readSrc("usbip_server.cpp");
+    CHECK(srv.find("#include \"usbip_allowlist.h\"") != std::string::npos);
+    CHECK(srv.find("rejected by allowlist") != std::string::npos);
+    CHECK(srv.find("usbipServerDisconnectClients()") != std::string::npos);
+    CHECK(srv.find("MALLOC_CAP_SPIRAM") != std::string::npos);
+    const std::string shared = readSrc("web_shared_logic.cpp");
+    CHECK(shared.find("active_import_ip") != std::string::npos);
+    CHECK(shared.find("allowed_clients_invalido") != std::string::npos);
+    const std::string page = readSrc("webpages/assets/page_usb_server_asset.cpp");
+    CHECK(page.find("id='usb_server_allowed'") != std::string::npos);
+    CHECK(page.find("id='usb_server_disconnect'") != std::string::npos);
+    CHECK(page.find("class='usb-card'") != std::string::npos);
 }

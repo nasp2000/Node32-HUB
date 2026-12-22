@@ -1530,5 +1530,170 @@ static void ftpMonitorTask(void* p) {
     }
 }
 
+
+// ── Remote FTP browser (DualFile read-only panel) ──────────────────────────
+static bool ftpRemotePathSafe(const char* p) {
+    if (!p || !*p) return false;
+    for (; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x20 || c == 0x7F) return false;  // no CR/LF/control command injection
+    }
+    return true;
+}
+
+static bool ftpBrowserOpenCtl(WiFiClient& ctl, char* resp, size_t rs, String& detail) {
+    if (!ftpIsAvailable()) { detail = "FTP not configured"; return false; }
+    String host = configManager.getFtpHost();
+    int port = configManager.getFtpPort();
+    if (port <= 0 || port > 65535) port = 21;
+    ctl.setTimeout(2500);
+    if (!ctl.connect(host.c_str(), (uint16_t)port)) { detail = "control connect failed"; return false; }
+    if (!ftpLogin(ctl, resp, rs, detail)) { ctl.stop(); return false; }
+    return true;
+}
+
+static bool ftpBrowserPasv(WiFiClient& ctl, WiFiClient& ds, char* resp, size_t rs, String& detail) {
+    ctl.print(F("PASV\r\n"));
+    if (!readRespLine(ctl, resp, rs, 8000) || !ftpReplyIs(resp, 227)) {
+        detail = String("PASV failed: ") + resp;
+        return false;
+    }
+    char ip[32];
+    uint16_t port = 0;
+    if (!ftpParsePasvResponse(resp, ip, sizeof(ip), &port)) {
+        detail = String("PASV parse failed: ") + resp;
+        return false;
+    }
+    ds.setTimeout(3000);
+    if (!ds.connect(ip, port)) {
+        detail = String("data connect failed: ") + ip;
+        return false;
+    }
+    return true;
+}
+
+bool ftpRemoteDirListPage(const String& remoteDir, FtpRemoteEntry* out, uint16_t maxEntries,
+                          uint16_t& totalEntries, String& detail) {
+    totalEntries = 0;
+    char norm[160];
+    ftpNormalizeRemotePath(remoteDir.c_str(), norm, sizeof(norm));
+    if (!ftpRemotePathSafe(norm)) { detail = "remote path invalid"; return false; }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    if (!sendCmd(ctl, F("TYPE A"), resp, sizeof(resp), 200)) { detail = String("TYPE failed: ") + resp; ctl.stop(); return false; }
+    if (strcmp(norm, "/") != 0) {
+        ctl.print(String("CWD ") + norm + "\r\n");
+        if (!readRespLine(ctl, resp, sizeof(resp), 8000) || !ftpReplyIs(resp, 250)) {
+            detail = String("CWD failed: ") + resp;
+            ctl.stop();
+            return false;
+        }
+    }
+    WiFiClient ds;
+    if (!ftpBrowserPasv(ctl, ds, resp, sizeof(resp), detail)) { ctl.stop(); return false; }
+    ctl.print(F("LIST\r\n"));
+    if (!readRespLine(ctl, resp, sizeof(resp), 8000) || (!ftpReplyIs(resp, 150) && !ftpReplyIs(resp, 125))) {
+        detail = String("LIST failed: ") + resp;
+        ds.stop(); ctl.stop();
+        return false;
+    }
+    char line[256];
+    unsigned long t0 = millis();
+    while (millis() - t0 < 8000UL) {
+        if (!ds.available()) {
+            if (!ds.connected()) break;
+            ftpWdtFeed();
+            vTaskDelay(pdMS_TO_TICKS(5));
+            continue;
+        }
+        if (!readRespLine(ds, line, sizeof(line), 1500)) break;
+        FtpRemoteEntry ent = {};
+        if (!ftpParseRemoteListLine(line, ent.name, sizeof(ent.name), ent.size, ent.isDir)) continue;
+        if (totalEntries < 0xFFFFu) totalEntries++;
+        if (out && totalEntries <= maxEntries) out[totalEntries - 1] = ent;
+    }
+    ds.stop();
+    (void)readRespLine(ctl, resp, sizeof(resp), 5000);
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return true;
+}
+
+bool ftpRemoteReadFilePage(const String& remotePath, size_t offset, size_t limit,
+                           String& out, size_t& totalSize, bool& truncated, String& detail) {
+    out = "";
+    totalSize = 0;
+    truncated = false;
+    char norm[200];
+    ftpNormalizeRemotePath(remotePath.c_str(), norm, sizeof(norm));
+    if (!norm[0] || strcmp(norm, "/") == 0) { detail = "file path required"; return false; }
+    if (!ftpRemotePathSafe(norm)) { detail = "remote path invalid"; return false; }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    if (!sendCmd(ctl, F("TYPE I"), resp, sizeof(resp), 200)) { detail = String("TYPE failed: ") + resp; ctl.stop(); return false; }
+
+    bool sizeKnown = false;
+    ctl.print(String("SIZE ") + norm + "\r\n");
+    if (readRespLine(ctl, resp, sizeof(resp), 5000) && ftpReplyIs(resp, 213)) {
+        const char* q = resp + 4;
+        while (*q == ' ') q++;
+        uint64_t v = 0;
+        bool any = false;
+        while (*q >= '0' && *q <= '9') { v = v * 10u + (uint64_t)(*q - '0'); q++; any = true; }
+        if (any) { totalSize = (size_t)v; sizeKnown = true; }
+    }
+
+    WiFiClient ds;
+    if (!ftpBrowserPasv(ctl, ds, resp, sizeof(resp), detail)) { ctl.stop(); return false; }
+    ctl.print(String("RETR ") + norm + "\r\n");
+    if (!readRespLine(ctl, resp, sizeof(resp), 8000) || (!ftpReplyIs(resp, 150) && !ftpReplyIs(resp, 125))) {
+        detail = String("RETR failed: ") + resp;
+        ds.stop(); ctl.stop();
+        return false;
+    }
+    if (out.length() == 0 && limit > 0) out.reserve(limit < 4096 ? limit : 4096);
+    uint8_t buf[1024];
+    size_t pos = 0;
+    bool earlyStop = false;
+    unsigned long t0 = millis();
+    while (millis() - t0 < 10000UL) {
+        int avail = ds.available();
+        if (avail <= 0) {
+            if (!ds.connected()) break;
+            ftpWdtFeed();
+            vTaskDelay(pdMS_TO_TICKS(5));
+            continue;
+        }
+        size_t want = (size_t)avail;
+        if (want > sizeof(buf)) want = sizeof(buf);
+        int rd = ds.read(buf, want);
+        if (rd <= 0) continue;
+        for (int i = 0; i < rd; ++i) {
+            if (pos >= offset && out.length() < limit) out += (char)buf[i];
+            pos++;
+            if (pos > offset + limit) { truncated = true; earlyStop = true; break; }
+        }
+        if (earlyStop) break;
+        if (sizeKnown && pos >= offset + limit && offset + limit < totalSize) { truncated = true; break; }
+    }
+    if (!sizeKnown) {
+        if (earlyStop) {
+            totalSize = offset + limit + 1;
+            truncated = true;
+        } else {
+            totalSize = pos;
+            truncated = (offset + limit < totalSize);
+        }
+    } else {
+        if (offset + limit < totalSize) truncated = true;
+    }
+    ds.stop();
+    (void)readRespLine(ctl, resp, sizeof(resp), 2000);
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return true;
+}
 #endif
 #endif

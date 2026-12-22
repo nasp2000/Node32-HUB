@@ -135,6 +135,106 @@ void ftpSentTailWindow(size_t fileSize, size_t want, size_t slack,
 // instead of wedging behind it. Pure/host-testable.
 bool ftpIsConnectFailure(const char* detail);
 
+// One entry returned by the remote FTP browser panel (caller allocates in PSRAM).
+struct FtpRemoteEntry {
+    char name[128];
+    uint32_t size;
+    bool isDir;
+};
+
+// Parse one LIST line (Unix `ls -l` or DOS/Windows listing). Returns false for
+// blank/total/skip lines; otherwise fills name (clamped), size and isDir.
+inline bool ftpParseRemoteListLine(const char* line, char* nameOut, size_t nameSize,
+                                   uint32_t& sizeOut, bool& isDirOut) {
+    if (!line || !nameOut || nameSize == 0) return false;
+    nameOut[0] = '\0';
+    sizeOut = 0;
+    isDirOut = false;
+    while (*line == ' ' || *line == '\t' || *line == '\r' || *line == '\n') line++;
+    if (!*line) return false;
+    if (strncmp(line, "total ", 6) == 0) return false;
+
+    const char* starts[10];
+    size_t lens[10];
+    int nt = 0;
+    const char* p = line;
+    const char* nameStart = nullptr;
+    while (*p && nt < 9) {
+        while (*p == ' ' || *p == '\t') p++;
+        if (!*p) break;
+        const char* st = p;
+        while (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') p++;
+        starts[nt] = st;
+        lens[nt] = (size_t)(p - st);
+        nt++;
+    }
+    // p now points just after the 9th token (or end).
+    const char* unixNamePtr = nullptr;
+    if ((line[0] == 'd' || line[0] == '-' || line[0] == 'l' || line[0] == 'c' ||
+         line[0] == 'b' || line[0] == 'p' || line[0] == 's') && nt >= 8) {
+        // Unix: perms links owner group size month day time/year name...
+        isDirOut = (line[0] == 'd');
+        // find the start of the 9th token (name) if present, else name from token 8
+        const char* q = line;
+        for (int t = 0; t < 8; ++t) {
+            while (*q == ' ' || *q == '\t') q++;
+            while (*q && *q != ' ' && *q != '\t' && *q != '\r' && *q != '\n') q++;
+        }
+        while (*q == ' ' || *q == '\t') q++;
+        unixNamePtr = q;
+        // size token is index 4
+        uint64_t v = 0;
+        const char* sz = starts[4];
+        size_t szl = lens[4];
+        for (size_t i = 0; i < szl; ++i) {
+            if (sz[i] < '0' || sz[i] > '9') { v = 0; break; }
+            v = v * 10u + (uint64_t)(sz[i] - '0');
+            if (v > 0xFFFFFFFFu) v = 0xFFFFFFFFu;
+        }
+        sizeOut = (uint32_t)v;
+        nameStart = unixNamePtr;
+    } else if (nt >= 4 && starts[0][0] >= '0' && starts[0][0] <= '9' &&
+               lens[1] >= 4 && memchr(starts[1], ':', lens[1]) != nullptr) {
+        // DOS/Windows: MM-DD-YY  HH:MMAM  <DIR>|size  name...
+        sizeOut = 0;
+        if (lens[2] >= 5 && starts[2][0] == '<') {
+            isDirOut = true;
+        } else {
+            uint64_t v = 0;
+            for (size_t i = 0; i < lens[2]; ++i) {
+                char c = starts[2][i];
+                if (c >= '0' && c <= '9') {
+                    v = v * 10u + (uint64_t)(c - '0');
+                    if (v > 0xFFFFFFFFu) v = 0xFFFFFFFFu;
+                }
+            }
+            sizeOut = (uint32_t)v;
+        }
+        const char* q = starts[2] + lens[2];
+        while (*q == ' ' || *q == '\t') q++;
+        nameStart = q;
+    } else {
+        // Fallback: whole trimmed line as a file name.
+        nameStart = line;
+    }
+    if (!nameStart || !*nameStart) return false;
+    // Trim trailing CR/LF/spaces and symlink target " -> ...".
+    char tmp[256];
+    size_t n = 0;
+    while (*nameStart && *nameStart != '\r' && *nameStart != '\n' && n + 1 < sizeof(tmp)) {
+        tmp[n++] = *nameStart++;
+    }
+    tmp[n] = '\0';
+    while (n > 0 && (tmp[n - 1] == ' ' || tmp[n - 1] == '\t')) tmp[--n] = '\0';
+    char* arrow = strstr(tmp, " -> ");
+    if (arrow) *arrow = '\0';
+    if (!tmp[0]) return false;
+    if (strcmp(tmp, ".") == 0 || strcmp(tmp, "..") == 0) return false;
+    strncpy(nameOut, tmp, nameSize - 1);
+    nameOut[nameSize - 1] = '\0';
+    return nameOut[0] != '\0';
+}
+
 #if defined(ARDUINO)
 #include "feature_flags.h"
 #if ENABLE_FTP_CLIENT==1
@@ -174,6 +274,12 @@ static inline void ftpForgetSentPath(const char*) {}
 // Stepwise connection test (greeting + login + PWD + PASV probe, no file
 // written; also reports whether the remote base folder exists). Fills detail.
 bool ftpTestConnection(String& detail);
+
+// Remote FTP browser panel (read-only listing/text view over PASV).
+bool ftpRemoteDirListPage(const String& remoteDir, FtpRemoteEntry* out, uint16_t maxEntries,
+                          uint16_t& totalEntries, String& detail);
+bool ftpRemoteReadFilePage(const String& remotePath, size_t offset, size_t limit,
+                           String& out, size_t& totalSize, bool& truncated, String& detail);
 // Upload one file from a resolved local source (SD / PSRAM VFS / LittleFS).
 // localPath is the full read path (absolute for SD/LFS, "folder/file" for
 // PSRAM VFS); remoteName is the mirror name under the remote path. The file

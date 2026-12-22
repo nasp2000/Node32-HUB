@@ -24,7 +24,7 @@
   <div id="panel-left" class="panel active">
     <div class="panel-header">
       <span class="path-label" id="path-label-left">Left</span>
-      <select class="stor-select" id="stor-left" title="Storage device" data-i18n-title="dfTipStorage"><option value="sd">SD</option><option value="flash">Flash</option><option value="psram">PSRAM</option></select>
+      <select class="stor-select" id="stor-left" title="Storage device" data-i18n-title="dfTipStorage"><option value="sd">SD</option><option value="flash">Flash</option><option value="psram">PSRAM</option><option value="usb">USB</option><option value="ftp">FTP</option></select>
       <button class="refresh-btn" id="refresh-left" title="Refresh panel" data-i18n-title="dfTipRefresh">&#x21bb;</button>
     </div>
     <div class="panel-filter"><input class="filter-input" id="filter-left" type="text" placeholder="Filter..." spellcheck="false" title="Filter files" data-i18n-title="dfTipFilter"><button class="filter-clear" id="filter-clear-left" title="Clear filter" data-i18n-title="dfTipFilterClear">&#10005;</button></div>
@@ -34,7 +34,7 @@
   <div id="panel-right" class="panel">
     <div class="panel-header">
       <span class="path-label" id="path-label-right">Right</span>
-      <select class="stor-select" id="stor-right" title="Storage device" data-i18n-title="dfTipStorage"><option value="sd">SD</option><option value="flash">Flash</option><option value="psram">PSRAM</option></select>
+      <select class="stor-select" id="stor-right" title="Storage device" data-i18n-title="dfTipStorage"><option value="sd">SD</option><option value="flash">Flash</option><option value="psram">PSRAM</option><option value="usb">USB</option><option value="ftp">FTP</option></select>
       <button class="refresh-btn" id="refresh-right" title="Refresh panel" data-i18n-title="dfTipRefresh">&#x21bb;</button>
     </div>
     <div class="panel-filter"><input class="filter-input" id="filter-right" type="text" placeholder="Filter..." spellcheck="false" title="Filter files" data-i18n-title="dfTipFilter"><button class="filter-clear" id="filter-clear-right" title="Clear filter" data-i18n-title="dfTipFilterClear">&#10005;</button></div>
@@ -192,6 +192,10 @@ function getCursorEntry(side){
 var _loadReqId={left:0,right:0};
 function loadPanel(side){
   var p=state[side];
+  var sel=document.getElementById('stor-'+side);
+  if(sel&&sel.value!==p.storage)sel.value=p.storage;
+  var pi=document.getElementById('path-input-'+side);
+  if(pi&&document.activeElement!==pi)pi.value=p.path;
   var url='/api/dualfile/list?path='+encodeURIComponent(p.path)+'&storage='+encodeURIComponent(p.storage);
   if(p.filter)url+='&filter='+encodeURIComponent(p.filter);
   _loadReqId[side]++;
@@ -413,9 +417,12 @@ function openViewer(name,content,totalSize,truncated,path,storage){
   if(!modal)return;
   var html='<div class="vm-header"><span>'+escHtml(name)+' ('+formatSize(totalSize)+')</span>';
   if(truncated)html+='<span style="color:#f59e0b;font-size:12px">Truncated</span>';
-  html+='<button class="btn" onclick="editViewerFile()" title="Edit this file" data-i18n-title="dfTipEdit">Edit</button>';
-  var dlLink='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage);
-  html+='<a href="'+dlLink+'" download class="btn" style="text-decoration:none;display:inline-block" target="_blank">Download</a>';
+  if(storage==='ftp')html+='<span style="color:#94a3b8;font-size:12px">FTP remote (read-only)</span>';
+  else{
+    html+='<button class="btn" onclick="editViewerFile()" title="Edit this file" data-i18n-title="dfTipEdit">Edit</button>';
+    var dlLink='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage);
+    html+='<a href="'+dlLink+'" download class="btn" style="text-decoration:none;display:inline-block" target="_blank">Download</a>';
+  }
   html+='<button class="btn" onclick="closeViewer()" title="Close the viewer" data-i18n-title="dfTipCloseViewer">Close</button></div>';
   html+='<div class="vm-body"><pre>'+escHtml(content)+'</pre></div>';
   modal.innerHTML=html;
@@ -433,6 +440,7 @@ function editViewerFile(){
 // === Editor (F4) ===
 var _editorVeto=false;
 function openEditor(name,path,storage){
+  if(storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   showLoading();
   fetch('/api/dualfile/view?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage)+'&mode=text&limit=65536',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     hideLoading();
@@ -458,6 +466,7 @@ function showEditorModal(name,path,storage,content,totalSize){
   if(ta)setTimeout(function(){ta.focus();},100);
 }
 function saveEditorFile(path,storage){
+  if(storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var ta=document.getElementById('editor-textarea');
   if(!ta)return;
   var content=ta.value;
@@ -478,6 +487,7 @@ function saveEditorFile(path,storage){
 function copySelected(){
   var side=state.active;
   var p=state[side];
+  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var otherSide=(side==='left'?'right':'left');
   var indices=[];
   var keys=Object.keys(p.selected);
@@ -507,6 +517,7 @@ function copySelected(){
 // === Rename (F6) ===
 function renameFile(){
   var p=getPanelState();
+  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var e=p.entries[p.cursor];
   if(!e)return;
   var newName=prompt('New name for '+e.n+':',e.n);
@@ -525,6 +536,7 @@ function renameFile(){
 // === Mkdir (F7) ===
 function createDir(){
   var p=getPanelState();
+  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var name=prompt('Folder name:');
   if(!name)return;
   showLoading();
@@ -539,6 +551,7 @@ function createDir(){
 // === Delete (F8) ===
 function deleteSelected(){
   var p=getPanelState();
+  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var items=[];
   var keys=Object.keys(p.selected);
   if(keys.length>0){for(var i=0;i<keys.length;i++)items.push(p.entries[parseInt(keys[i])]);}
@@ -605,11 +618,15 @@ function swapPanels(){
   if(piL)piL.value=state.left.path;
   var piR=document.getElementById('path-input-right');
   if(piR)piR.value=state.right.path;
+  var selL=document.getElementById('stor-left');
+  if(selL)selL.value=state.left.storage;
+  var selR=document.getElementById('stor-right');
+  if(selR)selR.value=state.right.storage;
 }
 
 // === Cycle storage (Alt+F1 / Alt+F2) ===
 function cycleStorage(side){
-  var storages=['sd','flash','psram'];
+  var storages=['sd','flash','psram','usb','ftp'];
   var p=state[side];
   var idx=storages.indexOf(p.storage);
   idx=(idx+1)%storages.length;
@@ -663,6 +680,7 @@ function updateAutoRefreshIndicator(){
   el.style.display=_autoRefreshOn?'':'none';
 }
 function uploadFile(){
+  if(getPanelState().storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var fi=document.getElementById('file-upload-input');
   if(!fi)return;
   fi.value='';
@@ -727,9 +745,9 @@ var menuDefs = {
     { label: 'New Folder (F7)', action: createDir },
     { label: 'Delete (F8)', action: deleteSelected },
     { label: 'sep' },
-    { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
+    { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;} var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
     { label: 'Upload', action: uploadFile },
-    { label: 'FTP Upload', action: function(){ window.open('/ftp','_blank'); } },
+    { label: 'FTP Remote', action: function(){ var side=state.active; var p=state[side]; p.storage='ftp'; p.path='/'; p.entries=[]; p.selected={}; p.cursor=0; p.storageInfo=null; p.filter=''; loadPanel(side); } },
     { label: 'sep' },
     { label: 'Exit (F10)', action: function(){ window.close(); } }
   ],

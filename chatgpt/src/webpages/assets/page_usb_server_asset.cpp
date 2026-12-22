@@ -5,19 +5,28 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
   <div class='wrap'>
     <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='usbTipHome'>🏠 Home</a></div>
     <h1 data-i18n='usbServerPageTitle'>🧩 USB Server (USB/IP)</h1>
+    <style>
+      .usb-server .usb-card{background:#0f172a;border:2px solid #3b82f6;border-radius:8px;padding:20px;margin-top:16px;text-align:left}
+      .usb-server .usb-card h2{text-align:left;margin-top:0;font-size:18px;color:#60a5fa}
+      .usb-server .usb-card label{display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold;text-align:left}
+      .usb-server .usb-card .desc{text-align:left}
+    </style>
 
-    <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:16px'>
-      <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='usbServerStatusTitle'>📊 Status</h2>
+    <div class='usb-card'>
+      <h2 data-i18n='usbServerStatusTitle'>📊 Status</h2>
       <div id='usb_server_status' class='mono' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px' data-i18n='usbServerLoading'>Getting status...</div>
+      <div id='usb_server_disconnect_row' style='text-align:center;margin-top:10px;display:none'>
+        <button type='button' id='usb_server_disconnect' class='btn' title='Disconnect connected USB/IP clients' data-i18n-title='usbTipDisconnect' data-i18n='usbServerDisconnect'>Disconnect clients</button>
+      </div>
     </div>
 
-    <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
-      <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='usbServerDevicesTitle'>🔌 USB Devices</h2>
+    <div class='usb-card'>
+      <h2 data-i18n='usbServerDevicesTitle'>🔌 USB Devices</h2>
       <div id='usb_server_devices' class='mono' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px;white-space:pre-wrap' data-i18n='usbServerDevicesLoading'>Getting devices...</div>
     </div>
 
-    <div style='border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px'>
-      <h2 style='margin-top:0;font-size:18px;color:#60a5fa' data-i18n='usbServerConfigTitle'>⚙️ Configuration</h2>
+    <div class='usb-card'>
+      <h2 data-i18n='usbServerConfigTitle'>⚙️ Configuration</h2>
 
       <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:8px' data-i18n-html='usbServerInfoDesc'>
         <div>🖧 <strong style='color:#60a5fa'>USB/IP:</strong> Exports USB-CDC devices to network clients.</div>
@@ -41,6 +50,9 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
         <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerInWaitLbl'>Timeout IN (ms):</label>
         <input type='number' id='usb_server_in_wait' min='20' max='5000' value='220' title='Max wait for IN request data (ms)' data-i18n-title='usbTipInTimeout' style='width:100%;margin-bottom:12px'>
 
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerAllowLbl'>Allowed client IPs:</label>
+        <input type='text' id='usb_server_allowed' maxlength='160' value='' placeholder='192.168.1.0/24, 10.0.0.5' title='Comma-separated IPv4 or CIDR allowlist (empty = any client)' data-i18n-title='usbTipAllow' data-i18n-placeholder='usbServerAllowPh' style='width:100%;margin-bottom:12px'>
+
         <div id='usb_server_msg' class='desc' style='margin-top:12px;text-align:center;color:#10b981;font-weight:bold'></div>
       <div style='text-align:center;margin-top:16px'>
         <button type='button' class='btn' id='usb_server_save' title='Save USB server config' data-i18n-title='usbTipSave' data-i18n='btnSave'>💾 Save</button>
@@ -56,6 +68,9 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
     var portEl = document.getElementById('usb_server_port');
     var recvEl = document.getElementById('usb_server_recv_timeout');
     var inWaitEl = document.getElementById('usb_server_in_wait');
+    var allowedEl = document.getElementById('usb_server_allowed');
+    var disconnectBtn = document.getElementById('usb_server_disconnect');
+    var disconnectRow = document.getElementById('usb_server_disconnect_row');
     var msgEl = document.getElementById('usb_server_msg');
     var devicesEl = document.getElementById('usb_server_devices');
 
@@ -79,6 +94,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
           portEl.value = String(j.port || 3240);
           recvEl.value = String(j.recv_timeout_ms || 1200);
           inWaitEl.value = String(j.in_wait_timeout_ms || 220);
+          allowedEl.value = j.allowed_clients || '';
         })
         .catch(function(){
           msgEl.textContent = t('usbServerRequestFail','Request failed.');
@@ -94,13 +110,19 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             return;
           }
           var runningTxt = j.running ? t('usbServerRunning','Active') : t('usbServerStopped','Stopped');
+          var activeTxt = String(j.active_clients || 0);
+          if(j.active_import_ip){
+            activeTxt += ' | ' + t('usbServerActiveImport','Import') + ': ' + j.active_import_ip +
+              (j.active_import_busid ? ' (' + j.active_import_busid + ')' : '');
+          }
           statusEl.textContent =
             t('usbServerStateLbl','State') + ': ' + runningTxt +
             ' | ' + t('usbServerPortLbl','TCP Port') + ': ' + String(j.port || 3240) +
-            ' | ' + t('usbServerClientsLbl','Clients') + ': ' + String(j.active_clients || 0) +
+            ' | ' + t('usbServerClientsLbl','Clients') + ': ' + activeTxt +
             ' | ' + t('usbServerRxLbl','RX') + ': ' + String(j.rx_bytes || 0) + ' B' +
             ' | ' + t('usbServerTxLbl','TX') + ': ' + String(j.tx_bytes || 0) + ' B' +
             ' | ' + t('usbServerThroughput','Throughput') + ': ' + String(j.rx_bytes_per_sec || 0) + '/' + String(j.tx_bytes_per_sec || 0) + ' B/s';
+          if(disconnectRow) disconnectRow.style.display = (j.active_clients || 0) > 0 ? 'block' : 'none';
         })
         .catch(function(){
           statusEl.textContent = t('usbServerStatusError','Failed to get USB Server status.');
@@ -173,6 +195,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
       fd.append('port', String(parseInt(portEl.value || '3240', 10)));
       fd.append('recv_timeout_ms', String(parseInt(recvEl.value || '1200', 10)));
       fd.append('in_wait_timeout_ms', String(parseInt(inWaitEl.value || '220', 10)));
+      fd.append('allowed_clients', allowedEl ? String(allowedEl.value || '') : '');
 
       fetch('/api/usb-server-config', {method:'POST', body:fd})
         .then(function(r){ return r.json(); })
@@ -190,6 +213,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             if(j.message === 'porta_invalida') errMsg = t('usbServerSaveErrPort','Invalid TCP port (1-65535).');
             else if(j.message === 'recv_timeout_invalido') errMsg = t('usbServerSaveErrRecv','Invalid RX timeout (100-60000 ms).');
             else if(j.message === 'in_wait_timeout_invalido') errMsg = t('usbServerSaveErrInWait','Invalid IN timeout (20-5000 ms).');
+            else if(j.message === 'allowed_clients_invalido') errMsg = t('usbServerSaveErrAllow','Invalid client IP allowlist (IPv4 or CIDR, comma-separated).');
             else if(j.message === 'erro_guardar_littlefs') errMsg = t('usbServerSaveErrLittleFS','Storage error while saving.');
           }
           msgEl.textContent = errMsg;
@@ -202,6 +226,24 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
         .finally(function(){hideLoading();enableBtn(btn);});
     });
 
+    if(disconnectBtn) disconnectBtn.addEventListener('click', function(){
+      var btn = this;
+      disableBtn(btn); showLoading();
+      fetch('/api/usb-server-disconnect', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:''})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if(j && j.success){
+            notify(t('usbServerDisconnected','Disconnected clients: ') + String(j.disconnected || 0));
+            loadStatus();
+            loadDevices();
+          } else {
+            notify(t('usbServerRequestFail','Request failed.'));
+          }
+        })
+        .catch(function(e){ notify(t('emailErrorPrefix','Error: ') + (e && e.message ? e.message : e)); })
+        .finally(function(){ hideLoading(); enableBtn(btn); });
+    });
+
     loadConfig().then(function(){
       loadStatus();
       loadDevices();
@@ -210,6 +252,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
       devicesEl.textContent = t('usbServerDevicesError','Failed to get USB devices.');
     });
     setInterval(function(){
+      if(document.hidden) return;
       loadStatus();
       loadDevices();
     }, 6000);

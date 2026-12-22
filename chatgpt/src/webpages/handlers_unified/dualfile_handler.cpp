@@ -17,6 +17,10 @@
 #include "../../psram_vfs.h"
 #include "../../sd_security.h"
 #include "../../sdcard.h"
+#include "../../usb_msc_storage.h"
+#include "../../ftp_client.h"
+#include "../../psram_helpers.h"
+#include <esp_heap_caps.h>
 #include "../../structures.h"
 
 extern ConfigManager configManager;
@@ -65,6 +69,10 @@ String resolveStorageType(const HttpRequest& req) {
     if (storageType == "flash") supported = true;
 #endif
     if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) supported = true;
+#if ENABLE_USB_MSC_STORAGE==1
+    if (storageType == "usb") supported = true;
+#endif
+    if (storageType == "ftp") supported = true;
     if (supported) return storageType;
 #if ENABLE_SDCARD==1
     if (sdcardIsMounted()) return "sd";
@@ -93,6 +101,13 @@ FsResult getFileSystem(const HttpRequest& req) {
         r.mounted = psramVFSIsEnabled();
         return r;
     }
+#if ENABLE_USB_MSC_STORAGE==1
+    if (storageType == "usb") {
+        r.fs = usbMscFileSystem();
+        r.mounted = (r.fs != nullptr);
+        return r;
+    }
+#endif
     if (r.usesFlash) {
 #if ENABLE_FILESYSTEM==1
         r.mounted = littlefsMounted();
@@ -121,6 +136,58 @@ String getParam(const HttpRequest& req, const char* key) {
     return getFormValue(req.query, key);
 }
 
+static String dualFileParentOf(const String& path) {
+    if (path == "/") return "/";
+    int slash = path.lastIndexOf('/');
+    return slash <= 0 ? String("/") : path.substring(0, slash);
+}
+
+static void sendDualFileFtpList(HttpResponse& res, const String& path) {
+#if ENABLE_FTP_CLIENT==1
+    static const uint16_t kMaxFtpEntries = 32;
+    FtpRemoteEntry* entries = (FtpRemoteEntry*)heap_caps_calloc(
+        kMaxFtpEntries, sizeof(FtpRemoteEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!entries) {
+        res.send(503, "application/json", F("{\"success\":false,\"error\":\"OOM\"}"));
+        return;
+    }
+    uint16_t total = 0;
+    String detail;
+    bool ok = ftpRemoteDirListPage(path, entries, kMaxFtpEntries, total, detail);
+    SpiRamJsonDocument doc(8192);
+    doc["success"] = ok;
+    doc["path"] = path;
+    doc["parent"] = dualFileParentOf(path);
+    doc["storage"] = "ftp";
+    if (!ok) {
+        doc["error"] = detail;
+    } else {
+        doc["total"] = total;
+        doc["truncated"] = total > kMaxFtpEntries;
+        JsonArray list = doc.createNestedArray("entries");
+        if (path != "/") {
+            JsonObject up = list.createNestedObject();
+            up["n"] = ".."; up["d"] = 1; up["s"] = 0; up["t"] = 0;
+        }
+        uint16_t shown = total < kMaxFtpEntries ? total : kMaxFtpEntries;
+        for (uint16_t i = 0; i < shown; ++i) {
+            JsonObject e = list.createNestedObject();
+            e["n"] = entries[i].name;
+            e["d"] = entries[i].isDir ? 1 : 0;
+            e["s"] = entries[i].size;
+            e["t"] = 0;
+        }
+    }
+    heap_caps_free(entries);
+    String out;
+    serializeJson(doc, out);
+    res.sendJson(out);
+#else
+    (void)path;
+    res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
+}
+
 } // namespace
 
 // =============================================================================
@@ -137,6 +204,10 @@ void handleDualFileListGet(HttpRequest& req, HttpResponse& res) {
     }
 
     String st = resolveStorageType(req);
+    if (st == "ftp") {
+        sendDualFileFtpList(res, path);
+        return;
+    }
     FsResult fsr = getFileSystem(req);
     if (st == "psram" && psramVFSIsEnabled()) {
         // PSRAM VFS listing not supported in Phase 1
@@ -272,6 +343,16 @@ void handleDualFileListGet(HttpRequest& req, HttpResponse& res) {
         doc["free_kb"]  = (unsigned long)((total - used) / 1024);
     }
 #endif
+#if ENABLE_USB_MSC_STORAGE==1
+    else if (st == "usb") {
+        uint64_t total = 0, freeBytes = 0;
+        if (usbMscSpace(total, freeBytes)) {
+            doc["total_kb"] = (unsigned long)(total / 1024);
+            doc["used_kb"]  = (unsigned long)((total - freeBytes) / 1024);
+            doc["free_kb"]  = (unsigned long)(freeBytes / 1024);
+        }
+    }
+#endif
     else if (st == "flash") {
 #if ENABLE_FILESYSTEM==1
         size_t total = LittleFS.totalBytes();
@@ -308,6 +389,10 @@ void handleDualFileCopyPost(HttpRequest& req, HttpResponse& res) {
     }
     if (!srcSt.length()) srcSt = resolveStorageType(req);
     if (!dstSt.length()) dstSt = srcSt;
+    if (srcSt == "ftp" || dstSt == "ftp") {
+        res.send(403, "application/json", F("{\"success\":false,\"error\":\"FTP remote is read-only\"}"));
+        return;
+    }
 
     src = SDSecurity::normalizePath(src);
     dst = SDSecurity::normalizePath(dst);
@@ -444,6 +529,36 @@ void handleDualFileViewGet(HttpRequest& req, HttpResponse& res) {
     String mode = getParam(req, "mode");
     if (mode.length() == 0) mode = "text";
 
+    String viewSt = resolveStorageType(req);
+    if (viewSt == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String content, detail;
+        size_t totalSize = 0;
+        bool truncated = false;
+        if (!ftpRemoteReadFilePage(path, offset, limit, content, totalSize, truncated, detail)) {
+            SpiRamJsonDocument errDoc(512);
+            errDoc["success"] = false;
+            errDoc["error"] = detail;
+            String errOut;
+            serializeJson(errDoc, errOut);
+            res.sendJson(errOut);
+            return;
+        }
+        SpiRamJsonDocument ftpDoc(limit * 3 + 1024);
+        ftpDoc["success"] = true;
+        ftpDoc["storage"] = "ftp";
+        ftpDoc["total_size"] = (unsigned long)totalSize;
+        ftpDoc["truncated"] = truncated;
+        ftpDoc["content"] = content;
+        String out;
+        serializeJson(ftpDoc, out);
+        res.sendJson(out);
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
+        return;
+    }
+
     FsResult fsr = getFileSystem(req);
     if (!fsr.fs || !fsr.mounted) {
         res.send(503, "application/json", F("{\"success\":false,\"error\":\"Storage not mounted\"}"));
@@ -556,6 +671,11 @@ void handleDualFileWritePost(HttpRequest& req, HttpResponse& res) {
     String path = getParam(req, "path");
     String content = getParam(req, "content");
 
+    String writeSt = resolveStorageType(req);
+    if (writeSt == "ftp") {
+        res.send(403, "application/json", F("{\"success\":false,\"error\":\"FTP remote is read-only\"}"));
+        return;
+    }
     if (!path.length()) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"path required\"}"));
         return;
@@ -667,6 +787,13 @@ void handleDualFileUploadBody(AsyncWebServerRequest* request, uint8_t* data,
             fs = &getLittleFS();
             ctx->usesFlash = true;
 #endif
+        } else if (ctx->storage == "usb") {
+#if ENABLE_USB_MSC_STORAGE==1
+            fs = usbMscFileSystem();
+#endif
+        } else if (ctx->storage == "ftp") {
+            ctx->failed = true;
+            return;
         }
         if (!fs) { ctx->failed = true; return; }
 

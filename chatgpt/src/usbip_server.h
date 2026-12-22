@@ -2,6 +2,7 @@
 
 #include "feature_flags.h"
 #include <stdint.h>
+#include <stddef.h>
 
 #ifndef ENABLE_USBIP_SERVER
 #define ENABLE_USBIP_SERVER 0
@@ -47,6 +48,13 @@ UsbIpServerStats usbipServerGetStats();
 UsbIpRuntimeConfig usbipServerGetRuntimeConfig();
 void usbipServerSetRuntimeConfig(const UsbIpRuntimeConfig& cfg);
 
+// Client IP allowlist (comma-separated IPv4 / CIDR); empty = allow all.
+void usbipServerSetAllowedClients(const char* csv);
+// Close every connected USB/IP client socket (returns count signalled).
+uint32_t usbipServerDisconnectClients();
+// Copy the active IMPORT session IP/busid (empty when idle).
+void usbipServerGetActiveImport(char* ipOut, size_t ipCap, char* busidOut, size_t busidCap);
+
 #else
 
 struct UsbIpServerStats {
@@ -75,5 +83,11 @@ static inline bool usbipServerIsRunning() { return false; }
 static inline UsbIpServerStats usbipServerGetStats() { return {}; }
 static inline UsbIpRuntimeConfig usbipServerGetRuntimeConfig() { return {false, 3240, 1200, 220}; }
 static inline void usbipServerSetRuntimeConfig(const UsbIpRuntimeConfig&) {}
+static inline void usbipServerSetAllowedClients(const char*) {}
+static inline uint32_t usbipServerDisconnectClients() { return 0; }
+static inline void usbipServerGetActiveImport(char* ipOut, size_t ipCap, char* busidOut, size_t busidCap) {
+    if (ipOut && ipCap) ipOut[0] = '\0';
+    if (busidOut && busidCap) busidOut[0] = '\0';
+}
 
 #endif

@@ -10,8 +10,7 @@
 > from the shipped asset with `tests/web/build_desktop_shots.py` + `desktop_smoke_shot.js`,
 > mock API seed, same HTML/CSS/JS the firmware streams). Left pane SD (`gcode`, `logs`,
 > `photos`, `reports` + three files), right pane Flash (`config`, `charts`, `reports` + three
-> files), F1–F10 bar and the command line. It also documents **DF-6**: the right pane lists
-> Flash while its storage selector still reads *SD*. Index and proof in `desktop/README.md`
+> files), F1–F10 bar and the command line. It also documents **DF-6** (fixed: selectors sync on load/swap). Index and proof in `desktop/README.md`
 > §3.12.
 ---
 
@@ -19,7 +18,7 @@
 
 A **Norton-Commander-style dual-pane file manager** (left + right panels) for copying,
 moving, viewing, editing, renaming, creating, deleting, downloading and uploading files
-across **SD**, **Flash (LittleFS)** and **PSRAM VFS**. Keyboard-first: F-keys, cursor
+across **SD**, **Flash (LittleFS)**, **PSRAM VFS** and the **USB pen** (`storage=usb`, FAT32 MSC; optional when mounted). Keyboard-first: F-keys, cursor
 navigation, quick search, wildcard selection and a command line. Served as a standalone
 page (no auto.js dependency — self-contained inline JS).
 
@@ -33,7 +32,7 @@ page (no auto.js dependency — self-contained inline JS).
 | Feature flag | `ENABLE_DUALFILE` (`config_defaults.h:282`, **default `0`**; `1` in `PACK_P4_CNC`, `PACK_P4_USB_SERVER`, `PACK_NODE32_TCP`, `PACK_P4_CAM`) |
 | WiFi server | `web_routes_dualfile.cpp:14` — `sendDualFilePageResponse` (PROGMEM `beginResponse_P`, `Cache-Control: no-cache`) |
 | Ethernet (W5500) | not registered on Ethernet (page is WiFi/manual-route only) |
-| Entry | File Explorer (`/files`) header "🗃️ Dual File" button (`files_page_handler.cpp`, `target='_blank'`), shown when `ENABLE_DUALFILE==1`; removed from the Home page |
+| Entry | File Explorer (`/files`) second header row "🗃️ Dual File Manager" button + description + tooltip (`files_page_handler.cpp`, `target='_blank'`), shown when `ENABLE_DUALFILE==1`; removed from the Home page |
 | Auth | `ensureBasicAuth` + `allowHtmlClient` |
 | Session exemption | ALWAYS exempt (included by decision; no `auto.js` on the page) — never kicked by time |
 
@@ -81,7 +80,7 @@ Row content: `*` when selected, icon per extension (📁 dir, ⚙ gcode/nc/ngc, 
 | Panel filter | `#filter-left/right` | live name filter; Esc / ✕ clears |
 | Command line | `#cmd-input` | Enter runs `processCommand`; ↑/↓ history (persisted in `localStorage['dualfile_cmd_history']`, max 50) |
 | File upload | `#file-upload-input` | multiple files → `/api/dualfile/upload` with XHR progress bar |
-| File menu → FTP Upload | `.md-item` (`menuDefs.file`) | opens `/ftp` (FTP Upload config/status page) in a new tab; enabled on `P4_USB_SERVER` via `ENABLE_FTP_CLIENT` + `ENABLE_PAGE_FTP` |
+| File menu → FTP Remote | `.md-item` (`menuDefs.file`) | opens the remote FTP directory **inside the active panel** (`storage=ftp`, `path=/`, no redirect/new tab). Uses the saved FTP Upload config (host/port/user/password/anonymous); read-only (`/api/dualfile/list` + `/api/dualfile/view` via PASV `LIST`/`RETR`); mutations return `FTP remote is read-only` and JS rejects them with an alert. Selectable as `FTP` in the storage selector/cycle. Needs `ENABLE_FTP_CLIENT=1` (P4_USB_SERVER, NODE32_TCP, P4_CAM; on packs without FTP the panel reports `FTP client disabled`). |
 
 ### Function keys
 
@@ -198,7 +197,9 @@ and native dialogs are used (`prompt`/`confirm`) — see findings.
 | 7 | Page not registered on Ethernet; `registerDualFileRoutes` only adds the WiFi manual route. | Info | Note: dual-file is WiFi-only by design. |
 | 8 | **F1–F10 dead while command line/filter input focused** (keydown returned early on `INPUT`/`TEXTAREA` before the function-key switch). | High | **fixed:** F-keys dispatch through `doFKey()` before the input-focus guard. |
 | 9 | **File/Command/Options/Right menus appeared to do nothing** (absolute dropdown positioned at `rect.bottom` of the bottom bar, off the bottom of the viewport). | High | **fixed:** fixed positioning, viewport clamp, opens above when needed. |
-| 10 | **No route from DualFile to the FTP Upload page** (DualFile is a full-screen manager with no Home/nav; P4 USB Server also had FTP disabled). | Medium | **fixed:** File menu `FTP Upload` opens `/ftp` in a new tab; `P4_USB_SERVER` enables `FTP_CLIENT` + `PAGE_FTP`. |
+| 11 | **DF-6 storage selector mismatch on load/swap** — selectors now sync to `state[side].storage` in `loadPanel()` and `swapPanels()`; `usb` added to cycle. | Low | fixed |
+| 10 | **FTP remote directory could only be inspected on `/ftp`, not from DualFile** (DualFile is a full-screen manager). | Medium | **fixed:** `FTP Remote` menu / `FTP` storage opens the remote directory in the active panel using the FTP Upload config; read-only PASV list + text view; no redirect. |
+| 12 | **FTP remote panel is read-only** (no STOR/MKD/DELE/RETR download yet); files are shown with size, directories navigable, text preview via context/viewer. | Info | Intended read-only first pass; write/copy/download/delete rejected client + server side. |
 
 ---
 

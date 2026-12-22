@@ -60,6 +60,7 @@ String resolveStorageType(const HttpRequest& req) {
     if (storageType == "flash") storageSupported = true;
 #endif
     if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) storageSupported = true;
+    if (storageType == "ftp") return "ftp";  // remote panel is read-only in DualFile; never fall back to local storage
 #if ENABLE_USB_MSC_STORAGE==1
     if (storageType == "usb") storageSupported = true;
 #endif
@@ -89,6 +90,7 @@ struct FsResult {
 FsResult getFileSystem(const HttpRequest& req) {
     FsResult r;
     String storageType = resolveStorageType(req);
+    if (storageType == "ftp") return r;  // no local fs; FTP panel has its own read-only endpoints
     r.usesFlash = (storageType == "flash");
     if (storageType == "psram") {
         r.mounted = psramVFSIsEnabled();

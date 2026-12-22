@@ -53,3 +53,4 @@ void handleUsbServerStatusGet(HttpRequest& req, HttpResponse& res);
 void handleUsbServerConfigGet(HttpRequest& req, HttpResponse& res);
 void handleUsbServerConfigPost(HttpRequest& req, HttpResponse& res);
 void handleUsbServerDevicesGet(HttpRequest& req, HttpResponse& res);
+void handleUsbServerDisconnectPost(HttpRequest& req, HttpResponse& res);

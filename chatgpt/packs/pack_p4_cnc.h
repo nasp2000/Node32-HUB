@@ -119,3 +119,7 @@
 // LCD/OLED — not used in CNC pack
 #undef ENABLE_LCD_SCREEN
 #define ENABLE_LCD_SCREEN 0
+
+// USB pen as extra FAT32 day-file sink (all P4 packs have the native host)
+#undef ENABLE_USB_MSC_STORAGE
+#define ENABLE_USB_MSC_STORAGE 1

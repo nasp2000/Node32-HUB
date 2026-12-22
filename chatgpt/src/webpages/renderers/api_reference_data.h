@@ -138,6 +138,7 @@ static const ApiRow API_ROWS_3[] PROGMEM = {
   {F_USB_SERVER, 'G', "/api/usb-server-config", "apiRefDescAUsbServerConfig", "USB server configuration"},
   {F_USB_SERVER, 'G', "/api/usb-server-devices", "apiRefDescAUsbServerDevices", "USB server connected devices"},
   {F_USB_SERVER, 'P', "/api/usb-server-config", "apiRefDescAUsbServerConfig02", "Saves USB server configuration"},
+  {F_USB_SERVER, 'P', "/api/usb-server-disconnect", "apiRefDescAUsbServerDisconnect", "Disconnects USB/IP clients"},
 };
 
 static const ApiRow API_ROWS_4[] PROGMEM = {
@@ -520,7 +521,7 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_NONE, "apiRefSecStatus", "Status & Monitor", API_ROWS_0, 24 },
   {F_NONE, "apiRefSecConfig", "Config Global", API_ROWS_1, 10 },
   {F_RS232, "apiRefSecRs232", "RS232", API_ROWS_2, 13 },
-  {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 25 },
+  {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 26 },
   {F_NONE, "apiRefSecEmail", "Email", API_ROWS_4, 14 },
   {F_NONE, "apiRefSecScheduled", "Comandos Agendados", API_ROWS_5, 10 },
   {F_SENSORS, "apiRefSecSensors", "Sensores", API_ROWS_6, 30 },

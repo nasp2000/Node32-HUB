@@ -7,6 +7,7 @@
 #include "eth_w5500.h"        // ethernetRuntimeInfo (P4: RMII, S3: W5500)
 #include "serial_monitor_window.h"
 #include "usbip_server.h"
+#include "usbip_allowlist.h"
 #include "usb_host_manager.h"
 #include "littlefs_manager.h"
 #include "sd_status_flags.h"   // /api/sd-status "disabled" (BACKLOG SD-4)
@@ -304,7 +305,14 @@ String sharedWebBuildUsbServerStatusJson() {
     json += String((unsigned long)stats.tx_bytes_per_sec);
     json += F(",\"devices_dirty\":");
     json += stats.devices_dirty ? F("true") : F("false");
-    json += F("}");
+    char activeIp[16] = "";
+    char activeBusid[32] = "";
+    usbipServerGetActiveImport(activeIp, sizeof(activeIp), activeBusid, sizeof(activeBusid));
+    json += F(",\"active_import_ip\":\"");
+    json += activeIp;
+    json += F("\",\"active_import_busid\":\"");
+    json += activeBusid;
+    json += F("\"}");
     return json;
 }
 
@@ -312,7 +320,7 @@ String sharedWebBuildUsbServerConfigJson() {
     JsonVariant section = configManager.getSection("usb_server");
 
     String json;
-    json.reserve(240);
+    json.reserve(420);
     json += F("{\"success\":true,\"enabled\":");
     json += (section["enabled"] | true) ? F("true") : F("false");
     json += F(",\"port\":");
@@ -321,7 +329,9 @@ String sharedWebBuildUsbServerConfigJson() {
     json += String((unsigned long)(section["recv_timeout_ms"] | 1200));
     json += F(",\"in_wait_timeout_ms\":");
     json += String((unsigned long)(section["in_wait_timeout_ms"] | 220));
-    json += F("}");
+    json += F(",\"allowed_clients\":\"");
+    json += sharedWebJsonEscape(String((const char*)(section["allowed_clients"] | "")));
+    json += F("\"}");
     return json;
 }
 
@@ -386,12 +396,17 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
         responseBody = F("{\"success\":false,\"message\":\"in_wait_timeout_invalido\"}");
         return false;
     }
+    if (input.allowedClients.length() > 160 || !usbip_allowlist::listValid(input.allowedClients.c_str())) {
+        responseBody = F("{\"success\":false,\"message\":\"allowed_clients_invalido\"}");
+        return false;
+    }
 
     JsonVariant section = configManager.getSection("usb_server");
     section["enabled"] = input.enabled;
     section["port"] = input.port;
     section["recv_timeout_ms"] = input.recvTimeoutMs;
     section["in_wait_timeout_ms"] = input.inWaitTimeoutMs;
+    section["allowed_clients"] = input.allowedClients;
 
     configManager.markDirtyAndScheduleSave();
     if (!configManager.saveSection("usb_server")) {
@@ -404,6 +419,7 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
     runtimeCfg.listen_port = input.port;
     runtimeCfg.recv_timeout_ms = input.recvTimeoutMs;
     runtimeCfg.in_wait_timeout_ms = input.inWaitTimeoutMs;
+    usbipServerSetAllowedClients(input.allowedClients.c_str());
     usbipServerSetRuntimeConfig(runtimeCfg);
 
     responseBody = F("{\"success\":true,\"message\":\"saved\"}");
