@@ -8,7 +8,7 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
 <style>
 .api-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
 /* TDK-style compact tab buttons (not pill): override core.css !important button rules */
-.api-reference .api-tab{flex:1 1 0;min-width:0;width:auto;max-width:none;margin:0;border:2px solid #1e40af;border-radius:8px!important;background:#0f172a;color:#93c5fd;padding:6px 10px!important;min-height:30px!important;font-size:13px!important;line-height:1.2;cursor:pointer;transition:all .2s ease;text-align:center;white-space:nowrap;display:inline-block}
+.api-reference .api-tab{flex:1 1 140px;min-width:110px;max-width:240px;margin:0;border:2px solid #1e40af;border-radius:8px!important;background:#0f172a;color:#93c5fd;padding:6px 8px!important;min-height:34px!important;font-size:12px!important;line-height:1.2;cursor:pointer;transition:all .2s ease;text-align:center;white-space:normal;overflow-wrap:anywhere;display:inline-flex;align-items:center;justify-content:center}
 .api-reference .api-tab.on{background:#1d4ed8;color:#fff;border-color:#3b82f6;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
 .api-panel{display:none}
 .api-panel.on{display:block}
@@ -24,7 +24,7 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
 .api-empty{color:#94a3b8;padding:16px 0}
 .api-pre{background:#020617;color:#67e8f9;font-size:11px;white-space:pre;overflow-x:auto;margin:6px 0 0;padding:10px 12px;border-radius:6px;border:1px solid #1e293b;max-height:320px;overflow-y:auto;text-align:left;width:100%;line-height:1.45}
 .api-row-wrap{border-bottom:1px solid #1e293b}.api-row-wrap:last-child{border-bottom:none}.api-row-wrap .api-row{border-bottom:none}
-@media(max-width:480px){.api-reference .api-tab{min-width:72px;padding:5px 6px!important;font-size:12px!important;min-height:28px!important}}
+@media(max-width:480px){.api-reference .api-tab{min-width:96px;max-width:none;padding:5px 6px!important;font-size:12px!important;min-height:34px!important}}
 </style>
 <div class='page api-reference'><div class='wrap'>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome'>&#127968; Home</a></div>
@@ -76,22 +76,10 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
     for(var k=0;k<bs.length;k++) bs[k].className='api-tab'+(k===i?' on':'');
   }
   var groups=[];
-  for(var i=0;i<S.length;i++){
-    if(useTabs && S[i].rows.length>12){
-      for(var off=0; off<S[i].rows.length; off+=12){
-        var chunk=S[i].rows.slice(off, off+12);
-        var n=Math.floor(off/12)+1;
-        groups.push({k:S[i].k, t:(S[i].t||S[i].k)+' ('+n+')', rows:chunk, chunked:true, chunk:n});
-      }
-    } else {
-      groups.push(S[i]);
-    }
-  }
-  if(!useTabs) groups=S.slice();
+  for(var i=0;i<S.length;i++) groups.push(S[i]);
   function secLabel(sec){
     var base=(sec.t||sec.k||'');
     var L=window._lang||window.__lang; if(sec.k && L && L[sec.k]) base=L[sec.k];
-    if(sec.chunked) base=base+' ('+sec.chunk+')';
     return base+' ('+sec.rows.length+')';
   }
   function refreshLabels(){

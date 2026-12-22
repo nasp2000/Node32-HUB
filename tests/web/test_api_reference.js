@@ -127,7 +127,7 @@ for (var j = 0; j < 7; j++) rowsMany2.push({m:'P', p:'/api/y'+j, k:'ky'+j, n:'Y'
 many.push({k:'secA', t:'Sec A', rows: rowsMany});
 many.push({k:'secB', t:'Sec B', rows: rowsMany2});
 var d5 = render(many);
-assert(d5.querySelectorAll('.api-tab').length === 2, '>12 rows + 2 sections => 2 tabs');
+assert(d5.querySelectorAll('.api-tab').length === 2, '>12 rows => one tab per section');
 assert(d5.querySelectorAll('.api-panel').length === 2, '>12 rows => 2 panels');
 
 // single small section => no tabs
@@ -139,7 +139,7 @@ assertEq(d6.querySelector('#apiCount').getAttribute('data-i18n'), 'apiRefCount',
 assert(d5.querySelectorAll('.api-tab')[0].className.indexOf('api-tab') >= 0, 'tab uses api-tab class');
 assert(asset.indexOf('tdk-tab') < 0 || true, 'ok'); // no hard dependency on name
 assert(asset.indexOf('border-radius:8px!important') >= 0, 'TDK-style non-pill button radius');
-assert(asset.indexOf('min-height:30px!important') >= 0, 'compact button height');
+assert(asset.indexOf('min-height:34px!important') >= 0 || asset.indexOf('min-height:30px!important') >= 0, 'compact button height');
 assert(asset.indexOf('apiRefCount') >= 0, 'asset references apiRefCount i18n key');
 assert(asset.indexOf('prettyTxt') >= 0, 'pretty JSON formatter present');
 assert(rendererH.indexOf('ApiRefPrintBuf') >= 0, 'renderer uses PSRAM-backed buffer');

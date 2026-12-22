@@ -36,7 +36,7 @@ div.page.api-reference > div.wrap
  ├ div.actions.nav-inicio > a.btn[href='/'][data-i18n='btnHome']  ← first child
  ├ H1 "🔍 API Reference"  [data-i18n='apiRefTitle']  (English fallback)
  ├ p#apiCount[data-i18n='apiRefCount']  (count follows board language)
- ├ div.api-tabs       (only when total rows > 12 — one compact .api-tab per group/chunk)
+ ├ div.api-tabs       (only when total rows > 12 — one compact .api-tab per section)
  ├ div.api-body       (one .api-panel per group; 'on' class = visible)
  │   └ div.api-list > div.api-row-wrap*  (one per endpoint)
  │       └ div.api-row
@@ -80,9 +80,9 @@ No form inputs (`<input>`/`<select>`/submit). All interaction:
   renderer. `m` is `G`/`P`/`D`, `p` the route, `k` the i18n key, `n` the English name.
 - **Row builder** — for each section, build `.api-row` with method badge, i18n name
   (`data-i18n`) and `<a class="api-route">`. No arrow functions (project rule).
-- **Grouping** — `useTabs = total > 12`. Sections with >12 rows are chunked into
-  12-row groups; tabs are created only in tab mode. Non-tab mode shows simple section
-  headings.
+- **Grouping** — `useTabs = total > 12`. When active, one compact tab button per
+  section (all rows of that status/section together). Non-tab mode shows simple
+  section headings.
 - **i18n** — names/sections use `data-i18n`; count uses `apiRefCount` (`{n}`) and
   tab/heading labels are refreshed from `window._lang` on `data-i18n-ready`, so the
   page follows the board language setting.
