@@ -416,21 +416,33 @@ function run() {
       T.state.left.path = '/';
     }
   });
-  test('FTP storage is offered in the selectors and read-only guards block writes', function() {
+  test('FTP storage is offered and rename is allowed (not read-only)', function() {
     var l = w.document.getElementById('stor-left');
     is(l.querySelector('option[value="ftp"]').textContent, 'FTP');
+    var savedEntries = T.state.left.entries, savedCursor = T.state.left.cursor, savedStor = T.state.left.storage;
     T.state.left.storage = 'ftp';
+    T.state.left.entries = [{ n: 'a.txt', d: 0, s: 3, t: 0 }];
+    T.state.left.cursor = 0;
     var oldPrompt = w.prompt;
     var prompted = false;
-    w.prompt = function() { prompted = true; return 'x'; };
+    w.prompt = function() { prompted = true; return null; };
     try {
       T.renameFile();
-      ok(!prompted, 'rename blocked before prompt');
-      is(T.state.left.storage, 'ftp');
+      ok(prompted, 'rename prompt opened for FTP storage');
     } finally {
       w.prompt = oldPrompt;
-      T.state.left.storage = 'sd';
+      T.state.left.entries = savedEntries;
+      T.state.left.cursor = savedCursor;
+      T.state.left.storage = savedStor;
     }
+  });
+  test('FTP viewer keeps Edit and Download actions', function() {
+    T.openViewer('a.txt', 'hello', 5, false, '/a.txt', 'ftp');
+    var html = w.document.getElementById('viewer-modal').innerHTML;
+    ok(html.indexOf('editViewerFile()') >= 0, 'Edit button present');
+    ok(html.indexOf('/api/sd/download?') >= 0, 'Download link present');
+    ok(html.indexOf('read-only') < 0, 'no read-only banner');
+    T.closeViewer();
   });
 
   test('file upload input element exists', function() {

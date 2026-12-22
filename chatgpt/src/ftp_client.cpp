@@ -16,6 +16,7 @@
 #include "usb_msc_storage.h"
 #include "diag_trace.h"     // RTC-RAM breadcrumbs (survive a WDT reset)
 #include <WiFiClient.h>
+#include <FS.h>
 #include <esp_task_wdt.h>   // feed IDLE0's watchdog during long transfers (see ftpWdtFeed)
 #include <lwip/sockets.h>   // bounded, non-blocking data-socket writes (see ftpWriteBounded)
 #include <errno.h>
@@ -1695,5 +1696,234 @@ bool ftpRemoteReadFilePage(const String& remotePath, size_t offset, size_t limit
     ctl.stop();
     return true;
 }
+struct FtpMemReaderCtx { const uint8_t* data; size_t len; size_t off; };
+static size_t ftpMemReaderChunk(void* ctx, uint8_t* buf, size_t maxLen) {
+    FtpMemReaderCtx* c = (FtpMemReaderCtx*)ctx;
+    if (!c || c->off >= c->len) return 0;
+    size_t n = c->len - c->off;
+    if (n > maxLen) n = maxLen;
+    memcpy(buf, c->data + c->off, n);
+    c->off += n;
+    return n;
+}
+
+struct FtpFileHandleReaderCtx { fs::File* f; };
+static size_t ftpFileHandleReaderChunk(void* ctx, uint8_t* buf, size_t maxLen) {
+    FtpFileHandleReaderCtx* c = (FtpFileHandleReaderCtx*)ctx;
+    if (!c || !c->f) return 0;
+    return (size_t)c->f->read(buf, maxLen);
+}
+
+static bool ftpRemoteEnsureParentDirs(WiFiClient& ctl, char* resp, size_t rs,
+                                      const char* norm, String& detail) {
+    (void)detail;
+    // Create every parent prefix of an absolute remote path (best-effort; MKD
+    // may answer 550/521 when it already exists).
+    char prefix[200];
+    size_t plen = 0;
+    for (size_t i = 0; norm[i]; ++i) {
+        if (norm[i] != '/' || i == 0) continue;
+        if (i >= sizeof(prefix) - 1) break;
+        prefix[plen++] = 0;
+        memcpy(prefix, norm, i);
+        prefix[i] = '\0';
+        ctl.print(String("MKD ") + prefix + "\r\n");
+        if (!readRespLine(ctl, resp, rs, 5000)) return false;
+    }
+    return true;
+}
+
+static bool ftpRemoteStoreWithReader(const String& remotePath, size_t len,
+                                     FtpChunkReader reader, void* ctx, String& detail) {
+    char norm[200];
+    ftpNormalizeRemotePath(remotePath.c_str(), norm, sizeof(norm));
+    if (!norm[0] || strcmp(norm, "/") == 0) { detail = "file path required"; return false; }
+    if (!ftpRemotePathSafe(norm)) { detail = "remote path invalid"; return false; }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    ftpRemoteEnsureParentDirs(ctl, resp, sizeof(resp), norm, detail);
+    int slash = -1;
+    for (int i = (int)strlen(norm) - 1; i >= 0; --i) if (norm[i] == '/') { slash = i; break; }
+    String parent = slash <= 0 ? String("/") : String(norm).substring(0, slash);
+    const char* base = slash >= 0 ? norm + slash + 1 : norm;
+    bool cwdOk = (parent == "/") ? true : ftpCwdTo(ctl, resp, sizeof(resp), parent);
+    String storePath = cwdOk ? String(base) : String(norm);
+    size_t sent = 0;
+    bool ok = ftpStoreStream(ctl, len, storePath, resp, sizeof(resp), detail, sent, reader, ctx);
+    if (ok) detail = String("stored (") + String((unsigned)sent) + "B)";
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return ok;
+}
+
+bool ftpRemoteStoreBuffer(const String& remotePath, const uint8_t* data, size_t len, String& detail) {
+    if (len > 0 && !data) { detail = "empty buffer"; return false; }
+    if (len > 8UL * 1024UL * 1024UL) { detail = "file too large (>8MB)"; return false; }
+    FtpMemReaderCtx ctx{ data, len, 0 };
+    return ftpRemoteStoreWithReader(remotePath, len, ftpMemReaderChunk, &ctx, detail);
+}
+
+bool ftpRemoteStoreFile(fs::File& src, size_t totalLen, const String& remotePath, String& detail) {
+    if (!src) { detail = "source file not open"; return false; }
+    if (totalLen > 8UL * 1024UL * 1024UL) { detail = "file too large (>8MB)"; return false; }
+    FtpFileHandleReaderCtx ctx{ &src };
+    return ftpRemoteStoreWithReader(remotePath, totalLen, ftpFileHandleReaderChunk, &ctx, detail);
+}
+
+static bool ftpRemoteRetrieveChunks(const String& remotePath, size_t* totalOut,
+                                    bool (*sink)(void*, const uint8_t*, size_t, String&),
+                                    void* sinkCtx, String& detail) {
+    char norm[200];
+    ftpNormalizeRemotePath(remotePath.c_str(), norm, sizeof(norm));
+    if (!norm[0] || strcmp(norm, "/") == 0) { detail = "file path required"; return false; }
+    if (!ftpRemotePathSafe(norm)) { detail = "remote path invalid"; return false; }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    if (!sendCmd(ctl, F("TYPE I"), resp, sizeof(resp), 200)) { detail = String("TYPE failed: ") + resp; ctl.stop(); return false; }
+    WiFiClient ds;
+    if (!ftpBrowserPasv(ctl, ds, resp, sizeof(resp), detail)) { ctl.stop(); return false; }
+    ctl.print(String("RETR ") + norm + "\r\n");
+    if (!readRespLine(ctl, resp, sizeof(resp), 8000) || (!ftpReplyIs(resp, 150) && !ftpReplyIs(resp, 125))) {
+        detail = String("RETR failed: ") + resp;
+        ds.stop(); ctl.stop();
+        return false;
+    }
+    uint8_t buf[2048];
+    size_t total = 0;
+    bool ok = true;
+    unsigned long t0 = millis();
+    while (millis() - t0 < 30000UL) {
+        int avail = ds.available();
+        if (avail <= 0) {
+            if (!ds.connected()) break;
+            ftpWdtFeed();
+            vTaskDelay(pdMS_TO_TICKS(5));
+            continue;
+        }
+        size_t want = (size_t)avail;
+        if (want > sizeof(buf)) want = sizeof(buf);
+        int rd = ds.read(buf, want);
+        if (rd <= 0) continue;
+        if (!sink(sinkCtx, buf, (size_t)rd, detail)) { ok = false; break; }
+        total += (size_t)rd;
+        if (total > 8UL * 1024UL * 1024UL) { detail = "file too large (>8MB)"; ok = false; break; }
+        if ((total & 0x3FFF) == 0) vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    ds.stop();
+    if (totalOut) *totalOut = total;
+    (void)readRespLine(ctl, resp, sizeof(resp), 5000);
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return ok;
+}
+
+struct FtpFileSinkCtx { fs::File* f; };
+static bool ftpFileSink(void* ctx, const uint8_t* data, size_t len, String& detail) {
+    FtpFileSinkCtx* c = (FtpFileSinkCtx*)ctx;
+    if (!c || !c->f) { detail = "destination file not open"; return false; }
+    size_t w = c->f->write(data, len);
+    if (w != len) { detail = "local write failed"; return false; }
+    return true;
+}
+
+bool ftpRemoteRetrieveToFile(const String& remotePath, fs::File& dst, String& detail) {
+    FtpFileSinkCtx ctx{ &dst };
+    return ftpRemoteRetrieveChunks(remotePath, nullptr, ftpFileSink, &ctx, detail);
+}
+
+struct FtpMemSinkCtx { uint8_t* buf; size_t cap; size_t len; };
+static bool ftpMemSink(void* ctx, const uint8_t* data, size_t len, String& detail) {
+    FtpMemSinkCtx* c = (FtpMemSinkCtx*)ctx;
+    if (c->len + len > c->cap) {
+        size_t newCap = c->cap ? c->cap * 2 : 8192;
+        while (newCap < c->len + len) newCap *= 2;
+        if (newCap > 8UL * 1024UL * 1024UL) newCap = 8UL * 1024UL * 1024UL;
+        if (c->len + len > newCap) { detail = "file too large (>8MB)"; return false; }
+        uint8_t* nb = (uint8_t*)heap_caps_realloc(c->buf, newCap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!nb) { detail = "OOM (PSRAM)"; return false; }
+        c->buf = nb;
+        c->cap = newCap;
+    }
+    memcpy(c->buf + c->len, data, len);
+    c->len += len;
+    return true;
+}
+
+bool ftpRemoteReadAll(const String& remotePath, uint8_t*& data, size_t& len, String& detail) {
+    data = nullptr;
+    len = 0;
+    FtpMemSinkCtx ctx{ nullptr, 0, 0 };
+    bool ok = ftpRemoteRetrieveChunks(remotePath, nullptr, ftpMemSink, &ctx, detail);
+    if (!ok) {
+        if (ctx.buf) heap_caps_free(ctx.buf);
+        return false;
+    }
+    data = ctx.buf;
+    len = ctx.len;
+    return true;
+}
+
+bool ftpRemoteMakeDir(const String& remotePath, String& detail) {
+    char norm[200];
+    ftpNormalizeRemotePath(remotePath.c_str(), norm, sizeof(norm));
+    if (!norm[0] || strcmp(norm, "/") == 0) { detail = "dir path required"; return false; }
+    if (!ftpRemotePathSafe(norm)) { detail = "remote path invalid"; return false; }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    ctl.print(String("MKD ") + norm + "\r\n");
+    bool ok = readRespLine(ctl, resp, sizeof(resp), 8000) && (ftpReplyIs(resp, 257) || ftpReplyIs(resp, 250));
+    if (!ok) detail = String("MKD failed: ") + resp;
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return ok;
+}
+
+bool ftpRemoteRename(const String& srcPath, const String& dstPath, String& detail) {
+    char src[200], dst[200];
+    ftpNormalizeRemotePath(srcPath.c_str(), src, sizeof(src));
+    ftpNormalizeRemotePath(dstPath.c_str(), dst, sizeof(dst));
+    if (!src[0] || !dst[0] || strcmp(src, "/") == 0 || strcmp(dst, "/") == 0 ||
+        !ftpRemotePathSafe(src) || !ftpRemotePathSafe(dst)) {
+        detail = "invalid path";
+        return false;
+    }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    ctl.print(String("RNFR ") + src + "\r\n");
+    bool ok = readRespLine(ctl, resp, sizeof(resp), 8000) && ftpReplyIs(resp, 350);
+    if (ok) {
+        ctl.print(String("RNTO ") + dst + "\r\n");
+        ok = readRespLine(ctl, resp, sizeof(resp), 8000) && ftpReplyIs(resp, 250);
+    }
+    if (!ok) detail = String("Rename failed: ") + resp;
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return ok;
+}
+
+bool ftpRemoteDelete(const String& remotePath, String& detail) {
+    char norm[200];
+    ftpNormalizeRemotePath(remotePath.c_str(), norm, sizeof(norm));
+    if (!norm[0] || strcmp(norm, "/") == 0) { detail = "path required"; return false; }
+    if (!ftpRemotePathSafe(norm)) { detail = "remote path invalid"; return false; }
+    WiFiClient ctl;
+    char resp[192];
+    if (!ftpBrowserOpenCtl(ctl, resp, sizeof(resp), detail)) return false;
+    ctl.print(String("DELE ") + norm + "\r\n");
+    bool ok = readRespLine(ctl, resp, sizeof(resp), 8000) && ftpReplyIs(resp, 250);
+    if (!ok) {
+        ctl.print(String("RMD ") + norm + "\r\n");
+        ok = readRespLine(ctl, resp, sizeof(resp), 8000) && (ftpReplyIs(resp, 250) || ftpReplyIs(resp, 200));
+    }
+    if (!ok) detail = String("Delete failed: ") + resp;
+    ctl.print(F("QUIT\r\n"));
+    ctl.stop();
+    return ok;
+}
+
 #endif
 #endif

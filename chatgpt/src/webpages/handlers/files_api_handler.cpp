@@ -20,6 +20,8 @@
 #include "../../psram_vfs.h"
 #include "../../sd_security.h"
 #include "../../usb_msc_storage.h"
+#include "../../ftp_client.h"
+#include <esp_heap_caps.h>
 #include "../../sdcard.h"
 #include "../../structures.h"
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
@@ -81,6 +83,7 @@ String resolveStorageType(AsyncWebServerRequest* request) {
     if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) {
         storageSupported = true;
     }
+    if (storageType == "ftp") return "ftp";  // served by the remote FTP branch below
 #if ENABLE_USB_MSC_STORAGE==1
     if (storageType == "usb") storageSupported = true;
 #endif
@@ -155,6 +158,52 @@ void registerFilesApiRoutes(AsyncWebServer& server, const WebRouteContext& conte
         if (!context.ensureBasicAuth(request)) return;
 
         String storageType = resolveStorageType(request);
+
+        if (storageType == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+            if (!request->hasParam("path")) {
+                request->send(400, "text/plain", "faltapath");
+                return;
+            }
+            String path = request->getParam("path")->value();
+            path = SDSecurity::normalizePath(path);
+            if (!SDSecurity::isPathSafe(path) || path == "/") {
+                request->send(400, "text/plain", "caminho_invalido");
+                return;
+            }
+            uint8_t* data = nullptr;
+            size_t size = 0;
+            String detail;
+            if (!ftpRemoteReadAll(path, data, size, detail)) {
+                request->send(502, "text/plain; charset=UTF-8", detail.length() ? detail : String("ftp_read_failed"));
+                return;
+            }
+            std::shared_ptr<uint8_t> buf(data, [](uint8_t* p) { if (p) heap_caps_free(p); });
+            std::shared_ptr<size_t> offset = std::make_shared<size_t>(0);
+            int lastSlash = path.lastIndexOf('/');
+            String fname = lastSlash >= 0 ? path.substring(lastSlash + 1) : path;
+            String contentType = SDSecurity::getContentType(fname);
+            AsyncWebServerResponse* response = request->beginResponse(contentType.c_str(), size,
+                [buf, offset, size](uint8_t* buffer, size_t maxLen, size_t index) -> size_t {
+                    (void)index;
+                    esp_task_wdt_reset();
+                    if (*offset >= size) return 0;
+                    size_t n = size - *offset;
+                    if (n > maxLen) n = maxLen;
+                    if (n > 8192) n = 8192;
+                    memcpy(buffer, buf.get() + *offset, n);
+                    *offset += n;
+                    if ((*offset % (32 * 1024)) == 0) vTaskDelay(pdMS_TO_TICKS(5));
+                    return n;
+                });
+            response->addHeader("Content-Disposition", "attachment; filename=\"" + fname + "\"");
+            request->send(response);
+            return;
+#else
+            request->send(501, "text/plain", "FTP client disabled");
+            return;
+#endif
+        }
 
         if (storageType == "psram") {
             if (!psramVFSIsEnabled()) {

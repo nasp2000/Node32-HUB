@@ -14,6 +14,7 @@
 
 #if defined(ARDUINO)
 #include <Arduino.h>
+#include <FS.h>
 #else
 #include <string>
 #endif
@@ -280,6 +281,13 @@ bool ftpRemoteDirListPage(const String& remoteDir, FtpRemoteEntry* out, uint16_t
                           uint16_t& totalEntries, String& detail);
 bool ftpRemoteReadFilePage(const String& remotePath, size_t offset, size_t limit,
                            String& out, size_t& totalSize, bool& truncated, String& detail);
+bool ftpRemoteStoreBuffer(const String& remotePath, const uint8_t* data, size_t len, String& detail);
+bool ftpRemoteStoreFile(fs::File& src, size_t totalLen, const String& remotePath, String& detail);
+bool ftpRemoteRetrieveToFile(const String& remotePath, fs::File& dst, String& detail);
+bool ftpRemoteReadAll(const String& remotePath, uint8_t*& data, size_t& len, String& detail);
+bool ftpRemoteMakeDir(const String& remotePath, String& detail);
+bool ftpRemoteRename(const String& srcPath, const String& dstPath, String& detail);
+bool ftpRemoteDelete(const String& remotePath, String& detail);
 // Upload one file from a resolved local source (SD / PSRAM VFS / LittleFS).
 // localPath is the full read path (absolute for SD/LFS, "folder/file" for
 // PSRAM VFS); remoteName is the mirror name under the remote path. The file

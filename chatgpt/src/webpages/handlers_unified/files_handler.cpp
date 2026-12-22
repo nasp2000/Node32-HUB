@@ -17,6 +17,10 @@
 #include "../../sd_security.h"
 #include "../../sdcard.h"
 #include "../../usb_msc_storage.h"
+#include "../../ftp_client.h"
+#include "../../arduinojson_fix.h"
+#include <ArduinoJson.h>
+#include "../../psram_helpers.h"
 
 extern ConfigManager configManager;
 extern volatile StorageMode currentStorageMode;
@@ -60,7 +64,7 @@ String resolveStorageType(const HttpRequest& req) {
     if (storageType == "flash") storageSupported = true;
 #endif
     if (storageType == "psram" && (psramFound() || psramVFSIsEnabled())) storageSupported = true;
-    if (storageType == "ftp") return "ftp";  // remote panel is read-only in DualFile; never fall back to local storage
+    if (storageType == "ftp") return "ftp";  // remote FTP operations handled explicitly; never fall back to local storage
 #if ENABLE_USB_MSC_STORAGE==1
     if (storageType == "usb") storageSupported = true;
 #endif
@@ -90,7 +94,7 @@ struct FsResult {
 FsResult getFileSystem(const HttpRequest& req) {
     FsResult r;
     String storageType = resolveStorageType(req);
-    if (storageType == "ftp") return r;  // no local fs; FTP panel has its own read-only endpoints
+    if (storageType == "ftp") return r;  // no local fs; FTP panel has its own remote endpoints
     r.usesFlash = (storageType == "flash");
     if (storageType == "psram") {
         r.mounted = psramVFSIsEnabled();
@@ -123,6 +127,15 @@ FsResult getFileSystem(const HttpRequest& req) {
 #endif
     }
     return r;
+}
+
+static String ftpCombinedPath(const String& cwd, const String& name) {
+    String full = cwd.length() ? cwd : String("/");
+    if (full[0] != '/') full = "/" + full;
+    if (full != "/") full += "/";
+    full += name;
+    full.replace("//", "/");
+    return SDSecurity::normalizePath(full);
 }
 
 String getParam(const HttpRequest& req, const char* key) {
@@ -165,6 +178,36 @@ void handleSdCreateFilePost(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
+    if (st == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String name = getParam(req, "name");
+        if (!name.length()) {
+            if (wantsJson(req)) res.sendJson(F("{\"success\":false,\"error\":\"name required\"}"));
+            else res.redirect(String("/files?path=") + getParam(req, "cwd") + "&storage=ftp");
+            return;
+        }
+        String full = ftpCombinedPath(getParam(req, "cwd"), name);
+        if (!SDSecurity::isPathSafe(full)) {
+            res.send(400, "application/json", F("{\"success\":false,\"error\":\"Path traversal blocked\"}"));
+            return;
+        }
+        String detail;
+        bool ok = ftpRemoteStoreBuffer(full, nullptr, 0, detail);
+        if (wantsJson(req)) {
+            if (ok) res.sendJson(F("{\"success\":true,\"status\":\"ok\"}"));
+            else {
+                SpiRamJsonDocument doc(384);
+                doc["success"] = false; doc["error"] = detail.length() ? detail : String("create_failed");
+                String out; serializeJson(doc, out); res.sendJson(out);
+            }
+        } else {
+            res.redirect(String("/files?path=") + getParam(req, "cwd") + "&storage=ftp");
+        }
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
+        return;
+    }
     FsResult fsr = getFileSystem(req);
     if (!fsr.fs || !fsr.mounted) {
         res.send(503, "application/json", F("{\"success\":false,\"error\":\"Filesystem not mounted\"}"));
@@ -223,6 +266,32 @@ void handleSdCreateDirPost(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
+    if (st == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String name = getParam(req, "name");
+        if (!name.length()) {
+            res.send(400, "application/json", F("{\"success\":false,\"status\":\"error\",\"error\":\"name required\"}"));
+            return;
+        }
+        String full = ftpCombinedPath(getParam(req, "cwd"), name);
+        if (!SDSecurity::isPathSafe(full)) {
+            res.send(400, "application/json", F("{\"success\":false,\"status\":\"error\",\"error\":\"Path traversal blocked\"}"));
+            return;
+        }
+        String detail;
+        bool ok = ftpRemoteMakeDir(full, detail);
+        SpiRamJsonDocument doc(384);
+        doc["success"] = ok;
+        doc["status"] = ok ? "ok" : "error";
+        if (!ok) doc["error"] = detail.length() ? detail : String("mkdir_falhou");
+        String out;
+        serializeJson(doc, out);
+        res.sendJson(out);
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
+        return;
+    }
     FsResult fsr = getFileSystem(req);
     if (!fsr.fs || !fsr.mounted) {
         res.send(503, "application/json", F("{\"success\":false,\"error\":\"Filesystem not mounted\"}"));
@@ -269,6 +338,35 @@ void handleSdRenamePost(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
+    if (st == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String src = getParam(req, "src");
+        String dst = getParam(req, "dst");
+        if (!src.length() || !dst.length()) {
+            res.send(400, "application/json", F("{\"success\":false,\"error\":\"src and dst required\"}"));
+            return;
+        }
+        String cwd = getParam(req, "cwd");
+        String fullSrc = ftpCombinedPath(cwd, src);
+        String fullDst = ftpCombinedPath(cwd, dst);
+        if (!SDSecurity::isPathSafe(fullSrc) || !SDSecurity::isPathSafe(fullDst)) {
+            res.send(400, "application/json", F("{\"success\":false,\"error\":\"Path traversal blocked\"}"));
+            return;
+        }
+        String detail;
+        bool ok = ftpRemoteRename(fullSrc, fullDst, detail);
+        SpiRamJsonDocument doc(384);
+        doc["success"] = ok;
+        if (!ok) doc["error"] = detail.length() ? detail : String("rename_failed");
+        String out;
+        serializeJson(doc, out);
+        if (wantsJson(req) || !ok) res.sendJson(out);
+        else res.redirect(String("/files?path=") + cwd + "&storage=ftp");
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
+        return;
+    }
     FsResult fsr = getFileSystem(req);
     if (!fsr.fs || !fsr.mounted) {
         res.redirect("/files");
@@ -329,6 +427,32 @@ void handleSdDeletePost(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
+    if (st == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String path = getParam(req, "path");
+        if (!path.length()) {
+            res.send(400, "application/json", F("{\"success\":false,\"status\":\"error\",\"error\":\"path required\"}"));
+            return;
+        }
+        String full = ftpCombinedPath(getParam(req, "cwd"), path);
+        if (!SDSecurity::isPathSafe(full)) {
+            res.send(400, "application/json", F("{\"success\":false,\"status\":\"error\",\"error\":\"Path traversal blocked\"}"));
+            return;
+        }
+        String detail;
+        bool ok = ftpRemoteDelete(full, detail);
+        SpiRamJsonDocument doc(384);
+        doc["success"] = ok;
+        doc["status"] = ok ? "ok" : "error";
+        if (!ok) doc["error"] = detail.length() ? detail : String("remocao_falhou");
+        String out;
+        serializeJson(doc, out);
+        res.sendJson(out);
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
+        return;
+    }
     FsResult fsr = getFileSystem(req);
     if (!fsr.fs || !fsr.mounted) {
         res.send(503, "application/json", F("{\"status\":\"error\",\"msg\":\"storage_nao_montado\"}"));

@@ -464,12 +464,9 @@ function openViewer(name,content,totalSize,truncated,path,storage){
   if(!modal)return;
   var html='<div class="vm-header"><span>'+escHtml(name)+' ('+formatSize(totalSize)+')</span>';
   if(truncated)html+='<span style="color:#f59e0b;font-size:12px">Truncated</span>';
-  if(storage==='ftp')html+='<span style="color:#94a3b8;font-size:12px">FTP remote (read-only)</span>';
-  else{
-    html+='<button class="btn" onclick="editViewerFile()" title="Edit this file" data-i18n-title="dfTipEdit">Edit</button>';
-    var dlLink='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage);
-    html+='<a href="'+dlLink+'" download class="btn" style="text-decoration:none;display:inline-block" target="_blank">Download</a>';
-  }
+  html+='<button class="btn" onclick="editViewerFile()" title="Edit this file" data-i18n-title="dfTipEdit">Edit</button>';
+  var dlLink='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage);
+  html+='<a href="'+dlLink+'" download class="btn" style="text-decoration:none;display:inline-block" target="_blank">Download</a>';
   html+='<button class="btn" onclick="closeViewer()" title="Close the viewer" data-i18n-title="dfTipCloseViewer">Close</button></div>';
   html+='<div class="vm-body"><pre>'+escHtml(content)+'</pre></div>';
   modal.innerHTML=html;
@@ -487,7 +484,6 @@ function editViewerFile(){
 // === Editor (F4) ===
 var _editorVeto=false;
 function openEditor(name,path,storage){
-  if(storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   showLoading();
   fetch('/api/dualfile/view?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage)+'&mode=text&limit=65536',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     hideLoading();
@@ -513,7 +509,6 @@ function showEditorModal(name,path,storage,content,totalSize){
   if(ta)setTimeout(function(){ta.focus();},100);
 }
 function saveEditorFile(path,storage){
-  if(storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var ta=document.getElementById('editor-textarea');
   if(!ta)return;
   var content=ta.value;
@@ -534,7 +529,7 @@ function saveEditorFile(path,storage){
 function copySelected(){
   var side=state.active;
   var p=state[side];
-  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
+  if(p.storage==='ftp'&&state[side==='left'?'right':'left'].storage==='ftp'){customAlert('FTP to FTP copy is not supported.');return;}
   var otherSide=(side==='left'?'right':'left');
   var indices=[];
   var keys=Object.keys(p.selected);
@@ -555,6 +550,7 @@ function copySelected(){
     var dstFull=dstBasePath;if(dstFull!='/')dstFull+='/';dstFull+=e.n;
     var body='src='+encodeURIComponent(srcPath)+'&src_storage='+encodeURIComponent(srcStor)+'&dst='+encodeURIComponent(dstFull)+'&dst_storage='+encodeURIComponent(dstSt);
     fetch('/api/dualfile/copy',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body}).then(function(r){return r.json();}).then(function(d){
+      if(!d.success){customAlert('Copy error: '+(d.error||'unknown'));return;}
       copied++;
       if(copied===total){customAlert('Copied '+copied+' file(s).');refreshPanel(capturedSide);refreshPanel(capturedOther);}
     }).catch(function(e){customAlert('Copy error: '+e.message);});
@@ -564,7 +560,6 @@ function copySelected(){
 // === Rename (F6) ===
 function renameFile(){
   var p=getPanelState();
-  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var e=p.entries[p.cursor];
   if(!e)return;
   var newName=prompt('New name for '+e.n+':',e.n);
@@ -583,7 +578,6 @@ function renameFile(){
 // === Mkdir (F7) ===
 function createDir(){
   var p=getPanelState();
-  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var name=prompt('Folder name:');
   if(!name)return;
   showLoading();
@@ -598,7 +592,6 @@ function createDir(){
 // === Delete (F8) ===
 function deleteSelected(){
   var p=getPanelState();
-  if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var items=[];
   var keys=Object.keys(p.selected);
   if(keys.length>0){for(var i=0;i<keys.length;i++)items.push(p.entries[parseInt(keys[i])]);}
@@ -617,6 +610,7 @@ function deleteSelected(){
       var body='path='+encodeURIComponent(it.n)+'&cwd='+encodeURIComponent(path)+'&storage='+encodeURIComponent(stor)+'&json=1';
       fetch('/api/sd/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body}).then(function(r){return r.json();}).then(function(d){
         done++;
+        if(!(d.success||d.status==='ok')){customAlert('Delete error: '+(d.error||'unknown'));return;}
         if(done===total){customAlert('Deleted.');refreshPanel(activeSide);}
       }).catch(function(e){customAlert('Delete error: '+e.message);done++;});
     });
@@ -727,7 +721,6 @@ function updateAutoRefreshIndicator(){
   el.style.display=_autoRefreshOn?'':'none';
 }
 function uploadFile(){
-  if(getPanelState().storage==='ftp'){customAlert('FTP remote is read-only.');return;}
   var fi=document.getElementById('file-upload-input');
   if(!fi)return;
   fi.value='';
@@ -792,7 +785,7 @@ var menuDefs = {
     { label: 'New Folder (F7)', action: createDir },
     { label: 'Delete (F8)', action: deleteSelected },
     { label: 'sep' },
-    { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; if(p.storage==='ftp'){customAlert('FTP remote is read-only.');return;} var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
+    { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
     { label: 'Upload', action: uploadFile },
     { label: 'FTP Remote', action: function(){ var side=state.active; var p=state[side]; p.storage='ftp'; p.path='/'; p.entries=[]; p.selected={}; p.cursor=0; p.storageInfo=null; p.filter=''; loadPanel(side); } },
     { label: 'sep' },

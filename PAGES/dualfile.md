@@ -80,7 +80,7 @@ Row content: `*` when selected, icon per extension (📁 dir, ⚙ gcode/nc/ngc, 
 | Panel filter | `#filter-left/right` | live name filter; Esc / ✕ clears |
 | Command line | `#cmd-input` | Enter runs `processCommand`; ↑/↓ history (persisted in `localStorage['dualfile_cmd_history']`, max 50) |
 | File upload | `#file-upload-input` | multiple files → `/api/dualfile/upload` with XHR progress bar |
-| File menu → FTP Remote | `.md-item` (`menuDefs.file`) | opens the remote FTP directory **inside the active panel** (`storage=ftp`, `path=/`, no redirect/new tab). Uses the saved FTP Upload config (host/port/user/password/anonymous); read-only (`/api/dualfile/list` + `/api/dualfile/view` via PASV `LIST`/`RETR`); mutations return `FTP remote is read-only` and JS rejects them with an alert. Selectable as `FTP` in the storage selector/cycle. Needs `ENABLE_FTP_CLIENT=1` (P4_USB_SERVER, NODE32_TCP, P4_CAM; on packs without FTP the panel reports `FTP client disabled`). |
+| File menu → FTP Remote | `.md-item` (`menuDefs.file`) | opens the remote FTP directory **inside the active panel** (`storage=ftp`, `path=/`, no redirect/new tab). Uses the saved FTP Upload config (host/port/user/password/anonymous). Fully writable like FTP Upload: list/view (`LIST`/`RETR`), edit/upload (`STOR`, files buffered in PSRAM at 8 MB cap), mkdir (`MKD`), rename (`RNFR`/`RNTO`), delete (`DELE`/`RMD`), download (`/api/sd/download?storage=ftp`), copy local↔FTP (`STOR`/`RETR`; FTP↔FTP rejected). Selectable as `FTP` in the storage selector/cycle. Needs `ENABLE_FTP_CLIENT=1` (P4_USB_SERVER, NODE32_TCP, P4_CAM; on packs without FTP the panel reports `FTP client disabled`). |
 
 ### Function keys
 
@@ -198,8 +198,8 @@ and native dialogs are used (`prompt`/`confirm`) — see findings.
 | 8 | **F1–F10 dead while command line/filter input focused** (keydown returned early on `INPUT`/`TEXTAREA` before the function-key switch). | High | **fixed:** F-keys dispatch through `doFKey()` before the input-focus guard. |
 | 9 | **File/Command/Options/Right menus appeared to do nothing** (absolute dropdown positioned at `rect.bottom` of the bottom bar, off the bottom of the viewport). | High | **fixed:** fixed positioning, viewport clamp, opens above when needed. |
 | 11 | **DF-6 storage selector mismatch on load/swap** — selectors now sync to `state[side].storage` in `loadPanel()` and `swapPanels()`; `usb` added to cycle. | Low | fixed |
-| 10 | **FTP remote directory could only be inspected on `/ftp`, not from DualFile** (DualFile is a full-screen manager). | Medium | **fixed:** `FTP Remote` menu / `FTP` storage opens the remote directory in the active panel using the FTP Upload config; read-only PASV list + text view; no redirect. |
-| 12 | **FTP remote panel is read-only** (no STOR/MKD/DELE/RETR download yet); files are shown with size, directories navigable, text preview via context/viewer. | Info | Intended read-only first pass; write/copy/download/delete rejected client + server side. |
+| 10 | **FTP remote directory could only be inspected on `/ftp`, not from DualFile** (DualFile is a full-screen manager). | Medium | **fixed:** `FTP Remote` menu / `FTP` storage opens the remote directory in the active panel using the FTP Upload config; writable PASV list/STOR/RETR/MKD/RMD/RNFR/RNTO; no redirect. |
+| 12 | FTP remote write operations (first pass was read-only; corrected because the P4 already writes via FTP Upload). | Info | **fixed:** edit/upload/mkdir/rename/delete/download/copy local↔FTP enabled; uploads buffered in PSRAM ≤8 MB (larger uploads rejected with clear error); FTP↔FTP copy rejected. |
 
 ---
 

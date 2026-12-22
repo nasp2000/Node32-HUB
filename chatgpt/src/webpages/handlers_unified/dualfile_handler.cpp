@@ -389,15 +389,73 @@ void handleDualFileCopyPost(HttpRequest& req, HttpResponse& res) {
     }
     if (!srcSt.length()) srcSt = resolveStorageType(req);
     if (!dstSt.length()) dstSt = srcSt;
-    if (srcSt == "ftp" || dstSt == "ftp") {
-        res.send(403, "application/json", F("{\"success\":false,\"error\":\"FTP remote is read-only\"}"));
-        return;
-    }
-
     src = SDSecurity::normalizePath(src);
     dst = SDSecurity::normalizePath(dst);
     if (!SDSecurity::isPathSafe(src) || !SDSecurity::isPathSafe(dst)) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"Path traversal blocked\"}"));
+        return;
+    }
+    if (srcSt == "ftp" || dstSt == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        if (srcSt == "ftp" && dstSt == "ftp") {
+            res.send(400, "application/json", F("{\"success\":false,\"error\":\"FTP to FTP copy not supported\"}"));
+            return;
+        }
+        bool toFtp = (dstSt == "ftp");
+        String localSt = toFtp ? srcSt : dstSt;
+        String localPath = toFtp ? src : dst;
+        String remotePath = toFtp ? dst : src;
+        HttpRequest localReq;
+        localReq.query = String("storage=") + localSt;
+        FsResult lfs = getFileSystem(localReq);
+        if (!lfs.fs || !lfs.mounted) {
+            res.send(503, "application/json", F("{\"success\":false,\"error\":\"Local storage not mounted\"}"));
+            return;
+        }
+        bool needSdLock = (localSt == "sd");
+        if (needSdLock && !acquireSDAccess("dualfile-copy-ftp", 8000)) {
+            res.send(503, "application/json", F("{\"success\":false,\"error\":\"SD busy\"}"));
+            return;
+        }
+        if (!isSdOperationAllowed()) {
+            if (needSdLock) releaseSDAccess();
+            res.send(429, "application/json", F("{\"success\":false,\"error\":\"Rate limit\"}"));
+            return;
+        }
+        updateSdOperationTime();
+        String detail;
+        bool ok = false;
+        size_t copied = 0;
+        if (toFtp) {
+            File srcFile = lfs.fs->open(localPath.c_str(), FILE_READ);
+            if (srcFile) {
+                size_t totalSize = srcFile.size();
+                if (totalSize <= 8UL * 1024UL * 1024UL) ok = ftpRemoteStoreFile(srcFile, totalSize, remotePath, detail);
+                else detail = "File too large (>8MB)";
+                copied = ok ? totalSize : 0;
+                srcFile.close();
+            } else detail = "ENOENT";
+        } else {
+            File dstFile = lfs.fs->open(localPath.c_str(), FILE_WRITE);
+            if (dstFile) {
+                ok = ftpRemoteRetrieveToFile(remotePath, dstFile, detail);
+                copied = dstFile.size();
+                dstFile.close();
+                if (ok && lfs.usesFlash) flashIncrementWriteCount(copied);
+            } else detail = "Cannot create destination";
+        }
+        if (needSdLock) releaseSDAccess();
+        StaticJsonDocument<384> doc;
+        doc["success"] = ok;
+        doc["copied"] = (unsigned long)copied;
+        doc["path"] = toFtp ? remotePath : localPath;
+        if (!ok) doc["error"] = detail.length() ? detail : String("Copy failed");
+        String out;
+        serializeJson(doc, out);
+        res.sendJson(out);
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
         return;
     }
 
@@ -672,10 +730,6 @@ void handleDualFileWritePost(HttpRequest& req, HttpResponse& res) {
     String content = getParam(req, "content");
 
     String writeSt = resolveStorageType(req);
-    if (writeSt == "ftp") {
-        res.send(403, "application/json", F("{\"success\":false,\"error\":\"FTP remote is read-only\"}"));
-        return;
-    }
     if (!path.length()) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"path required\"}"));
         return;
@@ -688,6 +742,23 @@ void handleDualFileWritePost(HttpRequest& req, HttpResponse& res) {
 
     if (content.length() > 65536) {
         res.send(413, "application/json", F("{\"success\":false,\"error\":\"Content too large (>64KB)\"}"));
+        return;
+    }
+    if (writeSt == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String detail;
+        bool ok = ftpRemoteStoreBuffer(path, (const uint8_t*)content.c_str(), content.length(), detail);
+        StaticJsonDocument<320> doc;
+        doc["success"] = ok;
+        doc["written"] = (unsigned long)content.length();
+        doc["path"] = path;
+        if (!ok) doc["error"] = detail.length() ? detail : String("FTP store failed");
+        String out;
+        serializeJson(doc, out);
+        res.sendJson(out);
+#else
+        res.send(501, "application/json", F("{\"success\":false,\"error\":\"FTP client disabled\"}"));
+#endif
         return;
     }
 
@@ -748,11 +819,17 @@ struct DualFileUploadCtx {
     fs::File file;
     String path;
     String storage;
+    String error;
+    uint8_t* ftpBuf = nullptr;
+    size_t ftpCap = 0;
     bool failed = false;
     bool usesFlash = false;
     bool sdLockAcquired = false;
     size_t written = 0;
     size_t totalSize = 0;
+    ~DualFileUploadCtx() {
+        if (ftpBuf) heap_caps_free(ftpBuf);
+    }
 };
 
 void handleDualFileUploadBody(AsyncWebServerRequest* request, uint8_t* data,
@@ -792,24 +869,42 @@ void handleDualFileUploadBody(AsyncWebServerRequest* request, uint8_t* data,
             fs = usbMscFileSystem();
 #endif
         } else if (ctx->storage == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+            if (total > 8UL * 1024UL * 1024UL) {
+                ctx->error = F("File too large (>8MB)");
+                ctx->failed = true;
+                return;
+            }
+            ctx->ftpBuf = (uint8_t*)heap_caps_malloc(total ? total : 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            if (!ctx->ftpBuf) { ctx->error = F("OOM (PSRAM)"); ctx->failed = true; return; }
+            ctx->ftpCap = total;
+#else
+            ctx->error = F("FTP client disabled");
             ctx->failed = true;
-            return;
+#endif
         }
-        if (!fs) { ctx->failed = true; return; }
+        if (ctx->storage != "ftp") {
+            if (!fs) { ctx->failed = true; return; }
 
-        ctx->file = fs->open(ctx->path.c_str(), FILE_WRITE);
-        if (!ctx->file) { ctx->failed = true; return; }
+            ctx->file = fs->open(ctx->path.c_str(), FILE_WRITE);
+            if (!ctx->file) { ctx->failed = true; return; }
+        }
     }
 
     if (ctx->failed) return;
 
-    if (len > 0) {
+    if (ctx->storage == "ftp") {
+        if (len > 0 && ctx->ftpBuf && index + len <= ctx->ftpCap) {
+            memcpy(ctx->ftpBuf + index, data, len);
+            ctx->written += len;
+        }
+    } else if (len > 0) {
         size_t w = ctx->file.write(data, len);
         ctx->written += w;
     }
 
     if (total > 0 && index + len >= total) {
-        ctx->file.close();
+        if (ctx->storage != "ftp") ctx->file.close();
         ctx->totalSize = total;
     }
 }
@@ -823,11 +918,23 @@ void handleDualFileUploadPost(AsyncWebServerRequest* request) {
     if (ctx->file) ctx->file.close();
     if (ctx->sdLockAcquired) releaseSDAccess();
     if (ctx->usesFlash) flashIncrementWriteCount(ctx->written);
+    if (!ctx->failed && ctx->storage == "ftp") {
+#if ENABLE_FTP_CLIENT==1
+        String detail;
+        if (!ftpRemoteStoreBuffer(ctx->path, ctx->ftpBuf, ctx->written, detail)) {
+            ctx->failed = true;
+            ctx->error = detail.length() ? detail : String("FTP store failed");
+        }
+#else
+        ctx->failed = true;
+        ctx->error = F("FTP client disabled");
+#endif
+    }
 
-    DynamicJsonDocument doc(256);
+    DynamicJsonDocument doc(384);
     if (ctx->failed) {
         doc["success"] = false;
-        doc["error"] = F("Upload failed");
+        doc["error"] = ctx->error.length() ? ctx->error : String(F("Upload failed"));
     } else {
         doc["success"] = true;
         doc["written"] = (unsigned long)ctx->written;

@@ -306,22 +306,36 @@ TEST_CASE("All P4 packs mount USB pens and DualFile browses USB storage") {
     CHECK(asset.find("storages=['sd','flash','psram','usb','ftp']") != std::string::npos);
 }
 
-TEST_CASE("DualFile remote FTP panel is read-only and uses FTP config") {
+TEST_CASE("DualFile remote FTP panel is writable via FTP Upload config") {
     const std::string df = readSrc("webpages/handlers_unified/dualfile_handler.cpp");
     CHECK(df.find("#include \"../../ftp_client.h\"") != std::string::npos);
     CHECK(df.find("ftpRemoteDirListPage(") != std::string::npos);
     CHECK(df.find("ftpRemoteReadFilePage(") != std::string::npos);
-    CHECK(df.find("FTP remote is read-only") != std::string::npos);
+    CHECK(df.find("ftpRemoteStoreBuffer(") != std::string::npos);
+    CHECK(df.find("ftpRemoteStoreFile(") != std::string::npos);
+    CHECK(df.find("ftpRemoteRetrieveToFile(") != std::string::npos);
     CHECK(df.find("MALLOC_CAP_SPIRAM") != std::string::npos);
     const std::string asset = readSrc("webpages/assets/page_dualfile_asset.h");
     CHECK(asset.find("<option value=\"ftp\">FTP</option>") != std::string::npos);
     CHECK(asset.find("{ label: 'FTP Remote'") != std::string::npos);
     CHECK(asset.find("window.open('/ftp'") == std::string::npos);
+    CHECK(asset.find("FTP remote is read-only") == std::string::npos);
     const std::string ftp = readSrc("ftp_client.cpp");
     CHECK(ftp.find("ftpRemoteDirListPage(") != std::string::npos);
     CHECK(ftp.find("ftpRemoteReadFilePage(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteStoreBuffer(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteStoreFile(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteRetrieveToFile(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteMakeDir(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteRename(") != std::string::npos);
+    CHECK(ftp.find("ftpRemoteDelete(") != std::string::npos);
     const std::string fh = readSrc("webpages/handlers_unified/files_handler.cpp");
-    CHECK(fh.find("storageType == \"ftp\"") != std::string::npos);
+    CHECK(fh.find("st == \"ftp\"") != std::string::npos);
+    CHECK(fh.find("ftpRemoteMakeDir(") != std::string::npos);
+    CHECK(fh.find("ftpRemoteRename(") != std::string::npos);
+    CHECK(fh.find("ftpRemoteDelete(") != std::string::npos);
+    const std::string api = readSrc("webpages/handlers/files_api_handler.cpp");
+    CHECK(api.find("ftpRemoteReadAll(") != std::string::npos);
 }
 
 TEST_CASE("USB Server allowlist and client disconnect wiring") {
