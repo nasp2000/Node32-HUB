@@ -14,7 +14,9 @@
 #endif
 #if ENABLE_FTP_CLIENT==1
 #include "ftp_client.h" // ftpClientInit() at boot (hourly monitor task)
-#include "usb_msc_storage.h" // optional USB pen sink
+#endif
+#if ENABLE_USB_MSC_STORAGE==1
+#include "usb_msc_storage.h" // optional USB pen sink (independent of FTP client)
 #endif
 
 // ── IDF log → Web Serial Monitor bridge ─────────────────────────────────

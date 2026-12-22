@@ -294,6 +294,7 @@ TEST_CASE("DualFile entry moved from Home to File Explorer on every P4 pack") {
 
 TEST_CASE("All P4 packs mount USB pens and DualFile browses USB storage") {
     CHECK(readSrc("../packs/pack_p4_cnc.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
+    CHECK(readSrc("setup_impl.h").find("#if ENABLE_USB_MSC_STORAGE==1\n#include \"usb_msc_storage.h\"") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_cam.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
     CHECK(readSrc("../packs/pack_p4_usb_server.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
     CHECK(readSrc("../packs/pack_node32_tcp.h").find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
