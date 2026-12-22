@@ -61,6 +61,9 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
         <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerBlockedLbl'>Blocked devices (VID:PID):</label>
         <input type='text' id='usb_server_blocked' maxlength='120' value='' placeholder='1a86:7523, 10c4:ea60' title='Comma-separated hex VID:PID pairs blocked from USB/IP export (empty = export all)' data-i18n-title='usbTipBlocked' data-i18n-placeholder='usbServerBlockedPh' style='width:100%;margin-bottom:12px'>
 
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerAliasesLbl'>Device aliases (VID:PID=Name):</label>
+        <input type='text' id='usb_server_aliases' maxlength='255' value='' placeholder='1a86:7523=Programadora, 10c4:ea60=Sensor' title='Comma-separated VID:PID=alias labels for the device list (cosmetic)' data-i18n-title='usbTipAliases' data-i18n-placeholder='usbServerAliasesPh' style='width:100%;margin-bottom:12px'>
+
         <div id='usb_server_msg' class='desc' style='margin-top:12px;text-align:center;color:#10b981;font-weight:bold'></div>
       <div style='text-align:center;margin-top:16px'>
         <button type='button' class='btn' id='usb_server_save' title='Save USB server config' data-i18n-title='usbTipSave' data-i18n='btnSave'>💾 Save</button>
@@ -79,6 +82,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
     var inWaitEl = document.getElementById('usb_server_in_wait');
     var allowedEl = document.getElementById('usb_server_allowed');
     var blockedEl = document.getElementById('usb_server_blocked');
+    var aliasesEl = document.getElementById('usb_server_aliases');
     var disconnectBtn = document.getElementById('usb_server_disconnect');
     var disconnectRow = document.getElementById('usb_server_disconnect_row');
     var msgEl = document.getElementById('usb_server_msg');
@@ -107,6 +111,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
           inWaitEl.value = String(j.in_wait_timeout_ms || 220);
           allowedEl.value = j.allowed_clients || '';
           if(blockedEl) blockedEl.value = j.blocked_devices || '';
+          if(aliasesEl) aliasesEl.value = j.device_aliases || '';
         })
         .catch(function(){
           msgEl.textContent = t('usbServerRequestFail','Request failed.');
@@ -191,6 +196,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
               ' | IF ' + String(d.iface_class || 0) + '/' + String(d.iface_subclass || 0) + '/' + String(d.iface_protocol || 0) +
               ' | IN 0x' + hex2(d.in_ep_addr) + ' OUT 0x' + hex2(d.out_ep_addr) +
               ' | BusID ' + String(d.busid || ('1-' + String(d.dev_addr || 1))) +
+            (d.alias ? ' | ' + t('usbServerDevAliasLbl','Alias') + ' ' + d.alias : '') +
             (d.exported === false ? ' | ' + t('usbServerDevBlocked','BLOCKED (not exported)') : '') +
             ' | RX ' + String(d.rx_bytes || 0) + ' B TX ' + String(d.tx_bytes || 0) + ' B' + desc;
             lines.push(line);
@@ -213,6 +219,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
       fd.append('in_wait_timeout_ms', String(parseInt(inWaitEl.value || '220', 10)));
       fd.append('allowed_clients', allowedEl ? String(allowedEl.value || '') : '');
       fd.append('blocked_devices', blockedEl ? String(blockedEl.value || '') : '');
+      fd.append('device_aliases', aliasesEl ? String(aliasesEl.value || '') : '');
 
       fetch('/api/usb-server-config', {method:'POST', body:fd})
         .then(function(r){ return r.json(); })
@@ -232,6 +239,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             else if(j.message === 'in_wait_timeout_invalido') errMsg = t('usbServerSaveErrInWait','Invalid IN timeout (20-5000 ms).');
             else if(j.message === 'allowed_clients_invalido') errMsg = t('usbServerSaveErrAllow','Invalid client IP allowlist (IPv4 or CIDR, comma-separated).');
             else if(j.message === 'blocked_devices_invalido') errMsg = t('usbServerSaveErrBlocked','Invalid device blocklist (hex VID:PID pairs, comma-separated).');
+            else if(j.message === 'device_aliases_invalido') errMsg = t('usbServerSaveErrAliases','Invalid device aliases (VID:PID=Name pairs, comma-separated).');
             else if(j.message === 'erro_guardar_littlefs') errMsg = t('usbServerSaveErrLittleFS','Storage error while saving.');
           }
           msgEl.textContent = errMsg;

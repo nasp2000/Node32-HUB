@@ -1026,7 +1026,7 @@ USB_SERVER_SEED = r"""
     '/api/usb-server-config': {
       success: true, enabled: true, port: 3240,
       recv_timeout_ms: 1200, in_wait_timeout_ms: 220,
-      allowed_clients: '192.168.1.0/24', blocked_devices: '', read_only: false
+      allowed_clients: '192.168.1.0/24', blocked_devices: '', device_aliases: '1a86:7523=Programadora', read_only: false
     },
     '/api/usb-server-status': {
       success: true, compiled: true, running: true, enabled: true,
@@ -1046,7 +1046,7 @@ USB_SERVER_SEED = r"""
           iface_class: 255, iface_subclass: 0, iface_protocol: 0,
           in_ep_addr: 129, out_ep_addr: 2,
           rx_bytes: 184320, tx_bytes: 96404,
-          busid: '1-1', exported: true
+          busid: '1-1', exported: true, alias: 'Programadora'
         }
       ]
     }

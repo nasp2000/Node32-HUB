@@ -15,7 +15,7 @@
 
 ## 1. Objective
 
-Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices** (VID:PID, BusID, exported/BLOCKED state, description), and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout, client IP/CIDR allowlist, blocked-device VID:PID list, read-only export) plus a **Disconnect clients** button while clients are connected. Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
+Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices** (VID:PID, BusID, exported/BLOCKED state, description), and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout, client IP/CIDR allowlist, blocked-device VID:PID list, device aliases VID:PID=Name, read-only export) plus a **Disconnect clients** button while clients are connected. Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
 
 > **Hub rule (P8):** FS/LS devices must sit on a P4 **root port**. Behind a
 > high-speed hub the ESP-IDF 5.5 host stack has no transaction translator, so
@@ -64,6 +64,7 @@ div.page.usb-server > div.wrap
      │   ├ input #usb_server_in_wait (number 20–5000, 220)
  │   ├ input #usb_server_allowed (text, 160, allowed_clients)
  │   ├ input #usb_server_blocked (text, 120, blocked_devices)
+ │   ├ input #usb_server_aliases (text, 255, device_aliases)
      │   ├ #usb_server_msg.desc (save feedback line)
      │   └ [💾 Save] (#usb_server_save — inside the form since USB-5)
      └ (nothing after the form)
@@ -116,7 +117,7 @@ Handlers in `handlers_unified/network_handler.cpp:665-728`, thin wrappers over `
 ### `GET /api/usb-server-config` (`:676`)
 
 ```json
-{"success":true,"enabled":true,"port":3240,"recv_timeout_ms":1200,"in_wait_timeout_ms":220,"allowed_clients":"","blocked_devices":"","read_only":false}
+{"success":true,"enabled":true,"port":3240,"recv_timeout_ms":1200,"in_wait_timeout_ms":220,"allowed_clients":"","blocked_devices":"","device_aliases":"","read_only":false}
 ```
 
 Built from `config["usb_server"]` with `| true / 3240 / 1200 / 220` defaults plus `allowed_clients`/`blocked_devices` (`""`).
@@ -133,6 +134,7 @@ Parses `enabled` (truthy), `port`, `recv_timeout_ms`, `in_wait_timeout_ms` via `
 | `allowed_clients` | ≤160 chars, IPv4/CIDR CSV or empty | 400 `allowed_clients_invalido` |
 | `blocked_devices` | ≤120 chars, VID:PID CSV or empty | 400 `blocked_devices_invalido` |
 | `read_only` | bool (`bodyTruthy`, checkbox 1/0) | persisted; status `read_only` |
+| `device_aliases` | ≤255 chars, `VID:PID=Name` CSV or empty | 400 `device_aliases_invalido`; cosmetic aliases in `/api/usb-server-devices` (`alias`) |
 
 On success delegates to `sharedWebApplyUsbServerConfig()` → 200 `{"success":true,"message":"saved"}`; LittleFS failure → 400 `erro_guardar_littlefs` (`web_shared_logic.cpp:361-396`).
 
@@ -156,7 +158,7 @@ Mixes live stats (`usbipServerGetStats()`) with runtime config (`usbipServerGetR
  "rx_bytes":0,"tx_bytes":0}]}
 ```
 
-Iterates `USB_HOST_MAX_CDC_DEVICES` slots via `usbHostGetDevice()`, skips disconnected; `exported` reflects `usbipServerIsDeviceExported(vid,pid)` against `blocked_devices`.
+Iterates `USB_HOST_MAX_CDC_DEVICES` slots via `usbHostGetDevice()`, skips disconnected; `exported` reflects `usbipServerIsDeviceExported(vid,pid)` against `blocked_devices`; optional `alias` comes from `device_aliases` CSV (`usb_device_aliases::lookup`, cosmetic, invalid ignored).
 
 Related read-only surface: `GET /api/eth-status` embeds `usbip_enabled/running/port/clients/accepted/rx/tx` when enabled (`network_handler.cpp:517-533`); same fields in the WiFi status builder (`web_shared_logic.cpp:240-257`).
 
@@ -166,7 +168,7 @@ Related read-only surface: `GET /api/eth-status` embeds `usbip_enabled/running/p
 
 `configManager.saveSection("usb_server")` → **`/config/usb_server.json`** (4 KB budget, `ConfigManager.cpp:808-821`).
 
-- Defaults seeded at boot: `enabled=true, port=3240, recv_timeout_ms=1200, in_wait_timeout_ms=220, allowed_clients="", blocked_devices="", read_only=false` (`ConfigManager.cpp:210-213`, re-ensured `:433-437`).
+- Defaults seeded at boot: `enabled=true, port=3240, recv_timeout_ms=1200, in_wait_timeout_ms=220, allowed_clients="", blocked_devices="", device_aliases="", read_only=false` (`ConfigManager.cpp:210-213`, re-ensured `:433-437`).
 - Load merges `/config/usb_server.json` → `config["usb_server"]` (`:1085-1103`, `:1231-1234`); atomic write via `writeJsonAtomic` (`:2203-2208`).
 - Save path: `markDirtyAndScheduleSave()` + `saveSection("usb_server")`; on success the runtime config is pushed live via `usbipServerSetRuntimeConfig()` (restarts listener if running) (`web_shared_logic.cpp:381-392`).
 - Self-test tracks the `usb_server` stem (`selftest_handler.cpp:26`) and the `usbip_server` flag (`:89`).
@@ -209,6 +211,7 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | USB-7 | **FIXED** — cards now use `.usb-card` (no inline sniff match); form labels/inputs left-aligned, Home remains centred. | Low | Fixed. |
 | USB-8 | **Client allowlist + visible/acceptable client management** — empty allowlist allowed any LAN client and there was no way to see or disconnect a connected client. | Medium | **fixed:** `allowed_clients` config + `usbip_allowlist.h` accept check; active import IP/busid in status; `POST /api/usb-server-disconnect` + button. |
 | USB-9 | **Read-only export mode** — allow a client to enumerate/read serial data without sending bulk OUT to the device. | Medium | **fixed:** `read_only` config/checkbox/status badge; non-EP0 bulk OUT returns `-EACCES` while EP0 control and IN reads remain. |
+| USB-10 | **Per-device labels in device list** — devices identified only by VID:PID/Slot. | Low | **fixed:** `device_aliases` (`VID:PID=Name` CSV) validated/saved/UI; JSON `alias`; list renders Alias. |
 
 ---
 
@@ -218,6 +221,7 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 |---|---|
 | Page HTML/JS (PROGMEM) | `chatgpt/src/webpages/assets/page_usb_server_asset.cpp` (+ `.h:5`) |
 | IP allowlist parser | `chatgpt/src/usbip_allowlist.h` (host-testable, IPv4/CIDR, fail-closed) |
+| Device blocklist / alias parsers | `chatgpt/src/usb_device_blocklist.h`, `chatgpt/src/usb_device_aliases.h` (host-testable) |
 | Renderer (shell + asset stream) | `chatgpt/src/webpages/renderers/usb_server_page_renderer.{h,cpp}` |
 | WiFi routes (page + 4 APIs) | `chatgpt/src/webpages/routes/web_routes_network.cpp:54-59,250-271` |
 | Ethernet page mirror | `chatgpt/src/ethernet_bootstrap_routes.h:169-175` |

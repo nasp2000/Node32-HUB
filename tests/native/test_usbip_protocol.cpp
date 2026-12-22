@@ -2,6 +2,7 @@
 #include "doctest.h"
 #include "usbip_allowlist.h"
 #include "usb_device_blocklist.h"
+#include "usb_device_aliases.h"
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
@@ -321,4 +322,21 @@ TEST_CASE("USB device blocklist validates and matches VID:PID") {
     CHECK(usb_device_blocklist::matches(0x10C4, 0xEA60, "1a86:7523, 10c4:ea60"));
     CHECK(!usb_device_blocklist::matches(0x1A86, 0x7523, ""));
     CHECK(usb_device_blocklist::matches(0x1A86, 0x7523, "bad-entry"));
+}
+
+TEST_CASE("USB device aliases parse and lookup VID:PID aliases") {
+    CHECK(usb_device_aliases::listValid(""));
+    CHECK(usb_device_aliases::listValid("1a86:7523=Programadora, 10c4:ea60= Sensor sala "));
+    CHECK(!usb_device_aliases::listValid("1a86:7523"));
+    CHECK(!usb_device_aliases::listValid("1a86:7523="));
+    CHECK(!usb_device_aliases::listValid("1a86:7523=A=B"));
+    CHECK(!usb_device_aliases::listValid("zzzz:7523=Bad"));
+    CHECK(!usb_device_aliases::listValid("1a86:7523=A,"));
+    char out[48];
+    CHECK(usb_device_aliases::lookup(0x1A86, 0x7523, "1a86:7523=Programadora, 10c4:ea60=Sensor", out, sizeof(out)));
+    CHECK(std::string(out) == "Programadora");
+    CHECK(usb_device_aliases::lookup(0x10C4, 0xEA60, "1a86:7523=Programadora, 10c4:ea60=Sensor", out, sizeof(out)));
+    CHECK(std::string(out) == "Sensor");
+    CHECK(!usb_device_aliases::lookup(0x1A86, 0x7523, "", out, sizeof(out)));
+    CHECK(!usb_device_aliases::lookup(0x1A86, 0x7523, "bad", out, sizeof(out)));
 }

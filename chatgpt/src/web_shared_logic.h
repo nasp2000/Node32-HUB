@@ -94,6 +94,7 @@ struct SharedUsbServerConfigInput {
     String allowedClients;
     String blockedDevices;
     bool readOnly = false;
+    String deviceAliases;
 };
 
 String sharedWebJsonEscape(const String& input);

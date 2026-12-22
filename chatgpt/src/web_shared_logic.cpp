@@ -9,6 +9,7 @@
 #include "usbip_server.h"
 #include "usbip_allowlist.h"
 #include "usb_device_blocklist.h"
+#include "usb_device_aliases.h"
 #include "usb_host_manager.h"
 #include "littlefs_manager.h"
 #include "sd_status_flags.h"   // /api/sd-status "disabled" (BACKLOG SD-4)
@@ -323,7 +324,7 @@ String sharedWebBuildUsbServerConfigJson() {
     JsonVariant section = configManager.getSection("usb_server");
 
     String json;
-    json.reserve(560);
+    json.reserve(720);
     json += F("{\"success\":true,\"enabled\":");
     json += (section["enabled"] | true) ? F("true") : F("false");
     json += F(",\"read_only\":");
@@ -338,6 +339,8 @@ String sharedWebBuildUsbServerConfigJson() {
     json += sharedWebJsonEscape(String((const char*)(section["allowed_clients"] | "")));
     json += F("\",\"blocked_devices\":\"");
     json += sharedWebJsonEscape(String((const char*)(section["blocked_devices"] | "")));
+    json += F("\",\"device_aliases\":\"");
+    json += sharedWebJsonEscape(String((const char*)(section["device_aliases"] | "")));
     json += F("\"}");
     return json;
 }
@@ -362,6 +365,13 @@ String sharedWebBuildUsbServerDevicesJson() {
         json += F("\"");
         json += F(",\"exported\":");
         json += usbipServerIsDeviceExported(dev.vid, dev.pid) ? F("true") : F("false");
+        char aliasBuf[48] = "";
+        const char* aliasCsv = (const char*)(configManager.getSection("usb_server")["device_aliases"] | "");
+        if (usb_device_aliases::lookup(dev.vid, dev.pid, aliasCsv, aliasBuf, sizeof(aliasBuf))) {
+            json += F(",\"alias\":\"");
+            json += sharedWebJsonEscape(String(aliasBuf));
+            json += F("\"");
+        }
         json += F(",\"dev_addr\":");
         json += String((unsigned long)dev.dev_addr);
         json += F(",\"description\":\"");
@@ -416,6 +426,10 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
         responseBody = F("{\"success\":false,\"message\":\"blocked_devices_invalido\"}");
         return false;
     }
+    if (input.deviceAliases.length() > 255 || !usb_device_aliases::listValid(input.deviceAliases.c_str())) {
+        responseBody = F("{\"success\":false,\"message\":\"device_aliases_invalido\"}");
+        return false;
+    }
 
     JsonVariant section = configManager.getSection("usb_server");
     section["enabled"] = input.enabled;
@@ -425,6 +439,7 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
     section["allowed_clients"] = input.allowedClients;
     section["blocked_devices"] = input.blockedDevices;
     section["read_only"] = input.readOnly;
+    section["device_aliases"] = input.deviceAliases;
 
     configManager.markDirtyAndScheduleSave();
     if (!configManager.saveSection("usb_server")) {

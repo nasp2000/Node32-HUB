@@ -364,4 +364,8 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(cfg.find("config[\"usb_server\"][\"read_only\"] = false;") != std::string::npos);
     CHECK(page.find("id='usb_server_read_only'") != std::string::npos);
     CHECK(page.find("read_only") != std::string::npos);
+    CHECK(page.find("id='usb_server_aliases'") != std::string::npos);
+    CHECK(cfg.find("config[\"usb_server\"][\"device_aliases\"] = \"\";") != std::string::npos);
+    CHECK(shared.find("device_aliases_invalido") != std::string::npos);
+    CHECK(shared.find("usb_device_aliases.h") != std::string::npos);
 }
