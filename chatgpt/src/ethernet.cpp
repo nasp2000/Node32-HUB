@@ -577,12 +577,15 @@ bool ethernetSetPromiscuous(bool enable) {
     if (!h) return false;
     bool value = enable;
     esp_err_t err = esp_eth_ioctl(h, ETH_CMD_S_PROMISCUOUS, &value);
+    char msg[96];
     if (err != ESP_OK) {
-        directLogPrintf("[ETH] promiscuous %s failed: %s\n",
-                        enable ? "on" : "off", esp_err_to_name(err));
+        snprintf(msg, sizeof(msg), "[ETH] promiscuous %s failed: %s\n",
+                 enable ? "on" : "off", esp_err_to_name(err));
+        directLogPrint(msg);
         return false;
     }
-    directLogPrintf("[ETH] promiscuous %s\n", enable ? "on" : "off");
+    snprintf(msg, sizeof(msg), "[ETH] promiscuous %s\n", enable ? "on" : "off");
+    directLogPrint(msg);
     return true;
 }
 
