@@ -147,6 +147,9 @@ static NativeAttachReq s_req;
 static volatile bool s_req_pending = false;
 static volatile bool s_req_detach = false;
 static void* s_detach_hdl = nullptr;
+static volatile bool s_req_eject = false;
+static volatile bool s_ejectOk = false;
+static SemaphoreHandle_t s_ejectDone = nullptr;
 static SemaphoreHandle_t s_evt = nullptr;
 static SemaphoreHandle_t s_busy = nullptr;
 static TaskHandle_t s_worker = nullptr;
@@ -449,6 +452,21 @@ static void mscWorkerTask(void* /*arg*/) {
     for (;;) {
         xSemaphoreTake(s_evt, portMAX_DELAY);
         if (s_busy) xSemaphoreTake(s_busy, portMAX_DELAY);
+        if (s_req_eject) {
+            s_req_eject = false;
+            bool ok = false;
+            if (s_dev) {
+                if (s_mounted) { _unmount(); s_mounted = false; }
+                mscNativeRelease(true);
+                s_req.dev_hdl = nullptr;
+                s_req.client_hdl = nullptr;
+                s_req_pending = false;
+                ok = true;
+                sendVirtualMessage(F("USB pen safely ejected — unplug it now"), INFO);
+            }
+            s_ejectOk = ok;
+            if (s_ejectDone) xSemaphoreGive(s_ejectDone);
+        }
         if (s_req_detach) {
             void* h = s_detach_hdl;
             s_detach_hdl = nullptr;
@@ -683,6 +701,25 @@ void usbMscSetEnabled(bool enabled) {
 #else
     s_enabled = enabled;
     mscLogHeap(enabled ? "USB pen support enabled" : "USB pen support disabled");
+#endif
+}
+
+bool usbMscSafeEject() {
+#if USB_HOST_NATIVE_AVAILABLE == 1
+    if (!s_enabled || !s_dev || !s_worker || !s_evt) return false;
+    if (!s_ejectDone) s_ejectDone = xSemaphoreCreateBinary();
+    if (!s_ejectDone) return false;
+    (void)xSemaphoreTake(s_ejectDone, 0);
+    s_ejectOk = false;
+    s_req_eject = true;
+    xSemaphoreGive(s_evt);
+    if (xSemaphoreTake(s_ejectDone, pdMS_TO_TICKS(4000)) != pdTRUE) {
+        s_req_eject = false;
+        return false;
+    }
+    return s_ejectOk;
+#else
+    return false;
 #endif
 }
 

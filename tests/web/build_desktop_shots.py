@@ -1035,7 +1035,7 @@ USB_SERVER_SEED = r"""
       rx_bytes: 184320, tx_bytes: 96404,
       rx_bytes_per_sec: 512, tx_bytes_per_sec: 268,
       devices_dirty: false,
-      active_import_ip: '192.168.1.50', active_import_busid: '1-1', read_only: false
+      active_import_ip: '192.168.1.50', active_import_busid: '1-1', usb_pen_mounted: true, read_only: false
     },
     '/api/usb-server-devices': {
       success: true,

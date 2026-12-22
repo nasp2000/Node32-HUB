@@ -368,4 +368,12 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(cfg.find("config[\"usb_server\"][\"device_aliases\"] = \"\";") != std::string::npos);
     CHECK(shared.find("device_aliases_invalido") != std::string::npos);
     CHECK(shared.find("usb_device_aliases.h") != std::string::npos);
+    CHECK(readSrc("usb_msc_storage.h").find("usbMscSafeEject()") != std::string::npos);
+    CHECK(readSrc("usb_msc_storage.cpp").find("s_req_eject") != std::string::npos);
+    CHECK(page.find("id='usb_server_eject_pen'") != std::string::npos);
+    CHECK(page.find("id='usb_server_restart_host'") != std::string::npos);
+    CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("/api/usb-pen-eject") == std::string::npos);
+    CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("handleUsbPenEjectPost") != std::string::npos);
+    CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("usbHostRequestRestart()") != std::string::npos);
+    CHECK(shared.find("usb_pen_mounted") != std::string::npos);
 }

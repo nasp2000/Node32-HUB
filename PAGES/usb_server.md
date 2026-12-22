@@ -15,7 +15,7 @@
 
 ## 1. Objective
 
-Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices** (VID:PID, BusID, exported/BLOCKED state, description), and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout, client IP/CIDR allowlist, blocked-device VID:PID list, device aliases VID:PID=Name, read-only export) plus a **Disconnect clients** button while clients are connected. Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
+Expose local USB-CDC devices (via the USB Host stack) to network clients using the USB/IP protocol on TCP (default port 3240). The page shows live server **status** (state, port, clients, RX/TX bytes), the list of connected **USB devices** (VID:PID, BusID, exported/BLOCKED state, description), and a small **configuration** form (enabled, port, RX timeout, IN-wait timeout, client IP/CIDR allowlist, blocked-device VID:PID list, device aliases VID:PID=Name, read-only export) plus **Disconnect clients** (when clients connected), **Safe eject pen** (when a pen is mounted) and **Restart USB host** (global re-enumerate) buttons. Applies immediately, no reboot. P4-only feature; on other boards the page and APIs are compiled out.
 
 > **Hub rule (P8):** FS/LS devices must sit on a P4 **root port**. Behind a
 > high-speed hub the ESP-IDF 5.5 host stack has no transaction translator, so
@@ -36,6 +36,8 @@ Expose local USB-CDC devices (via the USB Host stack) to network clients using t
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:169-175` — serves `streamSharedUsbServerPage()` when enabled, else `404 not found` |
 | API (GET) | `GET /api/usb-server-status`, `GET /api/usb-server-config`, `GET /api/usb-server-devices` (`web_routes_network.cpp:55-57`); manifest `route_registry_api.cpp:206-208` |
 | API (POST disconnect) | `POST /api/usb-server-disconnect` — shuts down every connected client socket, returns `{success, disconnected}` (`web_routes_network.cpp:59`) |
+| API (POST pen eject) | `POST /api/usb-pen-eject` — `usbMscSafeEject()`: flushes/unmounts pen, releases MSC interface/device; host stays up; 409 when not mounted, 503 on failure (`web_routes_network.cpp:60`) |
+| API (POST host restart) | `POST /api/usb-server-restart-host` — drops USB/IP clients and schedules `usbHostRequestRestart()` (root-port reconnect / re-enumerate); 202 `{success,scheduled,disconnected}` (`:61`) |
 | API (POST) | `POST /api/usb-server-config` (`web_routes_network.cpp:58`; manifest `route_registry_api.cpp:399`), `POST /api/usb-server-disconnect` (`:59`) |
 | Home link | `home_page_renderer.h:160-162` — `🧩 USB Server (USB/IP)` button, emitted only when `ENABLE_USBIP_SERVER==1` |
 | Auth / caching | `ensureBasicAuth` + `allowHtmlClient` + ETag/`private, max-age=15, must-revalidate`, same pattern as other pages (`web_routes_network.cpp:252-264`) |
@@ -212,6 +214,8 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | USB-8 | **Client allowlist + visible/acceptable client management** — empty allowlist allowed any LAN client and there was no way to see or disconnect a connected client. | Medium | **fixed:** `allowed_clients` config + `usbip_allowlist.h` accept check; active import IP/busid in status; `POST /api/usb-server-disconnect` + button. |
 | USB-9 | **Read-only export mode** — allow a client to enumerate/read serial data without sending bulk OUT to the device. | Medium | **fixed:** `read_only` config/checkbox/status badge; non-EP0 bulk OUT returns `-EACCES` while EP0 control and IN reads remain. |
 | USB-10 | **Per-device labels in device list** — devices identified only by VID:PID/Slot. | Low | **fixed:** `device_aliases` (`VID:PID=Name` CSV) validated/saved/UI; JSON `alias`; list renders Alias. |
+| USB-11 | **Safe eject dedicated pen** — previously only the Storage toggle disabled the whole USB host. | Medium | **fixed:** `usbMscSafeEject()` worker job (`_unmount` + MSC release/close, host continues), `POST /api/usb-pen-eject`, status `usb_pen_mounted`, UI button disabled when absent. |
+| USB-12 | **Device reset/re-enumerate via UI** — no recovery action on the server page. | Medium | **partial/fixed:** `POST /api/usb-server-restart-host` drops clients + schedules `usbHostRequestRestart()` (host-wide re-enumeration, P4 reconnect task); not per-slot reset. |
 
 ---
 
@@ -222,6 +226,7 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | Page HTML/JS (PROGMEM) | `chatgpt/src/webpages/assets/page_usb_server_asset.cpp` (+ `.h:5`) |
 | IP allowlist parser | `chatgpt/src/usbip_allowlist.h` (host-testable, IPv4/CIDR, fail-closed) |
 | Device blocklist / alias parsers | `chatgpt/src/usb_device_blocklist.h`, `chatgpt/src/usb_device_aliases.h` (host-testable) |
+| Pen eject | `chatgpt/src/usb_msc_storage.{h,cpp}` (`usbMscSafeEject()` via worker `s_req_eject`) |
 | Renderer (shell + asset stream) | `chatgpt/src/webpages/renderers/usb_server_page_renderer.{h,cpp}` |
 | WiFi routes (page + 4 APIs) | `chatgpt/src/webpages/routes/web_routes_network.cpp:54-59,250-271` |
 | Ethernet page mirror | `chatgpt/src/ethernet_bootstrap_routes.h:169-175` |

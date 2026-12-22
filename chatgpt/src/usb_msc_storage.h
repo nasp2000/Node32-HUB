@@ -44,6 +44,8 @@ void usbMscPoll();
 // USB host (frees internal heap); true restarts the host and mounts on hot-plug.
 void usbMscSetEnabled(bool enabled);
 bool usbMscIsEnabled();
+// Safely flush/unmount the mounted pen and release its interfaces (host stays up).
+bool usbMscSafeEject();
 
 // VFS filesystem view for the /files explorer (nullptr when not mounted).
 fs::FS* usbMscFileSystem();
@@ -60,6 +62,7 @@ static inline bool usbMscAppendFile(const char*, const String&) { return false; 
 static inline void usbMscPoll() {}
 static inline void usbMscSetEnabled(bool) {}
 static inline bool usbMscIsEnabled() { return false; }
+static inline bool usbMscSafeEject() { return false; }
 static inline fs::FS* usbMscFileSystem() { return nullptr; }
 static inline bool usbMscSpace(uint64_t&, uint64_t&) { return false; }
 

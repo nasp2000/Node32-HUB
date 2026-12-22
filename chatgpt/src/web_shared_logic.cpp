@@ -312,6 +312,8 @@ String sharedWebBuildUsbServerStatusJson() {
     char activeIp[16] = "";
     char activeBusid[32] = "";
     usbipServerGetActiveImport(activeIp, sizeof(activeIp), activeBusid, sizeof(activeBusid));
+    json += F(",\"usb_pen_mounted\":");
+    json += usbMscReady() ? F("true") : F("false");
     json += F(",\"active_import_ip\":\"");
     json += activeIp;
     json += F("\",\"active_import_busid\":\"");

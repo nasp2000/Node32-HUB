@@ -18,6 +18,10 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
       <div id='usb_server_disconnect_row' style='text-align:center;margin-top:10px;display:none'>
         <button type='button' id='usb_server_disconnect' class='btn' title='Disconnect connected USB/IP clients' data-i18n-title='usbTipDisconnect' data-i18n='usbServerDisconnect'>Disconnect clients</button>
       </div>
+      <div style='text-align:center;margin-top:10px'>
+        <button type='button' id='usb_server_eject_pen' class='btn' title='Flush/unmount the USB pen and release MSC' data-i18n-title='usbTipEjectPen' data-i18n='usbServerEjectPen'>⏏️ Safe eject pen</button>
+        <button type='button' id='usb_server_restart_host' class='btn' title='Restart USB host and re-enumerate devices' data-i18n-title='usbTipRestartHost' data-i18n='usbServerRestartHost'>🔄 Restart USB host</button>
+      </div>
     </div>
 
     <div class='usb-card'>
@@ -85,6 +89,8 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
     var aliasesEl = document.getElementById('usb_server_aliases');
     var disconnectBtn = document.getElementById('usb_server_disconnect');
     var disconnectRow = document.getElementById('usb_server_disconnect_row');
+    var ejectPenBtn = document.getElementById('usb_server_eject_pen');
+    var restartHostBtn = document.getElementById('usb_server_restart_host');
     var msgEl = document.getElementById('usb_server_msg');
     var devicesEl = document.getElementById('usb_server_devices');
 
@@ -137,10 +143,12 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             ' | ' + t('usbServerPortLbl','TCP Port') + ': ' + String(j.port || 3240) +
             ' | ' + t('usbServerClientsLbl','Clients') + ': ' + activeTxt +
             (j.read_only ? ' | ' + t('usbServerReadOnlyBadge','READ-ONLY') : '') +
+            ' | ' + t('usbServerPenLabel','USB pen: ') + (j.usb_pen_mounted ? t('usbServerPenMounted','mounted') : t('usbServerPenAbsent','not mounted')) +
             ' | ' + t('usbServerRxLbl','RX') + ': ' + String(j.rx_bytes || 0) + ' B' +
             ' | ' + t('usbServerTxLbl','TX') + ': ' + String(j.tx_bytes || 0) + ' B' +
             ' | ' + t('usbServerThroughput','Throughput') + ': ' + String(j.rx_bytes_per_sec || 0) + '/' + String(j.tx_bytes_per_sec || 0) + ' B/s';
           if(disconnectRow) disconnectRow.style.display = (j.active_clients || 0) > 0 ? 'block' : 'none';
+          if(ejectPenBtn){ ejectPenBtn.disabled = !j.usb_pen_mounted; ejectPenBtn.style.opacity = j.usb_pen_mounted ? '1' : '0.45'; }
         })
         .catch(function(){
           statusEl.textContent = t('usbServerStatusError','Failed to get USB Server status.');
@@ -265,6 +273,31 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
           } else {
             notify(t('usbServerRequestFail','Request failed.'));
           }
+        })
+        .catch(function(e){ notify(t('emailErrorPrefix','Error: ') + (e && e.message ? e.message : e)); })
+        .finally(function(){ hideLoading(); enableBtn(btn); });
+    });
+
+    if(ejectPenBtn) ejectPenBtn.addEventListener('click', function(){
+      var btn = this;
+      disableBtn(btn); showLoading();
+      fetch('/api/usb-pen-eject', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:''})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if(j && j.success){ notify(t('usbServerEjectOk','USB pen safely ejected — unplug it now.')); loadStatus(); }
+          else notify(t('usbServerEjectFail','Could not eject USB pen.') + (j && j.error ? ' (' + j.error + ')' : ''));
+        })
+        .catch(function(e){ notify(t('emailErrorPrefix','Error: ') + (e && e.message ? e.message : e)); })
+        .finally(function(){ hideLoading(); enableBtn(btn); });
+    });
+    if(restartHostBtn) restartHostBtn.addEventListener('click', function(){
+      var btn = this;
+      disableBtn(btn); showLoading();
+      fetch('/api/usb-server-restart-host', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:''})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if(j && j.success){ notify(t('usbServerRestartScheduled','USB host restart scheduled; devices will re-enumerate.')); setTimeout(function(){ loadStatus(); loadDevices(); }, 2500); }
+          else notify(t('usbServerRequestFail','Request failed.'));
         })
         .catch(function(e){ notify(t('emailErrorPrefix','Error: ') + (e && e.message ? e.message : e)); })
         .finally(function(){ hideLoading(); enableBtn(btn); });

@@ -23,6 +23,8 @@
 #include "../../touch7_display.h" // Touch7FlashGuard (quiesce RGB around flash writes)
 #endif
 #include "../../usbip_server.h"
+#include "../../usb_msc_storage.h"
+#include "../../usb_host_manager.h"
 #include "../../web_shared_logic.h"
 
 extern void syncGlobalVariables();
@@ -777,5 +779,40 @@ void handleUsbServerDisconnectPost(HttpRequest& req, HttpResponse& res) {
 #else
     (void)req;
     res.send(501, "application/json", "{\"status\":\"disabled\"}");
+#endif
+}
+
+
+void handleUsbPenEjectPost(HttpRequest& req, HttpResponse& res) {
+#if ENABLE_USB_MSC_STORAGE==1
+    (void)req;
+    if (!usbMscReady()) {
+        res.send(409, "application/json", "{\"success\":false,\"error\":\"USB pen not mounted\"}");
+        return;
+    }
+    bool ok = usbMscSafeEject();
+    String body = String(F("{\"success\":")) + (ok ? F("true") : F("false")) +
+                  (ok ? F("}") : F(",\"error\":\"eject_failed\"}"));
+    res.send(ok ? 200 : 503, "application/json", body);
+#else
+    (void)req;
+    res.send(501, "application/json", "{\"success\":false,\"error\":\"USB_MSC_STORAGE disabled\"}");
+#endif
+}
+
+void handleUsbServerRestartHostPost(HttpRequest& req, HttpResponse& res) {
+#if ENABLE_USB_HOST==1
+    (void)req;
+    uint32_t dropped = 0;
+#if ENABLE_USBIP_SERVER==1
+    dropped = usbipServerDisconnectClients();
+#endif
+    usbHostRequestRestart();
+    String body = String(F("{\"success\":true,\"scheduled\":true,\"disconnected\":")) +
+                  String((unsigned long)dropped) + F("}");
+    res.send(202, "application/json", body);
+#else
+    (void)req;
+    res.send(501, "application/json", "{\"success\":false,\"error\":\"USB_HOST disabled\"}");
 #endif
 }
