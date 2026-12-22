@@ -8,6 +8,7 @@
 #include "serial_monitor_window.h"
 #include "usbip_server.h"
 #include "usbip_allowlist.h"
+#include "usb_device_blocklist.h"
 #include "usb_host_manager.h"
 #include "littlefs_manager.h"
 #include "sd_status_flags.h"   // /api/sd-status "disabled" (BACKLOG SD-4)
@@ -320,7 +321,7 @@ String sharedWebBuildUsbServerConfigJson() {
     JsonVariant section = configManager.getSection("usb_server");
 
     String json;
-    json.reserve(420);
+    json.reserve(560);
     json += F("{\"success\":true,\"enabled\":");
     json += (section["enabled"] | true) ? F("true") : F("false");
     json += F(",\"port\":");
@@ -331,6 +332,8 @@ String sharedWebBuildUsbServerConfigJson() {
     json += String((unsigned long)(section["in_wait_timeout_ms"] | 220));
     json += F(",\"allowed_clients\":\"");
     json += sharedWebJsonEscape(String((const char*)(section["allowed_clients"] | "")));
+    json += F("\",\"blocked_devices\":\"");
+    json += sharedWebJsonEscape(String((const char*)(section["blocked_devices"] | "")));
     json += F("\"}");
     return json;
 }
@@ -350,6 +353,11 @@ String sharedWebBuildUsbServerDevicesJson() {
 
         json += F("{\"slot\":");
         json += String((unsigned long)slot);
+        json += F(",\"busid\":\"1-");
+        json += String((unsigned long)(dev.dev_addr > 0 ? dev.dev_addr : (slot + 1U)));
+        json += F("\"");
+        json += F(",\"exported\":");
+        json += usbipServerIsDeviceExported(dev.vid, dev.pid) ? F("true") : F("false");
         json += F(",\"dev_addr\":");
         json += String((unsigned long)dev.dev_addr);
         json += F(",\"description\":\"");
@@ -400,6 +408,10 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
         responseBody = F("{\"success\":false,\"message\":\"allowed_clients_invalido\"}");
         return false;
     }
+    if (input.blockedDevices.length() > 120 || !usb_device_blocklist::listValid(input.blockedDevices.c_str())) {
+        responseBody = F("{\"success\":false,\"message\":\"blocked_devices_invalido\"}");
+        return false;
+    }
 
     JsonVariant section = configManager.getSection("usb_server");
     section["enabled"] = input.enabled;
@@ -407,6 +419,7 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
     section["recv_timeout_ms"] = input.recvTimeoutMs;
     section["in_wait_timeout_ms"] = input.inWaitTimeoutMs;
     section["allowed_clients"] = input.allowedClients;
+    section["blocked_devices"] = input.blockedDevices;
 
     configManager.markDirtyAndScheduleSave();
     if (!configManager.saveSection("usb_server")) {
@@ -420,6 +433,7 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
     runtimeCfg.recv_timeout_ms = input.recvTimeoutMs;
     runtimeCfg.in_wait_timeout_ms = input.inWaitTimeoutMs;
     usbipServerSetAllowedClients(input.allowedClients.c_str());
+    usbipServerSetBlockedDevices(input.blockedDevices.c_str());
     usbipServerSetRuntimeConfig(runtimeCfg);
 
     responseBody = F("{\"success\":true,\"message\":\"saved\"}");

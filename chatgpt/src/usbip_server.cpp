@@ -18,6 +18,7 @@
 #include "direct_log.h"
 #include "usb_host_manager.h"
 #include "usbip_allowlist.h"
+#include "usb_device_blocklist.h"
 
 namespace {
 
@@ -178,6 +179,7 @@ static uint32_t s_lastThroughputTick = 0;
 static uint8_t s_lastDeviceCount = 0;
 
 static char s_allowedCsv[192] = "";
+static char s_blockedCsv[128] = "";
 static portMUX_TYPE s_allowLock = portMUX_INITIALIZER_UNLOCKED;
 static int s_clientFds[USBIP_MAX_CLIENTS] = {-1, -1, -1, -1};
 static portMUX_TYPE s_clientFdLock = portMUX_INITIALIZER_UNLOCKED;
@@ -195,6 +197,14 @@ static void formatIpv4Host(uint32_t ipHost, char* out, size_t cap) {
     snprintf(out, cap, "%u.%u.%u.%u",
              (unsigned)((ipHost >> 24) & 0xFFu), (unsigned)((ipHost >> 16) & 0xFFu),
              (unsigned)((ipHost >> 8) & 0xFFu), (unsigned)(ipHost & 0xFFu));
+}
+
+static bool deviceBlocked(uint16_t vid, uint16_t pid) {
+    char csv[sizeof(s_blockedCsv)];
+    portENTER_CRITICAL(&s_allowLock);
+    memcpy(csv, s_blockedCsv, sizeof(csv));
+    portEXIT_CRITICAL(&s_allowLock);
+    return usb_device_blocklist::matches(vid, pid, csv);
 }
 
 static bool clientIpAllowed(uint32_t ipHost) {
@@ -365,6 +375,7 @@ static uint8_t snapshotConnectedDevices(UsbIpExportedDevice* out, uint8_t cap) {
     for (uint8_t slot = 0; slot < USB_HOST_MAX_CDC_DEVICES; slot++) {
         UsbCdcDevice dev = usbHostGetDevice(slot);
         if (!dev.connected) continue;
+        if (deviceBlocked(dev.vid, dev.pid)) continue;
         if (count >= cap) break;
 
         UsbIpExportedDevice item = {};
@@ -922,6 +933,20 @@ void usbipServerSetAllowedClients(const char* csv) {
         strlcpy(s_allowedCsv, csv, sizeof(s_allowedCsv));
     }
     portEXIT_CRITICAL(&s_allowLock);
+}
+
+void usbipServerSetBlockedDevices(const char* csv) {
+    portENTER_CRITICAL(&s_allowLock);
+    if (!csv) {
+        s_blockedCsv[0] = '\0';
+    } else {
+        strlcpy(s_blockedCsv, csv, sizeof(s_blockedCsv));
+    }
+    portEXIT_CRITICAL(&s_allowLock);
+}
+
+bool usbipServerIsDeviceExported(uint16_t vid, uint16_t pid) {
+    return !deviceBlocked(vid, pid);
 }
 
 uint32_t usbipServerDisconnectClients() {

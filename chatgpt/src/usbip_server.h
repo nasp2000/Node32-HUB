@@ -50,6 +50,9 @@ void usbipServerSetRuntimeConfig(const UsbIpRuntimeConfig& cfg);
 
 // Client IP allowlist (comma-separated IPv4 / CIDR); empty = allow all.
 void usbipServerSetAllowedClients(const char* csv);
+// Device export blocklist (comma-separated hex VID:PID); empty = export all.
+void usbipServerSetBlockedDevices(const char* csv);
+bool usbipServerIsDeviceExported(uint16_t vid, uint16_t pid);
 // Close every connected USB/IP client socket (returns count signalled).
 uint32_t usbipServerDisconnectClients();
 // Copy the active IMPORT session IP/busid (empty when idle).
@@ -84,6 +87,8 @@ static inline UsbIpServerStats usbipServerGetStats() { return {}; }
 static inline UsbIpRuntimeConfig usbipServerGetRuntimeConfig() { return {false, 3240, 1200, 220}; }
 static inline void usbipServerSetRuntimeConfig(const UsbIpRuntimeConfig&) {}
 static inline void usbipServerSetAllowedClients(const char*) {}
+static inline void usbipServerSetBlockedDevices(const char*) {}
+static inline bool usbipServerIsDeviceExported(uint16_t, uint16_t) { return true; }
 static inline uint32_t usbipServerDisconnectClients() { return 0; }
 static inline void usbipServerGetActiveImport(char* ipOut, size_t ipCap, char* busidOut, size_t busidCap) {
     if (ipOut && ipCap) ipOut[0] = '\0';

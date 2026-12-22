@@ -353,4 +353,10 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(page.find("id='usb_server_allowed'") != std::string::npos);
     CHECK(page.find("id='usb_server_disconnect'") != std::string::npos);
     CHECK(page.find("class='usb-card'") != std::string::npos);
+    CHECK(page.find("id='usb_server_blocked'") != std::string::npos);
+    CHECK(cfg.find("config[\"usb_server\"][\"blocked_devices\"] = \"\";") != std::string::npos);
+    CHECK(srv.find("#include \"usb_device_blocklist.h\"") != std::string::npos);
+    CHECK(srv.find("usbipServerIsDeviceExported(") != std::string::npos);
+    CHECK(shared.find("blocked_devices_invalido") != std::string::npos);
+    CHECK(shared.find("exported") != std::string::npos);
 }

@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 #include "usbip_allowlist.h"
+#include "usb_device_blocklist.h"
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
@@ -307,4 +308,17 @@ TEST_CASE("USB/IP allowlist validation and matching") {
     CHECK(!usbip_allowlist::matches(host, "192.168.1.0/24"));
     CHECK(!usbip_allowlist::matches(host, "10.0.0.5, garbage"));
     CHECK(usbip_allowlist::matches(0xC0A8011Du, "192.168.1.29/32"));
+}
+
+TEST_CASE("USB device blocklist validates and matches VID:PID") {
+    CHECK(usb_device_blocklist::listValid(""));
+    CHECK(usb_device_blocklist::listValid("1a86:7523, 10C4:EA60"));
+    CHECK(!usb_device_blocklist::listValid("1a86:7523,"));
+    CHECK(!usb_device_blocklist::listValid("1a86"));
+    CHECK(!usb_device_blocklist::listValid("zzzz:7523"));
+    CHECK(usb_device_blocklist::matches(0x1A86, 0x7523, "1a86:7523"));
+    CHECK(!usb_device_blocklist::matches(0x10C4, 0xEA60, "1a86:7523"));
+    CHECK(usb_device_blocklist::matches(0x10C4, 0xEA60, "1a86:7523, 10c4:ea60"));
+    CHECK(!usb_device_blocklist::matches(0x1A86, 0x7523, ""));
+    CHECK(usb_device_blocklist::matches(0x1A86, 0x7523, "bad-entry"));
 }

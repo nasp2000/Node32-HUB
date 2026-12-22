@@ -92,6 +92,7 @@ struct SharedUsbServerConfigInput {
     uint16_t recvTimeoutMs = 1200;
     uint16_t inWaitTimeoutMs = 220;
     String allowedClients;
+    String blockedDevices;
 };
 
 String sharedWebJsonEscape(const String& input);
