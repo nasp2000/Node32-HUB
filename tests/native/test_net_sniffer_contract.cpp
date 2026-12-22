@@ -347,3 +347,15 @@ TEST_CASE("ConfigManager persists sniffer options/rules in own file") {
     CHECK(cmCpp.find("snifferDoc[\"sniffer\"][\"daily_csv\"]") != std::string::npos);
     CHECK(cmCpp.find("snifferDoc[\"sniffer\"][\"symbols\"]") != std::string::npos);
 }
+
+TEST_CASE("sniffer CSV flush streams PSRAM buffer to USB without internal-heap String copy") {
+    const std::string csv = stripComments(readSrc("modbus_csv.cpp"));
+    CHECK(csv.find("usbMscAppendFile(rel.c_str(), data, len)") != std::string::npos);
+    CHECK(csv.find("String tmp;") == std::string::npos);
+    CHECK(csv.find("tmp.reserve(len)") == std::string::npos);
+    const std::string usbH = stripComments(readSrc("usb_msc_storage.h"));
+    CHECK(usbH.find("bool usbMscAppendFile(const char* relPath, const char* data, size_t len)") != std::string::npos);
+    const std::string usbC = stripComments(readSrc("usb_msc_storage.cpp"));
+    CHECK(usbC.find("bool usbMscAppendFile(const char* relPath, const char* data, size_t len)") != std::string::npos);
+    CHECK(usbC.find("fwrite(data, 1, n, f)") != std::string::npos);
+}

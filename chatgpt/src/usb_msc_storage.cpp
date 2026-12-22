@@ -723,8 +723,8 @@ bool usbMscSafeEject() {
 #endif
 }
 
-bool usbMscAppendFile(const char* relPath, const String& data) {
-    if (!usbMscReady() || !relPath || !relPath[0]) return false;
+bool usbMscAppendFile(const char* relPath, const char* data, size_t len) {
+    if (!usbMscReady() || !relPath || !relPath[0] || (!data && len > 0u)) return false;
     char full[160];
     snprintf(full, sizeof(full), "%s/%s", USB_MSC_MOUNT, relPath[0] == '/' ? relPath + 1 : relPath);
 
@@ -737,8 +737,8 @@ bool usbMscAppendFile(const char* relPath, const String& data) {
     }
     FILE* f = fopen(full, "a");
     if (!f) return false;
-    const size_t n = data.length();
-    const bool ok = (n == 0) || (fwrite(data.c_str(), 1, n, f) == n);
+    const size_t n = len;
+    const bool ok = (n == 0u) || (fwrite(data, 1, n, f) == n);
     fflush(f);      // make the append durable before we close (safe to yank)
     fclose(f);      // closes the file, keeps the volume mounted
     if (ok) storNoteUsbWrite(n);

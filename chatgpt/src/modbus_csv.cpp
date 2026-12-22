@@ -131,10 +131,7 @@ bool modbusCsvAppendBufferForDay(const char* data, size_t len, const char* sourc
 #if ENABLE_USB_MSC_STORAGE==1
     if (usbMscReady()) {
         static bool s_usbWarned = false;
-        String tmp;
-        tmp.reserve(len);
-        for (size_t i = 0u; i < len; ++i) tmp += data[i];
-        if (usbMscAppendFile(rel.c_str(), tmp)) {
+        if (usbMscAppendFile(rel.c_str(), data, len)) {
             modbusCsvCountWrite();
             return true;
         }
