@@ -96,11 +96,13 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
     registerApiRoute("POST", "/api/rs232/persist-current-template", handleRs232PersistCurrentTemplatePost);
     registerApiRoute("GET",  "/api/rs232-modules", handleRs232ModulesGet);
     registerApiRoute("POST", "/api/rs232-modules", handleRs232ModulesPost);
+    registerRs232TemplateRoutes(server, context);
+#endif
+
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
+    // Node32-TCP: protocol module registry (independent of the RS232 flag).
     registerApiRoute("GET",  "/api/tcp-modules", handleTcpModulesGet);
     registerApiRoute("POST", "/api/tcp-modules", handleTcpModulesPost);
-#endif
-    registerRs232TemplateRoutes(server, context);
 #endif
 
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
