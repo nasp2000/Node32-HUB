@@ -29,4 +29,7 @@ the active module button and the Network Sniffer button.
 ## 4. Tests
 - `tests/native/test_storage_settings.cpp` — source contract for registry, page, API, Home, poll gate and config preservation.
 - Existing i18n validator (`chatgpt/scripts/validate_i18n.py`) covers the new EN/PT keys and gzip assets.
+- `tests/web/test_protocols_page.js` — jsdom render of the three cards, active row link, Activate POST + re-render (two variations).
 - CI: `test` (static/native/jsdom) and P4 builds (`NODE32_TCP`, `P4_USB_SERVER`).
+
+Network Sniffer note: the passive worker runs on an 8 KB stack because CSV/RX line formatting with float `snprintf` overflowed 4 KB under continuous decoded traffic (respawning in `net_sniffer`).

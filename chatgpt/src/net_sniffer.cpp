@@ -221,8 +221,9 @@ bool netSnifferBegin() {
     netSnifferSyncFlowStats();
     s_workerStop.store(false, std::memory_order_release);
     s_workerRunning.store(true, std::memory_order_release);
+    // CSV + RX line formatting with float snprintf overflows a 4 KB stack.
     BaseType_t ok = xTaskCreatePinnedToCore(netSnifferWorkerTask, "net_sniffer",
-                                            4096, nullptr, 1, &s_workerTask, 0);
+                                            8192, nullptr, 1, &s_workerTask, 0);
     if (ok != pdPASS) {
         s_workerRunning.store(false, std::memory_order_release);
         s_workerTask = nullptr;

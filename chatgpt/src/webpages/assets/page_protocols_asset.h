@@ -41,8 +41,8 @@ function pload(){
       var row=document.createElement('div');row.className='protocol-row'+(m.active?' active':'');
       var act=m.active?'<span class="p-on">'+pe(ptxt('protocolsActive','● Active'))+'</span>':'<span class="p-off">'+pe(ptxt('protocolsInactive','○ Inactive'))+'</span>';
       var btn='';
-      if(m.active)btn='<a class="btn" href="'+pe(m.page)+'">'+pe(ptxt('protocolsOpen','Open page'))+'</a>';
-      else btn='<button type="button" class="btn" data-act="'+pe(m.id)+'">'+pe(ptxt('protocolsActivate','Activate'))+'</button>';
+      if(m.active)btn='<a class="btn" href="'+pe(m.page)+'" title="'+pe(ptxt('protocolsOpen','Open page'))+'">'+pe(ptxt('protocolsOpen','Open page'))+'</a>';
+      else btn='<button type="button" class="btn" data-act="'+pe(m.id)+'" title="'+pe(ptxt('protocolsActivate','Activate')+' '+m.label)+'">'+pe(ptxt('protocolsActivate','Activate'))+'</button>';
       row.innerHTML='<div class="p-main"><div class="p-name">'+pe(m.label)+'</div><div class="p-desc">'+pe(m.profile)+' · '+pe(m.page)+'</div></div><div class="p-actions">'+act+btn+'</div>';
       box.appendChild(row);
     });
