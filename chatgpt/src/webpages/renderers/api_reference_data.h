@@ -61,7 +61,7 @@ static const ApiRow API_ROWS_0[] PROGMEM = {
   {F_NONE, 'G', "/api/nvs-stats", "apiRefDescANvsStats", "NVS storage usage"},
   {F_NONE, 'G', "/api/monitor-status", "apiRefDescAMonitorStatus", "Monitor session state"},
   {F_NONE, 'G', "/api/received-text", "apiRefDescAReceivedText", "Received text buffer (RS232/LPT)"},
-  {F_SNIFFER, 'G', "/api/serial-monitor", "apiRefDescASerialMonitor", "Serial sniffer buffer as JSON"},
+  {F_NONE, 'G', "/api/serial-monitor", "apiRefDescASerialMonitor", "Serial monitor buffer as JSON"},
   {F_NONE, 'P', "/api/monitor-open", "apiRefDescAMonitorOpen", "Opens a monitor session"},
   {F_NONE, 'P', "/api/monitor-close", "apiRefDescAMonitorClose", "Closes the monitor session"},
   {F_NONE, 'P', "/api/clear-buffer", "apiRefDescAClearBuffer", "Clears the reception buffer"},
@@ -526,7 +526,7 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_SENSORS, "apiRefSecSensors", "Sensores", API_ROWS_6, 30 },
   {F_PROXIMITY, "apiRefSecProximity", "Proximidade", API_ROWS_7, 21 },
   {F_MODBUS, "apiRefSecModbus", "Modbus", API_ROWS_8, 15 },
-  {F_SDCARD, "apiRefSecSdcard", "SD Card / Files", API_ROWS_9, 16 },
+  {F_NONE, "apiRefSecSdcard", "SD Card / Files", API_ROWS_9, 16 },
   {F_OTA, "apiRefSecOta", "OTA & Sistema", API_ROWS_10, 6 },
   {F_GRBL, "apiRefSecGrbl", "GRBL G-Code Sender", API_ROWS_11, 35 },
   {F_CAMERA, "apiRefSecCamera", "Camera", API_ROWS_12, 16 },
@@ -553,7 +553,7 @@ inline bool apiFeatOn(uint8_t f) {
     case F_RS232: return ENABLE_RS232 == 1;
     case F_SNIFFER: return ENABLE_SNIFFER == 1;
     case F_MODBUS: return ENABLE_MODBUS == 1;
-    case F_SENSORS: return (ENABLE_AHT20_BMP280 == 1 || ENABLE_MQ135 == 1 || ENABLE_HX711 == 1 || ENABLE_INA226 == 1 || ENABLE_SOUND_SENSOR == 1 || ENABLE_MAX31865 == 1);
+    case F_SENSORS: return (ENABLE_AHT20_BMP280 == 1 || ENABLE_MQ135 == 1 || ENABLE_HX711 == 1 || ENABLE_INA226 == 1 || ENABLE_SOUND_SENSOR == 1 || ENABLE_MAX31865 == 1 || ENABLE_BH1750 == 1 || ENABLE_RS232_CHARTS == 1);
     case F_PROXIMITY: return ENABLE_PROXIMITY == 1;
     case F_SDCARD: return ENABLE_SDCARD == 1;
     case F_OTA: return ENABLE_OTA == 1;

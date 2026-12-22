@@ -120,9 +120,14 @@ clicks are read-only probes; POST/DEL are links only.
 `api_reference_data.h`; each enabled section emits only rows passing both
 `apiFeatOn(row.feat)` and `apiRowRegistered(row.method, row.route)` →
 `isRouteRegistered()` (`route_registry_api.cpp`), as `var _AR=[...]`. Feature
-helpers use the real firmware macros (IR/weather/sniffer/CAN/dualfile/TDK/Touch7/
+helpers use the real firmware macros (IR/weather/CAN/dualfile/TDK/Touch7/
 USB-server/Unikon/Bricon/buzzer/IPG/FTP plus RS232/sensor/SD/Modbus/GRBL/Camera/
-Audio). The renderer has no `PACK_NODE32_TCP` exclusion; the home button is emitted
+Audio). Gates follow registration guards, not legacy assumptions: `/api/serial-monitor`
+is `F_NONE` (monitor page, not `ENABLE_SNIFFER`); `apiRefSecSdcard` has gate `F_NONE`
+so flash/PSRAM file APIs show without an SD card (only the 2 SD-hardware rows keep
+`F_SDCARD`); `F_SENSORS` also opens for `ENABLE_BH1750` or `ENABLE_RS232_CHARTS`
+so `/api/chart-caps` + sensor-chart session routes show in chart-only packs.
+The renderer has no `PACK_NODE32_TCP` exclusion; the home button is emitted
 for all packs when `ENABLE_API_REFERENCE_PAGE==1`.
 
 Heap/PSRAM: `_AR` JSON is assembled into a PSRAM-backed `ApiRefPrintBuf`
@@ -152,7 +157,8 @@ CNC shows GRBL, radio shows radio, Node32-IR-like matrix shows
 rendering for >12 rows, and a cam-m regression that parses the pack flags plus
 `#if` guards around every registration and renders `_AR` with presence filtering
 (no email/OEE/inactivity/proximity/GRBL/RS232 rows; enabled camera/FTP rows kept,
-FTP rows in their own `apiRefSecFtp` section so no Email tab appears;
+FTP rows in their own `apiRefSecFtp` section so no Email tab appears; 85 visible
+rows / 9 tabs; `/api/serial-monitor` present; SD/file rows present without SD card;
 tab counts equal visible rows). Native: `tests/native/test_route_registry.cpp`
 covers presence dedup/cap/exact method+path. Full suite: `node tests/web/run_all.js`;
 `python3 tests/web/audit_i18n.py` — exit 0.

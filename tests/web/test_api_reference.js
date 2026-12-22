@@ -256,7 +256,7 @@ var flags = {};
 function readDefs(fp) {
   fs.readFileSync(fp, 'utf8').split('\n').forEach(function (l) {
     var m = l.match(/^\s*#define\s+(\w+)\s+([^\s\/\(]+)/);
-    if (m) { flags[m[1]] = /^\d+$/.test(m[2]) ? Number(m[2]) : (flags[m[2]] || 0); return; }
+    if (m) { flags[m[1]] = /^\d+$/.test(m[2]) ? Number(m[2]) : m[2]; return; }
     m = l.match(/^\s*#undef\s+(\w+)/);
     if (m) delete flags[m[1]];
   });
@@ -264,10 +264,24 @@ function readDefs(fp) {
 readDefs(path.join(srcRoot, 'config_defaults.h'));
 readDefs(path.join(__dirname, '../../chatgpt/packs/pack_cam.h'));
 
+// C macros expand lazily: store tokens raw and resolve aliases at use time
+// (e.g. ENABLE_DAILY_REBOOT = ENABLE_SCHEDULER must follow the pack's override).
+function expandName(n, depth) {
+  if (!(n in flags)) return '0';
+  var v = String(flags[n]).trim();
+  if (/^\d+$/.test(v)) return v;
+  if ((depth || 0) > 12) return '0';
+  if (/^[A-Za-z_]\w*$/.test(v)) return expandName(v, (depth || 0) + 1);
+  return '(' + v.replace(/\b[A-Za-z_]\w*\b/g, function (x) {
+    return x === 'true' ? '1' : x === 'false' ? '0' : expandName(x, (depth || 0) + 1);
+  }) + ')';
+}
 function evalCond(expr) {
   var e = expr.replace(/\/\/.*$/, '').replace(/defined\s*\(\s*(\w+)\s*\)/g, function (_, n) { return (flags[n] !== undefined) ? '1' : '0'; });
-  e = e.replace(/\b[A-Za-z_]\w*\b/g, function (n) { return n === 'true' ? '1' : n === 'false' ? '0' : '(flags.' + n + '||0)'; });
-  try { return !!new Function('flags', 'return (' + e + ')')(flags); } catch (ex) { return false; }
+  e = e.replace(/\b[A-Za-z_]\w*\b/g, function (n) {
+    return n === 'true' ? '1' : n === 'false' ? '0' : '(' + expandName(n, 0) + ')';
+  });
+  try { return !!new Function('return (' + e + ')')(); } catch (ex) { return false; }
 }
 
 var activeRegs = [];
@@ -354,7 +368,11 @@ var featFlags = {
   F_MAX31865: 'ENABLE_MAX31865', F_SOUND: 'ENABLE_SOUND_SENSOR', F_BH1750: 'ENABLE_BH1750',
   F_DISPLAY: 'ENABLE_LCD_SCREEN'
 };
-function featOn(f) { if (f === 'F_NONE') return true; var k = featFlags[f]; return k ? flags[k] === 1 : false; }
+function featOn(f) {
+  if (f === 'F_NONE') return true;
+  var k = featFlags[f];
+  return k ? evalCond(k + '==1') : false;
+}
 var normM = { G: 'GET', P: 'POST', D: 'DELETE' };
 var matrixSecs = [];
 var secRe = /\{(F_\w+),\s*"([^"]+)",\s*"([^"]+)",\s*(API_ROWS_\d+),\s*(\d+)\s*\}/g, sm;
@@ -385,7 +403,10 @@ matrixSecs.forEach(function (sec, idx) {
  '/api/modbus/live','/api/grbl/status','/api/radio/status'].forEach(function (p) {
   assert(camRendered.indexOf(p) < 0, 'cam-m rendered page hides ' + p);
 });
+assertEq(camRendered.length, 85, 'cam-m visible API count matches registered routes');
 assert(camRendered.indexOf('/api/camera/status') >= 0, 'cam-m rendered page shows /api/camera/status');
+assert(camRendered.indexOf('/api/serial-monitor') >= 0, 'cam-m rendered page shows registered /api/serial-monitor');
+assert(camRendered.indexOf('/api/sd/download') >= 0, 'cam-m rendered page shows SD/file APIs');
 assert(camRendered.indexOf('/api/ftp-status') >= 0, 'cam-m rendered page shows enabled FTP /api/ftp-status');
 assert(camRendered.indexOf('/api-reference') >= 0, 'cam-m rendered page shows /api-reference');
 var ftpSec = matrixSecs.find(function (sec) { return sec.k === 'apiRefSecFtp'; });
@@ -394,6 +415,15 @@ assertEq(ftpSec ? ftpSec.rows.length : -1, 4, 'cam-m FTP section holds the 4 ena
 assert(ftpSec && ftpSec.t === 'FTP Client', 'FTP section has its own title, not Email');
 assert(!matrixSecs.some(function (sec) { return sec.k === 'apiRefSecEmail'; }), 'cam-m has no Email section when email routes are absent');
 assertEq(camTabs.length, 9, 'cam-m shows 9 tabs (Email removed, FTP Client present)');
+assert(camTabs[0].textContent.indexOf('(18)') > 0, 'cam-m Status tab count includes serial-monitor');
+
+// Matrix gates must track registration guards, not narrower legacy flags.
+assert(/\{F_NONE, 'G', "\/api\/serial-monitor"/.test(dataH),
+  '/api/serial-monitor is gated by monitor registration, not ENABLE_SNIFFER');
+assert(/\{F_NONE, "apiRefSecSdcard", "SD Card \/ Files"/.test(dataH),
+  'SD Card / Files section is not hidden when ENABLE_SDCARD=0 (flash/PSRAM files)');
+assert(/case F_SENSORS: return \([^;]*ENABLE_BH1750 == 1[^;]*ENABLE_RS232_CHARTS == 1[^;]*\);/.test(dataH),
+  'Sensors/chart section opens for BH1750 or RS232 charts');
 
 // registry presence helper exists
 var regH = fs.readFileSync(path.join(__dirname, '../../chatgpt/src/webpages/routes/route_registry_api.h'), 'utf8');

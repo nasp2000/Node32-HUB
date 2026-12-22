@@ -3198,7 +3198,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "apiRefDescASensorMeasure": "Dispara leitura imediata de sensor",
   "apiRefDescASensorResetStats": "Reinicia acumuladores min/max/avg",
   "apiRefDescASensorSlots": "Slots de sensores e últimos valores",
-  "apiRefDescASerialMonitor": "Buffer do sniffer serial em JSON",
+  "apiRefDescASerialMonitor": "Buffer do monitor série em JSON",
   "apiRefDescASessionHistory": "Histórico de sessões web (IP, user-agent, timestamp)",
   "apiRefDescAStatus": "Estado do sistema (IP, heap, versão, uptime)",
   "apiRefDescAStorageRetrySd": "Tenta novamente inicialização do SD",
