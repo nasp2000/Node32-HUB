@@ -1,6 +1,7 @@
 // Handlers for OTA enable and firmware upload APIs.
 
 #include "ota_admin_handler.h"
+#include "../routes/route_registry_api.h"
 #include "../../ota_progress.h" // upload stall visibility (loop tick)
 #include "../../diag_trace.h"
 #include "../../ota_state.h"     // NVS phase (survives a POWER CYCLE)   // RTC breadcrumbs: the trace survives a hang
