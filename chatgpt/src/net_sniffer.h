@@ -58,6 +58,8 @@ bool netSnifferSnapshot(NetSnifferStatus* out);
 void netSnifferReset();
 // Runtime enable/disable (starts/stops capture + worker; not persisted).
 bool netSnifferSetEnabled(bool enable);
+// Ethernet netif reinit hook: reapplies MAC promiscuous when enabled.
+void netSnifferNotifyEthernetReady();
 // Optional pack integration: log observed values to the module day CSV and
 // inject RX lines for recipient/alert rules. nullptr disables a sink.
 void netSnifferSetIntegrationCallbacks(NetSnifferCsvFn csvFn, NetSnifferRxFn rxFn);
@@ -74,6 +76,7 @@ static inline bool netSnifferSnapshot(NetSnifferStatus* out) {
 }
 static inline void netSnifferReset() {}
 static inline bool netSnifferSetEnabled(bool) { return false; }
+static inline void netSnifferNotifyEthernetReady() {}
 static inline void netSnifferSetIntegrationCallbacks(void (*)(const void*), void (*)(const void*)) {}
 static inline void netSnifferNoteRxInject() {}
 static inline uint32_t netSnifferRxInjects() { return 0; }

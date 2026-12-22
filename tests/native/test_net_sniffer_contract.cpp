@@ -308,6 +308,22 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
     CHECK(routeSrc.find("registerApiRoute(\"GET\", \"/api/net-sniffer/hits\"") != std::string::npos);
 }
 
+TEST_CASE("sniffer enables MAC promiscuous via ETH ioctl and reports actual state") {
+    const std::string eth = stripComments(readSrc("ethernet.cpp"));
+    CHECK(eth.find("bool ethernetSetPromiscuous(bool enable)") != std::string::npos);
+    CHECK(eth.find("ETH.handle()") != std::string::npos);
+    CHECK(eth.find("ETH_CMD_S_PROMISCUOUS") != std::string::npos);
+    CHECK(eth.find("esp_eth_ioctl") != std::string::npos);
+    CHECK(eth.find("netSnifferNotifyEthernetReady()") != std::string::npos);
+
+    const std::string api = stripComments(readSrc("net_sniffer.cpp"));
+    CHECK(api.find("ethernetSetPromiscuous(enable)") != std::string::npos);
+    CHECK(api.find("out->promiscuous = s_promiscuous.load") != std::string::npos);
+    CHECK(api.find("out->promiscuous = false") == std::string::npos);
+    CHECK(api.find("void netSnifferNotifyEthernetReady()") != std::string::npos);
+    CHECK(api.find("netSnifferApplyPromiscuous(false)") != std::string::npos);
+}
+
 TEST_CASE("NODE32_TCP home Modules section links the sniffer page") {
     const std::string home = stripComments(readSrc("webpages/renderers/home_page_renderer.h"));
     // stripComments() removed the prose comment, so anchor on the Modbus TCP link.

@@ -10,6 +10,7 @@
 #include "net_sniffer_s7.h"
 #include "net_sniffer_fins.h"
 #include "net_sniffer_store.h"
+#include "eth_w5500.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
@@ -22,6 +23,7 @@ static_assert(NET_SNIFFER_TCP_FLOW_CAPACITY == NET_SNIFFER_FLOW_CAPACITY,
 static std::atomic<bool> s_ready(false);
 static std::atomic<bool> s_workerStop(false);
 static std::atomic<bool> s_workerRunning(false);
+static std::atomic<bool> s_promiscuous(false);
 static std::atomic<uint32_t> s_framesProcessed(0);
 static std::atomic<uint32_t> s_bytesProcessed(0);
 static std::atomic<uint32_t> s_flowCount(0);
@@ -31,6 +33,18 @@ static std::atomic<uint32_t> s_rxInjects(0);
 static NetSnifferCsvFn s_csvFn = nullptr;
 static NetSnifferRxFn s_rxFn = nullptr;
 static TaskHandle_t s_workerTask = nullptr;
+
+static bool netSnifferApplyPromiscuous(bool enable) {
+    const bool ok = ethernetSetPromiscuous(enable);
+    s_promiscuous.store(enable && ok, std::memory_order_release);
+    return ok;
+}
+
+void netSnifferNotifyEthernetReady() {
+    if (s_ready.load(std::memory_order_acquire)) {
+        (void)netSnifferApplyPromiscuous(true);
+    }
+}
 
 static void netSnifferOnObservation(void* user, const NetSnifferObservation* obs) {
     (void)user;
@@ -221,6 +235,7 @@ bool netSnifferBegin() {
         return false;
     }
     s_ready.store(true, std::memory_order_release);
+    (void)netSnifferApplyPromiscuous(true);
     return true;
 }
 
@@ -242,6 +257,7 @@ void netSnifferStop() {
     s_flowCount.store(0u, std::memory_order_relaxed);
     s_flowsCreated.store(0u, std::memory_order_relaxed);
     s_flowsExpired.store(0u, std::memory_order_relaxed);
+    (void)netSnifferApplyPromiscuous(false);
 }
 
 bool netSnifferIsReady() {
@@ -254,7 +270,7 @@ bool netSnifferSnapshot(NetSnifferStatus* out) {
     bool ready = s_ready.load(std::memory_order_acquire);
     out->ready = ready;
     out->workerRunning = s_workerRunning.load(std::memory_order_acquire);
-    out->promiscuous = false;   // Phase 0 hardware gate pending
+    out->promiscuous = s_promiscuous.load(std::memory_order_acquire);
     out->parseVersion = NET_SNIFFER_PARSE_VERSION;
     out->queueCapacity = NET_SNIFFER_RING_SLOTS;
     netSnifferCaptureGetStats(&out->capture);

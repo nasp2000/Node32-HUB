@@ -47,12 +47,12 @@ function makeEntry(i, protocol) {
   };
 }
 
-function makeStatus(version, ready) {
+function makeStatus(version, ready, promiscuous) {
   if (ready === undefined) ready = true;
   return {
     ready: ready,
     worker_running: ready,
-    promiscuous: false,
+    promiscuous: !!promiscuous,
     parse_version: version,
     queue_capacity: 64,
     free_heap: 234567,
@@ -230,6 +230,12 @@ function text(doc, id) {
   await wait(40);
   assertEq(rows(doc).length, 2, 'refresh re-fetches filtered values');
   assertEq(text(doc, 'snifferPageInfo'), '1\u20132 / 2', 'refresh updates pagination info');
+
+  // Promiscuous state comes from the API (true once ETH ioctl succeeds).
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2, true, true);
+  doc.getElementById('snifferRefresh').click();
+  await wait(40);
+  assertEq(text(doc, 'snifferPromisc'), 'Yes', 'status promiscuous true');
 
   // Read-only values until the explicit toggle is clicked: no POST yet.
   var posts = win.__postBodies || [];

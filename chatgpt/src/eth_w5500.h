@@ -49,6 +49,7 @@ IPAddress ethernetLocalIP();       // Return current local IP (0.0.0.0 if unavai
 bool ethernetRuntimeInfo(IPAddress& ip, IPAddress& gateway, IPAddress& dns, uint8_t mac[6]);
 void ethernetFlushBootLogToSD();   // Flush [ETH_BOOT] buffer to SD daily log (call after ethernetBegin)
 void ethernetBootLogLine(const char* msg); // Push a raw line to the [ETH_BOOT] buffer (for callers outside ethernet.cpp)
+bool ethernetSetPromiscuous(bool enable); // P4 RMII MAC promiscuous receive (false when handle unavailable/unsupported)
 
 // Shared state: set true while init/reinit task is running so ethernetLoop() skips SPI reads.
 extern volatile bool _ethReinitTaskRunning;

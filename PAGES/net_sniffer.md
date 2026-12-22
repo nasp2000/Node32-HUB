@@ -58,7 +58,7 @@ No configuration writes, raw payload, credentials or CSV sink exist on this page
 
 ## 7. Server API
 - `GET /api/net-sniffer/status` (read-only, unchanged contract): `ready`,
-  `worker_running`, `promiscuous` (`false`), `parse_version` (2), `queue_capacity`
+  `worker_running`, `promiscuous` (actual `ETH_CMD_S_PROMISCUOUS` state; true while enabled and MAC ioctl accepted), `parse_version` (2), `queue_capacity`
   (64), capture counters, worker counters and flow state.
 - `GET /api/net-sniffer/values?protocol=&offset=&limit=` (Phase 4):
   - `protocol`: empty/`0`/`all`/`any` = all; `1`/`modbus`/`modbus_tcp`;
@@ -87,7 +87,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   the ring, feeds passive TCP flows, probes Modbus/S7/FINS by port+prefix and
   stores normalized observations in `NetSnifferStore` (1024 entries, LRU/TTL).
 - Omron FINS/TCP (port 9600 / `"FINS"` magic) is decoded passively by `net_sniffer_fins.h`: FINS/TCP stream reassembly, FINS 10-byte header, Memory Area Read (0x0101) request/response SID correlation and Memory Area Write (0x0102), word and bit items, end-code errors;
-  no promiscuous-mode installation yet (Phase 0 hardware gate separate/pending).
+  MAC promiscuous receive is enabled by `ethernetSetPromiscuous()` (`esp_eth_ioctl(ETH.handle(), ETH_CMD_S_PROMISCUOUS, &true)`) when `netSnifferBegin()` succeeds, re-applied by `netSnifferNotifyEthernetReady()` after every `ethernetBegin()`/reinit, disabled by `netSnifferStop()`, and the actual result is reported in `status.promiscuous` (no longer hardcoded false).
 
 ## 10. i18n keys
 - English + Portuguese keys for the page live in `lang_en_ui.h` / `lang_pt_ui.h`;
@@ -161,10 +161,10 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
     Serial/virtual log or mutation path.
 - Regression: full CI matrix (including NODE32_TCP build, native host/jsdom, static
   and Analyze) must be green on the Phase 6 commit; no merge/OTA performed.
-- **Still pending (hardware/bench, Phase 0):** real promiscuous-mode handle,
-  switch mirror traffic, sustained pps/drop/latency measurement under flood and
-  Ethernet reinit regression. Software tests above do not replace that bench
-  proof.
+- **Bench measurement still pending (Phase 0 load):** sustained pps/drop/latency
+  under flood and Ethernet reinit regression on the switch mirror. Promiscuous MAC
+  setup (`ETH_CMD_S_PROMISCUOUS`) is implemented in firmware; software tests above
+  do not replace the bench load proof.
 
 
 ## 14. Pack Modbus-TCP integration (UID 385)
@@ -187,11 +187,12 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   45 056 B = **636 416 B (~621.5 KiB)** plus 4 KiB worker stack. Live readings
   are taken from the board API; bench/OTA measurement remains pending.
 - **Ethernet/MAC behaviour:** the module is compile-time (`ENABLE_NET_SNIFFER`,
-  `pack_node32_tcp`). Enabling/disabling requires flashing/reboot, not a runtime
-  toggle; there is no config endpoint and no MAC/netif reconfiguration. The
+  `pack_node32_tcp`); runtime enable/disable stops/starts the capture worker. The
   lwIP input wrapper is installed idempotently at Ethernet begin and re-applied
   after every netif reinit; it only reads pbuf copies and returns
-  `_ethPrevInput(p, n)`. No promiscuous mode is installed yet (Phase 0).
+  `_ethPrevInput(p, n)`. Promiscuous mode is set with `ETH_CMD_S_PROMISCUOUS` when
+  the sniffer begins, re-applied after Ethernet reinit, cleared on stop, and the
+  effective MAC state is exposed as `promiscuous`.
   See `docs/net-sniffer-integracao-modbus-tcp.md` for the full report.
 
 ### 2026-12-17 request changes

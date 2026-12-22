@@ -42,6 +42,7 @@
 #include "sensors/sensor_mq135.h"
 #include "feature_flags.h"
 #if ENABLE_NET_SNIFFER==1
+#include "net_sniffer.h"
 #include "net_sniffer_capture.h"
 #endif
 #if ENABLE_HX711==1
@@ -537,6 +538,9 @@ void ethernetBegin() {
     if (!ethernetInstallLwipCounters()) {
         ethernetDirectBootLog(F("RX watchdog: lwIP counters unavailable"));
     }
+#if ENABLE_NET_SNIFFER==1
+    netSnifferNotifyEthernetReady();
+#endif
     ethernetRxWatchdogArm();
 
     // Wait up to 15 s for link-up and a valid DHCP/static IP.
@@ -567,6 +571,20 @@ void ethernetBegin() {
 }
 
 int ethernetStatus() { return _ethStatus; }
+
+bool ethernetSetPromiscuous(bool enable) {
+    esp_eth_handle_t h = ETH.handle();
+    if (!h) return false;
+    bool value = enable;
+    esp_err_t err = esp_eth_ioctl(h, ETH_CMD_S_PROMISCUOUS, &value);
+    if (err != ESP_OK) {
+        directLogPrintf("[ETH] promiscuous %s failed: %s\n",
+                        enable ? "on" : "off", esp_err_to_name(err));
+        return false;
+    }
+    directLogPrintf("[ETH] promiscuous %s\n", enable ? "on" : "off");
+    return true;
+}
 
 volatile bool _ethReinitTaskRunning = false;
 
