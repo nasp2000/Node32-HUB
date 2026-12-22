@@ -59,6 +59,7 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
     registerApiRoute("POST", "/api/usb-server-disconnect", handleUsbServerDisconnectPost);
     registerApiRoute("POST", "/api/usb-pen-eject", handleUsbPenEjectPost);
     registerApiRoute("POST", "/api/usb-server-restart-host", handleUsbServerRestartHostPost);
+    registerApiRoute("POST", "/api/usb-server-reset-slot", handleUsbServerResetSlotPost);
 #endif
 
     // --- GET: WiFi Scan (HeavyApiRequestGuard) ---

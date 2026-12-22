@@ -242,6 +242,9 @@ const char* usbHostLastError();
 // Safe to call from any context; the restart is handled asynchronously by the client task.
 void usbHostRequestRestart();
 
+// Schedule a per-slot close + reopen/re-enumerate (software reset; client task).
+bool usbHostResetSlot(uint8_t slot);
+
 // Register or clear a RX mirror hook.
 // Pass nullptr to disable the hook.
 void usbHostSetRxHook(UsbHostRxHook hook, void* ctx);
@@ -264,6 +267,7 @@ typedef void (*UsbHostRxHook)(uint8_t slot, const uint8_t* data, size_t len, voi
 
 static inline void        usbHostBegin()                           {}
 static inline void        usbHostRequestRestart()                  {}
+static inline bool        usbHostResetSlot(uint8_t)                  { return false; }
 static inline void        usbHostStop()                            {}
 static inline void        usbHostSetRxHook(UsbHostRxHook, void*)   {}
 static inline bool        usbHostIsRunning()                       { return false; }

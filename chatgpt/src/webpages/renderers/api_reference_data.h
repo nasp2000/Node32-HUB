@@ -141,6 +141,7 @@ static const ApiRow API_ROWS_3[] PROGMEM = {
   {F_USB_SERVER, 'P', "/api/usb-server-disconnect", "apiRefDescAUsbServerDisconnect", "Disconnects USB/IP clients"},
   {F_USB_SERVER, 'P', "/api/usb-pen-eject", "apiRefDescAUsbPenEject", "Safely eject the mounted USB pen"},
   {F_USB_SERVER, 'P', "/api/usb-server-restart-host", "apiRefDescAUsbServerRestartHost", "Restart the USB host (re-enumerate)"},
+  {F_USB_SERVER, 'P', "/api/usb-server-reset-slot", "apiRefDescAUsbServerResetSlot", "Reset one USB slot (re-enumerate)"},
 };
 
 static const ApiRow API_ROWS_4[] PROGMEM = {
@@ -523,7 +524,7 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_NONE, "apiRefSecStatus", "Status & Monitor", API_ROWS_0, 24 },
   {F_NONE, "apiRefSecConfig", "Config Global", API_ROWS_1, 10 },
   {F_RS232, "apiRefSecRs232", "RS232", API_ROWS_2, 13 },
-  {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 28 },
+  {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 29 },
   {F_NONE, "apiRefSecEmail", "Email", API_ROWS_4, 14 },
   {F_NONE, "apiRefSecScheduled", "Comandos Agendados", API_ROWS_5, 10 },
   {F_SENSORS, "apiRefSecSensors", "Sensores", API_ROWS_6, 30 },

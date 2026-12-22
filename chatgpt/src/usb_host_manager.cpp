@@ -362,6 +362,7 @@ static NativeCdcDev s_cdcDevs[USB_HOST_MAX_CDC_DEVICES];
 static uint32_t s_lastCh340ReinitMs[USB_HOST_MAX_CDC_DEVICES] = {0};
 // Consecutive reinit failure counter; after CH340_REINIT_MAX_FAILS, trigger port power-cycle.
 static uint8_t s_ch340ReinitFails[USB_HOST_MAX_CDC_DEVICES] = {0};
+static volatile bool s_resetReqSlot[USB_HOST_MAX_CDC_DEVICES] = {false, false, false, false};
 #define CH340_REINIT_MAX_FAILS 3
 // Session guard: the CH340 recovery may power-cycle the root port at most once
 // per boot. A genuinely dead chip then stays marked broken instead of looping.
@@ -1275,6 +1276,21 @@ static void scanAndAttachKnownDevices() {
     if (!s_clientHandle || !s_running) return;
 
     s_diag.scan_cycles++;
+
+    // Per-slot reset requests: close the CDC handle/transfers and let the
+    // normal scan below re-open the still-attached address (re-enumerate).
+    for (int si = 0; si < USB_HOST_MAX_CDC_DEVICES; ++si) {
+        if (!s_resetReqSlot[si]) continue;
+        s_resetReqSlot[si] = false;
+        if (!s_devices[si].connected) continue;
+        const uint8_t addr = s_devices[si].dev_addr;
+        closeSlotDevice(si, true);
+        s_ch340ReinitFails[si] = 0;
+        s_lastCh340ReinitMs[si] = 0;
+        s_cdcDevs[si].broken = false;
+        if (addr) s_lastOpenAttemptMs[addr & 0x7F] = 0;
+        sendVirtualMessage(String("[USB] software reset slot ") + String(si) + F(" — re-enumerating"), INFO, false, true);
+    }
 
     // Refresh HPRT0 register state on every scan for real-time diagnostics.
     // PPWR (bit 12) must be 1; PCSTS (bit 0) shows physical device presence.
@@ -2349,6 +2365,12 @@ static void reconnectTask(void* /*arg*/) {
 }
 #endif
 
+bool usbHostResetSlot(uint8_t slot) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES || !s_running) return false;
+    s_resetReqSlot[slot] = true;
+    return true;
+}
+
 void usbHostRequestRestart() {
     directLogPrintf("[USB-HOST] restart requested\n");
 #if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USB_HOST_HPRT0_AVAILABLE)
@@ -3033,6 +3055,11 @@ static void restartTask(void* /*arg*/) {
     vTaskDelay(pdMS_TO_TICKS(500));
     usbHostBegin();
     vTaskDelete(nullptr);
+}
+
+bool usbHostResetSlot(uint8_t slot) {
+    (void)slot;
+    return false;
 }
 
 void usbHostRequestRestart() {

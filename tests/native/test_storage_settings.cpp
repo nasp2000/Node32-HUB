@@ -376,4 +376,8 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("handleUsbPenEjectPost") != std::string::npos);
     CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("usbHostRequestRestart()") != std::string::npos);
     CHECK(shared.find("usb_pen_mounted") != std::string::npos);
+    CHECK(readSrc("usb_host_manager.h").find("usbHostResetSlot(uint8_t slot)") != std::string::npos);
+    CHECK(readSrc("usb_host_manager.cpp").find("s_resetReqSlot") != std::string::npos);
+    CHECK(page.find("/api/usb-server-reset-slot") != std::string::npos);
+    CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("handleUsbServerResetSlotPost") != std::string::npos);
 }

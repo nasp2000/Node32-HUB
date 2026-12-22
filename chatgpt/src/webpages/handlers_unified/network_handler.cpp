@@ -816,3 +816,32 @@ void handleUsbServerRestartHostPost(HttpRequest& req, HttpResponse& res) {
     res.send(501, "application/json", "{\"success\":false,\"error\":\"USB_HOST disabled\"}");
 #endif
 }
+
+
+void handleUsbServerResetSlotPost(HttpRequest& req, HttpResponse& res) {
+#if ENABLE_USB_HOST==1
+    unsigned long slotRaw = (unsigned long)bodyValue(req.body, req.contentType, "slot").toInt();
+    if (slotRaw >= USB_HOST_MAX_CDC_DEVICES) {
+        res.send(400, "application/json", "{\"success\":false,\"error\":\"slot_invalido\"}");
+        return;
+    }
+    UsbCdcDevice dev = usbHostGetDevice((uint8_t)slotRaw);
+    if (!dev.connected) {
+        res.send(409, "application/json", "{\"success\":false,\"error\":\"slot_not_connected\"}");
+        return;
+    }
+    uint32_t dropped = 0;
+#if ENABLE_USBIP_SERVER==1
+    dropped = usbipServerDisconnectClients();
+#endif
+    bool ok = usbHostResetSlot((uint8_t)slotRaw);
+    String body = String(F("{\"success\":")) + (ok ? F("true") : F("false")) +
+                  F(",\"scheduled\":") + (ok ? F("true") : F("false")) +
+                  F(",\"slot\":") + String(slotRaw) +
+                  F(",\"disconnected\":") + String((unsigned long)dropped) + F("}");
+    res.send(ok ? 202 : 503, "application/json", body);
+#else
+    (void)req;
+    res.send(501, "application/json", "{\"success\":false,\"error\":\"USB_HOST disabled\"}");
+#endif
+}

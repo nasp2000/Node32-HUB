@@ -190,7 +190,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             return;
           }
 
-          var lines = [];
+          devicesEl.textContent = '';
           var i;
           for(i = 0; i < j.devices.length; i++){
             var d = j.devices[i] || {};
@@ -207,9 +207,35 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             (d.alias ? ' | ' + t('usbServerDevAliasLbl','Alias') + ' ' + d.alias : '') +
             (d.exported === false ? ' | ' + t('usbServerDevBlocked','BLOCKED (not exported)') : '') +
             ' | RX ' + String(d.rx_bytes || 0) + ' B TX ' + String(d.tx_bytes || 0) + ' B' + desc;
-            lines.push(line);
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:2px 0';
+            var txt = document.createElement('span');
+            txt.textContent = line;
+            row.appendChild(txt);
+            if(d.exported !== false){
+              var rb = document.createElement('button');
+              rb.type = 'button';
+              rb.className = 'btn';
+              rb.textContent = t('usbServerResetSlot','Reset');
+              rb.title = t('usbTipResetSlot','Close and re-open this USB slot to re-enumerate the device');
+              rb.style.cssText = 'padding:3px 8px;font-size:11px;min-height:0;margin:0';
+              rb.onclick = (function(slot, button){
+                return function(){
+                  disableBtn(button); button.disabled = true; showLoading();
+                  fetch('/api/usb-server-reset-slot', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'slot='+encodeURIComponent(String(slot))})
+                    .then(function(r){ return r.json(); })
+                    .then(function(x){
+                      if(x && x.success){ notify(t('usbServerResetScheduled','USB slot reset scheduled — device will re-enumerate.')); setTimeout(function(){ loadStatus(); loadDevices(); }, 1800); }
+                      else notify(t('usbServerResetFail','Could not reset USB slot.') + (x && x.error ? ' (' + x.error + ')' : ''));
+                    })
+                    .catch(function(e){ notify(t('emailErrorPrefix','Error: ') + (e && e.message ? e.message : e)); })
+                    .finally(function(){ hideLoading(); enableBtn(button); button.disabled = false; });
+                };
+              })(d.slot || 0, rb);
+              row.appendChild(rb);
+            }
+            devicesEl.appendChild(row);
           }
-          devicesEl.textContent = lines.join('\n');
         })
         .catch(function(){
           devicesEl.textContent = t('usbServerDevicesError','Failed to get USB devices.');

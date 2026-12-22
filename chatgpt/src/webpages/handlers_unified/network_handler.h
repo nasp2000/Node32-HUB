@@ -56,3 +56,4 @@ void handleUsbServerDevicesGet(HttpRequest& req, HttpResponse& res);
 void handleUsbServerDisconnectPost(HttpRequest& req, HttpResponse& res);
 void handleUsbPenEjectPost(HttpRequest& req, HttpResponse& res);
 void handleUsbServerRestartHostPost(HttpRequest& req, HttpResponse& res);
+void handleUsbServerResetSlotPost(HttpRequest& req, HttpResponse& res);
