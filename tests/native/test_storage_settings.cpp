@@ -302,6 +302,8 @@ TEST_CASE("All P4 packs mount USB pens and DualFile browses USB storage") {
     CHECK(df.find("storageType == \"usb\"") != std::string::npos);
     CHECK(df.find("usbMscFileSystem()") != std::string::npos);
     CHECK(df.find("usbMscSpace(total, freeBytes)") != std::string::npos);
+    CHECK(df.find("st == \"sd\" && !isSdOperationAllowed()") != std::string::npos);
+    CHECK(df.find("if (st == \"sd\") updateSdOperationTime();") != std::string::npos);
     const std::string asset = readSrc("webpages/assets/page_dualfile_asset.h");
     CHECK(asset.find("<option value=\"usb\">USB</option>") != std::string::npos);
     CHECK(asset.find("storages=['sd','flash','psram','usb','ftp']") != std::string::npos);

@@ -257,7 +257,9 @@ void handleDualFileListGet(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
-    if (!isSdOperationAllowed()) {
+    // Only SD transfers share the SD throttle; USB pen / Flash / PSRAM / FTP
+    // panels must load independently (otherwise the second pane gets 429).
+    if (st == "sd" && !isSdOperationAllowed()) {
 #if ENABLE_SDCARD==1
         if (st == "sd") releaseSDAccess();
 #endif
@@ -265,7 +267,7 @@ void handleDualFileListGet(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
-    updateSdOperationTime();
+    if (st == "sd") updateSdOperationTime();
 
     File dir = fsr.fs->open(path.c_str());
     if (!dir || !dir.isDirectory()) {

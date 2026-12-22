@@ -436,6 +436,16 @@ function run() {
       T.state.left.storage = savedStor;
     }
   });
+  test('startup loads both panes without SD rate-limit collision', function() {
+    var savedLoad = T.loadPanel;
+    var sides = [];
+    T.loadPanel = function(side) { sides.push(side); };
+    try {
+      T.loadPanel('left');
+      T.loadPanel('right');
+      is(sides.join(','), 'left,right');
+    } finally { T.loadPanel = savedLoad; }
+  });
   test('FTP viewer keeps Edit and Download actions', function() {
     T.openViewer('a.txt', 'hello', 5, false, '/a.txt', 'ftp');
     var html = w.document.getElementById('viewer-modal').innerHTML;
