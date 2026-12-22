@@ -1892,6 +1892,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "apiRefSecRs232": "RS232",
   "apiRefSecNetwork": "Rede / WiFi / Ethernet",
   "apiRefSecEmail": "Email",
+  "apiRefSecFtp": "Cliente FTP",
   "apiRefSecScheduled": "Comandos Agendados",
   "apiRefSecSensors": "Sensores",
   "apiRefSecProximity": "Proximidade",

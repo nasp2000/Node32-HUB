@@ -388,6 +388,12 @@ matrixSecs.forEach(function (sec, idx) {
 assert(camRendered.indexOf('/api/camera/status') >= 0, 'cam-m rendered page shows /api/camera/status');
 assert(camRendered.indexOf('/api/ftp-status') >= 0, 'cam-m rendered page shows enabled FTP /api/ftp-status');
 assert(camRendered.indexOf('/api-reference') >= 0, 'cam-m rendered page shows /api-reference');
+var ftpSec = matrixSecs.find(function (sec) { return sec.k === 'apiRefSecFtp'; });
+assert(!!ftpSec, 'cam-m exposes FTP rows in their own FTP section');
+assertEq(ftpSec ? ftpSec.rows.length : -1, 4, 'cam-m FTP section holds the 4 enabled FTP APIs');
+assert(ftpSec && ftpSec.t === 'FTP Client', 'FTP section has its own title, not Email');
+assert(!matrixSecs.some(function (sec) { return sec.k === 'apiRefSecEmail'; }), 'cam-m has no Email section when email routes are absent');
+assertEq(camTabs.length, 9, 'cam-m shows 9 tabs (Email removed, FTP Client present)');
 
 // registry presence helper exists
 var regH = fs.readFileSync(path.join(__dirname, '../../chatgpt/src/webpages/routes/route_registry_api.h'), 'utf8');

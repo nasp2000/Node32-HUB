@@ -152,13 +152,16 @@ static const ApiRow API_ROWS_4[] PROGMEM = {
   {F_NONE, 'G', "/api/logday-extra-emails", "apiRefDescALogdayExtraEmails", "Extra recipients for the logs daily report"},
   {F_NONE, 'P', "/api/logday-extra-emails", "apiRefDescALogdayExtraEmails02", "Saves extra recipients for the logs daily report"},
   {F_NONE, 'P', "/api/email-reset", "apiRefDescAEmailReset", "Resets email state/counters"},
+  {F_NONE, 'P', "/api/inactivity-alert-test", "apiRefDescAInactivityAlertTest", "Sends a test inactivity alert"},
+  {F_NONE, 'G', "/api/oee-alert-config", "apiRefDescAOeeAlertConfig", "OEE alert configuration"},
+  {F_NONE, 'P', "/api/oee-alert-config", "apiRefDescAOeeAlertConfig02", "Saves OEE alert configuration"},
+};
+
+static const ApiRow API_ROWS_26[] PROGMEM = {
   {F_FTP, 'G', "/api/ftp-status", "apiRefDescAFtpStatus", "FTP client status"},
   {F_FTP, 'P', "/api/ftp-test", "apiRefDescAFtpTest", "Tests FTP connection"},
   {F_FTP, 'P', "/api/ftp-upload-now", "apiRefDescAFtpUploadNow", "Triggers an FTP upload now"},
   {F_FTP, 'G', "/api/ftp-folders", "apiRefDescAFtpFolders", "Lists FTP folders"},
-  {F_NONE, 'P', "/api/inactivity-alert-test", "apiRefDescAInactivityAlertTest", "Sends a test inactivity alert"},
-  {F_NONE, 'G', "/api/oee-alert-config", "apiRefDescAOeeAlertConfig", "OEE alert configuration"},
-  {F_NONE, 'P', "/api/oee-alert-config", "apiRefDescAOeeAlertConfig02", "Saves OEE alert configuration"},
 };
 
 static const ApiRow API_ROWS_5[] PROGMEM = {
@@ -518,7 +521,7 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_NONE, "apiRefSecConfig", "Config Global", API_ROWS_1, 10 },
   {F_RS232, "apiRefSecRs232", "RS232", API_ROWS_2, 13 },
   {F_NONE, "apiRefSecNetwork", "Rede / WiFi / Ethernet", API_ROWS_3, 25 },
-  {F_NONE, "apiRefSecEmail", "Email", API_ROWS_4, 18 },
+  {F_NONE, "apiRefSecEmail", "Email", API_ROWS_4, 14 },
   {F_NONE, "apiRefSecScheduled", "Comandos Agendados", API_ROWS_5, 10 },
   {F_SENSORS, "apiRefSecSensors", "Sensores", API_ROWS_6, 30 },
   {F_PROXIMITY, "apiRefSecProximity", "Proximidade", API_ROWS_7, 21 },
@@ -540,8 +543,9 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_UNIKON, "apiRefSecUnikon", "Unikon", API_ROWS_23, 13 },
   {F_BRICON, "apiRefSecBricon", "Bricon", API_ROWS_24, 11 },
   {F_IPG, "apiRefSecIpgLaser", "IPG Laser", API_ROWS_25, 6 },
+  {F_FTP, "apiRefSecFtp", "FTP Client", API_ROWS_26, 4 },
 };
-static const uint8_t API_SEC_COUNT = 26;
+static const uint8_t API_SEC_COUNT = 27;
 
 inline bool apiFeatOn(uint8_t f) {
   switch (f) {

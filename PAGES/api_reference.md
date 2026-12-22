@@ -49,7 +49,7 @@ div.page.api-reference > div.wrap
 The list is **vertical**: every line is one API — name plus a clickable endpoint link.
 No tables, no `<details>`, no runtime `_F` feature hiding. The data is emitted by
 `api_reference_renderer.h` from the single matrix in
-`api_reference_data.h` (26 sections, 389 rows). Section counts match their row arrays
+`api_reference_data.h` (27 sections, 389 rows). Section counts match their row arrays
 exactly — the renderer iterates by that count, so stale counts would silently drop
 endpoints. Only rows whose feature flag is enabled in the built pack **and** whose
 method+path is registered at runtime (`isRouteRegistered()` in
@@ -151,7 +151,8 @@ CNC shows GRBL, radio shows radio, Node32-IR-like matrix shows
 `/api/ir/*` + `/api/weather/*`, Node32-TCP-like shows `/api/net-sniffer/*`, tab
 rendering for >12 rows, and a cam-m regression that parses the pack flags plus
 `#if` guards around every registration and renders `_AR` with presence filtering
-(no email/OEE/inactivity/proximity/GRBL/RS232 rows; enabled camera/FTP rows kept;
+(no email/OEE/inactivity/proximity/GRBL/RS232 rows; enabled camera/FTP rows kept,
+FTP rows in their own `apiRefSecFtp` section so no Email tab appears;
 tab counts equal visible rows). Native: `tests/native/test_route_registry.cpp`
 covers presence dedup/cap/exact method+path. Full suite: `node tests/web/run_all.js`;
 `python3 tests/web/audit_i18n.py` — exit 0.
