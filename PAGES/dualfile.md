@@ -6,7 +6,7 @@
 
 
 > Screenshot: `desktop/dualfile.png` (1440 × 900, **smoke capture** — no live board serves
-> `/dualfile`: `ENABLE_DUALFILE` is 1 only in the P4 USB-server pack, so the image is rendered
+> `/dualfile`: `ENABLE_DUALFILE` is 1 in every P4 pack with File Explorer, so the image is rendered
 > from the shipped asset with `tests/web/build_desktop_shots.py` + `desktop_smoke_shot.js`,
 > mock API seed, same HTML/CSS/JS the firmware streams). Left pane SD (`gcode`, `logs`,
 > `photos`, `reports` + three files), right pane Flash (`config`, `charts`, `reports` + three
@@ -30,10 +30,10 @@ page (no auto.js dependency — self-contained inline JS).
 | Item | Value |
 |---|---|
 | Page URL | `GET /dualfile` |
-| Feature flag | `ENABLE_DUALFILE` (`config_defaults.h:282`, **default `0`**) |
+| Feature flag | `ENABLE_DUALFILE` (`config_defaults.h:282`, **default `0`**; `1` in `PACK_P4_CNC`, `PACK_P4_USB_SERVER`, `PACK_NODE32_TCP`, `PACK_P4_CAM`) |
 | WiFi server | `web_routes_dualfile.cpp:14` — `sendDualFilePageResponse` (PROGMEM `beginResponse_P`, `Cache-Control: no-cache`) |
 | Ethernet (W5500) | not registered on Ethernet (page is WiFi/manual-route only) |
-| Home entry | Home page "🗂 Dual File" button (`home_page_renderer.h:277`, `target='_blank'`) |
+| Entry | File Explorer (`/files`) header "🗃️ Dual File" button (`files_page_handler.cpp`, `target='_blank'`), shown when `ENABLE_DUALFILE==1`; removed from the Home page |
 | Auth | `ensureBasicAuth` + `allowHtmlClient` |
 | Session exemption | ALWAYS exempt (included by decision; no `auto.js` on the page) — never kicked by time |
 

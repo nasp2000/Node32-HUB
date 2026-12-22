@@ -860,7 +860,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
 
         <div id="pck-p4-cnc" class="pck-content">
             <h2>&#9881; PACK_P4_CNC: GcodeSender-P4</h2>
-            <p>Enables: GRBL, USB_HOST, SDCARD, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SMTP, LCD.</p>
+            <p>Enables: GRBL, USB_HOST, SDCARD, DUALFILE, ASYNC_WEBSOCKET, MDNS, NTP. Disables: RS232, DB25, MODBUS, CAN, all sensors, TELNET, SMTP, LCD.</p>
             <p>The GRBL controller hangs on the <strong>native USB port in host mode</strong> (OTG adapter, CH340/CP2102).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">USB</td><td>Host OTG</td><td>the only machine link; no UART transport in this pack</td></tr>
@@ -871,7 +871,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
 
         <div id="pck-p4-usb" class="pck-content">
             <h2>&#129513; PACK_P4_USB_SERVER: Node32-USBServer (USB/IP)</h2>
-            <p>Enables: USB_HOST, USBIP_SERVER, DUALFILE, SDCARD, FTP upload, recipients/alerts pages. Disables: GRBL, RS232, MODBUS, CAN, sensors, LCD.</p>
+            <p>Enables: USB_HOST, USBIP_SERVER, DUALFILE, SDCARD, USB_MSC_STORAGE (USB pen, FAT32 day-file sink), FTP upload, recipients/alerts pages. Disables: GRBL, RS232, MODBUS, CAN, sensors, LCD.</p>
             <p>The board exports the USB device plugged into the OTG port to a PC over the network (USB/IP).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">USB</td><td>Host OTG</td><td>the exported device (CH340, storage, programmer&hellip;)</td></tr>
@@ -883,7 +883,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
         <div id="pck-p4-node32tcp" class="pck-content">
             <h2>&#127760; PACK_NODE32_TCP: Node32-TCP</h2>
             <p>Enables: MODBUS_TCP (master + slave :502), ETHERNET (RMII + IP101GRI), WIFI (C6),
-               SDCARD, USB_HOST + USB_MSC_STORAGE (USB pen, FAT32 day-file sink), SMTP, NTP, OTA, FTP upload, charts (Modbus series), recipients/alerts, commands.
+               SDCARD, DUALFILE, USB_HOST + USB_MSC_STORAGE (USB pen, FAT32 day-file sink), SMTP, NTP, OTA, FTP upload, charts (Modbus series), recipients/alerts, commands.
                Disables: RS232, MODBUS_RTU/RS485, DB25, sniffer, TELNET, GRBL, camera, CAN,
                sensors, LCD, Amada structures page.</p>
             <p>Ethernet and WiFi are up at the same time: the PLC lives on the Ethernet subnet (Modbus TCP),
@@ -900,7 +900,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
 
         <div id="pck-p4-cam" class="pck-content">
             <h2>&#128247; PACK_P4_CAM: Cam-P4</h2>
-            <p>Enables: CAMERA (MIPI CSI-2), CAMERA_RTSP, ETHERNET (RMII + IP101GRI), WIFI (C6), SDCARD, MODBUS, USB_HOST (UVC source), NTP, OTA, FTP. Disables: RS232, CAN, GRBL, proximity, LCD.</p>
+            <p>Enables: CAMERA (MIPI CSI-2), CAMERA_RTSP, ETHERNET (RMII + IP101GRI), WIFI (C6), SDCARD, MODBUS, USB_HOST (UVC source), DUALFILE, NTP, OTA, FTP. Disables: RS232, CAN, GRBL, proximity, LCD.</p>
             <p>Streams: MJPEG UI, <code>rtsp://&lt;ip&gt;:554/stream</code> (VLC/NVR/HA) and <code>/sustain?video=1</code> / <code>?srt=1</code>.</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">27</td><td>Camera XCLK</td><td>MIPI CSI-2 lanes are internal; only the clock and SCCB are wired</td></tr>

@@ -39,7 +39,7 @@ main.page.home > div.wrap
  ├ div.home-section (Monitoring)
  │   ├ H2 "📊 Monitoring"
  │   ├ %%MONITOR_BUTTON%%           ← /data-reception (gated)
- │   ├ %%EXPLORADOR_FICHEIROS%%     ← /modbus-live, /files, /dualfile, /sensor-charts
+ │   ├ %%EXPLORADOR_FICHEIROS%%     ← /modbus-live, /files, /sensor-charts (no /dualfile: moved to /files)
  │   ├ %%SERIAL_MONITOR_BTN%%       ← /serial-monitor (runtime-gated)
  │   └ [📊 Status]                  ← always present, /status
  ├ %%RECIPIENTS_SECTION%%           ← /recipients and/or /alerts-config
@@ -109,7 +109,6 @@ being served from the 15 s browser cache.
 | "📥 Receção de Dados" | `/data-reception` | `ENABLE_PAGE_MONITOR==1` + `(SNIFER\|\|RS232)` + not RAMBOX pack + not 8DI8DO_POE board (`:307-314`) |
 | "📈 Modbus — Dados Live" | `/modbus-live` | runtime: modbus section enabled + (rtu or tcp) (`:262-271`) |
 | "🗂️ Explorador de Ficheiros" | `/files` | `ENABLE_PAGE_FILES==1` (`:273`) |
-| "🗃️ Dual File Manager" (new tab) | `/dualfile` | `ENABLE_DUALFILE==1` (`:276`) |
 | "📈 Monitorização Gráfica de Dados" (new tab) | `/sensor-charts` | `kHasChartsRoute` (monitor flag + data source) **and** runtime `getChartsPageEnabled()` (`:279-289`) |
 | "📋 Serial Monitor" (new tab) | `/serial-monitor` | runtime `getSerialMonitorEnabled()` (`:295-303`) |
 | "📊 Status" | `/status` | always (`page_home_asset.cpp:17`) |

@@ -108,7 +108,7 @@
 #undef ENABLE_PAGE_SDCARD
 #define ENABLE_PAGE_SDCARD 1  // T12: Configure storage page always present in all packs
 #undef ENABLE_DUALFILE
-#define ENABLE_DUALFILE 0  // Dual File só no P4 USB Server (ordem Nuno)
+#define ENABLE_DUALFILE 1  // Dual File button on /files (P4 packs with File Explorer)
 
 // Email — disable email page and SMTP/Google email modules (not relevant for CNC)
 #undef ENABLE_SMTP

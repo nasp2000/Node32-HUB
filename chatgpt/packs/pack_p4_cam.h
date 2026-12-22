@@ -78,6 +78,8 @@
 #define ENABLE_PAGE_MONITOR 1
 #undef ENABLE_PAGE_FILES
 #define ENABLE_PAGE_FILES 1
+#undef ENABLE_DUALFILE
+#define ENABLE_DUALFILE 1  // Dual File button on /files (P4 packs with File Explorer)
 #undef ENABLE_PAGE_SDCARD
 #define ENABLE_PAGE_SDCARD 1
 #undef ENABLE_PAGE_COMMANDS

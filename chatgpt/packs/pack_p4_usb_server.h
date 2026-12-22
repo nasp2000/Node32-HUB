@@ -70,3 +70,5 @@
 #define ENABLE_FTP_CLIENT 1
 #undef ENABLE_PAGE_FTP
 #define ENABLE_PAGE_FTP 1
+#undef ENABLE_USB_MSC_STORAGE
+#define ENABLE_USB_MSC_STORAGE 1  // USB pen as extra FAT32 day-file sink (same as Node32-TCP)

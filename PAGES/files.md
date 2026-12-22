@@ -33,7 +33,7 @@ context menu and multi-select deletion.
 | Feature flag | `ENABLE_PAGE_FILES` (page route) — storage backends gated by `ENABLE_SDCARD`, `ENABLE_FILESYSTEM`, PSRAM VFS, and USB Pen by `ENABLE_USB_MSC_STORAGE` |
 | WiFi server | `web_routes_storage.cpp:78` → `registerFilesPageRoute` (`handlers/files_page_handler.cpp:96`) |
 | Ethernet (W5500) | `ethernet_bootstrap_routes.h:199` → `ethernetStreamFilesPage` |
-| Home entry | Home page "🗂 Files" button |
+| Entry | Home page "🗂 Files" button; on P4 packs with `ENABLE_DUALFILE==1` the page header also links to `/dualfile` in a new tab |
 | Session limit | **max 3 concurrent browser sessions** (per-IP, 2 min idle eviction, `charts_exempt` = never evict) → else 503 "Explorer Busy" |
 | Caching | `Cache-Control: no-cache, must-revalidate` + `Pragma: no-cache` + `Expires: 0`; `CSP` header set |
 | Auth | `ensureBasicAuth` + `allowHtmlClient`; SD listing acquires the SD mutex (8 s fail-fast → 503 "SD Ocupado") |
@@ -48,6 +48,7 @@ asset). All text is injected server-side; PT hardcoded fallbacks throughout (fin
 ```
 main.page > div.wrap
  ├ [🏠 Home]                          (#nav-inicio)
+ ├ [🗃️ Dual File ↗]                   (#nav-inicio, P4 packs with ENABLE_DUALFILE; opens /dualfile in a new tab)
  ├ H1 "🗂 File Explorer"
  ├ Green hint bar: right-click menu · Ctrl+A select all · Delete · Esc clear
  ├ Storage stats card
@@ -84,6 +85,7 @@ Download links point to `/api/sd/download?storage=…&path=…` with a 2 s in-pr
 
 | Button | Trigger | Behaviour |
 |---|---|---|
+| 🗃️ Dual File (new tab) | `<a href='/dualfile' target='_blank'>` (P4 packs, `ENABLE_DUALFILE==1`) | opens the local Dual File Manager (`/dualfile`) in a new tab |
 | ✅ Select | `selectAllFiles()` | check all |
 | ☒ Clear | `clearAllFiles()` | uncheck all |
 | 🔄 Sort | toggle URL `sort=name\|date` | reload sorted |

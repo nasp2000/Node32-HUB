@@ -372,10 +372,6 @@ inline void streamHomePageToPrint(Print& out,
 #if ENABLE_PAGE_FILES==1
                 out.print(F("<a href='/files' class='btn' data-i18n='navFiles'>&#128193; File Explorer</a>"));
 #endif
-#if ENABLE_DUALFILE==1
-                out.print(F("<a href='/dualfile' target='_blank' class='btn' data-i18n='homeDualFile'>&#128193; Dual File</a>"));
-#endif
-                // (charts button moved to end of the modules section — Task 2)
                 cursor += explorerTokenLen;
                 segmentStart = cursor;
                 continue;

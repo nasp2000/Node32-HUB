@@ -90,6 +90,8 @@
 #define ENABLE_USB_HOST 1
 #undef ENABLE_USB_MSC_STORAGE
 #define ENABLE_USB_MSC_STORAGE 1
+#undef ENABLE_DUALFILE
+#define ENABLE_DUALFILE 1  // Dual File button on /files (P4 packs with File Explorer)
 
 // --- Build guard: this pack only exists for the ESP32-P4 board profile ---
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4 != 1

@@ -269,9 +269,22 @@ TEST_CASE("T59b: pack names and home hero subtitles") {
     CHECK(usbServer.find("#define PACK_EMAIL_SUBJECT \"Node32-USBServer\"") != std::string::npos);
     CHECK(usbServer.find("#define ENABLE_FTP_CLIENT 1") != std::string::npos);
     CHECK(usbServer.find("#define ENABLE_PAGE_FTP 1") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
     const std::string autoJs = readSrc("webpages/auto_js.h");
     CHECK(autoJs.find("PACK_P4_USB_SERVER") == std::string::npos);
     const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
     CHECK(home.find("TCP/IP Automation Node") != std::string::npos);
     CHECK(home.find("RS232 Automation Node") != std::string::npos);
+}
+
+TEST_CASE("DualFile entry moved from Home to File Explorer on every P4 pack") {
+    const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
+    CHECK(home.find("href='/dualfile'") == std::string::npos);
+    const std::string files = readSrc("webpages/handlers/files_page_handler.cpp");
+    CHECK(files.find("#if ENABLE_DUALFILE==1") != std::string::npos);
+    CHECK(files.find("<a href='/dualfile' target='_blank' class='btn' data-i18n='homeDualFile'>&#128193; Dual File</a>") != std::string::npos);
+    CHECK(readSrc("../packs/pack_p4_cnc.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
+    CHECK(readSrc("../packs/pack_p4_usb_server.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
+    CHECK(readSrc("../packs/pack_node32_tcp.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
+    CHECK(readSrc("../packs/pack_p4_cam.h").find("#define ENABLE_DUALFILE 1") != std::string::npos);
 }
