@@ -41,6 +41,11 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
           <span data-i18n='usbServerEnabledLbl'>Enable USB/IP server</span>
         </label>
 
+        <label style='display:flex;gap:8px;align-items:center;margin-bottom:12px;color:#60a5fa;font-weight:bold'>
+          <input type='checkbox' id='usb_server_read_only' title='Reject host-to-device bulk writes (read-only export)' data-i18n-title='usbTipReadOnly'>
+          <span data-i18n='usbServerReadOnlyLbl'>Read-only export (block bulk OUT)</span>
+        </label>
+
         <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerPortLbl'>TCP Port:</label>
         <input type='number' id='usb_server_port' min='1' max='65535' value='3240' title='TCP port for USB/IP server' data-i18n-title='usbTipPort' style='width:100%;margin-bottom:12px'>
 
@@ -68,6 +73,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
   (function(){
     var statusEl = document.getElementById('usb_server_status');
     var enabledEl = document.getElementById('usb_server_enabled');
+    var readOnlyEl = document.getElementById('usb_server_read_only');
     var portEl = document.getElementById('usb_server_port');
     var recvEl = document.getElementById('usb_server_recv_timeout');
     var inWaitEl = document.getElementById('usb_server_in_wait');
@@ -95,6 +101,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
         .then(function(j){
           if(!j || j.success !== true) return;
           enabledEl.checked = !!j.enabled;
+          if(readOnlyEl) readOnlyEl.checked = !!j.read_only;
           portEl.value = String(j.port || 3240);
           recvEl.value = String(j.recv_timeout_ms || 1200);
           inWaitEl.value = String(j.in_wait_timeout_ms || 220);
@@ -124,6 +131,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
             t('usbServerStateLbl','State') + ': ' + runningTxt +
             ' | ' + t('usbServerPortLbl','TCP Port') + ': ' + String(j.port || 3240) +
             ' | ' + t('usbServerClientsLbl','Clients') + ': ' + activeTxt +
+            (j.read_only ? ' | ' + t('usbServerReadOnlyBadge','READ-ONLY') : '') +
             ' | ' + t('usbServerRxLbl','RX') + ': ' + String(j.rx_bytes || 0) + ' B' +
             ' | ' + t('usbServerTxLbl','TX') + ': ' + String(j.tx_bytes || 0) + ' B' +
             ' | ' + t('usbServerThroughput','Throughput') + ': ' + String(j.rx_bytes_per_sec || 0) + '/' + String(j.tx_bytes_per_sec || 0) + ' B/s';
@@ -199,6 +207,7 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
       var fd = new FormData();
       fd.append('_html', '1');
       fd.append('enabled', enabledEl.checked ? '1' : '0');
+      fd.append('read_only', (readOnlyEl && readOnlyEl.checked) ? '1' : '0');
       fd.append('port', String(parseInt(portEl.value || '3240', 10)));
       fd.append('recv_timeout_ms', String(parseInt(recvEl.value || '1200', 10)));
       fd.append('in_wait_timeout_ms', String(parseInt(inWaitEl.value || '220', 10)));

@@ -359,4 +359,9 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(srv.find("usbipServerIsDeviceExported(") != std::string::npos);
     CHECK(shared.find("blocked_devices_invalido") != std::string::npos);
     CHECK(shared.find("exported") != std::string::npos);
+    CHECK(srv.find("USBIP_ERR_EACCES") != std::string::npos);
+    CHECK(srv.find("s_runtimeCfg.read_only") != std::string::npos);
+    CHECK(cfg.find("config[\"usb_server\"][\"read_only\"] = false;") != std::string::npos);
+    CHECK(page.find("id='usb_server_read_only'") != std::string::npos);
+    CHECK(page.find("read_only") != std::string::npos);
 }

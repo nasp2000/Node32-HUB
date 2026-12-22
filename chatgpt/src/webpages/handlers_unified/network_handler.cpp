@@ -746,6 +746,7 @@ void handleUsbServerConfigPost(HttpRequest& req, HttpResponse& res) {
     input.inWaitTimeoutMs = (uint16_t)inWaitTimeoutRaw;
     input.allowedClients = bodyValue(req.body, req.contentType, "allowed_clients");
     input.blockedDevices = bodyValue(req.body, req.contentType, "blocked_devices");
+    input.readOnly = bodyTruthy(req.body, req.contentType, "read_only");
 
     String responseBody;
     bool ok = sharedWebApplyUsbServerConfig(input, responseBody);

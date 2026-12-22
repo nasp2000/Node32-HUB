@@ -284,6 +284,8 @@ String sharedWebBuildUsbServerStatusJson() {
 #endif
     json += F(",\"running\":");
     json += stats.running ? F("true") : F("false");
+    json += F(",\"read_only\":");
+    json += runtime.read_only ? F("true") : F("false");
     json += F(",\"enabled\":");
     json += runtime.enabled ? F("true") : F("false");
     json += F(",\"port\":");
@@ -324,6 +326,8 @@ String sharedWebBuildUsbServerConfigJson() {
     json.reserve(560);
     json += F("{\"success\":true,\"enabled\":");
     json += (section["enabled"] | true) ? F("true") : F("false");
+    json += F(",\"read_only\":");
+    json += (section["read_only"] | false) ? F("true") : F("false");
     json += F(",\"port\":");
     json += String((unsigned long)(section["port"] | 3240));
     json += F(",\"recv_timeout_ms\":");
@@ -420,6 +424,7 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
     section["in_wait_timeout_ms"] = input.inWaitTimeoutMs;
     section["allowed_clients"] = input.allowedClients;
     section["blocked_devices"] = input.blockedDevices;
+    section["read_only"] = input.readOnly;
 
     configManager.markDirtyAndScheduleSave();
     if (!configManager.saveSection("usb_server")) {
@@ -432,6 +437,7 @@ bool sharedWebApplyUsbServerConfig(const SharedUsbServerConfigInput& input, Stri
     runtimeCfg.listen_port = input.port;
     runtimeCfg.recv_timeout_ms = input.recvTimeoutMs;
     runtimeCfg.in_wait_timeout_ms = input.inWaitTimeoutMs;
+    runtimeCfg.read_only = input.readOnly;
     usbipServerSetAllowedClients(input.allowedClients.c_str());
     usbipServerSetBlockedDevices(input.blockedDevices.c_str());
     usbipServerSetRuntimeConfig(runtimeCfg);

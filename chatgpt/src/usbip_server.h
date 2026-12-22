@@ -27,6 +27,7 @@ struct UsbIpRuntimeConfig {
     uint16_t listen_port;
     uint16_t recv_timeout_ms;
     uint16_t in_wait_timeout_ms;
+    bool read_only;
 };
 
 // Start the lightweight USB/IP TCP server task (port 3240).
@@ -77,6 +78,7 @@ struct UsbIpRuntimeConfig {
     uint16_t listen_port;
     uint16_t recv_timeout_ms;
     uint16_t in_wait_timeout_ms;
+    bool read_only;
 };
 
 static inline void usbipServerBegin() {}
@@ -84,7 +86,7 @@ static inline void usbipServerUpdate() {}
 static inline void usbipServerStop() {}
 static inline bool usbipServerIsRunning() { return false; }
 static inline UsbIpServerStats usbipServerGetStats() { return {}; }
-static inline UsbIpRuntimeConfig usbipServerGetRuntimeConfig() { return {false, 3240, 1200, 220}; }
+static inline UsbIpRuntimeConfig usbipServerGetRuntimeConfig() { return {false, 3240, 1200, 220, false}; }
 static inline void usbipServerSetRuntimeConfig(const UsbIpRuntimeConfig&) {}
 static inline void usbipServerSetAllowedClients(const char*) {}
 static inline void usbipServerSetBlockedDevices(const char*) {}

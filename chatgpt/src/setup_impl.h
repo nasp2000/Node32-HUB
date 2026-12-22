@@ -464,6 +464,7 @@ void setup(){ // setup function added (missing caused undefined reference at lin
         usbCfg.listen_port = (uint16_t)(usbServer["port"] | 3240);
         usbCfg.recv_timeout_ms = (uint16_t)(usbServer["recv_timeout_ms"] | 1200);
         usbCfg.in_wait_timeout_ms = (uint16_t)(usbServer["in_wait_timeout_ms"] | 220);
+        usbCfg.read_only = (bool)(usbServer["read_only"] | false);
         usbipServerSetAllowedClients((const char*)(usbServer["allowed_clients"] | ""));
         usbipServerSetBlockedDevices((const char*)(usbServer["blocked_devices"] | ""));
         usbipServerSetRuntimeConfig(usbCfg);

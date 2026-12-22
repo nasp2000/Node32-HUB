@@ -224,6 +224,7 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["usb_server"]["in_wait_timeout_ms"] = 220;
     config["usb_server"]["allowed_clients"] = "";
     config["usb_server"]["blocked_devices"] = "";
+    config["usb_server"]["read_only"] = false;
     config["ftp"]["enabled"] = false;
     config["ftp"]["host"] = "";
     config["ftp"]["port"] = 21;
@@ -532,6 +533,7 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["usb_server"].containsKey("in_wait_timeout_ms")) config["usb_server"]["in_wait_timeout_ms"] = 220;
     if (!config["usb_server"].containsKey("allowed_clients")) config["usb_server"]["allowed_clients"] = "";
     if (!config["usb_server"].containsKey("blocked_devices")) config["usb_server"]["blocked_devices"] = "";
+    if (!config["usb_server"].containsKey("read_only")) config["usb_server"]["read_only"] = false;
 
 
     // TDK-Lambda module defaults (page /tdk-lambda). Read-only polling on,

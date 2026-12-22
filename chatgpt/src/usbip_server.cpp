@@ -47,6 +47,7 @@ static constexpr int32_t USBIP_ERR_ENODEV = -19;
 static constexpr int32_t USBIP_ERR_EIO = -5;
 static constexpr int32_t USBIP_ERR_EAGAIN = -11;
 static constexpr int32_t USBIP_ERR_ENOTSUP = -95;
+static constexpr int32_t USBIP_ERR_EACCES = -13;
 
 static constexpr uint32_t USBIP_ST_OK = 0x00;
 static constexpr uint32_t USBIP_ST_NA = 0x01;
@@ -168,7 +169,7 @@ struct UsbIpRxBridge {
 static TaskHandle_t s_serverTask = nullptr;
 static volatile bool s_running = false;
 static int s_listenFd = -1;
-static UsbIpRuntimeConfig s_runtimeCfg = {true, USBIP_SERVER_PORT_DEFAULT, USBIP_RECV_TIMEOUT_MS_DEFAULT, USBIP_IN_WAIT_TIMEOUT_MS_DEFAULT};
+static UsbIpRuntimeConfig s_runtimeCfg = {true, USBIP_SERVER_PORT_DEFAULT, USBIP_RECV_TIMEOUT_MS_DEFAULT, USBIP_IN_WAIT_TIMEOUT_MS_DEFAULT, false};
 static UsbIpServerStats s_stats = {false, USBIP_SERVER_PORT_DEFAULT, 0, 0, 0, 0, 0, 0, false};
 static UsbIpRxBridge s_rxBridge = {false, 0, 0, 0, nullptr, portMUX_INITIALIZER_UNLOCKED};
 static SemaphoreHandle_t s_rxDataSem = nullptr;
@@ -699,6 +700,11 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
                 int32_t tlen = hdr.u.cmd_submit.transfer_buffer_length;
                 if (tlen < 0) {
                     if (!sendRetSubmit(fd, hdr, USBIP_ERR_EIO, 0)) return false;
+                    continue;
+                }
+                if (s_runtimeCfg.read_only) {
+                    if (tlen > 0 && !discardIncomingBytes(fd, (size_t)tlen)) return false;
+                    if (!sendRetSubmit(fd, hdr, USBIP_ERR_EACCES, 0)) return false;
                     continue;
                 }
 

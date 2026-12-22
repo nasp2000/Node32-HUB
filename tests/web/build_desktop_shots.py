@@ -1026,7 +1026,7 @@ USB_SERVER_SEED = r"""
     '/api/usb-server-config': {
       success: true, enabled: true, port: 3240,
       recv_timeout_ms: 1200, in_wait_timeout_ms: 220,
-      allowed_clients: '192.168.1.0/24', blocked_devices: ''
+      allowed_clients: '192.168.1.0/24', blocked_devices: '', read_only: false
     },
     '/api/usb-server-status': {
       success: true, compiled: true, running: true, enabled: true,
@@ -1035,7 +1035,7 @@ USB_SERVER_SEED = r"""
       rx_bytes: 184320, tx_bytes: 96404,
       rx_bytes_per_sec: 512, tx_bytes_per_sec: 268,
       devices_dirty: false,
-      active_import_ip: '192.168.1.50', active_import_busid: '1-1'
+      active_import_ip: '192.168.1.50', active_import_busid: '1-1', read_only: false
     },
     '/api/usb-server-devices': {
       success: true,
