@@ -36,7 +36,7 @@ div.page.api-reference > div.wrap
  ├ div.actions.nav-inicio > a.btn[href='/'][data-i18n='btnHome']  ← first child
  ├ H1 "🔍 API Reference"  [data-i18n='apiRefTitle']  (English fallback)
  ├ p#apiCount[data-i18n='apiRefCount']  (count follows board language)
- ├ div.api-tabs       (only when total rows > 12 — one compact .api-tab per section)
+ ├ div.api-tbs       (only when total rows > 12 — one compact .api-tb per section)
  ├ div.api-body       (one .api-panel per group; 'on' class = visible)
  │   └ div.api-list > div.api-row-wrap*  (one per endpoint)
  │       └ div.api-row
@@ -55,7 +55,7 @@ compile time by `api_reference_renderer.h` from the single matrix in
 renderer iterates by that count, so stale counts would silently drop endpoints. Only rows whose feature flag is enabled in the built pack
 are emitted into `window._AR`.
 
-When a pack has more than ~12 rows, groups are shown as tabs (`.api-tab` +
+When a pack has more than ~12 rows, groups are shown as tabs (`.api-tb` +
 `.api-panel`). Any single section with more than 12 rows is split into 12-row chunks
 named `Section (1)`, `Section (2)`, …; the rest stay one tab per section.
 
@@ -68,7 +68,7 @@ No form inputs (`<input>`/`<select>`/submit). All interaction:
 | Control | Behaviour |
 |---|---|
 | 🏠 Home link (`btnHome`) | link `/` — first child of `.wrap` |
-| `.api-tab` button | switch visible `.api-panel` (only rendered when `total > 12`); compact TDK-style rectangular button (no pill), overrides core.css `!important` |
+| `.api-tb` button | switch visible `.api-panel` (only rendered when `total > 12`); compact TDK-style rectangular button (no pill), overrides core.css `!important` |
 | `.api-route` link (GET) | `preventDefault` → `fetch(route,{cache:'no-store'})` → pretty-printed JSON (raw-text fallback) shown in `<pre class="api-pre">`; click again toggles; on network error opens route in new tab |
 | `.api-route` link (POST/DEL) | shows a pretty-printed method/URL note inline (no accidental write) and keeps the route available |
 

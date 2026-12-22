@@ -6,10 +6,10 @@
 // Data (_AR) is injected by the renderer (pack-filtered, compile-time).
 static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
 <style>
-.api-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.api-tbs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
 /* TDK-style compact tab buttons (not pill): override core.css !important button rules */
-.api-reference .api-tab{flex:1 1 140px;min-width:110px;max-width:240px;margin:0;border:2px solid #1e40af;border-radius:8px!important;background:#0f172a;color:#93c5fd;padding:6px 8px!important;min-height:34px!important;font-size:12px!important;line-height:1.2;cursor:pointer;transition:all .2s ease;text-align:center;white-space:normal;overflow-wrap:anywhere;display:inline-flex;align-items:center;justify-content:center}
-.api-reference .api-tab.on{background:#1d4ed8;color:#fff;border-color:#3b82f6;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
+.api-reference .api-tb{flex:1 1 140px!important;min-width:110px!important;max-width:240px;width:auto!important;margin:0!important;border:2px solid #1e40af;border-radius:8px!important;background:#0f172a;color:#93c5fd;padding:6px 8px!important;min-height:34px!important;height:auto!important;font-size:12px!important;line-height:1.2;cursor:pointer;transition:all .2s ease;text-align:center;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere;word-break:break-word;display:inline-flex!important;align-items:center;justify-content:center}
+.api-reference .api-tb.on{background:#1d4ed8;color:#fff;border-color:#3b82f6;box-shadow:0 0 0 1px rgba(96,165,250,.35) inset}
 .api-panel{display:none}
 .api-panel.on{display:block}
 .api-list{list-style:none;margin:0;padding:0}
@@ -24,13 +24,13 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
 .api-empty{color:#94a3b8;padding:16px 0}
 .api-pre{background:#020617;color:#67e8f9;font-size:11px;white-space:pre;overflow-x:auto;margin:6px 0 0;padding:10px 12px;border-radius:6px;border:1px solid #1e293b;max-height:320px;overflow-y:auto;text-align:left;width:100%;line-height:1.45}
 .api-row-wrap{border-bottom:1px solid #1e293b}.api-row-wrap:last-child{border-bottom:none}.api-row-wrap .api-row{border-bottom:none}
-@media(max-width:480px){.api-reference .api-tab{min-width:96px;max-width:none;padding:5px 6px!important;font-size:12px!important;min-height:34px!important}}
+@media(max-width:480px){.api-reference .api-tb{min-width:96px!important;max-width:none;padding:5px 6px!important;font-size:12px!important;min-height:34px!important}}
 </style>
 <div class='page api-reference'><div class='wrap'>
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome'>&#127968; Home</a></div>
 <h1 data-i18n='apiRefTitle'>&#128268; API Reference</h1>
 <p class='cnt' id='apiCount'></p>
-<div id='apiTabs' class='api-tabs'></div>
+<div id='apiTabs' class='api-tbs'></div>
 <div id='apiBody'></div>
 <script>
 (function(){
@@ -72,8 +72,8 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
   function show(i){
     var ps=body.querySelectorAll('.api-panel');
     for(var k=0;k<ps.length;k++) ps[k].className='api-panel'+(k===i?' on':'');
-    var bs=tabs.querySelectorAll('.api-tab');
-    for(var k=0;k<bs.length;k++) bs[k].className='api-tab'+(k===i?' on':'');
+    var bs=tabs.querySelectorAll('.api-tb');
+    for(var k=0;k<bs.length;k++) bs[k].className='api-tb'+(k===i?' on':'');
   }
   var groups=[];
   for(var i=0;i<S.length;i++) groups.push(S[i]);
@@ -84,7 +84,7 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
   }
   function refreshLabels(){
     if(c){ var L=window._lang||window.__lang; var tpl=(L&&L.apiRefCount)||('{n} APIs'); c.textContent=tpl.replace('{n}', String(total)); }
-    var bs=tabs.querySelectorAll('.api-tab');
+    var bs=tabs.querySelectorAll('.api-tb');
     for(var k=0;k<bs.length;k++){ var gi=parseInt(bs[k].getAttribute('data-gi')||'-1',10); if(gi>=0 && groups[gi]) bs[k].textContent=secLabel(groups[gi]); }
     var hs=body.querySelectorAll('.api-sec-h');
     for(var k=0;k<hs.length;k++){ var gi2=parseInt(hs[k].getAttribute('data-gi')||'-1',10); if(gi2>=0 && groups[gi2]) hs[k].textContent=secLabel(groups[gi2]); }
@@ -92,7 +92,7 @@ static const char API_REFERENCE_PAGE[] PROGMEM = R"rawliteral(
   for(var gi=0;gi<groups.length;gi++){
     (function(idx,sec){
       if(useTabs){
-        var b=document.createElement('button'); b.type='button'; b.className='api-tab'+(idx===0?' on':'');
+        var b=document.createElement('button'); b.type='button'; b.className='api-tb'+(idx===0?' on':'');
         b.setAttribute('data-gi', String(idx));
         b.textContent=secLabel(sec);
         b.addEventListener('click',function(){show(idx);});

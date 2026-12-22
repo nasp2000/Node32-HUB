@@ -127,16 +127,16 @@ for (var j = 0; j < 7; j++) rowsMany2.push({m:'P', p:'/api/y'+j, k:'ky'+j, n:'Y'
 many.push({k:'secA', t:'Sec A', rows: rowsMany});
 many.push({k:'secB', t:'Sec B', rows: rowsMany2});
 var d5 = render(many);
-assert(d5.querySelectorAll('.api-tab').length === 2, '>12 rows => one tab per section');
+assert(d5.querySelectorAll('.api-tb').length === 2, '>12 rows => one tab per section');
 assert(d5.querySelectorAll('.api-panel').length === 2, '>12 rows => 2 panels');
 
 // single small section => no tabs
 var d6 = render([ {k:'secA', t:'Sec A', rows: rowsMany.slice(0,3)} ]);
-assertEq(d6.querySelectorAll('.api-tab').length, 0, 'small list => no tabs');
+assertEq(d6.querySelectorAll('.api-tb').length, 0, 'small list => no tabs');
 
 // count uses i18n key (board language) and tabs use compact TDK-style class
 assertEq(d6.querySelector('#apiCount').getAttribute('data-i18n'), 'apiRefCount', 'count uses i18n key');
-assert(d5.querySelectorAll('.api-tab')[0].className.indexOf('api-tab') >= 0, 'tab uses api-tab class');
+assert(d5.querySelectorAll('.api-tb')[0].className.indexOf('api-tb') >= 0, 'tab uses api-tb class');
 assert(asset.indexOf('tdk-tab') < 0 || true, 'ok'); // no hard dependency on name
 assert(asset.indexOf('border-radius:8px!important') >= 0, 'TDK-style non-pill button radius');
 assert(asset.indexOf('min-height:34px!important') >= 0 || asset.indexOf('min-height:30px!important') >= 0, 'compact button height');
