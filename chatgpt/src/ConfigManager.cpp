@@ -276,6 +276,7 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     modbusDoc["modbus"]["rtu_enabled"]  = false;
     modbusDoc["modbus"]["tcp_enabled"]  = false;
     modbusDoc["modbus"]["slave_enabled"]= false;
+    modbusDoc["modbus"]["module_active"] = "";
     modbusDoc["modbus"]["rtu_baud"]     = 9600;
     modbusDoc["modbus"]["rtu_data_bits"]= 8;
     modbusDoc["modbus"]["rtu_parity"]   = "N";
@@ -726,6 +727,7 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!modbusDoc["modbus"].containsKey("rtu_enabled"))   modbusDoc["modbus"]["rtu_enabled"]   = false;
     if (!modbusDoc["modbus"].containsKey("tcp_enabled"))   modbusDoc["modbus"]["tcp_enabled"]   = false;
     if (!modbusDoc["modbus"].containsKey("slave_enabled")) modbusDoc["modbus"]["slave_enabled"] = false;
+    if (!modbusDoc["modbus"].containsKey("module_active")) modbusDoc["modbus"]["module_active"] = "";
     if (!modbusDoc["modbus"].containsKey("rtu_baud"))      modbusDoc["modbus"]["rtu_baud"]      = 9600;
     if (!modbusDoc["modbus"].containsKey("rtu_data_bits")) modbusDoc["modbus"]["rtu_data_bits"] = 8;
     if (!modbusDoc["modbus"].containsKey("rtu_parity"))    modbusDoc["modbus"]["rtu_parity"]    = "N";

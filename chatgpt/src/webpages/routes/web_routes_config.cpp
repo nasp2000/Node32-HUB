@@ -23,6 +23,10 @@
 #include "../handlers/rs232_template_handler.h"
 #include "../handlers_unified/rs232_handler.h"
 #include "../handlers_unified/rs232_modules_handler.h"
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
+#include "../handlers_unified/tcp_modules_handler.h"
+#include "../assets/page_protocols_asset.h"
+#endif
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
 #include "../renderers/email_page_renderer.h"
 #endif
@@ -92,6 +96,10 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
     registerApiRoute("POST", "/api/rs232/persist-current-template", handleRs232PersistCurrentTemplatePost);
     registerApiRoute("GET",  "/api/rs232-modules", handleRs232ModulesGet);
     registerApiRoute("POST", "/api/rs232-modules", handleRs232ModulesPost);
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
+    registerApiRoute("GET",  "/api/tcp-modules", handleTcpModulesGet);
+    registerApiRoute("POST", "/api/tcp-modules", handleTcpModulesPost);
+#endif
     registerRs232TemplateRoutes(server, context);
 #endif
 
@@ -234,6 +242,34 @@ void registerConfigRoutes(AsyncWebServer& server, const WebRouteContext& context
 #endif
     });
 #endif // ENABLE_RS232 || ENABLE_SNIFFER (and not hidden by the pack)
+
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
+    registerPageGet("/protocols", [&context](AsyncWebServerRequest* request) {
+        if (!context.ensureBasicAuth(request)) return;
+        if (sendNotModifiedIfCached(request)) return;
+        if (!context.allowHtmlClient(request)) return;
+
+        AsyncResponseStream* response = request->beginResponseStream("text/html; charset=utf-8");
+        if (!response) {
+            context.decrementActiveHtmlSessions();
+            request->send(500, "text/plain", "Internal Server Error");
+            return;
+        }
+        response->addHeader("ETag", FIRMWARE_BUILD);
+        response->addHeader("Cache-Control", "private, max-age=15, must-revalidate");
+        response->addHeader("Content-Language", activeLangCode);
+        size_t bytes = 0;
+        bytes += streamPageShellStart(*response, "Protocols");
+        response->print(FPSTR(PAGE_PROTOCOLS_HTML));
+        bytes += strlen_P(PAGE_PROTOCOLS_HTML);
+        bytes += streamAutoJsFooter(*response);
+        bytes += streamPageShellEnd(*response);
+        request->send(response);
+#ifndef QUIET_HTTP_LOGS
+        context.logServed(request, "/protocols", bytes, false);
+#endif
+    });
+#endif // PACK_NODE32_TCP
 
 #if ENABLE_MQ135==1
     registerPageGet("/mq135-config", [&context](AsyncWebServerRequest* request) {

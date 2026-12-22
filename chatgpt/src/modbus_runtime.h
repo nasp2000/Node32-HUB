@@ -34,7 +34,12 @@ void modbusSaveDevicesToConfig();
 // True when at least one loaded device is an enabled S7comm PLC. The Modbus
 // master flag gates the poll task, but S7 lives in the same section: a board
 // with only S7 PLCs must still poll (and is not "Modbus disabled" then).
+bool modbusAnyEnabledProtocol(uint8_t protocol);
 bool modbusAnyEnabledS7();
+bool modbusAnyEnabledOmron();
+bool modbusShouldRunPollTask();
+bool modbusShouldRunSlave();
+void modbusRuntimeApplyActiveProtocol();
 
 // True when an interface can carry an IP socket (STA connected, or Ethernet
 // with an address). The TCP poll client and the slave server both wait for
@@ -44,7 +49,12 @@ bool modbusNetReady();
 #else // ENABLE_MODBUS==0 — stubs
 
 static inline uint8_t modbusLoadDevicesFromConfig() { return 0; }
+static inline bool    modbusAnyEnabledProtocol(uint8_t) { return false; }
 static inline bool    modbusAnyEnabledS7()           { return false; }
+static inline bool    modbusAnyEnabledOmron()        { return false; }
+static inline bool    modbusShouldRunPollTask()      { return false; }
+static inline bool    modbusShouldRunSlave()         { return false; }
+static inline void    modbusRuntimeApplyActiveProtocol() {}
 static inline void    modbusSaveDevicesToConfig()    {}
 
 #endif // ENABLE_MODBUS==1

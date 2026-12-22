@@ -15,6 +15,7 @@
 #include "../../psram_helpers.h"
 #include "../../config_manager_runtime.h"
 #include "../../modbus_runtime.h"
+#include "../../tcp_modules.h"
 #include "../../modbus_poll.h"
 #include "feature_flags.h"
 #include "../../modbus_core.h"
@@ -286,6 +287,11 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     // swap it in: a failure never leaves a half-written config behind.
     SpiRamJsonDocument outDoc(MODBUS_SECTION_POOL_BYTES + 16384);   // rebuilt copy, plus headroom for add()
     JsonObject mbCfg = outDoc.createNestedObject("modbus");
+    {
+        JsonVariant _oldMb = configManager.getSection("modbus");
+        if (_oldMb.is<JsonObject>() && _oldMb.containsKey("module_active"))
+            mbCfg["module_active"] = _oldMb["module_active"].as<String>();
+    }
     mbCfg["enabled"]       = incoming["enabled"]       | false;
     mbCfg["rtu_enabled"]   = incoming["rtu_enabled"]   | false;
     mbCfg["tcp_enabled"]   = incoming["tcp_enabled"]   | false;
@@ -402,7 +408,7 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
     modbusLoadDevicesFromConfig();
     bool mbEn    = mbCfg["enabled"]    | false;
     bool mbRtuEn = mbCfg["rtu_enabled"] | false;
-    if (mbEn && mbRtuEn) {
+    if (mbEn && mbRtuEn && tcpModuleAllowsProtocol(0u)) {
         ModbusRtuConfig mbRtuCfg;
         mbRtuCfg.baud     = mbCfg["rtu_baud"]      | (uint32_t)9600;
         mbRtuCfg.dataBits = mbCfg["rtu_data_bits"] | (uint8_t)8;
@@ -413,13 +419,13 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
         modbusRtuEnd();
         modbusRtuBegin(mbRtuCfg);
     }
-    // S7 PLCs share this section: an enabled one keeps the poll task running
-    // even with the Modbus master switch off.
-    const bool anyS7 = modbusAnyEnabledS7();
-    if ((mbEn || anyS7) && g_modbusDeviceCount > 0) {
+    // The active protocol module (Modbus TCP / S7 / Omron) owns the poll task:
+    // enabled devices of the other protocols stay saved but are not polled.
+    const bool shouldPoll = modbusShouldRunPollTask();
+    if (shouldPoll && g_modbusDeviceCount > 0) {
         if (modbusPollIsRunning()) modbusPollStop();
         modbusPollBegin(g_modbusDevices, g_modbusDeviceCount);
-    } else if (!mbEn && !anyS7 && modbusPollIsRunning()) {
+    } else if (!shouldPoll && modbusPollIsRunning()) {
         modbusPollStop();
     }
     sendVirtualMessage(F("Modbus config saved via web"), INFO);

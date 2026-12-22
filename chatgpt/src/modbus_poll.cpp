@@ -14,6 +14,7 @@
 #include "feature_flags.h"
 #include "modbus_tcp.h" // TCP client for isTcp devices
 #include "modbus_runtime.h" // g_modbusMutex
+#include "tcp_modules.h"    // one active protocol module at a time (Node32-TCP)
 #include "modbus_block.h" // contiguous reads (one request per block)
 #include "modbus_rx_line.h"
 #if ENABLE_S7_CLIENT == 1
@@ -322,6 +323,7 @@ static void _pollDeviceS7(ModbusDevice& dev, uint8_t devIndex) {
 
 static void _pollDevice(ModbusDevice& dev) {
     if (!dev.enabled || dev.registerCount == 0) return;
+    if (!tcpModuleAllowsProtocol(dev.protocol)) return;
 #if ENABLE_S7_CLIENT == 1
 #if ENABLE_OMRON_CLIENT == 1
     if (dev.protocol == 2) {
@@ -402,6 +404,7 @@ static void _pollTask(void* /*param*/) {
             for (uint8_t i = 0; i < _deviceCount; i++) {
                 ModbusDevice& dev = _devices[i];
                 if (!dev.enabled) continue;
+                if (!tcpModuleAllowsProtocol(dev.protocol)) continue;
                 // Skip TCP devices with no host configured
                 if (dev.isTcp && !dev.tcpHost[0]) continue;
                 // Skip RTU devices if UART1 is not ready
@@ -440,6 +443,7 @@ void modbusPollBegin(ModbusDevice* devices, uint8_t count) {
 
 bool s7PollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint8_t* itemError) {
 #if ENABLE_S7_CLIENT == 1
+    if (!tcpModuleAllowsProtocol(1u)) return false;
     if (!_devices || deviceIndex >= _deviceCount || _deviceCount == 0) return false;
     ModbusDevice& dev = _devices[deviceIndex];
     if (dev.protocol != 1 || !dev.enabled) return false;
@@ -467,6 +471,7 @@ bool s7PollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint8_
 
 bool omronPollWriteValue(uint8_t deviceIndex, uint16_t word, uint16_t value, uint16_t* endCode) {
 #if ENABLE_OMRON_CLIENT == 1
+    if (!tcpModuleAllowsProtocol(2u)) return false;
     if (!_devices || _deviceCount == 0 || deviceIndex >= _deviceCount) return false;
     ModbusDevice& dev = _devices[deviceIndex];
     if (dev.protocol != 2 || !dev.enabled) return false;

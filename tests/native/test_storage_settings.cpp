@@ -385,3 +385,43 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(page.find("/api/usb-server-reset-slot") != std::string::npos);
     CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("handleUsbServerResetSlotPost") != std::string::npos);
 }
+
+TEST_CASE("Node32-TCP protocol modules: one active module at a time plus independent sniffer") {
+    const std::string hdr = readSrc("tcp_modules.h");
+    CHECK(hdr.find("TCP_MOD_MODBUS_TCP") != std::string::npos);
+    CHECK(hdr.find("TCP_MOD_S7") != std::string::npos);
+    CHECK(hdr.find("TCP_MOD_OMRON") != std::string::npos);
+    CHECK(hdr.find("tcpModuleAllowsProtocol") != std::string::npos);
+    const std::string cpp = readSrc("tcp_modules.cpp");
+    CHECK(cpp.find("configManager.setModbusModuleActive") != std::string::npos);
+    CHECK(cpp.find("modbusRuntimeApplyActiveProtocol()") != std::string::npos);
+    CHECK(cpp.find("if (proto == 0u) return TCP_MOD_MODBUS_TCP") != std::string::npos);
+    CHECK(cpp.find("deriveFromDevices") != std::string::npos);
+    const std::string poll = readSrc("modbus_poll.cpp");
+    CHECK(poll.find("if (!tcpModuleAllowsProtocol(dev.protocol)) return;") != std::string::npos);
+    const std::string runtime = readSrc("modbus_runtime.cpp");
+    CHECK(runtime.find("bool modbusShouldRunPollTask()") != std::string::npos);
+    CHECK(runtime.find("bool modbusShouldRunSlave()") != std::string::npos);
+    CHECK(runtime.find("modbusAnyEnabledOmron") != std::string::npos);
+    const std::string cfg = readSrc("ConfigManager.h");
+    CHECK(cfg.find("getModbusModuleActive") != std::string::npos);
+    CHECK(cfg.find("setModbusModuleFlags") != std::string::npos);
+    const std::string h = readSrc("webpages/handlers_unified/tcp_modules_handler.cpp");
+    CHECK(h.find("action == \"activate\"") != std::string::npos);
+    CHECK(h.find("handleTcpModulesGet") != std::string::npos);
+    const std::string page = readSrc("webpages/assets/page_protocols_asset.h");
+    CHECK(page.find("PAGE_PROTOCOLS_HTML") != std::string::npos);
+    CHECK(page.find("/api/tcp-modules") != std::string::npos);
+    const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
+    CHECK(home.find("homeProtocols") != std::string::npos);
+    CHECK(home.find("tcpModulesActive()") != std::string::npos);
+    CHECK(home.find("tcpModulesActive() == TCP_MOD_MODBUS_TCP") != std::string::npos);
+    const std::string routes = readSrc("webpages/routes/web_routes_config.cpp");
+    CHECK(routes.find("/api/tcp-modules") != std::string::npos);
+    CHECK(routes.find("registerPageGet(\"/protocols\"") != std::string::npos);
+    const std::string handler = readSrc("webpages/handlers_unified/modbus_handler.cpp");
+    CHECK(handler.find("module_active") != std::string::npos);
+    CHECK(handler.find("modbusShouldRunPollTask()") != std::string::npos);
+    const std::string hud = readSrc("webpages/handlers_unified/modbus_handler.cpp");
+    CHECK(hud.find("tcpModuleAllowsProtocol(0u)") != std::string::npos);
+}

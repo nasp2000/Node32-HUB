@@ -2134,6 +2134,30 @@ public:
         config["rs232"]["module_active"] = id;
         markDirtyAndScheduleSave();
     }
+    // ---- Node32-TCP protocol modules (Modbus TCP / S7 / Omron: one at a time) ----
+    String getModbusModuleActive() {
+#if ENABLE_MODBUS==1
+        if (!modbusDoc.containsKey("modbus") || !modbusDoc["modbus"].containsKey("module_active")) return String("");
+        return modbusDoc["modbus"]["module_active"].as<String>();
+#else
+        return String("");
+#endif
+    }
+    void setModbusModuleActive(const String& id) {
+#if ENABLE_MODBUS==1
+        if (!modbusDoc["modbus"].is<JsonObject>()) modbusDoc["modbus"] = JsonObject();
+        modbusDoc["modbus"]["module_active"] = id;
+        markDirtyAndScheduleSave();
+#endif
+    }
+    void setModbusModuleFlags(bool enabled, bool tcpEnabled) {
+#if ENABLE_MODBUS==1
+        if (!modbusDoc["modbus"].is<JsonObject>()) modbusDoc["modbus"] = JsonObject();
+        modbusDoc["modbus"]["enabled"] = enabled;
+        modbusDoc["modbus"]["tcp_enabled"] = tcpEnabled;
+        markDirtyAndScheduleSave();
+#endif
+    }
     // Key must have static lifetime: ArduinoJson stores the const char* by
     // reference, so a temporary String's c_str() left a dangling key that
     // corrupted the rs232 object (the checkboxes reverted immediately).

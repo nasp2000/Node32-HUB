@@ -4,6 +4,7 @@
 #include "heap_trace.h"
 #include "diag_trace.h"
 #include "littlefs_manager.h" // littlefsBegin() — no-SD crash-log fallback
+#include "tcp_modules.h"
 #if ENABLE_NET_SNIFFER==1
 #include "net_sniffer.h"
 #include "net_sniffer_integration.h"
@@ -181,11 +182,12 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
 #if ENABLE_MODBUS==1
     // Modbus init: RTU (UART1) and/or TCP polling task.
     {
+        tcpModulesBegin();
         JsonVariant mbSec = configManager.getSection("modbus");
         bool mbEn    = mbSec["enabled"].as<bool>();
         bool mbRtuEn = mbSec["rtu_enabled"].as<bool>();
 
-        if (mbEn && mbRtuEn) {
+        if (mbEn && mbRtuEn && tcpModuleAllowsProtocol(0u)) {
             ModbusRtuConfig mbCfg;
             mbCfg.baud     = mbSec["rtu_baud"]      | (uint32_t)9600;
             mbCfg.dataBits = mbSec["rtu_data_bits"] | (uint8_t)8;
@@ -216,7 +218,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             netSnifferIntegrationReloadConfig();
 #endif
             uint8_t devCount = modbusLoadDevicesFromConfig();
-            if (devCount > 0 && (mbEn || modbusAnyEnabledS7())) {
+            if (devCount > 0 && modbusShouldRunPollTask()) {
                 // Wrapper: every poll line goes into the RX ring (the "Receção de Dados"
                 // page) AND through the recipient rules, so an alert on a PLC value leaves
                 // within the 5 s window instead of waiting for an RS232 email cycle.
@@ -239,7 +241,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
         // Modbus slave mode: respond to external master requests with sensor readings.
         // RTU slave shares UART1 with the RTU master -- recommended to use TCP slave
         // when RTU master is also active, to avoid bus contention.
-        bool mbSlaveEn = mbEn && mbSec["slave_enabled"].as<bool>();
+        bool mbSlaveEn = modbusShouldRunSlave();
         if (mbSlaveEn) {
             bool     slaveRtu = mbRtuEn;  // RTU slave mirrors RTU master setting
             bool     slaveTcp = mbSec["tcp_enabled"].as<bool>();

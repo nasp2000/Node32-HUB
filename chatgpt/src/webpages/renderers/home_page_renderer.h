@@ -6,6 +6,7 @@
 #include "../../feature_flags.h"
 #include "../../grbl_sender.h"
 #include "../../rs232_modules.h"
+#include "../../tcp_modules.h"
 #include "../assets/fragments_system_asset.h"
 
 extern ConfigManager configManager;
@@ -56,6 +57,11 @@ inline String buildHomePageEtag() {
     etag += rs232ModuleHidden(RS232_MOD_STRUCTURES) ? '1' : '0';
     etag += rs232ModuleHidden(RS232_MOD_IPG) ? '1' : '0';
     etag += rs232ModuleHidden(RS232_MOD_RAMBOX) ? '1' : '0';
+#endif
+#if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
+    // One active protocol module: changing it swaps the Home module button.
+    etag += F("|p");
+    etag += tcpModuleKey(tcpModulesActive());
 #endif
     return etag;
 }
@@ -259,15 +265,19 @@ inline void streamHomePageToPrint(Print& out,
 #endif
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_NODE32_TCP)
                 // Modbus is a module in this pack: config page + live data, not in Networks/Monitoring.
-                out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
+                out.print(F("<a href='/protocols' class='btn' style='background:#0f5298;border-color:#ffffff' data-i18n='homeProtocols'>&#129513; Protocols</a>"));
+                {
+                    const TcpModuleId _tcpActive = tcpModulesActive();
+                    if (_tcpActive == TCP_MOD_MODBUS_TCP) {
+                        out.print(F("<a href='/modbus-tcp' class='btn' style='background:#0f5298;border-color:#ffffff'>&#127760; Modbus TCP</a>"));
+                    } else if (_tcpActive == TCP_MOD_S7) {
+                        out.print(F("<a href='/s7' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128268; S7 / Siemens</a>"));
+                    } else if (_tcpActive == TCP_MOD_OMRON) {
+                        out.print(F("<a href='/omron' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Omron / FINS</a>"));
+                    }
+                }
 #if ENABLE_NET_SNIFFER==1
                 out.print(F("<a href='/net-sniffer' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Network Sniffer</a>"));
-#endif
-#if ENABLE_S7_CLIENT==1
-                out.print(F("<a href='/s7' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128268; S7 / Siemens</a>"));
-#if ENABLE_OMRON_CLIENT==1
-                out.print(F("<a href='/omron' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Omron / FINS</a>"));
-#endif
 #endif
 #if ENABLE_MODBUS==1
                 {
@@ -277,7 +287,8 @@ inline void streamHomePageToPrint(Print& out,
                     // gets the Live page.
                     // Live is the Modbus view: it only exists while Modbus is on.
                     // (An S7-only board keeps polling, but without a Live page.)
-                    bool _mbActive = _mbSec["enabled"].as<bool>() &&
+                    bool _mbActive = (tcpModulesActive() == TCP_MOD_MODBUS_TCP) &&
+                                     _mbSec["enabled"].as<bool>() &&
                                      (_mbSec["rtu_enabled"].as<bool>() || _mbSec["tcp_enabled"].as<bool>() ||
                                       _mbSec["slave_enabled"].as<bool>());
                     if (_mbActive) {

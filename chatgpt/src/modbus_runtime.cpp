@@ -7,6 +7,9 @@
 #include "feature_flags.h"
 #if ENABLE_MODBUS==1
 
+#include "tcp_modules.h"
+#include "modbus_poll.h"
+#include "modbus_slave.h"
 #include "config_manager_runtime.h"
 #include "log.h"            // LogLevel (INFO/ERROR) for the allocation message
 #include "feature_flags.h"
@@ -55,11 +58,67 @@ bool modbusDevicesInit() {
     return true;
 }
 
-bool modbusAnyEnabledS7() {
-    for (uint8_t i = 0; i < g_modbusDeviceCount; ++i) {
-        if (g_modbusDevices[i].protocol == 1 && g_modbusDevices[i].enabled) return true;
+bool modbusAnyEnabledProtocol(uint8_t protocol) {
+    if (!g_modbusDevices || g_modbusDeviceCount == 0) return false;
+    for (uint8_t i = 0; i < g_modbusDeviceCount && i < MODBUS_MAX_DEVICES; ++i) {
+        if (g_modbusDevices[i].enabled && g_modbusDevices[i].protocol == protocol) return true;
     }
     return false;
+}
+
+bool modbusAnyEnabledS7() {
+    return modbusAnyEnabledProtocol(1u);
+}
+
+bool modbusAnyEnabledOmron() {
+    return modbusAnyEnabledProtocol(2u);
+}
+
+bool modbusShouldRunPollTask() {
+    JsonVariant sec = configManager.getSection("modbus");
+    bool mbEn = sec.is<JsonObject>() ? (bool)(sec["enabled"] | false) : false;
+#if TCP_MODULES_ACTIVE_BUILD
+    const TcpModuleId a = tcpModulesActive();
+    if (a == TCP_MOD_MODBUS_TCP) return mbEn && modbusAnyEnabledProtocol(0u);
+    if (a == TCP_MOD_S7)         return modbusAnyEnabledProtocol(1u);
+    if (a == TCP_MOD_OMRON)      return modbusAnyEnabledProtocol(2u);
+    return false;
+#else
+    return mbEn || modbusAnyEnabledS7();
+#endif
+}
+
+bool modbusShouldRunSlave() {
+    if (!tcpModuleAllowsProtocol(0u)) return false;
+    JsonVariant sec = configManager.getSection("modbus");
+    if (!sec.is<JsonObject>()) return false;
+    bool mbEn = sec["enabled"] | false;
+    bool slaveEn = sec["slave_enabled"] | false;
+    bool rtuEn = sec["rtu_enabled"] | false;
+    bool tcpEn = sec["tcp_enabled"] | false;
+    return mbEn && slaveEn && (rtuEn || tcpEn);
+}
+
+void modbusRuntimeApplyActiveProtocol() {
+    if (modbusPollIsRunning()) modbusPollStop();
+#if ENABLE_MODBUS_SLAVE==1
+    modbusSlaveEnd();
+#endif
+    modbusLoadDevicesFromConfig();
+#if ENABLE_MODBUS_SLAVE==1
+    if (modbusShouldRunSlave()) {
+        JsonVariant mbSec = configManager.getSection("modbus");
+        bool     slaveRtu = mbSec["rtu_enabled"] | false;
+        bool     slaveTcp = mbSec["tcp_enabled"] | false;
+        uint8_t  slaveId  = mbSec["slave_id"] | (uint8_t)1;
+        int8_t   dePin    = mbSec["rtu_de_pin"] | (int8_t)-1;
+        uint32_t slaveBaud = mbSec["rtu_baud"] | (uint32_t)9600;
+        modbusSlaveBegin(slaveId, slaveRtu, slaveTcp, dePin, slaveBaud, 502);
+    }
+#endif
+    if (modbusShouldRunPollTask() && g_modbusDeviceCount > 0) {
+        modbusPollBegin(g_modbusDevices, g_modbusDeviceCount);
+    }
 }
 
 uint8_t modbusLoadDevicesFromConfig() {
