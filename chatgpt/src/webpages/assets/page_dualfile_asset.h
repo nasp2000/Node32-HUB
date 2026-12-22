@@ -75,7 +75,7 @@ body{background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe
 #menu-bar .menu-item{display:inline-flex;align-items:center;padding:4px 12px;color:#94a3b8;cursor:pointer;font-size:12px;border-right:1px solid #1e293b}
 #menu-bar .menu-item:hover,#menu-bar .menu-item.open{background:#1e293b;color:#e2e8f0}
 #menu-bar .menu-item.focused{background:#1e293b;color:#60a5fa}
-#menu-dropdown{position:absolute;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:4px;min-width:160px;z-index:9995;display:none;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
+#menu-dropdown{position:fixed;top:0;left:0;background:#0f172a;border:1px solid #334155;border-radius:4px;min-width:160px;z-index:9995;display:none;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
 #menu-dropdown .md-item{display:block;padding:6px 14px;color:#e2e8f0;font-size:12px;cursor:pointer;white-space:nowrap}
 #menu-dropdown .md-item:hover{background:#1e293b;color:#60a5fa}
 #menu-dropdown .md-sep{height:1px;background:#334155;margin:3px 8px}
@@ -776,6 +776,7 @@ var menuDefs = {
     { label: 'sep' },
     { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
     { label: 'Upload', action: uploadFile },
+    { label: 'FTP Upload', action: function(){ window.open('/ftp','_blank'); } },
     { label: 'sep' },
     { label: 'Exit (F10)', action: function(){ window.close(); } }
   ],
@@ -813,16 +814,24 @@ function openMenu(name){
   }
   dd.innerHTML=html;
   var els=document.querySelectorAll('#menu-bar .menu-item');
+  var anchor=null;
   for(var j=0;j<els.length;j++){
     if(els[j].getAttribute('data-menu')===name){
       els[j].classList.add('open');
-      var rect=els[j].getBoundingClientRect();
-      dd.style.left=rect.left+'px';
-      dd.style.top=rect.bottom+'px';
+      anchor=els[j];
       break;
     }
   }
   dd.style.display='block';
+  if(anchor){
+    var rect=anchor.getBoundingClientRect();
+    var w=dd.offsetWidth||160;
+    var h=dd.offsetHeight||0;
+    var vw=window.innerWidth||document.documentElement.clientWidth||1024;
+    var vh=window.innerHeight||document.documentElement.clientHeight||768;
+    dd.style.left=Math.max(8,Math.min(rect.left,vw-w-8))+'px';
+    dd.style.top=(rect.bottom+h<=vh?rect.bottom:Math.max(8,rect.top-h))+'px';
+  }
   dd.onclick=function(e){
     var t=e.target;
     if(t.classList.contains('md-item')){
@@ -885,6 +894,12 @@ document.addEventListener('keydown',function(e){
     if(e.ctrlKey&&(e.key==='u'||e.key==='U')){e.preventDefault();swapPanels();return;}
     if(e.altKey&&e.key==='F1'){e.preventDefault();cycleStorage('left');return;}
     if(e.altKey&&e.key==='F2'){e.preventDefault();cycleStorage('right');return;}
+    return;
+  }
+  // Function keys work even while an input has focus (e.g. autofocused command line)
+  if(e.key&&/^F([1-9]|10)$/.test(e.key)){
+    e.preventDefault();
+    doFKey(parseInt(e.key.substring(1),10));
     return;
   }
   // Quick search: printable chars when not focused on input
@@ -984,21 +999,6 @@ document.addEventListener('keydown',function(e){
       closeHelp();
       closeMenu();
       break;
-    case'F1':e.preventDefault();openHelp();break;
-    case'F2':e.preventDefault();openMenu('file');break;
-    case'F3':e.preventDefault();if(p.entries[p.cursor])viewFile(state.active,p.cursor);break;
-    case'F4':e.preventDefault();
-      if(p.entries[p.cursor]&&!p.entries[p.cursor].d){
-        var path=p.path;if(path!='/')path+='/';path+=p.entries[p.cursor].n;
-        openEditor(p.entries[p.cursor].n,path,p.storage);
-      }else customAlert('Select a file to edit.');
-      break;
-    case'F5':e.preventDefault();copySelected();break;
-    case'F6':e.preventDefault();renameFile();break;
-    case'F7':e.preventDefault();createDir();break;
-    case'F8':e.preventDefault();deleteSelected();break;
-    case'F9':e.preventDefault();openMenu('file');break;
-    case'F10':e.preventDefault();window.close();break;
     // Numpad selection
     case'+':e.preventDefault();selectByWildcard('Select by pattern: (*.gcode)',true);break;
     case'-':e.preventDefault();selectByWildcard('Unselect by pattern: (*.txt)',false);break;

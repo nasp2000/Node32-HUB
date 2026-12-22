@@ -263,6 +263,14 @@ TEST_CASE("T59b: pack names and home hero subtitles") {
     CHECK(tcp.find("#define PACK_BRAND_NAME    \"Node32-TCP\"") != std::string::npos);
     CHECK(tcp.find("#define PACK_EMAIL_SUBJECT \"Node32-TCP\"") != std::string::npos);
     CHECK(tcp.find("Node32-Ethernet") == std::string::npos);
+    const std::string usbServer = readSrc("../packs/pack_p4_usb_server.h");
+    CHECK(usbServer.find("#define PACK_SYSTEM_NAME \"Node32-USBServer\"") != std::string::npos);
+    CHECK(usbServer.find("#define PACK_BRAND_NAME \"Node32-USBServer\"") != std::string::npos);
+    CHECK(usbServer.find("#define PACK_EMAIL_SUBJECT \"Node32-USBServer\"") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_FTP_CLIENT 1") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_PAGE_FTP 1") != std::string::npos);
+    const std::string autoJs = readSrc("webpages/auto_js.h");
+    CHECK(autoJs.find("PACK_P4_USB_SERVER") == std::string::npos);
     const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
     CHECK(home.find("TCP/IP Automation Node") != std::string::npos);
     CHECK(home.find("RS232 Automation Node") != std::string::npos);

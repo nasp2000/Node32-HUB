@@ -336,6 +336,7 @@ function run() {
     is(dd.style.display, 'block', 'dropdown is visible');
     ok(dd.innerHTML.indexOf('View') >= 0);
     ok(dd.innerHTML.indexOf('Upload') >= 0, 'Upload menu item present');
+    ok(dd.innerHTML.indexOf('FTP Upload') >= 0, 'FTP Upload menu item present');
     ok(dd.innerHTML.indexOf('Download') >= 0);
     ok(dd.innerHTML.indexOf('Exit') >= 0);
     T.closeMenu();
@@ -384,6 +385,22 @@ function run() {
 
   test('uploadFile function exists', function() {
     ok(typeof T.uploadFile === 'function');
+  });
+
+  test('FTP Upload menu item opens /ftp in a new tab', function() {
+    var opened = null;
+    var oldOpen = w.open;
+    w.open = function(u, t) { opened = [u, t]; };
+    try {
+      T.openMenu('file');
+      var dd = w.document.getElementById('menu-dropdown');
+      var item = null;
+      var nodes = dd.querySelectorAll('.md-item');
+      for (var i = 0; i < nodes.length; i++) if (nodes[i].textContent === 'FTP Upload') item = nodes[i];
+      ok(item, 'FTP Upload item found');
+      item.click();
+      ok(opened && opened[0] === '/ftp' && opened[1] === '_blank', 'opened /ftp in new tab');
+    } finally { w.open = oldOpen; }
   });
 
   test('file upload input element exists', function() {
@@ -556,6 +573,41 @@ function run() {
     }
     ok(T.state.left.selected[0]);
     ok(T.state.left.selected[1]);
+  });
+
+  // === Function keys + menu placement ===
+  console.log('  --- function keys / menus ---');
+  test('F1 opens help while command input has focus', function() {
+    var cmd = w.document.getElementById('cmd-input');
+    var hm = w.document.getElementById('help-modal');
+    hm.style.display = 'none';
+    cmd.focus();
+    var ev = new w.KeyboardEvent('keydown', { key: 'F1', bubbles: true, cancelable: true });
+    cmd.dispatchEvent(ev);
+    is(hm.style.display, 'flex');
+    ok(ev.defaultPrevented, 'F1 default prevented');
+  });
+  test('F2 opens File menu while command input has focus', function() {
+    var cmd = w.document.getElementById('cmd-input');
+    var dd = w.document.getElementById('menu-dropdown');
+    cmd.focus();
+    var ev = new w.KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true });
+    cmd.dispatchEvent(ev);
+    is(dd.style.display, 'block');
+    ok(dd.innerHTML.indexOf('Upload') >= 0, 'File menu items rendered');
+    ok(ev.defaultPrevented, 'F2 default prevented');
+  });
+  test('menu opens above bottom bar inside viewport', function() {
+    var item = w.document.querySelector('#menu-bar .menu-item[data-menu="file"]');
+    var dd = w.document.getElementById('menu-dropdown');
+    Object.defineProperty(w, 'innerWidth', { value: 1440, configurable: true });
+    Object.defineProperty(w, 'innerHeight', { value: 900, configurable: true });
+    Object.defineProperty(dd, 'offsetWidth', { value: 160, configurable: true });
+    Object.defineProperty(dd, 'offsetHeight', { value: 200, configurable: true });
+    item.getBoundingClientRect = function() { return { left: 0, right: 40, top: 860, bottom: 886, width: 40, height: 26 }; };
+    T.openMenu('file');
+    var top = parseFloat(dd.style.top);
+    ok(top > 0 && top + 200 <= 900, 'dropdown visible inside viewport (top=' + top + ')');
   });
 
   // === processCommand exit (last — closes window) ===

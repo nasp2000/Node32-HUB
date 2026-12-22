@@ -28,7 +28,7 @@
       <button class="refresh-btn" id="refresh-left" title="Refresh panel" data-i18n-title="dfTipRefresh">&#x21bb;</button>
     </div>
     <div class="panel-filter"><input class="filter-input" id="filter-left" type="text" placeholder="Filter..." spellcheck="false" title="Filter files" data-i18n-title="dfTipFilter"><button class="filter-clear" id="filter-clear-left" title="Clear filter" data-i18n-title="dfTipFilterClear">&#10005;</button></div>
-    <div class="panel-list" id="list-left"><div style="padding:20px;text-align:center;color:#64748b">Loading...</div></div>
+    <div class="panel-list" id="list-left"><div style="padding:20px;text-align:center;color:#94a3b8">Loading...</div></div>
     <div class="panel-footer" id="footer-left"><span>0 files</span><span>0 KB free</span></div>
   </div>
   <div id="panel-right" class="panel">
@@ -38,7 +38,7 @@
       <button class="refresh-btn" id="refresh-right" title="Refresh panel" data-i18n-title="dfTipRefresh">&#x21bb;</button>
     </div>
     <div class="panel-filter"><input class="filter-input" id="filter-right" type="text" placeholder="Filter..." spellcheck="false" title="Filter files" data-i18n-title="dfTipFilter"><button class="filter-clear" id="filter-clear-right" title="Clear filter" data-i18n-title="dfTipFilterClear">&#10005;</button></div>
-    <div class="panel-list" id="list-right"><div style="padding:20px;text-align:center;color:#64748b">Loading...</div></div>
+    <div class="panel-list" id="list-right"><div style="padding:20px;text-align:center;color:#94a3b8">Loading...</div></div>
     <div class="panel-footer" id="footer-right"><span>0 files</span><span>0 KB free</span></div>
   </div>
 </div>
@@ -75,7 +75,7 @@
 <div id="viewer-modal"></div>
 <div id="help-modal">
   <div class="hm-content">
-    <div class="hm-header"><span>Dual File Manager Help</span><button class="btn" onclick="closeHelp()">Close</button></div>
+    <div class="hm-header" title="Close the help" data-i18n-title="dfTipCloseHelp"><span>Dual File Manager Help</span><button class="btn" onclick="closeHelp()">Close</button></div>
     <div class="hm-body">
       <table>
         <tr><th>Key</th><th>Action</th></tr>
@@ -219,8 +219,8 @@ function renderPanel(side){
   var so=function(f){return p.sortBy===f?(p.sortAsc?'&#9650;':'&#9660;'):'';};
   html+='<thead><tr><th style="width:20px"></th><th onclick="toggleSort(\''+side+'\',\'name\')" class="sortable">Name '+so('name')+'</th><th onclick="toggleSort(\''+side+'\',\'size\')" class="sortable" style="width:80px;text-align:right">Size '+so('size')+'</th><th onclick="toggleSort(\''+side+'\',\'time\')" class="sortable" style="width:140px;text-align:right">Date '+so('time')+'</th></tr></thead>';
   if(vis.length===0){
-    if(p.entries.length===0)html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#64748b">(empty directory)</td></tr>';
-    else html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#64748b">(no match for filter)</td></tr>';
+    if(p.entries.length===0)html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#94a3b8">(empty directory)</td></tr>';
+    else html+='<tr><td colspan="4" style="padding:20px;text-align:center;color:#94a3b8">(no match for filter)</td></tr>';
     listEl.innerHTML=html;
     updateFooter(side);
     return;
@@ -413,10 +413,10 @@ function openViewer(name,content,totalSize,truncated,path,storage){
   if(!modal)return;
   var html='<div class="vm-header"><span>'+escHtml(name)+' ('+formatSize(totalSize)+')</span>';
   if(truncated)html+='<span style="color:#f59e0b;font-size:12px">Truncated</span>';
-  html+='<button class="btn" onclick="editViewerFile()">Edit</button>';
+  html+='<button class="btn" onclick="editViewerFile()" title="Edit this file" data-i18n-title="dfTipEdit">Edit</button>';
   var dlLink='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(storage);
   html+='<a href="'+dlLink+'" download class="btn" style="text-decoration:none;display:inline-block" target="_blank">Download</a>';
-  html+='<button class="btn" onclick="closeViewer()">Close</button></div>';
+  html+='<button class="btn" onclick="closeViewer()" title="Close the viewer" data-i18n-title="dfTipCloseViewer">Close</button></div>';
   html+='<div class="vm-body"><pre>'+escHtml(content)+'</pre></div>';
   modal.innerHTML=html;
   modal.style.display='flex';
@@ -449,8 +449,8 @@ function showEditorModal(name,path,storage,content,totalSize){
   var modal=document.getElementById('viewer-modal');
   if(!modal)return;
   var html='<div class="vm-header"><span>Editing: '+escHtml(name)+' ('+formatSize(totalSize)+')</span>';
-  html+='<button class="btn" onclick="saveEditorFile(\''+escHtml(path)+'\',\''+storage+'\')">Save (Ctrl+S)</button>';
-  html+='<button class="btn" onclick="closeViewer()">Cancel (Esc)</button></div>';
+  html+='<button class="btn" onclick="saveEditorFile(\''+escHtml(path)+'\',\''+storage+'\')" title="Save this file" data-i18n-title="dfTipSave">Save (Ctrl+S)</button>';
+  html+='<button class="btn" onclick="closeViewer()" title="Cancel and close" data-i18n-title="dfTipCancel">Cancel (Esc)</button></div>';
   html+='<textarea id="editor-textarea">'+escHtml(content)+'</textarea>';
   modal.innerHTML=html;
   modal.style.display='flex';
@@ -729,6 +729,7 @@ var menuDefs = {
     { label: 'sep' },
     { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
     { label: 'Upload', action: uploadFile },
+    { label: 'FTP Upload', action: function(){ window.open('/ftp','_blank'); } },
     { label: 'sep' },
     { label: 'Exit (F10)', action: function(){ window.close(); } }
   ],
@@ -766,16 +767,24 @@ function openMenu(name){
   }
   dd.innerHTML=html;
   var els=document.querySelectorAll('#menu-bar .menu-item');
+  var anchor=null;
   for(var j=0;j<els.length;j++){
     if(els[j].getAttribute('data-menu')===name){
       els[j].classList.add('open');
-      var rect=els[j].getBoundingClientRect();
-      dd.style.left=rect.left+'px';
-      dd.style.top=rect.bottom+'px';
+      anchor=els[j];
       break;
     }
   }
   dd.style.display='block';
+  if(anchor){
+    var rect=anchor.getBoundingClientRect();
+    var w=dd.offsetWidth||160;
+    var h=dd.offsetHeight||0;
+    var vw=window.innerWidth||document.documentElement.clientWidth||1024;
+    var vh=window.innerHeight||document.documentElement.clientHeight||768;
+    dd.style.left=Math.max(8,Math.min(rect.left,vw-w-8))+'px';
+    dd.style.top=(rect.bottom+h<=vh?rect.bottom:Math.max(8,rect.top-h))+'px';
+  }
   dd.onclick=function(e){
     var t=e.target;
     if(t.classList.contains('md-item')){
@@ -838,6 +847,12 @@ document.addEventListener('keydown',function(e){
     if(e.ctrlKey&&(e.key==='u'||e.key==='U')){e.preventDefault();swapPanels();return;}
     if(e.altKey&&e.key==='F1'){e.preventDefault();cycleStorage('left');return;}
     if(e.altKey&&e.key==='F2'){e.preventDefault();cycleStorage('right');return;}
+    return;
+  }
+  // Function keys work even while an input has focus (e.g. autofocused command line)
+  if(e.key&&/^F([1-9]|10)$/.test(e.key)){
+    e.preventDefault();
+    doFKey(parseInt(e.key.substring(1),10));
     return;
   }
   // Quick search: printable chars when not focused on input
@@ -937,21 +952,6 @@ document.addEventListener('keydown',function(e){
       closeHelp();
       closeMenu();
       break;
-    case'F1':e.preventDefault();openHelp();break;
-    case'F2':e.preventDefault();openMenu('file');break;
-    case'F3':e.preventDefault();if(p.entries[p.cursor])viewFile(state.active,p.cursor);break;
-    case'F4':e.preventDefault();
-      if(p.entries[p.cursor]&&!p.entries[p.cursor].d){
-        var path=p.path;if(path!='/')path+='/';path+=p.entries[p.cursor].n;
-        openEditor(p.entries[p.cursor].n,path,p.storage);
-      }else customAlert('Select a file to edit.');
-      break;
-    case'F5':e.preventDefault();copySelected();break;
-    case'F6':e.preventDefault();renameFile();break;
-    case'F7':e.preventDefault();createDir();break;
-    case'F8':e.preventDefault();deleteSelected();break;
-    case'F9':e.preventDefault();openMenu('file');break;
-    case'F10':e.preventDefault();window.close();break;
     // Numpad selection
     case'+':e.preventDefault();selectByWildcard('Select by pattern: (*.gcode)',true);break;
     case'-':e.preventDefault();selectByWildcard('Unselect by pattern: (*.txt)',false);break;
@@ -1102,7 +1102,9 @@ updateAutoRefreshIndicator();
 <script>
 
 // ===== TEST HOOKS (standalone — no IIFE found) =====
-window.__test__ = {};
+// Preserve hooks the page already installed (e.g. page_ecra_asset sets
+// window.__test__.* at the end of its script); only fill missing ones below.
+window.__test__ = window.__test__ || {};
 // Spy mechanism
 window.__spy__ = {};
 window.__spy__.calls = {};
@@ -1228,7 +1230,9 @@ var _testNames = [
   'getMetricAdapter','metricPointCount','showSts','setTheme',
   'fetchChartJson','waitChartRetry','isRetryableChartStatus',
   'TH','currentTheme',
-  // Radio UI (IIFE-scoped)
+  'prodDayBoundary','prodDayDates','dayBoundaryTs','ensureDayBoundary',
+  'dayProdData','_dayBoundary','_dayBoundaryLoading',
+  'loadRS232Data','loadModbusData','loadProximityData','loadData','syncPresetRange',
   'T','AP','APJ','BN','sw','onSearch','addPlay','playToggle',
   'radioStop','radioNext','radioPrev','playUrl','updUI','setVol',
   'togSh','togRp','loadFav','addFav','favPlay','favDel',

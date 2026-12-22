@@ -81,6 +81,7 @@ Row content: `*` when selected, icon per extension (📁 dir, ⚙ gcode/nc/ngc, 
 | Panel filter | `#filter-left/right` | live name filter; Esc / ✕ clears |
 | Command line | `#cmd-input` | Enter runs `processCommand`; ↑/↓ history (persisted in `localStorage['dualfile_cmd_history']`, max 50) |
 | File upload | `#file-upload-input` | multiple files → `/api/dualfile/upload` with XHR progress bar |
+| File menu → FTP Upload | `.md-item` (`menuDefs.file`) | opens `/ftp` (FTP Upload config/status page) in a new tab; enabled on `P4_USB_SERVER` via `ENABLE_FTP_CLIENT` + `ENABLE_PAGE_FTP` |
 
 ### Function keys
 
@@ -103,6 +104,10 @@ Row content: `*` when selected, icon per extension (📁 dir, ⚙ gcode/nc/ngc, 
 `Ctrl+R` refresh · `Ctrl+L` left · `Ctrl+U` swap panels · `Alt+F1/F2` cycle storage ·
 `Esc` close modal/menu · `[a-z0-9]` quick search (NC-style, 1 s window).
 
+`F1`–`F10` are dispatched before the input-focus guard, so they work while the
+autofocused command line or a filter field holds focus. The other navigation shortcuts
+(`Tab`, arrows, quick search, …) apply only when focus is not in an input/textarea.
+
 ### Command line commands
 
 `cd <path>` · `copy` · `move` · `del` · `mkdir` · `view` · `edit` · `help` · `exit`.
@@ -124,7 +129,7 @@ Row content: `*` when selected, icon per extension (📁 dir, ⚙ gcode/nc/ngc, 
 - **`swapPanels` (Ctrl+U)**: exchanges both panels' full state.
 - **`cycleStorage` (Alt+F1/F2)**: rotates sd→flash→psram.
 - **Auto-refresh** (Options menu): `setInterval` reload of both panels every 30 s + `⟳ AR` indicator.
-- Menus via `menuDefs` + `openMenu`/`closeMenu`; help modal with key reference.
+- Menus via `menuDefs` + `openMenu`/`closeMenu`; help modal with key reference. The dropdown is `position:fixed`, clamped horizontally and opens above the bottom menu bar when it would overflow the viewport.
 - i18n via `t(k,fb)` helper (window._t → localStorage cache → fallback) for the few `dfTip*` titles; **most UI strings are hardcoded EN** ("Loading...", "Filter...", "Delete N item(s)?", etc.); dialogs use native `prompt()`/`confirm()` (project-rule divergence — finding DF-2).
 
 ---
@@ -191,6 +196,9 @@ and native dialogs are used (`prompt`/`confirm`) — see findings.
 | 5 | `customConfirm` is defined but delete uses the **native** `confirm()` path (only `deleteSelected`); the overlay `customConfirm` is effectively unused. | Low | Route confirmations through the overlay. |
 | 6 | Copy is limited to **8 MB** with no UI hint; >8 MB files silently fail per file. | Info | Document or stream in chunks. |
 | 7 | Page not registered on Ethernet; `registerDualFileRoutes` only adds the WiFi manual route. | Info | Note: dual-file is WiFi-only by design. |
+| 8 | **F1–F10 dead while command line/filter input focused** (keydown returned early on `INPUT`/`TEXTAREA` before the function-key switch). | High | **fixed:** F-keys dispatch through `doFKey()` before the input-focus guard. |
+| 9 | **File/Command/Options/Right menus appeared to do nothing** (absolute dropdown positioned at `rect.bottom` of the bottom bar, off the bottom of the viewport). | High | **fixed:** fixed positioning, viewport clamp, opens above when needed. |
+| 10 | **No route from DualFile to the FTP Upload page** (DualFile is a full-screen manager with no Home/nav; P4 USB Server also had FTP disabled). | Medium | **fixed:** File menu `FTP Upload` opens `/ftp` in a new tab; `P4_USB_SERVER` enables `FTP_CLIENT` + `PAGE_FTP`. |
 
 ---
 

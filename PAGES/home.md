@@ -33,7 +33,7 @@ Serve `GET /` as the device's **index of all pages**: hero banner with pack-spec
 ```
 main.page.home > div.wrap
  ├ div.home-hero
- │   ├ H1 "🤖 Node32-Hub"
+ │   ├ H1 "🤖 Node32-Hub"          ← replaced at runtime by `PACK_BRAND_NAME` (P4_USB_SERVER: "Node32-USBServer")
  │   └ %%HERO_SUBTITLE%%            ← pack-specific subtitle (see §9)
  ├ %%MODULES_SECTION%%              ← "🔬 Modules" + module links (§5)
  ├ div.home-section (Monitoring)
@@ -130,7 +130,7 @@ being served from the 15 s browser cache.
 
 ## 6. Client-side logic
 
-There is **none** on this page: `page_home_asset.cpp:3-54` contains no inline JS, no `fetch`, no `XMLHttpRequest`, no form handlers — only `<script src='/auto.js?v=%%VERSION%%'>`. All rendering is server-side token substitution in `streamHomePageToPrint()` (`home_page_renderer.h:82-416`): PROGMEM scan for `%%TOKEN%%`, `streamHomeProgmemSpan()` the literal spans, `out.print()` the gated buttons. `auto.js` supplies only shared services (i18n `data-i18n` replacement, `customAlert`, loading overlay).
+There is **none** on this page: `page_home_asset.cpp:3-54` contains no inline JS, no `fetch`, no `XMLHttpRequest`, no form handlers — only `<script src='/auto.js?v=%%VERSION%%'>`. All rendering is server-side token substitution in `streamHomePageToPrint()` (`home_page_renderer.h:82-416`): PROGMEM scan for `%%TOKEN%%`, `streamHomeProgmemSpan()` the literal spans, `out.print()` the gated buttons. `auto.js` supplies shared services (i18n `data-i18n` replacement, `customAlert`, loading overlay) and pack branding: it replaces `Node32-HUB` / `Node32-Hub` with `PACK_BRAND_NAME` and `🤖` with `PACK_EMOJI` (branding is enabled for every pack, including `P4_USB_SERVER` → **Node32-USBServer**).
 
 ---
 

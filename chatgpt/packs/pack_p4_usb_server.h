@@ -2,9 +2,9 @@
 
 // ── Node32-USB-Server (P4_USB_SERVER) ────────────────────────────────────────
 // Board lock:   ESP32-P4 only (forces TARGET_BOARD_P4 in user_config.h)
-// System name:  Node32-HUB (default)
+// System name:  Node32-USBServer (default)
 // AP SSID:      NODE32-HUB (default)
-// Branding:     disabled (default Node32-HUB 🤖)
+// Branding:     enabled (Node32-USBServer 🤖)
 // Access page:  NOT restricted
 //
 // Features ON:  USB_HOST (OTG20 HS UTMI), USBIP_SERVER (TCP port 3240)
@@ -13,9 +13,9 @@
 // Custom pages: USB/IP server page (/usb-server)
 // Other:        USB sharing over network (usbip protocol)
 // ─────────────────────────────────────────────────────────────────────────────
-#define PACK_SYSTEM_NAME "Node32-HUB"
-#define PACK_BRAND_NAME "Node32-HUB"
-#define PACK_EMAIL_SUBJECT "Node32-Hub"
+#define PACK_SYSTEM_NAME "Node32-USBServer"
+#define PACK_BRAND_NAME "Node32-USBServer"
+#define PACK_EMAIL_SUBJECT "Node32-USBServer"
 #define PACK_EMOJI "🤖"
 
 #if (defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1) || \
@@ -66,3 +66,7 @@
 #define ENABLE_PAGE_SDCARD 1  // T12: Configure storage page always present in all packs
 #undef ENABLE_DUALFILE
 #define ENABLE_DUALFILE 1  // T20: /dualfile page no USB Server (reaproveita T14 do P4 CNC)
+#undef ENABLE_FTP_CLIENT
+#define ENABLE_FTP_CLIENT 1
+#undef ENABLE_PAGE_FTP
+#define ENABLE_PAGE_FTP 1
