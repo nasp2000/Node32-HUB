@@ -384,6 +384,17 @@ TEST_CASE("USB Server allowlist and client disconnect wiring") {
     CHECK(readSrc("usb_host_manager.cpp").find("s_resetReqSlot") != std::string::npos);
     CHECK(page.find("/api/usb-server-reset-slot") != std::string::npos);
     CHECK(readSrc("webpages/handlers_unified/network_handler.cpp").find("handleUsbServerResetSlotPost") != std::string::npos);
+    CHECK(page.find("id='usb_server_howto'") != std::string::npos);
+    CHECK(page.find("<summary title=") != std::string::npos);
+    CHECK(page.find("data-i18n-title='usbTipHowTo'") != std::string::npos);
+    CHECK(page.find("data-i18n='usbServerHowToSummary'") != std::string::npos);
+    CHECK(page.find("data-i18n='usbServerHowToStep1'") != std::string::npos);
+    CHECK(page.find("data-i18n='usbServerHowToStep2'") != std::string::npos);
+    CHECK(page.find("data-i18n='usbServerHowToStep3'") != std::string::npos);
+    CHECK(page.find("class='js-board-ip'") != std::string::npos);
+    CHECK(page.find("usbip attach -r ") != std::string::npos);
+    CHECK(page.find("usbip.exe attach -r ") != std::string::npos);
+    CHECK(page.find("usb_server_howto .js-board-ip") != std::string::npos);
 }
 
 TEST_CASE("Node32-TCP protocol modules: one active module at a time plus independent sniffer") {

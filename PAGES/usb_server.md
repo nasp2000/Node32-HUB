@@ -3,7 +3,7 @@
 > One-stop reference for the **USB Server (USB/IP) page**: purpose, layout, every button/input, client logic, API endpoints, persistence and the firmware-side USB/IP engine. Written for both humans and AI agents.
 
 
-> Screenshot: `desktop/usb_server.png` (1440 × 1226, **smoke capture** — the page and its four APIs are
+> Screenshot: `desktop/usb_server.png` (1440 × 1458, **smoke capture** — the page and its four APIs are
 > compiled only with `ENABLE_USBIP_SERVER==1`, which just `pack_p4_usb_server.h` sets, and that board is
 > offline). Rendered from the shipped `PAGE_USB_SERVER` fragment + the page shell, with
 > `/api/usb-server-config` (allowed/blocked lists), `-status` (active import IP/busid) and `-devices`
@@ -54,6 +54,7 @@ Renderer order: shell (`streamPageShellStart(out, "🧩 USB Server")`) → `PAGE
 div.page.usb-server > div.wrap
  ├ [🏠 Home] (.actions.nav-inicio, first child of .wrap)
  ├ H1 "🧩 USB Server (USB/IP)"
+ ├ details#usb_server_howto.usb-tip (collapsed by default; summary localized + tooltip; steps + code block with tooltips, board IP injected into .js-board-ip)
  ├ section Status
  │   └ #usb_server_status.mono ("Getting status...")
  ├ section USB Devices
@@ -197,7 +198,7 @@ T48-7: the status/devices/info boxes are 1 px bordered callouts (no left accent 
 
 ## 10. i18n keys
 
-Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServerPageTitle` ("🧩 USB Server (USB/IP)"), `usbServerStatusTitle`, `usbServerLoading`, `usbServerConfigTitle`, `usbServerEnabledLbl`, `usbServerPortLbl` ("TCP Port:"), `usbServerRecvTimeoutLbl`, `usbServerInWaitLbl`, `usbServerInfoDesc`, `usbServerNoData`, `usbServerStateLbl`, `usbServerClientsLbl`, `usbServerRunning` ("Running"), `usbServerStopped` ("Stopped"), `usbServerStatusError`, `usbServerDevicesTitle`, `usbServerDevicesLoading`, `usbServerDevicesNone`, `usbServerDevicesError`, `usbServerDevSlot`, `usbServerDevAddr`, `usbServerDevSpeed`, `usbServerDevBcd`, `usbSpeedLow/Full/High/Super/Unknown`, `usbServerSaveOk`, `usbServerSaveErr`, `usbServerRequestFail`, `usbTipHome`, `usbTipEnable`, `usbTipPort`, `usbTipRxTimeout`, `usbTipInTimeout`, `usbTipSave`, plus `homeUsbServer` (`:28`). Shared keys reused: `btnHome` (`:7`), `btnSave` (`:8`), `alertSaved` (`:957`), `alertSaveError` (`:958`), `emailErrorPrefix` (`:503`). PT mirrors exist in `lang_pt_ui.h:824-854` + `:1841-1846`.
+Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServerPageTitle` ("🧩 USB Server (USB/IP)"), `usbServerStatusTitle`, `usbServerLoading`, `usbServerConfigTitle`, `usbServerEnabledLbl`, `usbServerPortLbl` ("TCP Port:"), `usbServerRecvTimeoutLbl`, `usbServerInWaitLbl`, `usbServerInfoDesc`, `usbServerNoData`, `usbServerStateLbl`, `usbServerClientsLbl`, `usbServerRunning` ("Running"), `usbServerStopped` ("Stopped"), `usbServerStatusError`, `usbServerDevicesTitle`, `usbServerDevicesLoading`, `usbServerDevicesNone`, `usbServerDevicesError`, `usbServerDevSlot`, `usbServerDevAddr`, `usbServerDevSpeed`, `usbServerDevBcd`, `usbSpeedLow/Full/High/Super/Unknown`, `usbServerSaveOk`, `usbServerSaveErr`, `usbServerRequestFail`, `usbServerHowToSummary`, `usbServerHowToStep1/2/3`, `usbTipHome`, `usbTipEnable`, `usbTipPort`, `usbTipRxTimeout`, `usbTipInTimeout`, `usbTipSave`, `usbTipHowTo`, `usbTipHowToStep1/2/3`, `usbTipHowToCmd`, `usbTipStatusTitle`, `usbTipStatusBox`, `usbTipDevicesTitle`, `usbTipDevicesBox`, `usbTipConfigTitle`, `usbTipInfoDesc`, plus `homeUsbServer` (`:28`). Shared keys reused: `btnHome` (`:7`), `btnSave` (`:8`), `alertSaved` (`:957`), `alertSaveError` (`:958`), `emailErrorPrefix` (`:503`). PT mirrors exist in `lang_pt_ui.h:824-854` + `:1841-1846`.
 
 ---
 
@@ -218,6 +219,7 @@ Page-specific (all confirmed in `lang_en_ui.h:824-854` + `:1841-1846`): `usbServ
 | USB-11 | **Safe eject dedicated pen** — previously only the Storage toggle disabled the whole USB host. | Medium | **fixed:** `usbMscSafeEject()` worker job (`_unmount` + MSC release/close, host continues), `POST /api/usb-pen-eject`, status `usb_pen_mounted`, UI button disabled when absent. |
 | USB-12 | **Device reset/re-enumerate via UI** — no recovery action on the server page. | Medium | **partial/fixed:** `POST /api/usb-server-restart-host` drops clients + schedules `usbHostRequestRestart()` (host-wide re-enumeration, P4 reconnect task); not per-slot reset. |
 | USB-13 | **Per-slot reset/re-enumeration via UI** (only host-wide restart existed). | Medium | **fixed:** per-device **Reset** button + `POST /api/usb-server-reset-slot`; closes CDC slot in USB client task, clears CH340 failures/broken flag/throttle, lets scan re-open (`usbHostResetSlot`); no hardware port power cycle. |
+| USB-14 | **No usage guidance on page** — user asked how to use the shared USB from another PC, collapsed PT/EN with tooltips everywhere. | Medium | **fixed:** collapsible `<details id="usb_server_howto">` after the title with 3-step example (Linux `usbip` + Windows `usbip-win`, board IP injected from `location.hostname`), tooltips on summary/steps/pre/labels/headings/boxes; PT/EN keys in sync. |
 
 ---
 

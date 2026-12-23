@@ -10,11 +10,33 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
       .usb-server .usb-card h2{text-align:left;margin-top:0;font-size:18px;color:#60a5fa}
       .usb-server .usb-card label{display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold;text-align:left}
       .usb-server .usb-card .desc{text-align:left}
+      .usb-server .usb-tip{background:#0f172a;border:2px solid #3b82f6;border-radius:8px;padding:12px 16px;margin-top:12px;text-align:left}
+      .usb-server .usb-tip summary{cursor:pointer;color:#93c5fd;font-weight:bold;font-size:14px}
+      .usb-server .usb-tip-body{margin-top:10px;color:#dbeafe;font-size:13px;line-height:1.55}
+      .usb-server .usb-tip-step{margin:6px 0}
+      .usb-server .usb-tip-cmd{background:#1e3a8a;border:1px solid #3b82f6;border-radius:6px;padding:10px 12px;color:#e0e7ff;font-size:12px;line-height:1.5;overflow-x:auto;margin:6px 0}
     </style>
 
+    <details id='usb_server_howto' class='usb-tip'>
+      <summary title='Example: share a USB device connected to this board with another computer on the network via USB/IP' data-i18n-title='usbTipHowTo' data-i18n='usbServerHowToSummary'>💡 How to use the shared USB from another PC (click to expand)</summary>
+      <div class='usb-tip-body'>
+        <div class='usb-tip-step' title='The device stays on the board; USB/IP exports it to the network. Only CDC-ACM devices are exported.' data-i18n-title='usbTipHowToStep1' data-i18n='usbServerHowToStep1'>1. Connect a USB-CDC (serial) device to the board USB Type-A port. It appears under USB Devices with its BusID (example: 1-1).</div>
+        <div class='usb-tip-step' title='Linux needs the usbip tools and vhci-hcd; Windows uses usbip-win (usbip.exe). One PC per device at a time.' data-i18n-title='usbTipHowToStep2' data-i18n='usbServerHowToStep2'>2. On another PC on the same network, attach it using the board IP and the BusID shown above:</div>
+        <pre class='usb-tip-cmd' title='Example commands with the board IP and BusID 1-1 — replace with the values shown on this page' data-i18n-title='usbTipHowToCmd'># Linux
+sudo modprobe vhci-hcd
+usbip list -r <span class='js-board-ip'>192.168.1.11</span>
+usbip attach -r <span class='js-board-ip'>192.168.1.11</span> -b 1-1
+
+# Windows (usbip-win)
+usbip.exe list -r <span class='js-board-ip'>192.168.1.11</span>
+usbip.exe attach -r <span class='js-board-ip'>192.168.1.11</span> -b 1-1</pre>
+        <div class='usb-tip-step' title='The board RX buffer and alert rules still see incoming serial lines while the device is attached remotely.' data-i18n-title='usbTipHowToStep3' data-i18n='usbServerHowToStep3'>3. The device appears on that PC as a local port (e.g. /dev/ttyUSB0 or COMx) and traffic also reaches the board RX buffer and rules. Release it with usbip detach -p 0 or Disconnect clients.</div>
+      </div>
+    </details>
+
     <div class='usb-card'>
-      <h2 data-i18n='usbServerStatusTitle'>📊 Status</h2>
-      <div id='usb_server_status' class='mono' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px' data-i18n='usbServerLoading'>Getting status...</div>
+      <h2 data-i18n='usbServerStatusTitle' title='Live USB/IP server status' data-i18n-title='usbTipStatusTitle'>📊 Status</h2>
+      <div id='usb_server_status' class='mono' title='Live server state, port, clients, RX/TX counters and USB pen status' data-i18n-title='usbTipStatusBox' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px' data-i18n='usbServerLoading'>Getting status...</div>
       <div id='usb_server_disconnect_row' style='text-align:center;margin-top:10px;display:none'>
         <button type='button' id='usb_server_disconnect' class='btn' title='Disconnect connected USB/IP clients' data-i18n-title='usbTipDisconnect' data-i18n='usbServerDisconnect'>Disconnect clients</button>
       </div>
@@ -25,14 +47,14 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
     </div>
 
     <div class='usb-card'>
-      <h2 data-i18n='usbServerDevicesTitle'>🔌 USB Devices</h2>
-      <div id='usb_server_devices' class='mono' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px;white-space:pre-wrap' data-i18n='usbServerDevicesLoading'>Getting devices...</div>
+      <h2 data-i18n='usbServerDevicesTitle' title='USB-CDC devices connected to the board' data-i18n-title='usbTipDevicesTitle'>🔌 USB Devices</h2>
+      <div id='usb_server_devices' class='mono' title='Connected USB devices with BusID; use Reset to re-enumerate a slot' data-i18n-title='usbTipDevicesBox' style='background:#1e3a8a;padding:12px;border-radius:8px;border:1px solid #3b82f6;color:#e0e7ff;font-size:13px;white-space:pre-wrap' data-i18n='usbServerDevicesLoading'>Getting devices...</div>
     </div>
 
     <div class='usb-card'>
-      <h2 data-i18n='usbServerConfigTitle'>⚙️ Configuration</h2>
+      <h2 data-i18n='usbServerConfigTitle' title='USB/IP server settings' data-i18n-title='usbTipConfigTitle'>⚙️ Configuration</h2>
 
-      <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:8px' data-i18n-html='usbServerInfoDesc'>
+      <div style='background:#1e3a8a;border:1px solid #3b82f6;padding:12px;margin:0 0 16px 0;font-size:13px;line-height:1.8;color:#e0e7ff;border-radius:8px' title='Quick description of the USB/IP server settings' data-i18n-title='usbTipInfoDesc' data-i18n-html='usbServerInfoDesc'>
         <div>🖧 <strong style='color:#60a5fa'>USB/IP:</strong> Exports USB-CDC devices to network clients.</div>
         <div>📡 <strong style='color:#60a5fa'>Port:</strong> TCP port where the server listens (default 3240).</div>
         <div>⏱️ <strong style='color:#60a5fa'>RX Timeout:</strong> Socket receive timeout.</div>
@@ -50,22 +72,22 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
           <span data-i18n='usbServerReadOnlyLbl'>Read-only export (block bulk OUT)</span>
         </label>
 
-        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerPortLbl'>TCP Port:</label>
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' title='TCP port for USB/IP server' data-i18n-title='usbTipPort' data-i18n='usbServerPortLbl'>TCP Port:</label>
         <input type='number' id='usb_server_port' min='1' max='65535' value='3240' title='TCP port for USB/IP server' data-i18n-title='usbTipPort' style='width:100%;margin-bottom:12px'>
 
-        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerRecvTimeoutLbl'>Timeout RX (ms):</label>
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' title='Socket receive timeout (ms)' data-i18n-title='usbTipRxTimeout' data-i18n='usbServerRecvTimeoutLbl'>Timeout RX (ms):</label>
         <input type='number' id='usb_server_recv_timeout' min='100' max='60000' value='1200' title='Socket receive timeout (ms)' data-i18n-title='usbTipRxTimeout' style='width:100%;margin-bottom:12px'>
 
-        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerInWaitLbl'>Timeout IN (ms):</label>
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' title='Max wait for IN request data (ms)' data-i18n-title='usbTipInTimeout' data-i18n='usbServerInWaitLbl'>Timeout IN (ms):</label>
         <input type='number' id='usb_server_in_wait' min='20' max='5000' value='220' title='Max wait for IN request data (ms)' data-i18n-title='usbTipInTimeout' style='width:100%;margin-bottom:12px'>
 
-        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerAllowLbl'>Allowed client IPs:</label>
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' title='Comma-separated IPv4 or CIDR allowlist; empty allows any client' data-i18n-title='usbTipAllow' data-i18n='usbServerAllowLbl'>Allowed client IPs:</label>
         <input type='text' id='usb_server_allowed' maxlength='160' value='' placeholder='192.168.1.0/24, 10.0.0.5' title='Comma-separated IPv4 or CIDR allowlist (empty = any client)' data-i18n-title='usbTipAllow' data-i18n-placeholder='usbServerAllowPh' style='width:100%;margin-bottom:12px'>
 
-        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerBlockedLbl'>Blocked devices (VID:PID):</label>
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' title='Comma-separated hex VID:PID pairs blocked from USB/IP export (empty = export all)' data-i18n-title='usbTipBlocked' data-i18n='usbServerBlockedLbl'>Blocked devices (VID:PID):</label>
         <input type='text' id='usb_server_blocked' maxlength='120' value='' placeholder='1a86:7523, 10c4:ea60' title='Comma-separated hex VID:PID pairs blocked from USB/IP export (empty = export all)' data-i18n-title='usbTipBlocked' data-i18n-placeholder='usbServerBlockedPh' style='width:100%;margin-bottom:12px'>
 
-        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' data-i18n='usbServerAliasesLbl'>Device aliases (VID:PID=Name):</label>
+        <label style='display:block;margin-bottom:4px;color:#60a5fa;font-weight:bold' title='Comma-separated VID:PID=alias labels shown in the device list (cosmetic)' data-i18n-title='usbTipAliases' data-i18n='usbServerAliasesLbl'>Device aliases (VID:PID=Name):</label>
         <input type='text' id='usb_server_aliases' maxlength='255' value='' placeholder='1a86:7523=Programadora, 10c4:ea60=Sensor' title='Comma-separated VID:PID=alias labels for the device list (cosmetic)' data-i18n-title='usbTipAliases' data-i18n-placeholder='usbServerAliasesPh' style='width:100%;margin-bottom:12px'>
 
         <div id='usb_server_msg' class='desc' style='margin-top:12px;text-align:center;color:#10b981;font-weight:bold'></div>
@@ -93,6 +115,10 @@ const char PAGE_USB_SERVER[] PROGMEM = R"HTML(
     var restartHostBtn = document.getElementById('usb_server_restart_host');
     var msgEl = document.getElementById('usb_server_msg');
     var devicesEl = document.getElementById('usb_server_devices');
+
+    var boardIp = (location.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') ? location.hostname : '192.168.1.11';
+    var ipEls = document.querySelectorAll('#usb_server_howto .js-board-ip');
+    for (var k = 0; k < ipEls.length; k++) ipEls[k].textContent = boardIp;
 
     function t(k, fb){
       try{
