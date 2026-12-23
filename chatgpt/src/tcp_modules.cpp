@@ -2,6 +2,7 @@
 #include "tcp_modules.h"
 #if TCP_MODULES_ACTIVE_BUILD
 
+#include "feature_flags.h"
 #include "ConfigManager.h"
 #include "commands.h"
 #include "modbus_runtime.h"
