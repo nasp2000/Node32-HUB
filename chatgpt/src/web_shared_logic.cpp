@@ -726,15 +726,24 @@ String sharedWebBuildMonitorStatusJson() {
 
 bool sharedWebBuildReceivedText(int limit, int maxBytesWindow, bool includePartial, String& output) {
     if (limit < 0) limit = 0;
-    if (maxBytesWindow <= 0) maxBytesWindow = 4096;
 
     bool didLock = false;
     if (!sharedWebBufferDadosLock(pdMS_TO_TICKS(20), didLock)) {
         return false;
     }
 
+    // maxBytesWindow <= 0 means "whole RX ring"; `limit` then picks the most
+    // recent N lines. Reserve stays bounded (the String grows if needed).
+    if (maxBytesWindow <= 0) maxBytesWindow = (int)bufferDados.capacity();
+
     output = String();
-    output.reserve((size_t)maxBytesWindow + 128U);
+    size_t reserveBytes = (size_t)maxBytesWindow + 128U;
+    if (limit > 0) {
+        const size_t byLines = (size_t)limit * 80U + 128U;
+        if (byLines < reserveBytes) reserveBytes = byLines;
+    }
+    if (reserveBytes > 16384U) reserveBytes = 16384U;
+    output.reserve(reserveBytes);
 
     int bufSize = (int)bufferDados.size();
     int window = bufSize;
@@ -742,6 +751,19 @@ bool sharedWebBuildReceivedText(int limit, int maxBytesWindow, bool includeParti
     int start = bufSize - window;
     if (start < 0) start = 0;
     bool lastEndsWithNewline = (bufSize > 0 && bufferDados[bufSize - 1] == '\n');
+    // When a line limit is requested, walk back to the start of the last
+    // `limit` lines so larger limits really show the newest lines.
+    if (limit > 0 && start < bufSize) {
+        int seen = 0;
+        int i = bufSize - 1;
+        if (i >= start && bufferDados[i] == '\n') --i;
+        for (; i >= start; --i) {
+            if (bufferDados[i] == '\n') {
+                ++seen;
+                if (seen >= limit) { start = i + 1; break; }
+            }
+        }
+    }
 
     String line;
     line.reserve(128);

@@ -200,6 +200,25 @@ async function run() {
     is(fn(data, 'rx', false), ['RX line A', 'RX line B'].join('\n'), 'rx + prefix OFF: raw RX lines');
     is(fn('', 'rx', true), '', 'empty text stays empty');
   });
+  test('matched daily lines are green and the page explains it', function () {
+    ok(src.indexOf('.rx-match{') >= 0, 'rx-match CSS colour present');
+    ok(src.indexOf('function snifferMarkLines') >= 0, 'line marker renderer present');
+    ok(markup.indexOf('Match rules/log_daily') >= 0, 'footer legend explains green lines');
+    var fn = new Function('highlightMatches', 'searchTerm',
+      extractFn(pageScript(), 'snifferMarkLines', SRC) + ';return snifferMarkLines;')(
+        function(t) { return t; }, '');
+    var out = fn('RX> [MATCH] [SNIFF S7 1.2.3.4] S7_READ DB1 off=0 val=1 q=1\nRX> [SNIFF S7 1.2.3.4] S7_READ DB1 off=2 val=2 q=1');
+    ok(out.indexOf("<span class='rx-match'>RX> [MATCH]") >= 0, 'matched line wrapped in green span');
+    ok(out.indexOf("rx-match") === out.lastIndexOf("rx-match"), 'unmatched line stays plain');
+  });
+  test('tooltips cover the Data Reception controls', function () {
+    ['title', 'tipHome', 'tipSearch', 'tipLimit', 'tipRefresh', 'tipExport', 'tipCopy',
+     'tipAuto', 'tipScroll', 'tipRegex', 'tipCase', 'tipDest', 'tipCmd', 'tipSend', 'tipClearBuf']
+      .forEach(function(k) {
+        ok(pageDict().pt[k] !== undefined, 'pt.' + k + ' missing');
+        ok(pageDict().en[k] !== undefined, 'en.' + k + ' missing');
+      });
+  });
   test('conditional destinations compile-gated like the old page', function () {
     var rs = src.indexOf("#if ENABLE_RS232==1");
     ok(rs > 0, 'RS232 gate present');

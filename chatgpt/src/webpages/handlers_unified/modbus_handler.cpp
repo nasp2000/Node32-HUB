@@ -23,6 +23,7 @@
 #include "../../modbus_tcp.h"
 #include "../../commands.h"
 #include "../../modbus_scan_api.h"
+#include "../../net_sniffer_integration.h"
 
 #include "../../psram_helpers.h"
 // ---- RTU Bus Scan state (module-static, not on heap) ----------------
@@ -405,6 +406,10 @@ void handleModbusConfigPost(HttpRequest& req, HttpResponse& res) {
         res.send(500, "application/json", "{\"success\":false,\"message\":\""+L(activeLang->apiErrSaveModbus)+"\"}");
         return;
     }
+#if ENABLE_NET_SNIFFER==1
+    // Catch newly configured S7/Modbus/Omron registers in the symbol dictionary.
+    (void)netSnifferAutoLearnFromDevices();
+#endif
     modbusLoadDevicesFromConfig();
     bool mbEn    = mbCfg["enabled"]    | false;
     bool mbRtuEn = mbCfg["rtu_enabled"] | false;

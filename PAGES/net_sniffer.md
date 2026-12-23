@@ -455,3 +455,12 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Modbus / S7 / Omron poll CSV (and IR sink) share one 256 KB PSRAM buffer,
   flushed at 192 KB (75%), every 30m, or on module switch/poll stop/reboot/EMAILDAY,
   with the same 1 MB part rotation; USB new files now get the CSV header too.
+
+
+## 21. Auto-learn, optional CSV sampling, green RX matches, tooltips (2026-12-23)
+
+- **Auto-learn:** on boot (`rs232_config_impl.h`) and after a successful `/api/modbus/config` save (`modbus_handler.cpp`), `netSnifferAutoLearnFromDevices()` derives symbols from every enabled S7/Modbus/Omron register in `/config/modbus` (same fields as `/api/net-sniffer/learn`) and merges **missing** entries into `/config/sniffer.json` with `log_daily: true`. Existing symbols are preserved (user edits and explicit `log_daily` values); max 32; save + reload only when something was added. With `log_daily` symbols, the daily CSV fills automatically without creating Match rules.
+- **Optional CSV sampling:** new `sniffer.sample_interval_s` (0..86400 s, default 0 = every observation) exposed in the CSV Logging tab. Per observation key (protocol, peer IP, DB/area, address/offset, unit, kind/function/direction), raw and daily each log at most one line per interval; intermediate samples are skipped, like polling. RX buffer still shows every decoded observation. Sample timestamps live in a 512-slot PSRAM table reset by config reload.
+- **Green RX match lines:** `netSnifferCsvLogObservation` records whether an observation matched a rule or `log_daily` symbol; `netSnifferRxInjectObservation` prefixes that injected RX line with `[MATCH] `. The Data Reception page colours matching lines green (`rx-match`) and explains the legend in the footer.
+- **RX line limit bug fixed:** `/api/received-text` no longer caps by a 4096-byte window by default; `max_bytes=0` scans the RX ring and the backward scan returns the newest `limit` lines (`limit=500` now really shows the last 500 lines).
+- **Tooltips/descriptions:** CSV Logging adds the sampling field + hints; Status, Observed values, Symbols, Rules, Logging now have plain-language hints and a quick-start guide under the page title; every static button/input/select carries a `title`/`data-i18n-title`, dynamic rule/symbol/endpoint inputs keep per-field tooltips. EN/PT keys synced and gzip assets regenerated.

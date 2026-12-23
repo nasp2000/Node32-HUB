@@ -215,6 +215,8 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             });
             netSnifferSetIntegrationCallbacks(netSnifferCsvLogObservation,
                                               netSnifferRxInjectObservation);
+            // Automatic dictionary: learn missing symbols from enabled devices.
+            (void)netSnifferAutoLearnFromDevices();
             netSnifferIntegrationReloadConfig();
 #endif
             uint8_t devCount = modbusLoadDevicesFromConfig();

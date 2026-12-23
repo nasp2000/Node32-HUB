@@ -400,3 +400,35 @@ TEST_CASE("USB pen CSV writes are serialized and mkdir only runs when parent is 
     CHECK(usb.find("FILE* f = fopen(full, \"a\");\n    if (!f)") != std::string::npos);
     CHECK(usb.find("if (stat(full, &st) != 0) (void)mkdir(full, 0777);") != std::string::npos);
 }
+
+TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full RX line limit") {
+    const std::string integ = stripComments(readSrc("net_sniffer_integration.cpp"));
+    CHECK(integ.find("netSnifferLearnSymbolsFromDevices") != std::string::npos);
+    CHECK(integ.find("netSnifferAutoLearnFromDevices") != std::string::npos);
+    CHECK(integ.find("o[\"log_daily\"] = true;") != std::string::npos);
+    CHECK(integ.find("sample_interval_s") != std::string::npos);
+    CHECK(integ.find("csvSampleDecide") != std::string::npos);
+    CHECK(integ.find("s_lastObsMatched = (daily && hasMatch);") != std::string::npos);
+    CHECK(integ.find("\"[MATCH] \"") != std::string::npos);
+    const std::string rs = stripComments(readSrc("rs232_config_impl.h"));
+    CHECK(rs.find("netSnifferAutoLearnFromDevices()") != std::string::npos);
+    const std::string mbh = stripComments(readSrc("webpages/handlers_unified/modbus_handler.cpp"));
+    CHECK(mbh.find("netSnifferAutoLearnFromDevices()") != std::string::npos);
+    const std::string nsh = stripComments(readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(nsh.find("sample_interval_s") != std::string::npos);
+    const std::string cm = stripComments(readSrc("ConfigManager.cpp"));
+    CHECK(cm.find("snifferDoc[\"sniffer\"][\"sample_interval_s\"] = 0") != std::string::npos);
+    const std::string page = stripComments(readSrc("webpages/assets/page_net_sniffer_asset.h"));
+    CHECK(page.find("id='snifferSampleInterval'") != std::string::npos);
+    CHECK(page.find("sample_interval_s") != std::string::npos);
+    CHECK(page.find("data-i18n='snifferQuickGuide'") != std::string::npos);
+    const std::string mon = stripComments(readSrc("webpages/handlers_unified/monitor_buffer_handler.cpp"));
+    CHECK(mon.find("readParamInt(request, \"max_bytes\", 0)") != std::string::npos);
+    const std::string shared = stripComments(readSrc("web_shared_logic.cpp"));
+    CHECK(shared.find("maxBytesWindow = (int)bufferDados.capacity()") != std::string::npos);
+    CHECK(shared.find("seen >= limit") != std::string::npos);
+    const std::string web = stripComments(readSrc("web_monitor_pages.cpp"));
+    CHECK(web.find(".rx-match{") != std::string::npos);
+    CHECK(web.find("snifferMarkLines") != std::string::npos);
+    CHECK(web.find("[MATCH]") != std::string::npos);
+}

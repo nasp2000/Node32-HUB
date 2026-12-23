@@ -270,6 +270,7 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["enabled"] = (sec.is<JsonObject>()) ? (sec["enabled"] | true) : true;
     doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
     doc["daily_csv"] = (sec.is<JsonObject>()) ? (sec["daily_csv"] | true) : true;
+    doc["sample_interval_s"] = (sec.is<JsonObject>()) ? (sec["sample_interval_s"] | 0u) : 0u;
     JsonArray rules = doc.createNestedArray("rules");
     if (sec.is<JsonObject>() && sec["rules"].is<JsonArray>()) {
         for (JsonVariant rv : sec["rules"].as<JsonArray>()) {
@@ -345,6 +346,9 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     sec["enabled"] = newEnabled;
     sec["raw_csv"] = in["raw_csv"] | false;
     sec["daily_csv"] = in["daily_csv"] | true;
+    uint32_t sampleS = (uint32_t)(in["sample_interval_s"] | 0);
+    if (sampleS > 86400u) sampleS = 86400u;
+    sec["sample_interval_s"] = sampleS;
     JsonArray rules = sec.createNestedArray("rules");
     if (in["rules"].is<JsonArray>()) {
         uint8_t count = 0u;

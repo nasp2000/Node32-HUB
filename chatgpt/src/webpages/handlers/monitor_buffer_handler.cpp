@@ -92,7 +92,9 @@ void registerMonitorBufferRoutes(AsyncWebServer& server, const WebRouteContext& 
             if (!heavyGuard.allowed()) return;
 
         int limit = readParamInt(request, "limit", 100);
-        int maxBytesWindow = readParamInt(request, "max_bytes", 4096);
+        // No artificial 4 KB byte window when the caller only sets `limit`:
+        // the page asks for the last N lines and was getting only ~56 lines.
+        int maxBytesWindow = readParamInt(request, "max_bytes", 0);
         bool includePartial = request->hasParam("include_partial");
         bool download = request->hasParam("download");
 

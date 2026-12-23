@@ -3,7 +3,7 @@
 <head>
   <meta charset='UTF-8'>
   <meta name='viewport' content='width=device-width,initial-scale=1'>
-  <title>Network Sniffer (Test)</title>
+  <title>Passive Network Sniffer (Test)</title>
 </head>
 <body>
 <main class='page net-sniffer'><div class='wrap'>
@@ -69,6 +69,7 @@
 <div class='actions nav-inicio'><a href='/' class='btn' data-i18n='btnHome' title='Go to home page' data-i18n-title='snifferTipHome'>&#127968; Home</a></div>
 <h1 data-i18n='snifferPageTitle'>&#128225; Passive Network Sniffer</h1>
 <p class='hint' data-i18n='snifferPageDesc'>Passive snapshot of observed network values and CSV logging settings. No raw payload or credentials.</p>
+<p class='hint' data-i18n='snifferQuickGuide'>Quick start: 1) Status → Activate sniffer (only one module/Protocols active at a time). 2) Symbols are learned automatically from enabled S7/Modbus/Omron devices with log_daily on, so the daily CSV fills without extra rules. 3) CSV logging → raw/daily files and optional sampling interval. 4) Match rules are only extra selections; Flows/Endpoints identify IPs; Observed values shows the live table.</p>
 <div class='sniffer-tabs' role='tablist'>
   <button type='button' class='sniffer-tab active' data-tab='status' onclick='snifferShowTab("status")' title='Capture status and runtime enable/disable' data-i18n-title='snifferTabStatusTip' data-i18n='snifferTabStatus'>Status</button>
   <button type='button' class='sniffer-tab' data-tab='values' onclick='snifferShowTab("values")' title='Observed values table and protocol filter' data-i18n-title='snifferTabValuesTip' data-i18n='snifferTabValues'>Observed values</button>
@@ -81,6 +82,7 @@
 <section id='snifferTabStatus' class='sniffer-panel active'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferStatusTitle'>&#128202; Capture Status</h2>
+  <p class='hint' data-i18n='snifferStatusHint'>Shows whether passive capture is ready/working and the destination counters: promiscuous mode, parse version, queue (256 slots), drops, worker frames/bytes/pps, active/capacity flows, CSV writes, raw/daily lines, RX injections and last flush/buffer.</p>
   <div class='status-grid'>
     <div class='status-item'><span class='status-label' data-i18n='snifferReadyLbl'>Ready</span><span class='status-value' id='snifferReady'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferWorkerLbl'>Worker</span><span class='status-value' id='snifferWorker'>--</span></div>
@@ -103,6 +105,7 @@
 <section id='snifferTabValues' class='sniffer-panel'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferValuesTitle'>&#128203; Observed Values</h2>
+  <p class='hint' data-i18n='snifferValuesHint'>Latest decoded values from passive Modbus TCP / S7 / Omron FINS traffic — never raw payloads. Filter by protocol, browse pages with Previous/Next; green RX lines match the daily CSV condition (rule or log_daily symbol).</p>
   <div class='toolbar'>
     <label for='snifferProtocol' data-i18n='snifferFilterProtocol'>Protocol</label>
     <select id='snifferProtocol' title='Filter observed values by protocol' data-i18n-title='snifferTipProtocol'>
@@ -144,17 +147,22 @@
 <section id='snifferTabLogging' class='sniffer-panel'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferLoggingTitle'>&#128190; CSV Logging</h2>
-  <p class='hint' data-i18n='snifferLoggingHint'>Choose what the passive sniffer writes to the day CSV files. Changes are saved to the board config and persist across reboots.</p>
+  <p class='hint' data-i18n='snifferLoggingHint'>Choose what the passive sniffer writes to the day CSV files. Lines use 256 KB PSRAM buffers, flush at 192 KB or the SD interval (30 min), and rotate at 1 MB. Changes persist across reboots.</p>
   <label class='check-row' title='Write one line for every observation received by the sniffer into the raw SNIFFER day CSV' data-i18n-title='snifferTipRawCsv'>
-    <input type='checkbox' id='snifferRawCsv'>
+    <input type='checkbox' id='snifferRawCsv' title='Log every observation to the raw SNIFFER day CSV' data-i18n-title='snifferTipRawCsv'>
     <span data-i18n='snifferRawCsvLbl'>Log everything received to the raw SNIFFER CSV (line by line)</span>
   </label>
   <p class='hint' data-i18n='snifferRawCsvHint'>Raw file: /sys/sys_SNIFFER_DD-MM-YYYY.csv (timestamp, protocol, peer, kind, DB/offset/address, raw values and quality).</p>
   <label class='check-row' title='Write only lines matched by a rule into the standard MODBUS day CSV used by the daily report' data-i18n-title='snifferTipDailyCsv'>
-    <input type='checkbox' id='snifferDailyCsv'>
+    <input type='checkbox' id='snifferDailyCsv' title='Log matched observations to the daily report CSV' data-i18n-title='snifferTipDailyCsv'>
     <span data-i18n='snifferDailyCsvLbl'>Write matched lines to the daily CSV report</span>
   </label>
-  <p class='hint' data-i18n='snifferDailyCsvHint'>Daily report file: /sys/sys_MODBUS_DD-MM-YYYY.csv; only observations matched by the rules below are appended (label, scaled value and unit).</p>
+  <p class='hint' data-i18n='snifferDailyCsvHint'>Daily report file: /sys/sys_MODBUS_DD-MM-YYYY.csv; only observations matched by a rule or a log_daily symbol are appended (label, scaled value and unit).</p>
+  <label class='check-row' for='snifferSampleInterval' title='Optional sampling: only one line per tag/address every N seconds (0 = log every observation)' data-i18n-title='snifferTipSample'>
+    <span data-i18n='snifferSampleLbl'>CSV sample interval (seconds, 0 = all lines)</span>
+    <input type='number' id='snifferSampleInterval' min='0' max='86400' step='1' value='0' style='max-width:120px' title='Only log one line per tag every N seconds (0 = every observation)' data-i18n-title='snifferTipSample'>
+  </label>
+  <p class='hint' data-i18n='snifferSampleHint'>Sampling applies to both CSV files independently per tag/address: 0 disables it; 60 logs at most one raw and one daily line per tag per minute; values in between are skipped (like polling). RX buffer still shows every observation.</p>
   <div class='pager'>
     <button type='button' id='snifferSaveLogging' class='btn' title='Save CSV logging options' data-i18n-title='snifferTipSaveCsv' data-i18n='snifferBtnSave'>&#128190; Save</button>
     <span id='snifferCfgMsg' class='msg' role='status'></span>
@@ -165,7 +173,7 @@
 <section id='snifferTabRules' class='sniffer-panel'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferRulesTitle'>&#127919; Match Rules</h2>
-  <p class='hint' data-i18n='snifferRulesHint'>Each row matches a received protocol/address and writes label + scaled value to the daily CSV. Matching never depends on the value: optional Peer IP, Unit ID and S7 Area narrow the match. Example: S7 DB 14000 offset 0, label temp, scale 0.1 -> 140 raw = temp 14.0. Add or remove rows as needed.</p>
+  <p class='hint' data-i18n='snifferRulesHint'>Optional extra filters: each row matches a received protocol/address and writes label + scaled value to the daily CSV. Symbols with log_daily already write automatically, so rules are only needed for custom selections/labels. Matching never depends on the value; Peer IP, Unit ID and S7 Area narrow it. Example: S7 DB 14000 offset 0, label temp, scale 0.1 -> 140 raw = temp 14.0.</p>
   <div class='table-wrap'>
     <table class='rules-table'>
       <thead><tr>
@@ -203,7 +211,7 @@
 <section id='snifferTabSymbols' class='sniffer-panel'>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferSymbolsTitle'>&#128218; Symbol Dictionary</h2>
-  <p class='hint' data-i18n='snifferSymbolsHint'>Map S7 / Modbus / Omron addresses to readable names, types, units and scaling. Import or export JSON/CSV; the Values table and raw CSV resolve matching symbols automatically.</p>
+  <p class='hint' data-i18n='snifferSymbolsHint'>Dictionary for names, types, units and scaling. Auto-learned from enabled S7 / Modbus / Omron devices on boot and when device config is saved; new symbols get log_daily=true, so daily CSV works without manual steps. Values, raw CSV and green RX lines resolve these symbols; From devices / import / export remain for manual adjustments.</p>
   <div class='table-wrap'>
     <table class='symbols-table'>
       <thead><tr>
@@ -772,6 +780,8 @@ function snifferRenderConfig(d) {
   var daily = document.getElementById('snifferDailyCsv');
   if (raw) raw.checked = !!(d && d.raw_csv);
   if (daily) daily.checked = !(d && d.daily_csv === false);
+  var sample = document.getElementById('snifferSampleInterval');
+  if (sample) sample.value = String((d && Number(d.sample_interval_s)) ? Math.max(0, Math.min(86400, Math.floor(Number(d.sample_interval_s)))) : 0);
   if (d && typeof d.enabled === 'boolean') snifferState.cfgEnabled = d.enabled;
   snifferSetRules((d && d.rules) || [], (d && d.hits) || []);
   snifferSetSymbols((d && d.symbols) || []);
@@ -824,6 +834,13 @@ function snifferCollectConfig() {
     enabled: snifferState.cfgEnabled !== false,
     raw_csv: !!(document.getElementById('snifferRawCsv') && document.getElementById('snifferRawCsv').checked),
     daily_csv: !!(document.getElementById('snifferDailyCsv') && document.getElementById('snifferDailyCsv').checked),
+    sample_interval_s: (function() {
+      var el = document.getElementById('snifferSampleInterval');
+      var n = el ? parseInt(el.value, 10) : 0;
+      if (isNaN(n) || n < 0) n = 0;
+      if (n > 86400) n = 86400;
+      return n;
+    })(),
     rules: rules,
     symbols: snifferCollectSymbols(),
     endpoints: snifferCollectEndpoints()

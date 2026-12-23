@@ -27,6 +27,14 @@ void netSnifferIntegrationSetRxInject(NetSnifferLineInjectFn fn);
 // and after save; lock-free for readers (double-buffered rule sets).
 void netSnifferIntegrationReloadConfig();
 bool netSnifferIntegrationEnabled();
+// Learn symbols from enabled devices in /config/modbus. Read-only variant for
+// the UI preview; auto variant merges missing entries (log_daily=true) into
+// /config/sniffer.json and reloads the integration.
+uint8_t netSnifferLearnSymbolsFromDevices(NetSnifferSymbol* out, uint8_t maxCount);
+bool netSnifferAutoLearnFromDevices();
+// True when the last observation matched a rule or a log_daily symbol (the
+// condition that writes the daily CSV); used to highlight the injected RX line.
+bool netSnifferIntegrationLastObservationMatched();
 
 // Queue one observation: raw SNIFFER day CSV (all observations) and/or matched
 // rules to the standard MODBUS day CSV. Writes happen on flush/overflow.

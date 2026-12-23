@@ -130,7 +130,7 @@ next to Clear buffer.
 | `/api/monitor-close` | POST | acknowledgement only → `{status:"ok"}` |
 | `/api/clear-buffer` | POST | `sharedWebClearReceivedBuffer`; 503 `{status:busy}` if locked |
 | `/api/monitor-status` | GET | `{status,isReceiving,bufferUsage,bufferSize,buffer_seq,last_rx_ms,now_ms}` (`web_shared_logic.cpp`) |
-| `/api/received-text` | GET | params `limit` (100), `max_bytes` (4096), `include_partial`, `download`; streamed with `HeavyApiRequestGuard` 400 ms |
+| `/api/received-text` | GET | params `limit` (100, most recent N lines), `max_bytes` (0 = whole RX ring), `include_partial`, `download`; streamed with `HeavyApiRequestGuard` 0 ms |
 | `/api/system-command` | POST | `command_api_handler.cpp` — JSON `{command}`; `status`/`help` inline, else queued |
 | `/api/rs232-command` | POST | JSON `{command, template?}` → RS232 queue |
 | `/api/modbus-command` | POST | sends command to the Modbus engine |
@@ -202,5 +202,12 @@ home page only**. The 17 orphaned `mon*` keys were removed from both language pa
 | Command send handlers | `chatgpt/src/webpages/handlers/command_api_handler.cpp` |
 | Buffer + status JSON builders | `chatgpt/src/web_shared_logic.cpp` |
 | Self-test manifest | `test_manifest_handler.cpp` / `selftest_handler.cpp` (`PAGE("/data-reception")`) |
-| Tests | `tests/web/test_data_reception.js` (16 cases: rename reach, integration, dict parity, EN/PT rendering, send reply 503/JSON, dest routing) |
+| Tests | `tests/web/test_data_reception.js` (18 cases: rename reach, integration, dict parity, EN/PT rendering, tooltips, green matched lines, send reply 503/JSON, dest routing) |
 | Offline fixture + screenshot | `tests/web/shots/data_reception.html` (built from the real R"HTML()" blocks), `PAGES/desktop/data_reception.png` |
+
+
+## 12. Decoded sniffer match colour + full line limit (2026-12-23)
+
+- Sniffer observations injected into `bufferDados` are prefixed `[MATCH] ` when the same observation matched a Match rule or a `log_daily` symbol (written/eligible for the daily CSV). The Data Reception page wraps any line containing `[MATCH]` in `.rx-match` (green `#34d399`) and explains it in the footer; unmatched RX/TX lines stay the normal colour.
+- `GET /api/received-text?limit=500` now returns the **latest** 500 lines: `max_bytes` defaults to 0 (whole RX ring) instead of the old 4096-byte window that capped the page at ~56 lines. The backward start scan honours `limit`, and String reserve is bounded (16 KB) so the API does not reserve a 128 KB internal-heap block.
+- Tooltips (`title` on every button/input/select, PT/EN through the page dictionary) cover search, clear, limit, refresh, export, copy, auto-refresh/scroll/regex/case, destination, command, send, direction/prefix, and Clear buffer.

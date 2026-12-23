@@ -4346,17 +4346,17 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "snifferTabRules": "Match rules",
   "snifferTabRulesTip": "Line matching rules for the daily CSV",
   "snifferLoggingTitle": "💾 CSV Logging",
-  "snifferLoggingHint": "Choose what the passive sniffer writes to the day CSV files. Lines are buffered in PSRAM and flushed at the configured SD flush interval (10/30/60 min), on buffer full, reboot or disable. Changes persist across reboots.",
+  "snifferLoggingHint": "Choose what the passive sniffer writes to the day CSV files. Lines use 256 KB PSRAM buffers, flush at 192 KB or the SD interval (30 min), and rotate at 1 MB. Changes persist across reboots.",
   "snifferTipRawCsv": "Write one line for every observation received by the sniffer into the raw SNIFFER day CSV",
   "snifferRawCsvLbl": "Log everything received to the raw SNIFFER CSV (line by line)",
-  "snifferRawCsvHint": "Raw file: /sys/sys_SNIFFER_DD-MM-YYYY.csv (timestamp, protocol, peer, kind, DB/offset/address, raw values and quality).",
+  "snifferRawCsvHint": "Raw file: /sys/sys_SNIFFER_DD-MM-YYYY.csv (all observations, or sampled at the interval below; timestamp, protocol, peer, kind, DB/offset/address, values and quality).",
   "snifferTipDailyCsv": "Write only lines matched by a rule into the standard MODBUS day CSV used by the daily report",
   "snifferDailyCsvLbl": "Write matched lines to the daily CSV report",
-  "snifferDailyCsvHint": "Daily report file: /sys/sys_MODBUS_DD-MM-YYYY.csv; only observations matched by the rules below are appended (label, scaled value and unit).",
+  "snifferDailyCsvHint": "Daily report file: /sys/sys_MODBUS_DD-MM-YYYY.csv; observations matched by a rule or by a log_daily symbol are appended (label, scaled value and unit).",
   "snifferTipSaveCsv": "Save CSV logging options",
   "snifferBtnSave": "💾 Save",
   "snifferRulesTitle": "🎯 Match Rules",
-  "snifferRulesHint": "Each row matches a received protocol/address and writes label + scaled value to the daily CSV. Matching never depends on the value: optional Peer IP, Unit ID and S7 Area narrow the match. Example: S7 DB 14000 offset 0, label temp, scale 0.1 -> 140 raw = temp 14.0. Add or remove rows as needed.",
+  "snifferRulesHint": "Optional extra filters: each row matches a received protocol/address and writes label + scaled value to the daily CSV. Symbols with log_daily already write automatically, so rules are only needed for custom selections/labels. Matching never depends on the value; Peer IP, Unit ID and S7 Area narrow it. Example: S7 DB 14000 offset 0, label temp, scale 0.1 -> 140 raw = temp 14.0.",
   "snifferTipRuleProto": "Protocol to match",
   "snifferRuleProto": "Protocol",
   "snifferTipRuleDb": "S7 DB number (ignored for Modbus TCP)",
@@ -4422,7 +4422,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "snifferTabSymbols": "Symbols",
   "snifferTabSymbolsTip": "S7, Modbus and Omron symbol dictionary",
   "snifferSymbolsTitle": "📚 Symbol Dictionary",
-  "snifferSymbolsHint": "Map S7 / Modbus / Omron addresses to readable names, types, units and scaling. Import or export JSON/CSV; the Values table and raw CSV resolve matching symbols automatically.",
+  "snifferSymbolsHint": "Dictionary for names, types, units and scaling. Auto-learned from enabled S7 / Modbus / Omron devices on boot and when device config is saved; new symbols get log_daily=true, so daily CSV works without manual steps. Values, raw CSV and green RX lines resolve these symbols; From devices / import / export remain for manual adjustments.",
   "snifferTipSymProto": "Protocol of this symbol",
   "snifferTipSymDb": "S7 DB number (ignored for Modbus/Omron)",
   "snifferTipSymAddr": "Register address / byte offset / Omron address",
@@ -4565,7 +4565,14 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "snifferKindException": "Modbus exception",
   "snifferQualityOk": "OK",
   "snifferQualityPartial": "Partial",
-  "snifferQualityDesync": "Desynced"
+  "snifferQualityDesync": "Desynced",
+  "snifferQuickGuide": "Quick start: 1) Status → Activate sniffer (only one module/Protocols active at a time). 2) Symbols are learned automatically from enabled S7/Modbus/Omron devices with log_daily on, so the daily CSV fills without extra rules. 3) CSV logging → raw/daily files and optional sampling interval. 4) Match rules are only extra selections; Flows/Endpoints identify IPs; Observed values shows the live table.",
+  "snifferStatusHint": "Shows whether passive capture is ready/working and the destination counters: promiscuous mode, parse version, queue (256 slots), drops, worker frames/bytes/pps, active/capacity flows, CSV writes, raw/daily lines, RX injections and last flush/buffer.",
+  "snifferValuesHint": "Latest decoded values from passive Modbus TCP / S7 / Omron FINS traffic — never raw payloads. Filter by protocol, browse pages with Previous/Next; green RX lines match the daily CSV condition (rule or log_daily symbol).",
+  "snifferSampleLbl": "CSV sample interval (seconds, 0 = all lines)",
+  "snifferSampleHint": "Sampling applies to both CSV files independently per tag/address: 0 disables it; 60 logs at most one raw and one daily line per tag per minute; values in between are skipped (like polling). RX buffer still shows every observation.",
+  "snifferTipSample": "Only log one line per tag every N seconds (0 = every observation)"
+
 }
 
 )JSON";

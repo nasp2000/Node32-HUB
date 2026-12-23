@@ -10,6 +10,7 @@
 #include <ArduinoJson.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <atomic>
 #include "ConfigManager.h"
 #include "psram_helpers.h"
 
@@ -73,6 +74,7 @@ static NetSnifferLineInjectFn s_rxInjectFn = nullptr;
 struct RuleSet {
     bool rawCsv;
     bool dailyCsv;
+    uint32_t sampleIntervalMs;
     uint8_t count;
     uint32_t hits[NET_SNIFFER_MATCH_RULES_MAX];
     NetSnifferMatchRule rules[NET_SNIFFER_MATCH_RULES_MAX];
@@ -118,6 +120,7 @@ static portMUX_TYPE s_csvMux = portMUX_INITIALIZER_UNLOCKED;
 static bool s_lastFlushOk = true;
 static uint32_t s_lastFlushMs = 0u;
 static uint32_t s_lastScheduledFlushMs = 0u;
+static std::atomic<uint32_t> s_sampleGen{1u};
 
 static bool formatTimestamp(char* out, size_t cap) {
     const time_t now = time(nullptr);
@@ -403,6 +406,7 @@ void netSnifferIntegrationReloadConfig() {
     RuleSet& dst = s_ruleSets[dstIdx];
     dst.rawCsv = false;
     dst.dailyCsv = true;
+    dst.sampleIntervalMs = 0u;
     dst.count = 0u;
     dst.symbolCount = 0u;
     dst.endpointCount = 0u;
@@ -412,6 +416,9 @@ void netSnifferIntegrationReloadConfig() {
     if (sec.is<JsonObject>()) {
         dst.rawCsv = sec["raw_csv"] | false;
         dst.dailyCsv = sec["daily_csv"] | true;
+        uint32_t si = (uint32_t)(sec["sample_interval_s"] | 0);
+        if (si > 86400u) si = 86400u;
+        dst.sampleIntervalMs = si * 1000UL;
         JsonVariant symbols = sec["symbols"];
         if (symbols.is<JsonArray>()) {
             for (JsonVariant sv : symbols.as<JsonArray>()) {
@@ -535,15 +542,218 @@ void netSnifferIntegrationReloadConfig() {
     s_activeSet = dstIdx;
     s_cfgLoaded = true;
     portEXIT_CRITICAL(&s_cfgMux);
+    s_sampleGen.fetch_add(1u, std::memory_order_relaxed);
     xSemaphoreGive(s_reloadMutex);
 #endif
 }
+
+// ---- Automatic symbol learning from configured PLC devices ----
+uint8_t netSnifferLearnSymbolsFromDevices(NetSnifferSymbol* out, uint8_t maxCount) {
+#if ENABLE_MODBUS==1
+    if (!out || maxCount == 0u) return 0u;
+    JsonVariant mb = configManager.getSection("modbus");
+    if (!mb.is<JsonObject>() || !mb["devices"].is<JsonArray>()) return 0u;
+    uint8_t count = 0u;
+    for (JsonVariant dv : mb["devices"].as<JsonArray>()) {
+        if (count >= maxCount) break;
+        JsonObject dev = dv.as<JsonObject>();
+        if (dev.isNull()) continue;
+        const uint8_t devProto = (uint8_t)(dev["protocol"] | 0);
+        if (devProto > 2u) continue;
+        const uint8_t proto = (devProto == 0u) ? NET_SNIFFER_PROTO_MODBUS_TCP
+                            : (devProto == 1u) ? NET_SNIFFER_PROTO_S7COMM
+                                               : NET_SNIFFER_PROTO_FINS;
+        if (!dev["regs"].is<JsonArray>()) continue;
+        const char* devName = (const char*)(dev["name"] | "dev");
+        const uint16_t s7Db = (uint16_t)(dev["s7Db"] | 1u);
+        const uint8_t s7Area = (uint8_t)(dev["s7Area"] | 0x84u);
+        const uint8_t unitId = (uint8_t)(dev["slaveId"] | 1u);
+        const uint8_t omArea = (uint8_t)(dev["omronArea"] | 0x82u);
+        for (JsonVariant rv : dev["regs"].as<JsonArray>()) {
+            if (count >= maxCount) break;
+            JsonObject r = rv.as<JsonObject>();
+            if (r.isNull()) continue;
+            NetSnifferSymbol& so = out[count];
+            memset(&so, 0, sizeof(so));
+            so.protocol = proto;
+            so.db = (proto == NET_SNIFFER_PROTO_S7COMM) ? s7Db : 0u;
+            so.addr = (uint32_t)(r["addr"] | 0u);
+            so.addrWord = (proto == NET_SNIFFER_PROTO_S7COMM) ? 1u : 0u;
+            so.unitId = (proto == NET_SNIFFER_PROTO_MODBUS_TCP) ? unitId : 0u;
+            so.area = (proto == NET_SNIFFER_PROTO_S7COMM) ? s7Area
+                    : (proto == NET_SNIFFER_PROTO_FINS) ? omArea : 0u;
+            const uint8_t rt = (uint8_t)(r["type"] | 0);
+            so.type = (rt == 0u) ? NET_SNIFFER_SYM_UINT16
+                    : (rt == 1u) ? NET_SNIFFER_SYM_INT16
+                    : (rt == 2u) ? NET_SNIFFER_SYM_UINT32
+                    : (rt == 3u) ? NET_SNIFFER_SYM_INT32
+                    : (rt == 4u) ? NET_SNIFFER_SYM_FLOAT32
+                    : (rt == 5u) ? NET_SNIFFER_SYM_BOOL
+                                 : NET_SNIFFER_SYM_UINT16;
+            char nm[32], un[12];
+            const char* lbl = (const char*)(r["label"] | "reg");
+            snprintf(nm, sizeof(nm), "%s.%s", devName, lbl);
+            snprintf(un, sizeof(un), "%s", (const char*)(r["unit"] | ""));
+            copySymbolText(so.name, sizeof(so.name), nm);
+            copySymbolText(so.unit, sizeof(so.unit), un);
+            so.comment[0] = '\0';
+            so.logDaily = 0u;
+            so.scale = (float)(r["scale"] | 1.0f);
+            so.bias = (float)(r["bias"] | 0.0f);
+            count++;
+        }
+    }
+    return count;
+#else
+    (void)out; (void)maxCount;
+    return 0u;
+#endif
+}
+
+bool netSnifferAutoLearnFromDevices() {
+#if ENABLE_MODBUS==1
+    NetSnifferSymbol learned[NET_SNIFFER_SYMBOLS_MAX];
+    const uint8_t n = netSnifferLearnSymbolsFromDevices(learned, NET_SNIFFER_SYMBOLS_MAX);
+    if (n == 0u) return false;
+    JsonVariant secV = configManager.getSection("sniffer");
+    JsonObject sec = secV.as<JsonObject>();
+    if (sec.isNull()) return false;
+    JsonArray syms;
+    if (sec["symbols"].is<JsonArray>()) syms = sec["symbols"].as<JsonArray>();
+    else {
+        sec["symbols"].to<JsonArray>();
+        syms = sec["symbols"].as<JsonArray>();
+    }
+    uint8_t added = 0u;
+    for (uint8_t i = 0u; i < n; ++i) {
+        const NetSnifferSymbol& s = learned[i];
+        if (syms.size() >= NET_SNIFFER_SYMBOLS_MAX) break;
+        bool exists = false;
+        for (JsonVariant sv : syms) {
+            JsonObject o = sv.as<JsonObject>();
+            if (o.isNull()) continue;
+            if ((uint8_t)(o["protocol"] | 0) == s.protocol &&
+                (uint16_t)(o["db"] | 0) == s.db &&
+                (uint32_t)(o["addr"] | 0u) == s.addr &&
+                ((o["addr_word"] | false) ? 1u : 0u) == s.addrWord &&
+                (uint8_t)(o["unit_id"] | 0) == s.unitId &&
+                (uint8_t)(o["area"] | 0) == s.area) {
+                exists = true;
+                break;
+            }
+        }
+        if (exists) continue;
+        JsonObject o = syms.createNestedObject();
+        o["protocol"] = s.protocol;
+        o["db"] = s.db;
+        o["addr"] = s.addr;
+        o["addr_word"] = (s.addrWord != 0u);
+        o["unit_id"] = s.unitId;
+        o["area"] = s.area;
+        o["type"] = s.type;
+        o["name"] = s.name;
+        o["unit"] = s.unit;
+        o["comment"] = s.comment;
+        o["log_daily"] = true;   // auto-learned symbols write the daily CSV automatically
+        o["scale"] = s.scale;
+        o["bias"] = s.bias;
+        added++;
+    }
+    if (added == 0u) return false;
+    configManager.saveSection("sniffer");
+    netSnifferIntegrationReloadConfig();
+    sendVirtualMessage(String(F("[SNIFFER] Auto-learned symbols from device config: ")) + String((unsigned)added), INFO);
+    return true;
+#else
+    return false;
+#endif
+}
+
+// ---- Optional CSV sampling interval (0 = log every observation) ----
+struct CsvSampleEntry {
+    uint32_t gen;
+    uint32_t peerIp;
+    uint32_t address;
+    uint32_t offset;
+    uint16_t dbNumber;
+    uint16_t peerPort;
+    uint32_t lastRawMs;
+    uint32_t lastDailyMs;
+    uint8_t  protocol, unitId, area, kind, functionCode, direction;
+    uint8_t  seenMask;
+};
+static const uint16_t CSV_SAMPLE_SLOTS = 512u;
+static CsvSampleEntry* s_sampleEntries = nullptr;
+static uint16_t s_sampleNext = 0u;
+static bool csvSampleKeyEq(const CsvSampleEntry* e, const NetSnifferObservation* o) {
+    return e->peerIp == o->peerIp && e->dbNumber == o->dbNumber &&
+           e->address == o->address && e->offset == o->offset &&
+           e->protocol == o->protocol && e->unitId == o->unitId &&
+           e->area == o->area && e->kind == o->kind &&
+           e->functionCode == o->functionCode && e->direction == o->direction;
+}
+static void csvSampleDecide(const NetSnifferObservation* obs, uint32_t intervalMs,
+                            bool wantRaw, bool wantDaily, bool* logRaw, bool* logDaily) {
+    if (logRaw) *logRaw = wantRaw;
+    if (logDaily) *logDaily = wantDaily;
+    if (intervalMs == 0u || (!wantRaw && !wantDaily)) return;
+    if (!s_sampleEntries) {
+        s_sampleEntries = (CsvSampleEntry*)heap_caps_calloc(
+            CSV_SAMPLE_SLOTS, sizeof(CsvSampleEntry), MALLOC_CAP_SPIRAM);
+        if (!s_sampleEntries) return;   // fallback: log everything
+    }
+    const uint32_t gen = s_sampleGen.load(std::memory_order_relaxed);
+    CsvSampleEntry* e = nullptr;
+    for (uint16_t i = 0u; i < CSV_SAMPLE_SLOTS; ++i) {
+        CsvSampleEntry& c = s_sampleEntries[i];
+        if (c.gen == gen && csvSampleKeyEq(&c, obs)) { e = &c; break; }
+    }
+    if (!e) {
+        for (uint16_t i = 0u; i < CSV_SAMPLE_SLOTS; ++i) {
+            CsvSampleEntry& c = s_sampleEntries[i];
+            if (c.gen != gen) { e = &c; break; }
+        }
+        if (!e) {
+            e = &s_sampleEntries[s_sampleNext % CSV_SAMPLE_SLOTS];
+            s_sampleNext++;
+        }
+        memset(e, 0, sizeof(*e));
+        e->gen = gen;
+        e->peerIp = obs->peerIp;
+        e->address = obs->address;
+        e->offset = obs->offset;
+        e->dbNumber = obs->dbNumber;
+        e->peerPort = obs->peerPort;
+        e->protocol = obs->protocol;
+        e->unitId = obs->unitId;
+        e->area = obs->area;
+        e->kind = obs->kind;
+        e->functionCode = obs->functionCode;
+        e->direction = obs->direction;
+    }
+    const uint32_t now = (uint32_t)millis();
+    if (logRaw && wantRaw) {
+        const bool seen = (e->seenMask & 1u) != 0u;
+        if (seen && (uint32_t)(now - e->lastRawMs) < intervalMs) *logRaw = false;
+        else { e->seenMask |= 1u; e->lastRawMs = now; }
+    }
+    if (logDaily && wantDaily) {
+        const bool seen = (e->seenMask & 2u) != 0u;
+        if (seen && (uint32_t)(now - e->lastDailyMs) < intervalMs) *logDaily = false;
+        else { e->seenMask |= 2u; e->lastDailyMs = now; }
+    }
+}
+
+static bool s_lastObsMatched = false;
+bool netSnifferIntegrationLastObservationMatched() { return s_lastObsMatched; }
 
 void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
 #if ENABLE_MODBUS==1
     if (!obs) return;
 
+    s_lastObsMatched = false;
     bool loaded, raw = false, daily = false, hasMatch = false;
+    uint32_t sampleMs = 0u;
     NetSnifferMatchRule matched = {};
     NetSnifferSymbol matchedSym = {};
     bool hasSym = false;
@@ -558,6 +768,7 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
             RuleSet& rs = s_ruleSets[s_activeSet];
             raw = rs.rawCsv;
             daily = rs.dailyCsv;
+            sampleMs = rs.sampleIntervalMs;
             const int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
             if (si >= 0) { matchedSym = rs.symbols[si]; hasSym = true; }
             if (daily) {
@@ -593,18 +804,22 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
         netSnifferIntegrationReloadConfig();
         snapshot();
     }
+    s_lastObsMatched = (daily && hasMatch);
     if (!raw && !daily) return;
+    bool logRaw = false, logDaily = false;
+    csvSampleDecide(obs, sampleMs, raw, daily && hasMatch, &logRaw, &logDaily);
+    if (!logRaw && !logDaily) return;
 
     char ts[24];
     if (!formatTimestamp(ts, sizeof(ts))) return;
     char day[12];
     snifferDayFromTs(ts, day);
 
-    if (raw) appendRawLine(obs, ts, day, hasSym ? &matchedSym : nullptr,
-                           hasClient ? epClient.name : "", hasServer ? epServer.name : "");
-    if (daily && hasMatch) appendDailyLine(obs, ts, matched, day,
-                                           hasClient ? epClient.name : "",
-                                           hasServer ? epServer.name : "");
+    if (logRaw) appendRawLine(obs, ts, day, hasSym ? &matchedSym : nullptr,
+                              hasClient ? epClient.name : "", hasServer ? epServer.name : "");
+    if (logDaily) appendDailyLine(obs, ts, matched, day,
+                                  hasClient ? epClient.name : "",
+                                  hasServer ? epServer.name : "");
 #else
     (void)obs;
 #endif
@@ -795,22 +1010,23 @@ void netSnifferRxInjectObservation(const NetSnifferObservation* obs) {
 
     char ip[16];
     formatIp(obs->peerIp, ip, sizeof(ip));
-    char line[192];
+    char line[208];
     int n = 0;
+    const char* matchPrefix = netSnifferIntegrationLastObservationMatched() ? "[MATCH] " : "";
     if (obs->protocol == NET_SNIFFER_PROTO_S7COMM) {
-        n = snprintf(line, sizeof(line), "[SNIFF S7 %s] %s DB%u off=%lu val=%lu q=%u",
-                     ip, kindName(obs->kind), (unsigned)obs->dbNumber,
+        n = snprintf(line, sizeof(line), "%s[SNIFF S7 %s] %s DB%u off=%lu val=%lu q=%u",
+                     matchPrefix, ip, kindName(obs->kind), (unsigned)obs->dbNumber,
                      (unsigned long)obs->offset, (unsigned long)obs->value32,
                      (unsigned)obs->quality);
     } else if (obs->protocol == NET_SNIFFER_PROTO_FINS) {
         const double value = netSnifferObsRawValue(obs);
-        n = snprintf(line, sizeof(line), "[SNIFF FINS %s] %s area=0x%02X addr=%u val=%.4g q=%u",
-                     ip, kindName(obs->kind), (unsigned)obs->area,
+        n = snprintf(line, sizeof(line), "%s[SNIFF FINS %s] %s area=0x%02X addr=%u val=%.4g q=%u",
+                     matchPrefix, ip, kindName(obs->kind), (unsigned)obs->area,
                      (unsigned)obs->address, value, (unsigned)obs->quality);
     } else {
         const double value = netSnifferObsRawValue(obs);
-        n = snprintf(line, sizeof(line), "[SNIFF MODBUS %s] %s unit=%u addr=%u val=%.4g q=%u",
-                     ip, kindName(obs->kind), (unsigned)obs->unitId,
+        n = snprintf(line, sizeof(line), "%s[SNIFF MODBUS %s] %s unit=%u addr=%u val=%.4g q=%u",
+                     matchPrefix, ip, kindName(obs->kind), (unsigned)obs->unitId,
                      (unsigned)obs->address, value, (unsigned)obs->quality);
     }
     if (n <= 0) return;
