@@ -808,14 +808,16 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
     }
     s_lastObsMatched = (daily && hasMatch);
     if (!raw && !daily) return;
-    bool logRaw = false, logDaily = false;
-    csvSampleDecide(obs, sampleMs, raw, daily && hasMatch, &logRaw, &logDaily);
-    if (!logRaw && !logDaily) return;
-
+    // Check the clock before consuming a sample slot: after boot the first
+    // packet must not burn the interval while NTP hasn't synced yet.
     char ts[24];
     if (!formatTimestamp(ts, sizeof(ts))) return;
     char day[12];
     snifferDayFromTs(ts, day);
+
+    bool logRaw = false, logDaily = false;
+    csvSampleDecide(obs, sampleMs, raw, daily && hasMatch, &logRaw, &logDaily);
+    if (!logRaw && !logDaily) return;
 
     if (logRaw) appendRawLine(obs, ts, day, hasSym ? &matchedSym : nullptr,
                               hasClient ? epClient.name : "", hasServer ? epServer.name : "");

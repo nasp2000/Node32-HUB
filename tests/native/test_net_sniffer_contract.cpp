@@ -409,6 +409,8 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     CHECK(integ.find("o[\"log_daily\"] = true;") != std::string::npos);
     CHECK(integ.find("sample_interval_s") != std::string::npos);
     CHECK(integ.find("csvSampleDecide") != std::string::npos);
+    CHECK(integ.find("if (!formatTimestamp(ts, sizeof(ts))) return;") <
+          integ.find("csvSampleDecide(obs, sampleMs"));   // clock checked before consuming sample slot
     CHECK(integ.find("s_lastObsMatched = (daily && hasMatch);") != std::string::npos);
     CHECK(integ.find("\"[MATCH] \"") != std::string::npos);
     const std::string rs = stripComments(readSrc("rs232_config_impl.h"));
