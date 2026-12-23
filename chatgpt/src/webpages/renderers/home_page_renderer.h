@@ -274,11 +274,12 @@ inline void streamHomePageToPrint(Print& out,
                         out.print(F("<a href='/s7' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128268; S7 / Siemens</a>"));
                     } else if (_tcpActive == TCP_MOD_OMRON) {
                         out.print(F("<a href='/omron' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Omron / FINS</a>"));
+#if ENABLE_NET_SNIFFER==1
+                    } else if (_tcpActive == TCP_MOD_SNIFFER) {
+                        out.print(F("<a href='/net-sniffer' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Network Sniffer</a>"));
+#endif
                     }
                 }
-#if ENABLE_NET_SNIFFER==1
-                out.print(F("<a href='/net-sniffer' class='btn' style='background:#0f5298;border-color:#ffffff'>&#128225; Network Sniffer</a>"));
-#endif
 #if ENABLE_MODBUS==1
                 {
                     JsonVariant _mbSec = configManager.getSection("modbus");

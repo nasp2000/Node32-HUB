@@ -1,19 +1,20 @@
 # `/protocols` — Protocol modules (Node32-TCP)
 
 ## 1. Objective
-Pick **one** PLC client protocol at a time on Node32-TCP: **Modbus TCP** or
-**S7 / Siemens** or **Omron / FINS**. Activating one module automatically
-deactivates the other two (their saved devices stay in `/config/modbus.json`
-but do not poll). The **Network Sniffer** is independent, passive, and keeps
-decoding all three protocols. Home shows the **Protocols** button followed by
-the active module button and the Network Sniffer button.
+Pick **one** active module at a time on Node32-TCP: **Modbus TCP**, **S7 /
+Siemens**, **Omron / FINS** or the **Ethernet Network Sniffer**. Activating
+one module deactivates the others: saved PLC devices stay in
+`/config/modbus.json` but do not poll, and an active PLC protocol stops the
+sniffer (freeing its PSRAM pools and worker stack); an active sniffer stops
+PLC polling and its CSV sink flush. Home shows the **Protocols** button
+followed by the active-module button (including Network Sniffer when active).
 
 ## 2. Access & routing
 | Item | Value |
 |---|---|
 | Page URL | `GET /protocols` (PACK_NODE32_TCP only, `ENABLE_MODBUS==1`) |
 | Feature flag | compile-time `TCP_MODULES_ACTIVE_BUILD` (`ENABLE_MODBUS && PACK_NODE32_TCP`) |
-| API | `GET /api/tcp-modules` → `{active, any, modules:[{id,label,profile,page,active}]}`; `POST /api/tcp-modules` (`action=activate|deactivate`, `module=modbus_tcp|s7|omron`) |
+| API | `GET /api/tcp-modules` → `{active, any, modules:[{id,label,profile,page,active}]}`; `POST /api/tcp-modules` (`action=activate|deactivate`, `module=modbus_tcp|s7|omron|sniffer`) |
 | Registry | `chatgpt/src/tcp_modules.{h,cpp}` (`tcpModulesActive/Activate/Deactivate/Begin`, `tcpModuleAllowsProtocol`) |
 | Persistence | `modbus.module_active` in `/config/modbus.json` (`"modbus_tcp"`, `"s7"`, `"omron"`, `"none"`); missing/empty migrates from enabled devices (priority Modbus → S7 → Omron). |
 | Home | `home_page_renderer.h` Node32-TCP block — Protocols button, active module button, Network Sniffer; ETag includes active key. |
@@ -24,7 +25,8 @@ the active module button and the Network Sniffer button.
 - Activate Omron: same as S7 with `module_active=omron` and enabled `protocol=2` devices.
 - `modbus_poll.cpp` double-gates devices by `enabled` and `tcpModuleAllowsProtocol(dev.protocol)`; `modbusShouldRunPollTask()` / `modbusShouldRunSlave()` live in `modbus_runtime.cpp`.
 - `tcpModulesActivate()` saves and calls `modbusRuntimeApplyActiveProtocol()` (stop/restart poll and slave, reload devices), no reboot.
-- Network Sniffer: not part of the registry and never disabled by activation; parses Modbus TCP, S7 and FINS passively.
+- Network Sniffer: a registry member (`module=sniffer`, key `"sniffer"`, page `/net-sniffer`); activating it sets `sniffer.enabled=true` and Modbus flags false, stopping PLC polling; activating any PLC protocol sets `sniffer.enabled=false`, flushes and stops the sniffer to free PSRAM/heap. `/net-sniffer` enable/config handlers route through the same registry.
+- Buffered CSV policy (RS232/TDK rule): sniffer raw/daily use 256 KB PSRAM double buffers with a 96 KB flush watermark (plus `sdcard.flush_interval` 30m); Modbus/S7/Omron share one 256 KB PSRAM buffer flushed at 96 KB, 30m or module stop. Every sink rotates day files at `STORAGE_ROTATED_FILE_MAX_SIZE_BYTES` (1 MB): base file, then `_001`, `_002`...; USB/SD/LittleFS parts all keep the day string for EMAILDAY.
 
 ## 4. Tests
 - `tests/native/test_storage_settings.cpp` — source contract for registry, page, API, Home, poll gate and config preservation.

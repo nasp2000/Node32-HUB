@@ -59,7 +59,7 @@ No configuration writes, raw payload, credentials or CSV sink exist on this page
 ## 7. Server API
 - `GET /api/net-sniffer/status` (read-only, unchanged contract): `ready`,
   `worker_running`, `promiscuous` (actual `ETH_CMD_S_PROMISCUOUS` state; true while enabled and MAC ioctl accepted), `parse_version` (2), `queue_capacity`
-  (64), capture counters, worker counters and flow state.
+  (256), capture counters, worker counters and flow state.
 - `GET /api/net-sniffer/values?protocol=&offset=&limit=` (Phase 4):
   - `protocol`: empty/`0`/`all`/`any` = all; `1`/`modbus`/`modbus_tcp`;
     `2`/`s7`/`s7comm`; `3`/`fins`. Unknown value → HTTP 400
@@ -435,3 +435,23 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `6px 16px` min-height 32) also slightly thinner; preserved pages
   (Harmonica `#app`, GcodeSender `.grbl-controller`) remain untouched.
 - Net-sniffer screenshot refreshed (1440×940, 61 323 B); 192/192 web tests.
+
+
+## 20. Sniffer inside /protocols (exclusive) + 256 KB/96 KB/1 MB CSV policy (2026-12-23)
+
+- `/protocols` now lists **four** mutually exclusive modules: Modbus TCP, S7 /
+  Siemens, Omron / FINS and **Network Sniffer** (`module=sniffer`, key
+  `"sniffer"`, page `/net-sniffer`). Activating Sniffer sets `sniffer.enabled=true`
+  and disables Modbus flags/poll/slave; activating a PLC protocol sets
+  `sniffer.enabled=false`, flushes and stops the sniffer (freeing its PSRAM
+  pools and 8 KB worker stack). `/api/net-sniffer/enable` and config POST route
+  through the registry; boot migration keeps the stored protocol or picks
+  Sniffer when no PLC devices are enabled.
+- Home shows Protocols + the active module button (Network Sniffer when active)
+  instead of a duplicate standalone Sniffer button.
+- Sniffer raw/daily CSV buffers: 256 KB PSRAM each (double-buffered = 1 MB),
+  flush watermark 96 KB (same as RS232/TDK), periodic 30 minutes
+  (`sdcard.flush_interval`), rotation at 1 MB (`_001`, `_002`...).
+- Modbus / S7 / Omron poll CSV (and IR sink) share one 256 KB PSRAM buffer,
+  flushed at 96 KB, every 30m, or on module switch/poll stop/reboot/EMAILDAY,
+  with the same 1 MB part rotation; USB new files now get the CSV header too.

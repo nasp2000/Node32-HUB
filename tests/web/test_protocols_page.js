@@ -22,7 +22,8 @@ function modules(active) {
   return [
     { id: 'modbus_tcp', label: 'Modbus TCP', profile: 'Modbus TCP master/client · port 502', page: '/modbus-tcp', active: active === 'modbus_tcp' },
     { id: 's7', label: 'S7 / Siemens', profile: 'S7comm over ISO-on-TCP · port 102', page: '/s7', active: active === 's7' },
-    { id: 'omron', label: 'Omron / FINS', profile: 'FINS/TCP · port 9600', page: '/omron', active: active === 'omron' }
+    { id: 'omron', label: 'Omron / FINS', profile: 'FINS/TCP · port 9600', page: '/omron', active: active === 'omron' },
+    { id: 'sniffer', label: 'Network Sniffer', profile: 'Passive Ethernet sniffer · Modbus TCP / S7 / FINS', page: '/net-sniffer', active: active === 'sniffer' }
   ];
 }
 
@@ -67,7 +68,7 @@ function loadPage(active) {
   const doc = env.doc;
 
   assertEq(env.errors.length, 0, 'no jsdom script errors');
-  assertEq(doc.querySelectorAll('#protocol-list .protocol-row').length, 3, 'lists all three protocol modules');
+  assertEq(doc.querySelectorAll('#protocol-list .protocol-row').length, 4, 'lists all four protocol modules');
   const activeRow = doc.querySelector('#protocol-list .protocol-row.active');
   assert(activeRow && activeRow.textContent.indexOf('Modbus TCP') >= 0, 'active module row is highlighted');
   assert(activeRow.textContent.indexOf('Active') >= 0, 'active row shows Active status');
@@ -75,7 +76,7 @@ function loadPage(active) {
   assert(openLink && openLink.getAttribute('href') === '/modbus-tcp', 'active module has Open page link');
   assert(openLink && openLink.getAttribute('title'), 'Open page link has a title');
   const buttons = doc.querySelectorAll('#protocol-list button[data-act]');
-  assertEq(buttons.length, 2, 'the two inactive modules show Activate buttons');
+  assertEq(buttons.length, 3, 'the three inactive modules show Activate buttons');
   assert(buttons[0].getAttribute('title') && buttons[1].getAttribute('title'), 'Activate buttons have titles');
 
   // Activate S7: POSTs the action and re-renders so only S7 stays active.
@@ -88,8 +89,19 @@ function loadPage(active) {
   assert(activeAfter && activeAfter.textContent.indexOf('S7 / Siemens') >= 0, 'S7 becomes the active row');
   const s7Link = activeAfter.querySelector('a.btn');
   assert(s7Link && s7Link.getAttribute('href') === '/s7', 'S7 Open page link points at /s7');
-  assertEq(doc.querySelectorAll('#protocol-list button[data-act]').length, 2, 'still exactly two inactive modules');
+  assertEq(doc.querySelectorAll('#protocol-list button[data-act]').length, 3, 'still exactly three inactive modules');
   assertEq(doc.getElementById('protocol-msg').textContent, '', 'no error message on success');
+
+  // Activate Network Sniffer: same exclusive rule, only Sniffer active.
+  doc.querySelector('#protocol-list button[data-act="sniffer"]').click();
+  await wait(80);
+  assertEq(env.state.posts.length, 2, 'Sniffer Activate sends one POST');
+  assertEq(env.state.posts[1].body, 'action=activate&module=sniffer', 'Sniffer Activate posts module=sniffer');
+  const snifActive = doc.querySelector('#protocol-list .protocol-row.active');
+  assert(snifActive && snifActive.textContent.indexOf('Network Sniffer') >= 0, 'Network Sniffer becomes the active row');
+  const snifLink = snifActive.querySelector('a.btn');
+  assert(snifLink && snifLink.getAttribute('href') === '/net-sniffer', 'Sniffer Open page link points at /net-sniffer');
+  assertEq(doc.querySelectorAll('#protocol-list button[data-act]').length, 3, 'still three inactive modules when Sniffer is active');
 
   console.log('\n  ' + passed + '/' + (passed + failed) + ' passed, ' + failed + ' failed');
   if (failed) process.exitCode = 1;

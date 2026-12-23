@@ -92,7 +92,10 @@ static const char SNIFFER_RAW_HEADER[] =
     "timestamp,peer_ip,protocol,peer_port,kind,function_code,unit_id,area,db,offset,address,"
     "data_len,value,value32,quality,correlated,error_class,symbol,scaled,unit,"
     "client_ip,client_port,direction,client_name,server_name";
-static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 32768u;
+// Same buffering policy as RS232/TDK: large PSRAM buffer, 96 KB high-water
+// flush (plus the configured 30-minute interval), each file rotated at 1 MB.
+static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 262144u;   // 256 KB PSRAM per buffer
+static const uint32_t NET_SNIFFER_CSV_FLUSH_AT = 98304u;   // 96 KB watermark
 
 struct CsvStream {
     char* active;
@@ -270,6 +273,14 @@ static void csvEnqueue(CsvStream& s, const char* line, size_t len, bool raw, con
         s.active[s.activeLen] = '\0';
         s.activeLines++;
         s.totalLines++;
+        if (!needFlush && s.activeLen >= NET_SNIFFER_CSV_FLUSH_AT && s.pendingLen == 0u) {
+            char* t = s.active; s.active = s.pending; s.pending = t;
+            s.pendingLen = s.activeLen; s.pendingLines = s.activeLines;
+            memcpy(s.pendingDay, s.activeDay, sizeof(s.pendingDay));
+            s.activeLen = 0u; s.activeLines = 0u; s.activeDay[0] = '\0';
+            s.active[0] = '\0';
+            needFlush = true;
+        }
     } else {
         s.dropped++;
     }

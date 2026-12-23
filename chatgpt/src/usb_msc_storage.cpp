@@ -723,6 +723,18 @@ bool usbMscSafeEject() {
 #endif
 }
 
+uint32_t usbMscFileSize(const char* relPath) {
+    if (!usbMscReady() || !relPath || !relPath[0]) return 0;
+    char full[160];
+    snprintf(full, sizeof(full), "%s/%s", USB_MSC_MOUNT, relPath[0] == '/' ? relPath + 1 : relPath);
+    FILE* f = fopen(full, "rb");
+    if (!f) return 0;
+    fseek(f, 0, SEEK_END);
+    const long sz = ftell(f);
+    fclose(f);
+    return sz > 0 ? (uint32_t)sz : 0;
+}
+
 bool usbMscAppendFile(const char* relPath, const char* data, size_t len) {
     if (!usbMscReady() || !relPath || !relPath[0] || (!data && len > 0u)) return false;
     char full[160];

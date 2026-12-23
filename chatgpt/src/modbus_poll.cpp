@@ -506,6 +506,7 @@ void modbusPollStop() {
         vTaskDelay(pdMS_TO_TICKS(50));
     }
     _taskHandle = nullptr;
+    (void)modbusCsvFlushNow();   // persist any buffered module CSV before stop
     logEvent("MODBUS", "poll task stopped");
 }
 

@@ -257,7 +257,8 @@ TEST_CASE("sniffer integration writes CSV through modbus_csv and injects RX line
         readSrc("net_sniffer_integration.cpp"));
     CHECK(integ.find("modbusCsvAppendBufferForDay(buf, len, \"SNIFFER\", SNIFFER_RAW_HEADER, day)") != std::string::npos);
     CHECK(integ.find("modbusCsvAppendBufferForDay(buf, len, \"MODBUS\", nullptr, day)") != std::string::npos);
-    CHECK(integ.find("NET_SNIFFER_CSV_BUF_CAP = 32768u") != std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_CSV_BUF_CAP = 262144u") != std::string::npos);
+    CHECK(integ.find("NET_SNIFFER_CSV_FLUSH_AT = 98304u") != std::string::npos);
     CHECK(integ.find("snifferDayFromTs") != std::string::npos);
     CHECK(integ.find("netSnifferRuleHits") != std::string::npos);
     CHECK(integ.find("netSnifferResolveSymbol") != std::string::npos);
@@ -368,4 +369,24 @@ TEST_CASE("sniffer PSRAM pools sized for burst/concurrency while data path stays
     CHECK(tcp.find("#define NET_SNIFFER_TCP_FLOW_CAPACITY      256u") != std::string::npos);
     const std::string store = stripComments(readSrc("net_sniffer_store.h"));
     CHECK(store.find("#define NET_SNIFFER_STORE_CAPACITY    4096u") != std::string::npos);
+}
+
+TEST_CASE("protocols page lists Sniffer as exclusive module; module CSVs buffer 256 KB / flush 96 KB / rotate 1 MB") {
+    const std::string tcp = stripComments(readSrc("tcp_modules.cpp"));
+    CHECK(tcp.find("TCP_MOD_SNIFFER") != std::string::npos);
+    CHECK(tcp.find("netSnifferSetEnabled(false)") != std::string::npos);
+    CHECK(tcp.find("netSnifferSetEnabled(true)") != std::string::npos);
+    CHECK(tcp.find("\"sniffer\"") != std::string::npos);
+    CHECK(tcp.find("setSnifferEnabled") != std::string::npos);
+    const std::string handler = stripComments(readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(handler.find("tcpModulesActivate(TCP_MOD_SNIFFER)") != std::string::npos);
+    const std::string csv = stripComments(readSrc("modbus_csv.cpp"));
+    CHECK(csv.find("MODBUS_CSV_BUF_BYTES = 262144UL") != std::string::npos);
+    CHECK(csv.find("MODBUS_CSV_FLUSH_AT  = 98304UL") != std::string::npos);
+    CHECK(csv.find("STORAGE_ROTATED_FILE_MAX_SIZE_BYTES") != std::string::npos);
+    CHECK(csv.find("modbusCsvPickPart") != std::string::npos);
+    CHECK(csv.find("modbusCsvFlushNow") != std::string::npos);
+    CHECK(csv.find("modbusCsvLoop") != std::string::npos);
+    const std::string loop = stripComments(readSrc("loop_impl.h"));
+    CHECK(loop.find("modbusCsvLoop();") != std::string::npos);
 }

@@ -2158,6 +2158,23 @@ public:
         markDirtyAndScheduleSave();
 #endif
     }
+    // Network Sniffer is one of the mutually exclusive protocol modules on
+    // Node32-TCP: its persisted enabled flag mirrors the active module.
+    bool getSnifferEnabled() {
+#if ENABLE_NET_SNIFFER==1
+        if (!snifferDoc.containsKey("sniffer") || !snifferDoc["sniffer"].is<JsonObject>()) return false;
+        return (bool)(snifferDoc["sniffer"]["enabled"] | false);
+#else
+        return false;
+#endif
+    }
+    void setSnifferEnabled(bool enabled) {
+#if ENABLE_NET_SNIFFER==1
+        if (!snifferDoc["sniffer"].is<JsonObject>()) snifferDoc["sniffer"] = JsonObject();
+        snifferDoc["sniffer"]["enabled"] = enabled;
+        markDirtyAndScheduleSave();
+#endif
+    }
     // Key must have static lifetime: ArduinoJson stores the const char* by
     // reference, so a temporary String's c_str() left a dangling key that
     // corrupted the rs232 object (the checkboxes reverted immediately).

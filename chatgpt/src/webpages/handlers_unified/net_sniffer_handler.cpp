@@ -11,6 +11,7 @@
 #include "../../net_sniffer_integration.h"
 #include "../../net_sniffer_store.h"
 #include "../../modbus_csv.h"
+#include "../../tcp_modules.h"
 #include "../../ConfigManager.h"
 #include "../../psram_helpers.h"
 #include <ArduinoJson.h>
@@ -527,10 +528,21 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     }
     (void)netSnifferCsvFlushNow();
     netSnifferIntegrationReloadConfig();
+#if TCP_MODULES_ACTIVE_BUILD
+    if (newEnabled) {
+        // Sniffer joins the Node32-TCP exclusive registry: deactivates PLC polling.
+        (void)tcpModulesActivate(TCP_MOD_SNIFFER);
+    } else {
+        if (netSnifferIsReady()) (void)netSnifferSetEnabled(false);
+        if (tcpModulesActive() == TCP_MOD_SNIFFER) tcpModulesDeactivate();
+        (void)netSnifferCsvFlushNow();
+    }
+#else
     if (newEnabled != netSnifferIsReady()) {
         (void)netSnifferSetEnabled(newEnabled);
         if (!newEnabled) (void)netSnifferCsvFlushNow();
     }
+#endif
     res.sendJson(F("{\"success\":true}"));
 }
 
@@ -670,12 +682,24 @@ void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {
         res.send(400, "application/json", F("{\"error\":\"invalid enabled\"}"));
         return;
     }
-    if (!enable) (void)netSnifferCsvFlushNow();
-    bool ok = netSnifferSetEnabled(enable);
-    if (!enable) (void)netSnifferCsvFlushNow();
     JsonVariant sec = configManager.getSection("sniffer");
     if (sec.is<JsonObject>()) sec["enabled"] = enable;
     const bool saved = configManager.saveSection("sniffer");
+#if TCP_MODULES_ACTIVE_BUILD
+    bool ok = true;
+    if (enable) {
+        ok = tcpModulesActivate(TCP_MOD_SNIFFER);
+    } else {
+        (void)netSnifferCsvFlushNow();
+        ok = netSnifferSetEnabled(false);
+        (void)netSnifferCsvFlushNow();
+        if (tcpModulesActive() == TCP_MOD_SNIFFER) tcpModulesDeactivate();
+    }
+#else
+    if (!enable) (void)netSnifferCsvFlushNow();
+    bool ok = netSnifferSetEnabled(enable);
+    if (!enable) (void)netSnifferCsvFlushNow();
+#endif
     netSnifferIntegrationReloadConfig();
     bool now = netSnifferIsReady();
     char buf[96];

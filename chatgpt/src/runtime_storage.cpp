@@ -390,6 +390,10 @@ bool safeFlushBeforeCriticalCommand(const String& commandName) {
     { extern bool tdkLambdaCsvFlushNow(); (void)tdkLambdaCsvFlushNow(); }
     { extern void tdkLambdaPersistEnergyNow(); tdkLambdaPersistEnergyNow(); }
 #endif
+#if ENABLE_MODBUS == 1 || ENABLE_IR_CLIMATE == 1
+    // EMAILDAY / reboot reads the module day CSV from storage: flush pending rows.
+    { extern bool modbusCsvFlushNow(); (void)modbusCsvFlushNow(); }
+#endif
 
     if (!configManager.getSdcardEnabled()) return true;
     if (!sdcardIsMounted()) return true;

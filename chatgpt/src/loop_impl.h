@@ -11,6 +11,7 @@ static void bootLogDrainQueue();
 #include "email_flash_rpc.h" // emailFlashServe(): runs PSRAM-task flash ops here
 #include "log.h"             // logFlushIfDue(): moved off the PSRAM email task
 #include "weekly_rollup.h"   // once-a-day Modbus/TDK/Amada/IPG weekly files
+#include "modbus_csv.h"      // buffered Modbus/S7/Omron day CSV (256 KB PSRAM, 30m)
 #include "webpages/handlers_unified/ws_camera.h"  // P9: /ws/cam status push (no-op off flag)
 #include "camera_rtsp.h"    // RTSP/RTP-JPEG server tick (no-op off flag)
 #if ENABLE_NET_SNIFFER==1
@@ -96,6 +97,7 @@ void loop() {
         netSnifferCsvLoop();
     }
 #endif
+    modbusCsvLoop();
 #if ENABLE_BUZZER == 1
     buzzerLoop(); // Advance active beep pattern (non-blocking)
 #endif

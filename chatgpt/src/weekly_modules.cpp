@@ -60,6 +60,9 @@ void weeklyRollupTick() {
 #if ENABLE_TDK_LAMBDA==1
     (void)tdkLambdaCsvFlushNow();   // the day close reads the file, not the pending buffer
 #endif
+#if ENABLE_MODBUS == 1 || ENABLE_IR_CLIMATE == 1
+    { extern bool modbusCsvFlushNow(); (void)modbusCsvFlushNow(); }
+#endif
 #if ENABLE_MODBUS==1 || ENABLE_TDK_LAMBDA==1 || ENABLE_RS232==1 || ENABLE_IPG_LASER==1
     weeklyRollupRun(kModules, sizeof(kModules) / sizeof(kModules[0]));
 #endif

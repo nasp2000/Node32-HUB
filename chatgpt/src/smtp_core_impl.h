@@ -1641,6 +1641,11 @@ void safeReboot(const char* reason = "UNKNOWN") {
     extern bool netSnifferCsvFlushNow();
     (void)netSnifferCsvFlushNow();
 #endif
+#if ENABLE_MODBUS == 1 || ENABLE_IR_CLIMATE == 1
+    // Same pre-reboot guarantee for the buffered Modbus/S7/Omron/IR day CSV.
+    extern bool modbusCsvFlushNow();
+    (void)modbusCsvFlushNow();
+#endif
 
     // 2. Flush sensor history to SD (or PSRAM if SD absent) and save sensor config to LittleFS
     #if (ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1) || ENABLE_MQ135==1

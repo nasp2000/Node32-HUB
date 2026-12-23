@@ -1,7 +1,8 @@
 #pragma once
-// Protocol modules for Node32-TCP: Modbus TCP, S7comm or Omron FINS.
-// Exactly one owns the PLC client link at a time; the passive Network Sniffer
-// is independent and keeps decoding all three protocols.
+// Protocol modules for Node32-TCP: Modbus TCP, S7comm, Omron FINS or the
+// Ethernet Network Sniffer. Exactly one module is active at a time; switching
+// deactivates the previous one (sniffer stopped to save PSRAM/heap, or PLC
+// polling stopped when the sniffer is active).
 #include <Arduino.h>
 #include "feature_flags.h"
 
@@ -16,6 +17,7 @@ enum TcpModuleId : uint8_t {
     TCP_MOD_MODBUS_TCP = 1,
     TCP_MOD_S7 = 2,
     TCP_MOD_OMRON = 3,
+    TCP_MOD_SNIFFER = 4,
 };
 
 #if TCP_MODULES_ACTIVE_BUILD

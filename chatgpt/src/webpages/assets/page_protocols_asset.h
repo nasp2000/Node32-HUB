@@ -1,6 +1,7 @@
 // page_protocols_asset.h — /protocols page (Node32-TCP protocol modules).
-// Exactly one of Modbus TCP / S7 / Omron owns the PLC client link at a time.
-// Network Sniffer stays independent (passive, decodes all three).
+// Exactly one of Modbus TCP / S7 / Omron / Network Sniffer is active at a
+// time. An active sniffer stops PLC polling; an active PLC protocol stops the
+// sniffer (freeing its PSRAM pools and worker stack).
 #include "../../feature_flags.h"
 
 static const char PAGE_PROTOCOLS_HTML[] PROGMEM = R"HTML(<main class='page protocols'><div class='wrap'>
@@ -21,10 +22,10 @@ static const char PAGE_PROTOCOLS_HTML[] PROGMEM = R"HTML(<main class='page proto
 <h1 data-i18n='protocolsTitle'>🧩 Protocols</h1>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='protocolsHeading'>Available protocol modules</h2>
-  <div class='desc' data-i18n='protocolsDesc'>One protocol module owns the PLC client link at a time. Network Sniffer stays independent and passive.</div>
+  <div class='desc' data-i18n='protocolsDesc'>Only one module is active at a time: Modbus TCP, S7, Omron FINS or the Ethernet Network Sniffer.</div>
   <div id='protocol-list' class='protocol-list'><div style='color:#94a3b8'>Loading...</div></div>
   <div id='protocol-msg' class='status-message' style='margin-top:10px'></div>
-  <div class='protocol-note' data-i18n='protocolsNote'>Activating one module automatically deactivates the others. Devices of the other protocols stay saved but do not poll.</div>
+  <div class='protocol-note' data-i18n='protocolsNote'>Activating one module automatically deactivates the others. An active sniffer pauses PLC polling; an active PLC protocol stops the sniffer to free PSRAM/heap. Saved devices are kept.</div>
 </div>
 </div></main>
 <script>

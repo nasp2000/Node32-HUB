@@ -522,6 +522,10 @@ static void _emailDayAppendSection(String& body, const String& section) {
 static void _emailDayAppendSources(String& body, const char* dateSuf) {
     const String date(dateSuf);
     const size_t before = body.length();
+#if ENABLE_MODBUS == 1 || ENABLE_IR_CLIMATE == 1
+    // Report builders read CSV from storage: flush the PSRAM buffer first.
+    { extern bool modbusCsvFlushNow(); (void)modbusCsvFlushNow(); }
+#endif
 #if ENABLE_MODBUS==1
     { String s; if (modbusDayReportBuild(date, s)) _emailDayAppendSection(body, s); }
 #endif

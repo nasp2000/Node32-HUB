@@ -37,6 +37,8 @@ const char* usbMscMountPoint();
 // closes the file on return so yanking the pen after the call is safe.
 // The buffer may live in PSRAM; it is streamed directly with fwrite.
 bool usbMscAppendFile(const char* relPath, const char* data, size_t len);
+// Size of an existing file under the USB mount (0 if missing/unmounted).
+uint32_t usbMscFileSize(const char* relPath);
 
 // No-op: the TinyUSB host task pumps the driver.
 void usbMscPoll();
@@ -60,6 +62,7 @@ static inline bool usbMscBegin() { return false; }
 static inline bool usbMscReady() { return false; }
 static inline const char* usbMscMountPoint() { return nullptr; }
 static inline bool usbMscAppendFile(const char*, const char*, size_t) { return false; }
+static inline uint32_t usbMscFileSize(const char*) { return 0; }
 static inline void usbMscPoll() {}
 static inline void usbMscSetEnabled(bool) {}
 static inline bool usbMscIsEnabled() { return false; }
