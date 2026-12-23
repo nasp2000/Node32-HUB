@@ -62,6 +62,8 @@ struct NetSnifferTcpFlow {
     uint32_t frames;
     uint32_t bytes;
     uint32_t dirFrames[2];
+    uint8_t fp[2][16];      // first payload bytes per direction (protocol hint only)
+    uint8_t fpLen[2];
     uint8_t used;
     NetSnifferTcpStream stream[2];
 };
@@ -399,6 +401,17 @@ static inline void netSnifferTcpAcceptPayload(NetSnifferTcpTable* table,
     }
 }
 
+static inline void netSnifferTcpCaptureFp(NetSnifferTcpFlow* flow, uint8_t dir,
+                                           const uint8_t* data, size_t len) {
+    if (!flow || !data || len == 0u) return;
+    const uint8_t d = (uint8_t)(dir & 1u);
+    if (flow->fpLen[d] >= 16u) return;
+    size_t take = 16u - (size_t)flow->fpLen[d];
+    if (take > len) take = len;
+    memcpy(flow->fp[d] + flow->fpLen[d], data, take);
+    flow->fpLen[d] = (uint8_t)(flow->fpLen[d] + take);
+}
+
 static inline int32_t netSnifferTcpSeenFlowSlot(const NetSnifferTcpFlow* flows,
                                                  uint32_t capacity,
                                                  const NetSnifferTcpSegment* seg,
@@ -498,6 +511,8 @@ static inline bool netSnifferTcpFeedFrame(NetSnifferTcpTable* table,
                 // New connection on a reused tuple: clear both directions.
                 netSnifferTcpStreamReset(&flow->stream[0]);
                 netSnifferTcpStreamReset(&flow->stream[1]);
+                memset(flow->fp, 0, sizeof(flow->fp));
+                flow->fpLen[0] = flow->fpLen[1] = 0u;
                 if (resetCb) resetCb(user, slot);
             } else {
                 // SYN-ACK handshake: only the server direction starts here.
@@ -512,6 +527,7 @@ static inline bool netSnifferTcpFeedFrame(NetSnifferTcpTable* table,
         s->nextSeq = seg.seq + 1u;
         s->quality = NET_SNIFFER_QUALITY_OK;
         if (seg.payloadLen > 0u && seg.payload) {
+            netSnifferTcpCaptureFp(flow, dir, seg.payload, seg.payloadLen);
             netSnifferTcpAcceptPayload(table, flow, s, dir, seg.seq + 1u,
                                        seg.payload, seg.payloadLen, ms,
                                        cb, user, slot);
@@ -519,6 +535,7 @@ static inline bool netSnifferTcpFeedFrame(NetSnifferTcpTable* table,
         return true;
     }
     if (seg.payloadLen > 0u && seg.payload) {
+        netSnifferTcpCaptureFp(flow, dir, seg.payload, seg.payloadLen);
         netSnifferTcpAcceptPayload(table, flow, &flow->stream[dir], dir, seg.seq,
                                    seg.payload, seg.payloadLen, ms,
                                    cb, user, slot);

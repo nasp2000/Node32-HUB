@@ -50,4 +50,23 @@ void netSnifferS7RuntimeFeed(uint32_t slot, const NetSnifferTuple* tuple,
     netSnifferS7Feed(&s_ctxs[slot], tuple, flowDirection, data, len, ms,
                      quality, discontinuity, cb, user);
 }
+
+uint32_t netSnifferS7RuntimeMalformedTotal() {
+    if (!s_ctxs) return 0u;
+    uint32_t t = 0u;
+    for (uint32_t i = 0u; i < NET_SNIFFER_TCP_FLOW_CAPACITY; ++i) t += s_ctxs[i].framesMalformed;
+    return t;
+}
+uint32_t netSnifferS7RuntimeUnsupportedTotal() {
+    if (!s_ctxs) return 0u;
+    uint32_t t = 0u;
+    for (uint32_t i = 0u; i < NET_SNIFFER_TCP_FLOW_CAPACITY; ++i) t += s_ctxs[i].framesUnsupported;
+    return t;
+}
+uint32_t netSnifferS7RuntimeUnmatchedTotal() {
+    if (!s_ctxs) return 0u;
+    uint32_t t = 0u;
+    for (uint32_t i = 0u; i < NET_SNIFFER_TCP_FLOW_CAPACITY; ++i) t += s_ctxs[i].unmatched;
+    return t;
+}
 #endif // ENABLE_NET_SNIFFER==1

@@ -4485,7 +4485,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "snifferBtnAddEp": "➕ Adicionar endpoint",
   "snifferTipSaveEp": "Guardar dicionário de endpoints e opções de fluxos",
   "snifferFlowsTitle": "🔌 Fluxos HMI ↔ PLC",
-  "snifferFlowsHint": "Fluxos TCP ativos da tabela do sniffer. Clique numa linha para filtrar Valores observados por esse par cliente/servidor e protocolo.",
+  "snifferFlowsHint": "Fluxos TCP ativos da tabela do sniffer. Clique numa linha para filtrar Valores observados por esse par cliente/servidor e protocolo. Proto mostra o protocolo descodificado e, com seta (→), uma pista por conteúdo/porta quando difere (ex.: S7comm → TLS, Desconhecido → SSH).",
   "snifferFlowClient": "Cliente",
   "snifferTipFlowClient": "Endpoint cliente / HMI",
   "snifferFlowServer": "Servidor",
@@ -4571,7 +4571,28 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "snifferValuesHint": "Últimos valores descodificados de tráfego passivo Modbus TCP / S7 / Omron FINS — nunca payload bruto. Filtre por protocolo e página com Anterior/Seguinte; linhas verdes no RX cumprem a condição do CSV diário (regra ou símbolo log_daily).",
   "snifferSampleLbl": "Intervalo de amostragem CSV (segundos, 0 = todas as linhas)",
   "snifferSampleHint": "A amostragem aplica-se aos dois CSV independentemente por tag/endereço: 0 desliga; 60 grava no máximo uma linha bruta e uma diária por tag por minuto; valores intermédios são saltados (como polling). O buffer RX continua a mostrar todas as observações.",
-  "snifferTipSample": "Gravar só uma linha por tag a cada N segundos (0 = todas as observações)"
+  "snifferTipSample": "Gravar só uma linha por tag a cada N segundos (0 = todas as observações)",
+  "snifferBtnReset": "♻️ Reiniciar sniffer",
+  "snifferTipReset": "Parar captura, limpar valores observados, flows, contadores, buffer RX e repor config padrão do sniffer (CSVs mantêm-se; auto-learn pode voltar a adicionar símbolos de dispositivos activos)",
+  "snifferResetConfirm": "Fazer reset ao sniffer? Pára a captura, limpa valores observados, flows, contadores, buffer RX e repõe opções CSV/regras/símbolos padrão. Os ficheiros CSV já gravados mantêm-se. O auto-learn pode voltar a adicionar símbolos de dispositivos activos.",
+  "snifferResetOk": "Sniffer reiniciado — definições padrão repostas (CSVs mantidos).",
+  "snifferResetError": "Falhou o reset ao sniffer.",
+  "snifferDiagLbl": "Parser malformed / unsupported / unmatched · flows desconhecidos",
+  "snifferTipDiag": "Frames do parser malformed / unsupported / unmatched, mais flows activos de protocolo desconhecido",
+  "snifferGuessTls": "TLS/cifrado",
+  "snifferGuessSsh": "SSH",
+  "snifferGuessHttp": "HTTP",
+  "snifferGuessOpcUa": "OPC UA",
+  "snifferGuessEnip": "EtherNet/IP",
+  "snifferGuessDnp3": "DNP3",
+  "snifferGuessIec104": "IEC-104",
+  "snifferGuessMc": "Mitsubishi MC/SLMP",
+  "snifferGuessSmb": "SMB",
+  "snifferGuessMqtt": "MQTT",
+  "snifferGuessTelnet": "Telnet",
+  "snifferGuessFtp": "FTP",
+  "snifferGuessSmtp": "SMTP",
+  "snifferGuessUsbip": "USB/IP"
 
 }
 

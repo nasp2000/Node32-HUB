@@ -123,6 +123,20 @@ static inline uint8_t netSnifferProtoProbePrefix(const NetSnifferTuple* tuple,
             return NET_SNIFFER_PROTO_FINS;
         }
     }
+    // Content detection on non-standard ports (NAT/gateways): TPKT+COTP DT+
+    // S7 header 0x32, or Modbus/TCP MBAP (protocol id 0, sane length+FC).
+    if (prefix && prefixLen >= 8u) {
+        if (prefix[0] == 0x03u && prefix[1] == 0x00u && prefix[4] == 0x02u &&
+            prefix[5] == 0xF0u && prefix[6] == 0x80u && prefix[7] == 0x32u) {
+            return NET_SNIFFER_PROTO_S7COMM;
+        }
+        if (prefix[2] == 0x00u && prefix[3] == 0x00u) {
+            const uint16_t mlen = (uint16_t)(((uint16_t)prefix[4] << 8) | prefix[5]);
+            if (mlen >= 2u && mlen <= 254u && prefix[7] >= 0x01u && prefix[7] <= 0x2Bu) {
+                return NET_SNIFFER_PROTO_MODBUS_TCP;
+            }
+        }
+    }
     return netSnifferProtoProbe(tuple);
 }
 

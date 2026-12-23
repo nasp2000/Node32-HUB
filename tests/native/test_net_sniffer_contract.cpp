@@ -425,7 +425,7 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     CHECK(page.find("id='snifferSampleInterval'") != std::string::npos);
     CHECK(page.find("sample_interval_s") != std::string::npos);
     CHECK(page.find("data-i18n='snifferQuickGuide'") != std::string::npos);
-    const std::string mon = stripComments(readSrc("webpages/handlers_unified/monitor_buffer_handler.cpp"));
+    const std::string mon = stripComments(readSrc("webpages/handlers/monitor_buffer_handler.cpp"));
     CHECK(mon.find("readParamInt(request, \"max_bytes\", 0)") != std::string::npos);
     const std::string shared = stripComments(readSrc("web_shared_logic.cpp"));
     CHECK(shared.find("maxBytesWindow = (int)bufferDados.capacity()") != std::string::npos);
@@ -438,4 +438,32 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     const std::string matchH = stripComments(readSrc("net_sniffer_match.h"));
     CHECK(matchH.find("obs->quality == NET_SNIFFER_QUALITY_DESYNCED") != std::string::npos);
     CHECK(matchH.find("if (obs->quality != NET_SNIFFER_QUALITY_OK) return false;") == std::string::npos);
+}
+
+TEST_CASE("sniffer Reset route/button, parser diagnostics, protocol guess column and content probe") {
+    const std::string routes = stripComments(readSrc("webpages/routes/web_routes_sniffer.cpp"));
+    CHECK(routes.find("registerApiRoute(\"POST\", \"/api/net-sniffer/reset\", handleNetSnifferResetPost)") != std::string::npos);
+    const std::string handler = stripComments(readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(handler.find("void handleNetSnifferResetPost") != std::string::npos);
+    CHECK(handler.find("sharedWebClearReceivedBuffer") != std::string::npos);
+    CHECK(handler.find("netSnifferCsvResetState") != std::string::npos);
+    CHECK(handler.find("parse_malformed") != std::string::npos);
+    CHECK(handler.find("\\\"g\\\":%u") != std::string::npos);
+    const std::string integ = stripComments(readSrc("net_sniffer_integration.cpp"));
+    CHECK(integ.find("void netSnifferCsvResetState()") != std::string::npos);
+    const std::string pg = stripComments(readSrc("webpages/assets/page_net_sniffer_asset.h"));
+    CHECK(pg.find("id='snifferReset'") != std::string::npos);
+    CHECK(pg.find("customConfirm(snifferT('snifferResetConfirm'") != std::string::npos);
+    CHECK(pg.find("id='snifferDiag'") != std::string::npos);
+    CHECK(pg.find("snifferGuessLabel") != std::string::npos);
+    CHECK(pg.find("snifferFlowProtoText") != std::string::npos);
+    const std::string guess = stripComments(readSrc("net_sniffer_guess.h"));
+    CHECK(guess.find("NET_SNIFFER_GUESS_TLS") != std::string::npos);
+    CHECK(guess.find("netSnifferGuessFromBytes") != std::string::npos);
+    const std::string proto = stripComments(readSrc("net_sniffer_proto.h"));
+    CHECK(proto.find("prefix[5] == 0xF0u") != std::string::npos);
+    const std::string cpp = stripComments(readSrc("net_sniffer.cpp"));
+    CHECK(cpp.find("netSnifferGuessProtocol") != std::string::npos);
+    CHECK(cpp.find("s_flowsUnknown") != std::string::npos);
+    CHECK(cpp.find("netSnifferModbusRuntimeMalformedTotal") != std::string::npos);
 }

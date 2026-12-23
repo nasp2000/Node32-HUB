@@ -864,6 +864,27 @@ bool netSnifferCsvFlushNow() {
 #endif
 }
 
+void netSnifferCsvResetState() {
+#if ENABLE_MODBUS==1
+    s_sampleGen.fetch_add(1u, std::memory_order_relaxed);
+    portENTER_CRITICAL(&s_csvMux);
+    CsvStream* streams[2] = { &s_rawStream, &s_dailyStream };
+    for (uint8_t i = 0u; i < 2u; ++i) {
+        CsvStream& st = *streams[i];
+        if (!st.active || !st.pending || st.flushing) continue;
+        st.activeLen = 0u; st.pendingLen = 0u;
+        st.activeLines = 0u; st.pendingLines = 0u;
+        st.totalLines = 0u; st.flushedLines = 0u; st.dropped = 0u;
+        st.activeDay[0] = '\0'; st.pendingDay[0] = '\0';
+        st.active[0] = '\0'; st.pending[0] = '\0';
+    }
+    s_lastFlushOk = true;
+    s_lastFlushMs = 0u;
+    s_lastScheduledFlushMs = 0u;
+    portEXIT_CRITICAL(&s_csvMux);
+#endif
+}
+
 uint32_t netSnifferCsvRawLines() {
 #if ENABLE_MODBUS==1
     portENTER_CRITICAL(&s_csvMux);

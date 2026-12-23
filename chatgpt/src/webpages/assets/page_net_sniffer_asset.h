@@ -92,13 +92,14 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <div class='status-item'><span class='status-label' data-i18n='snifferDropsLbl'>Queue drops</span><span class='status-value' id='snifferDrops'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferFramesLbl'>Worker frames / bytes</span><span class='status-value' id='snifferWorkerFrames'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferFlowsLbl'>Flows active / capacity</span><span class='status-value' id='snifferFlows'>--</span></div>
+    <div class='status-item' title='Parser frames malformed / unsupported / unmatched, plus active unknown-protocol flows' data-i18n-title='snifferTipDiag'><span class='status-label' data-i18n='snifferDiagLbl'>Parser malformed / unsupported / unmatched · unknown flows</span><span class='status-value' id='snifferDiag'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferLastRefreshLbl'>Last refresh</span><span class='status-value' id='snifferLastRefresh'>--</span></div>
     <div class='status-item' title='Worker frames processed per second since the previous status refresh' data-i18n-title='snifferTipPps'><span class='status-label' data-i18n='snifferPpsLbl'>Worker pps</span><span class='status-value' id='snifferPps'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferCsvLbl'>CSV writes / RX injects</span><span class='status-value' id='snifferCsv'>--</span></div>
     <div class='status-item' title='Raw SNIFFER lines / matched daily MODBUS lines' data-i18n-title='snifferTipCsvLines'><span class='status-label' data-i18n='snifferCsvLinesLbl'>CSV raw / daily lines</span><span class='status-value' id='snifferCsvLines'>--</span></div>
     <div class='status-item' title='Last CSV flush status, buffered bytes and dropped lines' data-i18n-title='snifferTipCsvState'><span class='status-label' data-i18n='snifferCsvStateLbl'>Last flush / buffer</span><span class='status-value' id='snifferCsvState'>--</span></div>
   </div>
-  <div class='pager'><button type='button' id='snifferEnable' class='btn' title='Enable or disable the sniffer at runtime'>Activate sniffer</button><span id='snifferStatusMsg' class='msg' role='status'></span></div>
+  <div class='pager'><button type='button' id='snifferEnable' class='btn' title='Enable or disable the sniffer at runtime'>Activate sniffer</button><button type='button' id='snifferReset' class='btn' title='Stop capture, clear observed values, flows, counters, RX buffer and restore default sniffer config (CSV files are kept; auto-learn may re-add symbols from enabled devices)' data-i18n-title='snifferTipReset' data-i18n='snifferBtnReset'>&#9851; Reset sniffer</button><span id='snifferStatusMsg' class='msg' role='status'></span></div>
 </div>
 </section>
 
@@ -270,7 +271,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 </div>
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferFlowsTitle'>&#128268; HMI &harr; PLC Flows</h2>
-  <p class='hint' data-i18n='snifferFlowsHint'>Active TCP flows from the sniffer table. Click a row to filter Observed values by that client/server pair and protocol.</p>
+  <p class='hint' data-i18n='snifferFlowsHint'>Active TCP flows from the sniffer table. Click a row to filter Observed values by that client/server pair and protocol. Proto shows the decoded protocol and, with an arrow (→), a content/port guess when different (e.g. S7comm → TLS, Unknown → SSH) so unknown/encrypted traffic is identified immediately.</p>
   <div class='table-wrap'>
     <table class='flows-table'>
       <thead><tr>
@@ -293,7 +294,7 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 </div></main>
 <script>
 var SNIFFER_PAGE_SIZE = 10;
-var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false, cfgEnabled: true, lastStatusMs: 0, lastWorkerFrames: null, flowClient: '', flowServer: '', flowProtocol: null };
+var snifferState = { protocol: 0, offset: 0, limit: SNIFFER_PAGE_SIZE, total: 0, shown: 0, ready: false, busy: false, cfgEnabled: true, lastStatusMs: 0, lastWorkerFrames: null, flowClient: '', flowServer: '', flowProtocol: null, statusKeep: false };
 
 function snifferT(k, fb) {
   try {
@@ -324,6 +325,34 @@ function snifferProtoLabel(p) {
   if (p === 2) return snifferT('snifferProtoS7', 'S7comm');
   if (p === 3) return snifferT('snifferProtoFins', 'FINS');
   return snifferT('snifferProtoUnknown', 'Unknown');
+}
+function snifferGuessLabel(g) {
+  switch (Number(g) || 0) {
+    case 2: return snifferT('snifferProtoModbus', 'Modbus TCP');
+    case 3: return snifferT('snifferProtoS7', 'S7comm');
+    case 4: return snifferT('snifferProtoFins', 'FINS');
+    case 5: return snifferT('snifferGuessTls', 'TLS/encrypted');
+    case 6: return snifferT('snifferGuessSsh', 'SSH');
+    case 7: return snifferT('snifferGuessHttp', 'HTTP');
+    case 8: return snifferT('snifferGuessOpcUa', 'OPC UA');
+    case 9: return snifferT('snifferGuessEnip', 'EtherNet/IP');
+    case 10: return snifferT('snifferGuessDnp3', 'DNP3');
+    case 11: return snifferT('snifferGuessIec104', 'IEC-104');
+    case 12: return snifferT('snifferGuessMc', 'Mitsubishi MC/SLMP');
+    case 13: return snifferT('snifferGuessSmb', 'SMB');
+    case 14: return snifferT('snifferGuessMqtt', 'MQTT');
+    case 15: return snifferT('snifferGuessTelnet', 'Telnet');
+    case 16: return snifferT('snifferGuessFtp', 'FTP');
+    case 17: return snifferT('snifferGuessSmtp', 'SMTP');
+    case 18: return snifferT('snifferGuessUsbip', 'USB/IP');
+    default: return snifferT('snifferProtoUnknown', 'Unknown');
+  }
+}
+function snifferFlowProtoText(f) {
+  var p = Number(f.p || 0), g = Number(f.g || 0);
+  var txt = snifferProtoLabel(p);
+  if (g && g !== p) txt += ' \u2192 ' + snifferGuessLabel(g);
+  return txt;
 }
 
 function snifferKindLabel(k) {
@@ -388,9 +417,11 @@ function snifferRenderStatus(d) {
   snifferSet('snifferCsvLines', String(d.csv_raw_lines || 0) + ' / ' + String(d.csv_daily_lines || 0));
   var flushState = (d.csv_last_ms ? (d.csv_last_ok ? 'OK' : 'ERR') + ' @' + String(Math.round((d.csv_last_ms || 0) / 1000)) + 's' : '--');
   snifferSet('snifferCsvState', flushState + ' / ' + String(d.csv_buffered || 0) + ' B / ' + String(d.csv_dropped || 0) + ' ' + snifferT('snifferDropsShort', 'drops'));
+  snifferSet('snifferDiag', String(d.parse_malformed || 0) + ' / ' + String(d.parse_unsupported || 0) + ' / ' + String(d.parse_unmatched || 0) + ' · ' + String(fl.unknown || 0));
   snifferState.ready = !!d.ready;
   snifferUpdateEnableButton();
-  snifferSet('snifferStatusMsg', '');
+  if (snifferState.statusKeep) snifferState.statusKeep = false;
+  else snifferSet('snifferStatusMsg', '');
 }
 
 function snifferUpdateEnableButton() {
@@ -421,6 +452,30 @@ function snifferToggle() {
     snifferState.busy = false;
     snifferUpdateEnableButton();
     snifferSet('snifferStatusMsg', snifferT('snifferToggleError', 'Failed to toggle sniffer.'));
+  });
+}
+
+function snifferReset() {
+  if (snifferState.busy) return;
+  customConfirm(snifferT('snifferResetConfirm', 'Reset sniffer? Stops capture, clears observed values, flows, counters, RX buffer and restores default CSV/rules/symbols settings. Recorded CSV files are kept. Auto-learn may re-add symbols from enabled devices later.'), function(yes) {
+    if (!yes) return;
+    snifferState.busy = true;
+    snifferUpdateEnableButton();
+    snifferSet('snifferStatusMsg', snifferT('snifferLoading', 'Loading...'));
+    fetch('/api/net-sniffer/reset', { method: 'POST' }).then(function(r) { return r.json(); }).then(function(d) {
+      if (!d || !d.success) throw new Error('reset failed');
+      snifferState.busy = false;
+      snifferState.cfgEnabled = false;
+      snifferState.statusKeep = true;
+      snifferLoadConfig();
+      snifferRefresh();
+      if (typeof snifferLoadFlows === 'function') snifferLoadFlows();
+      snifferSet('snifferStatusMsg', snifferT('snifferResetOk', 'Sniffer reset — default settings restored (CSV files kept).'), true);
+    }).catch(function() {
+      snifferState.busy = false;
+      snifferUpdateEnableButton();
+      snifferSet('snifferStatusMsg', snifferT('snifferResetError', 'Failed to reset sniffer.'));
+    });
   });
 }
 
@@ -597,6 +652,8 @@ function snifferInit() {
   if (refresh) refresh.addEventListener('click', snifferRefresh);
   var enable = document.getElementById('snifferEnable');
   if (enable) enable.addEventListener('click', snifferToggle);
+  var resetBtn = document.getElementById('snifferReset');
+  if (resetBtn) resetBtn.addEventListener('click', snifferReset);
   var prev = document.getElementById('snifferPrev');
   if (prev) prev.addEventListener('click', snifferPrev);
   var next = document.getElementById('snifferNext');
@@ -1382,7 +1439,7 @@ function snifferRenderFlows(d) {
     tr.title = snifferT('snifferTipFlowRow', 'Click to filter Observed values by this flow');
     var cTxt = (f.cn || f.ci || '?') + ':' + String(f.cp || 0) + (f.cr ? ' (' + f.cr + ')' : '');
     var sTxt = (f.sn || f.si || '?') + ':' + String(f.sp || 0) + (f.sr ? ' (' + f.sr + ')' : '');
-    var cells = [cTxt, sTxt, snifferProtoLabel(f.p || 0),
+    var cells = [cTxt, sTxt, snifferFlowProtoText(f),
                  String(f.rq || 0) + ' / ' + String(f.rs || 0),
                  String(f.by || 0), String(f.l1 || 0) + ' ms'];
     for (var j = 0; j < cells.length; ++j) {

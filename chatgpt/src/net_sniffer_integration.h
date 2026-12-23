@@ -44,6 +44,8 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs);
 void netSnifferCsvLoop();
 // Force flush (reboot/disable/config change); returns true if nothing failed.
 bool netSnifferCsvFlushNow();
+// Reset CSV counters/buffers (used by the confirmed sniffer Reset button).
+void netSnifferCsvResetState();
 
 // Read-only CSV counters for status/UI.
 uint32_t netSnifferCsvRawLines();

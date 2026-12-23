@@ -17,6 +17,7 @@ void registerNetSnifferRoutes(AsyncWebServer& server, const WebRouteContext& con
     registerApiRoute("GET", "/api/net-sniffer/hits", handleNetSnifferHitsGet);
     registerApiRoute("GET", "/api/net-sniffer/flows", handleNetSnifferFlowsGet);
     registerApiRoute("GET", "/api/net-sniffer/learn", handleNetSnifferLearnGet);
+    registerApiRoute("POST", "/api/net-sniffer/reset", handleNetSnifferResetPost);
 
     registerPageGet("/net-sniffer", [&context](AsyncWebServerRequest* request) {
         if (!context.ensureBasicAuth(request)) return;

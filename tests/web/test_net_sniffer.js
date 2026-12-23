@@ -71,7 +71,8 @@ function makeStatus(version, ready, promiscuous) {
       frames_queued: 80, bytes_queued: 54000, queue_drops: 1, queue_depth: 3
     },
     worker: { frames_processed: 79, bytes_processed: 53000 },
-    flows: { active: 2, capacity: 64, created: 3, expired: 1 }
+    flows: { active: 2, capacity: 64, created: 3, expired: 1, unknown: 1 },
+    parse_malformed: 4, parse_unsupported: 5, parse_unmatched: 6, tcp_malformed: 7
   };
 }
 
@@ -158,6 +159,8 @@ function text(doc, id) {
   assertEq(doc.getElementById('snifferHeap'), null, 'heap info removed from page');
   assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
   assertEq(text(doc, 'snifferCsvLines'), '5 / 3', 'CSV raw / daily lines');
+  assertEq(text(doc, 'snifferDiag'), '4 / 5 / 6 · 1', 'parser diagnostics / unknown flows');
+  assert(doc.getElementById('snifferReset') && doc.getElementById('snifferReset').title.length > 0, 'Reset button with tooltip');
   assert(text(doc, 'snifferCsvState').indexOf('OK @12s / 128 B / 0 drops') === 0, 'CSV flush state');
   assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state shows deactivate');
   assert(text(doc, 'snifferLastRefresh') !== '--', 'last refresh filled');
@@ -475,10 +478,17 @@ function text(doc, id) {
     'protocol,db,addr,addr_word,unit_id,area,type,name,unit,scale,bias,comment,log\n' +
     '2,14000,2,1,0,132,7,temp,C,1,0,forno,1');
   assert(symCsvLog.ok && symCsvLog.symbols[0].log_daily === true, 'CSV log_daily parsed');
+  // Reset asks customConfirm and POSTs /api/net-sniffer/reset.
+  win.__MOCK_API__['/api/net-sniffer/reset'] = { success: true };
+  win.__MOCK_API__['/api/net-sniffer/status'] = makeStatus(2);
+  doc.getElementById('snifferReset').click();
+  await wait(80);
+  assert(doc.getElementById('snifferStatusMsg').textContent.length > 0, 'reset result message');
+
   var flowValUrl = '/api/net-sniffer/values?protocol=1&offset=0&limit=10&client=192.168.1.20&server=192.168.1.33';
   win.__MOCK_API__[flowValUrl] = makePage(1, 0, 10, 1);
   win.__MOCK_API__['/api/net-sniffer/flows'] = { count: 1, flows: [
-    { ci: '192.168.1.20', cp: 51000, si: '192.168.1.33', sp: 502, p: 1,
+    { ci: '192.168.1.20', cp: 51000, si: '192.168.1.33', sp: 502, p: 1, g: 5,
       fr: 12, by: 3440, rq: 6, rs: 6, f0: 1000, l1: 5000, cn: 'HMI1', sn: 'PLC1', cr: 'HMI', sr: 'PLC' }
   ] };
   win.snifferLoadFlows();
@@ -486,6 +496,7 @@ function text(doc, id) {
   var flowRow = doc.querySelector('#snifferFlowsBody tr');
   assert(flowRow && flowRow.textContent.indexOf('HMI1:51000') >= 0, 'flow client rendered');
   assert(flowRow.textContent.indexOf('PLC1:502') >= 0, 'flow server rendered');
+  assert(flowRow.textContent.indexOf('Modbus TCP \u2192 TLS/encrypted') >= 0, 'flow protocol guess arrow rendered');
   flowRow.click();
   await wait(60);
   assertEq(win.snifferState.flowClient, '192.168.1.20', 'flow client filter');
@@ -529,7 +540,11 @@ function text(doc, id) {
   while ((mm = re2.exec(asset))) keys[mm[1]] = 1;
   var allowSame = {
     snifferProtoModbus: 1, snifferProtoS7: 1, snifferQualityOk: 1,
-    snifferKindS7Setup: 1, snifferKindS7Read: 1, snifferKindS7Write: 1
+    snifferKindS7Setup: 1, snifferKindS7Read: 1, snifferKindS7Write: 1,
+    snifferGuessHttp: 1, snifferGuessSsh: 1, snifferGuessOpcUa: 1, snifferGuessEnip: 1,
+    snifferGuessDnp3: 1, snifferGuessIec104: 1, snifferGuessMc: 1, snifferGuessSmb: 1,
+    snifferGuessMqtt: 1, snifferGuessTelnet: 1, snifferGuessFtp: 1, snifferGuessSmtp: 1,
+    snifferGuessUsbip: 1
   };
   var names = Object.keys(keys).sort();
   var missing = 0;

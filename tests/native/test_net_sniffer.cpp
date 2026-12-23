@@ -9,6 +9,7 @@
 #include "../../chatgpt/src/net_sniffer_modbus_tcp.h"
 #include "../../chatgpt/src/net_sniffer_s7.h"
 #include "../../chatgpt/src/net_sniffer_fins.h"
+#include "../../chatgpt/src/net_sniffer_guess.h"
 #include "../../chatgpt/src/net_sniffer_store.h"
 
 #include <stdio.h>
@@ -2034,4 +2035,54 @@ TEST_CASE("Store query filters by client/server/direction") {
     n = netSnifferStoreQuery(&store, 0u, 0u, 4u, out, 4u, &total);
     CHECK(n == 2u);
     CHECK(total == 2u);
+}
+
+
+TEST_CASE("unknown protocol guess: magic wins over port, including encrypted S7") {
+    const uint8_t tls[] = {0x16, 0x03, 0x01, 0x00, 0x20};
+    const uint8_t ssh[] = {'S','S','H','-','2','.','0'};
+    const uint8_t http[] = {'G','E','T',' ','/'};
+    const uint8_t mbap[] = {0x00,0x01, 0x00,0x00, 0x00,0x06, 0x01, 0x03};
+    const uint8_t s7[] = {0x03,0x00, 0x00,0x1f, 0x02,0xf0,0x80,0x32};
+    const uint8_t fins[] = {'F','I','N','S'};
+    const uint8_t dnp[] = {0x05, 0x64, 0x0c};
+    const uint8_t iec[] = {0x68, 0x04, 0x00, 0x00};
+    const uint8_t enip[] = {0x65, 0x00, 0x04, 0x00};
+    const uint8_t opc[] = {'H','E','L','F'};
+    const uint8_t smb[] = {0xff,'S','M','B'};
+    // Content detection on attacker/custom ports.
+    CHECK(netSnifferGuessProtocol(1502, mbap, sizeof(mbap), nullptr, 0) == NET_SNIFFER_GUESS_MODBUS_TCP);
+    CHECK(netSnifferGuessProtocol(1102, s7, sizeof(s7), nullptr, 0) == NET_SNIFFER_GUESS_S7COMM);
+    CHECK(netSnifferGuessProtocol(80, tls, sizeof(tls), nullptr, 0) == NET_SNIFFER_GUESS_TLS);
+    CHECK(netSnifferGuessProtocol(22, ssh, sizeof(ssh), nullptr, 0) == NET_SNIFFER_GUESS_SSH);
+    CHECK(netSnifferGuessProtocol(8080, http, sizeof(http), nullptr, 0) == NET_SNIFFER_GUESS_HTTP);
+    CHECK(netSnifferGuessProtocol(1234, fins, sizeof(fins), nullptr, 0) == NET_SNIFFER_GUESS_FINS);
+    CHECK(netSnifferGuessProtocol(1234, dnp, sizeof(dnp), nullptr, 0) == NET_SNIFFER_GUESS_DNP3);
+    CHECK(netSnifferGuessProtocol(1234, iec, sizeof(iec), nullptr, 0) == NET_SNIFFER_GUESS_IEC104);
+    CHECK(netSnifferGuessProtocol(1234, enip, sizeof(enip), nullptr, 0) == NET_SNIFFER_GUESS_ENIP);
+    CHECK(netSnifferGuessProtocol(1234, opc, sizeof(opc), nullptr, 0) == NET_SNIFFER_GUESS_OPC_UA);
+    CHECK(netSnifferGuessProtocol(1234, smb, sizeof(smb), nullptr, 0) == NET_SNIFFER_GUESS_SMB);
+    // TLS on S7 port 102: magic overrides the port hint.
+    CHECK(netSnifferGuessProtocol(102, tls, sizeof(tls), nullptr, 0) == NET_SNIFFER_GUESS_TLS);
+    // Port fallback when no payload/magic.
+    CHECK(netSnifferGuessProtocol(22, nullptr, 0, nullptr, 0) == NET_SNIFFER_GUESS_SSH);
+    CHECK(netSnifferGuessProtocol(443, nullptr, 0, nullptr, 0) == NET_SNIFFER_GUESS_TLS);
+    CHECK(netSnifferGuessProtocol(102, nullptr, 0, nullptr, 0) == NET_SNIFFER_GUESS_S7COMM);
+    CHECK(netSnifferGuessProtocol(49876, nullptr, 0, nullptr, 0) == NET_SNIFFER_GUESS_UNKNOWN);
+}
+
+TEST_CASE("TCP protocol probe by content works on non-standard ports") {
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 51000u; t.dstPort = 1502u;
+    const uint8_t mbap[] = {0x00,0x01, 0x00,0x00, 0x00,0x06, 0x01, 0x03};
+    CHECK(netSnifferProtoProbePrefix(&t, mbap, sizeof(mbap)) == NET_SNIFFER_PROTO_MODBUS_TCP);
+    t.dstPort = 1102u;
+    const uint8_t s7[] = {0x03,0x00,0x00,0x1f,0x02,0xf0,0x80,0x32};
+    CHECK(netSnifferProtoProbePrefix(&t, s7, sizeof(s7)) == NET_SNIFFER_PROTO_S7COMM);
+    t.dstPort = 1502u;
+    const uint8_t fins[] = {'F','I','N','S'};
+    CHECK(netSnifferProtoProbePrefix(&t, fins, sizeof(fins)) == NET_SNIFFER_PROTO_FINS);
+    const uint8_t tls[] = {0x16,0x03,0x01,0x00,0x20};
+    CHECK(netSnifferProtoProbePrefix(&t, tls, sizeof(tls)) == NET_SNIFFER_PROTO_UNKNOWN);
 }

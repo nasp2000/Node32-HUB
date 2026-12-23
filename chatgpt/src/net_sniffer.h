@@ -17,6 +17,7 @@ struct NetSnifferFlowStatus {
     uint32_t capacity;
     uint32_t created;
     uint32_t expired;
+    uint32_t unknown;
 };
 
 #define NET_SNIFFER_FLOW_SNAPSHOT_MAX 16u
@@ -26,7 +27,9 @@ struct NetSnifferFlowInfo {
     uint32_t serverIp;
     uint16_t serverPort;
     uint8_t  protocol;
+    uint8_t  guess;      // NetSnifferGuess hint (port/magic; differs when unknown/foreign)
     uint8_t  active;
+    uint8_t  pad[2];
     uint32_t frames;
     uint32_t bytes;
     uint32_t requestFrames;
@@ -44,6 +47,10 @@ struct NetSnifferStatus {
     NetSnifferCaptureCounters capture;
     NetSnifferWorkerCounters worker;
     NetSnifferFlowStatus flows;
+    uint32_t parserMalformed;
+    uint32_t parserUnsupported;
+    uint32_t parserUnmatched;
+    uint32_t tcpMalformed;
 };
 
 #if ENABLE_NET_SNIFFER==1
@@ -66,6 +73,13 @@ void netSnifferSetIntegrationCallbacks(NetSnifferCsvFn csvFn, NetSnifferRxFn rxF
 void netSnifferNoteRxInject();
 uint32_t netSnifferRxInjects();
 uint8_t netSnifferFlowsSnapshot(NetSnifferFlowInfo* out, uint8_t maxCount);
+// Parser diagnostic totals (summed across PSRAM flow-slot contexts).
+uint32_t netSnifferModbusRuntimeMalformedTotal();
+uint32_t netSnifferModbusRuntimeUnmatchedTotal();
+uint32_t netSnifferS7RuntimeMalformedTotal();
+uint32_t netSnifferS7RuntimeUnsupportedTotal();
+uint32_t netSnifferS7RuntimeUnmatchedTotal();
+uint32_t netSnifferFinsRuntimeMalformedTotal();
 #else
 static inline bool netSnifferBegin() { return false; }
 static inline void netSnifferStop() {}

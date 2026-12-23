@@ -472,3 +472,29 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Live S7-1200/HMI simulation on `.11` kept persistent TCP sessions open across sniffer restarts; P4 captured them without SYN → `QUALITY_PARTIAL`, so `netSnifferObsIsValue` rejected every observation and Match rules showed 0 hits while symbols (`log_daily`) still wrote. Fixed: rules accept `OK` and `PARTIAL`, reject only `DESYNCED`; native test updated.
 - Data Reception green spans wrapped each line including its trailing `\r` from CRLF lines, so `span + \r` became an extra blank row (`white-space:pre`). `snifferMarkLines` and `loadBuffer` now strip `\r`; two input lines render as two rows (jsdom regression assertion added).
 - Five example S7 Match rules saved on `.11` (peer 10.10.10.2, DB1 area 0x84, bytes=words, direction=2 reads / 1 write): Temperatura Forno °C ×0.1 word0; Pressao Linha bar ×0.01 word1; symbol-linked S7 Sim.Word 2 word2; Producao pcs word3; Setpoint HMI °C ×0.1 word0 write.
+
+## 24. Reset button, unknown-flow protocol guess, parser diagnostics (2026-12-23)
+
+- **Confirmed Reset** on `/net-sniffer` status pager (`#snifferReset`,
+  `customConfirm`): `POST /api/net-sniffer/reset` flushes CSV, deactivates the
+  Sniffer module if active (or stops runtime), clears observed values/flows/
+  parser contexts/capture counters/RX buffer/CSV counters, then replaces the
+  `sniffer` config section with defaults (`enabled=false`, `raw_csv=false`,
+  `daily_csv=true`, `sample_interval_s=0`, empty rules/symbols/endpoints) and
+  reloads integration. Recorded CSV files are kept. Auto-learn may re-add symbols
+  from enabled devices on the next Modbus config save/boot (normal behavior).
+  Result message survives the follow-up status refresh via `statusKeep`.
+- **Unknown-flow protocol hint** (`net_sniffer_guess.h`): each TCP flow keeps up
+  to 16 first payload bytes per direction (never returned raw); Flows `Proto`
+  shows decoded protocol and `→ guess` when content/port magic differs (TLS on
+  102 → `S7comm → TLS/encrypted`, port 22 → `Unknown → SSH`, HTTP, OPC UA,
+  EtherNet/IP, DNP3, IEC-104, MC/SLMP, SMB, MQTT, Telnet, FTP, SMTP, USB/IP).
+  `flows.unknown` counts flows with both ports non-service; no decryption.
+- **Content protocol probe**: Modbus MBAP/TCPT+COTP+S7 `0x32`/`FINS` detected on
+  non-standard ports (gateways/NAT) and fed to the matching parser with canonical
+  service port on the server side.
+- **Diagnostics**: status JSON adds `parse_malformed`, `parse_unsupported`,
+  `parse_unmatched`, `tcp_malformed` and `flows.unknown`; status card
+  `#snifferDiag` shows `malformed / unsupported / unmatched · unknown flows`.
+- Native tests: protocol guess magic/port ordering + content probe + reset route
+  contract; jsdom: diag value, reset confirm/POST, flow guess arrow, i18n sync.

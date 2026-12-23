@@ -1,10 +1,12 @@
 #include "../../feature_flags.h"
 #if ENABLE_NET_SNIFFER==1
-// net_sniffer_handler.cpp — read-only snapshots plus runtime enable toggle:
+// net_sniffer_handler.cpp — read-only snapshots, runtime enable toggle and
+// confirmed Reset:
 //   GET  /api/net-sniffer/status
 //   GET  /api/net-sniffer/values?protocol=&offset=&limit=
-//   POST /api/net-sniffer/enable (enabled=1|0, runtime only, not persisted)
-// Never mutates configuration; no raw payload/credentials.
+//   POST /api/net-sniffer/enable (enabled=1|0, persisted)
+//   POST /api/net-sniffer/reset (stop, clear runtime/RX/counters, default config)
+// No raw payload/credentials are ever returned.
 
 #include "net_sniffer_handler.h"
 #include "../../net_sniffer.h"
@@ -13,6 +15,7 @@
 #include "../../modbus_csv.h"
 #include "../../tcp_modules.h"
 #include "../../ConfigManager.h"
+#include "../../web_shared_logic.h"
 #include "../../psram_helpers.h"
 #include <ArduinoJson.h>
 
@@ -91,7 +94,7 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     netSnifferSnapshot(&st);
     const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
     const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
-    char buf[1024];
+    char buf[1536];
     int n = snprintf(
         buf, sizeof(buf),
         "{\"ready\":%s,\"worker_running\":%s,\"promiscuous\":%s,"
@@ -106,7 +109,9 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         "\"frames_unsupported\":%lu,\"frames_queued\":%lu,"
         "\"bytes_queued\":%lu,\"queue_drops\":%lu,\"queue_depth\":%lu},"
         "\"worker\":{\"frames_processed\":%lu,\"bytes_processed\":%lu},"
-        "\"flows\":{\"active\":%lu,\"capacity\":%lu,\"created\":%lu,\"expired\":%lu}}",
+        "\"flows\":{\"active\":%lu,\"capacity\":%lu,\"created\":%lu,\"expired\":%lu,\"unknown\":%lu},"
+        "\"parse_malformed\":%lu,\"parse_unsupported\":%lu,\"parse_unmatched\":%lu,"
+        "\"tcp_malformed\":%lu}",
         st.ready ? "true" : "false",
         st.workerRunning ? "true" : "false",
         st.promiscuous ? "true" : "false",
@@ -135,7 +140,12 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)st.flows.active,
         (unsigned long)st.flows.capacity,
         (unsigned long)st.flows.created,
-        (unsigned long)st.flows.expired);
+        (unsigned long)st.flows.expired,
+        (unsigned long)st.flows.unknown,
+        (unsigned long)st.parserMalformed,
+        (unsigned long)st.parserUnsupported,
+        (unsigned long)st.parserUnmatched,
+        (unsigned long)st.tcpMalformed);
     if (n < 0 || (size_t)n >= sizeof(buf)) {
         res.code = 500;
         res.contentType = F("application/json");
@@ -568,7 +578,7 @@ void handleNetSnifferFlowsGet(HttpRequest& req, HttpResponse& res) {
     (void)req;
     NetSnifferFlowInfo flows[NET_SNIFFER_FLOW_SNAPSHOT_MAX];
     const uint8_t n = netSnifferFlowsSnapshot(flows, NET_SNIFFER_FLOW_SNAPSHOT_MAX);
-    char buf[4000];
+    char buf[5000];
     int pos = snprintf(buf, sizeof(buf), "{\"count\":%u,\"flows\":[", (unsigned)n);
     if (pos < 0 || (size_t)pos >= sizeof(buf)) {
         res.send(500, "application/json", F("{\"error\":\"flows snapshot too large\"}"));
@@ -585,11 +595,11 @@ void handleNetSnifferFlowsGet(HttpRequest& req, HttpResponse& res) {
         (void)netSnifferEndpointLookup(f.clientIp, cn, sizeof(cn), &cr);
         (void)netSnifferEndpointLookup(f.serverIp, sn, sizeof(sn), &sr);
         int w = snprintf(buf + pos, sizeof(buf) - (size_t)pos,
-            "%s{\"ci\":\"%s\",\"cp\":%u,\"si\":\"%s\",\"sp\":%u,\"p\":%u,"
+            "%s{\"ci\":\"%s\",\"cp\":%u,\"si\":\"%s\",\"sp\":%u,\"p\":%u,\"g\":%u,"
             "\"fr\":%lu,\"by\":%lu,\"rq\":%lu,\"rs\":%lu,\"f0\":%lu,\"l1\":%lu,"
             "\"cn\":\"%s\",\"sn\":\"%s\",\"cr\":\"%s\",\"sr\":\"%s\"}",
             i ? "," : "", cip, (unsigned)f.clientPort, sip, (unsigned)f.serverPort,
-            (unsigned)f.protocol, (unsigned long)f.frames, (unsigned long)f.bytes,
+            (unsigned)f.protocol, (unsigned)f.guess, (unsigned long)f.frames, (unsigned long)f.bytes,
             (unsigned long)f.requestFrames, (unsigned long)f.responseFrames,
             (unsigned long)f.firstMs, (unsigned long)f.lastMs,
             cn, sn, netSnifferRoleTag(cr), netSnifferRoleTag(sr));
@@ -672,6 +682,31 @@ void handleNetSnifferLearnGet(HttpRequest& req, HttpResponse& res) {
     String out;
     serializeJson(doc, out);
     res.sendJson(out);
+}
+
+
+void handleNetSnifferResetPost(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    (void)netSnifferCsvFlushNow();
+#if TCP_MODULES_ACTIVE_BUILD
+    if (tcpModulesActive() == TCP_MOD_SNIFFER) tcpModulesDeactivate();
+    else if (netSnifferIsReady()) (void)netSnifferSetEnabled(false);
+#else
+    if (netSnifferIsReady()) (void)netSnifferSetEnabled(false);
+#endif
+    netSnifferReset();
+    String cleared;
+    (void)sharedWebClearReceivedBuffer(cleared);
+    netSnifferCsvResetState();
+    const String defaults = F("{\"sniffer\":{\"enabled\":false,\"raw_csv\":false,\"daily_csv\":true,"
+                             "\"sample_interval_s\":0,\"rules\":[],\"symbols\":[],\"endpoints\":[]}}");
+    const bool saved = configManager.replaceSnifferSectionJson(defaults) && configManager.saveSection("sniffer");
+    netSnifferIntegrationReloadConfig();
+    if (!saved) {
+        res.send(500, "application/json", F("{\"success\":false,\"error\":\"reset save failed\"}"));
+        return;
+    }
+    res.sendJson(F("{\"success\":true}"));
 }
 
 void handleNetSnifferEnablePost(HttpRequest& req, HttpResponse& res) {

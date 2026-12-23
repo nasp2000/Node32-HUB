@@ -6,6 +6,7 @@
 #include "net_sniffer.h"
 #include "net_sniffer_proto.h"
 #include "net_sniffer_tcp.h"
+#include "net_sniffer_guess.h"
 #include "net_sniffer_modbus_tcp.h"
 #include "net_sniffer_s7.h"
 #include "net_sniffer_fins.h"
@@ -29,6 +30,7 @@ static std::atomic<uint32_t> s_bytesProcessed(0);
 static std::atomic<uint32_t> s_flowCount(0);
 static std::atomic<uint32_t> s_flowsCreated(0);
 static std::atomic<uint32_t> s_flowsExpired(0);
+static std::atomic<uint32_t> s_flowsUnknown(0);
 static std::atomic<uint32_t> s_rxInjects(0);
 static NetSnifferCsvFn s_csvFn = nullptr;
 static NetSnifferRxFn s_rxFn = nullptr;
@@ -77,18 +79,28 @@ static void netSnifferOnTcpChunk(void* user, uint32_t slot,
     if (!chunk) return;
     uint8_t protocol = netSnifferProtoProbePrefix(&chunk->tuple, chunk->data,
                                                   chunk->len);
+    NetSnifferTuple parsedTuple = chunk->tuple;
+    const uint16_t canonPort = (protocol == NET_SNIFFER_PROTO_MODBUS_TCP) ? NET_SNIFFER_MODBUS_PORT
+                            : (protocol == NET_SNIFFER_PROTO_S7COMM) ? NET_SNIFFER_S7_PORT
+                            : (protocol == NET_SNIFFER_PROTO_FINS) ? NET_SNIFFER_FINS_PORT : 0u;
+    if (canonPort && parsedTuple.srcPort != canonPort && parsedTuple.dstPort != canonPort) {
+        // Content-detected protocol on a custom port: mark the server side with
+        // its canonical port so parser direction/peer/client helpers work.
+        if ((chunk->direction & 1u) != 0u) parsedTuple.srcPort = canonPort;
+        else parsedTuple.dstPort = canonPort;
+    }
     if (protocol == NET_SNIFFER_PROTO_MODBUS_TCP) {
-        netSnifferModbusRuntimeFeed(slot, &chunk->tuple, chunk->direction,
+        netSnifferModbusRuntimeFeed(slot, &parsedTuple, chunk->direction,
                                      chunk->data, chunk->len, chunk->ms,
                                      chunk->quality, chunk->discontinuity,
                                      netSnifferOnObservation, nullptr);
     } else if (protocol == NET_SNIFFER_PROTO_S7COMM) {
-        netSnifferS7RuntimeFeed(slot, &chunk->tuple, chunk->direction,
+        netSnifferS7RuntimeFeed(slot, &parsedTuple, chunk->direction,
                                 chunk->data, chunk->len, chunk->ms,
                                 chunk->quality, chunk->discontinuity,
                                 netSnifferOnObservation, nullptr);
     } else if (protocol == NET_SNIFFER_PROTO_FINS) {
-        netSnifferFinsRuntimeFeed(slot, &chunk->tuple, chunk->direction,
+        netSnifferFinsRuntimeFeed(slot, &parsedTuple, chunk->direction,
                                   chunk->data, chunk->len, chunk->ms,
                                   chunk->quality, netSnifferOnObservation, nullptr);
     }
@@ -104,6 +116,18 @@ static void netSnifferSyncFlowStats() {
     s_flowCount.store(table->active, std::memory_order_relaxed);
     s_flowsCreated.store(table->created, std::memory_order_relaxed);
     s_flowsExpired.store(table->expired, std::memory_order_relaxed);
+    uint32_t unknownFlows = 0u;
+    if (table->flows) {
+        for (uint32_t i = 0u; i < table->capacity; ++i) {
+            const NetSnifferTcpFlow& f = table->flows[i];
+            if (!f.used) continue;
+            if (netSnifferProtoFromPort(f.port[0]) == NET_SNIFFER_PROTO_UNKNOWN &&
+                netSnifferProtoFromPort(f.port[1]) == NET_SNIFFER_PROTO_UNKNOWN) {
+                unknownFlows++;
+            }
+        }
+    }
+    s_flowsUnknown.store(unknownFlows, std::memory_order_relaxed);
 
     NetSnifferFlowInfo tmp[NET_SNIFFER_FLOW_SNAPSHOT_MAX];
     uint8_t n = 0u;
@@ -131,6 +155,9 @@ static void netSnifferSyncFlowStats() {
             fi.bytes = f.bytes;
             fi.firstMs = f.firstMs;
             fi.lastMs = f.lastMs;
+            fi.guess = netSnifferGuessProtocol(fi.serverPort,
+                                               f.fp[0], f.fpLen[0],
+                                               f.fp[1], f.fpLen[1]);
             if (serverIdx == 1u) {
                 fi.requestFrames = f.dirFrames[0];
                 fi.responseFrames = f.dirFrames[1];
@@ -258,6 +285,7 @@ void netSnifferStop() {
     s_flowCount.store(0u, std::memory_order_relaxed);
     s_flowsCreated.store(0u, std::memory_order_relaxed);
     s_flowsExpired.store(0u, std::memory_order_relaxed);
+    s_flowsUnknown.store(0u, std::memory_order_relaxed);
     (void)netSnifferApplyPromiscuous(false);
 }
 
@@ -281,6 +309,15 @@ bool netSnifferSnapshot(NetSnifferStatus* out) {
     out->flows.capacity = NET_SNIFFER_TCP_FLOW_CAPACITY;
     out->flows.created = s_flowsCreated.load(std::memory_order_relaxed);
     out->flows.expired = s_flowsExpired.load(std::memory_order_relaxed);
+    out->flows.unknown = s_flowsUnknown.load(std::memory_order_relaxed);
+    out->parserMalformed = netSnifferModbusRuntimeMalformedTotal() +
+                           netSnifferS7RuntimeMalformedTotal() +
+                           netSnifferFinsRuntimeMalformedTotal();
+    out->parserUnsupported = netSnifferS7RuntimeUnsupportedTotal();
+    out->parserUnmatched = netSnifferModbusRuntimeUnmatchedTotal() +
+                           netSnifferS7RuntimeUnmatchedTotal();
+    NetSnifferTcpTable* tt = netSnifferTcpRuntimeTable();
+    out->tcpMalformed = tt ? tt->malformed : 0u;
     return ready;
 }
 

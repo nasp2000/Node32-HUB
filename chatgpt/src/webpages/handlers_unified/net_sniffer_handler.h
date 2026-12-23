@@ -9,3 +9,4 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferHitsGet(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferFlowsGet(HttpRequest& req, HttpResponse& res);
 void handleNetSnifferLearnGet(HttpRequest& req, HttpResponse& res);
+void handleNetSnifferResetPost(HttpRequest& req, HttpResponse& res);

@@ -4485,7 +4485,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "snifferBtnAddEp": "➕ Add endpoint",
   "snifferTipSaveEp": "Save endpoint dictionary and flows settings",
   "snifferFlowsTitle": "🔌 HMI ↔ PLC Flows",
-  "snifferFlowsHint": "Active TCP flows from the sniffer table. Click a row to filter Observed values by that client/server pair and protocol.",
+  "snifferFlowsHint": "Active TCP flows from the sniffer table. Click a row to filter Observed values by that client/server pair and protocol. Proto shows the decoded protocol and, with an arrow (→), a content/port guess when different (e.g. S7comm → TLS, Unknown → SSH).",
   "snifferFlowClient": "Client",
   "snifferTipFlowClient": "Client / HMI endpoint",
   "snifferFlowServer": "Server",
@@ -4571,7 +4571,28 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "snifferValuesHint": "Latest decoded values from passive Modbus TCP / S7 / Omron FINS traffic — never raw payloads. Filter by protocol, browse pages with Previous/Next; green RX lines match the daily CSV condition (rule or log_daily symbol).",
   "snifferSampleLbl": "CSV sample interval (seconds, 0 = all lines)",
   "snifferSampleHint": "Sampling applies to both CSV files independently per tag/address: 0 disables it; 60 logs at most one raw and one daily line per tag per minute; values in between are skipped (like polling). RX buffer still shows every observation.",
-  "snifferTipSample": "Only log one line per tag every N seconds (0 = every observation)"
+  "snifferTipSample": "Only log one line per tag every N seconds (0 = every observation)",
+  "snifferBtnReset": "♻️ Reset sniffer",
+  "snifferTipReset": "Stop capture, clear observed values, flows, counters, RX buffer and restore default sniffer config (CSV files are kept; auto-learn may re-add symbols from enabled devices)",
+  "snifferResetConfirm": "Reset sniffer? Stops capture, clears observed values, flows, counters, RX buffer and restores default CSV/rules/symbols settings. Recorded CSV files are kept. Auto-learn may re-add symbols from enabled devices later.",
+  "snifferResetOk": "Sniffer reset — default settings restored (CSV files kept).",
+  "snifferResetError": "Failed to reset sniffer.",
+  "snifferDiagLbl": "Parser malformed / unsupported / unmatched · unknown flows",
+  "snifferTipDiag": "Parser frames malformed / unsupported / unmatched, plus active unknown-protocol flows",
+  "snifferGuessTls": "TLS/encrypted",
+  "snifferGuessSsh": "SSH",
+  "snifferGuessHttp": "HTTP",
+  "snifferGuessOpcUa": "OPC UA",
+  "snifferGuessEnip": "EtherNet/IP",
+  "snifferGuessDnp3": "DNP3",
+  "snifferGuessIec104": "IEC-104",
+  "snifferGuessMc": "Mitsubishi MC/SLMP",
+  "snifferGuessSmb": "SMB",
+  "snifferGuessMqtt": "MQTT",
+  "snifferGuessTelnet": "Telnet",
+  "snifferGuessFtp": "FTP",
+  "snifferGuessSmtp": "SMTP",
+  "snifferGuessUsbip": "USB/IP"
 
 }
 
