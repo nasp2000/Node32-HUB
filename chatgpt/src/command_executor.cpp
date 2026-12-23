@@ -31,6 +31,13 @@
 
 extern ConfigManager configManager;
 #include "sd_layout.h"   // standard flat day-file paths (all packs)
+#if ENABLE_USB_MSC_STORAGE==1 && ENABLE_SDCARD==1
+#include "usb_msc_storage.h"
+#include "sdcard.h"
+#include <SD_MMC.h>
+#include <esp_heap_caps.h>
+#include <vector>
+#endif
 #include "flash_fallback_store.h" // no-SD LittleFS remap for day commands (stub when disabled)
 extern volatile bool _rs232PortInitialized;
 #if ENABLE_WIFI == 1
@@ -519,12 +526,93 @@ static void _emailDayAppendSection(String& body, const String& section) {
     }
 }
 
+#if ENABLE_USB_MSC_STORAGE==1 && ENABLE_SDCARD==1
+// With a USB pen mounted the CSV sink is USB-first; EMAILDAY/report readers
+// look at SD. Stage the day's non-raw CSV files (daily reports) onto SD so
+// the body builders and the email attachment listing see complete files.
+// Raw SNIFFER CSV is deliberately never staged nor emailed.
+static void _emailDayStageUsbDailyCsvToSd(const char* dateSuf) {
+    if (!usbMscReady() || !sdcardShouldUseSD()) return;
+    String sys = configManager.getSdcardName();
+    if (sys.isEmpty()) sys = configManager.getSystemName();
+    if (sys.isEmpty()) sys = "SD_LOG";
+    const String folder = String("/") + sys;
+    fs::FS* ufs = usbMscFileSystem();
+    if (!ufs) return;
+    struct Item { String name; uint32_t size; };
+    std::vector<Item> items;
+    if (!usbMscLock(3000u)) return;
+    File dir = ufs->open(folder.c_str());
+    if (dir && dir.isDirectory()) {
+        File f = dir.openNextFile();
+        while (f) {
+            if (!f.isDirectory()) {
+                String name = f.name();
+                const int slash = name.lastIndexOf('/');
+                if (slash >= 0) name = name.substring(slash + 1);
+                String lower = name;
+                lower.toLowerCase();
+                const bool rawSniffer = lower.indexOf("_sniffer_") >= 0 || lower.startsWith("sniffer_");
+                if (!rawSniffer && lower.endsWith(".csv") && lower.indexOf(dateSuf) >= 0) {
+                    items.push_back({ name, (uint32_t)f.size() });
+                }
+            }
+            f = dir.openNextFile();
+        }
+        dir.close();
+    }
+    usbMscUnlock();
+    if (items.empty()) return;
+    uint32_t staged = 0u;
+    for (size_t i = 0u; i < items.size(); ++i) {
+        const String rel = folder + String("/") + items[i].name;
+        const uint32_t sz = items[i].size;
+        if (sz == 0u || sz > 2u * 1024u * 1024u) continue;
+        uint8_t* buf = (uint8_t*)heap_caps_malloc(sz, MALLOC_CAP_SPIRAM);
+        if (!buf) continue;
+        if (!usbMscLock(3000u)) { heap_caps_free(buf); continue; }
+        File src = ufs->open(rel.c_str(), FILE_READ);
+        const size_t got = src ? src.read(buf, sz) : 0u;
+        if (src) src.close();
+        usbMscUnlock();
+        if (got != (size_t)sz) { heap_caps_free(buf); continue; }
+        if (!sdMutexLock(pdMS_TO_TICKS(1500))) { heap_caps_free(buf); continue; }
+        bool same = false;
+        if (SD_MMC.exists(rel.c_str())) {
+            File chk = SD_MMC.open(rel.c_str(), FILE_READ);
+            same = chk && chk.size() == (size_t)sz;
+            if (chk) chk.close();
+        }
+        if (!same) {
+            if (!SD_MMC.exists(folder.c_str())) SD_MMC.mkdir(folder.c_str());
+            File dst = SD_MMC.open(rel.c_str(), FILE_WRITE);
+            if (dst) {
+                if (dst.write(buf, sz) == (size_t)sz) staged++;
+                dst.close();
+            }
+        }
+        sdMutexUnlock();
+        heap_caps_free(buf);
+    }
+    if (staged > 0u) {
+        sendVirtualMessage(String(F("EMAILDAY: staged ")) + String((unsigned)staged) +
+                           String(F(" USB daily CSV file(s) to SD")), INFO);
+    }
+}
+#endif
+
 static void _emailDayAppendSources(String& body, const char* dateSuf) {
     const String date(dateSuf);
     const size_t before = body.length();
 #if ENABLE_MODBUS == 1 || ENABLE_IR_CLIMATE == 1
     // Report builders read CSV from storage: flush the PSRAM buffer first.
     { extern bool modbusCsvFlushNow(); (void)modbusCsvFlushNow(); }
+#endif
+#if ENABLE_NET_SNIFFER==1
+    { extern bool netSnifferCsvFlushNow(); (void)netSnifferCsvFlushNow(); }
+#endif
+#if ENABLE_USB_MSC_STORAGE==1 && ENABLE_SDCARD==1
+    _emailDayStageUsbDailyCsvToSd(dateSuf);
 #endif
 #if ENABLE_MODBUS==1
     { String s; if (modbusDayReportBuild(date, s)) _emailDayAppendSection(body, s); }

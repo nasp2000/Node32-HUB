@@ -159,11 +159,15 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <span data-i18n='snifferDailyCsvLbl'>Write matched lines to the daily CSV report</span>
   </label>
   <p class='hint' data-i18n='snifferDailyCsvHint'>Daily report file: /sys/sys_MODBUS_DD-MM-YYYY.csv; only observations matched by a rule or a log_daily symbol are appended (label, scaled value and unit).</p>
-  <label class='check-row' for='snifferSampleInterval' title='Optional sampling: only one line per tag/address every N seconds (0 = log every observation)' data-i18n-title='snifferTipSample'>
-    <span data-i18n='snifferSampleLbl'>CSV sample interval (seconds, 0 = all lines)</span>
-    <input type='number' id='snifferSampleInterval' min='0' max='86400' step='1' value='0' style='max-width:120px' title='Only log one line per tag every N seconds (0 = every observation)' data-i18n-title='snifferTipSample'>
+  <label class='check-row' for='snifferRawSampleInterval' title='Optional sampling for the raw SNIFFER CSV only: one line per tag/address every N seconds (0 = all raw lines)' data-i18n-title='snifferTipRawSample'>
+    <span data-i18n='snifferRawSampleLbl'>Raw CSV sample interval (seconds, 0 = all raw lines)</span>
+    <input type='number' id='snifferRawSampleInterval' min='0' max='86400' step='1' value='0' style='max-width:120px' title='Only log one raw line per tag/address every N seconds (0 = every observation)' data-i18n-title='snifferTipRawSample'>
   </label>
-  <p class='hint' data-i18n='snifferSampleHint'>Sampling applies to both CSV files independently per tag/address: 0 disables it; 60 logs at most one raw and one daily line per tag per minute; values in between are skipped (like polling). RX buffer still shows every observation.</p>
+  <label class='check-row' for='snifferDailySampleInterval' title='Optional sampling for the daily MODBUS CSV only: one matched line per tag/address every N seconds (0 = all matched lines)' data-i18n-title='snifferTipDailySample'>
+    <span data-i18n='snifferDailySampleLbl'>Daily CSV sample interval (seconds, 0 = all matched lines)</span>
+    <input type='number' id='snifferDailySampleInterval' min='0' max='86400' step='1' value='0' style='max-width:120px' title='Only log one daily line per tag/address every N seconds (0 = every matched observation)' data-i18n-title='snifferTipDailySample'>
+  </label>
+  <p class='hint' data-i18n='snifferSampleHint'>Raw and daily intervals are independent per tag/address: 0 disables throttling for that file; 60 logs at most one line per tag per minute in that file. The raw throttle never consumes a daily slot (or vice-versa). RX buffer still shows every observation.</p>
   <div class='pager'>
     <button type='button' id='snifferSaveLogging' class='btn' title='Save CSV logging options' data-i18n-title='snifferTipSaveCsv' data-i18n='snifferBtnSave'>&#128190; Save</button>
     <span id='snifferCfgMsg' class='msg' role='status'></span>
@@ -799,8 +803,13 @@ function snifferRenderConfig(d) {
   var daily = document.getElementById('snifferDailyCsv');
   if (raw) raw.checked = !!(d && d.raw_csv);
   if (daily) daily.checked = !(d && d.daily_csv === false);
-  var sample = document.getElementById('snifferSampleInterval');
-  if (sample) sample.value = String((d && Number(d.sample_interval_s)) ? Math.max(0, Math.min(86400, Math.floor(Number(d.sample_interval_s)))) : 0);
+  var legacySample = (d && d.sample_interval_s !== undefined) ? d.sample_interval_s : 0;
+  var rawSample = document.getElementById('snifferRawSampleInterval');
+  var rawVal = (d && d.raw_sample_interval_s !== undefined) ? d.raw_sample_interval_s : legacySample;
+  if (rawSample) rawSample.value = String(Number(rawVal) ? Math.max(0, Math.min(86400, Math.floor(Number(rawVal)))) : 0);
+  var dailySample = document.getElementById('snifferDailySampleInterval');
+  var dailyVal = (d && d.daily_sample_interval_s !== undefined) ? d.daily_sample_interval_s : legacySample;
+  if (dailySample) dailySample.value = String(Number(dailyVal) ? Math.max(0, Math.min(86400, Math.floor(Number(dailyVal)))) : 0);
   if (d && typeof d.enabled === 'boolean') snifferState.cfgEnabled = d.enabled;
   snifferSetRules((d && d.rules) || [], (d && d.hits) || []);
   snifferSetSymbols((d && d.symbols) || []);
@@ -853,8 +862,15 @@ function snifferCollectConfig() {
     enabled: snifferState.cfgEnabled !== false,
     raw_csv: !!(document.getElementById('snifferRawCsv') && document.getElementById('snifferRawCsv').checked),
     daily_csv: !!(document.getElementById('snifferDailyCsv') && document.getElementById('snifferDailyCsv').checked),
-    sample_interval_s: (function() {
-      var el = document.getElementById('snifferSampleInterval');
+    raw_sample_interval_s: (function() {
+      var el = document.getElementById('snifferRawSampleInterval');
+      var n = el ? parseInt(el.value, 10) : 0;
+      if (isNaN(n) || n < 0) n = 0;
+      if (n > 86400) n = 86400;
+      return n;
+    })(),
+    daily_sample_interval_s: (function() {
+      var el = document.getElementById('snifferDailySampleInterval');
       var n = el ? parseInt(el.value, 10) : 0;
       if (isNaN(n) || n < 0) n = 0;
       if (n > 86400) n = 86400;

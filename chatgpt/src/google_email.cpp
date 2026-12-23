@@ -55,6 +55,8 @@ static bool isAllowedEmailDayAttachment(const String &fileName) {
     // as the SMTP sender (live .24 2026-10-14). Applies to every pack.
     String lowerName = fileName;
     lowerName.toLowerCase();
+    // Sniffer raw CSVs stay on disk/USB; EMAILDAY carries only daily reports.
+    if (lowerName.indexOf("_sniffer_") >= 0 || lowerName.startsWith("sniffer_")) return false;
     return lowerName.endsWith(F(".txt")) ||
            lowerName.endsWith(F(".csv")) ||
            lowerName.endsWith(F(".bin")) ||

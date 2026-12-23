@@ -642,6 +642,15 @@ bool usbMscBegin() {
 
 bool usbMscReady() { return s_enabled && s_mounted && s_fs != nullptr; }
 
+bool usbMscLock(uint32_t timeoutMs) {
+    if (!s_fsMutex) return false;
+    return xSemaphoreTake(s_fsMutex, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
+}
+
+void usbMscUnlock() {
+    if (s_fsMutex) xSemaphoreGive(s_fsMutex);
+}
+
 const char* usbMscMountPoint() { return USB_MSC_MOUNT; }
 
 bool usbMscIsEnabled() { return s_enabled; }

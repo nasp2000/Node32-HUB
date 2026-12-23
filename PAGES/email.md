@@ -256,3 +256,7 @@ gathers the whole day:
 - **Automatic shift-end report** (OEE/proximity packs): keeps its own per-shift trigger and its
   own recipient list (the `shiftday-emails` field on the `/proximity` Shifts tab, because that
   pack has no `/recipients` page); the send goes to that list **plus** the EMAILDAY extras.
+
+## EMAILDAY + USB pen (2026-12-23)
+- **Daily only:** EMAILDAY never attaches raw `SNIFFER_*.csv` files (SMTP and Google filters reject `_sniffer_`/`sniffer_`). Only daily CSVs (e.g. `MODBUS_DD-MM-YYYY.csv`) ride the email.
+- **USB-first CSV sink:** when a USB pen is mounted, the daily CSV lives on USB while report builders/EMAILDAY list SD. `_emailDayAppendSources()` flushes the sniffer buffer and stages the day's non-raw USB CSVs to SD before building the report/listing attachments, so EMAILDAY works with the pen plugged in.

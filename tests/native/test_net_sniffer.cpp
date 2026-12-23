@@ -10,6 +10,7 @@
 #include "../../chatgpt/src/net_sniffer_s7.h"
 #include "../../chatgpt/src/net_sniffer_fins.h"
 #include "../../chatgpt/src/net_sniffer_guess.h"
+#include "../../chatgpt/src/net_sniffer_sample.h"
 #include "../../chatgpt/src/net_sniffer_store.h"
 
 #include <stdio.h>
@@ -2085,4 +2086,17 @@ TEST_CASE("TCP protocol probe by content works on non-standard ports") {
     CHECK(netSnifferProtoProbePrefix(&t, fins, sizeof(fins)) == NET_SNIFFER_PROTO_FINS);
     const uint8_t tls[] = {0x16,0x03,0x01,0x00,0x20};
     CHECK(netSnifferProtoProbePrefix(&t, tls, sizeof(tls)) == NET_SNIFFER_PROTO_UNKNOWN);
+}
+
+
+TEST_CASE("CSV sampling intervals are independent for raw and daily") {
+    // First observation is due for both, even with different intervals.
+    CHECK(netSnifferSampleDue(false, 1000u, 0u, 60000u));
+    CHECK(netSnifferSampleDue(false, 1000u, 0u, 5000u));
+    // 10 s later: raw (60 s) throttled, daily (5 s) due.
+    CHECK_FALSE(netSnifferSampleDue(true, 11000u, 1000u, 60000u));
+    CHECK(netSnifferSampleDue(true, 11000u, 1000u, 5000u));
+    // 65 s later both due; interval 0 always logs all lines.
+    CHECK(netSnifferSampleDue(true, 66000u, 1000u, 60000u));
+    CHECK(netSnifferSampleDue(true, 66000u, 1000u, 0u));
 }

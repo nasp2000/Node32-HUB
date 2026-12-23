@@ -498,3 +498,22 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `#snifferDiag` shows `malformed / unsupported / unmatched · unknown flows`.
 - Native tests: protocol guess magic/port ordering + content probe + reset route
   contract; jsdom: diag value, reset confirm/POST, flow guess arrow, i18n sync.
+
+## 25. Independent raw/daily CSV intervals + EMAILDAY daily-only/USB staging (2026-12-23)
+
+- **Independent intervals:** config now uses `raw_sample_interval_s` and
+  `daily_sample_interval_s` (both 0..86400 s, default 0 = no throttling). Legacy
+  `sample_interval_s` is read as fallback/migrated into both when the new keys
+  are absent. Each observation key has separate `lastRawMs`/`lastDailyMs`
+  timestamps and `seenMask` bits via `netSnifferSampleDue()`; a raw throttle event
+  never consumes a daily slot (or vice-versa). UI shows two inputs on CSV Logging;
+  reset defaults set both to 0.
+- **EMAILDAY attachment rule:** both SMTP and Google senders skip raw `SNIFFER`
+  CSV (`_sniffer_` / `sniffer_` filename) so EMAILDAY carries only the daily
+  `MODBUS` (and other daily) files.
+- **EMAILDAY root cause fixed (live .11):** with USB pen mounted the CSV sink is
+  USB-first while EMAILDAY/report readers only read SD; 2026-12-23 23:36 email
+  logged `skipped 8 unsupported file(s)` / `No files found in: /Node32-TCP`.
+  `_emailDayAppendSources()` now flushes `netSnifferCsvFlushNow()` and stages the
+  day's non-raw USB `.csv` files to the SD folder before report/body/attachment
+  listing (`usbMscLock/Unlock`, SD mutex, size skip).

@@ -53,6 +53,11 @@ bool usbMscSafeEject();
 // VFS filesystem view for the /files explorer (nullptr when not mounted).
 fs::FS* usbMscFileSystem();
 
+// Serialize direct reads/listings with CSV appends on the mounted pen.
+// Returns true when the filesystem mutex was acquired; always pair with Unlock.
+bool usbMscLock(uint32_t timeoutMs);
+void usbMscUnlock();
+
 // Total/free bytes of the mounted FAT32 pen (false when not mounted).
 bool usbMscSpace(uint64_t& totalBytes, uint64_t& freeBytes);
 
@@ -68,6 +73,8 @@ static inline void usbMscSetEnabled(bool) {}
 static inline bool usbMscIsEnabled() { return false; }
 static inline bool usbMscSafeEject() { return false; }
 static inline fs::FS* usbMscFileSystem() { return nullptr; }
+static inline bool usbMscLock(uint32_t) { return false; }
+static inline void usbMscUnlock() {}
 static inline bool usbMscSpace(uint64_t&, uint64_t&) { return false; }
 
 #endif

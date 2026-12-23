@@ -4,6 +4,7 @@
 #include "net_sniffer_integration.h"
 #include "net_sniffer_match.h"
 #include "net_sniffer.h"
+#include "net_sniffer_sample.h"
 #include <stdio.h>
 #include <string.h>
 #include <Arduino.h>
@@ -75,7 +76,8 @@ static NetSnifferLineInjectFn s_rxInjectFn = nullptr;
 struct RuleSet {
     bool rawCsv;
     bool dailyCsv;
-    uint32_t sampleIntervalMs;
+    uint32_t rawSampleIntervalMs;
+    uint32_t dailySampleIntervalMs;
     uint8_t count;
     uint32_t hits[NET_SNIFFER_MATCH_RULES_MAX];
     NetSnifferMatchRule rules[NET_SNIFFER_MATCH_RULES_MAX];
@@ -407,7 +409,8 @@ void netSnifferIntegrationReloadConfig() {
     RuleSet& dst = s_ruleSets[dstIdx];
     dst.rawCsv = false;
     dst.dailyCsv = true;
-    dst.sampleIntervalMs = 0u;
+    dst.rawSampleIntervalMs = 0u;
+    dst.dailySampleIntervalMs = 0u;
     dst.count = 0u;
     dst.symbolCount = 0u;
     dst.endpointCount = 0u;
@@ -417,9 +420,15 @@ void netSnifferIntegrationReloadConfig() {
     if (sec.is<JsonObject>()) {
         dst.rawCsv = sec["raw_csv"] | false;
         dst.dailyCsv = sec["daily_csv"] | true;
-        uint32_t si = (uint32_t)(sec["sample_interval_s"] | 0);
-        if (si > 86400u) si = 86400u;
-        dst.sampleIntervalMs = si * 1000UL;
+        const uint32_t legacySi = (uint32_t)(sec["sample_interval_s"] | 0);
+        JsonVariant rawV = sec["raw_sample_interval_s"];
+        JsonVariant dailyV = sec["daily_sample_interval_s"];
+        uint32_t rawSi = rawV.isNull() ? legacySi : (uint32_t)(rawV | 0);
+        uint32_t dailySi = dailyV.isNull() ? legacySi : (uint32_t)(dailyV | 0);
+        if (rawSi > 86400u) rawSi = 86400u;
+        if (dailySi > 86400u) dailySi = 86400u;
+        dst.rawSampleIntervalMs = rawSi * 1000UL;
+        dst.dailySampleIntervalMs = dailySi * 1000UL;
         JsonVariant symbols = sec["symbols"];
         if (symbols.is<JsonArray>()) {
             for (JsonVariant sv : symbols.as<JsonArray>()) {
@@ -694,11 +703,14 @@ static bool csvSampleKeyEq(const CsvSampleEntry* e, const NetSnifferObservation*
            e->area == o->area && e->kind == o->kind &&
            e->functionCode == o->functionCode && e->direction == o->direction;
 }
-static void csvSampleDecide(const NetSnifferObservation* obs, uint32_t intervalMs,
+static void csvSampleDecide(const NetSnifferObservation* obs,
+                            uint32_t rawIntervalMs, uint32_t dailyIntervalMs,
                             bool wantRaw, bool wantDaily, bool* logRaw, bool* logDaily) {
     if (logRaw) *logRaw = wantRaw;
     if (logDaily) *logDaily = wantDaily;
-    if (intervalMs == 0u || (!wantRaw && !wantDaily)) return;
+    const bool checkRaw = wantRaw && rawIntervalMs > 0u;
+    const bool checkDaily = wantDaily && dailyIntervalMs > 0u;
+    if (!checkRaw && !checkDaily) return;
     if (!s_sampleEntries) {
         s_sampleEntries = (CsvSampleEntry*)heap_caps_calloc(
             CSV_SAMPLE_SLOTS, sizeof(CsvSampleEntry), MALLOC_CAP_SPIRAM);
@@ -734,15 +746,17 @@ static void csvSampleDecide(const NetSnifferObservation* obs, uint32_t intervalM
         e->direction = obs->direction;
     }
     const uint32_t now = (uint32_t)millis();
-    if (logRaw && wantRaw) {
+    if (logRaw && checkRaw) {
         const bool seen = (e->seenMask & 1u) != 0u;
-        if (seen && (uint32_t)(now - e->lastRawMs) < intervalMs) *logRaw = false;
-        else { e->seenMask |= 1u; e->lastRawMs = now; }
+        if (netSnifferSampleDue(seen, now, e->lastRawMs, rawIntervalMs)) {
+            e->seenMask |= 1u; e->lastRawMs = now;
+        } else *logRaw = false;
     }
-    if (logDaily && wantDaily) {
+    if (logDaily && checkDaily) {
         const bool seen = (e->seenMask & 2u) != 0u;
-        if (seen && (uint32_t)(now - e->lastDailyMs) < intervalMs) *logDaily = false;
-        else { e->seenMask |= 2u; e->lastDailyMs = now; }
+        if (netSnifferSampleDue(seen, now, e->lastDailyMs, dailyIntervalMs)) {
+            e->seenMask |= 2u; e->lastDailyMs = now;
+        } else *logDaily = false;
     }
 }
 
@@ -755,7 +769,7 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
 
     s_lastObsMatched = false;
     bool loaded, raw = false, daily = false, hasMatch = false;
-    uint32_t sampleMs = 0u;
+    uint32_t rawSampleMs = 0u, dailySampleMs = 0u;
     NetSnifferMatchRule matched = {};
     NetSnifferSymbol matchedSym = {};
     bool hasSym = false;
@@ -770,7 +784,8 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
             RuleSet& rs = s_ruleSets[s_activeSet];
             raw = rs.rawCsv;
             daily = rs.dailyCsv;
-            sampleMs = rs.sampleIntervalMs;
+            rawSampleMs = rs.rawSampleIntervalMs;
+            dailySampleMs = rs.dailySampleIntervalMs;
             const int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
             if (si >= 0) { matchedSym = rs.symbols[si]; hasSym = true; }
             if (daily) {
@@ -816,7 +831,7 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
     snifferDayFromTs(ts, day);
 
     bool logRaw = false, logDaily = false;
-    csvSampleDecide(obs, sampleMs, raw, daily && hasMatch, &logRaw, &logDaily);
+    csvSampleDecide(obs, rawSampleMs, dailySampleMs, raw, daily && hasMatch, &logRaw, &logDaily);
     if (!logRaw && !logDaily) return;
 
     if (logRaw) appendRawLine(obs, ts, day, hasSym ? &matchedSym : nullptr,

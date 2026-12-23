@@ -280,7 +280,16 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["enabled"] = (sec.is<JsonObject>()) ? (sec["enabled"] | true) : true;
     doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
     doc["daily_csv"] = (sec.is<JsonObject>()) ? (sec["daily_csv"] | true) : true;
-    doc["sample_interval_s"] = (sec.is<JsonObject>()) ? (sec["sample_interval_s"] | 0u) : 0u;
+    if (sec.is<JsonObject>()) {
+        const uint32_t legacyInterval = (uint32_t)(sec["sample_interval_s"] | 0u);
+        JsonVariant rawV = sec["raw_sample_interval_s"];
+        JsonVariant dailyV = sec["daily_sample_interval_s"];
+        doc["raw_sample_interval_s"] = rawV.isNull() ? legacyInterval : (uint32_t)(rawV | 0u);
+        doc["daily_sample_interval_s"] = dailyV.isNull() ? legacyInterval : (uint32_t)(dailyV | 0u);
+    } else {
+        doc["raw_sample_interval_s"] = 0u;
+        doc["daily_sample_interval_s"] = 0u;
+    }
     JsonArray rules = doc.createNestedArray("rules");
     if (sec.is<JsonObject>() && sec["rules"].is<JsonArray>()) {
         for (JsonVariant rv : sec["rules"].as<JsonArray>()) {
@@ -356,9 +365,15 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     sec["enabled"] = newEnabled;
     sec["raw_csv"] = in["raw_csv"] | false;
     sec["daily_csv"] = in["daily_csv"] | true;
-    uint32_t sampleS = (uint32_t)(in["sample_interval_s"] | 0);
-    if (sampleS > 86400u) sampleS = 86400u;
-    sec["sample_interval_s"] = sampleS;
+    const uint32_t legacySampleS = (uint32_t)(in["sample_interval_s"] | 0);
+    JsonVariant rawInV = in["raw_sample_interval_s"];
+    JsonVariant dailyInV = in["daily_sample_interval_s"];
+    uint32_t rawSampleS = rawInV.isNull() ? legacySampleS : (uint32_t)(rawInV | 0);
+    uint32_t dailySampleS = dailyInV.isNull() ? legacySampleS : (uint32_t)(dailyInV | 0);
+    if (rawSampleS > 86400u) rawSampleS = 86400u;
+    if (dailySampleS > 86400u) dailySampleS = 86400u;
+    sec["raw_sample_interval_s"] = rawSampleS;
+    sec["daily_sample_interval_s"] = dailySampleS;
     JsonArray rules = sec.createNestedArray("rules");
     if (in["rules"].is<JsonArray>()) {
         uint8_t count = 0u;
@@ -699,7 +714,7 @@ void handleNetSnifferResetPost(HttpRequest& req, HttpResponse& res) {
     (void)sharedWebClearReceivedBuffer(cleared);
     netSnifferCsvResetState();
     const String defaults = F("{\"sniffer\":{\"enabled\":false,\"raw_csv\":false,\"daily_csv\":true,"
-                             "\"sample_interval_s\":0,\"rules\":[],\"symbols\":[],\"endpoints\":[]}}");
+                             "\"raw_sample_interval_s\":0,\"daily_sample_interval_s\":0,\"rules\":[],\"symbols\":[],\"endpoints\":[]}}");
     const bool saved = configManager.replaceSnifferSectionJson(defaults) && configManager.saveSection("sniffer");
     netSnifferIntegrationReloadConfig();
     if (!saved) {

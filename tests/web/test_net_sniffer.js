@@ -323,15 +323,19 @@ function text(doc, id) {
   assert(!doc.getElementById('snifferTabStatus').classList.contains('active'), 'status tab hidden');
   win.__postBodies = [];
   win.__MOCK_API__['/api/net-sniffer/config'] = {
-    success: true, raw_csv: true, daily_csv: false, sample_interval_s: 60,
+    success: true, raw_csv: true, daily_csv: false,
+    raw_sample_interval_s: 60, daily_sample_interval_s: 15,
     rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
   };
   win.snifferLoadConfig();
   await wait(50);
   assertEq(doc.getElementById('snifferRawCsv').checked, true, 'raw_csv loaded');
   assertEq(doc.getElementById('snifferDailyCsv').checked, false, 'daily_csv loaded');
-  assertEq(doc.getElementById('snifferSampleInterval').value, '60', 'sample interval loaded');
-  assert(doc.getElementById('snifferSampleInterval').title.length > 0, 'sample interval tooltip');
+  assertEq(doc.getElementById('snifferRawSampleInterval').value, '60', 'raw sample interval loaded');
+  assertEq(doc.getElementById('snifferDailySampleInterval').value, '15', 'daily sample interval loaded');
+  assert(doc.getElementById('snifferRawSampleInterval').title.length > 0, 'raw sample interval tooltip');
+  assert(doc.getElementById('snifferDailySampleInterval').title.length > 0, 'daily sample interval tooltip');
+  doc.getElementById('snifferDailySampleInterval').value = '30';
   assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, 1, 'one rule row loaded');
   var label1 = doc.querySelector('#snifferRulesBody tr [data-k="label"]');
   assertEq(label1.value, 'temp', 'rule label loaded');
@@ -357,7 +361,8 @@ function text(doc, id) {
   var saved = JSON.parse(cfgPosts[0].body);
   assertEq(saved.raw_csv, true, 'saved raw_csv');
   assertEq(saved.daily_csv, false, 'saved daily_csv');
-  assertEq(saved.sample_interval_s, 60, 'saved sample_interval_s');
+  assertEq(saved.raw_sample_interval_s, 60, 'saved raw_sample_interval_s');
+  assertEq(saved.daily_sample_interval_s, 30, 'saved daily_sample_interval_s');
   assertEq(saved.rules.length, 1, 'saved rules length');
   assertEq(saved.rules[0].protocol, 1, 'saved protocol');
   assertEq(saved.rules[0].peer, '192.168.1.33', 'saved peer');

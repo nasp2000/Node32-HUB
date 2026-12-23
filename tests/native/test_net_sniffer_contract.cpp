@@ -407,10 +407,13 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     CHECK(integ.find("netSnifferAutoLearnFromDevices") != std::string::npos);
     CHECK(integ.find("if (!(dev[\"enabled\"] | false)) continue;") != std::string::npos);
     CHECK(integ.find("o[\"log_daily\"] = true;") != std::string::npos);
-    CHECK(integ.find("sample_interval_s") != std::string::npos);
+    CHECK(integ.find("raw_sample_interval_s") != std::string::npos);
+    CHECK(integ.find("daily_sample_interval_s") != std::string::npos);
     CHECK(integ.find("csvSampleDecide") != std::string::npos);
+    CHECK(integ.find("netSnifferSampleDue(seen, now, e->lastRawMs, rawIntervalMs)") != std::string::npos);
+    CHECK(integ.find("netSnifferSampleDue(seen, now, e->lastDailyMs, dailyIntervalMs)") != std::string::npos);
     CHECK(integ.find("if (!formatTimestamp(ts, sizeof(ts))) return;") <
-          integ.find("csvSampleDecide(obs, sampleMs"));   // clock checked before consuming sample slot
+          integ.find("csvSampleDecide(obs, rawSampleMs, dailySampleMs"));   // clock checked before consuming sample slot
     CHECK(integ.find("s_lastObsMatched = (daily && hasMatch);") != std::string::npos);
     CHECK(integ.find("\"[MATCH] \"") != std::string::npos);
     const std::string rs = stripComments(readSrc("rs232_config_impl.h"));
@@ -418,12 +421,16 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     const std::string mbh = stripComments(readSrc("webpages/handlers_unified/modbus_handler.cpp"));
     CHECK(mbh.find("netSnifferAutoLearnFromDevices()") != std::string::npos);
     const std::string nsh = stripComments(readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
-    CHECK(nsh.find("sample_interval_s") != std::string::npos);
+    CHECK(nsh.find("raw_sample_interval_s") != std::string::npos);
+    CHECK(nsh.find("daily_sample_interval_s") != std::string::npos);
     const std::string cm = stripComments(readSrc("ConfigManager.cpp"));
-    CHECK(cm.find("snifferDoc[\"sniffer\"][\"sample_interval_s\"] = 0") != std::string::npos);
+    CHECK(cm.find("snifferDoc[\"sniffer\"][\"raw_sample_interval_s\"]") != std::string::npos);
+    CHECK(cm.find("snifferDoc[\"sniffer\"][\"daily_sample_interval_s\"]") != std::string::npos);
     const std::string page = stripComments(readSrc("webpages/assets/page_net_sniffer_asset.h"));
-    CHECK(page.find("id='snifferSampleInterval'") != std::string::npos);
-    CHECK(page.find("sample_interval_s") != std::string::npos);
+    CHECK(page.find("id='snifferRawSampleInterval'") != std::string::npos);
+    CHECK(page.find("id='snifferDailySampleInterval'") != std::string::npos);
+    CHECK(page.find("raw_sample_interval_s") != std::string::npos);
+    CHECK(page.find("daily_sample_interval_s") != std::string::npos);
     CHECK(page.find("data-i18n='snifferQuickGuide'") != std::string::npos);
     const std::string mon = stripComments(readSrc("webpages/handlers/monitor_buffer_handler.cpp"));
     CHECK(mon.find("readParamInt(request, \"max_bytes\", 0)") != std::string::npos);
@@ -466,4 +473,19 @@ TEST_CASE("sniffer Reset route/button, parser diagnostics, protocol guess column
     CHECK(cpp.find("netSnifferGuessProtocol") != std::string::npos);
     CHECK(cpp.find("s_flowsUnknown") != std::string::npos);
     CHECK(cpp.find("netSnifferModbusRuntimeMalformedTotal") != std::string::npos);
+}
+
+
+TEST_CASE("EMAILDAY stages USB daily CSV to SD, excludes raw SNIFFER, flushes sniffer buffer") {
+    const std::string exec = stripComments(readSrc("command_executor.cpp"));
+    CHECK(exec.find("_emailDayStageUsbDailyCsvToSd(dateSuf)") != std::string::npos);
+    CHECK(exec.find("rawSniffer") != std::string::npos);
+    CHECK(exec.find("netSnifferCsvFlushNow()") != std::string::npos);
+    const std::string smtp = stripComments(readSrc("smtp_core_impl.h"));
+    CHECK(smtp.find("_sniffer_") != std::string::npos);
+    const std::string gmail = stripComments(readSrc("google_email.cpp"));
+    CHECK(gmail.find("_sniffer_") != std::string::npos);
+    const std::string usb = stripComments(readSrc("usb_msc_storage.cpp"));
+    CHECK(usb.find("bool usbMscLock(uint32_t timeoutMs)") != std::string::npos);
+    CHECK(usb.find("void usbMscUnlock()") != std::string::npos);
 }

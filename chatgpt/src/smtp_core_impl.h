@@ -1967,6 +1967,8 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
     auto isAllowedEmailDayAttachment = [](const String &fileName) -> bool {
         String lowerName = fileName;
         lowerName.toLowerCase();
+        // Sniffer raw CSVs stay on disk/USB; EMAILDAY carries only daily reports.
+        if (lowerName.indexOf("_sniffer_") >= 0 || lowerName.startsWith("sniffer_")) return false;
         return lowerName.endsWith(F(".txt")) ||
                lowerName.endsWith(F(".csv")) ||
                lowerName.endsWith(F(".bin")) ||
