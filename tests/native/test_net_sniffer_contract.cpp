@@ -359,3 +359,13 @@ TEST_CASE("sniffer CSV flush streams PSRAM buffer to USB without internal-heap S
     CHECK(usbC.find("bool usbMscAppendFile(const char* relPath, const char* data, size_t len)") != std::string::npos);
     CHECK(usbC.find("fwrite(data, 1, n, f)") != std::string::npos);
 }
+
+TEST_CASE("sniffer PSRAM pools sized for burst/concurrency while data path stays off internal heap") {
+    const std::string cap = stripComments(readSrc("net_sniffer_capture.h"));
+    CHECK(cap.find("#define NET_SNIFFER_RING_SLOTS        256u") != std::string::npos);
+    CHECK(cap.find("#define NET_SNIFFER_FLOW_CAPACITY     256u") != std::string::npos);
+    const std::string tcp = stripComments(readSrc("net_sniffer_tcp.h"));
+    CHECK(tcp.find("#define NET_SNIFFER_TCP_FLOW_CAPACITY      256u") != std::string::npos);
+    const std::string store = stripComments(readSrc("net_sniffer_store.h"));
+    CHECK(store.find("#define NET_SNIFFER_STORE_CAPACITY    4096u") != std::string::npos);
+}

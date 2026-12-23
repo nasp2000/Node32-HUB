@@ -9,7 +9,7 @@
 
 #include "net_sniffer_proto.h"
 
-#define NET_SNIFFER_STORE_CAPACITY    1024u
+#define NET_SNIFFER_STORE_CAPACITY    4096u
 #define NET_SNIFFER_STORE_TTL_MS      300000u
 
 struct NetSnifferStoreKey {

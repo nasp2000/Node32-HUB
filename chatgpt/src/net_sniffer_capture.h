@@ -12,9 +12,9 @@
 #include <string.h>
 #include <atomic>
 
-#define NET_SNIFFER_RING_SLOTS        64u
+#define NET_SNIFFER_RING_SLOTS        256u
 #define NET_SNIFFER_FRAME_MAX_BYTES   2048u
-#define NET_SNIFFER_FLOW_CAPACITY     64u
+#define NET_SNIFFER_FLOW_CAPACITY     256u
 #define NET_SNIFFER_PARSE_VERSION     2u   // Phase 3: TCP + Modbus TCP + S7comm
 
 struct NetSnifferRingSlot {

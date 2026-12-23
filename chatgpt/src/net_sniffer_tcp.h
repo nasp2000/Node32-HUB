@@ -10,7 +10,7 @@
 
 #include "net_sniffer_proto.h"
 
-#define NET_SNIFFER_TCP_FLOW_CAPACITY      64u
+#define NET_SNIFFER_TCP_FLOW_CAPACITY      256u
 #define NET_SNIFFER_TCP_REORDER_WINDOW     1500u
 #define NET_SNIFFER_TCP_REORDER_MS         100u
 #define NET_SNIFFER_TCP_TIMEOUT_MS         60000u
