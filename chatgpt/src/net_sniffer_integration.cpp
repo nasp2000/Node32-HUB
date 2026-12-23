@@ -559,6 +559,7 @@ uint8_t netSnifferLearnSymbolsFromDevices(NetSnifferSymbol* out, uint8_t maxCoun
         if (count >= maxCount) break;
         JsonObject dev = dv.as<JsonObject>();
         if (dev.isNull()) continue;
+        if (!(dev["enabled"] | false)) continue;   // same rule as /api/net-sniffer/learn
         const uint8_t devProto = (uint8_t)(dev["protocol"] | 0);
         if (devProto > 2u) continue;
         const uint8_t proto = (devProto == 0u) ? NET_SNIFFER_PROTO_MODBUS_TCP
@@ -590,7 +591,7 @@ uint8_t netSnifferLearnSymbolsFromDevices(NetSnifferSymbol* out, uint8_t maxCoun
                     : (rt == 3u) ? NET_SNIFFER_SYM_INT32
                     : (rt == 4u) ? NET_SNIFFER_SYM_FLOAT32
                     : (rt == 5u) ? NET_SNIFFER_SYM_BOOL
-                                 : NET_SNIFFER_SYM_UINT16;
+                                 : NET_SNIFFER_SYM_UNKNOWN;
             char nm[32], un[12];
             const char* lbl = (const char*)(r["label"] | "reg");
             snprintf(nm, sizeof(nm), "%s.%s", devName, lbl);

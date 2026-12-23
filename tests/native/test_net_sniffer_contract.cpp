@@ -405,6 +405,7 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     const std::string integ = stripComments(readSrc("net_sniffer_integration.cpp"));
     CHECK(integ.find("netSnifferLearnSymbolsFromDevices") != std::string::npos);
     CHECK(integ.find("netSnifferAutoLearnFromDevices") != std::string::npos);
+    CHECK(integ.find("if (!(dev[\"enabled\"] | false)) continue;") != std::string::npos);
     CHECK(integ.find("o[\"log_daily\"] = true;") != std::string::npos);
     CHECK(integ.find("sample_interval_s") != std::string::npos);
     CHECK(integ.find("csvSampleDecide") != std::string::npos);
