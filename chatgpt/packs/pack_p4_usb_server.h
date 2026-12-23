@@ -4,7 +4,7 @@
 // Board lock:   ESP32-P4 only (forces TARGET_BOARD_P4 in user_config.h)
 // System name:  Node32-USBServer (default)
 // AP SSID:      NODE32-HUB (default)
-// Branding:     enabled (Node32-USBServer 🤖)
+// Branding:     enabled (Node32-USBServer 🖥️)
 // Access page:  NOT restricted
 //
 // Features ON:  USB_HOST (OTG20 HS UTMI), USBIP_SERVER (TCP port 3240)
@@ -16,7 +16,7 @@
 #define PACK_SYSTEM_NAME "Node32-USBServer"
 #define PACK_BRAND_NAME "Node32-USBServer"
 #define PACK_EMAIL_SUBJECT "Node32-USBServer"
-#define PACK_EMOJI "🤖"
+#define PACK_EMOJI "🖥️"
 
 #if (defined(TARGET_BOARD_8DI8DO_POE) && TARGET_BOARD_8DI8DO_POE==1) || \
     (defined(TARGET_BOARD_S3_CAM) && TARGET_BOARD_S3_CAM==1)
