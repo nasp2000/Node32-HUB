@@ -12,6 +12,7 @@
 #include <freertos/semphr.h>
 #include <atomic>
 #include "ConfigManager.h"
+#include "commands.h"   // INFO + sendVirtualMessage
 #include "psram_helpers.h"
 
 extern ConfigManager configManager;
