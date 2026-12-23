@@ -871,7 +871,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
 
         <div id="pck-p4-usb" class="pck-content">
             <h2>&#129513; PACK_P4_USB_SERVER: Node32-USBServer (USB/IP)</h2>
-            <p>Enables: USB_HOST, USBIP_SERVER, DUALFILE, SDCARD, USB_MSC_STORAGE (USB pen, FAT32 day-file sink), FTP client/page, Storage/Files pages. Disables: GRBL, RS232, MODBUS, CAN, sensors, LCD, scheduler/daily reboot, commands/recipients/alerts pages, SMTP/Google email.</p>
+            <p>Enables: USB_HOST, USBIP_SERVER, DUALFILE, SDCARD, USB_MSC_STORAGE (USB pen, FAT32 day-file sink), FTP client/page, Storage/Files pages, daily reboot (00:00). Disables: GRBL, RS232, MODBUS, CAN, sensors, LCD, scheduler, commands/recipients/alerts pages, SMTP/Google email.</p>
             <p>The board exports the USB device plugged into the OTG port to a PC over the network (USB/IP).</p>
             <table><thead><tr><th>GPIO</th><th>Function</th><th>Notes</th></tr></thead><tbody>
                 <tr><td class="gpio">USB</td><td>Host OTG</td><td>the exported device (CH340, storage, programmer&hellip;)</td></tr>

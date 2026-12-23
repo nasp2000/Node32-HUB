@@ -8,7 +8,8 @@
 // Access page:  NOT restricted
 //
 // Features ON:  USB_HOST (OTG20 HS UTMI), USBIP_SERVER (TCP port 3240), SDCARD,
-//               DUALFILE, FTP client/page, USB_MSC_STORAGE (USB pen)
+//               DUALFILE, FTP client/page, USB_MSC_STORAGE (USB pen),
+//               DAILY_REBOOT (slot 1 at 00:00, standalone with SCHEDULER=0)
 // Features OFF: GRBL, ASYNC_WEBSOCKET, DEBUG_LOGS, TELNET, SCHEDULER,
 //               PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, SMTP, GOOGLE_EMAIL
 // Home page:    Standard HUB (no special buttons)
@@ -59,10 +60,13 @@
 #undef ENABLE_LCD_SCREEN
 #define ENABLE_LCD_SCREEN 0
 
-// Page flags — USB sharing pack: no recipients/alerts/commands pages, no
-// scheduler/daily reboot and no email modules (not relevant for USB/IP).
+// Page flags — USB sharing pack: no recipients/alerts/commands pages and no
+// email modules (not relevant for USB/IP). Daily reboot stays standalone at
+// the default slot 1 (00:00, enabled); scheduler/interval commands stay off.
 #undef ENABLE_SCHEDULER
 #define ENABLE_SCHEDULER 0
+#undef ENABLE_DAILY_REBOOT
+#define ENABLE_DAILY_REBOOT 1
 #undef ENABLE_PAGE_COMMANDS
 #define ENABLE_PAGE_COMMANDS 0
 #undef ENABLE_PAGE_RECIPIENTS

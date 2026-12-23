@@ -270,6 +270,14 @@ TEST_CASE("T59b: pack names and home hero subtitles") {
     CHECK(usbServer.find("#define ENABLE_FTP_CLIENT 1") != std::string::npos);
     CHECK(usbServer.find("#define ENABLE_PAGE_FTP 1") != std::string::npos);
     CHECK(usbServer.find("#define ENABLE_USB_MSC_STORAGE 1") != std::string::npos);
+    // USB/IP pack trims email/pages/scheduler but keeps the 00:00 daily reboot.
+    CHECK(usbServer.find("#define ENABLE_SCHEDULER 0") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_DAILY_REBOOT 1") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_PAGE_COMMANDS 0") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_PAGE_RECIPIENTS 0") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_PAGE_ALERTS 0") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_SMTP 0") != std::string::npos);
+    CHECK(usbServer.find("#define ENABLE_GOOGLE_EMAIL 0") != std::string::npos);
     const std::string autoJs = readSrc("webpages/auto_js.h");
     CHECK(autoJs.find("PACK_P4_USB_SERVER") == std::string::npos);
     const std::string home = readSrc("webpages/renderers/home_page_renderer.h");
