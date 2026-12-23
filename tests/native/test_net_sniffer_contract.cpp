@@ -432,4 +432,8 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     CHECK(web.find(".rx-match{") != std::string::npos);
     CHECK(web.find("snifferMarkLines") != std::string::npos);
     CHECK(web.find("[MATCH]") != std::string::npos);
+    CHECK(web.find("replace(/\\r/g,'')") != std::string::npos);
+    const std::string matchH = stripComments(readSrc("net_sniffer_match.h"));
+    CHECK(matchH.find("obs->quality == NET_SNIFFER_QUALITY_DESYNCED") != std::string::npos);
+    CHECK(matchH.find("if (obs->quality != NET_SNIFFER_QUALITY_OK) return false;") == std::string::npos);
 }

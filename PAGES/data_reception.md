@@ -211,3 +211,8 @@ home page only**. The 17 orphaned `mon*` keys were removed from both language pa
 - Sniffer observations injected into `bufferDados` are prefixed `[MATCH] ` when the same observation matched a Match rule or a `log_daily` symbol (written/eligible for the daily CSV). The Data Reception page wraps any line containing `[MATCH]` in `.rx-match` (green `#34d399`) and explains it in the footer; unmatched RX/TX lines stay the normal colour.
 - `GET /api/received-text?limit=500` now returns the **latest** 500 lines: `max_bytes` defaults to 0 (whole RX ring) instead of the old 4096-byte window that capped the page at ~56 lines. The backward start scan honours `limit`, and String reserve is bounded (16 KB) so the API does not reserve a 128 KB internal-heap block.
 - Tooltips (`title` on every button/input/select, PT/EN through the page dictionary) cover search, clear, limit, refresh, export, copy, auto-refresh/scroll/regex/case, destination, command, send, direction/prefix, and Clear buffer.
+
+
+## 13. Green line double-spacing fix (2026-12-23)
+
+The sniffer injects CRLF lines; wrapping each line in a `<span class='rx-match'>` left the trailing `\r` inside the span so `white-space:pre` rendered a blank row between green lines. Both `snifferMarkLines()` and `loadBuffer()` now strip `\r` before splitting/wrapping (regression test in `test_data_reception.js`).

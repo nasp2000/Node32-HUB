@@ -207,9 +207,11 @@ async function run() {
     var fn = new Function('highlightMatches', 'searchTerm',
       extractFn(pageScript(), 'snifferMarkLines', SRC) + ';return snifferMarkLines;')(
         function(t) { return t; }, '');
-    var out = fn('RX> [MATCH] [SNIFF S7 1.2.3.4] S7_READ DB1 off=0 val=1 q=1\nRX> [SNIFF S7 1.2.3.4] S7_READ DB1 off=2 val=2 q=1');
+    var out = fn('RX> [MATCH] [SNIFF S7 1.2.3.4] S7_READ DB1 off=0 val=1 q=1\r\nRX> [SNIFF S7 1.2.3.4] S7_READ DB1 off=2 val=2 q=1');
     ok(out.indexOf("<span class='rx-match'>RX> [MATCH]") >= 0, 'matched line wrapped in green span');
     ok(out.indexOf("rx-match") === out.lastIndexOf("rx-match"), 'unmatched line stays plain');
+    ok(out.indexOf('\r') < 0, 'CRLF becomes one line break (no blank row between spans)');
+    ok(out.split('\n').length === 2, 'two input lines stay two rendered lines');
   });
   test('tooltips cover the Data Reception controls', function () {
     ['title', 'tipHome', 'tipSearch', 'tipLimit', 'tipRefresh', 'tipExport', 'tipCopy',

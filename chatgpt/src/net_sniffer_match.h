@@ -53,7 +53,9 @@ static inline uint32_t netSnifferParseIpv4(const char* text) {
 
 static inline bool netSnifferObsIsValue(const NetSnifferObservation* obs) {
     if (!obs) return false;
-    if (obs->quality != NET_SNIFFER_QUALITY_OK) return false;
+    // Persistent HMI/PLC TCP sessions are often first seen mid-stream after a
+    // sniffer restart: accept PARTIAL (valid decoded frames), reject DESYNCED.
+    if (obs->quality == NET_SNIFFER_QUALITY_DESYNCED) return false;
     if (obs->protocol == NET_SNIFFER_PROTO_MODBUS_TCP) {
         return obs->kind != NET_SNIFFER_OBS_UNKNOWN &&
                obs->kind != NET_SNIFFER_OBS_EXCEPTION;

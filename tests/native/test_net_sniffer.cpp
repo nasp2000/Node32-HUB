@@ -1805,7 +1805,11 @@ TEST_CASE("Match rules select by protocol/address and scale, never by value") {
     CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
     obs.kind = NET_SNIFFER_OBS_S7_READ_VAR;
     obs.quality = NET_SNIFFER_QUALITY_PARTIAL;
+    // Mid-stream capture (no SYN) still carries valid decoded frames.
+    CHECK(netSnifferRuleMatches(&s7, &obs));
+    obs.quality = NET_SNIFFER_QUALITY_DESYNCED;
     CHECK_FALSE(netSnifferRuleMatches(&s7, &obs));
+    obs.quality = NET_SNIFFER_QUALITY_OK;
 
     // Optional peer/unit/area narrow the same protocol+address match, still value-free.
     s7.peerIp = netSnifferParseIpv4("192.168.1.33");
