@@ -390,3 +390,13 @@ TEST_CASE("protocols page lists Sniffer as exclusive module; module CSVs buffer 
     const std::string loop = stripComments(readSrc("loop_impl.h"));
     CHECK(loop.find("modbusCsvLoop();") != std::string::npos);
 }
+
+TEST_CASE("USB pen CSV writes are serialized and mkdir only runs when parent is missing") {
+    const std::string usb = stripComments(readSrc("usb_msc_storage.cpp"));
+    CHECK(usb.find("static SemaphoreHandle_t s_fsMutex") != std::string::npos);
+    CHECK(usb.find("xSemaphoreTake(s_fsMutex") != std::string::npos);
+    CHECK(usb.find("xSemaphoreGive(s_fsMutex)") != std::string::npos);
+    // Open first; only on failure create parent folders with an existence check.
+    CHECK(usb.find("FILE* f = fopen(full, \"a\");\n    if (!f)") != std::string::npos);
+    CHECK(usb.find("if (stat(full, &st) != 0) (void)mkdir(full, 0777);") != std::string::npos);
+}

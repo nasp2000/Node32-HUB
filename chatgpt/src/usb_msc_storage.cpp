@@ -41,6 +41,8 @@
 
 #include <sys/stat.h>
 #include <cerrno>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 #define USB_MSC_MOUNT      "/usb"
 #define USB_MSC_MAX_FILES  2
@@ -49,6 +51,7 @@
 
 static volatile bool    s_mounted = false;
 static volatile bool    s_firstWriteLogged = false;
+static SemaphoreHandle_t s_fsMutex = nullptr;
 static FATFS*           s_fs = nullptr;
 static bool             s_diskio = false;
 static bool mscReadSector(uint32_t lba, uint8_t* dst);
@@ -69,6 +72,7 @@ static void mscLogHeap(const char* what);
 
 static bool _mount() {
     if (!s_mounted) return false;
+    if (!s_fsMutex) s_fsMutex = xSemaphoreCreateMutex();
     if (!s_diskio) {
         // Physical drive 1: SD_MMC owns drive 0 in this firmware.
         ff_diskio_register(1, &s_impl);
@@ -106,7 +110,10 @@ static bool _mount() {
 }
 
 static void _unmount() {
+    // Wait for an in-flight append/stat from another task before releasing the volume.
+    const bool locked = s_fsMutex && (xSemaphoreTake(s_fsMutex, pdMS_TO_TICKS(2000)) == pdTRUE);
     if (s_fs) f_mount(nullptr, "1:", 0);   // flush + release
+    if (locked) xSemaphoreGive(s_fsMutex);
 }
 
 #if USB_HOST_NATIVE_AVAILABLE == 1
@@ -652,13 +659,17 @@ fs::FS* usbMscFileSystem() {
 
 bool usbMscSpace(uint64_t& totalBytes, uint64_t& freeBytes) {
     if (!usbMscReady() || !s_fs) return false;
+    if (!s_fsMutex || xSemaphoreTake(s_fsMutex, pdMS_TO_TICKS(2000)) != pdTRUE) return false;
     DWORD nclst = 0;
     FATFS* fs = nullptr;
-    if (f_getfree("1:", &nclst, &fs) != FR_OK || !fs) return false;
-    const uint64_t cluster = (uint64_t)fs->csize * USB_MSC_SECTOR;
-    totalBytes = (uint64_t)(fs->n_fatent > 2 ? fs->n_fatent - 2 : 0) * cluster;
-    freeBytes  = (uint64_t)nclst * cluster;
-    return true;
+    const bool ok = (f_getfree("1:", &nclst, &fs) == FR_OK) && fs;
+    const uint64_t cluster = ok ? (uint64_t)fs->csize * USB_MSC_SECTOR : 0;
+    if (ok) {
+        totalBytes = (uint64_t)(fs->n_fatent > 2 ? fs->n_fatent - 2 : 0) * cluster;
+        freeBytes  = (uint64_t)nclst * cluster;
+    }
+    xSemaphoreGive(s_fsMutex);
+    return ok;
 }
 
 static void mscLogHeap(const char* what) {
@@ -724,31 +735,46 @@ bool usbMscSafeEject() {
 }
 
 uint32_t usbMscFileSize(const char* relPath) {
-    if (!usbMscReady() || !relPath || !relPath[0]) return 0;
+    if (!usbMscReady() || !relPath || !relPath[0] || !s_fsMutex) return 0;
+    if (xSemaphoreTake(s_fsMutex, pdMS_TO_TICKS(2000)) != pdTRUE) return 0;
     char full[160];
     snprintf(full, sizeof(full), "%s/%s", USB_MSC_MOUNT, relPath[0] == '/' ? relPath + 1 : relPath);
     FILE* f = fopen(full, "rb");
-    if (!f) return 0;
-    fseek(f, 0, SEEK_END);
-    const long sz = ftell(f);
-    fclose(f);
-    return sz > 0 ? (uint32_t)sz : 0;
+    uint32_t out = 0;
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        const long sz = ftell(f);
+        fclose(f);
+        if (sz > 0) out = (uint32_t)sz;
+    }
+    xSemaphoreGive(s_fsMutex);
+    return out;
 }
 
 bool usbMscAppendFile(const char* relPath, const char* data, size_t len) {
-    if (!usbMscReady() || !relPath || !relPath[0] || (!data && len > 0u)) return false;
+    if (!usbMscReady() || !relPath || !relPath[0] || (!data && len > 0u) || !s_fsMutex) return false;
+    if (xSemaphoreTake(s_fsMutex, pdMS_TO_TICKS(2000)) != pdTRUE) return false;
     char full[160];
     snprintf(full, sizeof(full), "%s/%s", USB_MSC_MOUNT, relPath[0] == '/' ? relPath + 1 : relPath);
 
-    // Create parent folders (one level per call, same as the LittleFS writer).
-    for (char* p = full + 1; *p; ++p) {
-        if (*p != '/') continue;
-        *p = '\0';
-        mkdir(full, 0777);
-        *p = '/';
-    }
+    // Open first; only create missing parent folders on failure. Calling mkdir
+    // on every append raced between concurrent CSV writers and produced
+    // duplicate directory entries in the FAT root.
     FILE* f = fopen(full, "a");
-    if (!f) return false;
+    if (!f) {
+        for (char* p = full + 1; *p; ++p) {
+            if (*p != '/') continue;
+            *p = '\0';
+            struct stat st;
+            if (stat(full, &st) != 0) (void)mkdir(full, 0777);
+            *p = '/';
+        }
+        f = fopen(full, "a");
+    }
+    if (!f) {
+        xSemaphoreGive(s_fsMutex);
+        return false;
+    }
     const size_t n = len;
     const bool ok = (n == 0u) || (fwrite(data, 1, n, f) == n);
     fflush(f);      // make the append durable before we close (safe to yank)
@@ -761,10 +787,10 @@ bool usbMscAppendFile(const char* relPath, const char* data, size_t len) {
         size_t got = 0;
         FILE* rf = fopen(full, "r");
         if (rf) {
-            got = fread(probe, 1, sizeof(probe) - 1, rf);
+            got = fread(probe, 1, sizeof(probe) - 1u, rf);
             fclose(rf);
         }
-        if (got > 0) {
+        if (got > 0u) {
             for (size_t i = 0; i < got; i++) {
                 if (probe[i] == '\r' || probe[i] == '\n') { probe[i] = 0; break; }
             }
@@ -773,6 +799,7 @@ bool usbMscAppendFile(const char* relPath, const char* data, size_t len) {
             sendVirtualMessage(F("USB pen: CSV read-back FAILED"), WARN);
         }
     }
+    xSemaphoreGive(s_fsMutex);
     return ok;
 }
 
