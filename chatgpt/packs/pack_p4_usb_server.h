@@ -7,8 +7,10 @@
 // Branding:     enabled (Node32-USBServer 🖥️)
 // Access page:  NOT restricted
 //
-// Features ON:  USB_HOST (OTG20 HS UTMI), USBIP_SERVER (TCP port 3240)
-// Features OFF: GRBL, ASYNC_WEBSOCKET, DEBUG_LOGS, TELNET
+// Features ON:  USB_HOST (OTG20 HS UTMI), USBIP_SERVER (TCP port 3240), SDCARD,
+//               DUALFILE, FTP client/page, USB_MSC_STORAGE (USB pen)
+// Features OFF: GRBL, ASYNC_WEBSOCKET, DEBUG_LOGS, TELNET, SCHEDULER,
+//               PAGE_COMMANDS, PAGE_RECIPIENTS, PAGE_ALERTS, SMTP, GOOGLE_EMAIL
 // Home page:    Standard HUB (no special buttons)
 // Custom pages: USB/IP server page (/usb-server)
 // Other:        USB sharing over network (usbip protocol)
@@ -57,11 +59,20 @@
 #undef ENABLE_LCD_SCREEN
 #define ENABLE_LCD_SCREEN 0
 
-// Page flags
+// Page flags — USB sharing pack: no recipients/alerts/commands pages, no
+// scheduler/daily reboot and no email modules (not relevant for USB/IP).
+#undef ENABLE_SCHEDULER
+#define ENABLE_SCHEDULER 0
+#undef ENABLE_PAGE_COMMANDS
+#define ENABLE_PAGE_COMMANDS 0
 #undef ENABLE_PAGE_RECIPIENTS
-#define ENABLE_PAGE_RECIPIENTS 1
+#define ENABLE_PAGE_RECIPIENTS 0
 #undef ENABLE_PAGE_ALERTS
-#define ENABLE_PAGE_ALERTS 1
+#define ENABLE_PAGE_ALERTS 0
+#undef ENABLE_SMTP
+#define ENABLE_SMTP 0
+#undef ENABLE_GOOGLE_EMAIL
+#define ENABLE_GOOGLE_EMAIL 0
 #undef ENABLE_PAGE_SDCARD
 #define ENABLE_PAGE_SDCARD 1  // T12: Configure storage page always present in all packs
 #undef ENABLE_DUALFILE
