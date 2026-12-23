@@ -92,10 +92,11 @@ static const char SNIFFER_RAW_HEADER[] =
     "timestamp,peer_ip,protocol,peer_port,kind,function_code,unit_id,area,db,offset,address,"
     "data_len,value,value32,quality,correlated,error_class,symbol,scaled,unit,"
     "client_ip,client_port,direction,client_name,server_name";
-// Same buffering policy as RS232/TDK: large PSRAM buffer, 96 KB high-water
-// flush (plus the configured 30-minute interval), each file rotated at 1 MB.
+// Same 75% high-water policy as RS232/TDK (128 KB -> 96 KB): 256 KB PSRAM
+// buffer flushes at 192 KB (plus the configured 30-minute interval), each
+// file rotated at 1 MB.
 static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 262144u;   // 256 KB PSRAM per buffer
-static const uint32_t NET_SNIFFER_CSV_FLUSH_AT = 98304u;   // 96 KB watermark
+static const uint32_t NET_SNIFFER_CSV_FLUSH_AT = 196608u;  // 192 KB watermark (75%)
 
 struct CsvStream {
     char* active;

@@ -437,7 +437,7 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Net-sniffer screenshot refreshed (1440×940, 61 323 B); 192/192 web tests.
 
 
-## 20. Sniffer inside /protocols (exclusive) + 256 KB/96 KB/1 MB CSV policy (2026-12-23)
+## 20. Sniffer inside /protocols (exclusive) + 256 KB/192 KB/1 MB CSV policy (2026-12-23)
 
 - `/protocols` now lists **four** mutually exclusive modules: Modbus TCP, S7 /
   Siemens, Omron / FINS and **Network Sniffer** (`module=sniffer`, key
@@ -450,8 +450,8 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Home shows Protocols + the active module button (Network Sniffer when active)
   instead of a duplicate standalone Sniffer button.
 - Sniffer raw/daily CSV buffers: 256 KB PSRAM each (double-buffered = 1 MB),
-  flush watermark 96 KB (same as RS232/TDK), periodic 30 minutes
+  flush watermark 192 KB (75%, same ratio as RS232/TDK), periodic 30 minutes
   (`sdcard.flush_interval`), rotation at 1 MB (`_001`, `_002`...).
 - Modbus / S7 / Omron poll CSV (and IR sink) share one 256 KB PSRAM buffer,
-  flushed at 96 KB, every 30m, or on module switch/poll stop/reboot/EMAILDAY,
+  flushed at 192 KB (75%), every 30m, or on module switch/poll stop/reboot/EMAILDAY,
   with the same 1 MB part rotation; USB new files now get the CSV header too.

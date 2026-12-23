@@ -230,12 +230,12 @@ bool modbusCsvAppendBufferForDay(const char* data, size_t len, const char* sourc
 
 // ---- Buffered module CSV sink (Modbus / S7 / Omron / IR direct writers) ----
 // One 256 KB PSRAM buffer shared by the active PLC protocol: appends are
-// buffered and flushed at 96 KB (same rule as RS232/TDK), on the configured
-// 30-minute interval, or explicitly on module switch/poll stop. Each write
-// rotates at 1 MB (EMAILDAY split size).
+// buffered and flushed at 192 KB (75% high-water, same ratio as RS232/TDK
+// 128 KB -> 96 KB), on the configured 30-minute interval, or explicitly on
+// module switch/poll stop. Each write rotates at 1 MB (EMAILDAY split size).
 namespace {
 static const size_t MODBUS_CSV_BUF_BYTES = 262144UL;   // 256 KB PSRAM
-static const size_t MODBUS_CSV_FLUSH_AT  = 98304UL;    // 96 KB watermark
+static const size_t MODBUS_CSV_FLUSH_AT  = 196608UL;   // 192 KB watermark (75%)
 static SemaphoreHandle_t s_modCsvMutex = nullptr;
 static char*     s_modCsvBuf = nullptr;
 static size_t    s_modCsvLen = 0u;

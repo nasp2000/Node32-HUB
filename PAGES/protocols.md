@@ -26,7 +26,7 @@ followed by the active-module button (including Network Sniffer when active).
 - `modbus_poll.cpp` double-gates devices by `enabled` and `tcpModuleAllowsProtocol(dev.protocol)`; `modbusShouldRunPollTask()` / `modbusShouldRunSlave()` live in `modbus_runtime.cpp`.
 - `tcpModulesActivate()` saves and calls `modbusRuntimeApplyActiveProtocol()` (stop/restart poll and slave, reload devices), no reboot.
 - Network Sniffer: a registry member (`module=sniffer`, key `"sniffer"`, page `/net-sniffer`); activating it sets `sniffer.enabled=true` and Modbus flags false, stopping PLC polling; activating any PLC protocol sets `sniffer.enabled=false`, flushes and stops the sniffer to free PSRAM/heap. `/net-sniffer` enable/config handlers route through the same registry.
-- Buffered CSV policy (RS232/TDK rule): sniffer raw/daily use 256 KB PSRAM double buffers with a 96 KB flush watermark (plus `sdcard.flush_interval` 30m); Modbus/S7/Omron share one 256 KB PSRAM buffer flushed at 96 KB, 30m or module stop. Every sink rotates day files at `STORAGE_ROTATED_FILE_MAX_SIZE_BYTES` (1 MB): base file, then `_001`, `_002`...; USB/SD/LittleFS parts all keep the day string for EMAILDAY.
+- Buffered CSV policy (RS232/TDK rule): sniffer raw/daily use 256 KB PSRAM buffers with a 192 KB flush watermark (75%) (plus `sdcard.flush_interval` 30m); Modbus/S7/Omron share one 256 KB PSRAM buffer flushed at 192 KB (75%), 30m or module stop. Every sink rotates day files at `STORAGE_ROTATED_FILE_MAX_SIZE_BYTES` (1 MB): base file, then `_001`, `_002`...; USB/SD/LittleFS parts all keep the day string for EMAILDAY.
 
 ## 4. Tests
 - `tests/native/test_storage_settings.cpp` — source contract for registry, page, API, Home, poll gate and config preservation.
