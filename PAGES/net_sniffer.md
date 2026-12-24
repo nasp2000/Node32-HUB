@@ -517,3 +517,12 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   `_emailDayAppendSources()` now flushes `netSnifferCsvFlushNow()` and stages the
   day's non-raw USB `.csv` files to the SD folder before report/body/attachment
   listing (`usbMscLock/Unlock`, SD mutex, size skip).
+
+
+## 26. Raw SNIFFER rotation raised to 5 MB (2026-12-24)
+
+- `MODBUS_CSV_RAW_SNIFFER_ROTATE_BYTES = 5 MB` applies only to source `SNIFFER`
+  (raw CSV, never emailed); daily `MODBUS`/S7/Omron/etc parts stay at 1 MB for
+  EMAILDAY. Rotation is a size check on the open part (stat only), appends use
+  the fixed 256 KB PSRAM buffer and USB/SD streaming, so file size does not
+  grow heap usage. `_001`, `_002` naming/day string unchanged.

@@ -384,6 +384,9 @@ TEST_CASE("protocols page lists Sniffer as exclusive module; module CSVs buffer 
     CHECK(csv.find("MODBUS_CSV_BUF_BYTES = 262144UL") != std::string::npos);
     CHECK(csv.find("MODBUS_CSV_FLUSH_AT  = 196608UL") != std::string::npos);
     CHECK(csv.find("STORAGE_ROTATED_FILE_MAX_SIZE_BYTES") != std::string::npos);
+    CHECK(csv.find("MODBUS_CSV_RAW_SNIFFER_ROTATE_BYTES") != std::string::npos);
+    CHECK(csv.find("modbusCsvRotateLimitForSource") != std::string::npos);
+    CHECK(csv.find("strcmp(source, \"SNIFFER\")") != std::string::npos);
     CHECK(csv.find("modbusCsvPickPart") != std::string::npos);
     CHECK(csv.find("modbusCsvFlushNow") != std::string::npos);
     CHECK(csv.find("modbusCsvLoop") != std::string::npos);

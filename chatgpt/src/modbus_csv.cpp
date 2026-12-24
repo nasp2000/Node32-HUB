@@ -48,9 +48,9 @@ static String modbusCsvPathForDay(const char* source, const char* dayOverride) {
 }
 
 
-// Rotate day CSV parts at the EMAILDAY file limit (1 MB): base name for the
-// first part, then _001, _002, ... before the extension (same convention as
-// the SD/LittleFS rotated writers and still containing the day string).
+// Rotate day CSV parts at the per-source limit (1 MB EMAILDAY files, 5 MB raw
+// SNIFFER CSV): base name for the first part, then _001, _002, ... before the
+// extension (still containing the day string).
 static String modbusCsvPartPath(const String& base, uint32_t index) {
     if (index == 0u) return base;
     char suffix[8];
@@ -94,8 +94,13 @@ static size_t modbusCsvPartSize(const String& rel) {
 #endif
 }
 
-static String modbusCsvPickPart(const String& base, size_t len, bool* isNew) {
-    const size_t limit = (size_t)STORAGE_ROTATED_FILE_MAX_SIZE_BYTES;
+static size_t modbusCsvRotateLimitForSource(const char* source) {
+    if (source && strcmp(source, "SNIFFER") == 0)
+        return (size_t)MODBUS_CSV_RAW_SNIFFER_ROTATE_BYTES;
+    return (size_t)STORAGE_ROTATED_FILE_MAX_SIZE_BYTES;
+}
+
+static String modbusCsvPickPart(const String& base, size_t len, size_t limit, bool* isNew) {
     for (uint32_t idx = 0u; idx < 1000u; ++idx) {
         const String rel = modbusCsvPartPath(base, idx);
         const size_t sz = modbusCsvPartSize(rel);
@@ -194,7 +199,7 @@ bool modbusCsvAppendBufferForDay(const char* data, size_t len, const char* sourc
 
     const String relBase = modbusCsvPathForDay(source, dayOverride);
     bool isNewPart = false;
-    const String rel = modbusCsvPickPart(relBase, len, &isNewPart);
+    const String rel = modbusCsvPickPart(relBase, len, modbusCsvRotateLimitForSource(source), &isNewPart);
     const char* hdr = (header && header[0]) ? header : MODBUS_CSV_HEADER;
     // One sink at a time: USB pen (if the pack enables it and it is mounted) →
     // SD card → LittleFS mirror. Same rule as TDK/IPG/proximity.
