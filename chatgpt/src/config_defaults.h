@@ -262,6 +262,9 @@
 #ifndef BOARD_HAS_TCA9554_DO
   #define BOARD_HAS_TCA9554_DO      0   // TCA9554 I2C DO expander (Waveshare 8DI8DO POE only)
 #endif
+#ifndef BOARD_HAS_RTC_CONFIG
+  #define BOARD_HAS_RTC_CONFIG      0   // optional external RTC configured in /printer (P4 packs)
+#endif
 #ifndef ENABLE_BUZZER
   #define ENABLE_BUZZER             0
 #endif

@@ -189,8 +189,17 @@
 
 // ---- I2C header (onboard connector SH1.0 4P) ----
 #define LCD_SDA                   7
+
 #define LCD_SCL                   8
 #define SENSOR_I2C0_SDA           7
+#define SENSOR_I2C0_SCL           8
+// ---- Optional external RTC (e.g. Keyestudio KS0039 / DS3231, I2C 0x68) ----
+// P4 packs have no onboard RTC: runtime enable + model config in /printer.
+// Pins are the board I2C header (GPIO7 SDA / GPIO8 SCL); keep in PINOUT.html.
+#define BOARD_HAS_RTC_CONFIG       1
+#define RTC_CONFIG_SDA_PIN         LCD_SDA
+#define RTC_CONFIG_SCL_PIN         LCD_SCL
+
 #define SENSOR_I2C0_SCL           8
 
 // ---- I2S audio (ES8311 codec + NS4150B amplifier — onboard) ----

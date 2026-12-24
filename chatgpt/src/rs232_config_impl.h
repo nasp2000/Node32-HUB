@@ -4,6 +4,7 @@
 #include "heap_trace.h"
 #include "diag_trace.h"
 #include "littlefs_manager.h" // littlefsBegin() — no-SD crash-log fallback
+#include "rtc_ds3231.h"       // configurable RTC: seed system clock before NTP wait
 #include "tcp_modules.h"
 #if ENABLE_NET_SNIFFER==1
 #include "net_sniffer.h"
@@ -90,6 +91,11 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
     nanoBridgeBegin(); // Start UART bridge with the Nano
         ensureExpectedNvsNamespaces(); // Create expected namespaces on fresh boards before read-only opens
         configManager.loadConfig(); // Load config from dual-storage (NVS + LittleFS)
+#if defined(BOARD_HAS_RTC_CONFIG) && BOARD_HAS_RTC_CONFIG == 1
+        // External RTC (if enabled in /printer): valid time makes CSV loggers work
+        // even with no internet/NTP; NTP later syncs and writes back.
+        rtcApplyConfig(configManager.getRtcEnabled(), configManager.getRtcModel());
+#endif
         ntpManager.begin(
             configManager.getNtpServer(),
             configManager.getNtpTimezone(),

@@ -29,6 +29,9 @@ TEST_CASE("system: mdns_enabled persists via saveSection('system')") {
     cm.setSerialMonitorEnabled(false); // config["system"] subtree field
     CHECK(cm.getApiReferenceEnabled() == false);   // default hidden
     cm.setApiReferenceEnabled(true);
+    CHECK(cm.getRtcEnabled() == false);            // external RTC off by default
+    cm.setRtcEnabled(true);
+    cm.setRtcModel(RTC_MODEL_PCF8563);
     CHECK(cm.saveSection("system"));
 
     // Raw file must carry mdns_enabled (top level) and the system section.
@@ -48,6 +51,8 @@ TEST_CASE("system: mdns_enabled persists via saveSection('system')") {
     CHECK(String(doc["system_language"].as<const char*>()) == "pt");
     CHECK(doc["system"]["serial_monitor_enabled"] == false);
     CHECK(doc["system"]["api_reference_enabled"] == true);
+    CHECK(doc["system"]["rtc_enabled"] == true);
+    CHECK(doc["system"]["rtc_model"] == 3);
 
     // Fresh ConfigManager must restore the runtime values on boot.
     ConfigManager cm2;
@@ -60,6 +65,10 @@ TEST_CASE("system: mdns_enabled persists via saveSection('system')") {
                   "system.serial_monitor_enabled lost across reboot");
     CHECK_MESSAGE(cm2.getApiReferenceEnabled() == true,
                   "system.api_reference_enabled lost across reboot");
+    CHECK_MESSAGE(cm2.getRtcEnabled() == true,
+                  "system.rtc_enabled lost across reboot");
+    CHECK_MESSAGE(cm2.getRtcModel() == RTC_MODEL_PCF8563,
+                  "system.rtc_model lost across reboot");
 }
 
 TEST_CASE("system: mdns_enabled default true is kept when not persisted (variation 2)") {

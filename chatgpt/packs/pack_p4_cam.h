@@ -53,6 +53,9 @@
 
 #undef ENABLE_CAMERA
 #define ENABLE_CAMERA 1
+// Camera SCCB owns GPIO7/8 (same I2C header as external RTC): no RTC config here.
+#undef BOARD_HAS_RTC_CONFIG
+#define BOARD_HAS_RTC_CONFIG 0
 
 // RTSP + /sustain (VLC/NVR/HA): enabled on camera packs, 0 RAM when off
 #undef ENABLE_CAMERA_RTSP

@@ -365,3 +365,10 @@ hardware RTC:
 - The rule for all **data files** (CSV/charts) is unchanged and uniform: written only when
   `sd_layout::clockReady()` is true — valid clock from **NTP or hardware RTC**, never a fake
   1970 date; config JSON and logs are not affected by this rule.
+
+
+## External RTC (P4 packs, 2026-12-24)
+- `/printer#language` has an **External RTC Clock (I2C)** block (hidden/disabled on native-RTC boards such as Waveshare 8DI8DO): checkbox `rtc_enabled` + `rtc_model` select, saved via the same `POST /api/config` (`section=system`) and stored in `system.json` as `system.rtc_enabled` / `system.rtc_model`. Default off.
+- Models (`rtc_model.h`): `1` DS3231/ZS-042/KS0039 (0x68), `2` DS1307 (0x68), `3` PCF8563 (0x51). All are common 4-pin I2C modules sharing the board I2C header; no pins are shown on the page — wiring/pin table is in `PINOUT.html` only.
+- Boot order: `applyRS232Config()` calls `rtcApplyConfig()` right after `configManager.loadConfig()`, before the NTP wait. A valid RTC time (year ≥ 2020) is applied to the system clock so CSV writers pass `sd_layout::clockReady()` even without internet/NTP; SNTP later syncs and writes back (callback no-op when disabled/absent). `POST /api/datetime-set` also writes the selected active RTC. Without a backup cell the time is lost on power-off.
+- GET `/api/config?section=system` returns `rtc_configurable`, `rtc_enabled`, `rtc_model`; API Reference descriptions updated in the same commit.

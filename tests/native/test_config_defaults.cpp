@@ -77,6 +77,7 @@ TEST_CASE("all ENABLE_* defaults are numeric 0 or 1") {
     CHECK(isZeroOrOne(ENABLE_PAGE_FTP));
     CHECK(isZeroOrOne(ENABLE_DUALFILE));
     CHECK(isZeroOrOne(BOARD_HAS_TCA9554_DO));
+    CHECK(isZeroOrOne(BOARD_HAS_RTC_CONFIG));
     CHECK(isZeroOrOne(PROXIMITY_USE_PCNT));
     CHECK(isZeroOrOne(ENABLE_LPT_SERIAL_MONITOR));
     CHECK(isZeroOrOne(ENABLE_NANO_REBOOT_ON_BOOT));

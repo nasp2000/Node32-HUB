@@ -74,6 +74,23 @@ const char PAGE_PRINTER_BODY_REST[] PROGMEM = R"BODYREST(
 <span id='man_clock_msg' style='font-size:12px;color:#94a3b8'></span>
 </div>
 </div>
+<div id='rtc-config-block' style='display:none;margin-top:20px;padding-top:16px;border-top:1px solid #1e66c7;text-align:left'>
+<h2 style='margin-top:0;font-size:18px;color:#60a5fa;text-align:center' data-i18n='settRtcTitle'>🕒 External RTC Clock (I2C)</h2>
+<input type='hidden' name='rtc_enabled_present' value='1' disabled>
+<label style='display:flex;align-items:center;gap:8px;font-size:14px;color:#e0e7ff;cursor:pointer;margin:8px 0'>
+  <input type='checkbox' name='rtc_enabled' id='rtc_enabled' disabled style='accent-color:#3b82f6;width:18px;height:18px' title='Enable external RTC clock' data-i18n-title='settRtcTipEnable'>
+  <span data-i18n='settRtcEnableLbl'>Enable external RTC clock</span>
+</label>
+<label style='display:flex;align-items:center;gap:8px;font-size:14px;color:#e0e7ff;flex-wrap:wrap'>
+  <span data-i18n='settRtcModelLbl'>RTC model</span>
+  <select name='rtc_model' id='rtc_model' disabled style='padding:8px;border-radius:6px;border:1px solid #3b82f6;background:#020617;color:#e0e7ff;font-size:14px' title='RTC model' data-i18n-title='settRtcTipModel'>
+    <option value='1' data-i18n='settRtcModelDs3231'>DS3231 / KS0039 (I2C 0x68)</option>
+    <option value='2' data-i18n='settRtcModelDs1307'>DS1307 (I2C 0x68)</option>
+    <option value='3' data-i18n='settRtcModelPcf8563'>PCF8563 (I2C 0x51)</option>
+  </select>
+</label>
+<div style='font-size:12px;color:#94a3b8;margin-top:8px' data-i18n='settRtcHint'>When enabled, boot applies the RTC time before NTP so CSV logs keep correct dates even without internet/NTP. A backup cell keeps time across power cuts. Wiring/pins: see PINOUT.html.</div>
+</div>
 </div>
 
 
@@ -111,6 +128,17 @@ function loadCurrentConfig(){
             let sl=d.system_language||'pt';
             if(document.getElementById('system_language'))document.getElementById('system_language').value=sl;
             if(typeof window.setUiLanguagePref==='function')window.setUiLanguagePref(sl);
+            let rtcBlock=document.getElementById('rtc-config-block');
+            if(rtcBlock){
+                let rtcOk=!!d.rtc_configurable;
+                rtcBlock.style.display=rtcOk?'block':'none';
+                let rtcPres=rtcBlock.querySelector("input[name='rtc_enabled_present']");
+                let rtcCb=document.getElementById('rtc_enabled');
+                let rtcModel=document.getElementById('rtc_model');
+                if(rtcPres)rtcPres.disabled=!rtcOk;
+                if(rtcCb){rtcCb.disabled=!rtcOk;if(rtcOk)rtcCb.checked=!!d.rtc_enabled;}
+                if(rtcModel){rtcModel.disabled=!rtcOk;if(rtcOk)rtcModel.value=String(d.rtc_model||1);}
+            }
     }).catch(e=>setTimeout(loadCurrentConfig,2000));
 }
 window.addEventListener('load',function(){prefillManualClock();var si=document.getElementById('system_name');if(si){si.addEventListener('input',function(){updateMdnsAddr(si.value);});}loadCurrentConfig();});

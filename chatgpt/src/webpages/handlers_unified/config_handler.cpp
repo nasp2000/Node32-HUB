@@ -199,7 +199,7 @@ void handleConfigGet(HttpRequest& req, HttpResponse& res) {
         outCapacity = measureJson(full["rs232"]) + measureJson(full["printer"]) + 256;
     } else if (section == "system") {
         // printer + e-mail + structures + the RS232 summary the pages read (LPT-1/STR-1)
-        outCapacity = 2560;
+        outCapacity = 3072;
     } else if (section == "recipients") {
         outCapacity = measureJson(full["recipients"]) + measureJson(full["numeric_rules"]) + 256;
     } else if (section == "scheduler") {
@@ -252,6 +252,14 @@ void handleConfigGet(HttpRequest& req, HttpResponse& res) {
     if (section == "system")       { doc["system_name"] = configManager.getSystemName();
                                      doc["system_language"] = configManager.getSystemLanguage();
                                      doc["mdns_enabled"] = configManager.getMdnsEnabled();
+                                     doc["rtc_configurable"] =
+#if defined(BOARD_HAS_RTC_CONFIG) && BOARD_HAS_RTC_CONFIG == 1
+                                         true;
+#else
+                                         false;
+#endif
+                                     doc["rtc_enabled"] = configManager.getRtcEnabled();
+                                     doc["rtc_model"] = configManager.getRtcModel();
                                      JsonObject ntpOut = doc.createNestedObject("ntp");
                                      ntpOut["timezone"] = configManager.getNtpTimezone();
                                      ntpOut["server"] = configManager.getNtpServer();
@@ -371,6 +379,24 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
 
     v = bodyValue(req.body, req.contentType, "ntp_server");
     if (v.length()) { configManager.setNtpServer(v); appendToken(msg, upd, "NTP Server "); ntpUpdated = true; }
+
+    bool rtcKey = bodyHasKey(req.body, req.contentType, "rtc_enabled");
+    if (rtcKey || bodyHasKey(req.body, req.contentType, "rtc_enabled_present")) {
+        bool rtcOn = rtcKey && bodyTruthy(req.body, req.contentType, "rtc_enabled");
+        if (rtcOn != configManager.getRtcEnabled()) {
+            configManager.setRtcEnabled(rtcOn);
+            appendToken(msg, upd, rtcOn ? "RTC On " : "RTC Off ");
+        }
+    }
+    v = bodyValue(req.body, req.contentType, "rtc_model");
+    if (v.length()) {
+        int m = v.toInt();
+        if (m < 1 || m > (int)RTC_MODEL_MAX) m = (int)RTC_MODEL_DS3231;
+        if ((uint8_t)m != configManager.getRtcModel()) {
+            configManager.setRtcModel((uint8_t)m);
+            appendToken(msg, upd, "RTC Model ");
+        }
+    }
 
     // ── Printer section ──
     v = bodyValue(req.body, req.contentType, "emulation_mode");
@@ -610,6 +636,11 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
     // RS232 globals (syncGlobalVariables() above already ran).
     applyRS232Config();
 #endif
+#if defined(BOARD_HAS_RTC_CONFIG) && BOARD_HAS_RTC_CONFIG == 1
+    if (section == "system") {
+        rtcApplyConfig(configManager.getRtcEnabled(), configManager.getRtcModel());
+    }
+#endif
     const char* stem = "core";
     if (section == "wifi")       stem = "wifi";
     else if (section == "email")      stem = "smtp_email";
@@ -684,10 +715,11 @@ void handleDateTimeSetPost(HttpRequest& req, HttpResponse& res) {
     }
     struct timeval tv = { epoch, 0 };
     settimeofday(&tv, nullptr);
-#if defined(BOARD_HAS_DS3231) && BOARD_HAS_DS3231 == 1
+#if (defined(BOARD_HAS_DS3231) && BOARD_HAS_DS3231 == 1) || \
+    (defined(BOARD_HAS_RTC_CONFIG) && BOARD_HAS_RTC_CONFIG == 1)
     struct tm utc = {};
     gmtime_r(&epoch, &utc);
-    rtcWrite(&utc);   // battery RTC keeps it across power cuts
+    rtcWrite(&utc);   // enabled RTC keeps manual time across power cuts
 #endif
     sendVirtualMessage(String(F("Clock set manually: ")) + String(date) + " " + String(time), INFO);
     res.send(200, "application/json", "{\"success\":true,\"epoch\":" + String((long)epoch) + "}");

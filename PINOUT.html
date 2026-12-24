@@ -656,7 +656,7 @@ MAX31865 VSPI (override MISO and CS from defaults!):
             <thead><tr><th>Device</th><th>I2C Address</th><th>Active by default</th><th>Notes</th></tr></thead>
             <tbody>
                 <tr><td>TCA9554 DO expander</td><td class="gpio">0x20</td><td><span class="badge badge-ok">YES</span></td><td>Controls DO1&ndash;DO8 relay outputs</td></tr>
-                <tr><td>DS3231 RTC</td><td class="gpio">0x68</td><td><span class="badge badge-ok">YES</span></td><td>Onboard RTC with battery backup</td></tr>
+                <tr><td>DS3231 RTC</td><td class="gpio">0x68</td><td><span class="badge badge-ok">YES</span></td><td>Onboard battery-backed RTC &mdash; always enabled, no /printer toggle</td></tr>
                 <tr><td>OLED SSD1306</td><td class="gpio">0x3C</td><td><span class="badge badge-info">External (opt)</span></td><td>Connect to I2C header SDA/SCL</td></tr>
                 <tr><td>INA226</td><td class="gpio">0x40&ndash;0x4F</td><td><span class="badge badge-off">ENABLE_INA226</span></td><td>Safe to add. No address conflict.</td></tr>
                 <tr><td>AHT20</td><td class="gpio">0x38</td><td><span class="badge badge-off">ENABLE_AHT20_BMP280</span></td><td>Safe to add.</td></tr>
@@ -839,7 +839,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
                 <tr><td class="gpio">49/50/31/52/51</td><td>RMII TX_EN / REF_CLK / MDC / MDIO / PHY reset</td><td>50 MHz REF_CLK from the PHY clock</td></tr>
                 <tr><td class="gpio">39/40/41/42</td><td>SDMMC D0&ndash;D3</td><td>4-bit mode, full bandwidth</td></tr>
                 <tr><td class="gpio">43/44</td><td>SDMMC CLK / CMD</td><td>SDIO3.0</td></tr>
-                <tr><td class="gpio">7/8</td><td>I2C SDA / SCL</td><td>SH1.0 4P header: LCD, RTC, sensors, camera SCCB</td></tr>
+                <tr><td class="gpio">7/8</td><td>I2C SDA / SCL</td><td>SH1.0 4P header: LCD, <strong>optional external RTC</strong>, sensors, camera SCCB (3V3/GND/SDA/SCL)</td></tr>
                 <tr><td class="gpio">9/10/11/12/13/53</td><td>I2S DSDIN / LRCK / ASDOUT / SCLK / MCLK / PA enable</td><td>ES8311 codec + NS4150B, onboard</td></tr>
                 <tr><td class="gpio">20/21</td><td>RS232 RX / TX (UART2)</td><td>tentative, free on the 40-pin header</td></tr>
                 <tr><td class="gpio">22/23</td><td>Modbus RTU TX / RX (UART1)</td><td>free on the 40-pin header</td></tr>
@@ -856,6 +856,24 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
                     <tr><td class="gpio">28&ndash;35, 49&ndash;52</td><td>RMII &harr; anything</td><td><span class="badge badge-warn">DESIGN</span></td><td>Ethernet pins are fixed by the PHY wiring</td></tr>
                 </tbody>
             </table>
+            <h2>Optional external RTC on the I2C header (GPIO7 SDA / GPIO8 SCL)</h2>
+            <p>All supported modules are common 4-pin I2C breakout boards wired to the same SH1.0 header:
+               <code>VCC=3V3</code>, <code>GND</code>, <code>SDA=GPIO7</code>, <code>SCL=GPIO8</code>
+               (check module 3.3 V compatibility; most boards have onboard pull-ups).</p>
+            <table>
+                <thead><tr><th>Module / model</th><th>I2C addr</th><th>Enable in /printer#language</th><th>Notes</th></tr></thead>
+                <tbody>
+                    <tr><td>DS3231 / ZS-042 / Keyestudio KS0039</td><td class="gpio">0x68</td><td><code>rtc_model=1</code></td><td>TCXO; needs CR2032/CR1220 cell to keep time across power cuts</td></tr>
+                    <tr><td>DS1307 (Tiny RTC)</td><td class="gpio">0x68</td><td><code>rtc_model=2</code></td><td>Needs 32.768 kHz crystal + backup cell; same register map</td></tr>
+                    <tr><td>PCF8563 / PCF8563T</td><td class="gpio">0x51</td><td><code>rtc_model=3</code></td><td>3.3 V friendly; needs 32.768 kHz crystal + backup cell</td></tr>
+                </tbody>
+            </table>
+            <div class="info"><strong>Off by default per pack:</strong> enable <em>External RTC Clock</em> and pick the model on
+                <code>/printer#language</code>; page shows no pins (this file is the wiring reference). With a valid RTC
+                the system clock is applied before NTP so CSV files get correct dates even with no internet/NTP; NTP later
+                syncs and writes back. Without a backup cell the time is lost on power-off. Packs with a native battery RTC
+                (Waveshare 8DI8DO DS3231 on GPIO42/41) keep it always enabled and show no RTC option.
+                P4 CAM does not expose the RTC option (camera SCCB occupies GPIO7/8).</div>
         </div>
 
         <div id="pck-p4-cnc" class="pck-content">
@@ -894,6 +912,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
                 <tr><td class="gpio">14&ndash;19</td><td>C6 SDIO (WiFi)</td><td>internet side: email, reports, NTP</td></tr>
                 <tr><td class="gpio">22/23</td><td>UART1 (free)</td><td>no RS485 transceiver on this board; MODBUS_RTU off</td></tr>
                 <tr><td class="gpio">39&ndash;44</td><td>SDMMC 4-bit</td><td>config, logs and report storage</td></tr>
+                <tr><td class="gpio">7/8</td><td>I2C header (free)</td><td>optional external RTC: VCC=3V3, GND, SDA=GPIO7, SCL=GPIO8; DS3231/DS1307 0x68 or PCF8563 0x51; enable in /printer#language (off by default)</td></tr>
             </tbody></table>
             <div class="info">packs/pack_node32_tcp.h &middot; <code>esp32p4</code> env</div>
         </div>
@@ -914,7 +933,7 @@ HX711 OR MAX31865 (mutually exclusive, both need GPIO20, both disable USB):
     </div>
 
     <footer>
-        <p><strong>Firmware:</strong> Node32-Hub &bull; <strong>Updated:</strong> 2026-12-23 &bull; <strong>Sources:</strong> board_pins.h, eth_w5500.h, screen.h, modbus_core.h, sensor_*.h, sdcard.h, littlefs_manager.h, sniffer.h, packs/pack_*.h, pack_ir.h, audio_dac_uda1334a.h</p>
+        <p><strong>Firmware:</strong> Node32-Hub &bull; <strong>Updated:</strong> 2026-12-24 &bull; <strong>Sources:</strong> board_pins.h, eth_w5500.h, screen.h, modbus_core.h, sensor_*.h, sdcard.h, littlefs_manager.h, sniffer.h, packs/pack_*.h, pack_ir.h, audio_dac_uda1334a.h</p>
     </footer>
 </div>
 <script>

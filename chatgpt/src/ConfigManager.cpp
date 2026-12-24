@@ -246,6 +246,8 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["system"]["charts_exempt_sessions"] = true;
     config["system"]["serial_monitor_enabled"] = false;
     config["system"]["api_reference_enabled"] = false;
+    config["system"]["rtc_enabled"] = false;
+    config["system"]["rtc_model"] = 1;   // DS3231 (future models add ids)
 #if ENABLE_LCD_SCREEN==1
     // Display tab (defaults reproduce the previous fixed behaviour).
     config["system"]["display_brightness"] = 100;
@@ -702,6 +704,8 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["system"].containsKey("charts_exempt_sessions")) config["system"]["charts_exempt_sessions"] = true;
     if (!config["system"].containsKey("serial_monitor_enabled")) config["system"]["serial_monitor_enabled"] = false;
     if (!config["system"].containsKey("api_reference_enabled")) config["system"]["api_reference_enabled"] = false;
+    if (!config["system"].containsKey("rtc_enabled")) config["system"]["rtc_enabled"] = false;
+    if (!config["system"].containsKey("rtc_model")) config["system"]["rtc_model"] = 1;
 #if ENABLE_LCD_SCREEN==1
     if (!config["system"].containsKey("display_brightness")) config["system"]["display_brightness"] = 100;
     if (!config["system"].containsKey("display_rotation")) config["system"]["display_rotation"] = 0;

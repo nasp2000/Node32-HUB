@@ -2,6 +2,7 @@
 #include "doctest.h"
 
 #include "../../chatgpt/src/rtc_state_util.h"
+#include "../../chatgpt/src/rtc_model.h"
 
 // Pure math for the RTC-RAM-backed runtime state: continuous (across warm
 // reboots) uptime accumulation + the FTP auto-upload schedule phase anchor.
@@ -74,4 +75,34 @@ TEST_CASE("ftp cycle due: skewed clock never triggers") {
     CHECK_FALSE(ftpCycleDueEpoch(1700000000UL, 1699999999UL, 60));
     // Backwards clock but over the interval must still be blocked (no burst)
     CHECK_FALSE(ftpCycleDueEpoch(1700000000UL, 1600000000UL, 60));
+}
+
+TEST_CASE("RTC model table: common I2C boards share header, addresses differ") {
+    CHECK(rtcModelSupported(RTC_MODEL_DS3231));
+    CHECK(rtcModelSupported(RTC_MODEL_DS1307));
+    CHECK(rtcModelSupported(RTC_MODEL_PCF8563));
+    CHECK_FALSE(rtcModelSupported(RTC_MODEL_NONE));
+    CHECK_FALSE(rtcModelSupported((uint8_t)(RTC_MODEL_MAX + 1u)));
+    CHECK(rtcModelAddr(RTC_MODEL_DS3231) == 0x68);
+    CHECK(rtcModelAddr(RTC_MODEL_DS1307) == 0x68);
+    CHECK(rtcModelAddr(RTC_MODEL_PCF8563) == 0x51);
+    CHECK(rtcModelAddr(RTC_MODEL_NONE) == 0);
+}
+
+TEST_CASE("RTC BCD/hour/UTC helpers (DS3231, DS1307, PCF8563)") {
+    CHECK(rtcBcdToDec(0x26) == 26);
+    CHECK(rtcDecToBcd(26) == 0x26);
+    CHECK(rtcDecToBcd(9) == 0x09);
+    CHECK(rtcDecodeHour(0x23) == 23);          // 24h BCD
+    CHECK(rtcDecodeHour(0x61) == 13);          // 12h PM 01 -> 13
+    CHECK(rtcDecodeHour(0x52) == 0);           // 12h AM 12 -> 00
+    struct tm t; memset(&t, 0, sizeof(t));
+    t.tm_year = 99; CHECK_FALSE(rtcTmValid(&t)); // 1999 invalid
+    t.tm_year = 120; CHECK(rtcTmValid(&t));      // 2020 valid
+    t.tm_year = 124; t.tm_mon = 1; t.tm_mday = 29; // 2024-02-29 leap
+    t.tm_hour = 0; t.tm_min = 0; t.tm_sec = 0;
+    CHECK(rtcTmToUtcEpoch(&t) == 1709164800);
+    t.tm_year = 125; t.tm_mon = 11; t.tm_mday = 24; // 2025-12-24 12:34:56 UTC
+    t.tm_hour = 12; t.tm_min = 34; t.tm_sec = 56;
+    CHECK(rtcTmToUtcEpoch(&t) == 1766579696);
 }

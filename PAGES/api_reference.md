@@ -183,3 +183,7 @@ covers presence dedup/cap/exact method+path. Full suite: `node tests/web/run_all
 
 ## Home button visibility (2026-12-24)
 - The 🔌 API Reference button on the home page is **hidden by default**. Enable it in **Access → Home Page → Show API Reference button on the home page** (`system.api_reference_enabled`). The `/api-reference` route remains directly accessible.
+
+
+## RTC config fields (2026-12-24)
+- `GET /api/config?section=system` adds `rtc_configurable` (boolean capability of the build), `rtc_enabled` and `rtc_model` (`1` DS3231/KS0039, `2` DS1307, `3` PCF8563). `POST /api/config` accepts `rtc_enabled_present`/`rtc_enabled` and `rtc_model`; `POST /api/datetime-set` writes the enabled RTC. Pin wiring lives only in `PINOUT.html`.

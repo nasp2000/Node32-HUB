@@ -1,6 +1,7 @@
 #ifndef CONFIG_MANAGER_H
 #define CONFIG_MANAGER_H
 #include "feature_flags.h"
+#include "rtc_model.h"
 
 #include "arduinojson_fix.h" // 🔧 GCC 12.2.0 fix
 #include <ArduinoJson.h> // 📄 Include the library for JSON handling
@@ -1245,6 +1246,24 @@ public:
     }
     void setApiReferenceEnabled(bool enabled) {
         config["system"]["api_reference_enabled"] = enabled;
+        markDirtyAndScheduleSave();
+    }
+    // Optional external RTC (P4 packs without onboard RTC; /printer#language).
+    bool getRtcEnabled() {
+        if (!config.containsKey("system") || !config["system"].containsKey("rtc_enabled")) return false;
+        return config["system"]["rtc_enabled"].as<bool>();
+    }
+    void setRtcEnabled(bool enabled) {
+        config["system"]["rtc_enabled"] = enabled;
+        markDirtyAndScheduleSave();
+    }
+    uint8_t getRtcModel() {
+        if (!config.containsKey("system") || !config["system"].containsKey("rtc_model")) return RTC_MODEL_DS3231;
+        int m = config["system"]["rtc_model"] | (int)RTC_MODEL_DS3231;
+        return (uint8_t)((m >= RTC_MODEL_DS3231 && m <= RTC_MODEL_MAX) ? m : RTC_MODEL_DS3231);
+    }
+    void setRtcModel(uint8_t model) {
+        config["system"]["rtc_model"] = (model >= 1) ? model : 1;
         markDirtyAndScheduleSave();
     }
 
