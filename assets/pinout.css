@@ -1,0 +1,166 @@
+/* pinout.css — dark skin for the generated /pinout.html
+   PINOUT.html at the repo root stays the single hardware truth and keeps its own
+   light stylesheet. This file is only injected into the copy published on the site,
+   so the tabs, tables and badges render in the site palette. */
+
+:root {
+  --bg: #0e1412;
+  --panel: #151d1a;
+  --panel-2: #1b2421;
+  --line: #2a3631;
+  --ink: #e8f0ec;
+  --ink-2: #b3c2bb;
+  --ink-3: #7f8f88;
+  --accent: #3fb4c4;
+}
+
+html { background: var(--bg); }
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg) !important;
+  color: var(--ink) !important;
+  padding: 0 20px 60px !important;
+  line-height: 1.55;
+}
+
+.container {
+  max-width: 1180px;
+  margin: 0 auto;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+h1 {
+  color: var(--ink) !important;
+  font-size: 2.4rem;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  margin: 26px 0 6px;
+  text-wrap: balance;
+  hyphens: none;
+}
+header p { color: var(--ink-2) !important; }
+
+h2 {
+  color: var(--ink) !important;
+  border-bottom: 1px solid var(--line) !important;
+  padding-bottom: 8px !important;
+  margin-top: 38px !important;
+  font-size: 1.25rem;
+}
+h3 { color: var(--ink-2) !important; font-size: 1rem; }
+
+p, li { color: var(--ink-2); }
+/* long "Enables / Disables" lines stop at a readable measure */
+.pck-content p, header p, .container > p, .info p, .note p, .danger p { max-width: 82ch; }
+b, strong { color: var(--ink); }
+
+table { font-size: 13.5px; }
+th, td { border-bottom: 1px solid var(--line) !important; color: var(--ink-2); }
+th { background: var(--panel-2) !important; color: var(--ink) !important; font-weight: 600; }
+tr:hover td { background: var(--panel) !important; }
+
+.gpio { color: var(--accent) !important; }
+
+.ok { color: #6bd08a !important; }
+.warn { color: #e5b567 !important; }
+.err { color: #ef7b7b !important; }
+
+.badge-ok { background: #17301f !important; color: #6bd08a !important; }
+.badge-warn { background: #33280f !important; color: #e5b567 !important; }
+.badge-err { background: #331919 !important; color: #ef7b7b !important; }
+.badge-off { background: #1e2724 !important; color: var(--ink-3) !important; }
+.badge-info { background: #12212b !important; color: var(--accent) !important; }
+
+hr { border: 0; border-top: 1px solid var(--line); }
+
+code, .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--panel-2) !important;
+  color: var(--ink) !important;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: .92em;
+}
+
+/* tab strip */
+.tab-bar { border-bottom: 1px solid var(--line) !important; }
+.pck-bar { border-bottom: 1px solid var(--line) !important; }
+
+.tab-btn, .pck-btn {
+  background: var(--panel) !important;
+  color: var(--ink-2) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.pck-btn { font-size: .76rem; letter-spacing: .02em; text-transform: uppercase; padding: 6px 12px; }
+.tab-btn:hover, .pck-btn:hover:not(.active) {
+  border-color: var(--accent) !important;
+  background: var(--panel-2) !important;
+  color: var(--ink) !important;
+}
+.tab-btn.active, .pck-btn.active {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #06100f !important;
+  font-weight: 600;
+}
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.pck-content { display: none; }
+.pck-content.active { display: block; }
+
+/* the coloured callouts in the source file: a full border and a tint, never a bar down one side */
+.info, .note, .danger, .warn-box {
+  border-radius: 8px;
+  border: 1px solid var(--line) !important;
+  border-left: 1px solid var(--line) !important;
+  color: var(--ink-2) !important;
+}
+.info { background: #12212b !important; border-color: #1f3a44 !important; }
+.note { background: #2a2314 !important; border-color: #4a3b1c !important; }
+.danger { background: #2b1618 !important; border-color: #4d2427 !important; }
+.info b, .note b, .danger b { color: var(--ink) !important; }
+
+/* board and pack cards inside the tabs */
+.pck, .card, .board-card, .info {
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink-2) !important;
+  border-radius: 10px;
+}
+
+/* back to the site */
+.pc-bar {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 16px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: baseline;
+  font-size: .9rem;
+  border-bottom: 1px solid var(--line);
+}
+.pc-bar a { padding: 4px 0; }
+.pc-bar a { color: var(--ink-2); text-decoration: none; }
+.pc-bar a:hover { color: var(--accent); }
+.pc-bar .pc-home { color: var(--accent); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.pc-bar .pc-spacer { flex: 1; }
+
+/* ---------- phone ---------- */
+@media (max-width: 620px) {
+  body { padding: 0 18px 48px !important; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.15rem; }
+  .pc-bar { gap: 2px 16px; font-size: .84rem; }
+  .pc-bar .pc-spacer { display: none; }
+  .tab-btn { padding: 8px 12px; font-size: .84rem; }
+}
