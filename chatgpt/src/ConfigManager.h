@@ -1238,6 +1238,15 @@ public:
         config["system"]["serial_monitor_enabled"] = enabled;
         markDirtyAndScheduleSave();
     }
+    // When true, the API Reference button is shown on the home page (default hidden).
+    bool getApiReferenceEnabled() {
+        if (!config.containsKey("system") || !config["system"].containsKey("api_reference_enabled")) return false;
+        return config["system"]["api_reference_enabled"].as<bool>();
+    }
+    void setApiReferenceEnabled(bool enabled) {
+        config["system"]["api_reference_enabled"] = enabled;
+        markDirtyAndScheduleSave();
+    }
 
 #if ENABLE_LCD_SCREEN==1
     // Display tab (/printer): stored in config["system"] so it travels with

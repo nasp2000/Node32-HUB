@@ -47,6 +47,10 @@ assert(typeof win.accInitTabs==='function','accInitTabs is a function');
 // ---- auth_enabled toggle wiring ----
 var aeEl=doc.getElementById('auth_enabled');
 assert(!!aeEl,'auth_enabled checkbox exists in admin section');
+var areEl=doc.getElementById('api_reference_enabled');
+assert(!!areEl,'api_reference_enabled checkbox exists');
+assert(areEl.checked===false,'API Reference hidden by default');
+assert(!!doc.querySelector('input[name="api_reference_enabled_present"]'),'api_reference_enabled_present hidden field exists');
 assert(!!doc.querySelector('input[name="auth_enabled_present"]'),'auth_enabled_present hidden field exists');
 assert(!!doc.querySelector('input[name="web_username"]'),'admin username field exists');
 
@@ -56,10 +60,11 @@ win.customAlert=function(m){alertCalls.push(m);};
 
 // loadAccessConfig populates the toggle from /api/access-config
 if(!win.__MOCK_API__)win.__MOCK_API__={};
-win.__MOCK_API__['/api/access-config']={web:{auth_enabled:true,username:'admin',idle_timeout_min:90,abs_timeout_min:200}};
+win.__MOCK_API__['/api/access-config']={web:{auth_enabled:true,username:'admin',idle_timeout_min:90,abs_timeout_min:200},api_reference_enabled:true};
 win.loadAccessConfig();
 setTimeout(function(){
   assert(aeEl.checked===true,'auth_enabled checked when config true');
+  assert(areEl.checked===true,'API Reference checkbox loaded true');
 
   // ACC-6: viewer identity fields stay collapsed until the checkbox is on.
   var vf=doc.getElementById('viewer_fields');
@@ -83,6 +88,7 @@ setTimeout(function(){
   win.loadAccessConfig();
   setTimeout(function(){
     assert(aeEl.checked===false,'auth_enabled unchecked when config false');
+    assert(areEl.checked===false,'API Reference checkbox defaults false when API omits it');
     assert(doc.getElementById('viewer_fields').hidden===false,'loaded config with viewer on reveals the fields');
     assert(doc.getElementById('web_username').value==='','username defaults to empty (no root fallback)');
 
@@ -104,12 +110,15 @@ setTimeout(function(){
     win.__MOCK_API__['/api/access-config']={success:true,message:'Saved!'};
     cpInput.value='pass123';
     aeEl.checked=true;
+    areEl.checked=true;
     form.dispatchEvent(new win.Event('submit'));
 
     setTimeout(function(){
       assert(capturedBody!==null,'POST captured for matching passwords');
       assert(capturedBody.indexOf('auth_enabled_present=1')>=0,'submit includes auth_enabled_present');
       assert(capturedBody.indexOf('auth_enabled=on')>=0,'submit includes auth_enabled=on when checked');
+      assert(capturedBody.indexOf('api_reference_enabled_present=1')>=0,'submit includes api_reference_enabled_present');
+      assert(capturedBody.indexOf('api_reference_enabled=on')>=0,'submit includes api_reference_enabled=on when checked');
       var found=alertCalls.some(function(m){return m.indexOf('Saved')>=0||m.indexOf('✓')>=0;});
       assert(found,'form submit with matching passwords shows success');
 

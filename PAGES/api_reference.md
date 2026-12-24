@@ -180,3 +180,6 @@ covers presence dedup/cap/exact method+path. Full suite: `node tests/web/run_all
 | Manifests (self-test / test contract) | `chatgpt/src/webpages/handlers_unified/selftest_handler.cpp:160`, `.../test_manifest_handler.cpp:291` |
 | i18n strings | `chatgpt/src/languages/lang_en_ui.h` + `lang_pt_ui.h` (`apiRef*` block, 209 keys each) |
 | Flag sanity test | `tests/native/test_config_defaults.cpp:35` |
+
+## Home button visibility (2026-12-24)
+- The 🔌 API Reference button on the home page is **hidden by default**. Enable it in **Access → Home Page → Show API Reference button on the home page** (`system.api_reference_enabled`). The `/api-reference` route remains directly accessible.

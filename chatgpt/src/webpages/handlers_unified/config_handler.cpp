@@ -755,6 +755,7 @@ void handleAccessConfigGet(HttpRequest& req, HttpResponse& res) {
     web["viewer_username"] = webCfg["viewer_username"] | "viewer";
     doc["charts_exempt"] = configManager.getChartsExemptSessions();
     doc["serial_monitor_enabled"] = configManager.getSerialMonitorEnabled();
+    doc["api_reference_enabled"] = configManager.getApiReferenceEnabled();
 
     String json;
     serializeJson(doc, json);
@@ -830,6 +831,11 @@ void handleAccessConfigPost(HttpRequest& req, HttpResponse& res) {
         if (posted != configManager.getSerialMonitorEnabled()) { configManager.setSerialMonitorEnabled(posted); appendToken(msg, upd, posted ? "SerialMon:on " : "SerialMon:off "); }
     }
 
+    if (bodyHasKey(req.body, req.contentType, "api_reference_enabled_present")) {
+        bool posted = bodyTruthy(req.body, req.contentType, "api_reference_enabled");
+        if (posted != configManager.getApiReferenceEnabled()) { configManager.setApiReferenceEnabled(posted); appendToken(msg, upd, posted ? "ApiRef:on " : "ApiRef:off "); }
+    }
+
     if (!upd) {
         res.send(200, "application/json", "{\"success\":true,\"message\":\"No changes detected\"}");
         return;
@@ -840,6 +846,7 @@ void handleAccessConfigPost(HttpRequest& req, HttpResponse& res) {
     Touch7PanelHold accessPanelHold_;
 #endif
     bool savedOk = configManager.saveSection("access");
+    if (savedOk) (void)configManager.saveSection("system");   // keep full system subtree in sync
     if (savedOk) {
         res.send(200, "application/json", "{\"success\":true,\"message\":\"Access settings saved\"}");
     } else {

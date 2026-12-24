@@ -245,6 +245,7 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["system"]["charts_page_enabled"] = true;
     config["system"]["charts_exempt_sessions"] = true;
     config["system"]["serial_monitor_enabled"] = false;
+    config["system"]["api_reference_enabled"] = false;
 #if ENABLE_LCD_SCREEN==1
     // Display tab (defaults reproduce the previous fixed behaviour).
     config["system"]["display_brightness"] = 100;
@@ -700,6 +701,7 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["system"].containsKey("charts_page_enabled")) config["system"]["charts_page_enabled"] = true;
     if (!config["system"].containsKey("charts_exempt_sessions")) config["system"]["charts_exempt_sessions"] = true;
     if (!config["system"].containsKey("serial_monitor_enabled")) config["system"]["serial_monitor_enabled"] = false;
+    if (!config["system"].containsKey("api_reference_enabled")) config["system"]["api_reference_enabled"] = false;
 #if ENABLE_LCD_SCREEN==1
     if (!config["system"].containsKey("display_brightness")) config["system"]["display_brightness"] = 100;
     if (!config["system"].containsKey("display_rotation")) config["system"]["display_rotation"] = 0;
@@ -1014,6 +1016,7 @@ bool ConfigManager::saveToLittleFS() {
         sys["charts_page_enabled"] = config["system"]["charts_page_enabled"] | false;
         sys["charts_exempt_sessions"] = config["system"]["charts_exempt_sessions"] | false;
         sys["serial_monitor_enabled"] = config["system"]["serial_monitor_enabled"] | false;
+        sys["api_reference_enabled"] = config["system"]["api_reference_enabled"] | false;
 
         String accessPath = stemPath("access");
         saveStem(STEM_ACCESS, accessPath, accessDoc.as<JsonVariantConst>(), "access", 8192);
@@ -1521,6 +1524,10 @@ SpiRamJsonDocument smtpEmailDoc(4096);
                 if (sys.containsKey("serial_monitor_enabled")) {
                     config["system"]["serial_monitor_enabled"] = sys["serial_monitor_enabled"];
                     sendVirtualMessage(String(F("[cfg:boot] serial_monitor_enabled loaded from access=")) + String(sys["serial_monitor_enabled"].as<bool>() ? 1 : 0), kLogInfo);
+                }
+                if (sys.containsKey("api_reference_enabled")) {
+                    config["system"]["api_reference_enabled"] = sys["api_reference_enabled"];
+                    sendVirtualMessage(String(F("[cfg:boot] api_reference_enabled loaded from access=")) + String(sys["api_reference_enabled"].as<bool>() ? 1 : 0), kLogInfo);
                 }
             }
         }
@@ -2555,6 +2562,7 @@ bool ConfigManager::saveSection(const char* stem) {
         sys["charts_page_enabled"] = config["system"]["charts_page_enabled"] | false;
         sys["charts_exempt_sessions"] = config["system"]["charts_exempt_sessions"] | false;
         sys["serial_monitor_enabled"] = config["system"]["serial_monitor_enabled"] | false;
+        sys["api_reference_enabled"] = config["system"]["api_reference_enabled"] | false;
         ok = writeJsonAtomic(stemPath("access"), accessDoc.as<JsonVariantConst>(), "access", 8192);
     } else if (strcmp(stem, "alerts") == 0) {
         // Inactivity alert — own file, independent of recipients/core.

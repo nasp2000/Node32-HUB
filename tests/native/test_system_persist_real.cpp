@@ -27,6 +27,8 @@ TEST_CASE("system: mdns_enabled persists via saveSection('system')") {
     cm.setSystemName("NASP-HUB");
     cm.setSystemLanguage("pt");
     cm.setSerialMonitorEnabled(false); // config["system"] subtree field
+    CHECK(cm.getApiReferenceEnabled() == false);   // default hidden
+    cm.setApiReferenceEnabled(true);
     CHECK(cm.saveSection("system"));
 
     // Raw file must carry mdns_enabled (top level) and the system section.
@@ -45,6 +47,7 @@ TEST_CASE("system: mdns_enabled persists via saveSection('system')") {
     CHECK(String(doc["system_name"].as<const char*>()) == "NASP-HUB");
     CHECK(String(doc["system_language"].as<const char*>()) == "pt");
     CHECK(doc["system"]["serial_monitor_enabled"] == false);
+    CHECK(doc["system"]["api_reference_enabled"] == true);
 
     // Fresh ConfigManager must restore the runtime values on boot.
     ConfigManager cm2;
@@ -55,6 +58,8 @@ TEST_CASE("system: mdns_enabled persists via saveSection('system')") {
     CHECK(cm2.getSystemLanguage() == "pt");
     CHECK_MESSAGE(cm2.getSerialMonitorEnabled() == false,
                   "system.serial_monitor_enabled lost across reboot");
+    CHECK_MESSAGE(cm2.getApiReferenceEnabled() == true,
+                  "system.api_reference_enabled lost across reboot");
 }
 
 TEST_CASE("system: mdns_enabled default true is kept when not persisted (variation 2)") {

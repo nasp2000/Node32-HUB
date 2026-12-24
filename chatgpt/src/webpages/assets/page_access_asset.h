@@ -66,14 +66,20 @@ const char PAGE_ACCESS[] PROGMEM = R"HTML(
 
 <div class='acc-panel' data-tab='tabAccessMonitor'>
 <div class='acc-panel-inner'>
-<h2 data-i18n='accessMonitorTitle'>&#128223; Monitoring</h2>
-<div class='acc-desc' data-i18n='accessMonitorDesc'>Controls visibility of monitoring features on the main page.</div>
+<h2 data-i18n='accessMonitorTitle'>&#127968; Home Page Buttons</h2>
+<div class='acc-desc' data-i18n='accessMonitorDesc'>Controls which buttons appear on the home page.</div>
 <input type='hidden' name='serial_monitor_enabled_present' value='1'>
 <label class='acc-check'>
   <input type='checkbox' name='serial_monitor_enabled' id='serial_monitor_enabled' title='Show monitor button on home' data-i18n-title='accessTipMonitorBtn'>
   <span data-i18n-html='accessMonitorBtnLbl'>Show <strong>Serial Monitor</strong> button on the main page</span>
 </label>
 <div class='acc-hint' style='margin-left:26px' data-i18n-html='accessMonitorBtnHint'>When active, the &#128223; Serial Monitor button appears in the Monitoring section of the home page.</div>
+<input type='hidden' name='api_reference_enabled_present' value='1'>
+<label class='acc-check'>
+  <input type='checkbox' name='api_reference_enabled' id='api_reference_enabled' title='Show API Reference button on home' data-i18n-title='accessTipApiRefBtn'>
+  <span data-i18n-html='accessApiRefBtnLbl'>Show <strong>API Reference</strong> button on the main page</span>
+</label>
+<div class='acc-hint' style='margin-left:26px' data-i18n-html='accessApiRefBtnHint'>Hidden by default. When active, the &#128268; API Reference button appears in the Settings section of the home page.</div>
 </div>
 </div>
 
@@ -234,6 +240,9 @@ function loadAccessConfig() {
 
       var smeEl = document.getElementById('serial_monitor_enabled');
       if (smeEl) smeEl.checked = (d.serial_monitor_enabled !== undefined) ? !!d.serial_monitor_enabled : false;
+
+      var areEl = document.getElementById('api_reference_enabled');
+      if (areEl) areEl.checked = (d.api_reference_enabled !== undefined) ? !!d.api_reference_enabled : false;
 
       var usr = document.getElementById('web_username');
       if (usr) usr.value = w.username || '';

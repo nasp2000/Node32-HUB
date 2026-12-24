@@ -144,3 +144,13 @@ TEST_CASE("the checkbox drives the collapse") {
     CHECK(cfg != std::string::npos);
     CHECK(apply != std::string::npos);
 }
+
+TEST_CASE("API Reference home button toggle exists, defaults off and loads from access config") {
+    const std::string html = page();
+    const std::string cb = tagOf(html, "id='api_reference_enabled'");
+    CHECK(!cb.empty());
+    CHECK(cb.find("type='checkbox'") != std::string::npos);
+    CHECK(cb.find("checked") == std::string::npos);   // hidden by default
+    CHECK(html.find("name='api_reference_enabled_present'") != std::string::npos);
+    CHECK(html.find("areEl.checked = (d.api_reference_enabled !== undefined)") != std::string::npos);
+}

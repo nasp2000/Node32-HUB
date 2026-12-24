@@ -342,3 +342,8 @@ Tab labels use the tab keys themselves (`tabAccessSessions`, `tabAccessCharts`,
 | Session engine | `chatgpt/src/webpages/webpage_state.cpp` (session history, `webclientForceReset`, `allowHtmlClient`) |
 | Auth | `ensureBasicAuth`/`isViewerRequest` in `webpage_state.cpp:222,390` |
 | Self-test manifest | `test_manifest_handler.cpp:265`, `selftest_handler.cpp:134` |
+## 2026-12-24 — Monitor tab → Home Page; API Reference toggle
+
+- Tab `tabAccessMonitor` renamed in UI: EN **Home Page**, PT **Página Inicial**; heading **🏠 Home Page Buttons** / **🏠 Botões da Página Inicial**. It now toggles two home-page buttons.
+- New checkbox `#api_reference_enabled` + hidden `api_reference_enabled_present`, stored as `system.api_reference_enabled` (default **false**; API Reference button hidden on home by default, page route `/api-reference` still works). Same load/save path as `serial_monitor_enabled` (`/api/access-config`, `access.json` + `system.json` sync, home ETag includes the flag).
+- i18n keys: `accessApiRefBtnLbl`, `accessApiRefBtnHint`, `accessTipApiRefBtn`.

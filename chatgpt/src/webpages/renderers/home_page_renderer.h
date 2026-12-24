@@ -47,6 +47,7 @@ inline String buildHomePageEtag() {
     etag += configManager.getChartsPageEnabled() ? '1' : '0';
     etag += F("|s");
     etag += configManager.getSerialMonitorEnabled() ? '1' : '0';
+    etag += configManager.getApiReferenceEnabled() ? '1' : '0';
     etag += F("|w");
     etag += shouldShowWifiButtonOnHome() ? '1' : '0';
 #if ENABLE_RS232==1
@@ -489,7 +490,9 @@ inline void streamHomePageToPrint(Print& out,
                 out.print(FPSTR(SYSTEM_SECTION_ACCESS_BUTTON));
 #endif
 #if ENABLE_API_REFERENCE_PAGE==1
-                out.print(FPSTR(SYSTEM_SECTION_API_REF_BUTTON));
+                if (configManager.getApiReferenceEnabled()) {
+                    out.print(FPSTR(SYSTEM_SECTION_API_REF_BUTTON));
+                }
 #endif
 #if ENABLE_OTA==1
                 out.print(FPSTR(systemSectionOtaButton));
