@@ -137,5 +137,9 @@ grep -oE "<(input|select|button|a)[^>]*>" chatgpt/src/webpages/assets/page_<name
 python3 chatgpt/scripts/validate_version.py
 ```
 
+- **API Reference**: every new/changed/removed API endpoint and page route is added/updated
+  in `renderers/api_reference_data.h` + `routes/route_registry_api.cpp` in the same commit;
+  `tests/web/test_api_reference.js` must pass (API Reference stays 100% up to date).
+
 If a row does not apply, say **why** in `PAGES/<page>.md` (§11 deliberate exceptions) — silence
 is what turns the next module into a one-off.

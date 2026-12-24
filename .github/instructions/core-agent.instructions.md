@@ -53,6 +53,7 @@
 8. **Do NOT edit `ethernet_bootstrap_routes.h`** unless streaming/body-accumulation route
 9. **MAX_API_ROUTES=256** — check before adding
 10. **Logging**: `sendVirtualMessage(F("msg"), LEVEL)` → Serial + Telnet + Web Monitor
+11. **API Reference 100% in sync (MANDATORY)**: any new/changed/renamed/removed API endpoint or page route updates `renderers/api_reference_data.h` (+ `route_registry_api.cpp`) in the same commit; verify `tests/web/test_api_reference.js`
 
 ## Output Format
 ```

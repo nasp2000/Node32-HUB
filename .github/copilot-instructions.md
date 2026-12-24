@@ -61,6 +61,12 @@ Changed GPIO → update the pinout material under `docs/` (human board guides).
 ### 13. Versioning
 Only at commit/push. Bump `FIRMWARE_VERSION_STR` + `_hreg[HR_FW_VERSION]`.
 
+### 14. API Reference always 100% in sync (MANDATORY)
+Every new, changed, renamed or removed HTTP API endpoint or page route must be updated in
+`chatgpt/src/webpages/renderers/api_reference_data.h` (matrix + feature flag/route row) and
+`chatgpt/src/webpages/routes/route_registry_api.cpp` in the **same commit**. Run
+`node tests/web/test_api_reference.js`; a route/API without an API Reference entry is incomplete.
+
 ---
 
 ## Quick Reference

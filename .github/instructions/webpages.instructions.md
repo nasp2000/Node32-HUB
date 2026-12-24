@@ -19,6 +19,7 @@ applyTo: "chatgpt/src/webpages/**"
 - **Section containers**: `border:2px solid #3b82f6;border-radius:8px;padding:20px;background:#0f172a;margin-top:20px`.
 - **i18n**: `data-i18n='key'` for text, `data-i18n-html='key'` for innerHTML.
 - **No arrow functions**: Use `function(x){}` for ESP32 browser compat.
+- **API Reference always updated**: Any new, changed, renamed or removed API endpoint or page route must be added/updated/removed in `renderers/api_reference_data.h` (and `routes/route_registry_api.cpp`) in the **same commit** so API Reference stays 100% current. Verify with `node tests/web/test_api_reference.js`.
 
 ## 4-layer page split
 
