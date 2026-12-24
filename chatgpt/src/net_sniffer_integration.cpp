@@ -99,7 +99,7 @@ static const char SNIFFER_RAW_HEADER[] =
     "client_ip,client_port,direction,client_name,server_name";
 // Same 75% high-water policy as RS232/TDK (128 KB -> 96 KB): 256 KB PSRAM
 // buffer flushes at 192 KB (plus the configured 30-minute interval), each
-// raw file rotated at 5 MB (daily reports stay on the 1 MB email-friendly limit).
+// raw file rotated at 10 MB (daily reports stay on the 1 MB email-friendly limit).
 static const uint32_t NET_SNIFFER_CSV_BUF_CAP = 262144u;   // 256 KB PSRAM per buffer
 static const uint32_t NET_SNIFFER_CSV_FLUSH_AT = 196608u;  // 192 KB watermark (75%)
 

@@ -48,7 +48,7 @@ static String modbusCsvPathForDay(const char* source, const char* dayOverride) {
 }
 
 
-// Rotate day CSV parts at the per-source limit (1 MB EMAILDAY files, 5 MB raw
+// Rotate day CSV parts at the per-source limit (1 MB EMAILDAY files, 10 MB raw
 // SNIFFER CSV): base name for the first part, then _001, _002, ... before the
 // extension (still containing the day string).
 static String modbusCsvPartPath(const String& base, uint32_t index) {

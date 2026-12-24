@@ -11,7 +11,7 @@
 
 // Passive sniffer raw CSV never rides EMAILDAY, so its parts may grow larger
 // than the 1 MB email-friendly day-file limit (appends stay PSRAM-buffered).
-#define MODBUS_CSV_RAW_SNIFFER_ROTATE_BYTES (5UL * 1024UL * 1024UL)
+#define MODBUS_CSV_RAW_SNIFFER_ROTATE_BYTES (10UL * 1024UL * 1024UL)
 
 // One append per device poll (rows already newline-terminated). Called by the
 // polling task only when at least one register has "Log" enabled.
