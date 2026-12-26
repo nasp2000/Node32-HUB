@@ -93,9 +93,8 @@ struct FsResult {
     bool mounted = false;
 };
 
-FsResult getFileSystem(const HttpRequest& req) {
+FsResult getFileSystemByStorage(const String& storageType) {
     FsResult r;
-    String storageType = resolveStorageType(req);
     r.usesFlash = (storageType == "flash");
     if (storageType == "psram") {
         r.mounted = psramVFSIsEnabled();
@@ -128,6 +127,110 @@ FsResult getFileSystem(const HttpRequest& req) {
 #endif
     }
     return r;
+}
+
+FsResult getFileSystem(const HttpRequest& req) {
+    return getFileSystemByStorage(resolveStorageType(req));
+}
+
+// Async local copy job (polled by /api/dualfile/copy-status so the page can show % progress)
+struct DualFileCopyJob {
+    volatile uint8_t state; // 0 idle, 1 running, 2 done, 3 failed
+    volatile size_t done;
+    volatile size_t total;
+    char error[64];
+    char path[192];
+    String src;
+    String dst;
+    String srcSt;
+    String dstSt;
+};
+
+static DualFileCopyJob gCopyJob = {0, 0, 0, {0}, {0}, String(), String(), String(), String()};
+static portMUX_TYPE gCopyJobMux = portMUX_INITIALIZER_UNLOCKED;
+
+static bool dualFileCopyStream(FsResult& srcFs, FsResult& dstFs, const String& src, const String& dst,
+                               DualFileCopyJob* job, size_t& copiedOut, String& error) {
+    copiedOut = 0;
+    File srcFile = srcFs.fs->open(src.c_str(), FILE_READ);
+    if (!srcFile) { error = "ENOENT"; return false; }
+    size_t totalSize = srcFile.size();
+    if (job) { job->total = totalSize; job->done = 0; }
+
+    File dstFile = dstFs.fs->open(dst.c_str(), FILE_WRITE);
+    if (!dstFile) { srcFile.close(); error = "Cannot create destination"; return false; }
+
+    const size_t kBufSize = 32768;
+    uint8_t* heapBuf = (uint8_t*)malloc(kBufSize);
+    uint8_t fallbackBuf[2048];
+    uint8_t* buf = heapBuf ? heapBuf : fallbackBuf;
+    size_t chunkSize = heapBuf ? kBufSize : sizeof(fallbackBuf);
+    size_t copied = 0;
+    size_t sinceYield = 0;
+    const char* failReason = nullptr;
+    while (copied < totalSize) {
+        size_t toRead = (totalSize - copied > chunkSize) ? chunkSize : (totalSize - copied);
+        size_t rd = srcFile.read(buf, toRead);
+        if (rd == 0) { failReason = "Read failed"; break; }
+        size_t wr = dstFile.write(buf, rd);
+        if (wr != rd) { failReason = "Write failed"; break; }
+        copied += rd;
+        if (job) job->done = copied;
+        sinceYield += rd;
+        if (sinceYield >= 512UL * 1024UL) { sinceYield = 0; vTaskDelay(1); }
+    }
+    if (heapBuf) free(heapBuf);
+
+    srcFile.close();
+    dstFile.close();
+    copiedOut = copied;
+    if (dstFs.usesFlash && copied > 0) flashIncrementWriteCount(copied);
+    if (!failReason && copied != totalSize) failReason = "Copy incomplete";
+    if (failReason) {
+        dstFs.fs->remove(dst.c_str());
+        error = failReason;
+        return false;
+    }
+    return true;
+}
+
+static bool dualFileCopyLocal(String srcSt, String src, String dstSt, String dst,
+                              DualFileCopyJob* job, size_t& copiedOut, String& error) {
+    FsResult srcFs = getFileSystemByStorage(srcSt);
+    if (!srcFs.fs || !srcFs.mounted) { error = "Source storage not mounted"; return false; }
+    FsResult dstFs = getFileSystemByStorage(dstSt);
+    if (!dstFs.fs || !dstFs.mounted) { error = "Dest storage not mounted"; return false; }
+    bool needSdLock = (srcSt == "sd" || dstSt == "sd");
+    if (needSdLock && !acquireSDAccess("dualfile-copy-task", 8000)) {
+        error = "SD busy";
+        return false;
+    }
+    bool ok = dualFileCopyStream(srcFs, dstFs, src, dst, job, copiedOut, error);
+    updateSdOperationTime();
+    if (needSdLock) releaseSDAccess();
+    return ok;
+}
+
+static void dualFileCopyTask(void* pv) {
+    (void)pv;
+    String src, dst, srcSt, dstSt;
+    portENTER_CRITICAL(&gCopyJobMux);
+    src = gCopyJob.src; dst = gCopyJob.dst; srcSt = gCopyJob.srcSt; dstSt = gCopyJob.dstSt;
+    portEXIT_CRITICAL(&gCopyJobMux);
+    String error;
+    size_t copied = 0;
+    bool ok = dualFileCopyLocal(srcSt, src, dstSt, dst, &gCopyJob, copied, error);
+    portENTER_CRITICAL(&gCopyJobMux);
+    gCopyJob.done = copied;
+    if (ok) {
+        gCopyJob.state = 2;
+        gCopyJob.error[0] = 0;
+    } else {
+        gCopyJob.state = 3;
+        snprintf(gCopyJob.error, sizeof(gCopyJob.error), "%s", error.length() ? error.c_str() : "Copy failed");
+    }
+    portEXIT_CRITICAL(&gCopyJobMux);
+    vTaskDelete(nullptr);
 }
 
 String getParam(const HttpRequest& req, const char* key) {
@@ -499,73 +602,122 @@ void handleDualFileCopyPost(HttpRequest& req, HttpResponse& res) {
 
     updateSdOperationTime();
 
-    File srcFile = srcFs.fs->open(src.c_str(), FILE_READ);
-    if (!srcFile) {
-        if (needSdLock) releaseSDAccess();
-        StaticJsonDocument<256> doc;
-        doc["success"] = false;
-        doc["error"] = F("ENOENT");
-        doc["src"] = src;
-        String out;
-        serializeJson(doc, out);
-        res.sendJson(out);
-        return;
-    }
-
-    size_t totalSize = srcFile.size();
-
-    File dstFile = dstFs.fs->open(dst.c_str(), FILE_WRITE);
-    if (!dstFile) {
-        srcFile.close();
-        if (needSdLock) releaseSDAccess();
-        StaticJsonDocument<256> doc;
-        doc["success"] = false;
-        doc["error"] = F("Cannot create destination");
-        doc["dst"] = dst;
-        String out;
-        serializeJson(doc, out);
-        res.sendJson(out);
-        return;
-    }
-
-    const size_t kBufSize = 32768;
-    uint8_t* heapBuf = (uint8_t*)malloc(kBufSize);
-    uint8_t fallbackBuf[4096];
-    uint8_t* buf = heapBuf ? heapBuf : fallbackBuf;
-    size_t chunkSize = heapBuf ? kBufSize : sizeof(fallbackBuf);
     size_t copied = 0;
-    size_t sinceYield = 0;
-    const char* failReason = nullptr;
-    while (copied < totalSize) {
-        size_t toRead = (totalSize - copied > chunkSize) ? chunkSize : (totalSize - copied);
-        size_t rd = srcFile.read(buf, toRead);
-        if (rd == 0) { failReason = "Read failed"; break; }
-        size_t wr = dstFile.write(buf, rd);
-        if (wr != rd) { failReason = "Write failed"; break; }
-        copied += rd;
-        sinceYield += rd;
-        if (sinceYield >= 512UL * 1024UL) { sinceYield = 0; vTaskDelay(1); }
-    }
-    if (heapBuf) free(heapBuf);
-
-    srcFile.close();
-    dstFile.close();
-    if (dstFs.usesFlash && copied > 0) flashIncrementWriteCount(copied);
-    if (!failReason && copied != totalSize) failReason = "Copy incomplete";
-    if (failReason) dstFs.fs->remove(dst.c_str());
+    String error;
+    bool ok = dualFileCopyStream(srcFs, dstFs, src, dst, nullptr, copied, error);
     updateSdOperationTime();
     if (needSdLock) releaseSDAccess();
 
     StaticJsonDocument<256> doc;
-    doc["success"] = (failReason == nullptr);
-    if (failReason) {
-        doc["error"] = failReason;
-        doc["copied"] = (unsigned long)copied;
-        doc["path"] = dst;
-    } else {
-        doc["copied"] = (unsigned long)copied;
-        doc["path"] = dst;
+    doc["success"] = ok;
+    doc["copied"] = (unsigned long)copied;
+    doc["path"] = dst;
+    if (!ok) doc["error"] = error.length() ? error : String("Copy failed");
+    String out;
+    serializeJson(doc, out);
+    res.sendJson(out);
+}
+
+// POST /api/dualfile/copy-start → starts async local copy; poll GET /api/dualfile/copy-status
+void handleDualFileCopyStartPost(HttpRequest& req, HttpResponse& res) {
+    String src   = getParam(req, "src");
+    String dst   = getParam(req, "dst");
+    String srcSt = getParam(req, "src_storage");
+    String dstSt = getParam(req, "dst_storage");
+
+    if (!src.length() || !dst.length()) {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"src and dst required\"}"));
+        return;
     }
+    if (!srcSt.length()) srcSt = resolveStorageType(req);
+    if (!dstSt.length()) dstSt = srcSt;
+    srcSt.toLowerCase(); dstSt.toLowerCase();
+    src = SDSecurity::normalizePath(src);
+    dst = SDSecurity::normalizePath(dst);
+    if (!SDSecurity::isPathSafe(src) || !SDSecurity::isPathSafe(dst)) {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"Path traversal blocked\"}"));
+        return;
+    }
+    if (srcSt == dstSt && src == dst) {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"Source and destination are the same\"}"));
+        return;
+    }
+    if (srcSt == "ftp" || dstSt == "ftp") {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"Use sync copy for FTP\"}"));
+        return;
+    }
+    FsResult srcFs = getFileSystemByStorage(srcSt);
+    if (!srcFs.fs || !srcFs.mounted) {
+        res.send(503, "application/json", F("{\"success\":false,\"error\":\"Source storage not mounted\"}"));
+        return;
+    }
+    FsResult dstFs = getFileSystemByStorage(dstSt);
+    if (!dstFs.fs || !dstFs.mounted) {
+        res.send(503, "application/json", F("{\"success\":false,\"error\":\"Dest storage not mounted\"}"));
+        return;
+    }
+    if ((srcSt == "sd" || dstSt == "sd") && !isSdOperationAllowed()) {
+        res.send(429, "application/json", F("{\"success\":false,\"error\":\"Rate limit\"}"));
+        return;
+    }
+    portENTER_CRITICAL(&gCopyJobMux);
+    bool busy = (gCopyJob.state == 1);
+    if (!busy) {
+        gCopyJob.state = 1;
+        gCopyJob.done = 0;
+        gCopyJob.total = 0;
+        gCopyJob.error[0] = 0;
+        gCopyJob.src = src;
+        gCopyJob.dst = dst;
+        gCopyJob.srcSt = srcSt;
+        gCopyJob.dstSt = dstSt;
+        snprintf(gCopyJob.path, sizeof(gCopyJob.path), "%s", dst.c_str());
+    }
+    portEXIT_CRITICAL(&gCopyJobMux);
+    if (busy) {
+        res.send(409, "application/json", F("{\"success\":false,\"error\":\"Copy already in progress\"}"));
+        return;
+    }
+    if (srcSt == "sd" || dstSt == "sd") updateSdOperationTime();
+    BaseType_t created = xTaskCreatePinnedToCore(dualFileCopyTask, "dfCopy", 6144, nullptr, 1, nullptr, 0);
+    if (created != pdPASS) {
+        portENTER_CRITICAL(&gCopyJobMux);
+        gCopyJob.state = 3;
+        snprintf(gCopyJob.error, sizeof(gCopyJob.error), "Task create failed");
+        portEXIT_CRITICAL(&gCopyJobMux);
+        res.send(500, "application/json", F("{\"success\":false,\"error\":\"Task create failed\"}"));
+        return;
+    }
+    StaticJsonDocument<256> doc;
+    doc["success"] = true;
+    doc["state"] = "running";
+    String out;
+    serializeJson(doc, out);
+    res.sendJson(out);
+}
+
+// GET /api/dualfile/copy-status
+void handleDualFileCopyStatusGet(HttpRequest& req, HttpResponse& res) {
+    (void)req;
+    uint8_t st;
+    size_t done, total;
+    char error[sizeof(gCopyJob.error)];
+    char path[sizeof(gCopyJob.path)];
+    portENTER_CRITICAL(&gCopyJobMux);
+    st = gCopyJob.state;
+    done = gCopyJob.done;
+    total = gCopyJob.total;
+    strlcpy(error, gCopyJob.error, sizeof(error));
+    strlcpy(path, gCopyJob.path, sizeof(path));
+    portEXIT_CRITICAL(&gCopyJobMux);
+
+    StaticJsonDocument<384> doc;
+    doc["success"] = (st != 3);
+    doc["state"] = (st == 1) ? "running" : (st == 2) ? "done" : (st == 3) ? "failed" : "idle";
+    doc["done"] = (unsigned long)done;
+    doc["total"] = (unsigned long)total;
+    doc["path"] = path;
+    if (st == 3) doc["error"] = error;
     String out;
     serializeJson(doc, out);
     res.sendJson(out);

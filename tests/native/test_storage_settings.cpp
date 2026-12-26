@@ -370,6 +370,13 @@ TEST_CASE("DualFile copies any size safely and uses center status box") {
     CHECK(asset.find("r.status===429") != std::string::npos);
     CHECK(asset.find("prompt(") == std::string::npos);
     CHECK(asset.find("confirm(") == std::string::npos);
+    CHECK(asset.find("copy-start") != std::string::npos);
+    CHECK(asset.find("copy-status") != std::string::npos);
+    CHECK(asset.find("context-menu") != std::string::npos);
+    CHECK(asset.find("onRowContextMenu") != std::string::npos);
+    CHECK(df.find("handleDualFileCopyStartPost") != std::string::npos);
+    CHECK(df.find("handleDualFileCopyStatusGet") != std::string::npos);
+    CHECK(df.find("xTaskCreatePinnedToCore(dualFileCopyTask") != std::string::npos);
 }
 
 TEST_CASE("USB Server allowlist and client disconnect wiring") {

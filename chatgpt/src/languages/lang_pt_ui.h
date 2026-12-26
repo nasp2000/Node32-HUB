@@ -2128,6 +2128,8 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "apiRefDescACanRestart": "Reinicia interface CAN",
   "apiRefDescADualfileList": "Lista ficheiros (painel duplo)",
   "apiRefDescADualfileCopy": "Copia um ficheiro",
+  "apiRefDescADualfileCopyStart": "Inicia uma cópia assíncrona",
+  "apiRefDescADualfileCopyStatus": "Progresso/estado da cópia assíncrona",
   "apiRefDescADualfileView": "Vê um ficheiro",
   "apiRefDescADualfileWrite": "Escreve um ficheiro",
   "apiRefDescADualfileUpload": "Envia um ficheiro (corpo do pedido)",

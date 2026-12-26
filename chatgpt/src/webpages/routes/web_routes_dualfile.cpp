@@ -23,6 +23,8 @@ void registerDualFileRoutes(AsyncWebServer& server, const WebRouteContext& conte
     // API routes (RouteRegistry)
     registerApiRoute("GET",  "/api/dualfile/list",  handleDualFileListGet);
     registerApiRoute("POST", "/api/dualfile/copy",  handleDualFileCopyPost);
+    registerApiRoute("POST", "/api/dualfile/copy-start", handleDualFileCopyStartPost);
+    registerApiRoute("GET",  "/api/dualfile/copy-status", handleDualFileCopyStatusGet);
     registerApiRoute("GET",  "/api/dualfile/view",  handleDualFileViewGet);
     registerApiRoute("POST", "/api/dualfile/write", handleDualFileWritePost);
 

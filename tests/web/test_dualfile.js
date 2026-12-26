@@ -806,6 +806,65 @@ async function run() {
     is(val, null);
   });
 
+  // === Context menu ===
+  console.log('  --- context menu ---');
+  test('context menu on a file shows main actions and triggers rename', function() {
+    var saved = { entries: T.state.left.entries, selected: T.state.left.selected, storage: T.state.left.storage, path: T.state.left.path, cursor: T.state.left.cursor };
+    T.state.active = 'left'; T.state.left.storage = 'usb'; T.state.left.path = '/'; T.state.left.cursor = 0; T.state.left.selected = {};
+    T.state.left.entries = makeEntries([{ n: 'a.bin', d: 0, s: 10, t: 1 }]);
+    T.renderPanel('left');
+    var row = w.document.querySelector('#list-left tr[oncontextmenu]');
+    ok(row, 'row rendered with oncontextmenu attribute');
+    ok(row.getAttribute('oncontextmenu').indexOf('onRowContextMenu') >= 0, 'row wires onRowContextMenu');
+    var ev = { preventDefault: function() {}, stopPropagation: function() {}, clientX: 50, clientY: 60 };
+    T.onRowContextMenu('left', 0, ev);
+    var cm = w.document.getElementById('context-menu');
+    is(cm.style.display, 'block');
+    is(T.state.left.cursor, 0);
+    ok(T.state.left.selected[0], 'right-click selects clicked entry');
+    var texts = Array.prototype.map.call(cm.querySelectorAll('.md-item'), function(n) { return n.textContent; });
+    is(texts.join('|'), 'View|Edit|Download|Copy|Rename / Move|Delete');
+    var renameItem = null;
+    cm.querySelectorAll('.md-item').forEach(function(n) { if (n.textContent === 'Rename / Move') renameItem = n; });
+    renameItem.click();
+    is(cm.style.display, 'none');
+    is(w.document.getElementById('confirm-modal').style.display, 'flex');
+    is(w.document.getElementById('cm-input').value, 'a.bin');
+    w.document.getElementById('cm-cancel').click();
+    T.state.left.entries = saved.entries; T.state.left.selected = saved.selected;
+    T.state.left.storage = saved.storage; T.state.left.path = saved.path; T.state.left.cursor = saved.cursor;
+  });
+  test('context menu on a directory hides file-only actions', function() {
+    var saved = { entries: T.state.left.entries, selected: T.state.left.selected, storage: T.state.left.storage, path: T.state.left.path, cursor: T.state.left.cursor };
+    T.state.active = 'left'; T.state.left.storage = 'sd'; T.state.left.path = '/'; T.state.left.cursor = 0; T.state.left.selected = {};
+    T.state.left.entries = makeEntries([{ n: 'folder', d: 1, s: 0, t: 1 }]);
+    T.renderPanel('left');
+    var ev = { preventDefault: function() {}, stopPropagation: function() {}, clientX: 50, clientY: 60 };
+    T.onRowContextMenu('left', 0, ev);
+    var cm = w.document.getElementById('context-menu');
+    var texts = Array.prototype.map.call(cm.querySelectorAll('.md-item'), function(n) { return n.textContent; });
+    is(texts.join('|'), 'Rename / Move|Delete');
+    T.closeContextMenu();
+    is(cm.style.display, 'none');
+    T.state.left.entries = saved.entries; T.state.left.selected = saved.selected;
+    T.state.left.storage = saved.storage; T.state.left.path = saved.path; T.state.left.cursor = saved.cursor;
+  });
+  test('context menu labels follow pt language', function() {
+    var saved = { entries: T.state.left.entries, selected: T.state.left.selected, cursor: T.state.left.cursor };
+    T.state.active = 'left'; T.state.left.cursor = 0; T.state.left.selected = {};
+    T.state.left.entries = makeEntries([{ n: 'a.bin', d: 0, s: 10, t: 1 }]);
+    try { w.localStorage.setItem('ui_lang_code', 'pt-PT'); } catch(e) {}
+    try {
+      T.onRowContextMenu('left', 0, { preventDefault: function() {}, stopPropagation: function() {}, clientX: 10, clientY: 10 });
+      var texts = Array.prototype.map.call(w.document.querySelectorAll('#context-menu .md-item'), function(n) { return n.textContent; });
+      is(texts.join('|'), 'Ver|Editar|Descarregar|Copiar|Renomear / Mover|Apagar');
+      T.closeContextMenu();
+    } finally {
+      try { w.localStorage.removeItem('ui_lang_code'); } catch(e) {}
+      T.state.left.entries = saved.entries; T.state.left.selected = saved.selected; T.state.left.cursor = saved.cursor;
+    }
+  });
+
   // === Async: retry on SD rate limit + sequential copy ===
   console.log('  --- async status/copy ---');
   testAsync('_dfJsonFetch retries HTTP 429 then succeeds', function() {
@@ -843,6 +902,7 @@ async function run() {
     T.state.right.storage = 'sd'; T.state.right.path = '/t';
     T.refreshPanel = function() {};
     T._dfJsonFetch = function(url, opts) {
+      if (url.indexOf('/api/dualfile/copy-status') >= 0) return Promise.resolve({ success: true, state: 'done', done: 20, total: 20 });
       bodies.push(opts && opts.body || '');
       return Promise.resolve({ success: true });
     };
@@ -874,6 +934,7 @@ async function run() {
     T.state.left.selected = { 0: true, 1: true };
     T.state.right.storage = 'sd'; T.state.right.path = '/';
     T._dfJsonFetch = function(url, opts) {
+      if (url.indexOf('/api/dualfile/copy-status') >= 0) return Promise.resolve({ success: true, state: 'done', done: 20, total: 20 });
       return Promise.resolve(opts.body.indexOf('a.bin') >= 0 ? { success: true } : { success: false, error: 'Write failed' });
     };
     T.copySelected();
@@ -888,6 +949,80 @@ async function run() {
       ok(w.document.getElementById('op-result').textContent.indexOf('Write failed') >= 0, 'error shown');
     }, function(e) {
       T._dfJsonFetch = oldJson; T.closeOperation(); throw e;
+    });
+  });
+
+  testAsync('_copyEntry polls copy-status and reports progress', function() {
+    var oldJson = T._dfJsonFetch, oldPoll = T._copyPollMs, calls = 0, prog = [];
+    T._copyPollMs = 1;
+    T._dfJsonFetch = function(url, opts) {
+      if (url.indexOf('/api/dualfile/copy-start') >= 0) return Promise.resolve({ success: true, state: 'running' });
+      if (url.indexOf('/api/dualfile/copy-status') >= 0) {
+        calls++;
+        if (calls === 1) return Promise.resolve({ success: true, state: 'running', done: 512, total: 1024 });
+        return Promise.resolve({ success: true, state: 'done', done: 1024, total: 1024 });
+      }
+      return Promise.resolve({ success: false, error: 'unexpected' });
+    };
+    return T._copyEntry('/a.bin', 'usb', '/b.bin', 'sd', function(d, t) { prog.push([d, t]); }).then(function(r) {
+      T._dfJsonFetch = oldJson; T._copyPollMs = oldPoll;
+      is(r.success, true);
+      is(calls, 2);
+      is(prog[0][0], 512); is(prog[0][1], 1024);
+      is(prog[prog.length - 1][0], 1024);
+    }, function(e) { T._dfJsonFetch = oldJson; T._copyPollMs = oldPoll; throw e; });
+  });
+  testAsync('_copyEntry falls back to sync copy when copy-start is 404', function() {
+    var oldJson = T._dfJsonFetch, urls = [];
+    T._dfJsonFetch = function(url, opts) {
+      urls.push(url);
+      if (url.indexOf('/api/dualfile/copy-start') >= 0) return Promise.resolve({ success: false, error: 'HTTP 404' });
+      return Promise.resolve({ success: true, copied: 42 });
+    };
+    return T._copyEntry('/a.bin', 'usb', '/b.bin', 'sd').then(function(r) {
+      T._dfJsonFetch = oldJson;
+      is(r.success, true);
+      is(r.copied, 42);
+      ok(urls.indexOf('/api/dualfile/copy') >= 0, 'fallback hits sync copy');
+    }, function(e) { T._dfJsonFetch = oldJson; throw e; });
+  });
+
+  testAsync('copySelected shows progress percentage in the center box', function() {
+    var oldJson = T._dfJsonFetch, oldPoll = T._copyPollMs, oldUpdate = T.updateOperation;
+    var savedLeft = { entries: T.state.left.entries, selected: T.state.left.selected, storage: T.state.left.storage, path: T.state.left.path };
+    var savedRight = { storage: T.state.right.storage, path: T.state.right.path };
+    var statusCalls = 0, seenPct = null, seenDetail = null;
+    T._copyPollMs = 1;
+    T.state.active = 'left'; T.state.left.storage = 'usb'; T.state.left.path = '/';
+    T.state.left.entries = makeEntries([{ n: 'big.bin', d: 0, s: 1048576, t: 1 }]);
+    T.state.left.selected = { 0: true };
+    T.state.right.storage = 'sd'; T.state.right.path = '/';
+    T.updateOperation = function(stateKey, detail, pct) {
+      if (typeof pct === 'number' && pct > 0 && pct < 100) { seenPct = pct; seenDetail = detail; }
+      return oldUpdate.apply(T, arguments);
+    };
+    T._dfJsonFetch = function(url, opts) {
+      if (url.indexOf('/api/dualfile/copy-start') >= 0) return Promise.resolve({ success: true });
+      if (url.indexOf('/api/dualfile/copy-status') >= 0) {
+        statusCalls++;
+        if (statusCalls === 1) return Promise.resolve({ success: true, state: 'running', done: 524288, total: 1048576 });
+        return Promise.resolve({ success: true, state: 'done', done: 1048576, total: 1048576 });
+      }
+      return Promise.resolve({ success: true });
+    };
+    T.copySelected();
+    return new Promise(function(res) { w.setTimeout(res, 40); }).then(function() {
+      T._dfJsonFetch = oldJson; T._copyPollMs = oldPoll; T.updateOperation = oldUpdate;
+      T.state.left.entries = savedLeft.entries; T.state.left.selected = savedLeft.selected;
+      T.state.left.storage = savedLeft.storage; T.state.left.path = savedLeft.path;
+      T.state.right.storage = savedRight.storage; T.state.right.path = savedRight.path;
+      T.closeOperation();
+      is(seenPct, 50);
+      ok(seenDetail && seenDetail.indexOf('(50%)') >= 0, 'detail shows percentage');
+      ok(seenDetail && seenDetail.indexOf('512.0KB / 1.0MB') >= 0, 'detail shows bytes');
+      is(w.document.getElementById('op-state').textContent, 'Done');
+    }, function(e) {
+      T._dfJsonFetch = oldJson; T._copyPollMs = oldPoll; T.updateOperation = oldUpdate; T.closeOperation(); throw e;
     });
   });
 

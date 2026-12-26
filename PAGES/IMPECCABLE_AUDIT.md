@@ -4,7 +4,7 @@
 > re-run the script. Per-page findings and deliberate exceptions stay in
 > `PAGES/<page>.md` §11 (Review findings).
 
-- Date: 2026-12-26 03:23
+- Date: 2026-12-26 11:34
 - Detector: `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable`
 - Artifacts audited: **32**
 - Findings: **2** in **2** artifact(s)

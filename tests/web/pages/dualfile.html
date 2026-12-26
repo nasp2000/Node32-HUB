@@ -85,6 +85,7 @@
   <div class="menu-item" data-menu="right" title="Storage switching" data-i18n-title="dfTipFKey">Right</div>
 </div>
 <div id="menu-dropdown"></div>
+<div id="context-menu"></div>
 <div id="viewer-modal"></div>
 <div id="help-modal">
   <div class="hm-content">
@@ -170,8 +171,8 @@ function enableBtn(b){if(b){b.disabled=false;b.style.opacity='1';}}
 
 // === Status box + inline i18n (standalone, pt/en) ===
 var DF_STATUS_I18N={
-  en:{opCopy:'Copying files',opMove:'Moving / renaming',opDelete:'Deleting',opMkdir:'Creating folder',opUpload:'Uploading',opSave:'Saving file',opFrom:'From',opTo:'To',opWorking:'In progress...',opWaiting:'Waiting for storage...',opDone:'Done',opFailed:'Failed',opFileOf:'File {i} of {n}',opCopied:'Copied {n} file(s)',opCopiedFailed:'Copied {ok} of {n} file(s); {fail} failed',opDeleted:'Deleted {n} item(s)',opDeletedFailed:'Deleted {ok} of {n}; {fail} failed',opRenamed:'Renamed',opCreated:'Folder created',opUploaded:'Uploaded {n} file(s)',opSaved:'Saved',opConfirmDelete:'Delete selected item(s)?',opPromptRename:'New name:',opPromptMkdir:'Folder name:',opPromptWildcard:'Pattern:',opOk:'OK',opCancel:'Cancel'},
-  pt:{opCopy:'A copiar ficheiros',opMove:'A mover / renomear',opDelete:'A apagar',opMkdir:'A criar pasta',opUpload:'A enviar',opSave:'A guardar ficheiro',opFrom:'De',opTo:'Para',opWorking:'Em curso...',opWaiting:'A aguardar armazenamento...',opDone:'Concluído',opFailed:'Falhou',opFileOf:'Ficheiro {i} de {n}',opCopied:'{n} ficheiro(s) copiado(s)',opCopiedFailed:'Copiados {ok} de {n}; {fail} falharam',opDeleted:'{n} item(ns) apagado(s)',opDeletedFailed:'Apagados {ok} de {n}; {fail} falharam',opRenamed:'Renomeado',opCreated:'Pasta criada',opUploaded:'{n} ficheiro(s) enviado(s)',opSaved:'Guardado',opConfirmDelete:'Apagar item(ns) selecionado(s)?',opPromptRename:'Novo nome:',opPromptMkdir:'Nome da pasta:',opPromptWildcard:'Padrão:',opOk:'OK',opCancel:'Cancelar'}
+  en:{opCopy:'Copying files',opMove:'Moving / renaming',opDelete:'Deleting',opMkdir:'Creating folder',opUpload:'Uploading',opSave:'Saving file',opFrom:'From',opTo:'To',opWorking:'In progress...',opWaiting:'Waiting for storage...',opDone:'Done',opFailed:'Failed',opFileOf:'File {i} of {n}',opCopied:'Copied {n} file(s)',opCopiedFailed:'Copied {ok} of {n} file(s); {fail} failed',opDeleted:'Deleted {n} item(s)',opDeletedFailed:'Deleted {ok} of {n}; {fail} failed',opRenamed:'Renamed',opCreated:'Folder created',opUploaded:'Uploaded {n} file(s)',opSaved:'Saved',opConfirmDelete:'Delete selected item(s)?',opPromptRename:'New name:',opPromptMkdir:'Folder name:',opPromptWildcard:'Pattern:',opOk:'OK',opCancel:'Cancel',ctxView:'View',ctxEdit:'Edit',ctxCopy:'Copy',ctxDownload:'Download',ctxRename:'Rename / Move',ctxDelete:'Delete'},
+  pt:{opCopy:'A copiar ficheiros',opMove:'A mover / renomear',opDelete:'A apagar',opMkdir:'A criar pasta',opUpload:'A enviar',opSave:'A guardar ficheiro',opFrom:'De',opTo:'Para',opWorking:'Em curso...',opWaiting:'A aguardar armazenamento...',opDone:'Concluído',opFailed:'Falhou',opFileOf:'Ficheiro {i} de {n}',opCopied:'{n} ficheiro(s) copiado(s)',opCopiedFailed:'Copiados {ok} de {n}; {fail} falharam',opDeleted:'{n} item(ns) apagado(s)',opDeletedFailed:'Apagados {ok} de {n}; {fail} falharam',opRenamed:'Renomeado',opCreated:'Pasta criada',opUploaded:'{n} ficheiro(s) enviado(s)',opSaved:'Guardado',opConfirmDelete:'Apagar item(ns) selecionado(s)?',opPromptRename:'Novo nome:',opPromptMkdir:'Nome da pasta:',opPromptWildcard:'Padrão:',opOk:'OK',opCancel:'Cancelar',ctxView:'Ver',ctxEdit:'Editar',ctxCopy:'Copiar',ctxDownload:'Descarregar',ctxRename:'Renomear / Mover',ctxDelete:'Apagar'}
 };
 function dfLang(){
   try{var c=localStorage.getItem('ui_lang_code');if(c)return c.toLowerCase().indexOf('pt')===0?'pt':'en';}catch(e){}
@@ -214,7 +215,7 @@ function finishOperation(ok,detail,afterClose){
   clearTimeout(_opCloseTimer);
   _opCloseTimer=setTimeout(function(){closeOperation();if(afterClose){try{afterClose();}catch(e){}}},ok?1200:3000);
 }
-var _dfRetryMs=1200,_dfMaxRetries=4;
+var _dfRetryMs=1200,_dfMaxRetries=4,_copyPollMs=250;
 function _dfJsonFetch(url,opts){
   function attempt(left){
     return fetch(url,opts).then(function(r){
@@ -366,7 +367,7 @@ function renderPanel(side){
     var icon=getEntryIcon(e);
     var sizeStr=formatSize(e.s);
     var dateStr=e.t?formatDate(e.t):'';
-    html+='<tr class="'+cls+'" onclick="onRowClick(\''+side+'\','+idx+')" ondblclick="onRowDblClick(\''+side+'\','+idx+')">';
+    html+='<tr class="'+cls+'" onclick="onRowClick(\''+side+'\','+idx+')" ondblclick="onRowDblClick(\''+side+'\','+idx+')" oncontextmenu="onRowContextMenu(\''+side+'\','+idx+',event)">';
     html+='<td>'+(isSel?'*':'&nbsp;')+'</td>';
     html+='<td>'+icon+'&nbsp;'+escHtml(name)+'</td>';
     html+='<td>'+(e.d?'':sizeStr)+'</td>';
@@ -574,6 +575,38 @@ function saveEditorFile(path,storage){
 }
 
 // === Copy (F5) ===
+function _copyEntry(srcPath,srcStor,dstFull,dstSt,onProgress){
+  var body='src='+encodeURIComponent(srcPath)+'&src_storage='+encodeURIComponent(srcStor)+'&dst='+encodeURIComponent(dstFull)+'&dst_storage='+encodeURIComponent(dstSt);
+  var opts={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body};
+  if(srcStor==='ftp'||dstSt==='ftp'){
+    return _dfJsonFetch('/api/dualfile/copy',opts).then(function(d){
+      return (d&&d.success)?{success:true,copied:d.copied}:{success:false,error:(d&&d.error)||'copy_failed'};
+    });
+  }
+  return _dfJsonFetch('/api/dualfile/copy-start',opts).then(function(d){
+    if(d&&d.success){
+      return new Promise(function(resolve){
+        function poll(){
+          _dfJsonFetch('/api/dualfile/copy-status',{cache:'no-store'}).then(function(s){
+            if(!s){resolve({success:false,error:'copy_status_failed'});return;}
+            if(s.state==='done'){if(onProgress)onProgress(s.total||s.done||0,s.total||0);resolve({success:true,copied:s.done,total:s.total});return;}
+            if(s.state==='failed'||s.state==='idle'){resolve({success:false,error:s.error||'copy_failed'});return;}
+            if(onProgress)onProgress(s.done||0,s.total||0);
+            setTimeout(poll,_copyPollMs);
+          }).catch(function(e){resolve({success:false,error:e.message});});
+        }
+        poll();
+      });
+    }
+    // Older firmware without the async endpoints: fall back to the sync copy.
+    if(d&&d.error==='HTTP 404'){
+      return _dfJsonFetch('/api/dualfile/copy',opts).then(function(s2){
+        return (s2&&s2.success)?{success:true,copied:s2.copied}:{success:false,error:(s2&&s2.error)||'copy_failed'};
+      });
+    }
+    return {success:false,error:(d&&d.error)||'copy_failed'};
+  });
+}
 function copySelected(){
   var side=state.active;
   var p=state[side];
@@ -601,12 +634,19 @@ function copySelected(){
       return;
     }
     var e=items[pos++];
+    var fileNo=pos;
     var srcPath=srcBasePath;if(srcPath!='/')srcPath+='/';srcPath+=e.n;
     var dstFull=dstBasePath;if(dstFull!='/')dstFull+='/';dstFull+=e.n;
     setOperationPaths(srcPath,dstFull);
-    updateOperation('opWorking',dfT('opFileOf',{i:pos,n:total}));
-    var body='src='+encodeURIComponent(srcPath)+'&src_storage='+encodeURIComponent(srcStor)+'&dst='+encodeURIComponent(dstFull)+'&dst_storage='+encodeURIComponent(dstSt);
-    _dfJsonFetch('/api/dualfile/copy',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body}).then(function(d){
+    updateOperation('opWorking',dfT('opFileOf',{i:fileNo,n:total}));
+    _copyEntry(srcPath,srcStor,dstFull,dstSt,function(done,sizeTot){
+      if(sizeTot>0){
+        var pct=Math.round(done/sizeTot*100);
+        updateOperation('opWorking',dfT('opFileOf',{i:fileNo,n:total})+' · '+formatSize(done)+' / '+formatSize(sizeTot)+' ('+pct+'%)',pct);
+      }else{
+        updateOperation('opWorking',dfT('opFileOf',{i:fileNo,n:total}));
+      }
+    }).then(function(d){
       if(d&&d.success){okCount++;}else{failCount++;lastErr=(d&&d.error)||'unknown';}
       next();
     }).catch(function(err){failCount++;lastErr=err.message;next();});
@@ -851,6 +891,83 @@ function uploadFile(){
     uploadNext();
   };
 }
+function downloadEntry(side,idx){
+  var p=state[side];
+  if(!p||!p.entries[idx])return;
+  var name=p.entries[idx].n;
+  var path=p.path;if(path!='/')path+='/';path+=name;
+  var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage);
+  window.open(dl,'_blank');
+}
+
+// === Right-click context menu on panel rows ===
+var _ctxMenu=null;
+function closeContextMenu(){
+  _ctxMenu=null;
+  var cm=document.getElementById('context-menu');
+  if(cm)cm.style.display='none';
+}
+function openContextMenu(side,idx,x,y){
+  var p=state[side];
+  var e=p&&p.entries[idx];
+  if(!e){closeContextMenu();return;}
+  var items=[];
+  if(!e.d){
+    items.push({key:'ctxView',fn:function(){viewFile(side,idx);}});
+    items.push({key:'ctxEdit',fn:function(){var path=p.path;if(path!='/')path+='/';path+=e.n;openEditor(e.n,path,p.storage);}});
+    items.push({key:'ctxDownload',fn:function(){downloadEntry(side,idx);}});
+  }
+  var hasFile=!e.d;
+  if(!hasFile){var ks=Object.keys(p.selected);for(var i=0;i<ks.length;i++){var se=p.entries[parseInt(ks[i])];if(se&&!se.d){hasFile=true;break;}}}
+  if(hasFile)items.push({key:'ctxCopy',fn:copySelected});
+  items.push({key:'ctxRename',fn:renameFile});
+  items.push({key:'ctxDelete',fn:deleteSelected});
+  _ctxMenu=items;
+  var cm=document.getElementById('context-menu');
+  if(!cm)return;
+  var html='';
+  for(var j=0;j<items.length;j++)html+='<div class="md-item" data-ci="'+j+'">'+escHtml(dfT(items[j].key))+'</div>';
+  cm.innerHTML=html;
+  cm.style.display='block';
+  var vw=window.innerWidth||document.documentElement.clientWidth||1024;
+  var vh=window.innerHeight||document.documentElement.clientHeight||768;
+  var w=cm.offsetWidth||170,h=cm.offsetHeight||0;
+  cm.style.left=Math.max(4,Math.min(x,vw-w-4))+'px';
+  cm.style.top=Math.max(4,Math.min(y,vh-h-4))+'px';
+  cm.onclick=function(ev){
+    var t=ev.target;
+    if(t&&t.getAttribute&&t.getAttribute('data-ci')!==null){
+      var ci=parseInt(t.getAttribute('data-ci'),10);
+      var list=_ctxMenu;
+      closeContextMenu();
+      if(list&&list[ci])list[ci].fn();
+    }
+  };
+}
+function onRowContextMenu(side,idx,ev){
+  if(ev){if(ev.preventDefault)ev.preventDefault();if(ev.stopPropagation)ev.stopPropagation();}
+  var p=state[side];
+  if(!p||!p.entries[idx])return;
+  var e=p.entries[idx];
+  if(e.n==='..'){closeContextMenu();return;}
+  state.active=side;
+  var pl=document.getElementById('panel-left'),pr=document.getElementById('panel-right');
+  if(pl)pl.classList.toggle('active',side==='left');
+  if(pr)pr.classList.toggle('active',side==='right');
+  p.cursor=idx;
+  if(!p.selected[idx]){p.selected={};p.selected[idx]=true;}
+  renderPanel(side);
+  openContextMenu(side,idx,(ev&&ev.clientX)||0,(ev&&ev.clientY)||0);
+}
+document.addEventListener('click',function(e){
+  var cm=document.getElementById('context-menu');
+  if(!cm||cm.style.display==='none')return;
+  if(!e.target.closest||!e.target.closest('#context-menu'))closeContextMenu();
+});
+document.addEventListener('contextmenu',function(){closeContextMenu();});
+window.addEventListener('scroll',closeContextMenu,true);
+window.addEventListener('resize',closeContextMenu);
+
 var menuDefs = {
   file: [
     { label: 'View (F3)', action: function(){ var p=getPanelState(); if(p.entries[p.cursor])viewFile(state.active,p.cursor); } },
@@ -859,8 +976,8 @@ var menuDefs = {
     { label: 'Rename (F6)', action: renameFile },
     { label: 'New Folder (F7)', action: createDir },
     { label: 'Delete (F8)', action: deleteSelected },
+    { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; downloadEntry(state.active,p.cursor); } },
     { label: 'sep' },
-    { label: 'Download', action: function(){ var p=getPanelState(); if(!p.entries[p.cursor])return; var name=p.entries[p.cursor].n; var path=p.path;if(path!='/')path+='/';path+=name; var dl='/api/sd/download?path='+encodeURIComponent(path)+'&storage='+encodeURIComponent(p.storage); window.open(dl,'_blank'); } },
     { label: 'Upload', action: uploadFile },
     { label: 'FTP Remote', action: function(){ var side=state.active; var p=state[side]; p.storage='ftp'; p.path='/'; p.entries=[]; p.selected={}; p.cursor=0; p.storageInfo=null; p.filter=''; loadPanel(side); } },
     { label: 'sep' },
@@ -1081,6 +1198,7 @@ document.addEventListener('keydown',function(e){
       renderPanel(state.active);
       break;
     case'Escape':
+      closeContextMenu();
       closeViewer();
       closeHelp();
       closeMenu();
@@ -1222,6 +1340,7 @@ if(hmEl)hmEl.addEventListener('click',function(e){if(e.target===this)closeHelp()
 // === Close help modal on Esc ===
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){
+    closeContextMenu();
     var hm=document.getElementById('help-modal');
     if(hm&&hm.style.display==='flex'){closeHelp();e.preventDefault();}
   }
