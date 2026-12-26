@@ -237,9 +237,12 @@ TEST_CASE("USB pen status details and delete safety") {
     CHECK(st.find("usb_pen_format") != std::string::npos);
     CHECK(st.find("usb_pen_write_count_total") != std::string::npos);
     CHECK(st.find("usb_pen_today_writes") != std::string::npos);
+    CHECK(st.find("usb_pen_life_used_pct") != std::string::npos);
+    CHECK(st.find("_wear(j.usb_pen_life_used_pct,usbAvg)") != std::string::npos);
     const std::string payload = readSrc("system_status_payload.h");
     CHECK(payload.find("usb_pen_avg_writes_day") != std::string::npos);
     CHECK(payload.find("usb_pen_bytes_written_total_mb") != std::string::npos);
+    CHECK(payload.find("usb_pen_life_used_pct") != std::string::npos);
     const std::string tasks = readSrc("sd_tasks_impl.h");
     CHECK(tasks.find("storNoteUsbWrite") != std::string::npos);
     CHECK(tasks.find("\"usbtw\"") != std::string::npos);

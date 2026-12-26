@@ -6,7 +6,7 @@ Space / Free) plus write counters (Total logical writes / Avg/day / Today) popul
 `usb_pen_enabled`, `usb_pen_mounted`, `usb_pen_active`, `usb_pen_format`, `usb_pen_total_mb`,
 `usb_pen_used_mb`, `usb_pen_free_mb`, `usb_pen_usage_pct`, `usb_pen_write_count_total`,
 `usb_pen_bytes_written_total_mb`, `usb_pen_today_writes`, `usb_pen_today_bytes`,
-`usb_pen_avg_writes_day`, `usb_pen_avg_bytes_day` in `/api/status` — generic across packs. — `/status`
+`usb_pen_avg_writes_day`, `usb_pen_avg_bytes_day`, `usb_pen_life_used_pct` in `/api/status` — generic across packs. — `/status`
 (USB write counts are bucketed per day in `storage_stats` NVS like MICRO SD, with lifetime `usbtw`/`usbtb`.)
 
 > One-stop reference for the **Status / system overview page**: purpose, layout, every
@@ -89,7 +89,9 @@ No other inputs — fully read-only.
   - **Left column (`L`)**: SYSTEM (chip model/rev/features, cores, CPU MHz, temp,
     firmware/build, uptime, local time/timezone, reset reason, NTP sync), RESOURCES,
     CHIP ESP32, MicroSD (mounted, storage mode, format, usage bars, write counts, life,
-    buffer usage, folders/files), Flash (LittleFS fs/mounted, total/used/free, write
+    buffer usage, folders/files), USB PEN (enabled/mounted/active/format, space/free,
+    logical writes, **Avg/day with green/amber/red wear %** from `usb_pen_life_used_pct`,
+    Today), Flash (LittleFS fs/mounted, total/used/free, write
     counts), NVS (used/total, writes, action hints), COMPILED MODULES (feature_* flags).
   - **Right column (`M`)** — used for **Monitoring**: DESTINATION EMAIL (principal +
     EMAILDAY extras), RECIPIENTS (name, op label, freq, emails), COMMANDS BY INTERVAL and

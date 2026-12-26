@@ -533,6 +533,13 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
         out["usb_pen_today_bytes"] = (unsigned long)storUsbTodayB();
         out["usb_pen_avg_writes_day"] = (unsigned long)(usbWriteTotal / (uint64_t)storDaysTracked());
         out["usb_pen_avg_bytes_day"] = (unsigned long)(usbBytesTotal / (uint64_t)storDaysTracked());
+        if (usbTotal > 0) {
+            const unsigned long conservativeCycles = 25000;
+            uint64_t lifetimeBytes = usbTotal * conservativeCycles;
+            int lifeUsedPct = (int)((usbBytesTotal * 100ULL) / lifetimeBytes);
+            if (lifeUsedPct > 100) lifeUsedPct = 100;
+            out["usb_pen_life_used_pct"] = lifeUsedPct;
+        }
     }
 #endif
 

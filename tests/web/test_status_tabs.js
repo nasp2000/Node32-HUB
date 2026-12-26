@@ -12,6 +12,8 @@ const SRC = path.join(__dirname, '..', '..', 'chatgpt', 'src', 'webpages',
                       'renderers', 'status_page_renderer.cpp');
 
 var passed = 0, failed = 0;
+var asyncQueue = [];
+function testAsync(name, fn) { asyncQueue.push({ name: name, fn: fn }); }
 function test(name, fn) {
   try { fn(); passed++; console.log('  \u2713 ' + name); }
   catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + e.message); }
@@ -130,5 +132,80 @@ test('a second run does not duplicate the tab bar', function () {
   is(w.document.querySelectorAll('.status-tab-btn').length, 3, 'still three tabs');
 });
 
-console.log('\n' + passed + '/' + (passed + failed) + ' passed');
-process.exit(failed ? 1 : 0);
+// Pull the whole streamed status script from the first append("...") literal in the renderer.
+const startMark = 'append("function u(){';
+const sm = src.indexOf(startMark);
+ok(sm >= 0, 'streamed status script literal found');
+let q = sm + 'append("'.length - 1;
+let e = q + 1;
+while (e < src.length) {
+  if (src[e] === '\\') { e += 2; continue; }
+  if (src[e] === '"') break;
+  e++;
+}
+const STATUS_JS = decode(src.substring(q + 1, e));
+
+function bootFull(payload) {
+  const dom = new JSDOM('<!doctype html><html><body>' +
+    "<div id='stTabs'></div>" +
+    "<div class='status-tab active' id='stTabSys'><div id='col1'></div></div>" +
+    "<div class='status-tab' id='stTabIo'><div id='col2'></div></div>" +
+    "<div class='status-tab' id='stTabHeap'><div id='heap-section'></div></div>" +
+    "<div id='monitor'></div><div id='loadingOverlay'></div>" +
+    '</body></html>', { runScripts: 'outside-only' });
+  const w = dom.window;
+  w._st = function (k, fb) { return fb !== undefined ? fb : k; };
+  w.fetch = function () { return Promise.resolve({ json: function () { return Promise.resolve(payload); } }); };
+  w.eval(STATUS_JS);
+  return w;
+}
+
+function usbPayload(life) {
+  return {
+    firmware_version: 'v1.123', feature_usb_msc_storage: true,
+    usb_pen_enabled: true, usb_pen_mounted: true, usb_pen_active: true,
+    usb_pen_format: 'FAT32', usb_pen_total_mb: 15255, usb_pen_used_mb: 661,
+    usb_pen_usage_pct: 4, usb_pen_free_mb: 14593, usb_pen_write_count_total: 18136,
+    usb_pen_bytes_written_total_mb: 922, usb_pen_today_writes: 749,
+    usb_pen_today_bytes: 136314880, usb_pen_avg_writes_day: 1007,
+    usb_pen_avg_bytes_day: 53267660, usb_pen_life_used_pct: life
+  };
+}
+
+testAsync('USB PEN avg/day shows green OK wear when life_used_pct is low', function () {
+  const w = bootFull(usbPayload(0));
+  return new Promise(function (res) { w.setTimeout(res, 10); }).then(function () {
+    const html = w.document.getElementById('col1').innerHTML;
+    ok(html.indexOf('USB PEN') >= 0, 'USB PEN section rendered');
+    ok(html.indexOf('color:#10b981') >= 0, 'green OK colour present');
+    ok(html.indexOf('(OK, ~0% life used)') >= 0, 'OK life-used suffix present');
+  });
+});
+
+testAsync('USB PEN avg/day shows amber WARN wear when life_used_pct is high', function () {
+  const w = bootFull(usbPayload(60));
+  return new Promise(function (res) { w.setTimeout(res, 10); }).then(function () {
+    const html = w.document.getElementById('col1').innerHTML;
+    ok(html.indexOf('color:#f59e0b') >= 0, 'amber WARN colour present');
+    ok(html.indexOf('(WARN, ~60% life used)') >= 0, 'WARN life-used suffix present');
+  });
+});
+
+async function runAsync() {
+  var p = Promise.resolve();
+  asyncQueue.forEach(function (t) {
+    p = p.then(function () {
+      return Promise.resolve().then(t.fn).then(function () {
+        passed++; console.log('  \u2713 ' + t.name);
+      }, function (e) {
+        failed++; console.log('  \u2717 ' + t.name + ': ' + e.message);
+      });
+    });
+  });
+  return p;
+}
+
+runAsync().then(function () {
+  console.log('\n' + passed + '/' + (passed + failed) + ' passed');
+  process.exit(failed ? 1 : 0);
+});
