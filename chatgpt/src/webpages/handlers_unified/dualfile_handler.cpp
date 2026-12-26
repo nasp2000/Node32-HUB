@@ -397,6 +397,10 @@ void handleDualFileCopyPost(HttpRequest& req, HttpResponse& res) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"Path traversal blocked\"}"));
         return;
     }
+    if (srcSt == dstSt && src == dst) {
+        res.send(400, "application/json", F("{\"success\":false,\"error\":\"Source and destination are the same\"}"));
+        return;
+    }
     if (srcSt == "ftp" || dstSt == "ftp") {
 #if ENABLE_FTP_CLIENT==1
         if (srcSt == "ftp" && dstSt == "ftp") {
@@ -509,18 +513,6 @@ void handleDualFileCopyPost(HttpRequest& req, HttpResponse& res) {
     }
 
     size_t totalSize = srcFile.size();
-    if (totalSize > 8 * 1024 * 1024) {
-        srcFile.close();
-        if (needSdLock) releaseSDAccess();
-        StaticJsonDocument<256> doc;
-        doc["success"] = false;
-        doc["error"] = F("File too large (>8MB)");
-        doc["src"] = src;
-        String out;
-        serializeJson(doc, out);
-        res.sendJson(out);
-        return;
-    }
 
     File dstFile = dstFs.fs->open(dst.c_str(), FILE_WRITE);
     if (!dstFile) {
@@ -536,28 +528,44 @@ void handleDualFileCopyPost(HttpRequest& req, HttpResponse& res) {
         return;
     }
 
-    uint8_t buf[4096];
+    const size_t kBufSize = 32768;
+    uint8_t* heapBuf = (uint8_t*)malloc(kBufSize);
+    uint8_t fallbackBuf[4096];
+    uint8_t* buf = heapBuf ? heapBuf : fallbackBuf;
+    size_t chunkSize = heapBuf ? kBufSize : sizeof(fallbackBuf);
     size_t copied = 0;
+    size_t sinceYield = 0;
+    const char* failReason = nullptr;
     while (copied < totalSize) {
-        vTaskDelay(pdMS_TO_TICKS(10));  // yield for watchdog; no rate limit on copy stream
-        size_t toRead = (totalSize - copied > sizeof(buf)) ? sizeof(buf) : (totalSize - copied);
+        size_t toRead = (totalSize - copied > chunkSize) ? chunkSize : (totalSize - copied);
         size_t rd = srcFile.read(buf, toRead);
-        if (rd == 0) break;
-        dstFile.write(buf, rd);
+        if (rd == 0) { failReason = "Read failed"; break; }
+        size_t wr = dstFile.write(buf, rd);
+        if (wr != rd) { failReason = "Write failed"; break; }
         copied += rd;
-        updateSdOperationTime();
+        sinceYield += rd;
+        if (sinceYield >= 512UL * 1024UL) { sinceYield = 0; vTaskDelay(1); }
     }
+    if (heapBuf) free(heapBuf);
 
     srcFile.close();
     dstFile.close();
-
-    if (dstFs.usesFlash) flashIncrementWriteCount(copied);
+    if (dstFs.usesFlash && copied > 0) flashIncrementWriteCount(copied);
+    if (!failReason && copied != totalSize) failReason = "Copy incomplete";
+    if (failReason) dstFs.fs->remove(dst.c_str());
+    updateSdOperationTime();
     if (needSdLock) releaseSDAccess();
 
     StaticJsonDocument<256> doc;
-    doc["success"] = true;
-    doc["copied"] = (unsigned long)copied;
-    doc["path"] = dst;
+    doc["success"] = (failReason == nullptr);
+    if (failReason) {
+        doc["error"] = failReason;
+        doc["copied"] = (unsigned long)copied;
+        doc["path"] = dst;
+    } else {
+        doc["copied"] = (unsigned long)copied;
+        doc["path"] = dst;
+    }
     String out;
     serializeJson(doc, out);
     res.sendJson(out);
@@ -903,6 +911,11 @@ void handleDualFileUploadBody(AsyncWebServerRequest* request, uint8_t* data,
     } else if (len > 0) {
         size_t w = ctx->file.write(data, len);
         ctx->written += w;
+        if (w != len) {
+            ctx->error = F("Write failed");
+            ctx->failed = true;
+            return;
+        }
     }
 
     if (total > 0 && index + len >= total) {
@@ -931,6 +944,11 @@ void handleDualFileUploadPost(AsyncWebServerRequest* request) {
         ctx->failed = true;
         ctx->error = F("FTP client disabled");
 #endif
+    }
+
+    if (!ctx->failed && ctx->storage != "ftp" && ctx->totalSize > 0 && ctx->written != ctx->totalSize) {
+        ctx->failed = true;
+        ctx->error = F("Incomplete upload");
     }
 
     DynamicJsonDocument doc(384);

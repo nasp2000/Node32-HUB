@@ -2130,6 +2130,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "apiRefDescADualfileCopy": "Copies a file",
   "apiRefDescADualfileView": "Views a file",
   "apiRefDescADualfileWrite": "Writes a file",
+  "apiRefDescADualfileUpload": "Uploads a file (raw request body)",
   "apiRefDescATdkLambdaAvailable": "TDK-Lambda availability",
   "apiRefDescATdkLambdaStatus": "TDK-Lambda status",
   "apiRefDescATdkLambdaCommands": "TDK-Lambda command log",

@@ -389,13 +389,8 @@ void handleSdRenamePost(HttpRequest& req, HttpResponse& res) {
     if (!cwd.length()) cwd = "/";
     if (cwd[0] != '/') cwd = "/" + cwd;
 
-    String fullSource = cwd;
-    if (fullSource != "/") fullSource += "/";
-    fullSource += src;
-
-    String fullDest = cwd;
-    if (fullDest != "/") fullDest += "/";
-    fullDest += dst;
+    String fullSource = (src[0] == '/') ? src : ((cwd == "/") ? String("/") + src : cwd + "/" + src);
+    String fullDest = (dst[0] == '/') ? dst : ((cwd == "/") ? String("/") + dst : cwd + "/" + dst);
 
     fullSource = SDSecurity::normalizePath(fullSource);
     fullDest = SDSecurity::normalizePath(fullDest);
@@ -406,9 +401,14 @@ void handleSdRenamePost(HttpRequest& req, HttpResponse& res) {
     }
 
     updateSdOperationTime();
-    fsr.fs->rename(fullSource.c_str(), fullDest.c_str());
+    bool renamed = fsr.fs->rename(fullSource.c_str(), fullDest.c_str());
 
     delay(50);
+    if (!renamed) {
+        if (wantsJson(req)) res.sendJson(F("{\"success\":false,\"error\":\"rename_failed\"}"));
+        else res.send(500, "text/plain", F("rename_failed"));
+        return;
+    }
     if (wantsJson(req)) {
         res.sendJson(F("{\"success\":true}"));
         return;

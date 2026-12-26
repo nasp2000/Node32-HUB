@@ -459,6 +459,7 @@ var manualPresence = [
   ['/api/sd-action','web_routes_storage.cpp'],
   ['/api/proximity/save-all','web_routes_proximity.cpp'],
   ['/api/system-command','command_api_handler.cpp'],
+  ['/api/dualfile/upload','web_routes_dualfile.cpp'],
   ['/api/ipg-laser-send','ipg_laser_handler.cpp'],
   ['/api/firmware-upload','ota_admin_handler.cpp']
 ];

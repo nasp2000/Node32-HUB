@@ -4,16 +4,16 @@
 > re-run the script. Per-page findings and deliberate exceptions stay in
 > `PAGES/<page>.md` §11 (Review findings).
 
-- Date: 2026-12-08 19:32
+- Date: 2026-12-26 03:23
 - Detector: `/home/nasp/.config/opencode/skills/impeccable/scripts/impeccable`
-- Artifacts audited: **29**
-- Findings: **3** in **3** artifact(s)
+- Artifacts audited: **32**
+- Findings: **2** in **2** artifact(s)
 
 ## Harness build
 
 | Builder | Exit | Last line |
 |---|---|---|
-| `build_desktop_shots.py` | 0 | built shots/desktop_printer.html / 69313 bytes |
+| `build_desktop_shots.py` | 0 | built shots/desktop_printer.html / 83644 bytes |
 | `build_m_served.py` | 0 | Built: m_served_gcode.html (130021 B) core.css=out |
 | `build_m_cam.py` | 0 | Built: camera_mobile.html (98390 B) from 6 asset parts |
 | `build_m_rambox.py` | 0 | Built: rambox_mobile.html (70694 B) from 6 asset parts |
@@ -25,7 +25,7 @@
 | `desktop_api_reference.html` | 0 | — | **pass** |
 | `desktop_buzzer.html` | 0 | — | **pass** |
 | `desktop_can.html` | 0 | — | **pass** |
-| `desktop_dualfile.html` | 1 | cramped-padding | **open** |
+| `desktop_dualfile.html` | 0 | — | **pass** |
 | `desktop_ecra.html` | 0 | — | **pass** |
 | `desktop_falas.html` | 0 | — | **pass** |
 | `desktop_google_script.html` | 0 | — | **pass** |
@@ -37,11 +37,14 @@
 | `desktop_max31865.html` | 0 | — | **pass** |
 | `desktop_modbus_live.html` | 0 | — | **pass** |
 | `desktop_modbus_rtu.html` | 0 | — | **pass** |
+| `desktop_net_sniffer.html` | 0 | — | **pass** |
 | `desktop_networks.html` | 0 | — | **pass** |
+| `desktop_omron.html` | 0 | — | **pass** |
 | `desktop_printer.html` | 0 | — | **pass** |
 | `desktop_radio_ui.html` | 0 | — | **pass** |
 | `desktop_rambox.html` | 0 | — | **pass** |
 | `desktop_recipients.html` | 0 | — | **pass** |
+| `desktop_s7.html` | 0 | — | **pass** |
 | `desktop_sound.html` | 0 | — | **pass** |
 | `desktop_structures.html` | 0 | — | **pass** |
 | `desktop_tdk_lambda.html` | 0 | — | **pass** |
@@ -56,7 +59,6 @@
 
 | Artifact | Antipattern | Severity | Snippet | Disposition |
 |---|---|---|---|---|
-| `desktop_dualfile.html` | `cramped-padding` | warning | <div>: children flush against border-top+bg on all sides (no inset) | fix |
 | `m_cam.html` | `monotonous-spacing` | warning | ~8px used 20/31 times (65%) | fix |
 | `m_rambox.html` | `monotonous-spacing` | warning | ~8px used 17/25 times (68%) | fix |
 
@@ -68,5 +70,5 @@ The detector reads rendered HTML/CSS. These are **not** in the table above:
 - Captured PNGs (`PAGES/desktop/*.png`, `PAGES/mobile/*.png`) — images are evidence, not input.
 - Mobile pages whose `build_m_*` harness failed to build (see the build table).
 
-Page docs in `PAGES/` with no offline artifact: **22** (of 51); a page is only *audited* when its name appears above.
+Page docs in `PAGES/` with no offline artifact: **27** (of 59); a page is only *audited* when its name appears above.
 

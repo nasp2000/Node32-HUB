@@ -62,6 +62,9 @@ body (flex column, full-height)
  ├ #cmd-line  → prompt ">" + #cmd-input
  ├ #menu-bar  → File | Command | Options | Right (dropdowns)
  ├ #toast, #loadingOverlay, #help-modal, #viewer-modal, #upload-progress
+ ├ #op-overlay → centered operation status box (#op-box: title, from/to, state,
+ │   progress bar, result/error; auto-closes after done/failed)
+ ├ #confirm-modal → inline confirm/prompt dialog (never native confirm/prompt)
  └ hidden #file-upload-input (multiple)
 ```
 
@@ -79,7 +82,7 @@ Row content: `*` when selected, icon per extension (📁 dir, ⚙ gcode/nc/ngc, 
 | Panel refresh | `#refresh-left/right` + `#refresh-left-btn/-right-btn` | reload panel list |
 | Panel filter | `#filter-left/right` | live name filter; Esc / ✕ clears |
 | Command line | `#cmd-input` | Enter runs `processCommand`; ↑/↓ history (persisted in `localStorage['dualfile_cmd_history']`, max 50) |
-| File upload | `#file-upload-input` | multiple files → `/api/dualfile/upload` with XHR progress bar |
+| File upload | `#file-upload-input` | multiple files → `/api/dualfile/upload` with XHR progress bar + center status box (pt/en) |
 | File menu → FTP Remote | `.md-item` (`menuDefs.file`) | opens the remote FTP directory **inside the active panel** (`storage=ftp`, `path=/`, no redirect/new tab). Uses the saved FTP Upload config (host/port/user/password/anonymous). Fully writable like FTP Upload: list/view (`LIST`/`RETR`), edit/upload (`STOR`, files buffered in PSRAM at 8 MB cap), mkdir (`MKD`), rename (`RNFR`/`RNTO`), delete (`DELE`/`RMD`), download (`/api/sd/download?storage=ftp`), copy local↔FTP (`STOR`/`RETR`; FTP↔FTP rejected). Selectable as `FTP` in the storage selector/cycle. Needs `ENABLE_FTP_CLIENT=1` (P4_USB_SERVER, NODE32_TCP, P4_CAM; on packs without FTP the panel reports `FTP client disabled`). |
 
 ### Function keys
@@ -120,11 +123,14 @@ autofocused command line or a filter field holds focus. The other navigation sho
 - **`renderPanel(side)`**: builds table; dirs first, sort by name/size/time/ext (`toggleSort`); highlights cursor + selection rows.
 - **Selection**: `toggleSort`, `onRowClick`, `onRowDblClick` (dir → enter, file → `viewFile`).
 - **`viewFile` / `openEditor`**: `GET /api/dualfile/view?mode=text&limit=65536`; editor refuses >64 KB; `saveEditorFile` → `POST /api/dualfile/write`.
-- **`copySelected` (F5)**: copies each selected/cursor file via `POST /api/dualfile/copy` (src/dst + src_storage/dst_storage), refreshes both panels when done.
-- **`renameFile` (F6)**: `prompt()` → `POST /api/sd/rename` (`json=1`).
-- **`createDir` (F7)**: `prompt()` → `POST /api/sd/create-dir` (`json=1`).
-- **`deleteSelected` (F8)**: confirm → `POST /api/sd/delete` (`json=1`) per item.
-- **`uploadFile`**: XHR `POST /api/dualfile/upload?path=&storage=` per file, sequential with progress bar.
+- **`_dfJsonFetch(url, opts)`**: wraps `fetch` + JSON parse and retries HTTP 429 (SD 1 s throttle) up to 4 times, 1.2 s apart; used by list/view/write/copy/rename/mkdir/delete.
+- **`showOperation` / `updateOperation` / `finishOperation`**: center status box during copy, rename/move, delete, mkdir and upload (op title, from→to, state, optional progress %, result/error); result stays 1.2 s on success / 3 s on error then auto-closes and refreshes panels. Inline dictionary `DF_STATUS_I18N` (EN/PT, chosen via `localStorage.ui_lang_code` or `navigator.language`).
+- **`customConfirm` / `customPrompt`**: inline `#confirm-modal` (OK/Cancel + optional text input), used by delete, rename, mkdir and wildcard selection — no native `confirm()`/`prompt()`.
+- **`copySelected` (F5)**: copies selected/cursor files **sequentially** via `POST /api/dualfile/copy` (src/dst + src_storage/dst_storage), one center-box row per file; reports `Copied N file(s)` or partial failures with the last error; refreshes both panels after close.
+- **`renameFile` (F6)**: `customPrompt` → `POST /api/sd/rename` (`json=1`, absolute src/dst) with center status box.
+- **`createDir` (F7)**: `customPrompt` → `POST /api/sd/create-dir` (`json=1`) with center status box.
+- **`deleteSelected` (F8)**: `customConfirm` → `POST /api/sd/delete` (`json=1`) **sequentially** per item with center status box.
+- **`uploadFile`**: XHR `POST /api/dualfile/upload?path=&storage=` per file, sequential with progress bar + center status box.
 - **`swapPanels` (Ctrl+U)**: exchanges both panels' full state.
 - **`cycleStorage` (Alt+F1/F2)**: rotates sd→flash→psram.
 - **Auto-refresh** (Options menu): `setInterval` reload of both panels every 30 s + `⟳ AR` indicator.
@@ -141,11 +147,11 @@ Routes in `web_routes_dualfile.cpp`; handlers in `handlers_unified/dualfile_hand
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/api/dualfile/list?path&storage&filter` | GET | list dir → `{success,path,parent,separator,entries:[{n,d,s,t}],total_kb,used_kb,free_kb}`; PSRAM listing returns `"PSRAM VFS listing not supported"` (Phase 1); path-safe via `SDSecurity`; 429 rate limit (1 s) / 503 SD busy |
-| `/api/dualfile/copy` | POST | `src&src_storage&dst&dst_storage` → stream copy ≤ 8 MB; `"File too large (>8MB)"`; watchdog yield every 10 ms |
+| `/api/dualfile/copy` | POST | `src&src_storage&dst&dst_storage` → **any size** stream copy (32 KB buffer, watchdog yield every 512 KB; rejects same src/dst); verifies every read/write, removes the partial destination and returns `{success:false,error}` on failure; `{success:true,copied,path}` |
 | `/api/dualfile/view?path&storage&mode=text|hex&offset&limit` | GET | read file (default limit 4096, max 65536) → `{content,hex,ascii,total_size,truncated}`; errors `ENOENT`/`EISDIR`/`OOM` |
 | `/api/dualfile/write` | POST | `path&storage&content` (urlencoded) → write ≤ 64 KB (`413` over) |
-| `/api/dualfile/upload?path&storage` | POST | body accumulator (manual route) → streaming write with progress; SD/Flash only |
-| `/api/sd/rename` | POST | reused for rename (F6), `json=1` |
+| `/api/dualfile/upload?path&storage` | POST | body accumulator (manual route) → streaming write with progress; verifies every chunk write and final `written == total` (`Write failed` / `Incomplete upload`); SD/Flash/USB/FTP |
+| `/api/sd/rename` | POST | reused for rename (F6), `json=1`; accepts absolute `src`/`dst` with `cwd`, returns `{success:false,error:"rename_failed"}` when the FS rename fails |
 | `/api/sd/create-dir` | POST | reused for mkdir (F7), `json=1` |
 | `/api/sd/delete` | POST | reused for delete (F8), `json=1` |
 
@@ -173,14 +179,19 @@ Routes in `web_routes_dualfile.cpp`; handlers in `handlers_unified/dualfile_hand
   (traversal blocked).
 - **Upload streaming** — `DualFileUploadCtx` accumulates body in chunks straight to the open
   `fs::File` (no RAM copy), closes + releases the SD lock on completion.
+- **Copy streaming** — local copy uses a 32 KB heap buffer (4 KB stack fallback) and yields
+  once per 512 KB; >8 MB files are supported (FTP remote copy still keeps its 8 MB cap in
+  `ftp_client.cpp`). Same-storage same-path copies are rejected before opening the destination.
 
 ---
 
 ## 9. i18n keys
 
 `dfTipRefresh`, `dfTipStorage`, `dfTipFilter`, `dfTipFilterClear`, `dfTipFKey`, `dfTipUpload`,
-`dfTipCmd` (tooltips only). **All other strings are hardcoded EN**; the page is `lang="pt"`
-and native dialogs are used (`prompt`/`confirm`) — see findings.
+`dfTipCmd` (tooltips only). The center status box and inline confirm/prompt modal carry their
+own EN/PT dictionary (`DF_STATUS_I18N` in the page script; language from
+`localStorage.ui_lang_code`, else `navigator.language`). **Remaining static labels/menus are
+hardcoded EN**; no native `prompt`/`confirm` remains — see findings.
 
 ---
 
@@ -189,17 +200,23 @@ and native dialogs are used (`prompt`/`confirm`) — see findings.
 | # | Finding | Severity | Suggested fix |
 |---|---|---|---|
 | 1 | **`/api/dualfile/list` on PSRAM returns "PSRAM VFS listing not supported"** but the UI offers a PSRAM storage option and cycles into it — dead/broken option. | Medium | Implement PSRAM listing (mirror `psramVFSListFiles` like `/files`) or hide the option. |
-| 2 | **Native `prompt()`/`confirm()` used** (rename, mkdir, delete, wildcard, command help) — violates the `customAlert`/`customConfirm` project rule (page has its own toast-based `customAlert`/`customConfirm` but the native ones bypass it). | Medium | Replace native dialogs with the page's overlay dialogs. |
+| 2 | **Native `prompt()`/`confirm()` used** (rename, mkdir, delete, wildcard, command help) — violates the `customAlert`/`customConfirm` project rule (page has its own toast-based `customAlert`/`customConfirm` but the native ones bypass it). | Medium | **fixed:** inline `#confirm-modal` (`customConfirm` + `customPrompt`), all call sites migrated. |
 | 3 | Page is `lang="pt"` but **all UI text is hardcoded EN** — **fixed:** `lang="en"`. | Low | **fixed** |
 | 4 | **Command history and menus are English-only** with no i18n keys; `menuDefs` labels are raw strings. | Low | Add i18n keys if translations are desired. |
-| 5 | `customConfirm` is defined but delete uses the **native** `confirm()` path (only `deleteSelected`); the overlay `customConfirm` is effectively unused. | Low | Route confirmations through the overlay. |
-| 6 | Copy is limited to **8 MB** with no UI hint; >8 MB files silently fail per file. | Info | Document or stream in chunks. |
+| 5 | `customConfirm` is defined but delete uses the **native** `confirm()` path (only `deleteSelected`); the overlay `customConfirm` is effectively unused. | Low | **fixed:** `deleteSelected` uses inline modal. |
+| 6 | Copy is limited to **8 MB** with no UI hint; >8 MB files silently fail per file. | Info | **fixed:** limit removed, 32 KB streaming + write verification + same-path guard; >8 MB verified by tests awaiting firmware OTA to board. |
 | 7 | Page not registered on Ethernet; `registerDualFileRoutes` only adds the WiFi manual route. | Info | Note: dual-file is WiFi-only by design. |
 | 8 | **F1–F10 dead while command line/filter input focused** (keydown returned early on `INPUT`/`TEXTAREA` before the function-key switch). | High | **fixed:** F-keys dispatch through `doFKey()` before the input-focus guard. |
 | 9 | **File/Command/Options/Right menus appeared to do nothing** (absolute dropdown positioned at `rect.bottom` of the bottom bar, off the bottom of the viewport). | High | **fixed:** fixed positioning, viewport clamp, opens above when needed. |
 | 11 | **DF-6 storage selector mismatch on load/swap** — selectors now sync to `state[side].storage` in `loadPanel()` and `swapPanels()`; `usb` added to cycle. | Low | fixed |
 | 10 | **FTP remote directory could only be inspected on `/ftp`, not from DualFile** (DualFile is a full-screen manager). | Medium | **fixed:** `FTP Remote` menu / `FTP` storage opens the remote directory in the active panel using the FTP Upload config; writable PASV list/STOR/RETR/MKD/RMD/RNFR/RNTO; no redirect. |
 | 12 | FTP remote write operations (first pass was read-only; corrected because the P4 already writes via FTP Upload). | Info | **fixed:** edit/upload/mkdir/rename/delete/download/copy local↔FTP enabled; uploads buffered in PSRAM ≤8 MB (larger uploads rejected with clear error); FTP↔FTP copy rejected. |
+| 13 | **Multi-file copy/delete fired all requests in parallel**, ignored directories in the copy total (progress stuck) and showed only a toast; SD 1 s throttle returned 429 on the refresh right after every action. | High | **fixed:** sequential copy/delete with per-item center status box; 429 retry (4×, 1.2 s) in `_dfJsonFetch` for list/view/write/copy/rename/mkdir/delete; panel refresh after box close. |
+| 14 | **Rename/move in a subdirectory did not rename** (page sent absolute `src`/`dst` + `cwd`, handler prefixed `cwd` again) and the endpoint still answered `{"success":true}` because `fs::rename()` result was ignored. | High | **fixed:** `files_handler.cpp` accepts absolute `src`/`dst`, checks `rename()` return and returns `{success:false,error:"rename_failed"}`; page shows failure in center box. |
+| 15 | **Copy ignored destination write errors and reported success** with a short file; 10 ms delay per 4 KB made 6 MB take 27 s (~232 KB/s) and blocked HTTP for the whole copy. | High | **fixed (firmware entry, awaits OTA):** 32 KB buffer + yield every 512 KB, read/write verification, partial destination removed on failure, same-path guard. Residual: a single copy request still runs in the async_tcp handler, so very large copies delay other HTTP requests. |
+| 16 | **Upload accepted short writes as success** (`written < total` still returned 200). | Medium | **fixed:** every chunk write checked (`Write failed`), final completeness checked (`Incomplete upload`). |
+| 17 | **No operation status during copies/actions**; user saw only a toast after completion. | Medium | **fixed:** centered `#op-overlay` box (operation, source→dest, state, progress, result/error, closes at end) with EN/PT inline dictionary; jsdom coverage in `tests/web/test_dualfile.js`. |
+| 18 | **Board validation 2026-12-26 (v1.123, ESP32-P4, 192.168.1.11):** 10.47 MB USB→SD copy rejected (`>8MB`), 625 KB copy verified (sha256), 3× 6 MB stress copies verified/heap stable, rename subdir bug + 429 confirmed. Full numbers in local `docs/dualfile-testes.md` (git-ignored by rule). | Info | Firmware fixes in this commit await explicit OTA order to reach the board. |
 
 ---
 

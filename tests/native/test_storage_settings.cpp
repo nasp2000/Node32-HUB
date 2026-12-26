@@ -350,6 +350,28 @@ TEST_CASE("DualFile remote FTP panel is writable via FTP Upload config") {
     CHECK(api.find("ftpRemoteReadAll(") != std::string::npos);
 }
 
+TEST_CASE("DualFile copies any size safely and uses center status box") {
+    const std::string df = readSrc("webpages/handlers_unified/dualfile_handler.cpp");
+    CHECK(df.find("if (srcSt == dstSt && src == dst)") != std::string::npos);
+    CHECK(df.find("const size_t kBufSize = 32768;") != std::string::npos);
+    CHECK(df.find("size_t wr = dstFile.write(buf, rd);") != std::string::npos);
+    CHECK(df.find("if (wr != rd) { failReason = \"Write failed\"; break; }") != std::string::npos);
+    CHECK(df.find("if (failReason) dstFs.fs->remove(dst.c_str());") != std::string::npos);
+    CHECK(df.find("Incomplete upload") != std::string::npos);
+    const std::string fh = readSrc("webpages/handlers_unified/files_handler.cpp");
+    CHECK(fh.find("(src[0] == '/') ? src") != std::string::npos);
+    CHECK(fh.find("bool renamed = fsr.fs->rename(") != std::string::npos);
+    CHECK(fh.find("rename_failed") != std::string::npos);
+    const std::string asset = readSrc("webpages/assets/page_dualfile_asset.h");
+    CHECK(asset.find("function showOperation(") != std::string::npos);
+    CHECK(asset.find("function finishOperation(") != std::string::npos);
+    CHECK(asset.find("DF_STATUS_I18N") != std::string::npos);
+    CHECK(asset.find("function _dfJsonFetch(") != std::string::npos);
+    CHECK(asset.find("r.status===429") != std::string::npos);
+    CHECK(asset.find("prompt(") == std::string::npos);
+    CHECK(asset.find("confirm(") == std::string::npos);
+}
+
 TEST_CASE("USB Server allowlist and client disconnect wiring") {
     const std::string cfg = readSrc("ConfigManager.cpp");
     CHECK(cfg.find("config[\"usb_server\"][\"allowed_clients\"] = \"\";") != std::string::npos);

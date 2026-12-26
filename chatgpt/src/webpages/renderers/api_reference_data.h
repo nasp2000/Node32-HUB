@@ -450,6 +450,7 @@ static const ApiRow API_ROWS_20[] PROGMEM = {
   {F_DUALFILE, 'P', "/api/dualfile/copy", "apiRefDescADualfileCopy", "Copies a file"},
   {F_DUALFILE, 'G', "/api/dualfile/view", "apiRefDescADualfileView", "Views a file"},
   {F_DUALFILE, 'P', "/api/dualfile/write", "apiRefDescADualfileWrite", "Writes a file"},
+  {F_DUALFILE, 'P', "/api/dualfile/upload", "apiRefDescADualfileUpload", "Uploads a file (raw body)"},
 };
 static const ApiRow API_ROWS_21[] PROGMEM = {
   {F_TDK, 'G', "/api/tdk-lambda-available", "apiRefDescATdkLambdaAvailable", "TDK-Lambda availability"},
@@ -541,7 +542,7 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_WEATHER, "apiRefSecWeather", "Weather", API_ROWS_17, 4 },
   {F_NET_SNIFFER, "apiRefSecNetSniffer", "Network Sniffer", API_ROWS_18, 8 },
   {F_CAN, "apiRefSecCan", "CAN Bus", API_ROWS_19, 6 },
-  {F_DUALFILE, "apiRefSecDualfile", "Dual File Manager", API_ROWS_20, 4 },
+  {F_DUALFILE, "apiRefSecDualfile", "Dual File Manager", API_ROWS_20, 5 },
   {F_TDK, "apiRefSecTdk", "TDK-Lambda", API_ROWS_21, 17 },
   {F_TOUCH7, "apiRefSecTouch7", "Touch7 / Falas", API_ROWS_22, 12 },
   {F_UNIKON, "apiRefSecUnikon", "Unikon", API_ROWS_23, 13 },

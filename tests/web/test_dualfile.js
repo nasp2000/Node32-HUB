@@ -6,10 +6,25 @@ var { JSDOM } = require('jsdom');
 
 var PAGE = path.join(__dirname, 'pages', 'dualfile.html');
 var passed = 0, failed = 0;
+var asyncQueue = [];
 
 function test(name, fn) {
   try { fn(); passed++; console.log('  \u2713 ' + name); }
   catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + e.message); }
+}
+function testAsync(name, fn) { asyncQueue.push({ name: name, fn: fn }); }
+function runAsyncTests() {
+  var p = Promise.resolve();
+  asyncQueue.forEach(function (t) {
+    p = p.then(function () {
+      return Promise.resolve().then(t.fn).then(function () {
+        passed++; console.log('  \u2713 ' + t.name);
+      }, function (e) {
+        failed++; console.log('  \u2717 ' + t.name + ': ' + e.message);
+      });
+    });
+  });
+  return p;
 }
 function is(a, b, m) { if (a !== b) throw new Error(m || ('expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a))); }
 function ok(v, m) { if (!v) throw new Error(m || 'assertion failed'); }
@@ -21,7 +36,7 @@ function makeEntries(arr) {
   });
 }
 
-function run() {
+async function run() {
   var html = fs.readFileSync(PAGE, 'utf8');
   var dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost' });
   var w = dom.window;
@@ -420,17 +435,18 @@ function run() {
     var l = w.document.getElementById('stor-left');
     is(l.querySelector('option[value="ftp"]').textContent, 'FTP');
     var savedEntries = T.state.left.entries, savedCursor = T.state.left.cursor, savedStor = T.state.left.storage;
+    T.state.active = 'left';
     T.state.left.storage = 'ftp';
     T.state.left.entries = [{ n: 'a.txt', d: 0, s: 3, t: 0 }];
     T.state.left.cursor = 0;
-    var oldPrompt = w.prompt;
-    var prompted = false;
-    w.prompt = function() { prompted = true; return null; };
     try {
       T.renameFile();
-      ok(prompted, 'rename prompt opened for FTP storage');
+      var inp = w.document.getElementById('cm-input');
+      is(w.document.getElementById('confirm-modal').style.display, 'flex');
+      is(inp.style.display, 'block');
+      is(inp.value, 'a.txt');
+      w.document.getElementById('cm-cancel').click();
     } finally {
-      w.prompt = oldPrompt;
       T.state.left.entries = savedEntries;
       T.state.left.cursor = savedCursor;
       T.state.left.storage = savedStor;
@@ -701,6 +717,182 @@ function run() {
     ok(top > 0 && top + 200 <= 900, 'dropdown visible inside viewport (top=' + top + ')');
   });
 
+  // === Central status box + inline i18n ===
+  console.log('  --- status box ---');
+  test('status box opens centered with operation/from/to/state and i18n en', function() {
+    try { w.localStorage.removeItem('ui_lang_code'); } catch(e) {}
+    T.showOperation('opCopy', '/usb/big.csv', '/sd/big.csv', 'opWorking', 'File 1 of 2');
+    var ov = w.document.getElementById('op-overlay');
+    is(ov.style.display, 'flex');
+    is(w.document.getElementById('op-title').textContent, 'Copying files');
+    is(w.document.getElementById('op-from').textContent, '/usb/big.csv');
+    is(w.document.getElementById('op-to').textContent, '/sd/big.csv');
+    is(w.document.getElementById('op-state').textContent, 'In progress...');
+    is(w.document.getElementById('op-result').textContent, 'File 1 of 2');
+    is(w.document.getElementById('op-from-lbl').textContent, 'From');
+    is(w.document.getElementById('op-to-lbl').textContent, 'To');
+  });
+  test('status box uses pt text when ui_lang_code is pt', function() {
+    try { w.localStorage.setItem('ui_lang_code', 'pt-PT'); } catch(e) {}
+    try {
+      T.showOperation('opCopy', '/a', '/b', 'opWorking', '');
+      is(w.document.getElementById('op-title').textContent, 'A copiar ficheiros');
+      is(w.document.getElementById('op-state').textContent, 'Em curso...');
+      is(w.document.getElementById('op-from-lbl').textContent, 'De');
+      is(w.document.getElementById('op-to-lbl').textContent, 'Para');
+    } finally { try { w.localStorage.removeItem('ui_lang_code'); } catch(e) {} }
+  });
+  test('status box progress and finish closes at end', function() {
+    T.showOperation('opUpload', 'f.bin', '/f.bin', 'opWorking', '');
+    T.updateOperation('opWorking', '42%', 42);
+    is(w.document.getElementById('op-bar-fill').style.width, '42%');
+    is(w.document.getElementById('op-result').textContent, '42%');
+    var oldST = w.setTimeout, captured = null, oldDelay = null;
+    w.setTimeout = function(fn, ms) { captured = fn; oldDelay = ms; return 123; };
+    try {
+      var after = 0;
+      T.finishOperation(true, 'Uploaded 1 file(s)', function() { after++; });
+      is(w.document.getElementById('op-state').textContent, 'Done');
+      is(w.document.getElementById('op-result').textContent, 'Uploaded 1 file(s)');
+      ok(captured, 'close timer scheduled');
+      is(oldDelay, 1200);
+      captured();
+      is(w.document.getElementById('op-overlay').style.display, 'none');
+      is(after, 1);
+    } finally { w.setTimeout = oldST; T.closeOperation(); }
+  });
+  test('status box failure shows failed state and keeps box for 3000ms', function() {
+    T.showOperation('opCopy', '/a', '/b', 'opWorking', '');
+    var oldST = w.setTimeout, captured = null, oldDelay = null;
+    w.setTimeout = function(fn, ms) { captured = fn; oldDelay = ms; return 1; };
+    try {
+      T.finishOperation(false, 'Write failed');
+      is(w.document.getElementById('op-state').textContent, 'Failed');
+      is(w.document.getElementById('op-result').textContent, 'Write failed');
+      ok(w.document.getElementById('op-box').className.indexOf('err') >= 0, 'error style');
+      is(oldDelay, 3000);
+      captured();
+      is(w.document.getElementById('op-overlay').style.display, 'none');
+    } finally { w.setTimeout = oldST; T.closeOperation(); }
+  });
+  test('customConfirm uses inline modal, never native confirm', function() {
+    var nativeCalled = false, result = null;
+    var oldConfirm = w.confirm;
+    w.confirm = function() { nativeCalled = true; return true; };
+    try {
+      T.customConfirm('Delete x?', function(ok) { result = ok; });
+      ok(!nativeCalled, 'native confirm not called');
+      is(w.document.getElementById('cm-msg').textContent, 'Delete x?');
+      is(w.document.getElementById('confirm-modal').style.display, 'flex');
+      w.document.getElementById('cm-ok').click();
+      is(result, true);
+      is(w.document.getElementById('confirm-modal').style.display, 'none');
+      T.customConfirm('Delete y?', function(ok) { result = ok; });
+      w.document.getElementById('cm-cancel').click();
+      is(result, false);
+    } finally { w.confirm = oldConfirm; }
+  });
+  test('customPrompt returns typed value and supports cancel', function() {
+    var val = null;
+    T.customPrompt('Name:', 'old', function(v) { val = v; });
+    var inp = w.document.getElementById('cm-input');
+    is(inp.style.display, 'block');
+    is(inp.value, 'old');
+    inp.value = 'new.txt';
+    w.document.getElementById('cm-ok').click();
+    is(val, 'new.txt');
+    T.customPrompt('Name:', 'x', function(v) { val = v; });
+    w.document.getElementById('cm-cancel').click();
+    is(val, null);
+  });
+
+  // === Async: retry on SD rate limit + sequential copy ===
+  console.log('  --- async status/copy ---');
+  testAsync('_dfJsonFetch retries HTTP 429 then succeeds', function() {
+    var oldFetch = w.fetch, oldRetry = T._dfRetryMs, calls = 0;
+    T._dfRetryMs = 1;
+    w.fetch = function() {
+      calls++;
+      if (calls === 1) return Promise.resolve({ status: 429, json: function() { return Promise.resolve({ success: false, error: 'Rate limit' }); } });
+      return Promise.resolve({ status: 200, json: function() { return Promise.resolve({ success: true }); } });
+    };
+    return T._dfJsonFetch('/x').then(function(d) {
+      w.fetch = oldFetch; T._dfRetryMs = oldRetry;
+      is(calls, 2);
+      is(d.success, true);
+    }, function(e) { w.fetch = oldFetch; T._dfRetryMs = oldRetry; throw e; });
+  });
+  testAsync('_dfJsonFetch gives up after max retries', function() {
+    var oldFetch = w.fetch, oldRetry = T._dfRetryMs, oldMax = T._dfMaxRetries, calls = 0;
+    T._dfRetryMs = 1; T._dfMaxRetries = 2;
+    w.fetch = function() { calls++; return Promise.resolve({ status: 429, json: function() { return Promise.resolve({}); } }); };
+    return T._dfJsonFetch('/x').then(function(d) {
+      w.fetch = oldFetch; T._dfRetryMs = oldRetry; T._dfMaxRetries = oldMax;
+      is(calls, 3);
+      is(d.success, false);
+    }, function(e) { w.fetch = oldFetch; T._dfRetryMs = oldRetry; T._dfMaxRetries = oldMax; throw e; });
+  });
+  testAsync('copySelected copies multiple files sequentially and shows status box', function() {
+    var oldJson = T._dfJsonFetch, oldRefresh = T.refreshPanel, bodies = [];
+    var savedLeft = { entries: T.state.left.entries, selected: T.state.left.selected, storage: T.state.left.storage, path: T.state.left.path };
+    var savedRight = { storage: T.state.right.storage, path: T.state.right.path };
+    T.state.active = 'left';
+    T.state.left.storage = 'usb'; T.state.left.path = '/';
+    T.state.left.entries = makeEntries([{ n: 'a.bin', d: 0, s: 10, t: 1 }, { n: 'b.bin', d: 0, s: 20, t: 1 }, { n: 'dir', d: 1, s: 0, t: 1 }]);
+    T.state.left.selected = { 0: true, 1: true, 2: true };
+    T.state.right.storage = 'sd'; T.state.right.path = '/t';
+    T.refreshPanel = function() {};
+    T._dfJsonFetch = function(url, opts) {
+      bodies.push(opts && opts.body || '');
+      return Promise.resolve({ success: true });
+    };
+    T.copySelected();
+    is(w.document.getElementById('op-overlay').style.display, 'flex');
+    is(w.document.getElementById('op-title').textContent, 'Copying files');
+    return new Promise(function(res) { w.setTimeout(res, 10); }).then(function() {
+      T._dfJsonFetch = oldJson; T.refreshPanel = oldRefresh;
+      T.state.left.entries = savedLeft.entries; T.state.left.selected = savedLeft.selected;
+      T.state.left.storage = savedLeft.storage; T.state.left.path = savedLeft.path;
+      T.state.right.storage = savedRight.storage; T.state.right.path = savedRight.path;
+      T.closeOperation();
+      is(bodies.length, 2);
+      ok(bodies[0].indexOf('src=%2Fa.bin') >= 0 && bodies[0].indexOf('dst=%2Ft%2Fa.bin') >= 0, 'first copy body');
+      ok(bodies[1].indexOf('src=%2Fb.bin') >= 0 && bodies[1].indexOf('dst=%2Ft%2Fb.bin') >= 0, 'second copy body');
+      is(w.document.getElementById('op-state').textContent, 'Done');
+      is(w.document.getElementById('op-result').textContent, 'Copied 2 file(s)');
+    }, function(e) {
+      T._dfJsonFetch = oldJson; T.refreshPanel = oldRefresh; T.closeOperation(); throw e;
+    });
+  });
+  testAsync('copySelected reports partial failure with error', function() {
+    var oldJson = T._dfJsonFetch;
+    var savedLeft = { entries: T.state.left.entries, selected: T.state.left.selected, storage: T.state.left.storage, path: T.state.left.path };
+    var savedRight = { storage: T.state.right.storage, path: T.state.right.path };
+    T.state.active = 'left';
+    T.state.left.storage = 'usb'; T.state.left.path = '/';
+    T.state.left.entries = makeEntries(['a.bin', 'b.bin']);
+    T.state.left.selected = { 0: true, 1: true };
+    T.state.right.storage = 'sd'; T.state.right.path = '/';
+    T._dfJsonFetch = function(url, opts) {
+      return Promise.resolve(opts.body.indexOf('a.bin') >= 0 ? { success: true } : { success: false, error: 'Write failed' });
+    };
+    T.copySelected();
+    return new Promise(function(res) { w.setTimeout(res, 10); }).then(function() {
+      T._dfJsonFetch = oldJson;
+      T.state.left.entries = savedLeft.entries; T.state.left.selected = savedLeft.selected;
+      T.state.left.storage = savedLeft.storage; T.state.left.path = savedLeft.path;
+      T.state.right.storage = savedRight.storage; T.state.right.path = savedRight.path;
+      T.closeOperation();
+      is(w.document.getElementById('op-state').textContent, 'Failed');
+      ok(w.document.getElementById('op-result').textContent.indexOf('Copied 1 of 2') >= 0, 'partial result');
+      ok(w.document.getElementById('op-result').textContent.indexOf('Write failed') >= 0, 'error shown');
+    }, function(e) {
+      T._dfJsonFetch = oldJson; T.closeOperation(); throw e;
+    });
+  });
+
+  await runAsyncTests();
+
   // === processCommand exit (last — closes window) ===
   console.log('  --- processCommand exit ---');
   test('processCommand: exit calls window.close', function() {
@@ -715,7 +907,7 @@ function run() {
   process.exit(0);
 }
 
-try { run(); } catch(e) {
+try { run().catch(function(e) { console.log('\n  \u2717 Fatal error: ' + e.message); process.exit(1); }); } catch(e) {
   console.log('\n  \u2717 Fatal error: ' + e.message);
   process.exit(1);
 }

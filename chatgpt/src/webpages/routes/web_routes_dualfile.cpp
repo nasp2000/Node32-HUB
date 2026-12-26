@@ -27,6 +27,7 @@ void registerDualFileRoutes(AsyncWebServer& server, const WebRouteContext& conte
     registerApiRoute("POST", "/api/dualfile/write", handleDualFileWritePost);
 
     // Upload - manual route (body accumulation, cannot use RouteRegistry)
+    registerRoutePresence("POST", "/api/dualfile/upload");
     server.on("/api/dualfile/upload", HTTP_POST,
         [&context](AsyncWebServerRequest* request) {
             if (!context.ensureBasicAuth(request)) return;
