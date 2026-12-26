@@ -526,3 +526,13 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
   EMAILDAY. Rotation is a size check on the open part (stat only), appends use
   the fixed 256 KB PSRAM buffer and USB/SD streaming, so file size does not
   grow heap usage. `_001`, `_002` naming/day string unchanged.
+
+## 27. Daily CSV UX, diagnostics, auto-rules and sanitization (2026-12-26)
+
+- **CSV Logging** now has a visible "How the daily CSV works" box: rule OR `log_daily=true` symbol → daily interval → `/sys/sys_MODBUS_DD-MM-YYYY.csv`; shows the 13-column header, last daily row (`csv_last_daily`) and live diagnostic counters (`csv_daily_rule`, `csv_daily_symbol`, `csv_daily_throttled`, `csv_daily_clock_skip`). Raw is separate and never emailed.
+- **Observed values** adds **CSV dest.** and **Interval** columns driven by `netSnifferIntegrationClassify()`: `RAW`, `DAILY (rule)`, `DAILY (symbol)`, daily label/unit/scaled value, and `due` vs `throttled Ns` (independent raw/daily sample timestamps). `+rule` prefills a Match Rule from the observed address (Modbus/S7).
+- **Match Rules** shows a louder "rules are optional" note (log_daily symbols already write automatically; rules win and allow custom label/unit/scale/filter; hits since boot).
+- **Symbols** shows `daily ON/total` and **Daily all ON/OFF** bulk buttons; `log_daily` checkbox changes update the counter.
+- **Auto rules:** new optional `sniffer.auto_rule_new_symbols` (default false, checkbox in CSV Logging) makes auto-learn append an editable Match Rule for each newly learned S7/Modbus symbol (avoiding duplicates, capped at 32 rules). Existing symbols/log_daily behavior unchanged.
+- **CSV sanitization:** rule labels/units and symbol/endpoint names strip `,`, `"`, `\`, CR and LF when loaded; daily/raw separator stays `,` with no quoting.
+- API Reference updated in the same commit: `/api/net-sniffer/status` and `/values` field notes, `/api/net-sniffer/config` auto flag, and the previously missing `/api/net-sniffer/reset` row.

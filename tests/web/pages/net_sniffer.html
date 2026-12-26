@@ -130,11 +130,13 @@
         <th data-i18n='snifferThAreaDb'>Area / DB</th>
         <th data-i18n='snifferThAddress'>Address / Offset</th>
         <th data-i18n='snifferThValue'>Value</th>
+        <th title='CSV destinations for this observation: RAW and/or DAILY (rule or log_daily symbol)' data-i18n-title='snifferTipCsvDest' data-i18n='snifferThCsvDest'>CSV dest.</th>
+        <th title='Sampling state now: due or throttled by the daily/raw interval' data-i18n-title='snifferTipInterval' data-i18n='snifferThInterval'>Interval</th>
         <th data-i18n='snifferThQuality'>Quality</th>
         <th data-i18n='snifferThCount'>Count</th>
         <th data-i18n='snifferThLastSeen'>Last seen</th>
       </tr></thead>
-      <tbody id='snifferBody'><tr><td colspan='10' data-i18n='snifferLoading'>Loading...</td></tr></tbody>
+      <tbody id='snifferBody'><tr><td colspan='12' data-i18n='snifferLoading'>Loading...</td></tr></tbody>
     </table>
   </div>
   <div class='pager'>
@@ -168,6 +170,18 @@
     <input type='number' id='snifferDailySampleInterval' min='0' max='86400' step='1' value='0' style='max-width:120px' title='Only log one daily line per tag/address every N seconds (0 = every matched observation)' data-i18n-title='snifferTipDailySample'>
   </label>
   <p class='hint' data-i18n='snifferSampleHint'>Raw and daily intervals are independent per tag/address: 0 disables throttling for that file; 60 logs at most one line per tag per minute in that file. The raw throttle never consumes a daily slot (or vice-versa). RX buffer still shows every observation.</p>
+  <div class='hint' style='border:1px solid #1e40af;border-radius:8px;padding:10px 12px;margin:12px 0;text-align:left'>
+    <strong data-i18n='snifferDailyHowTitle'>How the daily CSV works</strong>
+    <div data-i18n-html='snifferDailyHowHtml'>1) Decoded observation → 2) matches a <strong>Match Rule</strong> (rule wins, custom label/scale) OR a symbol with <strong>log_daily=true</strong> (automatic, no rule needed) → 3) passes the daily interval (60 s = max 1 line/tag/min) → 4) written to <code>/sys/sys_MODBUS_DD-MM-YYYY.csv</code>. Raw goes to the separate <code>SNIFFER</code> CSV and never to the daily report/email. No value-based matching; comma is the column separator and labels/units have commas/quotes sanitized.</div>
+    <div class='mono' style='font-size:11px;margin-top:6px;overflow-wrap:anywhere'>timestamp,device,unit_id,fc,address,type,bit,label,value,unit,scale,offset,ok</div>
+    <div style='margin-top:6px'><span data-i18n='snifferLastDailyLbl'>Last daily line:</span> <code id='snifferLastDaily' style='font-size:11px;overflow-wrap:anywhere'>&#8212;</code></div>
+    <div id='snifferCsvDiag' class='mono' style='font-size:11px;margin-top:4px'>&#8212;</div>
+  </div>
+  <label class='check-row' for='snifferAutoRuleSym' title='When auto-learn adds a new S7/Modbus symbol, also create a visible Match Rule for it (default off; symbols already log daily)' data-i18n-title='snifferTipAutoRuleSym'>
+    <input type='checkbox' id='snifferAutoRuleSym' title='Auto-create a rule for each newly learned symbol' data-i18n-title='snifferTipAutoRuleSym'>
+    <span data-i18n='snifferAutoRuleSymLbl'>Auto-create a Match Rule for each newly learned symbol</span>
+  </label>
+  <p class='hint' data-i18n='snifferAutoRuleSymHint'>Optional (default off). Symbols learned from enabled devices already get log_daily=true and write the daily CSV automatically; this only adds editable rule rows for them.</p>
   <div class='pager'>
     <button type='button' id='snifferSaveLogging' class='btn' title='Save CSV logging options' data-i18n-title='snifferTipSaveCsv' data-i18n='snifferBtnSave'>&#128190; Save</button>
     <span id='snifferCfgMsg' class='msg' role='status'></span>
@@ -179,6 +193,7 @@
 <div class='section-box'>
   <h2 class='section-title' data-i18n='snifferRulesTitle'>&#127919; Match Rules</h2>
   <p class='hint' data-i18n='snifferRulesHint'>Optional extra filters: each row matches a received protocol/address and writes label + scaled value to the daily CSV. Symbols with log_daily already write automatically, so rules are only needed for custom selections/labels. Matching never depends on the value; Peer IP, Unit ID and S7 Area narrow it. Example: S7 DB 14000 offset 0, label temp, scale 0.1 -> 140 raw = temp 14.0.</p>
+  <div class='hint' style='border-left:3px solid #3b82f6;padding-left:8px' data-i18n='snifferRulesOptionalNote'>Rules are optional: log_daily symbols already write the daily CSV automatically. Rules win over symbols and let you set label, unit, scale/bias or narrow by Peer IP, Unit ID, area or direction. Hits below count matches since boot.</div>
   <div class='table-wrap'>
     <table class='rules-table'>
       <thead><tr>
@@ -245,6 +260,9 @@
     <button type='button' id='snifferExportSymbols' class='btn' title='Download symbol dictionary as JSON' data-i18n-title='snifferTipExportSym' data-i18n='snifferBtnExportSym'>&#11015; Export</button>
     <button type='button' id='snifferLearnSymbols' class='btn' title='Import symbols from the configured S7/Modbus/Omron devices' data-i18n-title='snifferTipLearnSym' data-i18n='snifferBtnLearnSym'>&#129504; From devices</button>
     <button type='button' id='snifferRulesFromSymbols' class='btn' title='Create match rules for every dictionary symbol' data-i18n-title='snifferTipRulesFromSym' data-i18n='snifferBtnRulesFromSym'>&#10133; Rules for all</button>
+    <span id='snifferSymDailyCount' class='hint' title='Symbols with log_daily enabled / total'>&#8212;</span>
+    <button type='button' id='snifferSymDailyOn' class='btn' title='Enable log_daily on every symbol' data-i18n-title='snifferTipSymDailyOn' data-i18n='snifferBtnSymDailyOn'>Daily all ON</button>
+    <button type='button' id='snifferSymDailyOff' class='btn' title='Disable log_daily on every symbol' data-i18n-title='snifferTipSymDailyOff' data-i18n='snifferBtnSymDailyOff'>Daily all OFF</button>
     <input type='file' id='snifferSymbolsFile' accept='.json,.csv,application/json,text/csv' style='display:none'>
     <span id='snifferSymbolsMsg' class='msg' role='status'></span>
   </div>
@@ -459,6 +477,11 @@ function snifferRenderStatus(d) {
   snifferSet('snifferCsvLines', String(d.csv_raw_lines || 0) + ' / ' + String(d.csv_daily_lines || 0));
   var flushState = (d.csv_last_ms ? (d.csv_last_ok ? 'OK' : 'ERR') + ' @' + String(Math.round((d.csv_last_ms || 0) / 1000)) + 's' : '--');
   snifferSet('snifferCsvState', flushState + ' / ' + String(d.csv_buffered || 0) + ' B / ' + String(d.csv_dropped || 0) + ' ' + snifferT('snifferDropsShort', 'drops'));
+  snifferSet('snifferCsvDiag', snifferT('snifferDiagCsvRule', 'daily rule') + ': ' + String(d.csv_daily_rule || 0) +
+      ' \u00b7 ' + snifferT('snifferDiagCsvSym', 'symbol') + ': ' + String(d.csv_daily_symbol || 0) +
+      ' \u00b7 ' + snifferT('snifferDiagCsvThr', 'throttled') + ': ' + String(d.csv_daily_throttled || 0) +
+      ' \u00b7 ' + snifferT('snifferDiagCsvClock', 'clock skipped') + ': ' + String(d.csv_daily_clock_skip || 0));
+  snifferSet('snifferLastDaily', d.csv_last_daily || '\u2014');
   snifferSet('snifferDiag', String(d.parse_malformed || 0) + ' / ' + String(d.parse_unsupported || 0) + ' / ' + String(d.parse_unmatched || 0) + ' · ' + String(fl.unknown || 0));
   snifferState.ready = !!d.ready;
   snifferUpdateEnableButton();
@@ -521,6 +544,28 @@ function snifferReset() {
   });
 }
 
+function snifferCsvDestText(v) {
+  var parts = [];
+  if (v && v.re) parts.push('RAW');
+  if (v && v.ds === 1) parts.push(snifferT('snifferDestDailyRule', 'DAILY (rule)'));
+  else if (v && v.ds === 2) parts.push(snifferT('snifferDestDailySym', 'DAILY (symbol)'));
+  if (!parts.length) return '\u2014';
+  var txt = parts.join(' + ');
+  if (v.dly) txt += ' \u00b7 ' + v.dly + '=' + v.dsv + (v.du ? ' ' + v.du : '');
+  return txt;
+}
+function snifferCsvIntervalText(v) {
+  if (v && v.ds) {
+    if (v.ddy === 0) return snifferT('snifferIntervalThrottled', 'throttled') + ' ' + Math.ceil((v.dwt || 0) / 1000) + 's';
+    return snifferT('snifferIntervalDue', 'due');
+  }
+  if (v && v.re) {
+    if (v.rdy === 0) return 'RAW ' + snifferT('snifferIntervalThrottled', 'throttled') + ' ' + Math.ceil((v.rwt || 0) / 1000) + 's';
+    return 'RAW ' + snifferT('snifferIntervalDue', 'due');
+  }
+  return '\u2014';
+}
+
 function snifferValueText(v) {
   var p = v.p || 0;
   var dl = v.dl || 0;
@@ -575,7 +620,7 @@ function snifferRenderValues(d) {
   if (!vals.length) {
     var empty = document.createElement('tr');
     var td = document.createElement('td');
-    td.colSpan = 10;
+    td.colSpan = 12;
     td.textContent = snifferT('snifferNoValues', 'No observed values yet.');
     empty.appendChild(td);
     body.appendChild(empty);
@@ -594,6 +639,15 @@ function snifferRenderValues(d) {
       snifferAddCell(tr, snifferAreaText(v), 'mono');
       snifferAddCell(tr, snifferAddressText(v), 'mono');
       snifferAddCell(tr, snifferValueText(v), 'mono');
+      var destTd = snifferAddCell(tr, snifferCsvDestText(v), 'mono');
+      var parts = [];
+      if (v.re) parts.push('RAW');
+      if (v.ds === 1) parts.push('DAILY rule');
+      else if (v.ds === 2) parts.push('DAILY symbol');
+      destTd.title = parts.length ? parts.join(' + ') : 'not written to CSV';
+      var intTd = snifferAddCell(tr, snifferCsvIntervalText(v), 'mono');
+      intTd.title = 'daily: ' + (v.ds ? (v.ddy === 0 ? ('throttled ' + Math.ceil((v.dwt || 0) / 1000) + 's') : 'due') : 'not eligible') +
+                    ' | raw: ' + (v.re ? (v.rdy === 0 ? ('throttled ' + Math.ceil((v.rwt || 0) / 1000) + 's') : 'due') : 'off');
       var qtd = document.createElement('td');
       var q = (v.q === undefined) ? 0 : v.q;
       var badge = document.createElement('span');
@@ -611,6 +665,14 @@ function snifferRenderValues(d) {
       mkSym.title = snifferT('snifferTipValToSym', 'Create a dictionary symbol from this observed address');
       mkSym.onclick = (function(val) { return function() { snifferAddSymbolFromValue(val); }; })(v);
       lastTd.appendChild(mkSym);
+      if ((v.p === 1 || v.p === 2)) {
+        var mkRule = document.createElement('button');
+        mkRule.type = 'button'; mkRule.className = 'sniffer-val-to-rule';
+        mkRule.textContent = '+rule';
+        mkRule.title = snifferT('snifferTipValToRule', 'Create a Match Rule prefilled from this observed address');
+        mkRule.onclick = (function(val) { return function() { snifferAddRuleFromValue(val); }; })(v);
+        lastTd.appendChild(mkRule);
+      }
       tr.appendChild(lastTd);
       body.appendChild(tr);
     }
@@ -849,8 +911,11 @@ function snifferRenderConfig(d) {
   var dailyVal = (d && d.daily_sample_interval_s !== undefined) ? d.daily_sample_interval_s : legacySample;
   if (dailySample) dailySample.value = String(Number(dailyVal) ? Math.max(0, Math.min(86400, Math.floor(Number(dailyVal)))) : 0);
   if (d && typeof d.enabled === 'boolean') snifferState.cfgEnabled = d.enabled;
+  var autoRule = document.getElementById('snifferAutoRuleSym');
+  if (autoRule) autoRule.checked = !!(d && d.auto_rule_new_symbols);
   snifferSetRules((d && d.rules) || [], (d && d.hits) || []);
   snifferSetSymbols((d && d.symbols) || []);
+  snifferUpdateSymDailyCount();
   snifferSetEndpoints((d && d.endpoints) || []);
 }
 
@@ -914,6 +979,7 @@ function snifferCollectConfig() {
       if (n > 86400) n = 86400;
       return n;
     })(),
+    auto_rule_new_symbols: !!(document.getElementById('snifferAutoRuleSym') && document.getElementById('snifferAutoRuleSym').checked),
     rules: rules,
     symbols: snifferCollectSymbols(),
     endpoints: snifferCollectEndpoints()
@@ -1099,6 +1165,52 @@ function snifferSetSymbols(symbols) {
   while (body.firstChild) body.removeChild(body.firstChild);
   symbols = symbols || [];
   for (var i = 0; i < symbols.length; ++i) body.appendChild(snifferSymRow(symbols[i]));
+  if (typeof snifferUpdateSymDailyCount === 'function') snifferUpdateSymDailyCount();
+}
+
+function snifferUpdateSymDailyCount() {
+  var rows = document.querySelectorAll('#snifferSymbolsBody tr');
+  var on = document.querySelectorAll('#snifferSymbolsBody input[data-k="log_daily"]:checked').length;
+  snifferSet('snifferSymDailyCount', 'daily ' + String(on) + '/' + String(rows.length));
+}
+function snifferToggleAllDaily(on) {
+  var cbs = document.querySelectorAll('#snifferSymbolsBody input[data-k="log_daily"]');
+  for (var i = 0; i < cbs.length; ++i) cbs[i].checked = !!on;
+  snifferUpdateSymDailyCount();
+  snifferSetMsg('snifferSymbolsMsg', snifferT('snifferSymDailyBulk', 'Daily flags changed — press Save in Symbols to apply.'), true);
+}
+function snifferAddRuleFromValue(v) {
+  if (!v || (v.p !== 1 && v.p !== 2)) {
+    snifferSetMsg('snifferMsg', snifferT('snifferRuleNeedsFieldbus', 'Rules support only Modbus TCP and S7comm observations.'), false);
+    return;
+  }
+  var body = document.getElementById('snifferRulesBody');
+  if (!body) return;
+  if (body.querySelectorAll('tr').length >= 32) {
+    snifferSetMsg('snifferRulesMsg', snifferT('snifferTooManyRules', 'Maximum 32 rules.'), false);
+    return;
+  }
+  var sym = v.sym ? String(v.sym) : '';
+  var isS7 = (v.p === 2);
+  var label = (sym || ('Tag_' + String(isS7 ? (v.o || 0) : (v.ad || 0)))).slice(0, 23);
+  var rule = {
+    protocol: v.p,
+    peer: String(v.ip || ''),
+    db: isS7 ? (v.db || 0) : 0,
+    addr: isS7 ? (v.o || 0) : (v.ad || 0),
+    addr_word: false,
+    unit_id: v.u || 0,
+    area: isS7 ? (v.a || 0) : 0,
+    symbol: '',
+    direction: 0,
+    label: label,
+    unit: v.su ? String(v.su) : '',
+    scale: 1,
+    bias: 0
+  };
+  body.appendChild(snifferRuleRow(rule, 0));
+  snifferShowTab('rules');
+  snifferSetMsg('snifferRulesMsg', snifferT('snifferRuleFromObs', 'Rule prefilled from observation — review and press Save to apply.'), true);
 }
 
 function snifferCollectSymbols() {
@@ -1597,6 +1709,14 @@ function snifferInitConfig() {
       return;
     }
     body.appendChild(snifferRuleRow({ protocol: 2, peer: '', db: 0, addr: 0, addr_word: false, unit_id: 0, area: 0, label: '', unit: '', scale: 1, bias: 0 }, 0));
+  });
+  var symDailyOn = document.getElementById('snifferSymDailyOn');
+  if (symDailyOn) symDailyOn.addEventListener('click', function() { snifferToggleAllDaily(true); });
+  var symDailyOff = document.getElementById('snifferSymDailyOff');
+  if (symDailyOff) symDailyOff.addEventListener('click', function() { snifferToggleAllDaily(false); });
+  var symBody = document.getElementById('snifferSymbolsBody');
+  if (symBody) symBody.addEventListener('change', function(ev) {
+    if (ev && ev.target && ev.target.getAttribute && ev.target.getAttribute('data-k') === 'log_daily') snifferUpdateSymDailyCount();
   });
   var saveLog = document.getElementById('snifferSaveLogging');
   if (saveLog) saveLog.addEventListener('click', function() { snifferSaveConfig('snifferCfgMsg'); });

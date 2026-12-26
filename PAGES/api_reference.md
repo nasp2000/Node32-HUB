@@ -187,3 +187,9 @@ covers presence dedup/cap/exact method+path. Full suite: `node tests/web/run_all
 
 ## RTC config fields (2026-12-24)
 - `GET /api/config?section=system` adds `rtc_configurable` (boolean capability of the build), `rtc_enabled` and `rtc_model` (`1` DS3231/KS0039, `2` DS1307, `3` PCF8563). `POST /api/config` accepts `rtc_enabled_present`/`rtc_enabled` and `rtc_model`; `POST /api/datetime-set` writes the enabled RTC. Pin wiring lives only in `PINOUT.html`.
+
+## Sniffer daily CSV diagnostics (2026-12-26)
+- `/api/net-sniffer/status`: adds `csv_daily_rule`, `csv_daily_symbol`, `csv_daily_throttled`, `csv_daily_clock_skip`, `csv_last_daily`.
+- `/api/net-sniffer/values`: each row adds `re` (raw enabled), `ds` (0 none / 1 rule / 2 symbol), `rdy`/`ddy` (due flags), `rwt`/`dwt` (wait ms), and when daily: `dly`, `du`, `dsv`.
+- `/api/net-sniffer/config`: `auto_rule_new_symbols` (bool, default false).
+- `/api/net-sniffer/reset`: documented in the matrix (route existed since 2026-12-23).

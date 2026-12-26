@@ -415,7 +415,16 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     CHECK(integ.find("csvSampleDecide") != std::string::npos);
     CHECK(integ.find("netSnifferSampleDue(seen, now, e->lastRawMs, rawIntervalMs)") != std::string::npos);
     CHECK(integ.find("netSnifferSampleDue(seen, now, e->lastDailyMs, dailyIntervalMs)") != std::string::npos);
-    CHECK(integ.find("if (!formatTimestamp(ts, sizeof(ts))) return;") <
+    CHECK(integ.find("void netSnifferIntegrationClassify") != std::string::npos);
+    CHECK(integ.find("s_dailyRuleLines") != std::string::npos);
+    CHECK(integ.find("s_dailySymbolLines") != std::string::npos);
+    CHECK(integ.find("s_dailyThrottled") != std::string::npos);
+    CHECK(integ.find("s_dailyClockSkipped") != std::string::npos);
+    CHECK(integ.find("s_lastDailyRow") != std::string::npos);
+    CHECK(integ.find("auto_rule_new_symbols") != std::string::npos);
+    CHECK(integ.find("c == '\"'") != std::string::npos);
+    CHECK(integ.find("c == '\\\\'") != std::string::npos);
+    CHECK(integ.find("if (!formatTimestamp(ts, sizeof(ts))) {") <
           integ.find("csvSampleDecide(obs, rawSampleMs, dailySampleMs"));   // clock checked before consuming sample slot
     CHECK(integ.find("s_lastObsMatched = (daily && hasMatch);") != std::string::npos);
     CHECK(integ.find("\"[MATCH] \"") != std::string::npos);
@@ -435,6 +444,24 @@ TEST_CASE("sniffer auto-learn, sampling interval, green RX match lines and full 
     CHECK(page.find("raw_sample_interval_s") != std::string::npos);
     CHECK(page.find("daily_sample_interval_s") != std::string::npos);
     CHECK(page.find("data-i18n='snifferQuickGuide'") != std::string::npos);
+    CHECK(page.find("data-i18n='snifferDailyHowTitle'") != std::string::npos);
+    CHECK(page.find("id='snifferCsvDiag'") != std::string::npos);
+    CHECK(page.find("id='snifferLastDaily'") != std::string::npos);
+    CHECK(page.find("id='snifferAutoRuleSym'") != std::string::npos);
+    CHECK(page.find("snifferThCsvDest") != std::string::npos);
+    CHECK(page.find("snifferThInterval") != std::string::npos);
+    CHECK(page.find("snifferDestDailyRule") != std::string::npos);
+    CHECK(page.find("snifferCsvIntervalText") != std::string::npos);
+    CHECK(page.find("snifferAddRuleFromValue") != std::string::npos);
+    CHECK(page.find("snifferToggleAllDaily") != std::string::npos);
+    const std::string h = stripComments(readSrc("webpages/handlers_unified/net_sniffer_handler.cpp"));
+    CHECK(h.find("csv_daily_rule") != std::string::npos);
+    CHECK(h.find("csv_daily_symbol") != std::string::npos);
+    CHECK(h.find("csv_daily_throttled") != std::string::npos);
+    CHECK(h.find("csv_daily_clock_skip") != std::string::npos);
+    CHECK(h.find("csv_last_daily") != std::string::npos);
+    CHECK(h.find("netSnifferIntegrationClassify(&cobs, &cls)") != std::string::npos);
+    CHECK(h.find("auto_rule_new_symbols") != std::string::npos);
     const std::string mon = stripComments(readSrc("webpages/handlers/monitor_buffer_handler.cpp"));
     CHECK(mon.find("readParamInt(request, \"max_bytes\", 0)") != std::string::npos);
     const std::string shared = stripComments(readSrc("web_shared_logic.cpp"));

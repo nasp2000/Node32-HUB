@@ -120,6 +120,13 @@ struct CsvStream {
 static CsvStream s_rawStream;
 static CsvStream s_dailyStream;
 static portMUX_TYPE s_csvMux = portMUX_INITIALIZER_UNLOCKED;
+static portMUX_TYPE s_sampleMux = portMUX_INITIALIZER_UNLOCKED;
+static portMUX_TYPE s_diagMux = portMUX_INITIALIZER_UNLOCKED;
+static std::atomic<uint32_t> s_dailyRuleLines(0);
+static std::atomic<uint32_t> s_dailySymbolLines(0);
+static std::atomic<uint32_t> s_dailyThrottled(0);
+static std::atomic<uint32_t> s_dailyClockSkipped(0);
+static char s_lastDailyRow[256] = "";
 static bool s_lastFlushOk = true;
 static uint32_t s_lastFlushMs = 0u;
 static uint32_t s_lastScheduledFlushMs = 0u;
@@ -378,6 +385,12 @@ static void appendDailyLine(const NetSnifferObservation* obs, const char* ts,
     if (n <= 0) return;
     size_t len = (size_t)n;
     if (len >= sizeof(row)) len = sizeof(row) - 1u;
+    portENTER_CRITICAL(&s_diagMux);
+    size_t keep = len < sizeof(s_lastDailyRow) - 1u ? len : sizeof(s_lastDailyRow) - 1u;
+    while (keep > 0u && (row[keep - 1u] == '\n' || row[keep - 1u] == '\r')) keep--;
+    memcpy(s_lastDailyRow, row, keep);
+    s_lastDailyRow[keep] = '\0';
+    portEXIT_CRITICAL(&s_diagMux);
     csvEnqueue(s_dailyStream, row, len, false, day);
 }
 #endif // ENABLE_MODBUS==1
@@ -503,13 +516,13 @@ void netSnifferIntegrationReloadConfig() {
                 char safeLabel[24], safeUnit[12];
                 size_t ln = 0u;
                 if (label) for (const char* p = label; *p && ln < sizeof(safeLabel) - 1u; ++p) {
-                    char c = *p; if (c == ',' || c == '\r' || c == '\n') c = ' ';
+                    char c = *p; if (c == ',' || c == '\r' || c == '\n' || c == '"' || c == '\\') c = ' ';
                     safeLabel[ln++] = c;
                 }
                 safeLabel[ln] = '\0';
                 size_t un = 0u;
                 if (unit) for (const char* p = unit; *p && un < sizeof(safeUnit) - 1u; ++p) {
-                    char c = *p; if (c == ',' || c == '\r' || c == '\n') c = ' ';
+                    char c = *p; if (c == ',' || c == '\r' || c == '\n' || c == '"' || c == '\\') c = ' ';
                     safeUnit[un++] = c;
                 }
                 safeUnit[un] = '\0';
@@ -636,6 +649,12 @@ bool netSnifferAutoLearnFromDevices() {
         syms = sec["symbols"].as<JsonArray>();
     }
     uint8_t added = 0u;
+    const bool autoRules = sec["auto_rule_new_symbols"] | false;
+    JsonArray rules;
+    if (autoRules) {
+        if (sec["rules"].is<JsonArray>()) rules = sec["rules"].as<JsonArray>();
+        else { sec["rules"].to<JsonArray>(); rules = sec["rules"].as<JsonArray>(); }
+    }
     for (uint8_t i = 0u; i < n; ++i) {
         const NetSnifferSymbol& s = learned[i];
         if (syms.size() >= NET_SNIFFER_SYMBOLS_MAX) break;
@@ -669,6 +688,39 @@ bool netSnifferAutoLearnFromDevices() {
         o["scale"] = s.scale;
         o["bias"] = s.bias;
         added++;
+        if (autoRules && rules && rules.size() < NET_SNIFFER_MATCH_RULES_MAX &&
+            (s.protocol == NET_SNIFFER_PROTO_MODBUS_TCP || s.protocol == NET_SNIFFER_PROTO_S7COMM)) {
+            bool ruleExists = false;
+            for (JsonVariant rv : rules) {
+                JsonObject ro = rv.as<JsonObject>();
+                if (ro.isNull()) continue;
+                if ((uint8_t)(ro["protocol"] | 0) == s.protocol &&
+                    (uint16_t)(ro["db"] | 0) == s.db &&
+                    (uint32_t)(ro["addr"] | 0u) == s.addr &&
+                    ((ro["addr_word"] | false) ? 1u : 0u) == s.addrWord &&
+                    (uint8_t)(ro["unit_id"] | 0) == s.unitId &&
+                    (uint8_t)(ro["area"] | 0) == s.area) {
+                    ruleExists = true;
+                    break;
+                }
+            }
+            if (!ruleExists) {
+                JsonObject nr = rules.createNestedObject();
+                nr["protocol"] = s.protocol;
+                nr["peer"] = "";
+                nr["db"] = s.db;
+                nr["addr"] = s.addr;
+                nr["addr_word"] = (s.addrWord != 0u);
+                nr["unit_id"] = s.unitId;
+                nr["area"] = s.area;
+                nr["direction"] = 0;
+                nr["symbol"] = s.name;
+                nr["label"] = s.name;
+                nr["unit"] = s.unit;
+                nr["scale"] = s.scale;
+                nr["bias"] = s.bias;
+            }
+        }
     }
     if (added == 0u) return false;
     configManager.saveSection("sniffer");
@@ -716,6 +768,8 @@ static void csvSampleDecide(const NetSnifferObservation* obs,
             CSV_SAMPLE_SLOTS, sizeof(CsvSampleEntry), MALLOC_CAP_SPIRAM);
         if (!s_sampleEntries) return;   // fallback: log everything
     }
+    const uint32_t now = (uint32_t)millis();
+    portENTER_CRITICAL(&s_sampleMux);
     const uint32_t gen = s_sampleGen.load(std::memory_order_relaxed);
     CsvSampleEntry* e = nullptr;
     for (uint16_t i = 0u; i < CSV_SAMPLE_SLOTS; ++i) {
@@ -745,7 +799,6 @@ static void csvSampleDecide(const NetSnifferObservation* obs,
         e->functionCode = obs->functionCode;
         e->direction = obs->direction;
     }
-    const uint32_t now = (uint32_t)millis();
     if (logRaw && checkRaw) {
         const bool seen = (e->seenMask & 1u) != 0u;
         if (netSnifferSampleDue(seen, now, e->lastRawMs, rawIntervalMs)) {
@@ -758,6 +811,7 @@ static void csvSampleDecide(const NetSnifferObservation* obs,
             e->seenMask |= 2u; e->lastDailyMs = now;
         } else *logDaily = false;
     }
+    portEXIT_CRITICAL(&s_sampleMux);
 }
 
 static bool s_lastObsMatched = false;
@@ -768,7 +822,7 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
     if (!obs) return;
 
     s_lastObsMatched = false;
-    bool loaded, raw = false, daily = false, hasMatch = false;
+    bool loaded, raw = false, daily = false, hasMatch = false, dailyFromRule = false;
     uint32_t rawSampleMs = 0u, dailySampleMs = 0u;
     NetSnifferMatchRule matched = {};
     NetSnifferSymbol matchedSym = {};
@@ -794,6 +848,7 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
                     matched = rs.rules[mi];
                     rs.hits[mi]++;
                     hasMatch = true;
+                    dailyFromRule = true;
                 } else if (hasSym && matchedSym.logDaily) {
                     // Symbol log_daily flag auto-writes the decoded line.
                     matched.protocol = matchedSym.protocol;
@@ -826,12 +881,23 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
     // Check the clock before consuming a sample slot: after boot the first
     // packet must not burn the interval while NTP hasn't synced yet.
     char ts[24];
-    if (!formatTimestamp(ts, sizeof(ts))) return;
+    if (!formatTimestamp(ts, sizeof(ts))) {
+        if (daily && hasMatch) s_dailyClockSkipped.fetch_add(1u, std::memory_order_relaxed);
+        return;
+    }
     char day[12];
     snifferDayFromTs(ts, day);
 
     bool logRaw = false, logDaily = false;
     csvSampleDecide(obs, rawSampleMs, dailySampleMs, raw, daily && hasMatch, &logRaw, &logDaily);
+    if (daily && hasMatch) {
+        if (logDaily) {
+            if (dailyFromRule) s_dailyRuleLines.fetch_add(1u, std::memory_order_relaxed);
+            else s_dailySymbolLines.fetch_add(1u, std::memory_order_relaxed);
+        } else {
+            s_dailyThrottled.fetch_add(1u, std::memory_order_relaxed);
+        }
+    }
     if (!logRaw && !logDaily) return;
 
     if (logRaw) appendRawLine(obs, ts, day, hasSym ? &matchedSym : nullptr,
@@ -897,6 +963,13 @@ void netSnifferCsvResetState() {
     s_lastFlushMs = 0u;
     s_lastScheduledFlushMs = 0u;
     portEXIT_CRITICAL(&s_csvMux);
+    s_dailyRuleLines.store(0u, std::memory_order_relaxed);
+    s_dailySymbolLines.store(0u, std::memory_order_relaxed);
+    s_dailyThrottled.store(0u, std::memory_order_relaxed);
+    s_dailyClockSkipped.store(0u, std::memory_order_relaxed);
+    portENTER_CRITICAL(&s_diagMux);
+    s_lastDailyRow[0] = '\0';
+    portEXIT_CRITICAL(&s_diagMux);
 #endif
 }
 
@@ -1074,6 +1147,110 @@ void netSnifferRxInjectObservation(const NetSnifferObservation* obs) {
     if (len >= sizeof(line)) len = sizeof(line) - 1;
     injectFn(line, len);
     netSnifferNoteRxInject();
+}
+
+
+// ---- Daily CSV diagnostics + read-only destination classifier ----
+uint32_t netSnifferCsvDailyRuleLines() {
+    return s_dailyRuleLines.load(std::memory_order_relaxed);
+}
+uint32_t netSnifferCsvDailySymbolLines() {
+    return s_dailySymbolLines.load(std::memory_order_relaxed);
+}
+uint32_t netSnifferCsvDailyThrottled() {
+    return s_dailyThrottled.load(std::memory_order_relaxed);
+}
+uint32_t netSnifferCsvDailyClockSkipped() {
+    return s_dailyClockSkipped.load(std::memory_order_relaxed);
+}
+bool netSnifferCsvLastDailyLine(char* out, size_t cap) {
+    if (!out || cap == 0u) return false;
+    out[0] = '\0';
+    portENTER_CRITICAL(&s_diagMux);
+    const size_t n = strlen(s_lastDailyRow);
+    const size_t c = (n < cap - 1u) ? n : cap - 1u;
+    memcpy(out, s_lastDailyRow, c);
+    out[c] = '\0';
+    portEXIT_CRITICAL(&s_diagMux);
+    return c > 0u;
+}
+
+void netSnifferIntegrationClassify(const NetSnifferObservation* obs, NetSnifferCsvClass* out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    if (!obs) return;
+#if ENABLE_MODBUS==1
+    bool loaded = false, raw = false, daily = false;
+    uint32_t rawSampleMs = 0u, dailySampleMs = 0u;
+    bool hasMatch = false, viaRule = false, hasSym = false;
+    NetSnifferMatchRule matched = {};
+    NetSnifferSymbol matchedSym = {};
+    auto snapshot = [&]() {
+        portENTER_CRITICAL(&s_cfgMux);
+        const RuleSet& rs = s_ruleSets[s_activeSet];
+        loaded = s_cfgLoaded;
+        raw = rs.rawCsv;
+        daily = rs.dailyCsv;
+        rawSampleMs = rs.rawSampleIntervalMs;
+        dailySampleMs = rs.dailySampleIntervalMs;
+        if (!loaded) { portEXIT_CRITICAL(&s_cfgMux); return; }
+        const int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
+        if (si >= 0) { hasSym = true; matchedSym = rs.symbols[si]; }
+        const int mi = findMatchIndex(rs.rules, rs.count, obs);
+        if (mi >= 0) {
+            matched = rs.rules[mi];
+            hasMatch = true;
+            viaRule = true;
+        } else if (hasSym && matchedSym.logDaily) {
+            matched.protocol = obs->protocol;
+            matched.db = matchedSym.db;
+            matched.addr = matchedSym.addrWord ? (matchedSym.addr * 2u) : matchedSym.addr;
+            matched.addrWord = matchedSym.addrWord;
+            matched.unitId = matchedSym.unitId;
+            matched.area = matchedSym.area;
+            snprintf(matched.label, sizeof(matched.label), "%s", matchedSym.name);
+            snprintf(matched.unit, sizeof(matched.unit), "%s", matchedSym.unit);
+            matched.scale = matchedSym.scale;
+            matched.bias = matchedSym.bias;
+            hasMatch = true;
+            viaRule = false;
+        }
+        portEXIT_CRITICAL(&s_cfgMux);
+    };
+    snapshot();
+    if (!loaded) { netSnifferIntegrationReloadConfig(); snapshot(); }
+    out->raw_enabled = raw;
+    out->daily_enabled = daily;
+    out->daily_source = (daily && hasMatch) ? (viaRule ? 1u : 2u) : 0u;
+    if (out->daily_source) {
+        snprintf(out->label, sizeof(out->label), "%s", matched.label);
+        snprintf(out->unit, sizeof(out->unit), "%s", matched.unit);
+        out->scaled = netSnifferRuleScaledValue(&matched, obs);
+    }
+    out->raw_due = true;
+    out->daily_due = true;
+    const uint32_t now = (uint32_t)millis();
+    portENTER_CRITICAL(&s_sampleMux);
+    if (s_sampleEntries) {
+        const uint32_t gen = s_sampleGen.load(std::memory_order_relaxed);
+        for (uint16_t i = 0u; i < CSV_SAMPLE_SLOTS; ++i) {
+            if (s_sampleEntries[i].gen != gen) continue;
+            if (!csvSampleKeyEq(&s_sampleEntries[i], obs)) continue;
+            const bool seenRaw = (s_sampleEntries[i].seenMask & 1u) != 0u;
+            const bool seenDaily = (s_sampleEntries[i].seenMask & 2u) != 0u;
+            if (raw && rawSampleMs > 0u && seenRaw) {
+                const uint32_t el = (uint32_t)(now - s_sampleEntries[i].lastRawMs);
+                if (el < rawSampleMs) { out->raw_due = false; out->raw_wait_ms = rawSampleMs - el; }
+            }
+            if (daily && hasMatch && dailySampleMs > 0u && seenDaily) {
+                const uint32_t el = (uint32_t)(now - s_sampleEntries[i].lastDailyMs);
+                if (el < dailySampleMs) { out->daily_due = false; out->daily_wait_ms = dailySampleMs - el; }
+            }
+            break;
+        }
+    }
+    portEXIT_CRITICAL(&s_sampleMux);
+#endif
 }
 
 #endif // ENABLE_NET_SNIFFER==1

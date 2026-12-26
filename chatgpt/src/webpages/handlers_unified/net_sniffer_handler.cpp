@@ -21,11 +21,12 @@
 
 extern ConfigManager configManager;
 #include <stdio.h>
+#include <esp_heap_caps.h>
 #include <stdlib.h>
 
 #define NET_SNIFFER_VALUES_DEFAULT_LIMIT 10u
 #define NET_SNIFFER_VALUES_MAX_LIMIT     16u
-#define NET_SNIFFER_VALUES_BUF_SIZE      4000u
+#define NET_SNIFFER_VALUES_BUF_SIZE      8192u
 
 static String netSnifferQueryParam(const String& query, const char* key) {
     size_t klen = strlen(key);
@@ -94,7 +95,9 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     netSnifferSnapshot(&st);
     const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
     const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
-    char buf[1536];
+    char buf[2048];
+    char lastDaily[256] = "";
+    (void)netSnifferCsvLastDailyLine(lastDaily, sizeof(lastDaily));
     int n = snprintf(
         buf, sizeof(buf),
         "{\"ready\":%s,\"worker_running\":%s,\"promiscuous\":%s,"
@@ -105,6 +108,9 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         "\"csv_raw_lines\":%lu,\"csv_daily_lines\":%lu,"
         "\"csv_buffered\":%lu,\"csv_dropped\":%lu,"
         "\"csv_last_ok\":%s,\"csv_last_ms\":%lu,"
+        "\"csv_daily_rule\":%lu,\"csv_daily_symbol\":%lu,"
+        "\"csv_daily_throttled\":%lu,\"csv_daily_clock_skip\":%lu,"
+        "\"csv_last_daily\":\"%s\","
         "\"capture\":{\"frames_seen\":%lu,\"frames_ipv4_tcp\":%lu,"
         "\"frames_unsupported\":%lu,\"frames_queued\":%lu,"
         "\"bytes_queued\":%lu,\"queue_drops\":%lu,\"queue_depth\":%lu},"
@@ -128,6 +134,11 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)netSnifferCsvDroppedLines(),
         netSnifferCsvLastOk() ? "true" : "false",
         (unsigned long)netSnifferCsvLastFlushMs(),
+        (unsigned long)netSnifferCsvDailyRuleLines(),
+        (unsigned long)netSnifferCsvDailySymbolLines(),
+        (unsigned long)netSnifferCsvDailyThrottled(),
+        (unsigned long)netSnifferCsvDailyClockSkipped(),
+        lastDaily,
         (unsigned long)st.capture.framesSeen,
         (unsigned long)st.capture.framesIpv4Tcp,
         (unsigned long)st.capture.framesUnsupported,
@@ -193,14 +204,21 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
         protocol, clientFilter, serverFilter, dirFilter, -1,
         offset, limit, entries, NET_SNIFFER_VALUES_MAX_LIMIT, &total);
 
-    char buf[NET_SNIFFER_VALUES_BUF_SIZE];
+    char* buf = (char*)heap_caps_malloc(NET_SNIFFER_VALUES_BUF_SIZE, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        res.code = 500;
+        res.contentType = F("application/json");
+        res.body = F("{\"error\":\"values buffer unavailable\"}");
+        return;
+    }
     int n = snprintf(
-        buf, sizeof(buf),
+        buf, NET_SNIFFER_VALUES_BUF_SIZE,
         "{\"protocol\":%u,\"offset\":%lu,\"limit\":%lu,\"total\":%lu,"
         "\"count\":%lu,\"values\":[",
         (unsigned)protocol, (unsigned long)offset, (unsigned long)limit,
         (unsigned long)total, (unsigned long)count);
-    if (n < 0 || (size_t)n >= sizeof(buf)) {
+    if (n < 0 || (size_t)n >= NET_SNIFFER_VALUES_BUF_SIZE) {
+        heap_caps_free(buf);
         res.code = 500;
         res.contentType = F("application/json");
         res.body = F("{\"error\":\"values snapshot too large\"}");
@@ -227,7 +245,7 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
         uint8_t cRole = 0u, sRole = 0u;
         (void)netSnifferEndpointLookup(e.key.clientIp, cName, sizeof(cName), &cRole);
         (void)netSnifferEndpointLookup(e.key.peerIp, sName, sizeof(sName), &sRole);
-        char symTail[320] = "";
+        char symTail[640] = "";
         if (hasSym) {
             snprintf(symTail, sizeof(symTail), ",\"sym\":\"%s\",\"su\":\"%s\",\"sv\":%.4g",
                      symName, symUnit, symVal);
@@ -238,8 +256,35 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
                  "\"cr\":\"%s\",\"sr\":\"%s\"",
                  cip, (unsigned)e.key.clientPort, (unsigned)e.key.direction,
                  cName, sName, netSnifferRoleTag(cRole), netSnifferRoleTag(sRole));
+        NetSnifferObservation cobs = {};
+        cobs.peerIp = e.key.peerIp; cobs.ms = e.lastMs;
+        cobs.offset = e.key.offset; cobs.value32 = e.value32;
+        cobs.peerPort = e.key.peerPort; cobs.address = e.key.address;
+        cobs.value = e.value; cobs.dbNumber = e.key.dbNumber;
+        cobs.dataLength = e.dataLength; cobs.protocol = e.key.protocol;
+        cobs.quality = e.quality; cobs.unitId = e.key.unitId;
+        cobs.functionCode = e.key.functionCode; cobs.kind = e.key.kind;
+        cobs.exceptionCode = e.exceptionCode; cobs.errorClass = e.errorClass;
+        cobs.area = e.key.area; cobs.clientIp = e.key.clientIp;
+        cobs.clientPort = e.key.clientPort; cobs.direction = e.key.direction;
+        NetSnifferCsvClass cls;
+        netSnifferIntegrationClassify(&cobs, &cls);
+        size_t stLen = strlen(symTail);
+        int cw = snprintf(symTail + stLen, sizeof(symTail) - stLen,
+                 ",\"re\":%u,\"ds\":%u,\"rdy\":%u,\"ddy\":%u,\"rwt\":%lu,\"dwt\":%lu",
+                 cls.raw_enabled ? 1u : 0u, (unsigned)cls.daily_source,
+                 cls.raw_due ? 1u : 0u, cls.daily_due ? 1u : 0u,
+                 (unsigned long)cls.raw_wait_ms, (unsigned long)cls.daily_wait_ms);
+        if (cw >= 0 && (size_t)cw < sizeof(symTail) - stLen) {
+            stLen += (size_t)cw;
+            if (cls.daily_source) {
+                snprintf(symTail + stLen, sizeof(symTail) - stLen,
+                         ",\"dly\":\"%s\",\"du\":\"%s\",\"dsv\":%.4g",
+                         cls.label, cls.unit, cls.scaled);
+            }
+        }
         int w = snprintf(
-            buf + pos, sizeof(buf) - pos,
+            buf + pos, NET_SNIFFER_VALUES_BUF_SIZE - pos,
             "%s{\"p\":%u,\"k\":%u,\"ip\":\"%s\",\"pp\":%u,\"u\":%u,\"f\":%u,"
             "\"a\":%u,\"db\":%u,\"o\":%lu,\"ad\":%u,\"v\":%u,\"v32\":%lu,"
             "\"dl\":%u,\"q\":%u,\"c\":%lu,\"t0\":%lu,\"t1\":%lu,\"e\":%u,\"ec\":%u%s}",
@@ -253,24 +298,26 @@ void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
             (unsigned)e.quality, (unsigned long)e.count,
             (unsigned long)e.firstMs, (unsigned long)e.lastMs,
             (unsigned)e.exceptionCode, (unsigned)e.errorClass, symTail);
-        if (w < 0 || (size_t)w >= sizeof(buf) - pos) {
+        if (w < 0 || (size_t)w >= NET_SNIFFER_VALUES_BUF_SIZE - pos) {
             overflow = true;
             break;
         }
         pos += (size_t)w;
     }
     if (!overflow) {
-        int tail = snprintf(buf + pos, sizeof(buf) - pos, "]}");
-        if (tail < 0 || (size_t)tail >= sizeof(buf) - pos) overflow = true;
+        int tail = snprintf(buf + pos, NET_SNIFFER_VALUES_BUF_SIZE - pos, "]}");
+        if (tail < 0 || (size_t)tail >= NET_SNIFFER_VALUES_BUF_SIZE - pos) overflow = true;
         else pos += (size_t)tail;
     }
     if (overflow) {
+        heap_caps_free(buf);
         res.code = 500;
         res.contentType = F("application/json");
         res.body = F("{\"error\":\"values snapshot too large\"}");
         return;
     }
     res.sendJson(String(buf));
+    heap_caps_free(buf);
 }
 
 void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
@@ -280,6 +327,7 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["enabled"] = (sec.is<JsonObject>()) ? (sec["enabled"] | true) : true;
     doc["raw_csv"] = (sec.is<JsonObject>()) ? (sec["raw_csv"] | false) : false;
     doc["daily_csv"] = (sec.is<JsonObject>()) ? (sec["daily_csv"] | true) : true;
+    doc["auto_rule_new_symbols"] = (sec.is<JsonObject>()) ? (sec["auto_rule_new_symbols"] | false) : false;
     if (sec.is<JsonObject>()) {
         const uint32_t legacyInterval = (uint32_t)(sec["sample_interval_s"] | 0u);
         JsonVariant rawV = sec["raw_sample_interval_s"];
@@ -359,6 +407,7 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     }
     const JsonVariant cur = configManager.getSection("sniffer");
     const bool curEnabled = cur.is<JsonObject>() ? (bool)(cur["enabled"] | true) : true;
+    const bool curAutoRule = cur.is<JsonObject>() ? (bool)(cur["auto_rule_new_symbols"] | false) : false;
     const bool newEnabled = in.containsKey("enabled") ? (bool)(in["enabled"] | curEnabled) : curEnabled;
     SpiRamJsonDocument out(32768);
     JsonObject sec = out.createNestedObject("sniffer");
@@ -374,6 +423,7 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     if (dailySampleS > 86400u) dailySampleS = 86400u;
     sec["raw_sample_interval_s"] = rawSampleS;
     sec["daily_sample_interval_s"] = dailySampleS;
+    sec["auto_rule_new_symbols"] = in["auto_rule_new_symbols"] | curAutoRule;
     JsonArray rules = sec.createNestedArray("rules");
     if (in["rules"].is<JsonArray>()) {
         uint8_t count = 0u;
@@ -401,11 +451,11 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
             char safeUnit[12];
             snprintf(safeLabel, sizeof(safeLabel), "%s", label);
             for (char* p = safeLabel; *p; ++p) {
-                if (*p == ',' || *p == '\r' || *p == '\n') *p = ' ';
+                if (*p == ',' || *p == '\r' || *p == '\n' || *p == '"' || *p == '\\') *p = ' ';
             }
             snprintf(safeUnit, sizeof(safeUnit), "%s", (const char*)(r["unit"] | ""));
             for (char* p = safeUnit; *p; ++p) {
-                if (*p == ',' || *p == '\r' || *p == '\n') *p = ' ';
+                if (*p == ',' || *p == '\r' || *p == '\n' || *p == '"' || *p == '\\') *p = ' ';
             }
             const char* peerText = (const char*)(r["peer"] | "");
             if (peerText && peerText[0] && netSnifferParseIpv4(peerText) == 0u) {
@@ -714,7 +764,7 @@ void handleNetSnifferResetPost(HttpRequest& req, HttpResponse& res) {
     (void)sharedWebClearReceivedBuffer(cleared);
     netSnifferCsvResetState();
     const String defaults = F("{\"sniffer\":{\"enabled\":false,\"raw_csv\":false,\"daily_csv\":true,"
-                             "\"raw_sample_interval_s\":0,\"daily_sample_interval_s\":0,\"rules\":[],\"symbols\":[],\"endpoints\":[]}}");
+                             "\"raw_sample_interval_s\":0,\"daily_sample_interval_s\":0,\"auto_rule_new_symbols\":false,\"rules\":[],\"symbols\":[],\"endpoints\":[]}}");
     const bool saved = configManager.replaceSnifferSectionJson(defaults) && configManager.saveSection("sniffer");
     netSnifferIntegrationReloadConfig();
     if (!saved) {

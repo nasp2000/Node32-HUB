@@ -36,6 +36,21 @@ bool netSnifferAutoLearnFromDevices();
 // condition that writes the daily CSV); used to highlight the injected RX line.
 bool netSnifferIntegrationLastObservationMatched();
 
+// Read-only CSV destination preview for one observation (Observed values UI).
+struct NetSnifferCsvClass {
+    bool raw_enabled;
+    bool daily_enabled;
+    uint8_t daily_source;    // 0 none, 1 rule, 2 log_daily symbol
+    bool raw_due;            // log now vs throttled by raw_sample_interval_s
+    bool daily_due;
+    uint32_t raw_wait_ms;    // remaining throttle (0 when due)
+    uint32_t daily_wait_ms;
+    char label[24];
+    char unit[12];
+    double scaled;
+};
+void netSnifferIntegrationClassify(const NetSnifferObservation* obs, NetSnifferCsvClass* out);
+
 // Queue one observation: raw SNIFFER day CSV (all observations) and/or matched
 // rules to the standard MODBUS day CSV. Writes happen on flush/overflow.
 void netSnifferCsvLogObservation(const NetSnifferObservation* obs);
@@ -54,6 +69,11 @@ uint32_t netSnifferCsvBufferedBytes();
 uint32_t netSnifferCsvDroppedLines();
 bool netSnifferCsvLastOk();
 uint32_t netSnifferCsvLastFlushMs();
+uint32_t netSnifferCsvDailyRuleLines();
+uint32_t netSnifferCsvDailySymbolLines();
+uint32_t netSnifferCsvDailyThrottled();
+uint32_t netSnifferCsvDailyClockSkipped();
+bool netSnifferCsvLastDailyLine(char* out, size_t cap);
 // Per-rule match counters (order matches active rule array); returns copied count.
 uint8_t netSnifferRuleHits(uint32_t* out, uint8_t maxCount);
 // Endpoint dictionary lookup (IP -> sanitized name + role). Returns true when found.

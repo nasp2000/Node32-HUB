@@ -436,6 +436,7 @@ static const ApiRow API_ROWS_18[] PROGMEM = {
   {F_NET_SNIFFER, 'G', "/api/net-sniffer/hits", "apiRefDescANetSnifferHits", "Sniffer hit counters"},
   {F_NET_SNIFFER, 'G', "/api/net-sniffer/flows", "apiRefDescANetSnifferFlows", "Sniffer network flows"},
   {F_NET_SNIFFER, 'G', "/api/net-sniffer/learn", "apiRefDescANetSnifferLearn", "Sniffer learned data"},
+  {F_NET_SNIFFER, 'P', "/api/net-sniffer/reset", "apiRefDescANetSnifferReset", "Stops capture, clears runtime/RX/counters and restores default sniffer config"},
 };
 static const ApiRow API_ROWS_19[] PROGMEM = {
   {F_CAN, 'G', "/api/can/status", "apiRefDescACanStatus", "CAN bus status"},
@@ -542,7 +543,7 @@ static const ApiSec API_SECS[] PROGMEM = {
   {F_DO_OUT, "apiRefSecDigitalOut", "Digital Outputs", API_ROWS_15, 3 },
   {F_IR, "apiRefSecIr", "IR / Climate", API_ROWS_16, 19 },
   {F_WEATHER, "apiRefSecWeather", "Weather", API_ROWS_17, 4 },
-  {F_NET_SNIFFER, "apiRefSecNetSniffer", "Network Sniffer", API_ROWS_18, 8 },
+  {F_NET_SNIFFER, "apiRefSecNetSniffer", "Network Sniffer", API_ROWS_18, 9 },
   {F_CAN, "apiRefSecCan", "CAN Bus", API_ROWS_19, 6 },
   {F_DUALFILE, "apiRefSecDualfile", "Dual File Manager", API_ROWS_20, 7 },
   {F_TDK, "apiRefSecTdk", "TDK-Lambda", API_ROWS_21, 17 },

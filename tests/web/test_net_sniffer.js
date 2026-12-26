@@ -43,7 +43,9 @@ function makeEntry(i, protocol) {
     t0: 1000 + i,
     t1: 2000 + i,
     e: 0,
-    ec: 0
+    ec: 0,
+    re: 1, ds: (i % 2) ? 1 : 2, rdy: 1, ddy: (i % 2) ? 1 : 0,
+    rwt: 0, dwt: 45000, dly: 'Daily ' + i, du: 'C', dsv: 14.5 + i
   };
 }
 
@@ -66,6 +68,8 @@ function makeStatus(version, ready, promiscuous) {
     csv_dropped: 0,
     csv_last_ok: true,
     csv_last_ms: 12000,
+    csv_daily_rule: 5, csv_daily_symbol: 3, csv_daily_throttled: 2,
+    csv_daily_clock_skip: 1, csv_last_daily: 'ts,dev,unit,4,0,UINT16,0,label,42,C,1,0,1',
     capture: {
       frames_seen: 120, frames_ipv4_tcp: 90, frames_unsupported: 30,
       frames_queued: 80, bytes_queued: 54000, queue_drops: 1, queue_depth: 3
@@ -160,6 +164,16 @@ function text(doc, id) {
   assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
   assertEq(text(doc, 'snifferCsvLines'), '5 / 3', 'CSV raw / daily lines');
   assertEq(text(doc, 'snifferDiag'), '4 / 5 / 6 · 1', 'parser diagnostics / unknown flows');
+  assert(text(doc, 'snifferCsvDiag').indexOf('daily rule: 5') >= 0, 'status exposes daily rule count');
+  assert(text(doc, 'snifferCsvDiag').indexOf('symbol: 3') >= 0, 'status exposes daily symbol count');
+  assert(text(doc, 'snifferCsvDiag').indexOf('throttled: 2') >= 0, 'status exposes daily throttled count');
+  assertEq(text(doc, 'snifferLastDaily'), 'ts,dev,unit,4,0,UINT16,0,label,42,C,1,0,1', 'last daily row from status');
+  var firstValRow = doc.querySelector('#snifferBody tr');
+  assert(firstValRow.textContent.indexOf('RAW') >= 0, 'observed value shows RAW destination');
+  assert(firstValRow.textContent.indexOf('DAILY') >= 0, 'observed value shows DAILY destination');
+  assert(firstValRow.textContent.indexOf('DAILY (symbol)') >= 0, 'daily symbol destination label');
+  assert(firstValRow.textContent.indexOf('throttled 45s') >= 0, 'daily interval throttled remaining seconds');
+  assert(!!firstValRow.querySelector('.sniffer-val-to-rule'), 'observed row has +rule button');
   assert(doc.getElementById('snifferReset') && doc.getElementById('snifferReset').title.length > 0, 'Reset button with tooltip');
   assert(text(doc, 'snifferCsvState').indexOf('OK @12s / 128 B / 0 drops') === 0, 'CSV flush state');
   assertEq(text(doc, 'snifferEnable'), 'Deactivate sniffer', 'enabled state shows deactivate');
@@ -325,10 +339,12 @@ function text(doc, id) {
   win.__MOCK_API__['/api/net-sniffer/config'] = {
     success: true, raw_csv: true, daily_csv: false,
     raw_sample_interval_s: 60, daily_sample_interval_s: 15,
+    auto_rule_new_symbols: true,
     rules: [{ protocol: 2, db: 14000, addr: 0, label: 'temp', unit: 'C', scale: 0.1, bias: 0 }]
   };
   win.snifferLoadConfig();
   await wait(50);
+  assertEq(doc.getElementById('snifferAutoRuleSym').checked, true, 'auto rule flag loaded');
   assertEq(doc.getElementById('snifferRawCsv').checked, true, 'raw_csv loaded');
   assertEq(doc.getElementById('snifferDailyCsv').checked, false, 'daily_csv loaded');
   assertEq(doc.getElementById('snifferRawSampleInterval').value, '60', 'raw sample interval loaded');
@@ -362,6 +378,7 @@ function text(doc, id) {
   assertEq(saved.raw_csv, true, 'saved raw_csv');
   assertEq(saved.daily_csv, false, 'saved daily_csv');
   assertEq(saved.raw_sample_interval_s, 60, 'saved raw_sample_interval_s');
+  assertEq(saved.auto_rule_new_symbols, true, 'saved auto_rule_new_symbols');
   assertEq(saved.daily_sample_interval_s, 30, 'saved daily_sample_interval_s');
   assertEq(saved.rules.length, 1, 'saved rules length');
   assertEq(saved.rules[0].protocol, 1, 'saved protocol');
@@ -530,6 +547,21 @@ function text(doc, id) {
   assertEq(lastRule.querySelector('[data-k="symbol"]').value, 'learned.temp', 'rules-for-all symbol ref');
   assert(lastRule.querySelector('[data-k="direction"]'), 'direction select present');
 
+  // Bulk daily buttons and Rules-for-observed prefill.
+  var symCbs = doc.querySelectorAll('#snifferSymbolsBody input[data-k="log_daily"]');
+  assert(symCbs.length > 0, 'symbols rendered for bulk daily');
+  for (var di = 0; di < symCbs.length; ++di) symCbs[di].checked = false;
+  win.snifferToggleAllDaily(true);
+  var onCount = doc.querySelectorAll('#snifferSymbolsBody input[data-k="log_daily"]:checked').length;
+  assertEq(onCount, symCbs.length, 'Daily all ON checks all symbols');
+  assert(text(doc, 'snifferSymDailyCount').indexOf('/' + String(symCbs.length)) >= 0, 'daily symbol count rendered');
+  win.snifferToggleAllDaily(false);
+  assertEq(doc.querySelectorAll('#snifferSymbolsBody input[data-k="log_daily"]:checked').length, 0, 'Daily all OFF clears');
+  var rulesBefore = doc.querySelectorAll('#snifferRulesBody tr').length;
+  win.snifferAddRuleFromValue({ p: 2, ip: '10.10.10.2', db: 1, o: 6, u: 0, a: 132, sym: 'S7 Sim.Word 3', su: 'C' });
+  assertEq(doc.querySelectorAll('#snifferRulesBody tr').length, rulesBefore + 1, '+rule adds prefilled rule row');
+  assert(doc.getElementById('snifferTabRules').classList.contains('active'), '+rule switches to rules tab');
+
   // i18n parity on the real asset: every data-i18n/t() key exists in EN and PT.
   var asset = fs.readFileSync(ASSET, 'utf8');
   function dict(src) {
@@ -546,6 +578,7 @@ function text(doc, id) {
   var allowSame = {
     snifferProtoModbus: 1, snifferProtoS7: 1, snifferQualityOk: 1,
     snifferKindS7Setup: 1, snifferKindS7Read: 1, snifferKindS7Write: 1,
+    snifferBtnSymDailyOn: 1, snifferBtnSymDailyOff: 1, snifferIntervalDue: 1,
     snifferGuessHttp: 1, snifferGuessSsh: 1, snifferGuessOpcUa: 1, snifferGuessEnip: 1,
     snifferGuessDnp3: 1, snifferGuessIec104: 1, snifferGuessMc: 1, snifferGuessSmb: 1,
     snifferGuessMqtt: 1, snifferGuessTelnet: 1, snifferGuessFtp: 1, snifferGuessSmtp: 1,
