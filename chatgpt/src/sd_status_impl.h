@@ -292,6 +292,24 @@ bool sdcardBegin() {
     _sdStatus = 0;
     _sdMounted = true;
     Serial.println(F(" ✅ SDMMC montado com sucesso!"));
+
+    // Ensure the system folder (/{sys}) exists immediately at boot / hot-plug,
+    // before any data write — even when a USB pen is absent or takes the CSV sink.
+    {
+        String sys = configManager.getSdcardName();
+        if (sys.isEmpty()) sys = configManager.getSystemName();
+        if (sys.isEmpty()) sys = "SD_LOG";
+        String sysFolder = String("/") + sys;
+        if (sdMutexLock(pdMS_TO_TICKS(1500))) {
+            if (!SD_MMC.exists(sysFolder.c_str())) {
+                const bool okDir = SD_MMC.mkdir(sysFolder.c_str());
+                sendVirtualMessage(String(F("SD: system folder ")) + sysFolder +
+                                   (okDir ? String(F(" created")) : String(F(" create FAILED"))),
+                                   okDir ? INFO : WARN);
+            }
+            sdMutexUnlock();
+        }
+    }
     
     // Load total write counters from NVS
     Preferences prefs;

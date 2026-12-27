@@ -8,6 +8,7 @@
 #include "doctest.h"
 
 #include "email_validation.h"
+#include "network_egress.h"
 
 #include <string>
 
@@ -80,4 +81,12 @@ TEST_CASE("match the inline JS rule used by the alerts page") {
     const char* bad[] = {"a@", "@b.com", "a@b", "a@b.c", "a b@c.com", "a@b.com, x@", ""};
     for (size_t i = 0; i < sizeof(ok) / sizeof(ok[0]); i++) CHECK(emailListLooksValid(ok[i]));
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) CHECK_FALSE(emailListLooksValid(bad[i]));
+}
+
+
+TEST_CASE("outbound egress prefers WiFi when both interfaces are up (email route)") {
+    CHECK(networkPreferEgress(true, true) == NetworkEgress::WiFi);       // static ETH must not steal email
+    CHECK(networkPreferEgress(true, false) == NetworkEgress::WiFi);
+    CHECK(networkPreferEgress(false, true) == NetworkEgress::Ethernet);  // fallback only
+    CHECK(networkPreferEgress(false, false) == NetworkEgress::None);
 }

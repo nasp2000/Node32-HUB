@@ -1263,7 +1263,8 @@ bool smtpSendEmail(
 
     sendVirtualMessage(buildMessage("SMTP: connecting to %s:%d", server.c_str(), port), DEBUG);
     if (!client->connect(server.c_str(), port)) {
-        sendVirtualMessage(F("SMTP: connect failed"), ERROR);
+        sendVirtualMessage(String(F("SMTP: connect failed ")) + server + String(":") + String(port) +
+                           String(F(" via ")) + emailTransportActiveLabel(), ERROR);
         smtpErrorSet("connect", server.c_str());
         delete client;
         return false;

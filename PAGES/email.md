@@ -260,3 +260,7 @@ gathers the whole day:
 ## EMAILDAY + USB pen (2026-12-23)
 - **Daily only:** EMAILDAY never attaches raw `SNIFFER_*.csv` files (SMTP and Google filters reject `_sniffer_`/`sniffer_`). Only daily CSVs (e.g. `MODBUS_DD-MM-YYYY.csv`) ride the email.
 - **USB-first CSV sink:** when a USB pen is mounted, the daily CSV lives on USB while report builders/EMAILDAY list SD. `_emailDayAppendSources()` flushes the sniffer buffer and stages the day's non-raw USB CSVs to SD before building the report/listing attachments, so EMAILDAY works with the pen plugged in.
+
+## Outbound egress with static Ethernet + WiFi (2026-12-27)
+- `emailTransportGetTlsTransportKind()` prefers **WiFi** when connected (`networkPreferEgress`), Ethernet only as fallback (same behavior as `email_transport.h`); before creating/configuring the client, `emailTransportSelectEgressRoute()` sets lwIP's default netif to `WIFI_STA_DEF` (or `ETH_DEF` fallback) so a static Ethernet netif cannot steal DNS/TCP outbound traffic and cause `SMTP: connect failed`.
+- Connect failure log now includes `server:port via <transport>` to distinguish future DNS/route/TLS issues.

@@ -391,3 +391,5 @@ and `sdGettingStatus` (initial "Getting status..." cell), `sdUnmountConfirm`
 | Storage engine / PSRAM / cleanup | `chatgpt/src/runtime_storage.cpp`, `psram_vfs.cpp`, `flash_fallback_cleanup.h`, `log.cpp` (LittleFS mirror), `sdcard.{h,cpp}` |
 | Email / day commands | `manage_email_impl.h`, `runtime_email.cpp`, `command_executor.cpp:550` |
 | Self-test manifest | `test_manifest_handler.cpp:264` (`PAGE("/sdcard", ENABLE_PAGE_SDCARD)`) |
+## System folder created at mount (2026-12-27)
+- On every successful SD mount (boot or 30 s hot-plug auto-mount), `sdcardBegin()` now creates `/<sys>` immediately (`configManager.getSdcardName()`, fallback system name / `SD_LOG`) instead of waiting for the first CSV write — so `/files` shows the system folder at boot even with no USB pen and before any telemetry arrives. Logs `SD: system folder /<sys> created` only when newly created.

@@ -5,6 +5,10 @@
 #include <WiFiClientSecure.h>
 #include "feature_flags.h"
 #include "eth_w5500.h"
+#include "network_egress.h"
+#if defined(ESP_PLATFORM)
+#include <esp_netif.h>
+#endif
 
 enum class EmailTlsTransportKind : uint8_t {
     None = 0,
@@ -31,13 +35,30 @@ inline bool emailTransportHasEthernetConnectivity() {
 }
 
 inline EmailTlsTransportKind emailTransportGetTlsTransportKind() {
-    if (emailTransportHasWiFiConnectivity()) {
-        return EmailTlsTransportKind::WiFi;
+    switch (networkPreferEgress(emailTransportHasWiFiConnectivity(),
+                                emailTransportHasEthernetConnectivity())) {
+        case NetworkEgress::WiFi:     return EmailTlsTransportKind::WiFi;
+        case NetworkEgress::Ethernet: return EmailTlsTransportKind::EthernetPlain;
+        default:                      return EmailTlsTransportKind::None;
     }
-    if (emailTransportHasEthernetConnectivity()) {
-        return EmailTlsTransportKind::EthernetPlain;
+}
+
+// Force lwIP's default netif to match the transport chosen above. Without this a
+// static Ethernet netif can capture the default route (DNS/SYN) while WiFi is
+// up, so WiFiClientSecure connects out of the wrong interface and times out.
+inline void emailTransportSelectEgressRoute() {
+    const EmailTlsTransportKind kind = emailTransportGetTlsTransportKind();
+    if (kind == EmailTlsTransportKind::None) return;
+#if defined(ESP_PLATFORM) && ENABLE_ETHERNET==1
+    const char* ifKey = (kind == EmailTlsTransportKind::WiFi) ? "WIFI_STA_DEF" : "ETH_DEF";
+    esp_netif_t* nif = esp_netif_get_handle_from_ifkey(ifKey);
+    if (nif) (void)esp_netif_set_default_netif(nif);
+#elif defined(ESP_PLATFORM)
+    if (kind == EmailTlsTransportKind::WiFi) {
+        esp_netif_t* nif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+        if (nif) (void)esp_netif_set_default_netif(nif);
     }
-    return EmailTlsTransportKind::None;
+#endif
 }
 
 inline bool emailTransportCanCreateTlsClient() {
@@ -129,6 +150,7 @@ inline bool emailTransportConfigureTlsClient(WiFiClientSecure &client,
 // --- Generic transport-agnostic client (WiFi or Ethernet) ---
 
 inline Client* emailTransportCreateClient(const EmailTlsClientConfig &config) {
+    emailTransportSelectEgressRoute();
     EmailTlsTransportKind kind = emailTransportGetTlsTransportKind();
     if (kind == EmailTlsTransportKind::WiFi) {
         return emailTransportCreateTlsClient(config);
@@ -142,6 +164,7 @@ inline Client* emailTransportCreateClient(const EmailTlsClientConfig &config) {
 }
 
 inline bool emailTransportConfigureClient(Client &client, const EmailTlsClientConfig &config) {
+    emailTransportSelectEgressRoute();
     EmailTlsTransportKind kind = emailTransportGetTlsTransportKind();
     if (kind == EmailTlsTransportKind::WiFi) {
         WiFiClientSecure &sec = static_cast<WiFiClientSecure&>(client);
