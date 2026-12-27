@@ -119,17 +119,22 @@ static bool ethernetBootstrapHandleClient() {
     bool isRawGrblPsramUpload = method == F("POST") && path == F("/api/grbl/psram-upload");
     if (contentLength > 0 && !isRawFirmwareUpload && !isRawGrblUpload && !isRawGrblPsramUpload) {
         body.reserve(contentLength);
-        // API JSON payloads arrive in one TCP segment (< 1460 B); 300 ms is very generous.
-        // The old 1500 ms deadline wasted time on misbehaving or slow clients.
-        unsigned long deadline = millis() + 300UL;
+        // Small API JSON payloads fit one TCP segment (< 1460 B); larger configs
+        // (e.g. sniffer rules/symbols up to 16 KB) span several segments and need
+        // time for the W5500 RX buffer to drain. Read in chunks to cut SPI overhead.
+        unsigned long deadline = millis() + (contentLength > 1460 ? 3000UL : 300UL);
+        char rxChunk[256];
         while ((int)body.length() < contentLength && millis() < deadline) {
-            while (client.available() && (int)body.length() < contentLength) {
-                body += (char)client.read();
+            int avail = client.available();
+            if (avail > 0) {
+                int want = contentLength - (int)body.length();
+                int n = (avail < want) ? avail : want;
+                if (n > (int)sizeof(rxChunk)) n = (int)sizeof(rxChunk);
+                int got = client.read((uint8_t*)rxChunk, (size_t)n);
+                for (int i = 0; i < got; ++i) body += rxChunk[i];
+            } else {
+                delay(1);
             }
-            if ((int)body.length() >= contentLength) {
-                break;
-            }
-            delay(1);
         }
     }
 

@@ -189,3 +189,12 @@ TEST_CASE("a registered API route is reachable over Ethernet (shared registry)")
     // bootstrap handlers (body accumulation), so they must still be present.
     CHECK(hasAll(eth, {"path == F(\"/api/do/set\")", "path == F(\"/api/do/config\")"}));
 }
+
+TEST_CASE("Ethernet HTTP body reader handles multi-segment JSON payloads") {
+    const std::string eth = readSrc("ethernet_bootstrap_routes.h");
+    // Sniffer configs (up to 16 KB rules+symbols) span several TCP segments and
+    // exceed the single-segment (< 1460 B) fast path; keep the extended deadline
+    // and chunked read so Save does not truncate the JSON body.
+    CHECK(eth.find("contentLength > 1460 ? 3000UL : 300UL") != std::string::npos);
+    CHECK(eth.find("client.read((uint8_t*)rxChunk") != std::string::npos);
+}
