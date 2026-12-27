@@ -49,6 +49,34 @@
   #define USB_HOST_TINYUSB_AVAILABLE 0
 #endif
 
+// Maximum USB interfaces described per device slot (alt 0).
+#ifndef USB_HOST_MAX_INTERFACES
+  #define USB_HOST_MAX_INTERFACES 4
+#endif
+
+// Generic transfer results (>=0 is the transferred byte count).
+#define USB_XFER_ERR_INVALID (-1)
+#define USB_XFER_ERR_UNSUP   (-2)
+#define USB_XFER_ERR_TIMEOUT (-3)
+#define USB_XFER_ERR_IO      (-4)
+#define USB_XFER_ERR_GONE    (-5)
+#define USB_XFER_ERR_STALL   (-6)
+
+// One alternate-0 interface of the active configuration.
+struct UsbHostIfaceInfo {
+    uint8_t  iface_num;
+    uint8_t  alt;
+    uint8_t  iface_class;
+    uint8_t  iface_subclass;
+    uint8_t  iface_protocol;
+    uint8_t  in_ep_addr;
+    uint8_t  out_ep_addr;
+    uint8_t  in_ep_type;     // USB_TRANSFER_TYPE_BULK / USB_TRANSFER_TYPE_INTR
+    uint8_t  out_ep_type;
+    uint16_t in_ep_mps;
+    uint16_t out_ep_mps;
+};
+
 // UsbCdcDevice stub for when USB Host is disabled
 #if ENABLE_USB_HOST == 0
 struct UsbCdcDevice {
@@ -68,6 +96,9 @@ struct UsbCdcDevice {
     uint8_t  iface_protocol;
     uint8_t  in_ep_addr;
     uint8_t  out_ep_addr;
+    uint8_t  data_kind;      // 0=CDC serial, 1=generic (HID/vendor), 2=MSC
+    uint8_t  num_ifaces;
+    UsbHostIfaceInfo ifaces[USB_HOST_MAX_INTERFACES];
 };
 #endif
 
@@ -119,8 +150,11 @@ struct UsbCdcDevice {
     uint8_t  iface_class;        // Active interface class.
     uint8_t  iface_subclass;     // Active interface subclass.
     uint8_t  iface_protocol;     // Active interface protocol.
-    uint8_t  in_ep_addr;         // Active bulk IN endpoint address.
-    uint8_t  out_ep_addr;        // Active bulk OUT endpoint address.
+    uint8_t  in_ep_addr;         // Active IN endpoint address (bulk/interrupt).
+    uint8_t  out_ep_addr;        // Active OUT endpoint address (bulk/interrupt).
+    uint8_t  data_kind;          // 0=CDC serial, 1=generic (HID/vendor), 2=MSC.
+    uint8_t  num_ifaces;         // Alternate-0 interfaces in the active config.
+    UsbHostIfaceInfo ifaces[USB_HOST_MAX_INTERFACES];
 };
 
 // Aggregate stats for the web status page.
@@ -234,6 +268,24 @@ bool usbHostSetLineCoding(uint8_t slot, uint32_t baud, uint8_t data_bits,
 // For CH340 devices, this uses vendor MODEM_CTRL (0xA4).
 bool usbHostSetDtrRts(uint8_t slot, bool dtr, bool rts);
 
+// True when ep_addr (non-zero, direction bit included) belongs to an interface
+// claimed for this slot (bulk/interrupt endpoint table).
+bool usbHostSlotHasEndpoint(uint8_t slot, uint8_t ep_addr);
+
+// Generic EP0 control transfer. setup is the raw 8-byte setup packet. For IN
+// (bmRequestType & 0x80), response bytes go to data (up to dataCap) and
+// *actualOut gets the transferred count (never more than wLength). For OUT,
+// data holds wLength payload bytes and *actualOut is 0. Returns 0 on success
+// or a negative USB_XFER_ERR_* value.
+int usbHostControlTransfer(uint8_t slot, const uint8_t setup[8], uint8_t* data,
+                           size_t dataCap, size_t* actualOut, uint32_t timeoutMs);
+
+// Generic bulk/interrupt transfer on a claimed endpoint. Direction comes from
+// ep_addr bit 7 (IN = device-to-host into buf, OUT = host-to-device from buf).
+// Returns the transferred byte count (>=0) or a negative USB_XFER_ERR_* value.
+int usbHostEndpointTransfer(uint8_t slot, uint8_t ep_addr, void* buf, size_t len,
+                            uint32_t timeoutMs);
+
 // Diagnostic helpers for web/API status.
 const char* usbHostBackendName();
 const char* usbHostLastError();
@@ -290,5 +342,9 @@ static inline uint32_t    usbHostBeginRuns()                       { return 0; }
 static inline void        usbHostCancelPendingBegin()              {}
 static inline void        usbHostClearBeginCancelled()             {}
 static inline const char* usbChipName(uint16_t, uint16_t)          { return "USB-UART"; }
+static inline bool        usbHostSlotHasEndpoint(uint8_t, uint8_t)   { return false; }
+static inline int         usbHostControlTransfer(uint8_t, const uint8_t[8], uint8_t*, size_t,
+                                                 size_t* out, uint32_t) { if (out) *out = 0; return USB_XFER_ERR_UNSUP; }
+static inline int         usbHostEndpointTransfer(uint8_t, uint8_t, void*, size_t, uint32_t) { return USB_XFER_ERR_UNSUP; }
 
 #endif // ENABLE_USB_HOST

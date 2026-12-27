@@ -48,6 +48,7 @@ static constexpr int32_t USBIP_ERR_EIO = -5;
 static constexpr int32_t USBIP_ERR_EAGAIN = -11;
 static constexpr int32_t USBIP_ERR_ENOTSUP = -95;
 static constexpr int32_t USBIP_ERR_EACCES = -13;
+static constexpr int32_t USBIP_ERR_EPIPE = -32;
 
 static constexpr uint32_t USBIP_ST_OK = 0x00;
 static constexpr uint32_t USBIP_ST_NA = 0x01;
@@ -155,6 +156,7 @@ struct UsbIpExportedDevice {
     uint8_t devClass;
     uint8_t devSubClass;
     uint8_t devProto;
+    uint8_t dataKind;
 };
 
 struct UsbIpRxBridge {
@@ -163,7 +165,6 @@ struct UsbIpRxBridge {
     uint16_t head;
     uint16_t tail;
     uint8_t* data;
-    portMUX_TYPE lock;
 };
 
 static TaskHandle_t s_serverTask = nullptr;
@@ -171,9 +172,12 @@ static volatile bool s_running = false;
 static int s_listenFd = -1;
 static UsbIpRuntimeConfig s_runtimeCfg = {true, USBIP_SERVER_PORT_DEFAULT, USBIP_RECV_TIMEOUT_MS_DEFAULT, USBIP_IN_WAIT_TIMEOUT_MS_DEFAULT, false};
 static UsbIpServerStats s_stats = {false, USBIP_SERVER_PORT_DEFAULT, 0, 0, 0, 0, 0, 0, false};
-static UsbIpRxBridge s_rxBridge = {false, 0, 0, 0, nullptr, portMUX_INITIALIZER_UNLOCKED};
-static SemaphoreHandle_t s_rxDataSem = nullptr;
-static SemaphoreHandle_t s_importSessionLock = nullptr;
+static portMUX_TYPE s_statsLock = portMUX_INITIALIZER_UNLOCKED;
+static UsbIpRxBridge s_rxBridge[USB_HOST_MAX_CDC_DEVICES] = {};
+static portMUX_TYPE s_rxBridgeLock = portMUX_INITIALIZER_UNLOCKED;
+static SemaphoreHandle_t s_rxDataSem[USB_HOST_MAX_CDC_DEVICES] = {};
+static bool s_slotImportClaimed[USB_HOST_MAX_CDC_DEVICES] = {};
+static portMUX_TYPE s_slotClaimLock = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t s_lastRxBytes = 0;
 static uint32_t s_lastTxBytes = 0;
 static uint32_t s_lastThroughputTick = 0;
@@ -184,8 +188,8 @@ static char s_blockedCsv[128] = "";
 static portMUX_TYPE s_allowLock = portMUX_INITIALIZER_UNLOCKED;
 static int s_clientFds[USBIP_MAX_CLIENTS] = {-1, -1, -1, -1};
 static portMUX_TYPE s_clientFdLock = portMUX_INITIALIZER_UNLOCKED;
-static char s_activeImportIp[16] = "";
-static char s_activeImportBusid[32] = "";
+static char s_activeImportIp[USB_HOST_MAX_CDC_DEVICES][16] = {};
+static char s_activeImportBusid[USB_HOST_MAX_CDC_DEVICES][32] = {};
 static portMUX_TYPE s_activeImportLock = portMUX_INITIALIZER_UNLOCKED;
 
 struct UsbIpClientTaskCtx {
@@ -216,18 +220,41 @@ static bool clientIpAllowed(uint32_t ipHost) {
     return usbip_allowlist::matches(ipHost, csv);
 }
 
-static void setActiveImport(uint32_t ipHost, const char* busid) {
+static void setActiveImport(uint8_t slot, uint32_t ipHost, const char* busid) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES) return;
     portENTER_CRITICAL(&s_activeImportLock);
-    formatIpv4Host(ipHost, s_activeImportIp, sizeof(s_activeImportIp));
-    strlcpy(s_activeImportBusid, busid ? busid : "", sizeof(s_activeImportBusid));
+    formatIpv4Host(ipHost, s_activeImportIp[slot], sizeof(s_activeImportIp[slot]));
+    strlcpy(s_activeImportBusid[slot], busid ? busid : "", sizeof(s_activeImportBusid[slot]));
     portEXIT_CRITICAL(&s_activeImportLock);
 }
 
-static void clearActiveImport() {
+static void clearActiveImport(uint8_t slot) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES) return;
     portENTER_CRITICAL(&s_activeImportLock);
-    s_activeImportIp[0] = '\0';
-    s_activeImportBusid[0] = '\0';
+    s_activeImportIp[slot][0] = '\0';
+    s_activeImportBusid[slot][0] = '\0';
     portEXIT_CRITICAL(&s_activeImportLock);
+}
+
+static void clearAllActiveImports() {
+    portENTER_CRITICAL(&s_activeImportLock);
+    memset(s_activeImportIp, 0, sizeof(s_activeImportIp));
+    memset(s_activeImportBusid, 0, sizeof(s_activeImportBusid));
+    portEXIT_CRITICAL(&s_activeImportLock);
+}
+
+static void statsAddRx(size_t n) {
+    if (!n) return;
+    portENTER_CRITICAL(&s_statsLock);
+    s_stats.rx_bytes += (uint32_t)n;
+    portEXIT_CRITICAL(&s_statsLock);
+}
+
+static void statsAddTx(size_t n) {
+    if (!n) return;
+    portENTER_CRITICAL(&s_statsLock);
+    s_stats.tx_bytes += (uint32_t)n;
+    portEXIT_CRITICAL(&s_statsLock);
 }
 
 static void trackClientFd(int fd) {
@@ -303,58 +330,67 @@ static bool netSendAll(int fd, const void* data, size_t len) {
         if (sent <= 0) return false;
         p += sent;
         remaining -= static_cast<size_t>(sent);
-        s_stats.tx_bytes += static_cast<uint32_t>(sent);
+        statsAddTx((size_t)sent);
     }
     return true;
 }
 
-static size_t rxBridgeAvailable() {
+static size_t rxBridgeAvailable(uint8_t slot) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES) return 0;
     size_t avail = 0;
-    portENTER_CRITICAL(&s_rxBridge.lock);
-    if (s_rxBridge.head >= s_rxBridge.tail) {
-        avail = (size_t)(s_rxBridge.head - s_rxBridge.tail);
-    } else {
-        avail = (size_t)(kUsbIpRxBufSize - s_rxBridge.tail + s_rxBridge.head);
-    }
-    portEXIT_CRITICAL(&s_rxBridge.lock);
+    portENTER_CRITICAL(&s_rxBridgeLock);
+    const UsbIpRxBridge& b = s_rxBridge[slot];
+    if (b.head >= b.tail) avail = (size_t)(b.head - b.tail);
+    else avail = (size_t)(kUsbIpRxBufSize - b.tail + b.head);
+    portEXIT_CRITICAL(&s_rxBridgeLock);
     return avail;
 }
 
-static size_t rxBridgePop(uint8_t* out, size_t cap) {
-    if (!out || cap == 0) return 0;
+static size_t rxBridgePop(uint8_t slot, uint8_t* out, size_t cap) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES || !out || cap == 0) return 0;
     size_t n = 0;
-    portENTER_CRITICAL(&s_rxBridge.lock);
-    while (n < cap && s_rxBridge.tail != s_rxBridge.head) {
-        out[n++] = s_rxBridge.data[s_rxBridge.tail];
-        s_rxBridge.tail = (uint16_t)((s_rxBridge.tail + 1U) % kUsbIpRxBufSize);
+    portENTER_CRITICAL(&s_rxBridgeLock);
+    UsbIpRxBridge& b = s_rxBridge[slot];
+    while (n < cap && b.tail != b.head) {
+        out[n++] = b.data[b.tail];
+        b.tail = (uint16_t)((b.tail + 1U) % kUsbIpRxBufSize);
     }
-    portEXIT_CRITICAL(&s_rxBridge.lock);
+    portEXIT_CRITICAL(&s_rxBridgeLock);
     return n;
 }
 
-static void usbHostRxMirrorCb(uint8_t slot, const uint8_t* data, size_t len, void* /*ctx*/) {
-    if (!data || len == 0) return;
+static void rxBridgeResetSlot(uint8_t slot, bool active) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES) return;
+    portENTER_CRITICAL(&s_rxBridgeLock);
+    UsbIpRxBridge& b = s_rxBridge[slot];
+    b.active = active;
+    b.slot = slot;
+    b.head = 0;
+    b.tail = 0;
+    portEXIT_CRITICAL(&s_rxBridgeLock);
+}
 
-    portENTER_CRITICAL(&s_rxBridge.lock);
-    if (!s_rxBridge.active || slot != s_rxBridge.slot) {
-        portEXIT_CRITICAL(&s_rxBridge.lock);
+static void usbHostRxMirrorCb(uint8_t slot, const uint8_t* data, size_t len, void* /*ctx*/) {
+    if (!data || len == 0 || slot >= USB_HOST_MAX_CDC_DEVICES) return;
+
+    portENTER_CRITICAL(&s_rxBridgeLock);
+    UsbIpRxBridge& b = s_rxBridge[slot];
+    if (!b.active || !b.data) {
+        portEXIT_CRITICAL(&s_rxBridgeLock);
         return;
     }
-
     for (size_t i = 0; i < len; i++) {
-        uint16_t next = (uint16_t)((s_rxBridge.head + 1U) % kUsbIpRxBufSize);
-        if (next == s_rxBridge.tail) {
+        uint16_t next = (uint16_t)((b.head + 1U) % kUsbIpRxBufSize);
+        if (next == b.tail) {
             // Drop oldest byte to keep most recent stream data available.
-            s_rxBridge.tail = (uint16_t)((s_rxBridge.tail + 1U) % kUsbIpRxBufSize);
+            b.tail = (uint16_t)((b.tail + 1U) % kUsbIpRxBufSize);
         }
-        s_rxBridge.data[s_rxBridge.head] = data[i];
-        s_rxBridge.head = next;
+        b.data[b.head] = data[i];
+        b.head = next;
     }
-    portEXIT_CRITICAL(&s_rxBridge.lock);
+    portEXIT_CRITICAL(&s_rxBridgeLock);
 
-    if (s_rxDataSem) {
-        (void)xSemaphoreGive(s_rxDataSem);
-    }
+    if (s_rxDataSem[slot]) (void)xSemaphoreGive(s_rxDataSem[slot]);
 }
 
 static bool netRecvAll(int fd, void* data, size_t len) {
@@ -365,7 +401,7 @@ static bool netRecvAll(int fd, void* data, size_t len) {
         if (got <= 0) return false;
         p += got;
         remaining -= static_cast<size_t>(got);
-        s_stats.rx_bytes += static_cast<uint32_t>(got);
+        statsAddRx((size_t)got);
     }
     return true;
 }
@@ -393,10 +429,22 @@ static uint8_t snapshotConnectedDevices(UsbIpExportedDevice* out, uint8_t cap) {
         item.devClass = dev.iface_class;
         item.devSubClass = dev.iface_subclass;
         item.devProto = dev.iface_protocol;
-        item.numInterfaces = 1;
-        item.ifaceClass[0] = dev.iface_class;
-        item.ifaceSubClass[0] = dev.iface_subclass;
-        item.ifaceProtocol[0] = dev.iface_protocol;
+        item.dataKind = dev.data_kind;
+        uint8_t nif = dev.num_ifaces;
+        if (nif > USB_HOST_MAX_INTERFACES) nif = USB_HOST_MAX_INTERFACES;
+        if (nif == 0) {
+            item.numInterfaces = 1;
+            item.ifaceClass[0] = dev.iface_class;
+            item.ifaceSubClass[0] = dev.iface_subclass;
+            item.ifaceProtocol[0] = dev.iface_protocol;
+        } else {
+            item.numInterfaces = nif;
+            for (uint8_t k = 0; k < nif; k++) {
+                item.ifaceClass[k] = dev.ifaces[k].iface_class;
+                item.ifaceSubClass[k] = dev.ifaces[k].iface_subclass;
+                item.ifaceProtocol[k] = dev.ifaces[k].iface_protocol;
+            }
+        }
         const uint32_t busDev = (dev.dev_addr > 0) ? dev.dev_addr : (uint32_t)(slot + 1U);
         snprintf(item.busid, sizeof(item.busid), "1-%lu", (unsigned long)busDev);
         out[count++] = item;
@@ -481,87 +529,126 @@ static bool discardIncomingBytes(int fd, size_t len) {
     return true;
 }
 
-static bool recvAndForwardOutPayload(int fd, uint8_t slot, size_t len, int32_t* forwarded) {
-    if (!forwarded) return false;
-    *forwarded = 0;
+static int32_t xferErrToUsbip(int rc) {
+    switch (rc) {
+        case USB_XFER_ERR_UNSUP:   return USBIP_ERR_ENOTSUP;
+        case USB_XFER_ERR_GONE:    return USBIP_ERR_ENODEV;
+        case USB_XFER_ERR_TIMEOUT: return USBIP_ERR_EAGAIN;
+        case USB_XFER_ERR_STALL:   return USBIP_ERR_EPIPE;
+        default:                   return USBIP_ERR_EIO;
+    }
+}
+
+static bool recvAndForwardOutPayload(int fd, uint8_t slot, uint8_t epAddr, size_t len,
+                                     uint32_t timeoutMs, int32_t* forwarded, int32_t* errStatus) {
+    if (forwarded) *forwarded = 0;
+    if (errStatus) *errStatus = 0;
     if (len == 0) return true;
 
     uint8_t tmp[512];
     size_t remaining = len;
+    bool failed = false;
+    int failRc = 0;
     while (remaining > 0) {
         size_t chunk = remaining > sizeof(tmp) ? sizeof(tmp) : remaining;
         if (!netRecvAll(fd, tmp, chunk)) return false;
-
-        size_t sent = usbHostSend(slot, tmp, chunk);
-        *forwarded += (int32_t)sent;
-        remaining -= chunk;
-        if (sent < chunk) {
-            if (!discardIncomingBytes(fd, remaining)) return false;
-            return true;
+        if (!failed) {
+            int sent = usbHostEndpointTransfer(slot, epAddr, tmp, chunk, timeoutMs);
+            if (sent > 0) {
+                size_t accepted = (size_t)sent > chunk ? chunk : (size_t)sent;
+                if (forwarded) *forwarded += (int32_t)accepted;
+                if (accepted < chunk) { failed = true; failRc = USB_XFER_ERR_IO; }
+            } else if (sent < 0) {
+                failed = true;
+                failRc = sent;
+            } else if (chunk > 0) {
+                failed = true;
+                failRc = USB_XFER_ERR_IO;
+            }
         }
+        remaining -= chunk;
     }
+    if (failed && errStatus) *errStatus = xferErrToUsbip(failRc);
     return true;
 }
 
-static int32_t handleControlSubmitOnEp0(int fd, const UsbIpHeader& req, uint8_t slot, int32_t* actualLen) {
-    if (!actualLen) return USBIP_ERR_EIO;
+static int32_t handleControlSubmitOnEp0(int fd, const UsbIpHeader& req,
+                                        const UsbIpExportedDevice& dev,
+                                        uint8_t* scratch, size_t scratchCap,
+                                        int32_t* actualLen) {
+    if (!actualLen || !scratch || scratchCap == 0) return USBIP_ERR_EIO;
     *actualLen = 0;
 
-    const uint8_t bmRequestType = req.u.cmd_submit.setup[0];
-    const uint8_t bRequest = req.u.cmd_submit.setup[1];
-    const uint16_t wValue = (uint16_t)req.u.cmd_submit.setup[2] |
-                            ((uint16_t)req.u.cmd_submit.setup[3] << 8);
-    const uint16_t wIndex = (uint16_t)req.u.cmd_submit.setup[4] |
-                            ((uint16_t)req.u.cmd_submit.setup[5] << 8);
-    const uint16_t wLength = (uint16_t)req.u.cmd_submit.setup[6] |
-                             ((uint16_t)req.u.cmd_submit.setup[7] << 8);
+    const uint8_t* setup = req.u.cmd_submit.setup;
+    const uint8_t bmRequestType = setup[0];
+    const uint8_t bRequest = setup[1];
+    const uint16_t wValue = (uint16_t)setup[2] | ((uint16_t)setup[3] << 8);
+    const uint16_t wIndex = (uint16_t)setup[4] | ((uint16_t)setup[5] << 8);
+    const uint16_t wLength = (uint16_t)setup[6] | ((uint16_t)setup[7] << 8);
     (void)wIndex;
+    const int32_t tlen = req.u.cmd_submit.transfer_buffer_length;
+    if (tlen < 0) return USBIP_ERR_EIO;
+    const uint8_t slot = dev.slot;
+    const bool cdcSlot = (dev.dataKind == USB_HOST_KIND_CDC);
 
-    // USB CDC ACM SET_LINE_CODING (Host->Device, Class, Interface), 7-byte payload.
-    if (bmRequestType == 0x21 && bRequest == 0x20 &&
-        req.base.direction == USBIP_DIR_OUT && wLength == 7) {
-        int32_t tlen = req.u.cmd_submit.transfer_buffer_length;
-        if (tlen < 7) return USBIP_ERR_EIO;
-
-        uint8_t payload[7] = {};
-        if (!netRecvAll(fd, payload, sizeof(payload))) return USBIP_ERR_EIO;
-        if (tlen > 7) {
-            if (!discardIncomingBytes(fd, (size_t)(tlen - 7))) return USBIP_ERR_EIO;
+    // CDC mapping keeps working on CDC/CH340 slots: host manager applies the
+    // CH340 vendor requests where needed instead of raw class requests.
+    if (cdcSlot && bmRequestType == 0x21 && req.base.direction == USBIP_DIR_OUT) {
+        if (bRequest == 0x20 && wLength == 7) {
+            if (tlen < 7) return USBIP_ERR_EIO;
+            uint8_t payload[7] = {};
+            if (!netRecvAll(fd, payload, sizeof(payload))) return USBIP_ERR_EIO;
+            if (tlen > 7 && !discardIncomingBytes(fd, (size_t)(tlen - 7))) return USBIP_ERR_EIO;
+            const uint32_t baud = (uint32_t)payload[0] |
+                                  ((uint32_t)payload[1] << 8) |
+                                  ((uint32_t)payload[2] << 16) |
+                                  ((uint32_t)payload[3] << 24);
+            uint8_t mappedStop = (payload[4] == 2) ? 2 : 1;
+            if (!usbHostSetLineCoding(slot, baud, payload[6], mappedStop, payload[5])) return USBIP_ERR_EIO;
+            return 0;
         }
+        if (bRequest == 0x22) {
+            if (tlen > 0 && !discardIncomingBytes(fd, (size_t)tlen)) return USBIP_ERR_EIO;
+            usbHostSetDtrRts(slot, !!(wValue & 1), !!(wValue & 2));
+            return 0;
+        }
+    }
 
-        uint32_t baud = (uint32_t)payload[0] |
-                        ((uint32_t)payload[1] << 8) |
-                        ((uint32_t)payload[2] << 16) |
-                        ((uint32_t)payload[3] << 24);
-        uint8_t stopBits = payload[4];
-        uint8_t parity = payload[5];
-        uint8_t dataBits = payload[6];
+    uint32_t waitMs = s_runtimeCfg.in_wait_timeout_ms;
+    if (waitMs < 100) waitMs = 100;
+    const bool dirIn = (bmRequestType & 0x80u) != 0;
 
-        uint8_t mappedStop = 1;
-        if (stopBits == 2) mappedStop = 2;
-
-        bool ok = usbHostSetLineCoding(slot, baud, dataBits, mappedStop, parity);
-        if (!ok) return USBIP_ERR_EIO;
-        *actualLen = 0;
+    if (!dirIn) {
+        const size_t payloadLen = (tlen > 0) ? (size_t)tlen : 0;
+        if ((size_t)wLength > scratchCap) {
+            if (payloadLen > 0 && !discardIncomingBytes(fd, payloadLen)) return USBIP_ERR_EIO;
+            return USBIP_ERR_ENOTSUP;
+        }
+        if (payloadLen > 0) {
+            const size_t keep = payloadLen > scratchCap ? scratchCap : payloadLen;
+            if (!netRecvAll(fd, scratch, keep)) return USBIP_ERR_EIO;
+            if (payloadLen > keep && !discardIncomingBytes(fd, payloadLen - keep)) return USBIP_ERR_EIO;
+            if ((size_t)wLength > keep) return USBIP_ERR_EIO;
+        } else if (wLength > 0) {
+            return USBIP_ERR_EIO;
+        }
+        const int rc = usbHostControlTransfer(slot, setup, scratch, scratchCap, nullptr,
+                                              (wLength == 0) ? 500u : waitMs);
+        if (rc != 0) return xferErrToUsbip(rc);
         return 0;
     }
 
-    // USB CDC ACM SET_CONTROL_LINE_STATE — forward DTR/RTS to device.
-    if (bmRequestType == 0x21 && bRequest == 0x22 && req.base.direction == USBIP_DIR_OUT) {
-        int32_t tlen = req.u.cmd_submit.transfer_buffer_length;
-        if (tlen > 0) {
-            if (!discardIncomingBytes(fd, (size_t)tlen)) return USBIP_ERR_EIO;
-        }
-        usbHostSetDtrRts(slot, !!(wValue & 1), !!(wValue & 2));
-        *actualLen = 0;
-        return 0;
-    }
-
-    // Unsupported control request: consume outgoing payload if any.
-    if (req.base.direction == USBIP_DIR_OUT && req.u.cmd_submit.transfer_buffer_length > 0) {
-        if (!discardIncomingBytes(fd, (size_t)req.u.cmd_submit.transfer_buffer_length)) return USBIP_ERR_EIO;
-    }
-    return USBIP_ERR_ENOTSUP;
+    // Control IN: device-to-host. Return payload via scratch and *actualLen.
+    size_t cap = scratchCap;
+    if ((size_t)wLength < cap) cap = wLength;
+    size_t got = 0;
+    const int rc = usbHostControlTransfer(slot, setup, scratch, cap, &got, waitMs);
+    if (rc != 0) return xferErrToUsbip(rc);
+    size_t maxOut = (tlen > 0) ? (size_t)tlen : 0;
+    if (got > maxOut) got = maxOut;
+    if (got > scratchCap) got = scratchCap;
+    *actualLen = (int32_t)got;
+    return 0;
 }
 
 static bool sendDevList(int fd, uint16_t clientVersion) {
@@ -627,29 +714,32 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
     udev.bDeviceProtocol = dev.devProto;
     udev.bConfigurationValue = 1;
     udev.bNumConfigurations = 1;
-    udev.bNumInterfaces = 1;
+    uint8_t nif = dev.numInterfaces ? dev.numInterfaces : 1;
+    if (nif > USB_HOST_MAX_INTERFACES) nif = USB_HOST_MAX_INTERFACES;
+    udev.bNumInterfaces = nif;
     packUsbDevice(udev, true);
     if (!netSendAll(fd, &udev, sizeof(udev))) return false;
+    for (uint8_t k = 0; k < nif; k++) {
+        UsbIpUsbInterface iface = {};
+        iface.bInterfaceClass = dev.ifaceClass[k];
+        iface.bInterfaceSubClass = dev.ifaceSubClass[k];
+        iface.bInterfaceProtocol = dev.ifaceProtocol[k];
+        if (!netSendAll(fd, &iface, sizeof(iface))) return false;
+    }
 
     const uint32_t importedDevNum = (dev.devAddr > 0) ? dev.devAddr : (uint32_t)(dev.slot + 1U);
+    const uint8_t slot = dev.slot;
+    rxBridgeResetSlot(slot, true);
 
-    portENTER_CRITICAL(&s_rxBridge.lock);
-    s_rxBridge.active = true;
-    s_rxBridge.slot = dev.slot;
-    s_rxBridge.head = 0;
-    s_rxBridge.tail = 0;
-    portEXIT_CRITICAL(&s_rxBridge.lock);
-
-    // Keep connection alive and map a practical subset of URBs to the existing USB CDC host API.
     while (s_running) {
         UsbIpHeader hdr = {};
         if (!netRecvAll(fd, &hdr, sizeof(hdr))) break;
         packUsbIpHeader(hdr, false);
 
         if (hdr.base.command == USBIP_CMD_SUBMIT) {
+            const int32_t tlen = hdr.u.cmd_submit.transfer_buffer_length;
             const uint32_t devnum = (hdr.base.devid & 0xFFFFu);
             if (devnum != importedDevNum) {
-                int32_t tlen = hdr.u.cmd_submit.transfer_buffer_length;
                 if (hdr.base.direction == USBIP_DIR_OUT && tlen > 0) {
                     if (!discardIncomingBytes(fd, (size_t)tlen)) return false;
                 }
@@ -658,8 +748,7 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
             }
 
             UsbIpExportedDevice curDev = {};
-            if (!findDeviceByDevNum(devnum, &curDev) || curDev.slot != dev.slot) {
-                int32_t tlen = hdr.u.cmd_submit.transfer_buffer_length;
+            if (!findDeviceByDevNum(devnum, &curDev) || curDev.slot != slot) {
                 if (hdr.base.direction == USBIP_DIR_OUT && tlen > 0) {
                     if (!discardIncomingBytes(fd, (size_t)tlen)) return false;
                 }
@@ -669,26 +758,20 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
 
             if (hdr.base.ep == 0) {
                 int32_t actual = 0;
-                int32_t st = handleControlSubmitOnEp0(fd, hdr, curDev.slot, &actual);
+                int32_t st = handleControlSubmitOnEp0(fd, hdr, curDev, &actual);
                 if (!sendRetSubmit(fd, hdr, st, actual)) return false;
                 continue;
             }
 
-            const uint32_t inEpNum = (uint32_t)(curDev.inEpAddr & 0x7Fu);
-            const uint32_t outEpNum = (uint32_t)(curDev.outEpAddr & 0x7Fu);
-            const uint32_t intEpNum = (uint32_t)(curDev.intEpAddr & 0x7Fu);
-            bool epSupported = false;
-            if (hdr.base.direction == USBIP_DIR_OUT) {
-                epSupported = (hdr.base.ep == outEpNum);
-            } else if (hdr.base.direction == USBIP_DIR_IN) {
-                epSupported = (hdr.base.ep == inEpNum);
-                if (!epSupported && intEpNum != 0) {
-                    epSupported = (hdr.base.ep == intEpNum);
+            if (hdr.base.ep > 15u) {
+                if (hdr.base.direction == USBIP_DIR_OUT && tlen > 0) {
+                    if (!discardIncomingBytes(fd, (size_t)tlen)) return false;
                 }
+                if (!sendRetSubmit(fd, hdr, USBIP_ERR_ENOTSUP, 0)) return false;
+                continue;
             }
-
-            if (!epSupported) {
-                int32_t tlen = hdr.u.cmd_submit.transfer_buffer_length;
+            const uint8_t epAddr = (uint8_t)(hdr.base.ep | (hdr.base.direction == USBIP_DIR_IN ? 0x80u : 0u));
+            if (!usbHostSlotHasEndpoint(slot, epAddr)) {
                 if (hdr.base.direction == USBIP_DIR_OUT && tlen > 0) {
                     if (!discardIncomingBytes(fd, (size_t)tlen)) return false;
                 }
@@ -697,7 +780,6 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
             }
 
             if (hdr.base.direction == USBIP_DIR_OUT) {
-                int32_t tlen = hdr.u.cmd_submit.transfer_buffer_length;
                 if (tlen < 0) {
                     if (!sendRetSubmit(fd, hdr, USBIP_ERR_EIO, 0)) return false;
                     continue;
@@ -707,30 +789,43 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
                     if (!sendRetSubmit(fd, hdr, USBIP_ERR_EACCES, 0)) return false;
                     continue;
                 }
-
                 int32_t forwarded = 0;
-                if (!recvAndForwardOutPayload(fd, curDev.slot, (size_t)tlen, &forwarded)) return false;
-                const int32_t st = (forwarded == tlen) ? 0 : USBIP_ERR_EIO;
+                int32_t errSt = 0;
+                if (!recvAndForwardOutPayload(fd, slot, epAddr, (size_t)tlen,
+                                               s_runtimeCfg.in_wait_timeout_ms,
+                                               &forwarded, &errSt)) return false;
+                const int32_t st = (errSt != 0 || forwarded != tlen) ? (errSt ? errSt : USBIP_ERR_EIO) : 0;
                 if (!sendRetSubmit(fd, hdr, st, forwarded)) return false;
                 continue;
             }
 
-            // IN path: wait briefly for RX bytes mirrored from usb_host_manager callback.
-            int32_t want = hdr.u.cmd_submit.transfer_buffer_length;
+            // Interrupt/bulk endpoint IN.
+            int32_t want = tlen;
             if (want <= 0) {
                 if (!sendRetSubmit(fd, hdr, 0, 0)) return false;
                 continue;
             }
-
-            if (rxBridgeAvailable() == 0 && s_rxDataSem) {
-                (void)xSemaphoreTake(s_rxDataSem, pdMS_TO_TICKS(s_runtimeCfg.in_wait_timeout_ms));
-            }
-
-            size_t cap = (size_t)want;
-            if (cap > 1024U) cap = 1024U;
+            const size_t cap = (want > 1024) ? 1024u : (size_t)want;
             uint8_t payload[1024];
-            size_t got = rxBridgePop(payload, cap);
-            if (!sendRetSubmitWithPayload(fd, hdr, 0, (int32_t)got, payload)) return false;
+            if (curDev.dataKind == USB_HOST_KIND_CDC) {
+                // CDC keeps the continuous mirror fed by the host-manager IN callback.
+                if (rxBridgeAvailable(slot) == 0 && s_rxDataSem[slot]) {
+                    (void)xSemaphoreTake(s_rxDataSem[slot], pdMS_TO_TICKS(s_runtimeCfg.in_wait_timeout_ms));
+                }
+                const size_t got = rxBridgePop(slot, payload, cap);
+                if (!sendRetSubmitWithPayload(fd, hdr, 0, (int32_t)got, payload)) return false;
+            } else {
+                uint32_t waitMs = s_runtimeCfg.in_wait_timeout_ms;
+                if (waitMs < 50) waitMs = 50;
+                const int rc = usbHostEndpointTransfer(slot, epAddr, payload, cap, waitMs);
+                if (rc < 0) {
+                    if (!sendRetSubmit(fd, hdr, xferErrToUsbip(rc), 0)) return false;
+                } else if (rc == 0) {
+                    if (!sendRetSubmit(fd, hdr, 0, 0)) return false;
+                } else {
+                    if (!sendRetSubmitWithPayload(fd, hdr, 0, rc, payload)) return false;
+                }
+            }
         } else if (hdr.base.command == USBIP_CMD_UNLINK) {
             if (!sendRetUnlink(fd, hdr, 0)) return false;
         } else {
@@ -739,12 +834,27 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
         }
     }
 
-    portENTER_CRITICAL(&s_rxBridge.lock);
-    s_rxBridge.active = false;
-    s_rxBridge.head = 0;
-    s_rxBridge.tail = 0;
-    portEXIT_CRITICAL(&s_rxBridge.lock);
+    rxBridgeResetSlot(slot, false);
     return true;
+}
+
+static bool claimSlotImport(uint8_t slot) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES) return false;
+    bool ok = false;
+    portENTER_CRITICAL(&s_slotClaimLock);
+    if (!s_slotImportClaimed[slot]) {
+        s_slotImportClaimed[slot] = true;
+        ok = true;
+    }
+    portEXIT_CRITICAL(&s_slotClaimLock);
+    return ok;
+}
+
+static void releaseSlotImport(uint8_t slot) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES) return;
+    portENTER_CRITICAL(&s_slotClaimLock);
+    s_slotImportClaimed[slot] = false;
+    portEXIT_CRITICAL(&s_slotClaimLock);
 }
 
 static bool handleImport(int fd, uint16_t clientVersion, uint32_t clientIpHost) {
@@ -759,17 +869,17 @@ static bool handleImport(int fd, uint16_t clientVersion, uint32_t clientIpHost) 
         return netSendAll(fd, &replyHdr, sizeof(replyHdr));
     }
 
-    // Only one active IMPORT session can own the RX bridge at a time.
-    if (!s_importSessionLock || xSemaphoreTake(s_importSessionLock, 0) != pdTRUE) {
+    // One active IMPORT per device slot; different slots import concurrently.
+    if (!claimSlotImport(dev.slot)) {
         UsbIpOpCommon replyHdr = {clientVersion, OP_REP_IMPORT, USBIP_ST_NA};
         packOpCommon(replyHdr, true);
         return netSendAll(fd, &replyHdr, sizeof(replyHdr));
     }
 
-    setActiveImport(clientIpHost, dev.busid);
+    setActiveImport(dev.slot, clientIpHost, dev.busid);
     const bool ok = runImportSession(fd, dev, clientVersion);
-    clearActiveImport();
-    (void)xSemaphoreGive(s_importSessionLock);
+    clearActiveImport(dev.slot);
+    releaseSlotImport(dev.slot);
     return ok;
 }
 
@@ -812,7 +922,9 @@ static bool setupListenSocket() {
 }
 
 static void handleClient(int clientFd, uint32_t clientIpHost) {
+    portENTER_CRITICAL(&s_statsLock);
     s_stats.accepted_clients++;
+    portEXIT_CRITICAL(&s_statsLock);
 
     timeval tv = {};
     const uint32_t recvMs = s_runtimeCfg.recv_timeout_ms;
@@ -847,7 +959,9 @@ static void handleClient(int clientFd, uint32_t clientIpHost) {
 
     untrackClientFd(clientFd);
     closeSocketIfOpen(clientFd);
+    portENTER_CRITICAL(&s_statsLock);
     if (s_stats.active_clients > 0) s_stats.active_clients--;
+    portEXIT_CRITICAL(&s_statsLock);
 }
 
 static void usbipClientTask(void* arg) {
@@ -891,20 +1005,24 @@ static void usbipServerTask(void* /*arg*/) {
             continue;
         }
 
-        if (s_stats.active_clients >= USBIP_MAX_CLIENTS) {
+        uint32_t activeNow = 0;
+        portENTER_CRITICAL(&s_statsLock);
+        activeNow = s_stats.active_clients;
+        if (activeNow < USBIP_MAX_CLIENTS) s_stats.active_clients++;
+        portEXIT_CRITICAL(&s_statsLock);
+        if (activeNow >= USBIP_MAX_CLIENTS) {
             directLogPrintln(String("[USBIP] max clients reached (") + String((unsigned)USBIP_MAX_CLIENTS) + ") rejecting");
             closeSocketIfOpen(clientFd);
             continue;
         }
 
-        // Reserve a client slot before task creation to avoid accept-time races.
-        s_stats.active_clients++;
-
         UsbIpClientTaskCtx* ctx = reinterpret_cast<UsbIpClientTaskCtx*>(
             heap_caps_malloc(sizeof(UsbIpClientTaskCtx), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if (!ctx) {
             directLogPrintln(F("[USBIP] failed to alloc client task context"));
+            portENTER_CRITICAL(&s_statsLock);
             if (s_stats.active_clients > 0) s_stats.active_clients--;
+            portEXIT_CRITICAL(&s_statsLock);
             closeSocketIfOpen(clientFd);
             continue;
         }
@@ -917,14 +1035,18 @@ static void usbipServerTask(void* /*arg*/) {
             directLogPrintln(F("[USBIP] failed to create client task"));
             untrackClientFd(clientFd);
             heap_caps_free(ctx);
+            portENTER_CRITICAL(&s_statsLock);
             if (s_stats.active_clients > 0) s_stats.active_clients--;
+            portEXIT_CRITICAL(&s_statsLock);
             closeSocketIfOpen(clientFd);
             continue;
         }
     }
 
     closeSocketIfOpen(s_listenFd);
+    portENTER_CRITICAL(&s_statsLock);
     s_stats.running = false;
+    portEXIT_CRITICAL(&s_statsLock);
     s_serverTask = nullptr;
     vTaskDelete(nullptr);
 }
@@ -971,11 +1093,16 @@ uint32_t usbipServerDisconnectClients() {
 }
 
 void usbipServerGetActiveImport(char* ipOut, size_t ipCap, char* busidOut, size_t busidCap) {
-    char ip[sizeof(s_activeImportIp)];
-    char busid[sizeof(s_activeImportBusid)];
+    char ip[sizeof(s_activeImportIp[0])] = "";
+    char busid[sizeof(s_activeImportBusid[0])] = "";
     portENTER_CRITICAL(&s_activeImportLock);
-    memcpy(ip, s_activeImportIp, sizeof(ip));
-    memcpy(busid, s_activeImportBusid, sizeof(busid));
+    for (uint8_t i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
+        if (s_activeImportBusid[i][0] != '\0') {
+            memcpy(ip, s_activeImportIp[i], sizeof(ip));
+            memcpy(busid, s_activeImportBusid[i], sizeof(busid));
+            break;
+        }
+    }
     portEXIT_CRITICAL(&s_activeImportLock);
     if (ipOut && ipCap) strlcpy(ipOut, ip, ipCap);
     if (busidOut && busidCap) strlcpy(busidOut, busid, busidCap);
@@ -985,28 +1112,44 @@ void usbipServerBegin() {
     if (s_running) return;
     if (!s_runtimeCfg.enabled) return;
 
-    if (!s_rxBridge.data) {
-        s_rxBridge.data = (uint8_t*)heap_caps_malloc(kUsbIpRxBufSize, MALLOC_CAP_SPIRAM);
-        if (!s_rxBridge.data) {
-            directLogPrintln(F("[USBIP] failed to alloc RX bridge buffer"));
-            return;
+    for (uint8_t i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
+        if (!s_rxBridge[i].data) {
+            s_rxBridge[i].data = (uint8_t*)heap_caps_malloc(kUsbIpRxBufSize, MALLOC_CAP_SPIRAM);
+            if (!s_rxBridge[i].data) {
+                directLogPrintln(F("[USBIP] failed to alloc RX bridge buffer"));
+                for (uint8_t j = 0; j < i; j++) {
+                    heap_caps_free(s_rxBridge[j].data);
+                    s_rxBridge[j].data = nullptr;
+                }
+                return;
+            }
         }
+        s_rxBridge[i].active = false;
+        s_rxBridge[i].slot = i;
+        s_rxBridge[i].head = 0;
+        s_rxBridge[i].tail = 0;
+        if (!s_rxDataSem[i]) s_rxDataSem[i] = xSemaphoreCreateBinary();
     }
 
-    s_stats = {false, s_runtimeCfg.listen_port, 0, 0, 0, 0};
-    if (!s_rxDataSem) {
-        s_rxDataSem = xSemaphoreCreateBinary();
-    }
-    if (!s_importSessionLock) {
-        s_importSessionLock = xSemaphoreCreateMutex();
+    {
+        portENTER_CRITICAL(&s_statsLock);
+        s_stats = {false, s_runtimeCfg.listen_port, 0, 0, 0, 0, 0, 0, false};
+        portEXIT_CRITICAL(&s_statsLock);
     }
     usbHostSetRxHook(usbHostRxMirrorCb, nullptr);
+    portENTER_CRITICAL(&s_slotClaimLock);
+    memset(s_slotImportClaimed, 0, sizeof(s_slotImportClaimed));
+    portEXIT_CRITICAL(&s_slotClaimLock);
     s_running = true;
+    portENTER_CRITICAL(&s_statsLock);
     s_stats.running = true;
+    portEXIT_CRITICAL(&s_statsLock);
 
     if (xTaskCreatePinnedToCore(usbipServerTask, "usbip_srv", 6144, nullptr, 4, &s_serverTask, tskNO_AFFINITY) != pdPASS) {
         s_running = false;
+        portENTER_CRITICAL(&s_statsLock);
         s_stats.running = false;
+        portEXIT_CRITICAL(&s_statsLock);
         usbHostSetRxHook(nullptr, nullptr);
         directLogPrintln(F("[USBIP] task creation failed"));
     }
@@ -1016,8 +1159,10 @@ void usbipServerUpdate() {
     const uint32_t now = millis();
     if (s_lastThroughputTick == 0) {
         s_lastThroughputTick = now;
+        portENTER_CRITICAL(&s_statsLock);
         s_lastRxBytes = s_stats.rx_bytes;
         s_lastTxBytes = s_stats.tx_bytes;
+        portEXIT_CRITICAL(&s_statsLock);
         UsbIpExportedDevice list[USB_HOST_MAX_CDC_DEVICES] = {};
         s_lastDeviceCount = snapshotConnectedDevices(list, USB_HOST_MAX_CDC_DEVICES);
         return;
@@ -1025,19 +1170,26 @@ void usbipServerUpdate() {
 
     const uint32_t elapsed = now - s_lastThroughputTick;
     if (elapsed >= 1000) {
-        const uint32_t rxDelta = s_stats.rx_bytes - s_lastRxBytes;
-        const uint32_t txDelta = s_stats.tx_bytes - s_lastTxBytes;
+        uint32_t rxNow = 0, txNow = 0;
+        portENTER_CRITICAL(&s_statsLock);
+        rxNow = s_stats.rx_bytes;
+        txNow = s_stats.tx_bytes;
+        const uint32_t rxDelta = rxNow - s_lastRxBytes;
+        const uint32_t txDelta = txNow - s_lastTxBytes;
         s_stats.rx_bytes_per_sec = (rxDelta * 1000U) / elapsed;
         s_stats.tx_bytes_per_sec = (txDelta * 1000U) / elapsed;
-        s_lastRxBytes = s_stats.rx_bytes;
-        s_lastTxBytes = s_stats.tx_bytes;
+        portEXIT_CRITICAL(&s_statsLock);
+        s_lastRxBytes = rxNow;
+        s_lastTxBytes = txNow;
         s_lastThroughputTick = now;
     }
 
     UsbIpExportedDevice list[USB_HOST_MAX_CDC_DEVICES] = {};
     const uint8_t currentCount = snapshotConnectedDevices(list, USB_HOST_MAX_CDC_DEVICES);
     if (currentCount != s_lastDeviceCount) {
+        portENTER_CRITICAL(&s_statsLock);
         s_stats.devices_dirty = true;
+        portEXIT_CRITICAL(&s_statsLock);
         s_lastDeviceCount = currentCount;
     }
 }
@@ -1047,20 +1199,25 @@ void usbipServerStop() {
 
     s_running = false;
     (void)usbipServerDisconnectClients();
-    clearActiveImport();
+    clearAllActiveImports();
     usbHostSetRxHook(nullptr, nullptr);
-    portENTER_CRITICAL(&s_rxBridge.lock);
-    s_rxBridge.active = false;
-    s_rxBridge.head = 0;
-    s_rxBridge.tail = 0;
-    portEXIT_CRITICAL(&s_rxBridge.lock);
-    if (s_rxBridge.data) {
-        heap_caps_free(s_rxBridge.data);
-        s_rxBridge.data = nullptr;
+    portENTER_CRITICAL(&s_slotClaimLock);
+    memset(s_slotImportClaimed, 0, sizeof(s_slotImportClaimed));
+    portEXIT_CRITICAL(&s_slotClaimLock);
+    portENTER_CRITICAL(&s_rxBridgeLock);
+    for (uint8_t i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
+        s_rxBridge[i].active = false;
+        s_rxBridge[i].head = 0;
+        s_rxBridge[i].tail = 0;
     }
-    // Keep semaphore allocated across stop/start cycles to avoid callback/delete races.
-    if (s_rxDataSem) {
-        while (xSemaphoreTake(s_rxDataSem, 0) == pdTRUE) {
+    portEXIT_CRITICAL(&s_rxBridgeLock);
+    for (uint8_t i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
+        if (s_rxBridge[i].data) {
+            heap_caps_free(s_rxBridge[i].data);
+            s_rxBridge[i].data = nullptr;
+        }
+        if (s_rxDataSem[i]) {
+            while (xSemaphoreTake(s_rxDataSem[i], 0) == pdTRUE) {}
         }
     }
     closeSocketIfOpen(s_listenFd);
@@ -1071,8 +1228,11 @@ bool usbipServerIsRunning() {
 }
 
 UsbIpServerStats usbipServerGetStats() {
-    UsbIpServerStats snap = s_stats;
+    UsbIpServerStats snap;
+    portENTER_CRITICAL(&s_statsLock);
+    snap = s_stats;
     s_stats.devices_dirty = false;
+    portEXIT_CRITICAL(&s_statsLock);
     return snap;
 }
 
@@ -1088,7 +1248,9 @@ void usbipServerSetRuntimeConfig(const UsbIpRuntimeConfig& cfg) {
 
     const bool wasRunning = s_running;
     s_runtimeCfg = next;
+    portENTER_CRITICAL(&s_statsLock);
     s_stats.listen_port = s_runtimeCfg.listen_port;
+    portEXIT_CRITICAL(&s_statsLock);
 
     if (wasRunning) {
         usbipServerStop();

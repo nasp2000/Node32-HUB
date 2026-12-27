@@ -313,7 +313,12 @@ static usb_host_client_handle_t s_clientHandle = nullptr;
 
 #define CDC_IN_XFER_SIZE   1024
 #define CDC_OUT_XFER_SIZE   512
-#define CDC_CTRL_XFER_SIZE (sizeof(usb_setup_packet_t) + 16)
+// Large enough for generic USB/IP control transfers (HID/vendor descriptors).
+#define CDC_CTRL_XFER_SIZE (sizeof(usb_setup_packet_t) + 1024)
+#define USB_HOST_MAX_ENDPOINTS 8
+#define USB_HOST_KIND_CDC 0
+#define USB_HOST_KIND_GENERIC 1
+#define USB_HOST_KIND_MSC 2
 
 #if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 1)
 #ifndef USB_HOST_P4_PHY_ROUTE_DEFAULT
@@ -345,15 +350,30 @@ struct NativeCdcDev {
     uint8_t iface_alt = 0;
     uint8_t in_ep_addr = 0;
     uint8_t out_ep_addr = 0;
+    uint8_t in_ep_type = 0;
+    uint8_t out_ep_type = 0;
+    uint8_t in_ep_mps = 0;
+    uint8_t out_ep_mps = 0;
     usb_transfer_t* in_xfer = nullptr;
     usb_transfer_t* out_xfer = nullptr;
     usb_transfer_t* ctrl_xfer = nullptr;
+    SemaphoreHandle_t in_sem = nullptr;
     SemaphoreHandle_t out_sem = nullptr;
     SemaphoreHandle_t ctrl_sem = nullptr;
     SemaphoreHandle_t out_mux = nullptr;
     int slot = -1;
     bool active = false;
-    bool broken = false; // true when CH340 EP 0 is permanently stalled
+    bool broken = false;      // true when CH340 EP 0 is permanently stalled
+    bool generic_kind = false; // HID/vendor: no serial init, no continuous IN
+    uint8_t claimed_ifaces[USB_HOST_MAX_INTERFACES] = {};
+    uint8_t claimed_count = 0;
+    struct EpMap {
+        uint8_t addr;
+        uint8_t type;
+        uint16_t mps;
+        uint8_t iface;
+    } eps[USB_HOST_MAX_ENDPOINTS];
+    uint8_t ep_count = 0;
 };
 
 static NativeCdcDev s_cdcDevs[USB_HOST_MAX_CDC_DEVICES];
@@ -504,77 +524,124 @@ static void resetNativeDevRuntime(int slot) {
     dev->iface_alt = 0;
     dev->in_ep_addr = 0;
     dev->out_ep_addr = 0;
+    dev->in_ep_type = 0;
+    dev->out_ep_type = 0;
+    dev->in_ep_mps = 0;
+    dev->out_ep_mps = 0;
     dev->in_xfer = nullptr;
     dev->out_xfer = nullptr;
     dev->ctrl_xfer = nullptr;
     dev->slot = slot;
     dev->active = false;
     dev->broken = false;
+    dev->generic_kind = false;
+    dev->claimed_count = 0;
+    memset(dev->claimed_ifaces, 0, sizeof(dev->claimed_ifaces));
+    dev->ep_count = 0;
+    memset(dev->eps, 0, sizeof(dev->eps));
 }
 
-static bool findBulkInterface(usb_device_handle_t dev_hdl, uint8_t* iface_num_out,
-                              uint8_t* iface_alt_out, uint8_t* in_ep_out,
-                              uint8_t* out_ep_out, uint8_t* iface_class_out,
-                              uint8_t* iface_subclass_out, uint8_t* iface_protocol_out) {
-    if (!iface_num_out || !iface_alt_out || !in_ep_out || !out_ep_out ||
-        !iface_class_out || !iface_subclass_out || !iface_protocol_out) return false;
-
+// Parse alternate-0 interfaces (bulk/interrupt endpoints only) from the active
+// configuration descriptor. Returns the number of valid entries in out.
+static uint8_t parseConfigInterfaces(usb_device_handle_t dev_hdl, UsbHostIfaceInfo* out, uint8_t cap) {
+    if (!out || cap == 0) return 0;
     const usb_config_desc_t* cfg = nullptr;
     if (usb_host_get_active_config_descriptor(dev_hdl, &cfg) != ESP_OK || !cfg) {
-        return false;
+        return 0;
     }
-
     const uint8_t* ptr = reinterpret_cast<const uint8_t*>(cfg);
     const uint8_t* end = ptr + cfg->wTotalLength;
+    if (cfg->wTotalLength < cfg->bLength) return 0;
     ptr += cfg->bLength;
 
-    uint8_t cur_iface = 0xFF;
-    uint8_t cur_alt = 0;
-    uint8_t cur_class = 0;
-    uint8_t cur_subclass = 0;
-    uint8_t cur_protocol = 0;
-    uint8_t found_in = 0;
-    uint8_t found_out = 0;
-
+    uint8_t count = 0;
+    int cur = -1;
     while (ptr + sizeof(usb_standard_desc_t) <= end) {
         const usb_standard_desc_t* d = reinterpret_cast<const usb_standard_desc_t*>(ptr);
-        if (d->bLength < sizeof(usb_standard_desc_t) || ptr + d->bLength > end) {
-            break;
-        }
+        if (d->bLength < sizeof(usb_standard_desc_t) || ptr + d->bLength > end) break;
 
         if (d->bDescriptorType == USB_B_DESCRIPTOR_TYPE_INTERFACE) {
             const usb_intf_desc_t* intf = reinterpret_cast<const usb_intf_desc_t*>(d);
-            cur_iface = intf->bInterfaceNumber;
-            cur_alt = intf->bAlternateSetting;
-            cur_class = intf->bInterfaceClass;
-            cur_subclass = intf->bInterfaceSubClass;
-            cur_protocol = intf->bInterfaceProtocol;
-            found_in = 0;
-            found_out = 0;
-        } else if (d->bDescriptorType == USB_B_DESCRIPTOR_TYPE_ENDPOINT && cur_iface != 0xFF) {
+            cur = -1;
+            if (intf->bAlternateSetting == 0 && count < cap) {
+                UsbHostIfaceInfo& it = out[count];
+                memset(&it, 0, sizeof(it));
+                it.iface_num = intf->bInterfaceNumber;
+                it.alt = intf->bAlternateSetting;
+                it.iface_class = intf->bInterfaceClass;
+                it.iface_subclass = intf->bInterfaceSubClass;
+                it.iface_protocol = intf->bInterfaceProtocol;
+                cur = count++;
+            }
+        } else if (d->bDescriptorType == USB_B_DESCRIPTOR_TYPE_ENDPOINT && cur >= 0) {
             const usb_ep_desc_t* ep = reinterpret_cast<const usb_ep_desc_t*>(d);
             const uint8_t epType = (uint8_t)(ep->bmAttributes & 0x03);
-            if (epType == USB_TRANSFER_TYPE_BULK) {
-                if ((ep->bEndpointAddress & 0x80) != 0) found_in = ep->bEndpointAddress;
-                else found_out = ep->bEndpointAddress;
-
-                if (found_in != 0 && found_out != 0) {
-                    *iface_num_out = cur_iface;
-                    *iface_alt_out = cur_alt;
-                    *in_ep_out = found_in;
-                    *out_ep_out = found_out;
-                    *iface_class_out = cur_class;
-                    *iface_subclass_out = cur_subclass;
-                    *iface_protocol_out = cur_protocol;
-                    return true;
+            if (epType == USB_TRANSFER_TYPE_BULK || epType == USB_TRANSFER_TYPE_INTR) {
+                UsbHostIfaceInfo& it = out[cur];
+                const uint16_t mps = (uint16_t)(ep->wMaxPacketSize & 0x07FFu);
+                if ((ep->bEndpointAddress & 0x80u) != 0) {
+                    if (!it.in_ep_addr || (it.in_ep_type != USB_TRANSFER_TYPE_BULK &&
+                                           epType == USB_TRANSFER_TYPE_BULK)) {
+                        it.in_ep_addr = ep->bEndpointAddress;
+                        it.in_ep_type = epType;
+                        it.in_ep_mps = mps;
+                    }
+                } else {
+                    if (!it.out_ep_addr || (it.out_ep_type != USB_TRANSFER_TYPE_BULK &&
+                                            epType == USB_TRANSFER_TYPE_BULK)) {
+                        it.out_ep_addr = ep->bEndpointAddress;
+                        it.out_ep_type = epType;
+                        it.out_ep_mps = mps;
+                    }
                 }
             }
         }
-
         ptr += d->bLength;
     }
+    return count;
+}
 
-    return false;
+// First interface carrying a bulk IN+OUT pair (CDC data, MSC pen, CH340).
+static int findBulkPairIndex(const UsbHostIfaceInfo* list, uint8_t count) {
+    if (!list) return -1;
+    for (uint8_t i = 0; i < count; i++) {
+        if (list[i].in_ep_addr && list[i].out_ep_addr &&
+            list[i].in_ep_type == USB_TRANSFER_TYPE_BULK &&
+            list[i].out_ep_type == USB_TRANSFER_TYPE_BULK) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static bool ifaceIsGenericSupported(uint8_t ifaceClass) {
+    return ifaceClass == 3u || ifaceClass == 0xFFu;   // HID or vendor-specific
+}
+
+static void addIfaceEndpointsToDev(NativeCdcDev* dev, const UsbHostIfaceInfo& it) {
+    if (!dev) return;
+    if (it.in_ep_addr && dev->ep_count < USB_HOST_MAX_ENDPOINTS) {
+        NativeCdcDev::EpMap& e = dev->eps[dev->ep_count++];
+        e.addr = it.in_ep_addr;
+        e.type = it.in_ep_type;
+        e.mps = it.in_ep_mps;
+        e.iface = it.iface_num;
+    }
+    if (it.out_ep_addr && dev->ep_count < USB_HOST_MAX_ENDPOINTS) {
+        NativeCdcDev::EpMap& e = dev->eps[dev->ep_count++];
+        e.addr = it.out_ep_addr;
+        e.type = it.out_ep_type;
+        e.mps = it.out_ep_mps;
+        e.iface = it.iface_num;
+    }
+}
+
+static const NativeCdcDev::EpMap* findDevEndpoint(const NativeCdcDev* dev, uint8_t epAddr) {
+    if (!dev || !epAddr) return nullptr;
+    for (uint8_t i = 0; i < dev->ep_count; i++) {
+        if (dev->eps[i].addr == epAddr) return &dev->eps[i];
+    }
+    return nullptr;
 }
 
 static esp_err_t submitInTransfer(NativeCdcDev* dev) {
@@ -631,6 +698,11 @@ static void nativeOutXferCb(usb_transfer_t* transfer) {
     NativeCdcDev* dev = reinterpret_cast<NativeCdcDev*>(transfer ? transfer->context : nullptr);
     if (!dev || !dev->out_sem) return;
     xSemaphoreGive(dev->out_sem);
+}
+
+static void nativeSyncXferCb(usb_transfer_t* transfer) {
+    if (!transfer || !transfer->context) return;
+    xSemaphoreGive(reinterpret_cast<SemaphoreHandle_t>(transfer->context));
 }
 
 static void nativeCtrlXferCb(usb_transfer_t* transfer) {
@@ -870,15 +942,33 @@ static void closeSlotDevice(int slot, bool countDisconnectEvent) {
     dev->active = false;
 
     if (dev->dev_hdl != nullptr) {
-        if (dev->in_ep_addr != 0) {
-            (void)usb_host_endpoint_halt(dev->dev_hdl, dev->in_ep_addr);
-            (void)usb_host_endpoint_flush(dev->dev_hdl, dev->in_ep_addr);
-            (void)usb_host_endpoint_clear(dev->dev_hdl, dev->in_ep_addr);
+        uint8_t halted[USB_HOST_MAX_ENDPOINTS + 2];
+        uint8_t haltedCount = 0;
+        for (uint8_t i = 0; i < dev->ep_count && i < USB_HOST_MAX_ENDPOINTS; i++) {
+            const uint8_t ep = dev->eps[i].addr;
+            if (!ep) continue;
+            (void)usb_host_endpoint_halt(dev->dev_hdl, ep);
+            (void)usb_host_endpoint_flush(dev->dev_hdl, ep);
+            (void)usb_host_endpoint_clear(dev->dev_hdl, ep);
+            halted[haltedCount++] = ep;
         }
-        if (dev->out_ep_addr != 0) {
-            (void)usb_host_endpoint_halt(dev->dev_hdl, dev->out_ep_addr);
-            (void)usb_host_endpoint_flush(dev->dev_hdl, dev->out_ep_addr);
-            (void)usb_host_endpoint_clear(dev->dev_hdl, dev->out_ep_addr);
+        if (dev->in_ep_addr != 0 && haltedCount < USB_HOST_MAX_ENDPOINTS + 2) {
+            bool seen = false;
+            for (uint8_t i = 0; i < haltedCount; i++) if (halted[i] == dev->in_ep_addr) seen = true;
+            if (!seen) {
+                (void)usb_host_endpoint_halt(dev->dev_hdl, dev->in_ep_addr);
+                (void)usb_host_endpoint_flush(dev->dev_hdl, dev->in_ep_addr);
+                (void)usb_host_endpoint_clear(dev->dev_hdl, dev->in_ep_addr);
+            }
+        }
+        if (dev->out_ep_addr != 0 && haltedCount < USB_HOST_MAX_ENDPOINTS + 2) {
+            bool seen = false;
+            for (uint8_t i = 0; i < haltedCount; i++) if (halted[i] == dev->out_ep_addr) seen = true;
+            if (!seen) {
+                (void)usb_host_endpoint_halt(dev->dev_hdl, dev->out_ep_addr);
+                (void)usb_host_endpoint_flush(dev->dev_hdl, dev->out_ep_addr);
+                (void)usb_host_endpoint_clear(dev->dev_hdl, dev->out_ep_addr);
+            }
         }
     }
 
@@ -895,8 +985,14 @@ static void closeSlotDevice(int slot, bool countDisconnectEvent) {
         dev->ctrl_xfer = nullptr;
     }
 
-    if (dev->dev_hdl != nullptr && s_clientHandle && dev->iface_num != 0xFF) {
-        (void)usb_host_interface_release(s_clientHandle, dev->dev_hdl, dev->iface_num);
+    if (dev->dev_hdl != nullptr && s_clientHandle) {
+        if (dev->claimed_count > 0) {
+            for (uint8_t i = 0; i < dev->claimed_count; i++) {
+                (void)usb_host_interface_release(s_clientHandle, dev->dev_hdl, dev->claimed_ifaces[i]);
+            }
+        } else if (dev->iface_num != 0xFF) {
+            (void)usb_host_interface_release(s_clientHandle, dev->dev_hdl, dev->iface_num);
+        }
     }
     if (dev->dev_hdl != nullptr && s_clientHandle) {
         (void)usb_host_device_close(s_clientHandle, dev->dev_hdl);
@@ -918,6 +1014,9 @@ static void closeSlotDevice(int slot, bool countDisconnectEvent) {
         s_devices[slot].iface_protocol = 0;
         s_devices[slot].in_ep_addr = 0;
         s_devices[slot].out_ep_addr = 0;
+        s_devices[slot].data_kind = 0;
+        s_devices[slot].num_ifaces = 0;
+        memset(s_devices[slot].ifaces, 0, sizeof(s_devices[slot].ifaces));
         s_devices[slot].description[0] = '\0';
         if (wasConnected && s_stats.devices_connected > 0) s_stats.devices_connected--;
         if (wasConnected && countDisconnectEvent) s_stats.disconnect_events++;
@@ -926,7 +1025,7 @@ static void closeSlotDevice(int slot, bool countDisconnectEvent) {
 
     if (wasConnected) {
         directLogPrintf("[USB-CDC] device disconnected from slot %d\n", slot);
-        sendVirtualMessage(("🔌 USB-RS232 disconnected (slot " +
+        sendVirtualMessage(("🔌 USB device disconnected (slot " +
                        String(slot) + ")").c_str(), WARN, false, false);
     }
 }
@@ -962,22 +1061,13 @@ static void onDeviceConnect(uint8_t devAddr) {
         dev_bcd = dev_desc->bcdDevice;
     }
 
-    // FTDI SIO-family (FT232R/FT231X/...): NOT supported on the ESP32-P4
-    // native DWC2 host. Genuine chips answer SIO vendor requests, but the
-    // cheap FT232RL clones on many CNC boards enumerate with a fake 0403:6001,
-    // STALL CLASS requests and NEVER answer VENDOR requests. On the P4 an
-    // unanswered/stalled control transfer is never reclaimed by the HCD,
-    // permanently wedging EP0 and later panicking in hcd_urb_dequeue().
-    // Refuse the device up front (clean close, no vendor request submitted)
-    // instead of trying to init it.
+    // FTDI SIO-family: not supported on the P4 DWC2 host (see previous notes).
     if (isFtdiFamilyVidPid(dev_vid, dev_pid)) {
         directLogPrintf("[USB-CDC] FTDI-family %04X:%04X addr=%u — not supported on P4 DWC2 host, disabling\n",
                         (unsigned)dev_vid, (unsigned)dev_pid, devAddr);
         sendVirtualMessage(String("[USB] FTDI USB-UART (") + String(usbChipName(dev_vid, dev_pid)) +
                               String(") not supported on this board — use a CH340 adapter instead"), WARN, false, false);
 #if ENABLE_GRBL == 1
-        // The GcodeSender console must say why the controller is missing;
-        // otherwise the page only shows "OTG on / WAIT" with no reason.
         grblWebPublishConsoleLine(String("USB: FTDI ") + String(usbChipName(dev_vid, dev_pid)) +
                                   " refused — use a CH340 USB-serial controller");
 #endif
@@ -987,88 +1077,139 @@ static void onDeviceConnect(uint8_t devAddr) {
         return;
     }
 
-    uint8_t iface_num = 0xFF;
-    uint8_t iface_alt = 0;
-    uint8_t in_ep = 0;
-    uint8_t out_ep = 0;
-    uint8_t iface_class = 0;
-    uint8_t iface_subclass = 0;
-    uint8_t iface_protocol = 0;
-    if (!findBulkInterface(dev_hdl, &iface_num, &iface_alt, &in_ep, &out_ep,
-                           &iface_class, &iface_subclass, &iface_protocol)) {
-        directLogPrintf("[USB-CDC] no bulk IN/OUT interface (addr=%u) — likely a HUB\n", devAddr);
-        if (dev_vid || dev_pid) {
-            sendVirtualMessage(String("[USB] addr=") + String(devAddr) + " not CDC — no bulk interface (hub/UVC/etc.), VID=" +
-                               String(dev_vid, HEX) + ":" + String(dev_pid, HEX) + " — left free (UVC can claim)", INFO, false, false);
-        } else {
-            sendVirtualMessage(String("[USB] addr=") + String(devAddr) + " not CDC (hub/skip)", INFO, false, false);
-        }
-        addNonCdcAddr(devAddr);
-        s_lastError = "no_bulk_interface";
-        (void)usb_host_device_close(s_clientHandle, dev_hdl);
-        return;
-    }
+    UsbHostIfaceInfo parsed[USB_HOST_MAX_INTERFACES] = {};
+    const uint8_t parsedCount = parseConfigInterfaces(dev_hdl, parsed, USB_HOST_MAX_INTERFACES);
+    const int bulkIdx = findBulkPairIndex(parsed, parsedCount);
+    UsbHostIfaceInfo* bulk = (bulkIdx >= 0) ? &parsed[bulkIdx] : nullptr;
 
+    const bool ch340 = isCh340FamilyVidPid(dev_vid, dev_pid);
+    bool cdcPath = false;
+    int primaryIdx = -1;
+
+    if (bulk) {
 #if ENABLE_USB_MSC_STORAGE == 1
-    // USB pen (MSC BOT): hand the open device to usb_msc_storage before the CDC gate.
-    if (iface_class == 0x08u && iface_subclass == 0x06u && iface_protocol == 0x50u) {
-        if (usbMscNativeAttach((void*)dev_hdl, devAddr, iface_num, iface_alt, in_ep, out_ep,
-                               (void*)s_clientHandle)) {
-            addNonCdcAddr(devAddr);   // MSC owns it; keep the scan loop from re-opening it
-            directLogPrintf("[USB-MSC] pen addr=%u handled by MSC driver\n", (unsigned)devAddr);
-            return;
+        // USB pen (MSC BOT): keep the existing MSC driver handoff.
+        if (bulk->iface_class == 0x08u && bulk->iface_subclass == 0x06u && bulk->iface_protocol == 0x50u) {
+            if (usbMscNativeAttach((void*)dev_hdl, devAddr, bulk->iface_num, bulk->alt,
+                                   bulk->in_ep_addr, bulk->out_ep_addr, (void*)s_clientHandle)) {
+                addNonCdcAddr(devAddr);
+                directLogPrintf("[USB-MSC] pen addr=%u handled by MSC driver\n", (unsigned)devAddr);
+                return;
+            }
+            directLogPrintf("[USB-MSC] pen addr=%u attach failed — left free\n", (unsigned)devAddr);
         }
-        directLogPrintf("[USB-MSC] pen addr=%u attach failed — left free\n", (unsigned)devAddr);
-    }
 #endif
+        // CDC-ACM data (0x0A), control-only (0x02) or CH340 vendor-class carve-out.
+        if (bulk->iface_class == 0x0Au || bulk->iface_class == 0x02u || ch340) {
+            cdcPath = true;
+            primaryIdx = bulkIdx;
+        }
+    }
 
-    // Class gate: a bulk IN+OUT pair alone does NOT mean CDC. Mass Storage
-    // (0x08, e.g. USB pen drives), printers (0x07) and others also use bulk
-    // endpoints — claiming them as RS232 creates phantom serial slots (the
-    // Kingston pen showed up as "USB-RS232 slot 0"). Only CDC-DATA (0x0A)
-    // carries serial traffic; CDC-ACM-Control (0x02) is accepted too and the
-    // DATA interface is resolved below. Anything else is left free (UVC/MSC).
-    // Carve-out (2026-10-06, v1.115 regression): the CH340 family presents
-    // vendor class 0xFF but speaks CDC-like bulk after vendor init (see the
-    // CH340 init path below) — it is the most common GRBL adapter chip and
-    // must not be refused. FTDI stays refused (see above).
-    if (iface_class != 0x0Au && iface_class != 0x02u &&
-        !isCh340FamilyVidPid(dev_vid, dev_pid)) {
-        directLogPrintf("[USB-CDC] bulk interface is class 0x%02X (addr=%u) — not CDC, left free\n",
-                        iface_class, devAddr);
-        sendVirtualMessage(String("[USB] addr=") + String(devAddr) + " class 0x" +
-                           String(iface_class, HEX) + " (not CDC), VID=" +
-                           String(dev_vid, HEX) + ":" + String(dev_pid, HEX) +
-                           " — left free (UVC/MSC can claim)", INFO, false, false);
+    if (!cdcPath) {
+        // Generic host support: HID (class 3) and vendor-specific (0xFF, FTDI/CH340 excluded).
+        for (uint8_t i = 0; i < parsedCount; i++) {
+            const UsbHostIfaceInfo& it = parsed[i];
+            if (!ifaceIsGenericSupported(it.iface_class)) continue;
+            if (!it.in_ep_addr && !it.out_ep_addr) continue;
+            if (it.iface_class == 3u && !it.in_ep_addr) continue;  // HID needs an IN endpoint
+            primaryIdx = (int)i;
+            break;
+        }
+    }
+
+    if (primaryIdx < 0) {
+        if (!bulk) {
+            directLogPrintf("[USB-CDC] no supported interface (addr=%u) — likely a HUB/unsupported class\n", devAddr);
+            if (dev_vid || dev_pid) {
+                sendVirtualMessage(String("[USB] addr=") + String(devAddr) + " unsupported class (hub/UVC/etc.), VID=" +
+                                   String(dev_vid, HEX) + ":" + String(dev_pid, HEX) + " — left free (UVC can claim)", INFO, false, false);
+            } else {
+                sendVirtualMessage(String("[USB] addr=") + String(devAddr) + " not CDC (hub/skip)", INFO, false, false);
+            }
+        } else {
+            directLogPrintf("[USB-CDC] bulk interface class 0x%02X (addr=%u) — not CDC/HID/vendor, left free\n",
+                            bulk->iface_class, devAddr);
+            sendVirtualMessage(String("[USB] addr=") + String(devAddr) + " class 0x" +
+                               String(bulk->iface_class, HEX) + " (not CDC), VID=" +
+                               String(dev_vid, HEX) + ":" + String(dev_pid, HEX) +
+                               " — left free (UVC/MSC can claim)", INFO, false, false);
+        }
         addNonCdcAddr(devAddr);
-        s_lastError = "non_cdc_bulk_class";
+        s_lastError = "unsupported_device_class";
         (void)usb_host_device_close(s_clientHandle, dev_hdl);
         return;
     }
 
-    err = usb_host_interface_claim(s_clientHandle, dev_hdl, iface_num, iface_alt);
-    if (err != ESP_OK) {
-        directLogPrintf("[USB-CDC] interface_claim failed (addr=%u iface=%u alt=%u): %s\n",
-                        devAddr, iface_num, iface_alt, esp_err_to_name(err));
-        s_lastError = String("interface_claim_failed:") + esp_err_to_name(err);
+    // Claim the selected interface(s): CDC path claims its data interface only;
+    // generic path claims every HID/vendor interface with endpoints (alt 0).
+    uint8_t claimed[USB_HOST_MAX_INTERFACES] = {};
+    uint8_t claimedCount = 0;
+    for (uint8_t i = 0; i < parsedCount; i++) {
+        const UsbHostIfaceInfo& it = parsed[i];
+        if (cdcPath) {
+            if ((int)i != primaryIdx) continue;
+        } else {
+            if (!ifaceIsGenericSupported(it.iface_class)) continue;
+            if (!it.in_ep_addr && !it.out_ep_addr) continue;
+            if (it.iface_class == 3u && !it.in_ep_addr) continue;
+        }
+        const esp_err_t cerr = usb_host_interface_claim(s_clientHandle, dev_hdl, it.iface_num, it.alt);
+        if (cerr != ESP_OK) {
+            directLogPrintf("[USB-HOST] interface_claim failed (addr=%u iface=%u alt=%u): %s\n",
+                            devAddr, it.iface_num, it.alt, esp_err_to_name(cerr));
+            s_lastError = String("interface_claim_failed:") + esp_err_to_name(cerr);
+            if (cdcPath || (int)i == primaryIdx || claimedCount == 0) {
+                for (uint8_t k = 0; k < claimedCount; k++) {
+                    (void)usb_host_interface_release(s_clientHandle, dev_hdl, claimed[k]);
+                }
+                (void)usb_host_device_close(s_clientHandle, dev_hdl);
+                return;
+            }
+            continue;
+        }
+        if (claimedCount < USB_HOST_MAX_INTERFACES) claimed[claimedCount++] = it.iface_num;
+    }
+    if (claimedCount == 0) {
+        s_lastError = "no_interface_claimed";
         (void)usb_host_device_close(s_clientHandle, dev_hdl);
         return;
     }
 
     NativeCdcDev* dev = &s_cdcDevs[slot];
     resetNativeDevRuntime(slot);
+    const UsbHostIfaceInfo& primary = parsed[primaryIdx];
     dev->dev_hdl = dev_hdl;
-    dev->iface_num = iface_num;
-    dev->iface_alt = iface_alt;
-    dev->in_ep_addr = in_ep;
-    dev->out_ep_addr = out_ep;
+    dev->iface_num = primary.iface_num;
+    dev->iface_alt = primary.alt;
+    dev->in_ep_addr = primary.in_ep_addr;
+    dev->out_ep_addr = primary.out_ep_addr;
+    dev->in_ep_type = primary.in_ep_type;
+    dev->out_ep_type = primary.out_ep_type;
+    dev->in_ep_mps = primary.in_ep_mps;
+    dev->out_ep_mps = primary.out_ep_mps;
     dev->slot = slot;
+    dev->generic_kind = !cdcPath;
+    for (uint8_t i = 0; i < parsedCount; i++) {
+        bool isClaimed = false;
+        for (uint8_t k = 0; k < claimedCount; k++) {
+            if (claimed[k] == parsed[i].iface_num) { isClaimed = true; break; }
+        }
+        if (!isClaimed) continue;
+        (void)i;
+        addIfaceEndpointsToDev(dev, parsed[i]);
+    }
+    for (uint8_t k = 0; k < claimedCount; k++) dev->claimed_ifaces[k] = claimed[k];
+    dev->claimed_count = claimedCount;
     dev->active = true;
 
-    err = usb_host_transfer_alloc(CDC_IN_XFER_SIZE, 0, &dev->in_xfer);
-    if (err == ESP_OK) err = usb_host_transfer_alloc(CDC_OUT_XFER_SIZE, 0, &dev->out_xfer);
+    err = ESP_OK;
+    if (primary.in_ep_addr) err = usb_host_transfer_alloc(CDC_IN_XFER_SIZE, 0, &dev->in_xfer);
+    if (err == ESP_OK && primary.out_ep_addr) err = usb_host_transfer_alloc(CDC_OUT_XFER_SIZE, 0, &dev->out_xfer);
     if (err == ESP_OK) err = usb_host_transfer_alloc(CDC_CTRL_XFER_SIZE, 0, &dev->ctrl_xfer);
-    if (err != ESP_OK || !dev->in_xfer || !dev->out_xfer || !dev->ctrl_xfer) {
+    if (err != ESP_OK || !dev->ctrl_xfer ||
+        (primary.in_ep_addr && !dev->in_xfer) ||
+        (primary.out_ep_addr && !dev->out_xfer)) {
         directLogPrintf("[USB-CDC] transfer_alloc failed slot %d: %s\n",
                         slot, esp_err_to_name(err));
         s_lastError = String("transfer_alloc_failed:") + esp_err_to_name(err);
@@ -1076,18 +1217,20 @@ static void onDeviceConnect(uint8_t devAddr) {
         return;
     }
 
-    dev->in_xfer->device_handle = dev_hdl;
-    dev->in_xfer->bEndpointAddress = in_ep;
-    dev->in_xfer->callback = nativeInXferCb;
-    dev->in_xfer->context = dev;
-    dev->in_xfer->timeout_ms = 0;
-
-    dev->out_xfer->device_handle = dev_hdl;
-    dev->out_xfer->bEndpointAddress = out_ep;
-    dev->out_xfer->callback = nativeOutXferCb;
-    dev->out_xfer->context = dev;
-    dev->out_xfer->timeout_ms = 700;
-
+    if (dev->in_xfer) {
+        dev->in_xfer->device_handle = dev_hdl;
+        dev->in_xfer->bEndpointAddress = primary.in_ep_addr;
+        dev->in_xfer->callback = cdcPath ? nativeInXferCb : nativeSyncXferCb;
+        dev->in_xfer->context = cdcPath ? (void*)dev : (void*)dev->in_sem;
+        dev->in_xfer->timeout_ms = 0;
+    }
+    if (dev->out_xfer) {
+        dev->out_xfer->device_handle = dev_hdl;
+        dev->out_xfer->bEndpointAddress = primary.out_ep_addr;
+        dev->out_xfer->callback = nativeOutXferCb;
+        dev->out_xfer->context = dev;
+        dev->out_xfer->timeout_ms = 700;
+    }
     dev->ctrl_xfer->device_handle = dev_hdl;
     dev->ctrl_xfer->bEndpointAddress = 0;
     dev->ctrl_xfer->callback = nativeCtrlXferCb;
@@ -1099,26 +1242,46 @@ static void onDeviceConnect(uint8_t devAddr) {
         s_devices[slot].dev_addr = devAddr;
         s_devices[slot].rx_bytes = 0;
         s_devices[slot].tx_bytes = 0;
-        s_devices[slot].baud = USB_HOST_DEFAULT_BAUD;
+        s_devices[slot].baud = cdcPath ? USB_HOST_DEFAULT_BAUD : 0;
         s_devices[slot].speed = 2;
         s_devices[slot].vid = dev_vid;
         s_devices[slot].pid = dev_pid;
         s_devices[slot].bcd_device = dev_bcd;
-        s_devices[slot].iface_class = iface_class;
-        s_devices[slot].iface_subclass = iface_subclass;
-        s_devices[slot].iface_protocol = iface_protocol;
-        s_devices[slot].in_ep_addr = in_ep;
-        s_devices[slot].out_ep_addr = out_ep;
+        s_devices[slot].iface_class = primary.iface_class;
+        s_devices[slot].iface_subclass = primary.iface_subclass;
+        s_devices[slot].iface_protocol = primary.iface_protocol;
+        s_devices[slot].in_ep_addr = primary.in_ep_addr;
+        s_devices[slot].out_ep_addr = primary.out_ep_addr;
+        s_devices[slot].data_kind = cdcPath ? USB_HOST_KIND_CDC : USB_HOST_KIND_GENERIC;
+        s_devices[slot].num_ifaces = parsedCount;
+        memset(s_devices[slot].ifaces, 0, sizeof(s_devices[slot].ifaces));
+        for (uint8_t k = 0; k < parsedCount && k < USB_HOST_MAX_INTERFACES; k++) {
+            s_devices[slot].ifaces[k] = parsed[k];
+        }
+        char nameBuf[24];
+        if (cdcPath) {
+            snprintf(nameBuf, sizeof(nameBuf), "%s", usbChipName(dev_vid, dev_pid));
+        } else {
+            snprintf(nameBuf, sizeof(nameBuf), "%s",
+                     primary.iface_class == 3u ? "HID" : "USB-Vendor");
+        }
         snprintf(s_devices[slot].description, sizeof(s_devices[slot].description),
              "slot %d %s (addr %u, %04X:%04X)",
-             slot,
-             usbChipName(dev_vid, dev_pid),
-             (unsigned)devAddr,
-             (unsigned)dev_vid,
-             (unsigned)dev_pid);
+             slot, nameBuf, (unsigned)devAddr, (unsigned)dev_vid, (unsigned)dev_pid);
         s_stats.devices_connected++;
         s_stats.connect_events++;
         xSemaphoreGive(s_mutex);
+    }
+
+    if (!cdcPath) {
+        directLogPrintf("[USB-GENERIC] device opened slot %d addr=%u class=0x%02X iface=%u in=0x%02X out=0x%02X\n",
+                        slot, (unsigned)devAddr, (unsigned)primary.iface_class, (unsigned)primary.iface_num,
+                        (unsigned)primary.in_ep_addr, (unsigned)primary.out_ep_addr);
+        s_lastError = "";
+        sendVirtualMessage(("✅ USB device connected (slot " + String(slot) + ", " +
+                            String(primary.iface_class == 3u ? "HID" : "Vendor") + ")").c_str(),
+                           INFO, false, false);
+        return;
     }
 
     err = submitInTransfer(dev);
@@ -1131,23 +1294,10 @@ static void onDeviceConnect(uint8_t devAddr) {
     }
 
     if (isCh340FamilyVidPid(dev_vid, dev_pid)) {
-        // CH340: skip standard CDC SET_LINE_CODING — some CH340 variants STALL
-        // on EP 0 for this request, locking the control endpoint forever.
-        // Vendor config matching Linux kernel ch341.c, which NEVER sends the
-        // optional 0xA1 serial-init probe: some CH340 clones ignore 0xA1, and
-        // on the ESP32-P4 DWC2 the HCD never reclaims an un-answered control
-        // transfer, so submitting 0xA1 first wedges the shared control pipe —
-        // every later submit (0x9A baud, 0xA4 handshake) then fails with
-        // ESP_ERR_NOT_FINISHED and the UART never reaches 115200.
-        // 1. Vendor baud divisor + LCR (0x9A writes to 0x1312 + 0x2518)
         bool ok2 = ch340NativeSetLineCoding(dev, USB_HOST_DEFAULT_BAUD);
-        // 2. Assert DTR+RTS via MODEM_CTRL (REQ 0xA4, mcr=0x60)
         bool ok3 = ch340NativeSetHandshake(dev, 0x60); // DTR|RTS
         bool ok1 = true;
         if (!ok2 || !ok3) {
-            // Both failed and the pipe is free (0xA1 was never submitted), so
-            // try the legacy serial-init probe once as a last resort, then
-            // retry baud + handshake once more.
             ok1 = ch340NativeSerialInit(dev);
             if (ok1) {
                 ok2 = ch340NativeSetLineCoding(dev, USB_HOST_DEFAULT_BAUD);
@@ -1164,10 +1314,9 @@ static void onDeviceConnect(uint8_t devAddr) {
             directLogPrintf("[CH340] init OK slot %d\n", slot);
         }
     } else {
-        // Standard CDC SET_LINE_CODING for non-CH340 devices.
         directLogPrintf("[USB-CDC] chip %s (%04X:%04X) class=%u subclass=%u proto=%u\n",
                         usbChipName(dev_vid, dev_pid), dev_vid, dev_pid,
-                        iface_class, iface_subclass, iface_protocol);
+                        primary.iface_class, primary.iface_subclass, primary.iface_protocol);
         bool lineOk = nativeSetLineCoding(dev,
                                           USB_HOST_DEFAULT_BAUD,
                                           USB_HOST_DEFAULT_DATA_BITS,
@@ -1176,12 +1325,6 @@ static void onDeviceConnect(uint8_t devAddr) {
         if (!lineOk) {
             directLogPrintf("[USB-CDC] default line coding failed slot %d\n", slot);
             s_lastError = "default_line_coding_failed";
-            // Some CH340/CH34x clones report a non-listed VID/PID (or none at
-            // all) and STALL the standard CDC SET_LINE_CODING on EP 0, which
-            // wedges the control pipe. Those chips still accept the vendor
-            // baud + handshake requests (Linux ch341.c drives them this way).
-            // Try the vendor fallback so the UART actually reaches 115200 —
-            // genuine non-CH340 devices simply STALL it harmlessly.
             directLogPrintf("[USB-CDC] line coding failed — trying CH340 vendor fallback slot %d\n", slot);
             bool vOk2 = ch340NativeSetLineCoding(dev, USB_HOST_DEFAULT_BAUD);
             bool vOk3 = ch340NativeSetHandshake(dev, 0x60); // DTR|RTS
@@ -1200,7 +1343,7 @@ static void onDeviceConnect(uint8_t devAddr) {
         directLogPrintf("[USB-CDC] slot %d open but broken — no reinit will be attempted\n", slot);
     } else {
         directLogPrintf("[USB-CDC] device opened slot %d addr=%u iface=%u in=0x%02X out=0x%02X\n",
-                        slot, devAddr, iface_num, in_ep, out_ep);
+                        slot, devAddr, primary.iface_num, primary.in_ep_addr, primary.out_ep_addr);
         s_lastError = "";
         sendVirtualMessage(("✅ USB-RS232 connected (slot " + String(slot) +
                                ", " + String(USB_HOST_DEFAULT_BAUD) + " baud)").c_str(), INFO, false, false);
@@ -1713,16 +1856,19 @@ void usbHostBegin() {
     usbHostBeginStageMark("sync");
 
     for (int i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
+        s_cdcDevs[i].in_sem = xSemaphoreCreateBinary();
         s_cdcDevs[i].out_sem = xSemaphoreCreateBinary();
         s_cdcDevs[i].ctrl_sem = xSemaphoreCreateBinary();
         s_cdcDevs[i].out_mux = xSemaphoreCreateMutex();
-        if (!s_cdcDevs[i].out_sem || !s_cdcDevs[i].ctrl_sem || !s_cdcDevs[i].out_mux) {
+        if (!s_cdcDevs[i].in_sem || !s_cdcDevs[i].out_sem || !s_cdcDevs[i].ctrl_sem || !s_cdcDevs[i].out_mux) {
             s_lastError = "slot_sync_create_failed";
             directLogPrintf("[USB-HOST] failed to create slot sync objects\n");
             for (int j = 0; j <= i; j++) {
+                if (s_cdcDevs[j].in_sem) vSemaphoreDelete(s_cdcDevs[j].in_sem);
                 if (s_cdcDevs[j].out_sem) vSemaphoreDelete(s_cdcDevs[j].out_sem);
                 if (s_cdcDevs[j].ctrl_sem) vSemaphoreDelete(s_cdcDevs[j].ctrl_sem);
                 if (s_cdcDevs[j].out_mux) vSemaphoreDelete(s_cdcDevs[j].out_mux);
+                s_cdcDevs[j].in_sem = nullptr;
                 s_cdcDevs[j].out_sem = nullptr;
                 s_cdcDevs[j].ctrl_sem = nullptr;
                 s_cdcDevs[j].out_mux = nullptr;
@@ -2185,6 +2331,10 @@ void usbHostStop() {
     }
 
     for (int i = 0; i < USB_HOST_MAX_CDC_DEVICES; i++) {
+        if (s_cdcDevs[i].in_sem) {
+            vSemaphoreDelete(s_cdcDevs[i].in_sem);
+            s_cdcDevs[i].in_sem = nullptr;
+        }
         if (s_cdcDevs[i].out_sem) {
             vSemaphoreDelete(s_cdcDevs[i].out_sem);
             s_cdcDevs[i].out_sem = nullptr;
@@ -2606,6 +2756,196 @@ bool usbHostSetDtrRts(uint8_t slot, bool dtr, bool rts) {
     // Wait longer than transfer->timeout_ms (500) — see ch340NativeSerialInit.
     if (!dev->ctrl_sem || xSemaphoreTake(dev->ctrl_sem, pdMS_TO_TICKS(900)) != pdTRUE) return false;
     return dev->ctrl_xfer->status == USB_TRANSFER_STATUS_COMPLETED;
+}
+
+
+bool usbHostSlotHasEndpoint(uint8_t slot, uint8_t ep_addr) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES || !ep_addr) return false;
+    const NativeCdcDev* dev = &s_cdcDevs[slot];
+    if (!dev->active) return false;
+    return findDevEndpoint(dev, ep_addr) != nullptr;
+}
+
+int usbHostControlTransfer(uint8_t slot, const uint8_t setup[8], uint8_t* data,
+                           size_t dataCap, size_t* actualOut, uint32_t timeoutMs) {
+    if (actualOut) *actualOut = 0;
+    if (slot >= USB_HOST_MAX_CDC_DEVICES || !setup) return USB_XFER_ERR_INVALID;
+    if (!s_running || !s_clientHandle) return USB_XFER_ERR_GONE;
+    NativeCdcDev* dev = &s_cdcDevs[slot];
+    if (!dev->active || !dev->dev_hdl || !dev->ctrl_xfer || !dev->ctrl_sem || !dev->out_mux) {
+        return USB_XFER_ERR_GONE;
+    }
+    const uint8_t bmRequestType = setup[0];
+    const uint16_t wLength = (uint16_t)((uint16_t)setup[6] | ((uint16_t)setup[7] << 8));
+    const bool dirIn = (bmRequestType & 0x80u) != 0;
+    if (timeoutMs < 50) timeoutMs = 50;
+    if (timeoutMs > 10000) timeoutMs = 10000;
+    if ((size_t)wLength + sizeof(usb_setup_packet_t) > dev->ctrl_xfer->data_buffer_size) {
+        return USB_XFER_ERR_UNSUP;
+    }
+    if (xSemaphoreTake(dev->out_mux, pdMS_TO_TICKS(timeoutMs)) != pdTRUE) {
+        return USB_XFER_ERR_TIMEOUT;
+    }
+    if (!dev->active || !dev->ctrl_xfer || !s_clientHandle) {
+        xSemaphoreGive(dev->out_mux);
+        return USB_XFER_ERR_GONE;
+    }
+
+    memcpy(dev->ctrl_xfer->data_buffer, setup, 8);
+    if (!dirIn && wLength > 0) {
+        if (!data) {
+            xSemaphoreGive(dev->out_mux);
+            return USB_XFER_ERR_INVALID;
+        }
+        memcpy(dev->ctrl_xfer->data_buffer + sizeof(usb_setup_packet_t), data, wLength);
+    }
+    dev->ctrl_xfer->device_handle = dev->dev_hdl;
+    dev->ctrl_xfer->bEndpointAddress = 0;
+    dev->ctrl_xfer->callback = nativeCtrlXferCb;
+    dev->ctrl_xfer->context = dev;
+    dev->ctrl_xfer->timeout_ms = timeoutMs;
+    dev->ctrl_xfer->num_bytes = (int)(sizeof(usb_setup_packet_t) + wLength);
+
+    while (xSemaphoreTake(dev->ctrl_sem, 0) == pdTRUE) {}
+    esp_err_t err = submitControlWithRetry(dev);
+    int ret;
+    if (err != ESP_OK) {
+        ret = (err == ESP_ERR_NOT_FOUND) ? USB_XFER_ERR_UNSUP : USB_XFER_ERR_IO;
+    } else if (xSemaphoreTake(dev->ctrl_sem, pdMS_TO_TICKS(timeoutMs + 300)) != pdTRUE) {
+        ret = USB_XFER_ERR_TIMEOUT;
+    } else if (!dev->active || !dev->ctrl_xfer) {
+        ret = USB_XFER_ERR_GONE;
+    } else {
+        const usb_transfer_status_t st = dev->ctrl_xfer->status;
+        if (st != USB_TRANSFER_STATUS_COMPLETED) {
+            if (st == USB_TRANSFER_STATUS_NO_DEVICE) ret = USB_XFER_ERR_GONE;
+            else if (st == USB_TRANSFER_STATUS_STALL) ret = USB_XFER_ERR_STALL;
+            else ret = USB_XFER_ERR_IO;
+        } else {
+            ret = 0;
+            if (dirIn && wLength > 0 && data && dataCap > 0) {
+                int got = dev->ctrl_xfer->actual_num_bytes - (int)sizeof(usb_setup_packet_t);
+                if (got < 0) got = 0;
+                if ((size_t)got > (size_t)wLength) got = (int)wLength;
+                if ((size_t)got > dataCap) got = (int)dataCap;
+                memcpy(data, dev->ctrl_xfer->data_buffer + sizeof(usb_setup_packet_t), (size_t)got);
+                if (actualOut) *actualOut = (size_t)got;
+            }
+        }
+    }
+    xSemaphoreGive(dev->out_mux);
+    return ret;
+}
+
+int usbHostEndpointTransfer(uint8_t slot, uint8_t ep_addr, void* buf, size_t len,
+                            uint32_t timeoutMs) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES || !ep_addr || !buf) return USB_XFER_ERR_INVALID;
+    if (!s_running) return USB_XFER_ERR_GONE;
+    NativeCdcDev* dev = &s_cdcDevs[slot];
+    if (!dev->active || !dev->dev_hdl || !dev->out_mux) return USB_XFER_ERR_GONE;
+    const NativeCdcDev::EpMap* ep = findDevEndpoint(dev, ep_addr);
+    if (!ep || ep->type == USB_TRANSFER_TYPE_CTRL) return USB_XFER_ERR_UNSUP;
+    const bool isIn = (ep_addr & 0x80u) != 0;
+    if (len == 0) return 0;
+    if (timeoutMs < 50) timeoutMs = 50;
+    if (timeoutMs > 10000) timeoutMs = 10000;
+
+    usb_transfer_t* x = isIn ? dev->in_xfer : dev->out_xfer;
+    SemaphoreHandle_t sem = isIn ? dev->in_sem : dev->out_sem;
+    if (!x || !sem) return USB_XFER_ERR_UNSUP;
+    if (isIn && !dev->generic_kind) return USB_XFER_ERR_UNSUP;
+    if (xSemaphoreTake(dev->out_mux, pdMS_TO_TICKS(timeoutMs)) != pdTRUE) {
+        return USB_XFER_ERR_TIMEOUT;
+    }
+    if (!dev->active || !x || !sem) {
+        xSemaphoreGive(dev->out_mux);
+        return USB_XFER_ERR_GONE;
+    }
+
+    int ret = 0;
+    if (isIn) {
+        size_t want = len;
+        if (want > x->data_buffer_size) want = x->data_buffer_size;
+        size_t mps = ep->mps ? ep->mps : 64u;
+        size_t rounded = ((want + mps - 1u) / mps) * mps;
+        if (rounded > x->data_buffer_size) rounded = (x->data_buffer_size / mps) * mps;
+        if (rounded == 0) rounded = mps;
+        while (xSemaphoreTake(sem, 0) == pdTRUE) {}
+        x->device_handle = dev->dev_hdl;
+        x->bEndpointAddress = ep_addr;
+        x->callback = nativeSyncXferCb;
+        x->context = (void*)sem;
+        x->timeout_ms = timeoutMs;
+        x->num_bytes = (int)rounded;
+        esp_err_t err = usb_host_transfer_submit(x);
+        if (err != ESP_OK) {
+            ret = (err == ESP_ERR_NOT_FOUND) ? USB_XFER_ERR_UNSUP : USB_XFER_ERR_IO;
+        } else if (xSemaphoreTake(sem, pdMS_TO_TICKS(timeoutMs + 300)) != pdTRUE) {
+            ret = USB_XFER_ERR_TIMEOUT;
+        } else if (!dev->active || !dev->in_xfer) {
+            ret = USB_XFER_ERR_GONE;
+        } else if (x->status != USB_TRANSFER_STATUS_COMPLETED) {
+            ret = (x->status == USB_TRANSFER_STATUS_NO_DEVICE) ? USB_XFER_ERR_GONE :
+                  (x->status == USB_TRANSFER_STATUS_STALL) ? USB_XFER_ERR_STALL : USB_XFER_ERR_IO;
+        } else {
+            int got = x->actual_num_bytes;
+            if (got < 0) got = 0;
+            if ((size_t)got > want) got = (int)want;
+            memcpy(buf, x->data_buffer, (size_t)got);
+            ret = got;
+        }
+    } else {
+        size_t done = 0;
+        const size_t capacity = x->data_buffer_size;
+        while (done < len) {
+            size_t chunk = len - done;
+            if (chunk > capacity) chunk = capacity;
+            while (xSemaphoreTake(sem, 0) == pdTRUE) {}
+            memcpy(x->data_buffer, reinterpret_cast<const uint8_t*>(buf) + done, chunk);
+            x->device_handle = dev->dev_hdl;
+            x->bEndpointAddress = ep_addr;
+            x->callback = nativeOutXferCb;
+            x->context = dev;
+            x->timeout_ms = timeoutMs;
+            x->num_bytes = (int)chunk;
+            esp_err_t err = usb_host_transfer_submit(x);
+            if (err != ESP_OK) {
+                if (done == 0) ret = (err == ESP_ERR_NOT_FOUND) ? USB_XFER_ERR_UNSUP : USB_XFER_ERR_IO;
+                break;
+            }
+            if (xSemaphoreTake(sem, pdMS_TO_TICKS(timeoutMs + 300)) != pdTRUE) {
+                if (done == 0) ret = USB_XFER_ERR_TIMEOUT;
+                break;
+            }
+            if (!dev->active || !dev->out_xfer) {
+                if (done == 0) ret = USB_XFER_ERR_GONE;
+                break;
+            }
+            if (x->status != USB_TRANSFER_STATUS_COMPLETED) {
+                if (done == 0) ret = (x->status == USB_TRANSFER_STATUS_NO_DEVICE) ? USB_XFER_ERR_GONE :
+                                      (x->status == USB_TRANSFER_STATUS_STALL) ? USB_XFER_ERR_STALL : USB_XFER_ERR_IO;
+                break;
+            }
+            int written = x->actual_num_bytes;
+            if (written <= 0) break;
+            done += (size_t)written;
+            if ((size_t)written < chunk) break;
+        }
+        if (done > 0 || ret == 0) ret = (int)done;
+    }
+    xSemaphoreGive(dev->out_mux);
+
+    if (ret > 0 && s_mutex && xSemaphoreTake(s_mutex, pdMS_TO_TICKS(5)) == pdTRUE) {
+        if (isIn) {
+            s_devices[slot].rx_bytes += (uint32_t)ret;
+            s_stats.total_rx_bytes += (uint32_t)ret;
+        } else {
+            s_devices[slot].tx_bytes += (uint32_t)ret;
+            s_stats.total_tx_bytes += (uint32_t)ret;
+        }
+        xSemaphoreGive(s_mutex);
+    }
+    return ret;
 }
 
 #elif ENABLE_USB_HOST == 1 && USB_HOST_TINYUSB_AVAILABLE == 1
@@ -3330,6 +3670,26 @@ bool usbHostSetDtrRts(uint8_t slot, bool dtr, bool rts) {
         .user_data = nullptr,
     };
     return tuh_control_xfer(&xfer);
+}
+
+
+bool usbHostSlotHasEndpoint(uint8_t slot, uint8_t ep_addr) {
+    if (slot >= USB_HOST_MAX_CDC_DEVICES || !ep_addr) return false;
+    const UsbCdcDevice& d = s_devices[slot];
+    if (!d.connected) return false;
+    for (uint8_t i = 0; i < d.num_ifaces && i < USB_HOST_MAX_INTERFACES; i++) {
+        if (d.ifaces[i].in_ep_addr == ep_addr || d.ifaces[i].out_ep_addr == ep_addr) return true;
+    }
+    return d.in_ep_addr == ep_addr || d.out_ep_addr == ep_addr;
+}
+
+int usbHostControlTransfer(uint8_t, const uint8_t[8], uint8_t*, size_t, size_t* out, uint32_t) {
+    if (out) *out = 0;
+    return USB_XFER_ERR_UNSUP;
+}
+
+int usbHostEndpointTransfer(uint8_t, uint8_t, void*, size_t, uint32_t) {
+    return USB_XFER_ERR_UNSUP;
 }
 
 #endif // ENABLE_USB_HOST backend
