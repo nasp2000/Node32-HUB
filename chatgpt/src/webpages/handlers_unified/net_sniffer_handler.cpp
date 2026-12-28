@@ -12,6 +12,7 @@
 #include "../../net_sniffer.h"
 #include "../../net_sniffer_integration.h"
 #include "../../net_sniffer_store.h"
+#include "../../net_sniffer_s7.h"
 #include "../../modbus_csv.h"
 #include "../../tcp_modules.h"
 #include "../../ConfigManager.h"
@@ -95,12 +96,27 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     netSnifferSnapshot(&st);
     const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
     const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
-    char buf[2560];
+    char buf[2816];
     char lastDaily[256] = "";
     (void)netSnifferCsvLastDailyLine(lastDaily, sizeof(lastDaily));
     char s7hex[65] = "";
     for (uint32_t i = 0u; i < st.s7diag.sampleLen && i < 32u; ++i) {
         snprintf(s7hex + i * 2u, 3u, "%02x", (unsigned)st.s7diag.sample[i]);
+    }
+    char s7phex[65] = "";
+    for (uint32_t i = 0u; i < st.s7p.sampleLen && i < 32u; ++i) {
+        snprintf(s7phex + i * 2u, 3u, "%02x", (unsigned)st.s7p.sample[i]);
+    }
+    char s7pfn[200] = "";
+    size_t s7pfnLen = 0u;
+    for (uint32_t i = 0u; i < (uint32_t)NET_SNIFFER_S7P_FN_SLOTS; ++i) {
+        if (st.s7p.funcs[i] == 0u) continue;
+        int w = snprintf(s7pfn + s7pfnLen, sizeof(s7pfn) - s7pfnLen, "%s%04X:%lu",
+                         s7pfnLen ? "," : "",
+                         (unsigned)kNetSnifferS7PFunctionCodes[i],
+                         (unsigned long)st.s7p.funcs[i]);
+        if (w <= 0 || (size_t)w >= sizeof(s7pfn) - s7pfnLen) break;
+        s7pfnLen += (size_t)w;
     }
     int n = snprintf(
         buf, sizeof(buf),
@@ -123,7 +139,11 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         "\"parse_malformed\":%lu,\"parse_unsupported\":%lu,\"parse_unmatched\":%lu,"
         "\"tcp_malformed\":%lu,"
         "\"s7diag\":{\"reject\":[%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu],"
-        "\"sample\":\"%s\",\"sample_len\":%lu}}",
+        "\"sample\":\"%s\",\"sample_len\":%lu},"
+        "\"s7p\":{\"t\":%lu,\"v1\":%lu,\"v2\":%lu,\"v3\":%lu,\"oth\":%lu,"
+        "\"ka\":%lu,\"cont\":%lu,\"mal\":%lu,\"rq\":%lu,\"rs\":%lu,"
+        "\"nt\":%lu,\"fnunk\":%lu,\"fn\":\"%s\",\"sample\":\"%s\","
+        "\"sample_len\":%lu}}",
         st.ready ? "true" : "false",
         st.workerRunning ? "true" : "false",
         st.promiscuous ? "true" : "false",
@@ -169,7 +189,14 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)st.s7diag.reject[6], (unsigned long)st.s7diag.reject[7],
         (unsigned long)st.s7diag.reject[8], (unsigned long)st.s7diag.reject[9],
         (unsigned long)st.s7diag.reject[10],
-        s7hex, (unsigned long)st.s7diag.sampleLen);
+        s7hex, (unsigned long)st.s7diag.sampleLen,
+        (unsigned long)st.s7p.total, (unsigned long)st.s7p.v1,
+        (unsigned long)st.s7p.v2, (unsigned long)st.s7p.v3,
+        (unsigned long)st.s7p.other, (unsigned long)st.s7p.keepalive,
+        (unsigned long)st.s7p.continuation, (unsigned long)st.s7p.malformed,
+        (unsigned long)st.s7p.requests, (unsigned long)st.s7p.responses,
+        (unsigned long)st.s7p.notifications, (unsigned long)st.s7p.funcsUnknown,
+        s7pfn, s7phex, (unsigned long)st.s7p.sampleLen);
     if (n < 0 || (size_t)n >= sizeof(buf)) {
         res.code = 500;
         res.contentType = F("application/json");

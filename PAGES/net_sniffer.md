@@ -536,3 +536,11 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **Auto rules:** new optional `sniffer.auto_rule_new_symbols` (default false, checkbox in CSV Logging) makes auto-learn append an editable Match Rule for each newly learned S7/Modbus symbol (avoiding duplicates, capped at 32 rules). Existing symbols/log_daily behavior unchanged.
 - **CSV sanitization:** rule labels/units and symbol/endpoint names strip `,`, `"`, `\`, CR and LF when loaded; daily/raw separator stays `,` with no quoting.
 - API Reference updated in the same commit: `/api/net-sniffer/status` and `/values` field notes, `/api/net-sniffer/config` auto flag, and the previously missing `/api/net-sniffer/reset` row.
+
+## 28. S7 diagnostics on the page + S7CommPlus header decoder (2026-12-28)
+
+- **Status JSON** now carries two extra objects: `s7diag` (`reject[11]` per check: TPKT, COTP, PDU, HDRLEN, LENMATCH, JOB, JOB_READ, JOB_WRITE, ACK, ACK_READ, ACK_WRITE + `sample` hex of the first rejected frame head, max 32 B) and `s7p` (S7CommPlus 0x72 header stats: `t`, `v1/v2/v3/oth`, `ka`, `cont`, `mal`, `rq`, `rs`, `nt`, `fnunk`, `fn` "CODE:count,..." list, `sample`, `sample_len`).
+- **Page**: two new status tiles: `#snifferS7Diag` (TPKT/COTP/PDU/HDR/LEN/JOB/JR/JW/ACK/AR/AW counts + sample hex) and `#snifferS7p` (frames, versions, keep-alive/continuation/malformed, req/resp/notif, per-function counts + sample). Both stay `--` on old firmware (fields absent).
+- **S7CommPlus**: TPKT/COTP frames whose S7 payload starts with `0x72` go to `netSnifferS7PlusHandleFrame()` instead of being counted as classic-S7 rejects. It decodes only the header (version, V3 digest skip, opcode 0x31/0x32/0x02/0x33, function, seq): S7-1500 HMIs (TP900 ↔ CPU 1510SP) speak this, so a live S7 run now shows `s7p` counters instead of thousands of `malformed`.
+- **Body/values of S7CommPlus are still not decoded** (the address/attribute TLV tree is not parsed) — observed values for S7-1500 HMI traffic remain empty for now.
+- Tests: native `test_net_sniffer` 28/28 (S7Plus header fixtures), contract 14/14, jsdom 225/225.

@@ -2156,3 +2156,74 @@ TEST_CASE("S7 reject diagnostics: reason counters and first rejected frame head"
     CHECK(viaFeed.sampleLen == wantLen);
     CHECK(memcmp(viaFeed.sample, f3.data(), wantLen) == 0);
 }
+
+TEST_CASE("S7CommPlus (0x72) header stats: V3 request, keep-alive, continuation, V2 response") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 49174u; t.dstPort = 102u;
+
+    // V3 Request GetMultiVariables: 72 03 len(2) 20 <32-byte digest> 31 rsv func rsv seq ...
+    std::vector<uint8_t> v3;
+    v3.push_back(0x72u); v3.push_back(0x03u); pushBe16(v3, 0x0036u);
+    v3.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) v3.push_back(0xA0u + (uint8_t)i);
+    v3.push_back(0x31u);            // opcode Request
+    pushBe16(v3, 0x0000u);
+    pushBe16(v3, 0x054Cu);          // GetMultiVariables
+    pushBe16(v3, 0x0000u);
+    pushBe16(v3, 0x000Cu);          // seq
+    v3.push_back(0x00u); v3.push_back(0x00u); v3.push_back(0x00u); // body filler
+    v3.push_back(0x72u); v3.push_back(0x03u); v3.push_back(0x00u); v3.push_back(0x00u);
+    std::vector<uint8_t> f3 = makeS7Tpkt(v3);
+    netSnifferS7Feed(&ctx, &t, 0u, f3.data(), f3.size(), 1000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(ctx.s7pTotal == 1u);
+    CHECK(ctx.s7pV3 == 1u);
+    CHECK(ctx.s7pRequests == 1u);
+    CHECK(ctx.s7pFuncs[NET_SNIFFER_S7P_FN_GET_MULTI_VARIABLES] == 1u);
+    CHECK(ctx.s7pMalformed == 0u);
+    CHECK(ctx.s7pHasSample == 1u);
+    CHECK(ctx.s7pSample[0] == 0x72u);
+    CHECK(ctx.framesMalformed == 0u);            // no longer a classic-S7 reject
+
+    // Keep-alive (version 0xFE)
+    std::vector<uint8_t> ka;
+    ka.push_back(0x72u); ka.push_back(0xFEu); ka.push_back(0x00u); ka.push_back(0x00u);
+    for (int i = 0; i < 8; ++i) ka.push_back(0x00u);
+    std::vector<uint8_t> fka = makeS7Tpkt(ka);
+    netSnifferS7Feed(&ctx, &t, 0u, fka.data(), fka.size(), 1100u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(ctx.s7pKeepalive == 1u);
+
+    // V3 continuation fragment (digest length byte != 0x20)
+    std::vector<uint8_t> cont;
+    cont.push_back(0x72u); cont.push_back(0x03u); cont.push_back(0x00u); cont.push_back(0x14u);
+    cont.push_back(0x10u);
+    for (int i = 0; i < 16; ++i) cont.push_back(0x55u);
+    cont.push_back(0x72u); cont.push_back(0x03u); cont.push_back(0x00u); cont.push_back(0x00u);
+    std::vector<uint8_t> fc = makeS7Tpkt(cont);
+    netSnifferS7Feed(&ctx, &t, 0u, fc.data(), fc.size(), 1200u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(ctx.s7pContinuation == 1u);
+    CHECK(ctx.s7pMalformed == 0u);
+
+    // V2 Response SetVariable (opcode 0x32, function 0x04F2)
+    std::vector<uint8_t> v2;
+    v2.push_back(0x72u); v2.push_back(0x02u); v2.push_back(0x00u); v2.push_back(0x18u);
+    v2.push_back(0x32u);            // opcode Response
+    pushBe16(v2, 0x0000u);
+    pushBe16(v2, 0x04F2u);          // SetVariable
+    pushBe16(v2, 0x0000u);
+    pushBe16(v2, 0x0007u);          // seq
+    v2.push_back(0x00u); v2.push_back(0x00u);
+    v2.push_back(0x72u); v2.push_back(0x02u); v2.push_back(0x00u); v2.push_back(0x00u);
+    std::vector<uint8_t> fv2 = makeS7Tpkt(v2);
+    netSnifferS7Feed(&ctx, &t, 0u, fv2.data(), fv2.size(), 1300u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(ctx.s7pResponses == 1u);
+    CHECK(ctx.s7pFuncs[NET_SNIFFER_S7P_FN_SET_VARIABLE] == 1u);
+    CHECK(ctx.s7pTotal == 4u);
+    CHECK(ctx.s7pMalformed == 0u);
+}

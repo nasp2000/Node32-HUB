@@ -500,6 +500,12 @@ TEST_CASE("sniffer Reset route/button, parser diagnostics, protocol guess column
     CHECK(pg.find("id='snifferReset'") != std::string::npos);
     CHECK(pg.find("customConfirm(snifferT('snifferResetConfirm'") != std::string::npos);
     CHECK(pg.find("id='snifferDiag'") != std::string::npos);
+    CHECK(pg.find("id='snifferS7Diag'") != std::string::npos);
+    CHECK(pg.find("id='snifferS7p'") != std::string::npos);
+    CHECK(handler.find("\\\"s7p\\\"") != std::string::npos);
+    const std::string s7plusH = stripComments(readSrc("net_sniffer_s7.h"));
+    CHECK(s7plusH.find("netSnifferS7PlusHandleFrame") != std::string::npos);
+    CHECK(s7plusH.find("NET_SNIFFER_S7P_FN_COUNT") != std::string::npos);
     CHECK(pg.find("snifferGuessLabel") != std::string::npos);
     CHECK(pg.find("snifferFlowProtoText") != std::string::npos);
     const std::string guess = stripComments(readSrc("net_sniffer_guess.h"));

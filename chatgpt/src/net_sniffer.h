@@ -46,6 +46,18 @@ struct NetSnifferS7Diag {
     uint8_t  sampleLen;
 };
 
+#define NET_SNIFFER_S7P_FN_SLOTS 19u
+// S7CommPlus (0x72) header-level diagnostics (S7-1500 HMI/TIA traffic).
+struct NetSnifferS7PlusDiag {
+    uint32_t total;
+    uint32_t v1, v2, v3, other;
+    uint32_t keepalive, continuation, malformed;
+    uint32_t requests, responses, notifications, funcsUnknown;
+    uint32_t funcs[NET_SNIFFER_S7P_FN_SLOTS];
+    uint8_t  sample[32];
+    uint8_t  sampleLen;
+};
+
 struct NetSnifferStatus {
     bool ready;
     bool workerRunning;
@@ -60,6 +72,7 @@ struct NetSnifferStatus {
     uint32_t parserUnmatched;
     uint32_t tcpMalformed;
     NetSnifferS7Diag s7diag;
+    NetSnifferS7PlusDiag s7p;
 };
 
 #if ENABLE_NET_SNIFFER==1
@@ -89,6 +102,7 @@ uint32_t netSnifferS7RuntimeMalformedTotal();
 uint32_t netSnifferS7RuntimeUnsupportedTotal();
 uint32_t netSnifferS7RuntimeUnmatchedTotal();
 void netSnifferS7RuntimeDiag(NetSnifferS7Diag* out);
+void netSnifferS7PlusRuntimeDiag(NetSnifferS7PlusDiag* out);
 uint32_t netSnifferFinsRuntimeMalformedTotal();
 #else
 static inline bool netSnifferBegin() { return false; }
@@ -105,5 +119,6 @@ static inline void netSnifferSetIntegrationCallbacks(void (*)(const void*), void
 static inline void netSnifferNoteRxInject() {}
 static inline uint32_t netSnifferRxInjects() { return 0; }
 static inline void netSnifferS7RuntimeDiag(NetSnifferS7Diag* out) { if (out) memset(out, 0, sizeof(*out)); }
+static inline void netSnifferS7PlusRuntimeDiag(NetSnifferS7PlusDiag* out) { if (out) memset(out, 0, sizeof(*out)); }
 static inline uint8_t netSnifferFlowsSnapshot(NetSnifferFlowInfo*, uint8_t) { return 0; }
 #endif

@@ -42,6 +42,45 @@ enum NetSnifferS7Reject : uint8_t {
     NET_SNIFFER_S7_REJ_COUNT
 };
 
+// S7CommPlus ("S7Plus", protocol id 0x72) — what S7-1500 HMIs use. Header-level
+// decoding only (version/opcode/function counters); body still opaque.
+enum NetSnifferS7PFunction : uint8_t {
+    NET_SNIFFER_S7P_FN_EXPLORE = 0,
+    NET_SNIFFER_S7P_FN_CREATE_OBJECT,
+    NET_SNIFFER_S7P_FN_DELETE_OBJECT,
+    NET_SNIFFER_S7P_FN_SET_VARIABLE,
+    NET_SNIFFER_S7P_FN_GET_VARIABLE,
+    NET_SNIFFER_S7P_FN_ADD_LINK,
+    NET_SNIFFER_S7P_FN_REMOVE_LINK,
+    NET_SNIFFER_S7P_FN_GET_LINK,
+    NET_SNIFFER_S7P_FN_SET_MULTI_VARIABLES,
+    NET_SNIFFER_S7P_FN_GET_MULTI_VARIABLES,
+    NET_SNIFFER_S7P_FN_BEGIN_SEQUENCE,
+    NET_SNIFFER_S7P_FN_END_SEQUENCE,
+    NET_SNIFFER_S7P_FN_INVOKE,
+    NET_SNIFFER_S7P_FN_SET_VAR_SUBSTREAMED,
+    NET_SNIFFER_S7P_FN_GET_VAR_SUBSTREAMED,
+    NET_SNIFFER_S7P_FN_GET_VARIABLES_ADDRESS,
+    NET_SNIFFER_S7P_FN_ABORT,
+    NET_SNIFFER_S7P_FN_ERROR,
+    NET_SNIFFER_S7P_FN_INIT_SSL,
+    NET_SNIFFER_S7P_FN_COUNT
+};
+
+static const uint16_t kNetSnifferS7PFunctionCodes[NET_SNIFFER_S7P_FN_COUNT] = {
+    0x04BBu, 0x04CAu, 0x04D4u, 0x04F2u, 0x04FCu,
+    0x0506u, 0x051Au, 0x0524u, 0x0542u, 0x054Cu,
+    0x0556u, 0x0560u, 0x056Bu, 0x057Cu, 0x0586u,
+    0x0590u, 0x059Au, 0x05A9u, 0x05B3u,
+};
+
+static inline int netSnifferS7PFunctionIndex(uint16_t code) {
+    for (uint8_t i = 0u; i < (uint8_t)NET_SNIFFER_S7P_FN_COUNT; ++i) {
+        if (kNetSnifferS7PFunctionCodes[i] == code) return (int)i;
+    }
+    return -1;
+}
+
 struct NetSnifferS7Item {
     uint32_t byteOffset;
     uint16_t dbNumber;
@@ -85,6 +124,14 @@ struct NetSnifferS7Ctx {
     uint8_t  sample[32];
     uint8_t  sampleLen;
     uint8_t  hasSample;
+    // S7CommPlus (0x72) header-level stats — S7-1500 HMI/TIA traffic.
+    uint32_t s7pTotal, s7pV1, s7pV2, s7pV3, s7pOther;
+    uint32_t s7pKeepalive, s7pContinuation, s7pMalformed;
+    uint32_t s7pRequests, s7pResponses, s7pNotifications, s7pFuncsUnknown;
+    uint32_t s7pFuncs[NET_SNIFFER_S7P_FN_COUNT];
+    uint8_t  s7pSample[32];
+    uint8_t  s7pSampleLen;
+    uint8_t  s7pHasSample;
 };
 
 static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
@@ -559,6 +606,52 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
     ctx->framesUnsupported++;
 }
 
+// S7CommPlus frame header (after TPKT/COTP): 72 | version | len(2) |
+// [V3: digestlen(1)=0x20 + 32-byte digest] | opcode | rsv(2) | function(2) |
+// rsv(2) | seq(2) | [session(4) on requests] | flags | body | trailer.
+static inline void netSnifferS7PlusHandleFrame(NetSnifferS7Ctx* ctx,
+                                                const uint8_t* pdu,
+                                                size_t pduLen) {
+    if (!ctx || !pdu || pduLen < 4u) return;
+    ctx->s7pTotal++;
+    if (!ctx->s7pHasSample) {
+        size_t n = pduLen < sizeof(ctx->s7pSample) ? pduLen : sizeof(ctx->s7pSample);
+        memcpy(ctx->s7pSample, pdu, n);
+        ctx->s7pSampleLen = (uint8_t)n;
+        ctx->s7pHasSample = 1u;
+    }
+    const uint8_t version = pdu[1];
+    if (version == 0xFEu) { ctx->s7pKeepalive++; return; }
+    if (version == 0x01u) ctx->s7pV1++;
+    else if (version == 0x02u) ctx->s7pV2++;
+    else if (version == 0x03u) ctx->s7pV3++;
+    else if (version == 0x20u) ctx->s7pOther++;
+    else { ctx->s7pMalformed++; return; }
+
+    const bool hasTrailer = pduLen >= 8u && pdu[pduLen - 4u] == 0x72u;
+    const size_t bodyEnd = hasTrailer ? (pduLen - 4u) : pduLen;
+    size_t off = 4u;
+    if (version == 0x03u) {
+        if (pduLen <= 5u) { ctx->s7pMalformed++; return; }
+        if (pdu[4] != 0x20u) { ctx->s7pContinuation++; return; }
+        off = 5u + 0x20u;
+    }
+    if (off + 1u > bodyEnd) { ctx->s7pMalformed++; return; }
+    const uint8_t opcode = pdu[off];
+    if (opcode == 0x31u || opcode == 0x32u || opcode == 0x02u) {
+        if (off + 9u > bodyEnd) { ctx->s7pMalformed++; return; }
+        const uint16_t func = netSnifferS7Be16(pdu + off + 3u);
+        if (opcode == 0x31u) ctx->s7pRequests++;
+        else ctx->s7pResponses++;
+        const int idx = netSnifferS7PFunctionIndex(func);
+        if (idx >= 0) ctx->s7pFuncs[idx]++;
+        else ctx->s7pFuncsUnknown++;
+        return;
+    }
+    if (opcode == 0x33u) { ctx->s7pNotifications++; return; }
+    ctx->s7pContinuation++;
+}
+
 static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
                                             const NetSnifferTuple* tuple,
                                             uint8_t quality, uint32_t ms,
@@ -591,6 +684,10 @@ static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
     }
     const uint8_t* pdu = frame + 7;
     size_t pduLen = frameLen - 7u;
+    if (pduLen >= 4u && pdu[0] == 0x72u) {
+        netSnifferS7PlusHandleFrame(ctx, pdu, pduLen);
+        return;
+    }
     if (pduLen < 10u || pdu[0] != NET_SNIFFER_S7_PROTO_ID) {
         netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_PDU);
         return;

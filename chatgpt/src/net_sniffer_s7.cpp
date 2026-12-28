@@ -71,6 +71,34 @@ uint32_t netSnifferS7RuntimeUnmatchedTotal() {
     return t;
 }
 
+void netSnifferS7PlusRuntimeDiag(NetSnifferS7PlusDiag* out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    if (!s_ctxs) return;
+    for (uint32_t i = 0u; i < NET_SNIFFER_TCP_FLOW_CAPACITY; ++i) {
+        const NetSnifferS7Ctx* c = &s_ctxs[i];
+        out->total += c->s7pTotal;
+        out->v1 += c->s7pV1;
+        out->v2 += c->s7pV2;
+        out->v3 += c->s7pV3;
+        out->other += c->s7pOther;
+        out->keepalive += c->s7pKeepalive;
+        out->continuation += c->s7pContinuation;
+        out->malformed += c->s7pMalformed;
+        out->requests += c->s7pRequests;
+        out->responses += c->s7pResponses;
+        out->notifications += c->s7pNotifications;
+        out->funcsUnknown += c->s7pFuncsUnknown;
+        for (uint32_t f = 0u; f < (uint32_t)NET_SNIFFER_S7P_FN_COUNT; ++f) {
+            out->funcs[f] += c->s7pFuncs[f];
+        }
+        if (out->sampleLen == 0u && c->s7pSampleLen > 0u) {
+            memcpy(out->sample, c->s7pSample, c->s7pSampleLen);
+            out->sampleLen = c->s7pSampleLen;
+        }
+    }
+}
+
 void netSnifferS7RuntimeDiag(NetSnifferS7Diag* out) {
     if (!out) return;
     memset(out, 0, sizeof(*out));

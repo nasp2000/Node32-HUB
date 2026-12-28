@@ -76,7 +76,10 @@ function makeStatus(version, ready, promiscuous) {
     },
     worker: { frames_processed: 79, bytes_processed: 53000 },
     flows: { active: 2, capacity: 64, created: 3, expired: 1, unknown: 1 },
-    parse_malformed: 4, parse_unsupported: 5, parse_unmatched: 6, tcp_malformed: 7
+    parse_malformed: 4, parse_unsupported: 5, parse_unmatched: 6, tcp_malformed: 7,
+    s7diag: { reject: [0, 0, 6457, 0, 0, 0, 0, 0, 0, 0, 0], sample: '0300004502f08072030036', sample_len: 15 },
+    s7p: { t: 6457, v1: 0, v2: 0, v3: 6457, oth: 0, ka: 0, cont: 0, mal: 0,
+           rq: 700, rs: 600, nt: 0, fnunk: 0, fn: '04CA:5,054C:700', sample: '7203003620f9', sample_len: 8 }
   };
 }
 
@@ -137,6 +140,14 @@ function text(doc, id) {
 (async function run() {
   console.log('\n=== /net-sniffer Page Tests ===\n');
 
+  var oldSeed = seedMocks();
+  delete oldSeed['/api/net-sniffer/status'].s7diag;
+  delete oldSeed['/api/net-sniffer/status'].s7p;
+  var oldEnv = loadPage(oldSeed);
+  await wait(120);
+  assertEq(text(oldEnv.doc, 'snifferS7Diag'), '--', 'old firmware: S7 diag placeholder stays --');
+  assertEq(text(oldEnv.doc, 'snifferS7p'), '--', 'old firmware: S7Plus placeholder stays --');
+  assert(!!oldEnv.doc.querySelector('.page.net-sniffer'), 'old firmware: page still renders');
   var env = loadPage(seedMocks());
   await wait(120);
   var doc = env.doc;
@@ -164,6 +175,12 @@ function text(doc, id) {
   assertEq(text(doc, 'snifferCsv'), '12 / 12', 'CSV writes / RX injects');
   assertEq(text(doc, 'snifferCsvLines'), '5 / 3', 'CSV raw / daily lines');
   assertEq(text(doc, 'snifferDiag'), '4 / 5 / 6 · 1', 'parser diagnostics / unknown flows');
+  assertEq(text(doc, 'snifferS7Diag'),
+      'TPKT 0 COTP 0 PDU 6457 HDR 0 LEN 0 JOB 0 JR 0 JW 0 ACK 0 AR 0 AW 0 · 0300004502f08072030036',
+      'S7 parser rejects breakdown + sample');
+  assertEq(text(doc, 'snifferS7p'),
+      'frames 6457 v3 6457 v2 0 v1 0 ka 0 cont 0 mal 0 rq 700 rs 600 nt 0 · 04CA:5,054C:700 · 7203003620f9',
+      'S7CommPlus header counters + functions');
   assert(text(doc, 'snifferCsvDiag').indexOf('daily rule: 5') >= 0, 'status exposes daily rule count');
   assert(text(doc, 'snifferCsvDiag').indexOf('symbol: 3') >= 0, 'status exposes daily symbol count');
   assert(text(doc, 'snifferCsvDiag').indexOf('throttled: 2') >= 0, 'status exposes daily throttled count');

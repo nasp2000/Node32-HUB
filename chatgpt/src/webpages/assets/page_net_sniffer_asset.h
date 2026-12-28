@@ -93,6 +93,8 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
     <div class='status-item'><span class='status-label' data-i18n='snifferFramesLbl'>Worker frames / bytes</span><span class='status-value' id='snifferWorkerFrames'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferFlowsLbl'>Flows active / capacity</span><span class='status-value' id='snifferFlows'>--</span></div>
     <div class='status-item' title='Parser frames malformed / unsupported / unmatched, plus active unknown-protocol flows' data-i18n-title='snifferTipDiag'><span class='status-label' data-i18n='snifferDiagLbl'>Parser malformed / unsupported / unmatched · unknown flows</span><span class='status-value' id='snifferDiag'>--</span></div>
+    <div class='status-item' title='S7comm classic parser rejects per check (TPKT/COTP/PDU/HDR/LEN/JOB/ACK) and the first rejected frame head' data-i18n-title='snifferTipS7Diag'><span class='status-label' data-i18n='snifferS7DiagLbl'>S7 parser rejects · sample</span><span class='status-value' id='snifferS7Diag'>--</span></div>
+    <div class='status-item' title='S7CommPlus (S7-1200/1500 HMI) header messages: versions, requests/responses/notifications and function counts' data-i18n-title='snifferTipS7p'><span class='status-label' data-i18n='snifferS7pLbl'>S7CommPlus messages</span><span class='status-value' id='snifferS7p'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferLastRefreshLbl'>Last refresh</span><span class='status-value' id='snifferLastRefresh'>--</span></div>
     <div class='status-item' title='Worker frames processed per second since the previous status refresh' data-i18n-title='snifferTipPps'><span class='status-label' data-i18n='snifferPpsLbl'>Worker pps</span><span class='status-value' id='snifferPps'>--</span></div>
     <div class='status-item'><span class='status-label' data-i18n='snifferCsvLbl'>CSV writes / RX injects</span><span class='status-value' id='snifferCsv'>--</span></div>
@@ -445,6 +447,21 @@ function snifferRenderStatus(d) {
       ' \u00b7 ' + snifferT('snifferDiagCsvClock', 'clock skipped') + ': ' + String(d.csv_daily_clock_skip || 0));
   snifferSet('snifferLastDaily', d.csv_last_daily || '\u2014');
   snifferSet('snifferDiag', String(d.parse_malformed || 0) + ' / ' + String(d.parse_unsupported || 0) + ' / ' + String(d.parse_unmatched || 0) + ' · ' + String(fl.unknown || 0));
+  if (d.s7diag && d.s7diag.reject) {
+    var rj = d.s7diag.reject;
+    var s7txt = 'TPKT ' + (rj[0] || 0) + ' COTP ' + (rj[1] || 0) + ' PDU ' + (rj[2] || 0) +
+        ' HDR ' + (rj[3] || 0) + ' LEN ' + (rj[4] || 0) + ' JOB ' + (rj[5] || 0) +
+        ' JR ' + (rj[6] || 0) + ' JW ' + (rj[7] || 0) + ' ACK ' + (rj[8] || 0) +
+        ' AR ' + (rj[9] || 0) + ' AW ' + (rj[10] || 0);
+    snifferSet('snifferS7Diag', s7txt + (d.s7diag.sample ? ' \u00b7 ' + d.s7diag.sample : ''));
+  }
+  if (d.s7p) {
+    var s7p = 'frames ' + (d.s7p.t || 0) + ' v3 ' + (d.s7p.v3 || 0) + ' v2 ' + (d.s7p.v2 || 0) +
+        ' v1 ' + (d.s7p.v1 || 0) + ' ka ' + (d.s7p.ka || 0) + ' cont ' + (d.s7p.cont || 0) +
+        ' mal ' + (d.s7p.mal || 0) + ' rq ' + (d.s7p.rq || 0) + ' rs ' + (d.s7p.rs || 0) +
+        ' nt ' + (d.s7p.nt || 0) + (d.s7p.fn ? ' \u00b7 ' + d.s7p.fn : '');
+    snifferSet('snifferS7p', s7p + (d.s7p.sample ? ' \u00b7 ' + d.s7p.sample : ''));
+  }
   snifferState.ready = !!d.ready;
   snifferUpdateEnableButton();
   if (snifferState.statusKeep) snifferState.statusKeep = false;
