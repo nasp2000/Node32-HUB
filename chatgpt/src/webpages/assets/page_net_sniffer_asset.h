@@ -12,9 +12,9 @@ static const char PAGE_NET_SNIFFER[] PROGMEM = R"HTML(<main class='page net-snif
 .net-sniffer .section-title{margin:0 0 12px 0;font-size:18px;color:#60a5fa}
 .net-sniffer .hint{margin:0 0 12px 0;font-size:13px;color:#94a3b8;line-height:1.5}
 .net-sniffer .status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
-.net-sniffer .status-item{background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 10px;font-size:13px;color:#e2e8f0}
-.net-sniffer .status-label{display:block;font-size:12px;color:#94a3b8;margin-bottom:2px}
-.net-sniffer .status-value{font-family:monospace;color:#f8fafc;word-break:break-word}
+.net-sniffer .status-item{background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 10px;font-size:13px;color:#e2e8f0;min-width:0;overflow-wrap:anywhere}
+.net-sniffer .status-label{display:block;font-size:12px;color:#94a3b8;margin-bottom:2px;overflow-wrap:anywhere}
+.net-sniffer .status-value{font-family:monospace;color:#f8fafc;word-break:break-word;overflow-wrap:anywhere}
 .net-sniffer .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .net-sniffer .toolbar label{font-size:13px;color:#cbd5e1}
 .net-sniffer .table-wrap{overflow-x:auto;border:1px solid #334155;border-radius:6px;padding:8px}

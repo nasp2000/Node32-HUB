@@ -4627,7 +4627,7 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "snifferSymDailyBulk": "Flags daily alteradas — prima Save em Symbols para aplicar.",
   "snifferDiagLbl": "Parser malformed / unsupported / unmatched · flows desconhecidos",
   "snifferTipDiag": "Frames do parser malformed / unsupported / unmatched, mais flows activos de protocolo desconhecido",
-  "snifferS7DiagLbl": "S7comm rejeições por check (TPKT/COTP/PDU/HDR/LEN/JOB/ACK) · amostra",
+  "snifferS7DiagLbl": "S7 rejeições por check · amostra",
   "snifferTipS7Diag": "Rejeições do parser S7comm clássico por check e cabeça do primeiro frame rejeitado (hex)",
   "snifferS7pLbl": "Mensagens S7CommPlus (HMI S7-1200/1500)",
   "snifferTipS7p": "Mensagens de cabeçalho S7CommPlus: versões, pedidos/respostas/notificações e contagem por função",
