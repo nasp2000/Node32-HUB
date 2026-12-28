@@ -96,30 +96,44 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     netSnifferSnapshot(&st);
     const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
     const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
-    char buf[2816];
-    char lastDaily[256] = "";
-    (void)netSnifferCsvLastDailyLine(lastDaily, sizeof(lastDaily));
-    char s7hex[65] = "";
+    // PSRAM scratch (keeps the AsyncTCP task stack + internal RAM free):
+    // [buf 2816][lastDaily 256][s7hex 65][s7phex 65][s7pfn 200]
+    enum { SNIFF_STATUS_BUF_CAP = 2816, SNIFF_LAST_DAILY_CAP = 256,
+           SNIFF_HEX_CAP = 65, SNIFF_S7PFN_CAP = 200 };
+    char* blk = (char*)heap_caps_malloc(SNIFF_STATUS_BUF_CAP + SNIFF_LAST_DAILY_CAP +
+                                        SNIFF_HEX_CAP * 2 + SNIFF_S7PFN_CAP,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!blk) {
+        res.code = 500;
+        res.contentType = F("application/json");
+        res.body = F("{\"error\":\"out of memory\"}");
+        return;
+    }
+    char* buf = blk;
+    char* lastDaily = blk + SNIFF_STATUS_BUF_CAP;
+    char* s7hex = blk + SNIFF_STATUS_BUF_CAP + SNIFF_LAST_DAILY_CAP;
+    char* s7phex = s7hex + SNIFF_HEX_CAP;
+    char* s7pfn = s7phex + SNIFF_HEX_CAP;
+    buf[0] = '\0'; lastDaily[0] = '\0'; s7hex[0] = '\0'; s7phex[0] = '\0'; s7pfn[0] = '\0';
+    (void)netSnifferCsvLastDailyLine(lastDaily, SNIFF_LAST_DAILY_CAP);
     for (uint32_t i = 0u; i < st.s7diag.sampleLen && i < 32u; ++i) {
         snprintf(s7hex + i * 2u, 3u, "%02x", (unsigned)st.s7diag.sample[i]);
     }
-    char s7phex[65] = "";
     for (uint32_t i = 0u; i < st.s7p.sampleLen && i < 32u; ++i) {
         snprintf(s7phex + i * 2u, 3u, "%02x", (unsigned)st.s7p.sample[i]);
     }
-    char s7pfn[200] = "";
     size_t s7pfnLen = 0u;
     for (uint32_t i = 0u; i < (uint32_t)NET_SNIFFER_S7P_FN_SLOTS; ++i) {
         if (st.s7p.funcs[i] == 0u) continue;
-        int w = snprintf(s7pfn + s7pfnLen, sizeof(s7pfn) - s7pfnLen, "%s%04X:%lu",
+        int w = snprintf(s7pfn + s7pfnLen, SNIFF_S7PFN_CAP - s7pfnLen, "%s%04X:%lu",
                          s7pfnLen ? "," : "",
                          (unsigned)kNetSnifferS7PFunctionCodes[i],
                          (unsigned long)st.s7p.funcs[i]);
-        if (w <= 0 || (size_t)w >= sizeof(s7pfn) - s7pfnLen) break;
+        if (w <= 0 || (size_t)w >= SNIFF_S7PFN_CAP - s7pfnLen) break;
         s7pfnLen += (size_t)w;
     }
     int n = snprintf(
-        buf, sizeof(buf),
+        buf, SNIFF_STATUS_BUF_CAP,
         "{\"ready\":%s,\"worker_running\":%s,\"promiscuous\":%s,"
         "\"enabled\":%s,"
         "\"parse_version\":%lu,\"queue_capacity\":%lu,"
@@ -198,13 +212,15 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)st.s7p.notifications, (unsigned long)st.s7p.funcsUnknown,
         (unsigned long)st.s7p.values,
         s7pfn, s7phex, (unsigned long)st.s7p.sampleLen);
-    if (n < 0 || (size_t)n >= sizeof(buf)) {
+    if (n < 0 || (size_t)n >= SNIFF_STATUS_BUF_CAP) {
+        heap_caps_free(blk);
         res.code = 500;
         res.contentType = F("application/json");
         res.body = F("{\"error\":\"status snapshot too large\"}");
         return;
     }
     res.sendJson(String(buf));
+    heap_caps_free(blk);
 }
 
 void handleNetSnifferValuesGet(HttpRequest& req, HttpResponse& res) {
