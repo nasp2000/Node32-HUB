@@ -240,8 +240,16 @@ def run():
     if os.path.isfile(gen):
         rc = subprocess.call([sys.executable, gen, "--check"], cwd=chatgpt_dir)
         if rc != 0:
-            print("[validate_i18n] FAILED: regenerate the gzip assets (see above)")
-            sys.exit(1)
+            # Auto-fix instead of failing the build: regenerate the pre-gzipped
+            # header from the current language/CSS/vendor sources, then re-check.
+            print("[validate_i18n] gzip assets stale — regenerating automatically...")
+            subprocess.call([sys.executable, gen], cwd=chatgpt_dir)
+            rc2 = subprocess.call([sys.executable, gen, "--check"], cwd=chatgpt_dir)
+            if rc2 != 0:
+                print("[validate_i18n] FAILED: regenerate the gzip assets (see above)")
+                sys.exit(1)
+            print("[validate_i18n] NOTE: generated_gzip_assets.h was regenerated "
+                  "automatically — commit it with your change.")
 
 
 env = get_env()
