@@ -816,6 +816,68 @@ static inline void netSnifferS7pHandleNotification(NetSnifferS7Ctx* ctx,
                                 NET_SNIFFER_OBS_S7_READ_VAR);
 }
 
+static inline void netSnifferS7pEmitValue(NetSnifferS7Ctx* ctx, NetSnifferObsCb cb,
+                                           void* user, const NetSnifferTuple* tuple,
+                                           uint8_t quality, uint32_t ms, uint8_t kind,
+                                           uint32_t item, const NetSnifferS7pVal* v) {
+    netSnifferS7EmitObservation(ctx, cb, user, tuple, quality, ms, 0u, 0u, kind,
+                                0u, 0u, 0u, 0u, v->datatype, item, v->len,
+                                v->value32, 0u, 0u, 1u);
+    ctx->s7pValues++;
+}
+
+// Request SetVariable (0x04F2): objId(4) | varuint count | ids (varuint; 0 = varuint len)
+// followed by one value TLV.
+static inline void netSnifferS7pHandleRequestSetVar(NetSnifferS7Ctx* ctx,
+                                                    NetSnifferObsCb cb, void* user,
+                                                    const NetSnifferTuple* tuple,
+                                                    uint8_t quality, uint32_t ms,
+                                                    const uint8_t* pdu, size_t bodyEnd,
+                                                    size_t pos) {
+    if (pos + 4u > bodyEnd) return;
+    pos += 4u;                                   // object id
+    uint64_t cnt = 0u;
+    if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 4u, &cnt)) return;
+    if (cnt == 0u || cnt > 32u) return;
+    uint32_t itemId = 0u;
+    for (uint64_t i = 0u; i < cnt; ++i) {
+        uint64_t id = 0u;
+        if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 4u, &id)) return;
+        if (id == 0u) {
+            uint64_t rawLen = 0u;
+            if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 4u, &rawLen)) return;
+            if (++i >= cnt) break;               // pair counts as two entries
+        } else if (itemId == 0u) {
+            itemId = (uint32_t)id;
+        }
+    }
+    NetSnifferS7pVal v;
+    if (!netSnifferS7pDecodeValue(pdu, bodyEnd, &pos, &v)) return;
+    netSnifferS7pEmitValue(ctx, cb, user, tuple, quality, ms,
+                           NET_SNIFFER_OBS_S7_WRITE_VAR, itemId, &v);
+}
+
+// Response GetMultiVariables (0x054C): returnvalue (varuint64) then an
+// item-number value list (varuint item, value TLV, terminated by item 0).
+static inline void netSnifferS7pHandleResponseMultiVar(NetSnifferS7Ctx* ctx,
+                                                       NetSnifferObsCb cb, void* user,
+                                                       const NetSnifferTuple* tuple,
+                                                       uint8_t quality, uint32_t ms,
+                                                       const uint8_t* pdu, size_t bodyEnd,
+                                                       size_t pos) {
+    uint64_t rv = 0u;
+    if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 10u, &rv)) return;
+    while (pos < bodyEnd) {
+        uint64_t item = 0u;
+        if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 4u, &item)) break;
+        if (item == 0u) break;
+        NetSnifferS7pVal v;
+        if (!netSnifferS7pDecodeValue(pdu, bodyEnd, &pos, &v)) break;
+        netSnifferS7pEmitValue(ctx, cb, user, tuple, quality, ms,
+                               NET_SNIFFER_OBS_S7_READ_VAR, (uint32_t)item, &v);
+    }
+}
+
 // S7CommPlus frame header (after TPKT/COTP): 72 | version | len(2) |
 // [V3: digestlen(1)=0x20 + 32-byte digest] | opcode | rsv(2) | function(2) |
 // rsv(2) | seq(2) | [session(4) on requests] | flags | body | trailer.
@@ -858,6 +920,18 @@ static inline void netSnifferS7PlusHandleFrame(NetSnifferS7Ctx* ctx,
         const int idx = netSnifferS7PFunctionIndex(func);
         if (idx >= 0) ctx->s7pFuncs[idx]++;
         else ctx->s7pFuncsUnknown++;
+        size_t bodyPos = off + 9u;
+        if (opcode == 0x31u) bodyPos += 4u;   // session id on requests
+        bodyPos += 1u;                        // transport flags
+        if (bodyPos < bodyEnd) {
+            if (opcode == 0x31u && func == 0x04F2u) {
+                netSnifferS7pHandleRequestSetVar(ctx, cb, user, tuple, quality, ms,
+                                                 pdu, bodyEnd, bodyPos);
+            } else if ((opcode == 0x32u || opcode == 0x02u) && func == 0x054Cu) {
+                netSnifferS7pHandleResponseMultiVar(ctx, cb, user, tuple, quality, ms,
+                                                    pdu, bodyEnd, bodyPos);
+            }
+        }
         return;
     }
     if (opcode == 0x33u) {

@@ -2305,3 +2305,74 @@ TEST_CASE("S7CommPlus notification value list emits observations") {
     }
     CHECK(ctx2.s7pValues == 1u);
 }
+
+TEST_CASE("S7CommPlus SetVariable request and GetMultiVariables response emit values") {
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 49174u; t.dstPort = 102u;
+
+    // A) SetVariable request (0x31 / 0x04F2)
+    NetSnifferS7Ctx ctxA;
+    netSnifferS7CtxInit(&ctxA);
+    std::vector<uint8_t> a;
+    a.push_back(0x72u); a.push_back(0x03u); pushBe16(a, 0x0040u);
+    a.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) a.push_back(0x30u);
+    a.push_back(0x31u);                                   // Request
+    pushBe16(a, 0x0000u);
+    pushBe16(a, 0x04F2u);                                 // SetVariable
+    pushBe16(a, 0x0000u);
+    pushBe16(a, 0x0007u);                                 // seq
+    a.push_back(0x11u); a.push_back(0x22u); a.push_back(0x33u); a.push_back(0x44u); // session
+    a.push_back(0x00u);                                   // transport flags
+    a.push_back(0x00u); a.push_back(0x00u); a.push_back(0x00u); a.push_back(0x10u); // obj id
+    a.push_back(0x01u);                                   // item count 1
+    a.push_back(0x0Au);                                   // item id 10
+    a.push_back(0x00u); a.push_back(0x04u); a.push_back(0x7Bu);  // UDINT 123
+    a.push_back(0x72u); a.push_back(0x03u); a.push_back(0x00u); a.push_back(0x00u);
+    std::vector<uint8_t> fa = makeS7Tpkt(a);
+    TestS7pObsSink sinkA;
+    netSnifferS7Feed(&ctxA, &t, 0u, fa.data(), fa.size(), 2000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, testS7pObsCb, &sinkA);
+    CHECK(sinkA.items.size() == 1u);
+    if (sinkA.items.size() == 1u) {
+        CHECK(sinkA.items[0].kind == NET_SNIFFER_OBS_S7_WRITE_VAR);
+        CHECK(sinkA.items[0].offset == 10u);
+        CHECK(sinkA.items[0].value32 == 123u);
+    }
+    CHECK(ctxA.s7pValues == 1u);
+
+    // B) GetMultiVariables response (0x32 / 0x054C)
+    NetSnifferS7Ctx ctxB;
+    netSnifferS7CtxInit(&ctxB);
+    std::vector<uint8_t> b;
+    b.push_back(0x72u); b.push_back(0x03u); pushBe16(b, 0x0040u);
+    b.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) b.push_back(0x30u);
+    b.push_back(0x32u);                                   // Response
+    pushBe16(b, 0x0000u);
+    pushBe16(b, 0x054Cu);                                 // GetMultiVariables
+    pushBe16(b, 0x0000u);
+    pushBe16(b, 0x0008u);                                 // seq
+    b.push_back(0x00u);                                   // transport flags
+    b.push_back(0x00u);                                   // return value 0
+    b.push_back(0x07u);                                   // item 7
+    b.push_back(0x00u); b.push_back(0x03u); b.push_back(0x12u); b.push_back(0x34u); // UINT 0x1234
+    b.push_back(0x08u);                                   // item 8
+    b.push_back(0x00u); b.push_back(0x02u); b.push_back(0x2Au); // USINT 42
+    b.push_back(0x00u);                                   // terminator
+    b.push_back(0x72u); b.push_back(0x03u); b.push_back(0x00u); b.push_back(0x00u);
+    std::vector<uint8_t> fb = makeS7Tpkt(b);
+    TestS7pObsSink sinkB;
+    netSnifferS7Feed(&ctxB, &t, 1u, fb.data(), fb.size(), 2100u,
+                     NET_SNIFFER_QUALITY_OK, 0u, testS7pObsCb, &sinkB);
+    CHECK(sinkB.items.size() == 2u);
+    if (sinkB.items.size() == 2u) {
+        CHECK(sinkB.items[0].kind == NET_SNIFFER_OBS_S7_READ_VAR);
+        CHECK(sinkB.items[0].offset == 7u);
+        CHECK(sinkB.items[0].value32 == 0x1234u);
+        CHECK(sinkB.items[1].offset == 8u);
+        CHECK(sinkB.items[1].value32 == 42u);
+    }
+    CHECK(ctxB.s7pValues == 2u);
+}

@@ -551,3 +551,10 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - Each decoded value emits a normal observation (protocol S7comm, kind READ_VAR, offset = item/symbol id, transportSize = datatype, dataLength = value bytes) so it lands in **Observed values** and the RX buffer/CSV like any S7 value. `s7p.val` counts decoded values.
 - Header variants: `unknown2 == 0x0400` (HMI 1500) with subscr id ≥ 0x70000000 → credit tick + varuint seq + change counter (0 ⇒ 8-byte timestamp); subscr < 0x70000000 → seq u8 + counter u8; other → credit+varuint seq variant.
 - Still NOT decoded: SetVariable/SetMultiVariables request bodies and GetMultiVariables responses (only notifications emit values).
+
+### 28c. S7CommPlus writes and GetMultiVariables responses — 2026-12-28
+
+- **Request SetVariable (0x04F2)**: objId(4) → varuint item count → ids (varuint; 0 = followed by varuint raw length) → one value TLV → observation kind `S7_WRITE_VAR`, offset = first item id.
+- **Response GetMultiVariables (0x054C)**: return value (varuint64) → item-number value list (varuint item, value TLV, 0 = end) → observations kind `S7_READ_VAR`, offset = item number.
+- Still skipped: `SetMultiVariables` (0x0542) and `GetMultiVariables` request bodies (address lists not decoded).
+- Tests: native 30/30 (SetVariable + GetMultiVariables response fixtures).
