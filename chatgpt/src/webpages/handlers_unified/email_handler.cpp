@@ -10,6 +10,7 @@
 #include "../../email_transport.h"
 #include "../../languages/lang_active.h"
 #include "../../web_shared_logic.h"
+#include "../../config_manager_runtime.h"
 
 struct EmailTestApiResponse {
     int statusCode;
@@ -48,6 +49,30 @@ static EmailTestApiResponse buildEmailTestApiResponse() {
     return {500, String(F("{\"success\":false,\"error\":\"start_failed\",\"message\":\"")) + L(activeLang->apiEmailTestStartFail) + "\"}"};
 #else
     return {503, String(F("{\"success\":false,\"error\":\"email_transport_disabled\",\"message\":\"")) + L(activeLang->apiEmailTestTransportOff) + String(F("\"}"))};
+#endif
+}
+
+// Boot test e-mail: with the "email_boot_test_30" option on, send one test
+// e-mail 30 minutes after every boot/power-up (so the board IP arrives by mail
+// even without a screen). One send per boot; retried every 60 s if it cannot
+// start yet (Wi-Fi/config not ready).
+void emailBootTestTick() {
+    static bool s_sent = false;
+    static unsigned long s_lastTry = 0;
+    if (s_sent) return;
+#if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
+    if (!configManager.getEmailBootTest30()) return;
+    const unsigned long now = millis();
+    if (now < 30UL * 60UL * 1000UL) return;          // 30 min after boot
+    if (isReceivingData) return;
+    if (s_lastTry != 0 && (now - s_lastTry) < 60000UL) return;
+    s_lastTry = now;
+    if (!isEmailConfiguredAndWifiConnected()) return;
+    if (startEmailTestAsync(
+            String(F("✉️ - ")) + buildEmailTitlePrefix() + String(F(" - ")) + L(activeLang->emailTestSubject),
+            buildEmailInfoTable(L(activeLang->emailTestBody), "", "", "", L(activeLang->emailTestFreq), "", "", ""))) {
+        s_sent = true;
+    }
 #endif
 }
 

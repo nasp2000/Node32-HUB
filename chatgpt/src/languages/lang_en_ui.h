@@ -585,6 +585,7 @@ static const char LANG_UI_EN[] PROGMEM = R"JSON(
   "emailGasUrlLbl": "Google Apps Script URL",
   "emailGasUrlDesc": "🌐 URL of your Google Apps Script Web App (required for Google or Auto method)",
   "emailTestTitle": "Email Test",
+  "emailBootTest30": "Send a test e-mail 30 min after every reboot / power-up (includes the board IP)",
   "emailTestDesc": "Test email sending with the settings above. Sends a simple test email (no attachment).",
   "emailTestBtn": "✉️ Send Test Email",
   "emailMethodSmtp": "Direct SMTP",

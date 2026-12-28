@@ -102,6 +102,7 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["email"]["dont_copy_sender"] = false;
     config["email"]["attach_txt"] = true;
     config["email"]["include_timestamp"] = true;
+    config["email"]["boot_test_30"] = false;
     config["rs232"]["enabled"] = true;
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_RAMBOX)
     config["rs232"]["baudrate_index"] = 3;
@@ -340,6 +341,7 @@ void ConfigManager::ensureAllFieldsExist() {
         if (config.containsKey("sdcard") && config["sdcard"].containsKey("email_include_timestamp")) config["email"]["include_timestamp"] = config["sdcard"]["email_include_timestamp"].as<bool>();
         else config["email"]["include_timestamp"] = true;
     }
+    if (!config["email"].containsKey("boot_test_30")) config["email"]["boot_test_30"] = false;
     if (!config["email"].containsKey("method")) config["email"]["method"] = "smtp";
 
     if (!config.containsKey("ftp")) config["ftp"] = JsonObject();

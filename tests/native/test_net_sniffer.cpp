@@ -919,6 +919,15 @@ TEST_CASE("End-to-end TCP+Modbus+store fixture: request/response/retransmission"
 // Phase 3 fixtures: inline TPKT/COTP/S7 frames + FINS detection.
 // ---------------------------------------------------------------------------
 
+static void pushVarUint(std::vector<uint8_t>& v, uint64_t val) {
+    uint8_t tmp[10];
+    int n = 0;
+    do { tmp[n++] = (uint8_t)(val & 0x7Fu); val >>= 7; } while (val != 0u && n < 10);
+    for (int i = n - 1; i >= 0; --i) {
+        v.push_back((uint8_t)(tmp[i] | (i > 0 ? 0x80u : 0u)));
+    }
+}
+
 static void pushBe16(std::vector<uint8_t>& v, uint16_t val) {
     v.push_back((uint8_t)((val >> 8) & 0xFFu));
     v.push_back((uint8_t)(val & 0xFFu));
@@ -2423,4 +2432,48 @@ TEST_CASE("S7CommPlus Explore body strings are captured (names)") {
                      NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
     CHECK(ctx.s7pNameCount == 2u);
     if (ctx.s7pNameCount == 2u) CHECK(strcmp(ctx.s7pNames[1], "Valve_Open") == 0);
+}
+
+TEST_CASE("S7CommPlus SetMultiVariables request emits values") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 49176u; t.dstPort = 102u;
+
+    std::vector<uint8_t> n;
+    n.push_back(0x72u); n.push_back(0x03u); pushBe16(n, 0x0040u);
+    n.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) n.push_back(0x30u);
+    n.push_back(0x31u);                       // Request
+    pushBe16(n, 0x0000u);
+    pushBe16(n, 0x0542u);                     // SetMultiVariables
+    pushBe16(n, 0x0000u);
+    pushBe16(n, 0x0004u);                     // seq
+    n.push_back(0x11u); n.push_back(0x22u); n.push_back(0x33u); n.push_back(0x44u); // session
+    n.push_back(0x00u);                       // flags
+    n.push_back(0x00u); n.push_back(0x00u); n.push_back(0x00u); n.push_back(0x00u); // link id 0
+    n.push_back(0x01u);                       // item count 1
+    n.push_back(0x02u);                       // n fields
+    // item address: crc 0, id DB1 (0x8a0e0001 as VLQ varuint), depth 1, sub 2550
+    n.push_back(0x00u);                       // crc 0
+    pushVarUint(n, 0x8A0E0001ull);            // DB1
+    n.push_back(0x01u);                       // depth 1
+    pushVarUint(n, 2550u);                    // area sub (value actual)
+    // value: itemnumber 5 + UDINT 42
+    n.push_back(0x05u);
+    n.push_back(0x00u); n.push_back(0x04u); n.push_back(0x2Au);
+    n.push_back(0x00u);                       // fill byte
+    n.push_back(0x72u); n.push_back(0x03u); n.push_back(0x00u); n.push_back(0x00u);
+    std::vector<uint8_t> f = makeS7Tpkt(n);
+    TestS7pObsSink sink;
+    netSnifferS7Feed(&ctx, &t, 0u, f.data(), f.size(), 4000u, NET_SNIFFER_QUALITY_OK, 0u,
+                     testS7pObsCb, &sink);
+    CHECK(ctx.s7pValues == 1u);
+    CHECK(sink.items.size() == 1u);
+    if (sink.items.size() == 1u) {
+        CHECK(sink.items[0].kind == NET_SNIFFER_OBS_S7_WRITE_VAR);
+        CHECK(sink.items[0].offset == 5u);
+        CHECK(sink.items[0].value32 == 42u);
+    }
 }

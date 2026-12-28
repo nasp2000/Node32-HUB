@@ -727,6 +727,7 @@ static void handleInactivityAlert() {
     // EMAILDAY stuck-send fallback — releases sends wedged past the timeout
     // so one dead email can never block the system (checked every loop, cheap).
     emailDayWatchdogTick();
+    emailBootTestTick();   // optional: test e-mail 30 min after every boot
 #endif
 }
 

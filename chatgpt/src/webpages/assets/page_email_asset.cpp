@@ -61,6 +61,10 @@ const char PAGE_EMAIL_BODY[] PROGMEM = R"EMAIL(
 <h2 style='margin:0 0 4px 0;color:#8b5cf6;font-size:14px' data-i18n='emailTestTitle'>&#129514; E-mail test</h2>
 <div style='font-size:12px;color:#94a3b8;margin-bottom:8px;padding:6px 10px;background:#0a1628;border-left:3px solid #8b5cf6;border-radius:4px' data-i18n='emailTestDesc'>Test email sending with the settings above.</div>
 <button id='btn-test-email' type='button' class='btn' style='width:100%;background:#7c3aed;border:1px solid #7c3aed;padding:8px' data-i18n='emailTestBtn' data-i18n-title='emailTipTest' title='Send test email'>&#9993;&#65039; Send Test Email</button>
+<label style='display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;margin-top:8px;cursor:pointer'>
+<input id='email_boot_test_30' name='email_boot_test_30' type='checkbox' form='send-config-form' style='width:16px;height:16px'>
+<span data-i18n='emailBootTest30'>Send a test e-mail 30 min after every reboot / power-up (includes the board IP)</span>
+</label>
 </div>
 </div>
 </div>
@@ -107,6 +111,7 @@ fetch('/api/config?section=email',{cache:'no-store'})
 		document.getElementById('smtp_user').value = smtp.username || '';
 		document.getElementById('email_destination').value = email.destination || d.email_destination || '';
 		document.getElementById('smtp_tls_insecure').checked = (smtp.tls_insecure !== false);
+		document.getElementById('email_boot_test_30').checked = !!email.boot_test_30;
 	});
 
 document.getElementById('send-config-form').addEventListener('submit', function(e) {
@@ -116,6 +121,8 @@ document.getElementById('send-config-form').addEventListener('submit', function(
 	fd.set('section', 'email');
 	var tlsCb = document.getElementById('smtp_tls_insecure');
 	if (tlsCb) fd.set('smtp_tls_insecure', tlsCb.checked ? '1' : '0');
+	var btcCb = document.getElementById('email_boot_test_30');
+	if (btcCb) fd.set('email_boot_test_30', btcCb.checked ? '1' : '0');
 
 	fetch(this.action, {
 		method: 'POST',

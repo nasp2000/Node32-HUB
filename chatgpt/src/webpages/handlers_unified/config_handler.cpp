@@ -506,6 +506,10 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
     v = bodyValue(req.body, req.contentType, "email_subject");
     if (v.length()) { configManager.setEmailSubject(v); appendToken(msg, upd, "Subject "); }
 
+    if (bodyHasKey(req.body, req.contentType, "email_boot_test_30")) {
+        configManager.setEmailBootTest30(bodyTruthy(req.body, req.contentType, "email_boot_test_30"));
+        appendToken(msg, upd, "BootTest30 ");
+    }
     if (bodyHasKey(req.body, req.contentType, "email_dont_copy_sender")) {
         configManager.setEmailDontCopySender(bodyTruthy(req.body, req.contentType, "email_dont_copy_sender"));
         appendToken(msg, upd, "DontCopySender ");
@@ -747,6 +751,7 @@ void handleConfigsGet(HttpRequest& req, HttpResponse& res) {
     saved["smtp_tls_insecure"] = configManager.getSmtpTlsInsecure();
     saved["google_script_url"] = configManager.getGoogleScriptUrl();
     saved["email_destination"] = configManager.getEmailDestination();
+    saved["email_boot_test_30"] = configManager.getEmailBootTest30();
     saved["autoEmailEnabledTimeout"] = configManager.getTimeoutAutoEmailEnabled();
     saved["autoEmailDisabledTimeout"] = configManager.getTimeoutAutoEmailDisabled();
     JsonObject structures = saved.createNestedObject("structures");

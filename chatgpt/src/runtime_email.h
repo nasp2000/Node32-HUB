@@ -119,6 +119,7 @@ void emailDayForceCleanup(const char* reason);
 // Watchdog: call from the main loop; releases sends stuck past EMAILDAY_STUCK_MS
 // and starts the queued extra source of a universal EMAILDAY (sensor history).
 void emailDayWatchdogTick();
+void emailBootTestTick();
 // Queue one extra folder/file for the same EMAILDAY command (sent right after
 // the main folder finishes, same subject/body/recipients).
 void emailDayQueueSource(const String& spec, const String& subject, const String& body);

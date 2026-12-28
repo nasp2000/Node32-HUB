@@ -999,6 +999,12 @@ public:
     } // 🧠 Assunto do email
     bool getEmailDontCopySender() { return config["email"]["dont_copy_sender"].as<bool>(); } // 🔁 Avoid copy to sender
     void setEmailDontCopySender(bool value) { config["email"]["dont_copy_sender"] = value; markDirtyAndScheduleSave(); }
+    // Boot test e-mail: send one test e-mail 30 min after every boot/power-up.
+    bool getEmailBootTest30() {
+        if (!config.containsKey("email") || !config["email"].containsKey("boot_test_30")) return false;
+        return config["email"]["boot_test_30"].as<bool>();
+    }
+    void setEmailBootTest30(bool value) { config["email"]["boot_test_30"] = value; markDirtyAndScheduleSave(); }
     // Attach txt and timestamp are always enabled (options removed from UI)
     bool getEmailAttachTxt() { return true; }
     void setEmailAttachTxt(bool value) { (void)value; } // no-op: always true

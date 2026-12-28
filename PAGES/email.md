@@ -264,3 +264,8 @@ gathers the whole day:
 ## Outbound egress with static Ethernet + WiFi (2026-12-27)
 - `emailTransportGetTlsTransportKind()` prefers **WiFi** when connected (`networkPreferEgress`), Ethernet only as fallback (same behavior as `email_transport.h`); before creating/configuring the client, `emailTransportSelectEgressRoute()` sets lwIP's default netif to `WIFI_STA_DEF` (or `ETH_DEF` fallback) so a static Ethernet netif cannot steal DNS/TCP outbound traffic and cause `SMTP: connect failed`.
 - Connect failure log now includes `server:port via <transport>` to distinguish future DNS/route/TLS issues.
+
+## Email de teste ao arranque (30 min) — 2026-12-28
+
+- Secção "E-mail test" ganhou a caixa `email_boot_test_30` (guardada na config em `email.boot_test_30`, default `false`).
+- Marcada: o firmware envia **um e-mail de teste 30 min após cada boot/power-up** (`emailBootTestTick` no loop), com o IP da placa no corpo — útil sem ecrã. Se marcares com a placa já ligada há mais de 30 min, sai no tick seguinte.
