@@ -316,9 +316,6 @@ static usb_host_client_handle_t s_clientHandle = nullptr;
 // Large enough for generic USB/IP control transfers (HID/vendor descriptors).
 #define CDC_CTRL_XFER_SIZE (sizeof(usb_setup_packet_t) + 1024)
 #define USB_HOST_MAX_ENDPOINTS 8
-#define USB_HOST_KIND_CDC 0
-#define USB_HOST_KIND_GENERIC 1
-#define USB_HOST_KIND_MSC 2
 
 #if defined(SOC_USB_OTG_PERIPH_NUM) && (SOC_USB_OTG_PERIPH_NUM > 1)
 #ifndef USB_HOST_P4_PHY_ROUTE_DEFAULT

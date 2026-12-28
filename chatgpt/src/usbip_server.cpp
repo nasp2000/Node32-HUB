@@ -758,7 +758,8 @@ static bool runImportSession(int fd, const UsbIpExportedDevice& dev, uint16_t cl
 
             if (hdr.base.ep == 0) {
                 int32_t actual = 0;
-                int32_t st = handleControlSubmitOnEp0(fd, hdr, curDev, &actual);
+                uint8_t scratch[1024];
+                int32_t st = handleControlSubmitOnEp0(fd, hdr, curDev, scratch, sizeof(scratch), &actual);
                 if (!sendRetSubmit(fd, hdr, st, actual)) return false;
                 continue;
             }

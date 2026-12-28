@@ -62,6 +62,13 @@
 #define USB_XFER_ERR_GONE    (-5)
 #define USB_XFER_ERR_STALL   (-6)
 
+// Device kinds stored in UsbHostDeviceInfo::data_kind (shared with usbip_server.cpp).
+#ifndef USB_HOST_KIND_CDC
+#define USB_HOST_KIND_CDC 0
+#define USB_HOST_KIND_GENERIC 1
+#define USB_HOST_KIND_MSC 2
+#endif
+
 // One alternate-0 interface of the active configuration.
 struct UsbHostIfaceInfo {
     uint8_t  iface_num;
