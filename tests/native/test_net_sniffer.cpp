@@ -2100,3 +2100,59 @@ TEST_CASE("CSV sampling intervals are independent for raw and daily") {
     CHECK(netSnifferSampleDue(true, 66000u, 1000u, 60000u));
     CHECK(netSnifferSampleDue(true, 66000u, 1000u, 0u));
 }
+
+TEST_CASE("S7 reject diagnostics: reason counters and first rejected frame head") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 49174u; t.dstPort = 102u;
+    const uint8_t badTpkt[] = {0x04,0x00,0x00,0x15,0x02,0xf0,0x80,0x32,0x01,0x00,0x00,
+                               0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00};
+    netSnifferS7HandleFrame(&ctx, &t, NET_SNIFFER_QUALITY_OK, 1000u, badTpkt,
+                            sizeof(badTpkt), nullptr, nullptr);
+    CHECK(ctx.reject[NET_SNIFFER_S7_REJ_TPKT] == 1u);
+    CHECK(ctx.framesMalformed == 1u);
+    CHECK(ctx.hasSample == 1u);
+    CHECK(ctx.sampleLen == 21u);
+    CHECK(memcmp(ctx.sample, badTpkt, 21u) == 0);
+
+    // Second rejection counts its own reason but keeps the first sample.
+    const uint8_t badPdu[] = {0x03,0x00,0x00,0x15,0x02,0xf0,0x80,0x99,0x01};
+    netSnifferS7HandleFrame(&ctx, &t, NET_SNIFFER_QUALITY_OK, 1100u, badPdu,
+                            sizeof(badPdu), nullptr, nullptr);
+    CHECK(ctx.reject[NET_SNIFFER_S7_REJ_PDU] == 1u);
+    CHECK(ctx.reject[NET_SNIFFER_S7_REJ_TPKT] == 1u);
+    CHECK(ctx.framesMalformed == 2u);
+    CHECK(ctx.hasSample == 1u);
+    CHECK(ctx.sampleLen == 21u);
+
+    // Valid Setup job through the feed: no rejects, no sample captured.
+    NetSnifferS7Ctx ok;
+    netSnifferS7CtxInit(&ok);
+    std::vector<uint8_t> setup = makeS7Tpkt(makeS7Job(1u, makeS7SetupParam(480u),
+                                                      std::vector<uint8_t>()));
+    netSnifferS7Feed(&ok, &t, 0u, setup.data(), setup.size(), 1200u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    for (uint32_t r = 0u; r < (uint32_t)NET_SNIFFER_S7_REJ_COUNT; ++r) {
+        CHECK(ok.reject[r] == 0u);
+    }
+    CHECK(ok.framesMalformed == 0u);
+    CHECK(ok.hasSample == 0u);
+    CHECK(ok.framesOk >= 1u);
+
+    // Same route, but the S7 header byte is wrong: PDU reject + 32-byte sample.
+    NetSnifferS7Ctx viaFeed;
+    netSnifferS7CtxInit(&viaFeed);
+    std::vector<uint8_t> wrongS7;
+    wrongS7.push_back(0x99u);
+    for (int i = 0; i < 13; ++i) wrongS7.push_back(0x00u);
+    std::vector<uint8_t> f3 = makeS7Tpkt(wrongS7);
+    netSnifferS7Feed(&viaFeed, &t, 0u, f3.data(), f3.size(), 1300u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(viaFeed.reject[NET_SNIFFER_S7_REJ_PDU] == 1u);
+    CHECK(viaFeed.hasSample == 1u);
+    const uint8_t wantLen = (uint8_t)(f3.size() < 32u ? f3.size() : 32u);
+    CHECK(viaFeed.sampleLen == wantLen);
+    CHECK(memcmp(viaFeed.sample, f3.data(), wantLen) == 0);
+}

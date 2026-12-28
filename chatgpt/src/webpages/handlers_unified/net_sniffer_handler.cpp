@@ -95,9 +95,13 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     netSnifferSnapshot(&st);
     const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
     const uint32_t minHeap = (uint32_t)ESP.getMinFreeHeap();
-    char buf[2048];
+    char buf[2560];
     char lastDaily[256] = "";
     (void)netSnifferCsvLastDailyLine(lastDaily, sizeof(lastDaily));
+    char s7hex[65] = "";
+    for (uint32_t i = 0u; i < st.s7diag.sampleLen && i < 32u; ++i) {
+        snprintf(s7hex + i * 2u, 3u, "%02x", (unsigned)st.s7diag.sample[i]);
+    }
     int n = snprintf(
         buf, sizeof(buf),
         "{\"ready\":%s,\"worker_running\":%s,\"promiscuous\":%s,"
@@ -117,7 +121,9 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         "\"worker\":{\"frames_processed\":%lu,\"bytes_processed\":%lu},"
         "\"flows\":{\"active\":%lu,\"capacity\":%lu,\"created\":%lu,\"expired\":%lu,\"unknown\":%lu},"
         "\"parse_malformed\":%lu,\"parse_unsupported\":%lu,\"parse_unmatched\":%lu,"
-        "\"tcp_malformed\":%lu}",
+        "\"tcp_malformed\":%lu,"
+        "\"s7diag\":{\"reject\":[%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu],"
+        "\"sample\":\"%s\",\"sample_len\":%lu}}",
         st.ready ? "true" : "false",
         st.workerRunning ? "true" : "false",
         st.promiscuous ? "true" : "false",
@@ -156,7 +162,14 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)st.parserMalformed,
         (unsigned long)st.parserUnsupported,
         (unsigned long)st.parserUnmatched,
-        (unsigned long)st.tcpMalformed);
+        (unsigned long)st.tcpMalformed,
+        (unsigned long)st.s7diag.reject[0], (unsigned long)st.s7diag.reject[1],
+        (unsigned long)st.s7diag.reject[2], (unsigned long)st.s7diag.reject[3],
+        (unsigned long)st.s7diag.reject[4], (unsigned long)st.s7diag.reject[5],
+        (unsigned long)st.s7diag.reject[6], (unsigned long)st.s7diag.reject[7],
+        (unsigned long)st.s7diag.reject[8], (unsigned long)st.s7diag.reject[9],
+        (unsigned long)st.s7diag.reject[10],
+        s7hex, (unsigned long)st.s7diag.sampleLen);
     if (n < 0 || (size_t)n >= sizeof(buf)) {
         res.code = 500;
         res.contentType = F("application/json");

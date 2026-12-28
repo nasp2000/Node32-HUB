@@ -485,6 +485,14 @@ TEST_CASE("sniffer Reset route/button, parser diagnostics, protocol guess column
     CHECK(handler.find("sharedWebClearReceivedBuffer") != std::string::npos);
     CHECK(handler.find("netSnifferCsvResetState") != std::string::npos);
     CHECK(handler.find("parse_malformed") != std::string::npos);
+    CHECK(handler.find("\\\"s7diag\\\"") != std::string::npos);
+    CHECK(handler.find("s7diag.sampleLen") != std::string::npos);
+    const std::string s7h = stripComments(readSrc("net_sniffer_s7.h"));
+    CHECK(s7h.find("netSnifferS7Reject(") != std::string::npos);
+    CHECK(s7h.find("NET_SNIFFER_S7_REJ_COUNT") != std::string::npos);
+    const std::string nh = stripComments(readSrc("net_sniffer.h"));
+    CHECK(nh.find("NET_SNIFFER_S7_REJ_SLOTS") != std::string::npos);
+    CHECK(nh.find("NetSnifferS7Diag s7diag;") != std::string::npos);
     CHECK(handler.find("\\\"g\\\":%u") != std::string::npos);
     const std::string integ = stripComments(readSrc("net_sniffer_integration.cpp"));
     CHECK(integ.find("void netSnifferCsvResetState()") != std::string::npos);

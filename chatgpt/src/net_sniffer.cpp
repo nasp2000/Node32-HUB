@@ -9,6 +9,8 @@
 #include "net_sniffer_guess.h"
 #include "net_sniffer_modbus_tcp.h"
 #include "net_sniffer_s7.h"
+static_assert((uint32_t)NET_SNIFFER_S7_REJ_COUNT == NET_SNIFFER_S7_REJ_SLOTS,
+              "S7 reject slots out of sync");
 #include "net_sniffer_fins.h"
 #include "net_sniffer_store.h"
 #include "eth_w5500.h"
@@ -316,6 +318,7 @@ bool netSnifferSnapshot(NetSnifferStatus* out) {
     out->parserUnsupported = netSnifferS7RuntimeUnsupportedTotal();
     out->parserUnmatched = netSnifferModbusRuntimeUnmatchedTotal() +
                            netSnifferS7RuntimeUnmatchedTotal();
+    netSnifferS7RuntimeDiag(&out->s7diag);
     NetSnifferTcpTable* tt = netSnifferTcpRuntimeTable();
     out->tcpMalformed = tt ? tt->malformed : 0u;
     return ready;

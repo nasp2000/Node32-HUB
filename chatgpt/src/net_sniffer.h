@@ -38,6 +38,14 @@ struct NetSnifferFlowInfo {
     uint32_t lastMs;
 };
 
+#define NET_SNIFFER_S7_REJ_SLOTS 11u
+// S7 parser rejection breakdown + first rejected frame head (diagnostics only).
+struct NetSnifferS7Diag {
+    uint32_t reject[NET_SNIFFER_S7_REJ_SLOTS];
+    uint8_t  sample[32];
+    uint8_t  sampleLen;
+};
+
 struct NetSnifferStatus {
     bool ready;
     bool workerRunning;
@@ -51,6 +59,7 @@ struct NetSnifferStatus {
     uint32_t parserUnsupported;
     uint32_t parserUnmatched;
     uint32_t tcpMalformed;
+    NetSnifferS7Diag s7diag;
 };
 
 #if ENABLE_NET_SNIFFER==1
@@ -79,6 +88,7 @@ uint32_t netSnifferModbusRuntimeUnmatchedTotal();
 uint32_t netSnifferS7RuntimeMalformedTotal();
 uint32_t netSnifferS7RuntimeUnsupportedTotal();
 uint32_t netSnifferS7RuntimeUnmatchedTotal();
+void netSnifferS7RuntimeDiag(NetSnifferS7Diag* out);
 uint32_t netSnifferFinsRuntimeMalformedTotal();
 #else
 static inline bool netSnifferBegin() { return false; }
@@ -94,5 +104,6 @@ static inline void netSnifferNotifyEthernetReady() {}
 static inline void netSnifferSetIntegrationCallbacks(void (*)(const void*), void (*)(const void*)) {}
 static inline void netSnifferNoteRxInject() {}
 static inline uint32_t netSnifferRxInjects() { return 0; }
+static inline void netSnifferS7RuntimeDiag(NetSnifferS7Diag* out) { if (out) memset(out, 0, sizeof(*out)); }
 static inline uint8_t netSnifferFlowsSnapshot(NetSnifferFlowInfo*, uint8_t) { return 0; }
 #endif

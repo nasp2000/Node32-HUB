@@ -69,4 +69,19 @@ uint32_t netSnifferS7RuntimeUnmatchedTotal() {
     for (uint32_t i = 0u; i < NET_SNIFFER_TCP_FLOW_CAPACITY; ++i) t += s_ctxs[i].unmatched;
     return t;
 }
+
+void netSnifferS7RuntimeDiag(NetSnifferS7Diag* out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    if (!s_ctxs) return;
+    for (uint32_t i = 0u; i < NET_SNIFFER_TCP_FLOW_CAPACITY; ++i) {
+        for (uint32_t r = 0u; r < (uint32_t)NET_SNIFFER_S7_REJ_COUNT; ++r) {
+            out->reject[r] += s_ctxs[i].reject[r];
+        }
+        if (out->sampleLen == 0u && s_ctxs[i].sampleLen > 0u) {
+            memcpy(out->sample, s_ctxs[i].sample, s_ctxs[i].sampleLen);
+            out->sampleLen = s_ctxs[i].sampleLen;
+        }
+    }
+}
 #endif // ENABLE_NET_SNIFFER==1

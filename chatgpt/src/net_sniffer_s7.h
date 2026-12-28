@@ -25,6 +25,23 @@
 #define NET_SNIFFER_S7_FUNC_READ_VAR    0x04u
 #define NET_SNIFFER_S7_FUNC_WRITE_VAR   0x05u
 
+// Rejection reasons for parser diagnostics (/api/net-sniffer/status s7diag).
+// Keep in sync with NET_SNIFFER_S7_REJ_SLOTS in net_sniffer.h.
+enum NetSnifferS7Reject : uint8_t {
+    NET_SNIFFER_S7_REJ_TPKT = 0,
+    NET_SNIFFER_S7_REJ_COTP,
+    NET_SNIFFER_S7_REJ_PDU,
+    NET_SNIFFER_S7_REJ_HDRLEN,
+    NET_SNIFFER_S7_REJ_LENMATCH,
+    NET_SNIFFER_S7_REJ_JOB,
+    NET_SNIFFER_S7_REJ_JOB_READ,
+    NET_SNIFFER_S7_REJ_JOB_WRITE,
+    NET_SNIFFER_S7_REJ_ACK,
+    NET_SNIFFER_S7_REJ_ACK_READ,
+    NET_SNIFFER_S7_REJ_ACK_WRITE,
+    NET_SNIFFER_S7_REJ_COUNT
+};
+
 struct NetSnifferS7Item {
     uint32_t byteOffset;
     uint16_t dbNumber;
@@ -62,6 +79,12 @@ struct NetSnifferS7Ctx {
     uint32_t observations;
     uint32_t cotpFrames;
     uint32_t setupFrames;
+    uint32_t reject[NET_SNIFFER_S7_REJ_COUNT];
+    uint8_t  curFrame[32];
+    uint8_t  curFrameLen;
+    uint8_t  sample[32];
+    uint8_t  sampleLen;
+    uint8_t  hasSample;
 };
 
 static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
@@ -70,6 +93,19 @@ static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
 
 static inline void netSnifferS7CtxInit(NetSnifferS7Ctx* ctx) {
     if (ctx) memset(ctx, 0, sizeof(*ctx));
+}
+
+// Count a rejected frame and keep the first rejected frame head (32 bytes) for
+// diagnostics. The frame under test is stashed in curFrame by HandleFrame.
+static inline void netSnifferS7Reject(NetSnifferS7Ctx* ctx, uint8_t reason) {
+    if (!ctx) return;
+    ctx->framesMalformed++;
+    if (reason < (uint8_t)NET_SNIFFER_S7_REJ_COUNT) ctx->reject[reason]++;
+    if (!ctx->hasSample && ctx->curFrameLen > 0u) {
+        memcpy(ctx->sample, ctx->curFrame, ctx->curFrameLen);
+        ctx->sampleLen = ctx->curFrameLen;
+        ctx->hasSample = 1u;
+    }
 }
 
 static inline bool netSnifferS7IsFromServer(const NetSnifferTuple* tuple,
@@ -302,13 +338,13 @@ static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
                                          size_t dataLen, NetSnifferObsCb cb,
                                          void* user) {
     if (paramLen < 1u) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB);
         return;
     }
     uint8_t functionCode = param[0];
     if (functionCode == NET_SNIFFER_S7_FUNC_SETUP) {
         if (paramLen != 8u || dataLen != 0u) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB);
             return;
         }
         NetSnifferS7Pending pending;
@@ -328,16 +364,16 @@ static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
         return;
     }
     if (paramLen < 2u) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB);
         return;
     }
     uint8_t itemCount = param[1];
     if (itemCount == 0u || itemCount > NET_SNIFFER_S7_ITEMS_MAX) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB);
         return;
     }
     if (paramLen != (size_t)(2u + (size_t)itemCount * 12u)) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB);
         return;
     }
     NetSnifferS7Pending pending;
@@ -349,14 +385,14 @@ static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
     for (uint8_t i = 0u; i < itemCount; ++i) {
         if (!netSnifferS7ParseVarSpec(param + 2u + (size_t)i * 12u,
                                       &pending.items[i])) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB);
             return;
         }
     }
 
     if (functionCode == NET_SNIFFER_S7_FUNC_READ_VAR) {
         if (dataLen != 0u) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB_READ);
             return;
         }
         netSnifferS7StorePending(ctx, &pending);
@@ -373,11 +409,11 @@ static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
     size_t at = 0u;
     for (uint8_t i = 0u; i < itemCount; ++i) {
         if (at + 4u > dataLen) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB_WRITE);
             return;
         }
         if (data[at] != 0x00u) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB_WRITE);
             return;
         }
         uint8_t ts = data[at + 1u];
@@ -387,7 +423,7 @@ static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
             pending.items[i].transportSize, pending.items[i].length);
         if (bytes == 0u || bytes != expected ||
             at + 4u + (size_t)bytes > dataLen) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB_WRITE);
             return;
         }
         itemData[i] = data + at + 4u;
@@ -396,7 +432,7 @@ static inline void netSnifferS7HandleJob(NetSnifferS7Ctx* ctx,
         if ((bytes & 1u) != 0u && at < dataLen) at++;
     }
     if (at != dataLen) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_JOB_WRITE);
         return;
     }
     netSnifferS7StorePending(ctx, &pending);
@@ -431,13 +467,13 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
     NetSnifferS7Pending pending = ctx->pending[idx];
     netSnifferS7RemovePending(ctx, idx);
     if (paramLen < 1u || param[0] != pending.functionCode) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK);
         return;
     }
 
     if (pending.functionCode == NET_SNIFFER_S7_FUNC_SETUP) {
         if (paramLen != 8u || dataLen != 0u) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK);
             return;
         }
         uint16_t negotiatedPdu = netSnifferS7Be16(param + 6u);
@@ -452,13 +488,13 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
 
     if (pending.functionCode == NET_SNIFFER_S7_FUNC_READ_VAR) {
         if (paramLen != 2u || param[1] != pending.itemCount) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK_READ);
             return;
         }
         size_t at = 0u;
         for (uint8_t i = 0u; i < pending.itemCount; ++i) {
             if (at + 4u > dataLen) {
-                ctx->framesMalformed++;
+                netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK_READ);
                 return;
             }
             uint8_t code = data[at];
@@ -470,7 +506,7 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
             if (code != 0xFFu) {
                 if (bytes > 0u) {
                     if (at + (size_t)bytes > dataLen) {
-                        ctx->framesMalformed++;
+                        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK_READ);
                         return;
                     }
                     at += (size_t)bytes;
@@ -485,7 +521,7 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
             uint32_t expected = netSnifferS7RequestBytes(it.transportSize, it.length);
             if (bytes == 0u || bytes != expected ||
                 at + (size_t)bytes > dataLen) {
-                ctx->framesMalformed++;
+                netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK_READ);
                 return;
             }
             netSnifferS7EmitValueBytes(ctx, cb, user, tuple, quality, ms, pduRef,
@@ -496,7 +532,7 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
             at += (size_t)bytes;
             if ((bytes & 1u) != 0u && at < dataLen) at++;
         }
-        if (at != dataLen) ctx->framesMalformed++;
+        if (at != dataLen) netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK_READ);
         ctx->framesOk++;
         return;
     }
@@ -504,7 +540,7 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
     if (pending.functionCode == NET_SNIFFER_S7_FUNC_WRITE_VAR) {
         if (paramLen != 2u || param[1] != pending.itemCount ||
             dataLen != pending.itemCount) {
-            ctx->framesMalformed++;
+            netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_ACK_WRITE);
             return;
         }
         for (uint8_t i = 0u; i < pending.itemCount; ++i) {
@@ -532,8 +568,11 @@ static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
         frameLen > NET_SNIFFER_S7_FRAME_MAX) {
         return;
     }
+    ctx->curFrameLen = (uint8_t)(frameLen < sizeof(ctx->curFrame)
+                                 ? frameLen : sizeof(ctx->curFrame));
+    memcpy(ctx->curFrame, frame, ctx->curFrameLen);
     if (frame[0] != 0x03u || frame[1] != 0x00u) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_TPKT);
         return;
     }
     uint8_t cotpType = frame[5];
@@ -543,7 +582,7 @@ static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
         return;
     }
     if (cotpType != 0xF0u || frame[4] != 0x02u) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_COTP);
         return;
     }
     if (frame[6] != 0x80u) {
@@ -553,7 +592,7 @@ static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
     const uint8_t* pdu = frame + 7;
     size_t pduLen = frameLen - 7u;
     if (pduLen < 10u || pdu[0] != NET_SNIFFER_S7_PROTO_ID) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_PDU);
         return;
     }
     uint8_t rosctr = pdu[1];
@@ -573,14 +612,14 @@ static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
     }
     size_t headerLen = (rosctr == NET_SNIFFER_S7_ROSCTR_ACK_DATA) ? 12u : 10u;
     if (pduLen < headerLen) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_HDRLEN);
         return;
     }
     uint16_t pduRef = netSnifferS7Be16(pdu + 4);
     uint16_t paramLen = netSnifferS7Be16(pdu + 6);
     uint16_t dataLen = netSnifferS7Be16(pdu + 8);
     if ((size_t)headerLen + (size_t)paramLen + (size_t)dataLen != pduLen) {
-        ctx->framesMalformed++;
+        netSnifferS7Reject(ctx, NET_SNIFFER_S7_REJ_LENMATCH);
         return;
     }
     const uint8_t* param = pdu + headerLen;
