@@ -910,10 +910,56 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
 #endif
 }
 
+// S7CommPlus names captured from the Explore/GetVarSubStreamed exchange at
+// session start: persist each new name once into a day CSV (source S7NAMES)
+// so they survive reboots and are not lost when the HMI reconnects.
+static void netSnifferS7pPersistNames() {
+#if ENABLE_MODBUS==1
+    NetSnifferS7PlusDiag d;
+    memset(&d, 0, sizeof(d));
+    netSnifferS7PlusRuntimeDiag(&d);
+    if (d.nameCount == 0u) return;
+    const time_t nowT = time(nullptr);
+    if (!sd_layout::clockReady(nowT)) return;
+    struct tm tmv;
+    localtime_r(&nowT, &tmv);
+    char ts[24];
+    strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tmv);
+    char day[12];
+    strftime(day, sizeof(day), "%Y-%m-%d", &tmv);
+    static char s_seen[32][24];
+    static uint8_t s_seenCount = 0u;
+    for (uint8_t i = 0u; i < d.nameCount && i < NET_SNIFFER_S7P_NAME_SLOTS; ++i) {
+        const char* nm = d.names[i];
+        if (!nm[0]) continue;
+        bool dup = false;
+        for (uint8_t k = 0u; k < s_seenCount; ++k) {
+            if (strncmp(s_seen[k], nm, sizeof(s_seen[0]) - 1u) == 0) { dup = true; break; }
+        }
+        if (dup) continue;
+        char line[64];
+        const int n = snprintf(line, sizeof(line), "%s,%s\n", ts, nm);
+        if (n <= 0 || (size_t)n >= sizeof(line)) continue;
+        if (modbusCsvAppendBufferForDay(line, (size_t)n, "S7NAMES", "ts,name", day)) {
+            if (s_seenCount < 32u) {
+                strncpy(s_seen[s_seenCount], nm, sizeof(s_seen[0]) - 1u);
+                s_seen[s_seenCount][sizeof(s_seen[0]) - 1u] = '\0';
+                s_seenCount++;
+            }
+        }
+    }
+#endif
+}
+
 void netSnifferCsvLoop() {
 #if ENABLE_MODBUS==1
     if (!s_cfgLoaded) netSnifferIntegrationReloadConfig();
     const uint32_t now = (uint32_t)millis();
+    static uint32_t s_lastNamesMs = 0u;
+    if (s_lastNamesMs == 0u || (uint32_t)(now - s_lastNamesMs) >= 10000u) {
+        s_lastNamesMs = now;
+        netSnifferS7pPersistNames();
+    }
     if (s_lastScheduledFlushMs == 0u) { s_lastScheduledFlushMs = now; return; }
     // Retry a failed pending write sooner (30 s) instead of waiting a full interval.
     bool retry = false;

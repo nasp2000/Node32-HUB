@@ -268,4 +268,4 @@ gathers the whole day:
 ## Email de teste ao arranque (30 min) — 2026-12-28
 
 - Secção "E-mail test" ganhou a caixa `email_boot_test_30` (guardada na config em `email.boot_test_30`, default `false`).
-- Marcada: o firmware envia **um e-mail de teste 30 min após cada boot/power-up** (`emailBootTestTick` no loop), com o IP da placa no corpo — útil sem ecrã. Se marcares com a placa já ligada há mais de 30 min, sai no tick seguinte.
+- Marcada: o firmware envia **um e-mail de teste 30 min após cada boot/power-up** (`emailBootTestTick` no loop), com o IP da placa no corpo — útil sem ecrã. Se marcares com a placa já ligada há mais de 30 min, sai no tick seguinte. Sem configuração de e-mail válida (ou sem Wi-Fi) desiste — não fica a tentar.

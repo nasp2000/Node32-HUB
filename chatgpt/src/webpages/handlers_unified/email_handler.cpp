@@ -64,10 +64,13 @@ void emailBootTestTick() {
     if (!configManager.getEmailBootTest30()) return;
     const unsigned long now = millis();
     if (now < 30UL * 60UL * 1000UL) return;          // 30 min after boot
-    if (isReceivingData) return;
+    if (isReceivingData) return;                     // wait until the bus is quiet
+    if (!isEmailConfiguredAndWifiConnected()) {
+        s_sent = true;   // no valid e-mail config (or no Wi-Fi): do not keep trying
+        return;
+    }
     if (s_lastTry != 0 && (now - s_lastTry) < 60000UL) return;
     s_lastTry = now;
-    if (!isEmailConfiguredAndWifiConnected()) return;
     if (startEmailTestAsync(
             String(F("✉️ - ")) + buildEmailTitlePrefix() + String(F(" - ")) + L(activeLang->emailTestSubject),
             buildEmailInfoTable(L(activeLang->emailTestBody), "", "", "", L(activeLang->emailTestFreq), "", "", ""))) {

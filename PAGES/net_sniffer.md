@@ -570,3 +570,8 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **Request SetMultiVariables (0x31 / 0x0542)**: link-id(4) → item_count → n_fields → N item addresses → item_count × (varuint itemnumber + value TLV) → observações kind `S7_WRITE_VAR`. Variante com link-id ≠ 0 (session): lista de data id numbers em vez de item addresses.
 - **Request GetMultiVariables (0x31 / 0x054C)**: link-id → item_count → n_fields (+ addresses) / data ids — só consumido (não emite valores; as respostas já o fazem).
 - Testes: native 32/32.
+
+### 28f. Persistência automática dos nomes S7CommPlus — 2026-12-28
+
+- `netSnifferS7pPersistNames()` (chamado em `netSnifferCsvLoop` a cada 10 s): lê `NetSnifferS7PlusDiag.names` e, para cada nome novo, acrescenta `ts,name` a um CSV diário com **source `S7NAMES`** (header `ts,name`) via `modbusCsvAppendBufferForDay` (SD → LittleFS mirror, mesmo caminho dos outros CSVs do sniffer).
+- Assim os nomes que o HMI envia no `Explore`/`GetVarSubStreamed` ao ligar ficam gravados (sobrevivem a reboots) — não se perdem quando a sessão acaba.
