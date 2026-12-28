@@ -558,3 +558,8 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **Response GetMultiVariables (0x054C)**: return value (varuint64) → item-number value list (varuint item, value TLV, 0 = end) → observations kind `S7_READ_VAR`, offset = item number.
 - Still skipped: `SetMultiVariables` (0x0542) and `GetMultiVariables` request bodies (address lists not decoded).
 - Tests: native 30/30 (SetVariable + GetMultiVariables response fixtures).
+
+### 28d. S7CommPlus: captura de strings (nomes) no corpo — 2026-12-28
+
+- `netSnifferS7pScanStrings()`: corre sobre o corpo dos frames 0x31/0x32 e guarda até 4 runs ASCII (≥4 chars, máx 23) por slot de fluxo → `s7p.names` (até 16 únicos) no `/api/net-sniffer/status`.
+- Serve para apanhar os nomes simbólicos que o HMI troca no `Explore`/`GetVarSubStreamed` **quando a sessão inicia** (é preciso reiniciar o HMI com o sniffer ligado). O mapeamento automático nome→item id ainda não está feito.

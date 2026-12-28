@@ -48,6 +48,7 @@ struct NetSnifferS7Diag {
 
 #define NET_SNIFFER_S7P_FN_SLOTS 19u
 // S7CommPlus (0x72) header-level diagnostics (S7-1500 HMI/TIA traffic).
+#define NET_SNIFFER_S7P_NAME_SLOTS 16u
 struct NetSnifferS7PlusDiag {
     uint32_t total;
     uint32_t v1, v2, v3, other;
@@ -57,6 +58,8 @@ struct NetSnifferS7PlusDiag {
     uint32_t funcs[NET_SNIFFER_S7P_FN_SLOTS];
     uint8_t  sample[32];
     uint8_t  sampleLen;
+    uint8_t  nameCount;
+    char     names[NET_SNIFFER_S7P_NAME_SLOTS][24];
 };
 
 struct NetSnifferStatus {

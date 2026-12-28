@@ -97,6 +97,19 @@ void netSnifferS7PlusRuntimeDiag(NetSnifferS7PlusDiag* out) {
             memcpy(out->sample, c->s7pSample, c->s7pSampleLen);
             out->sampleLen = c->s7pSampleLen;
         }
+        for (uint8_t n = 0u; n < c->s7pNameCount && out->nameCount < NET_SNIFFER_S7P_NAME_SLOTS; ++n) {
+            bool dup = false;
+            for (uint8_t k = 0u; k < out->nameCount; ++k) {
+                if (strncmp(out->names[k], c->s7pNames[n], sizeof(out->names[k])) == 0) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (dup) continue;
+            memcpy(out->names[out->nameCount], c->s7pNames[n], sizeof(out->names[0]));
+            out->names[out->nameCount][sizeof(out->names[0]) - 1u] = '\0';
+            out->nameCount++;
+        }
     }
 }
 

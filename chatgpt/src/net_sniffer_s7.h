@@ -133,6 +133,8 @@ struct NetSnifferS7Ctx {
     uint8_t  s7pSample[32];
     uint8_t  s7pSampleLen;
     uint8_t  s7pHasSample;
+    uint8_t  s7pNameCount;
+    char     s7pNames[4][24];
 };
 
 static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
@@ -816,6 +818,32 @@ static inline void netSnifferS7pHandleNotification(NetSnifferS7Ctx* ctx,
                                 NET_SNIFFER_OBS_S7_READ_VAR);
 }
 
+// Printable-ASCII runs inside an S7CommPlus body (Explore / GetVarSubStreamed /
+// GetMultiVariables carry the HMI symbol names as plain text). First 4 per flow
+// slot are kept for diagnostics; real name→id mapping still needs the object tree.
+static inline void netSnifferS7pScanStrings(NetSnifferS7Ctx* ctx, const uint8_t* d,
+                                            size_t end, size_t pos) {
+    if (!ctx || ctx->s7pNameCount >= 4u) return;
+    size_t run = 0u, start = 0u;
+    for (size_t i = pos; i <= end; ++i) {
+        const uint8_t c = (i < end) ? d[i] : 0u;
+        const bool printable = (c >= 0x20u && c < 0x7Fu);
+        if (printable) {
+            if (run == 0u) start = i;
+            run++;
+            continue;
+        }
+        if (run >= 4u) {
+            const size_t n = run < 23u ? run : 23u;
+            memcpy(ctx->s7pNames[ctx->s7pNameCount], d + start, n);
+            ctx->s7pNames[ctx->s7pNameCount][n] = '\0';
+            ctx->s7pNameCount++;
+        }
+        run = 0u;
+        if (ctx->s7pNameCount >= 4u) break;
+    }
+}
+
 static inline void netSnifferS7pEmitValue(NetSnifferS7Ctx* ctx, NetSnifferObsCb cb,
                                            void* user, const NetSnifferTuple* tuple,
                                            uint8_t quality, uint32_t ms, uint8_t kind,
@@ -924,6 +952,7 @@ static inline void netSnifferS7PlusHandleFrame(NetSnifferS7Ctx* ctx,
         if (opcode == 0x31u) bodyPos += 4u;   // session id on requests
         bodyPos += 1u;                        // transport flags
         if (bodyPos < bodyEnd) {
+            netSnifferS7pScanStrings(ctx, pdu, bodyEnd, bodyPos);
             if (opcode == 0x31u && func == 0x04F2u) {
                 netSnifferS7pHandleRequestSetVar(ctx, cb, user, tuple, quality, ms,
                                                  pdu, bodyEnd, bodyPos);

@@ -2376,3 +2376,51 @@ TEST_CASE("S7CommPlus SetVariable request and GetMultiVariables response emit va
     }
     CHECK(ctxB.s7pValues == 2u);
 }
+
+TEST_CASE("S7CommPlus Explore body strings are captured (names)") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 49175u; t.dstPort = 102u;
+
+    std::vector<uint8_t> n;
+    n.push_back(0x72u); n.push_back(0x03u); pushBe16(n, 0x0040u);
+    n.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) n.push_back(0x30u);
+    n.push_back(0x32u);                       // Response
+    pushBe16(n, 0x0000u);
+    pushBe16(n, 0x04BBu);                     // Explore
+    pushBe16(n, 0x0000u);
+    pushBe16(n, 0x0002u);                     // seq
+    n.push_back(0x00u);                       // transport flags
+    const char* txt = "MotorSpeed";
+    for (const char* p = txt; *p; ++p) n.push_back((uint8_t)*p);
+    n.push_back(0x00u); n.push_back(0x00u);
+    n.push_back(0x72u); n.push_back(0x03u); n.push_back(0x00u); n.push_back(0x00u);
+    std::vector<uint8_t> fr = makeS7Tpkt(n);
+    netSnifferS7Feed(&ctx, &t, 0u, fr.data(), fr.size(), 3000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(ctx.s7pNameCount == 1u);
+    if (ctx.s7pNameCount == 1u) CHECK(strcmp(ctx.s7pNames[0], "MotorSpeed") == 0);
+
+    // second frame: another name (short strings <4 ignored)
+    std::vector<uint8_t> m = n;
+    // rebuild with "ab" then "MotorSpeed" + "Valve_Open"
+    std::vector<uint8_t> n2;
+    n2.push_back(0x72u); n2.push_back(0x03u); pushBe16(n2, 0x0040u);
+    n2.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) n2.push_back(0x30u);
+    n2.push_back(0x32u); pushBe16(n2, 0x0000u); pushBe16(n2, 0x0586u);
+    pushBe16(n2, 0x0000u); pushBe16(n2, 0x0003u); n2.push_back(0x00u);
+    n2.push_back('a'); n2.push_back('b'); n2.push_back(0x00u);   // too short
+    const char* txt2 = "Valve_Open";
+    for (const char* p = txt2; *p; ++p) n2.push_back((uint8_t)*p);
+    n2.push_back(0x00u);
+    n2.push_back(0x72u); n2.push_back(0x03u); n2.push_back(0x00u); n2.push_back(0x00u);
+    std::vector<uint8_t> fr2 = makeS7Tpkt(n2);
+    netSnifferS7Feed(&ctx, &t, 0u, fr2.data(), fr2.size(), 3100u,
+                     NET_SNIFFER_QUALITY_OK, 0u, nullptr, nullptr);
+    CHECK(ctx.s7pNameCount == 2u);
+    if (ctx.s7pNameCount == 2u) CHECK(strcmp(ctx.s7pNames[1], "Valve_Open") == 0);
+}

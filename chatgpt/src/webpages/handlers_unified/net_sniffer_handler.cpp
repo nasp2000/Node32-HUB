@@ -99,9 +99,9 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     // PSRAM scratch (keeps the AsyncTCP task stack + internal RAM free):
     // [buf 2816][lastDaily 256][s7hex 65][s7phex 65][s7pfn 200]
     enum { SNIFF_STATUS_BUF_CAP = 2816, SNIFF_LAST_DAILY_CAP = 256,
-           SNIFF_HEX_CAP = 65, SNIFF_S7PFN_CAP = 200 };
+           SNIFF_HEX_CAP = 65, SNIFF_S7PFN_CAP = 200, SNIFF_S7PNM_CAP = 320 };
     char* blk = (char*)heap_caps_malloc(SNIFF_STATUS_BUF_CAP + SNIFF_LAST_DAILY_CAP +
-                                        SNIFF_HEX_CAP * 2 + SNIFF_S7PFN_CAP,
+                                        SNIFF_HEX_CAP * 2 + SNIFF_S7PFN_CAP + SNIFF_S7PNM_CAP,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!blk) {
         res.code = 500;
@@ -114,7 +114,9 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
     char* s7hex = blk + SNIFF_STATUS_BUF_CAP + SNIFF_LAST_DAILY_CAP;
     char* s7phex = s7hex + SNIFF_HEX_CAP;
     char* s7pfn = s7phex + SNIFF_HEX_CAP;
+    char* s7pnm = s7pfn + SNIFF_S7PFN_CAP;
     buf[0] = '\0'; lastDaily[0] = '\0'; s7hex[0] = '\0'; s7phex[0] = '\0'; s7pfn[0] = '\0';
+    s7pnm[0] = '\0';
     (void)netSnifferCsvLastDailyLine(lastDaily, SNIFF_LAST_DAILY_CAP);
     for (uint32_t i = 0u; i < st.s7diag.sampleLen && i < 32u; ++i) {
         snprintf(s7hex + i * 2u, 3u, "%02x", (unsigned)st.s7diag.sample[i]);
@@ -123,6 +125,13 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         snprintf(s7phex + i * 2u, 3u, "%02x", (unsigned)st.s7p.sample[i]);
     }
     size_t s7pfnLen = 0u;
+    size_t s7pnmLen = 0u;
+    for (uint8_t i = 0u; i < st.s7p.nameCount && i < NET_SNIFFER_S7P_NAME_SLOTS; ++i) {
+        int w = snprintf(s7pnm + s7pnmLen, SNIFF_S7PNM_CAP - s7pnmLen, "%s%s",
+                         s7pnmLen ? "," : "", st.s7p.names[i]);
+        if (w <= 0 || (size_t)w >= SNIFF_S7PNM_CAP - s7pnmLen) break;
+        s7pnmLen += (size_t)w;
+    }
     for (uint32_t i = 0u; i < (uint32_t)NET_SNIFFER_S7P_FN_SLOTS; ++i) {
         if (st.s7p.funcs[i] == 0u) continue;
         int w = snprintf(s7pfn + s7pfnLen, SNIFF_S7PFN_CAP - s7pfnLen, "%s%04X:%lu",
@@ -156,7 +165,8 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         "\"sample\":\"%s\",\"sample_len\":%lu},"
         "\"s7p\":{\"t\":%lu,\"v1\":%lu,\"v2\":%lu,\"v3\":%lu,\"oth\":%lu,"
         "\"ka\":%lu,\"cont\":%lu,\"mal\":%lu,\"rq\":%lu,\"rs\":%lu,"
-        "\"nt\":%lu,\"fnunk\":%lu,\"val\":%lu,\"fn\":\"%s\",\"sample\":\"%s\","
+        "\"nt\":%lu,\"fnunk\":%lu,\"val\":%lu,\"fn\":\"%s\",\"names\":\"%s\","
+        "\"sample\":\"%s\","
         "\"sample_len\":%lu}}",
         st.ready ? "true" : "false",
         st.workerRunning ? "true" : "false",
@@ -211,7 +221,7 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)st.s7p.requests, (unsigned long)st.s7p.responses,
         (unsigned long)st.s7p.notifications, (unsigned long)st.s7p.funcsUnknown,
         (unsigned long)st.s7p.values,
-        s7pfn, s7phex, (unsigned long)st.s7p.sampleLen);
+        s7pfn, s7pnm, s7phex, (unsigned long)st.s7p.sampleLen);
     if (n < 0 || (size_t)n >= SNIFF_STATUS_BUF_CAP) {
         heap_caps_free(blk);
         res.code = 500;
