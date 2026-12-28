@@ -2227,3 +2227,81 @@ TEST_CASE("S7CommPlus (0x72) header stats: V3 request, keep-alive, continuation,
     CHECK(ctx.s7pTotal == 4u);
     CHECK(ctx.s7pMalformed == 0u);
 }
+
+struct TestS7pObsSink { std::vector<NetSnifferObservation> items; };
+static void testS7pObsCb(void* user, const NetSnifferObservation* o) {
+    if (user && o) static_cast<TestS7pObsSink*>(user)->items.push_back(*o);
+}
+
+TEST_CASE("S7CommPlus notification value list emits observations") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 102u; t.dstPort = 49174u;
+
+    std::vector<uint8_t> n;
+    n.push_back(0x72u); n.push_back(0x03u); pushBe16(n, 0x0040u);
+    n.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) n.push_back(0x30u);
+    n.push_back(0x33u);                                   // opcode Notification
+    n.push_back(0x70u); n.push_back(0x00u); n.push_back(0x00u); n.push_back(0x01u); // subscr id
+    pushBe16(n, 0x0400u);                                  // unknown2
+    pushBe16(n, 0x0000u);                                  // unknown3
+    pushBe16(n, 0x0000u);                                  // unknown4
+    n.push_back(0x05u);                                    // credit tick
+    n.push_back(0x01u);                                    // seq (varuint)
+    n.push_back(0x01u);                                    // change counter
+    n.push_back(0x9Bu); n.push_back(0x01u);                // rc 0x9b, item 1
+    n.push_back(0x00u); n.push_back(0x02u); n.push_back(0x2Au);   // USINT 42
+    n.push_back(0x9Bu); n.push_back(0x05u);                // item 5
+    n.push_back(0x00u); n.push_back(0x04u); n.push_back(0x81u); n.push_back(0x48u); // UDINT 200
+    n.push_back(0x00u);                                    // list terminator
+    n.push_back(0x72u); n.push_back(0x03u); n.push_back(0x00u); n.push_back(0x00u);
+    std::vector<uint8_t> frame = makeS7Tpkt(n);
+
+    TestS7pObsSink sink;
+    netSnifferS7Feed(&ctx, &t, 1u, frame.data(), frame.size(), 1000u,
+                     NET_SNIFFER_QUALITY_OK, 0u, testS7pObsCb, &sink);
+    CHECK(ctx.s7pNotifications == 1u);
+    CHECK(sink.items.size() == 2u);
+    if (sink.items.size() == 2u) {
+        CHECK(sink.items[0].offset == 1u);
+        CHECK(sink.items[0].value32 == 42u);
+        CHECK(sink.items[0].dataLength == 1u);
+        CHECK(sink.items[1].offset == 5u);
+        CHECK(sink.items[1].value32 == 200u);
+        CHECK(sink.items[1].dataLength == 2u);
+        CHECK(sink.items[0].protocol == NET_SNIFFER_PROTO_S7COMM);
+    }
+    CHECK(ctx.s7pValues == 2u);
+
+    // Second variation: subscr id < 0x70000000 with unknown2=0x0400 → 2-byte seq/ccnt, no credit tick.
+    NetSnifferS7Ctx ctx2;
+    netSnifferS7CtxInit(&ctx2);
+    std::vector<uint8_t> n2;
+    n2.push_back(0x72u); n2.push_back(0x03u); pushBe16(n2, 0x0040u);
+    n2.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) n2.push_back(0x30u);
+    n2.push_back(0x33u);
+    n2.push_back(0x10u); n2.push_back(0x00u); n2.push_back(0x00u); n2.push_back(0x02u); // subscr < 0x70..
+    pushBe16(n2, 0x0400u); pushBe16(n2, 0x0000u); pushBe16(n2, 0x0000u);
+    n2.push_back(0x07u); n2.push_back(0x01u);              // seq u8 + change counter u8
+    n2.push_back(0x92u);                                    // rc 0x92: item as ntohl
+    n2.push_back(0x00u); n2.push_back(0x00u); n2.push_back(0x00u); n2.push_back(0x22u); // item 0x22
+    n2.push_back(0x00u); n2.push_back(0x0Eu);               // REAL
+    n2.push_back(0x43u); n2.push_back(0x7Au); n2.push_back(0x00u); n2.push_back(0x00u); // 250.0f
+    n2.push_back(0x00u);
+    n2.push_back(0x72u); n2.push_back(0x03u); n2.push_back(0x00u); n2.push_back(0x00u);
+    std::vector<uint8_t> frame2 = makeS7Tpkt(n2);
+    TestS7pObsSink sink2;
+    netSnifferS7Feed(&ctx2, &t, 1u, frame2.data(), frame2.size(), 1100u,
+                     NET_SNIFFER_QUALITY_OK, 0u, testS7pObsCb, &sink2);
+    CHECK(sink2.items.size() == 1u);
+    if (sink2.items.size() == 1u) {
+        CHECK(sink2.items[0].offset == 0x22u);
+        CHECK(sink2.items[0].value32 == 0x437A0000u);
+        CHECK(sink2.items[0].dataLength == 4u);
+    }
+    CHECK(ctx2.s7pValues == 1u);
+}

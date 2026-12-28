@@ -544,3 +544,10 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - **S7CommPlus**: TPKT/COTP frames whose S7 payload starts with `0x72` go to `netSnifferS7PlusHandleFrame()` instead of being counted as classic-S7 rejects. It decodes only the header (version, V3 digest skip, opcode 0x31/0x32/0x02/0x33, function, seq): S7-1500 HMIs (TP900 ↔ CPU 1510SP) speak this, so a live S7 run now shows `s7p` counters instead of thousands of `malformed`.
 - **Body/values of S7CommPlus are still not decoded** (the address/attribute TLV tree is not parsed) — observed values for S7-1500 HMI traffic remain empty for now.
 - Tests: native `test_net_sniffer` 28/28 (S7Plus header fixtures), contract 14/14, jsdom 225/225.
+
+### 28b. S7CommPlus values (notifications) — 2026-12-28
+
+- `netSnifferS7pDecodeValue()` + value-list parser decode **notification (opcode 0x33)** value lists (rc 0x92 item = ntohl32, rc 0x9b item = varuint32; flags/datatype TLV) for scalar types (Bool/USInt/UInt/UDInt/Ulint/SInt/Int/DInt/Lint/Byte/Word/DWord/Lword/Real/Lreal/Timestamp/Timespan/RID/AID); arrays/sparse/strings/blob/variant/struct bail out (no observation).
+- Each decoded value emits a normal observation (protocol S7comm, kind READ_VAR, offset = item/symbol id, transportSize = datatype, dataLength = value bytes) so it lands in **Observed values** and the RX buffer/CSV like any S7 value. `s7p.val` counts decoded values.
+- Header variants: `unknown2 == 0x0400` (HMI 1500) with subscr id ≥ 0x70000000 → credit tick + varuint seq + change counter (0 ⇒ 8-byte timestamp); subscr < 0x70000000 → seq u8 + counter u8; other → credit+varuint seq variant.
+- Still NOT decoded: SetVariable/SetMultiVariables request bodies and GetMultiVariables responses (only notifications emit values).

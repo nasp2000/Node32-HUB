@@ -89,6 +89,7 @@ void netSnifferS7PlusRuntimeDiag(NetSnifferS7PlusDiag* out) {
         out->responses += c->s7pResponses;
         out->notifications += c->s7pNotifications;
         out->funcsUnknown += c->s7pFuncsUnknown;
+        out->values += c->s7pValues;
         for (uint32_t f = 0u; f < (uint32_t)NET_SNIFFER_S7P_FN_COUNT; ++f) {
             out->funcs[f] += c->s7pFuncs[f];
         }

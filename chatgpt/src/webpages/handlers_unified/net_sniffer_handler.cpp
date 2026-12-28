@@ -142,7 +142,7 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         "\"sample\":\"%s\",\"sample_len\":%lu},"
         "\"s7p\":{\"t\":%lu,\"v1\":%lu,\"v2\":%lu,\"v3\":%lu,\"oth\":%lu,"
         "\"ka\":%lu,\"cont\":%lu,\"mal\":%lu,\"rq\":%lu,\"rs\":%lu,"
-        "\"nt\":%lu,\"fnunk\":%lu,\"fn\":\"%s\",\"sample\":\"%s\","
+        "\"nt\":%lu,\"fnunk\":%lu,\"val\":%lu,\"fn\":\"%s\",\"sample\":\"%s\","
         "\"sample_len\":%lu}}",
         st.ready ? "true" : "false",
         st.workerRunning ? "true" : "false",
@@ -196,6 +196,7 @@ void handleNetSnifferStatusGet(HttpRequest& req, HttpResponse& res) {
         (unsigned long)st.s7p.continuation, (unsigned long)st.s7p.malformed,
         (unsigned long)st.s7p.requests, (unsigned long)st.s7p.responses,
         (unsigned long)st.s7p.notifications, (unsigned long)st.s7p.funcsUnknown,
+        (unsigned long)st.s7p.values,
         s7pfn, s7phex, (unsigned long)st.s7p.sampleLen);
     if (n < 0 || (size_t)n >= sizeof(buf)) {
         res.code = 500;

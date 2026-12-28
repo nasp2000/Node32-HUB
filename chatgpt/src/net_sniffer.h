@@ -53,6 +53,7 @@ struct NetSnifferS7PlusDiag {
     uint32_t v1, v2, v3, other;
     uint32_t keepalive, continuation, malformed;
     uint32_t requests, responses, notifications, funcsUnknown;
+    uint32_t values;
     uint32_t funcs[NET_SNIFFER_S7P_FN_SLOTS];
     uint8_t  sample[32];
     uint8_t  sampleLen;

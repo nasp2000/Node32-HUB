@@ -129,6 +129,7 @@ struct NetSnifferS7Ctx {
     uint32_t s7pKeepalive, s7pContinuation, s7pMalformed;
     uint32_t s7pRequests, s7pResponses, s7pNotifications, s7pFuncsUnknown;
     uint32_t s7pFuncs[NET_SNIFFER_S7P_FN_COUNT];
+    uint32_t s7pValues;
     uint8_t  s7pSample[32];
     uint8_t  s7pSampleLen;
     uint8_t  s7pHasSample;
@@ -606,12 +607,223 @@ static inline void netSnifferS7HandleAckData(NetSnifferS7Ctx* ctx,
     ctx->framesUnsupported++;
 }
 
+// --- S7CommPlus value decoding (subset: scalar TLVs in notifications) -----
+static inline bool netSnifferS7pVarUint(const uint8_t* d, size_t len, size_t* pos,
+                                        uint8_t maxOctets, uint64_t* out) {
+    uint64_t v = 0u;
+    for (uint8_t i = 0u; i < maxOctets; ++i) {
+        if (*pos >= len) return false;
+        const uint8_t b = d[(*pos)++];
+        v = (v << 7) | (uint64_t)(b & 0x7Fu);
+        if ((b & 0x80u) == 0u) { *out = v; return true; }
+    }
+    return false;
+}
+
+static inline bool netSnifferS7pVarInt32(const uint8_t* d, size_t len, size_t* pos,
+                                         int32_t* out) {
+    uint32_t val = 0u;
+    for (uint8_t c = 0u; c < 5u; ++c) {
+        if (*pos >= len) return false;
+        uint8_t o = d[(*pos)++];
+        if (c == 0u && (o & 0x40u)) {
+            o = (uint8_t)(o & 0xBFu);
+            val = 0xFFFFFFC0u;
+        } else {
+            val <<= 7;
+        }
+        const bool cont = (o & 0x80u) != 0u;
+        o = (uint8_t)(o & 0x7Fu);
+        val += (uint32_t)o;
+        if (!cont) { *out = (int32_t)val; return true; }
+    }
+    return false;
+}
+
+struct NetSnifferS7pVal {
+    uint32_t value32;
+    uint8_t  len;
+    uint8_t  datatype;
+};
+
+static inline bool netSnifferS7pDecodeValue(const uint8_t* d, size_t len, size_t* pos,
+                                            NetSnifferS7pVal* out) {
+    if (*pos + 2u > len) return false;
+    const uint8_t flags = d[(*pos)++];
+    const uint8_t dt = d[(*pos)++];
+    if (flags & 0x70u) return false;   // arrays / sparse arrays: not decoded
+    memset(out, 0, sizeof(*out));
+    out->datatype = dt;
+    size_t p = *pos;
+    switch (dt) {
+        case 0x00u:   // NULL
+            out->len = 0u;
+            break;
+        case 0x01u:   // BOOL
+        case 0x02u:   // USINT
+        case 0x06u:   // SINT
+        case 0x0Au:   // BYTE
+            if (p + 1u > len) return false;
+            out->value32 = d[p];
+            out->len = 1u;
+            p += 1u;
+            break;
+        case 0x03u:   // UINT
+        case 0x07u:   // INT
+        case 0x0Bu:   // WORD
+            if (p + 2u > len) return false;
+            out->value32 = ((uint32_t)d[p] << 8) | (uint32_t)d[p + 1u];
+            out->len = 2u;
+            p += 2u;
+            break;
+        case 0x0Cu:   // DWORD
+        case 0x0Eu:   // REAL (raw bits)
+        case 0x12u:   // RID
+            if (p + 4u > len) return false;
+            out->value32 = ((uint32_t)d[p] << 24) | ((uint32_t)d[p + 1u] << 16) |
+                           ((uint32_t)d[p + 2u] << 8) | (uint32_t)d[p + 3u];
+            out->len = 4u;
+            p += 4u;
+            break;
+        case 0x04u:   // UDINT (varuint32)
+        case 0x13u: { // AID (varuint32)
+            size_t q = p;
+            uint64_t v = 0u;
+            if (!netSnifferS7pVarUint(d, len, &q, 5u, &v)) return false;
+            out->value32 = (uint32_t)v;
+            out->len = (uint8_t)(q - p);
+            p = q;
+            break;
+        }
+        case 0x08u: { // DINT (varint32)
+            size_t q = p;
+            int32_t sv = 0;
+            if (!netSnifferS7pVarInt32(d, len, &q, &sv)) return false;
+            out->value32 = (uint32_t)sv;
+            out->len = (uint8_t)(q - p);
+            p = q;
+            break;
+        }
+        case 0x05u:   // ULINT (varuint64)
+        case 0x09u:   // LINT (varint64)
+        case 0x11u: { // TIMESPAN (varint64)
+            size_t q = p;
+            uint64_t v = 0u;
+            if (!netSnifferS7pVarUint(d, len, &q, 10u, &v)) return false;
+            out->value32 = (uint32_t)v;
+            out->len = (uint8_t)(q - p);
+            p = q;
+            break;
+        }
+        case 0x0Du:   // LWORD
+        case 0x0Fu:   // LREAL
+        case 0x10u: { // TIMESTAMP (8 bytes fixed)
+            if (p + 8u > len) return false;
+            uint64_t hi = 0u, lo = 0u;
+            for (int i = 0; i < 4; ++i) hi = (hi << 8) | d[p + (size_t)i];
+            for (int i = 4; i < 8; ++i) lo = (lo << 8) | d[p + (size_t)i];
+            out->value32 = (uint32_t)lo;
+            out->len = 8u;
+            p += 8u;
+            break;
+        }
+        default:
+            return false;   // strings / blob / variant / struct: bail out
+    }
+    *pos = p;
+    return true;
+}
+
+// Value list used by notifications: {rc item [value]}* rc=0.
+// rc 0x92 = item number as ntohl32, 0x9b = item number as varuint32.
+static inline void netSnifferS7pParseValueList(NetSnifferS7Ctx* ctx,
+                                                NetSnifferObsCb cb, void* user,
+                                                const NetSnifferTuple* tuple,
+                                                uint8_t quality, uint32_t ms,
+                                                const uint8_t* pdu, size_t bodyEnd,
+                                                size_t pos, uint8_t kind) {
+    uint8_t itemIdx = 0u;
+    while (pos < bodyEnd) {
+        const uint8_t rc = pdu[pos++];
+        if (rc == 0u) break;
+        uint32_t item = 0u;
+        if (rc == 0x92u) {
+            if (pos + 4u > bodyEnd) break;
+            item = ((uint32_t)pdu[pos] << 24) | ((uint32_t)pdu[pos + 1u] << 16) |
+                   ((uint32_t)pdu[pos + 2u] << 8) | (uint32_t)pdu[pos + 3u];
+            pos += 4u;
+        } else if (rc == 0x9bu) {
+            uint64_t v = 0u;
+            if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 4u, &v)) break;
+            item = (uint32_t)v;
+        } else if (rc == 0x9cu) {
+            if (pos + 4u > bodyEnd) break;
+            pos += 4u;
+            continue;
+        } else if (rc == 0x13u || rc == 0x03u) {
+            if (pos + 4u > bodyEnd) break;
+            pos += 4u;   // access error: item number only
+            continue;
+        } else {
+            break;       // v1 objects or unknown: stop here
+        }
+        NetSnifferS7pVal v;
+        if (!netSnifferS7pDecodeValue(pdu, bodyEnd, &pos, &v)) break;
+        netSnifferS7EmitObservation(ctx, cb, user, tuple, quality, ms, 0u, 0u, kind,
+                                    itemIdx, 0u, 0u, 0u, v.datatype, item, v.len,
+                                    v.value32, 0u, 0u, 1u);
+        itemIdx++;
+        ctx->s7pValues++;
+    }
+}
+
+static inline void netSnifferS7pHandleNotification(NetSnifferS7Ctx* ctx,
+                                                   NetSnifferObsCb cb, void* user,
+                                                   const NetSnifferTuple* tuple,
+                                                   uint8_t quality, uint32_t ms,
+                                                   const uint8_t* pdu, size_t bodyEnd,
+                                                   size_t pos) {
+    if (pos + 8u > bodyEnd) return;
+    const uint32_t subscr = ((uint32_t)pdu[pos] << 24) | ((uint32_t)pdu[pos + 1u] << 16) |
+                            ((uint32_t)pdu[pos + 2u] << 8) | (uint32_t)pdu[pos + 3u];
+    pos += 4u;
+    const uint16_t unk2 = (uint16_t)(((uint16_t)pdu[pos] << 8) | pdu[pos + 1u]);
+    pos += 4u;   // unknown2 + unknown3
+    uint64_t tmp = 0u;
+    bool seqShort = false;
+    if (unk2 == 0x0400u) {
+        if (pos + 2u > bodyEnd) return;
+        pos += 2u;   // unknown4
+        if (subscr < 0x70000000u) seqShort = true;
+    }
+    if (seqShort) {
+        if (pos + 2u > bodyEnd) return;
+        pos += 2u;   // seq (uint8) + change counter (uint8)
+    } else {
+        if (pos + 1u > bodyEnd) return;
+        pos += 1u;   // credit tick
+        if (!netSnifferS7pVarUint(pdu, bodyEnd, &pos, 5u, &tmp)) return;
+        if (pos >= bodyEnd) return;
+        const uint8_t ccnt = pdu[pos++];
+        if (ccnt == 0u) {
+            if (pos + 8u > bodyEnd) return;
+            pos += 8u;   // UTC timestamp
+            if (pos >= bodyEnd) return;
+            pos += 1u;   // change counter (2nd)
+        }
+    }
+    netSnifferS7pParseValueList(ctx, cb, user, tuple, quality, ms, pdu, bodyEnd, pos,
+                                NET_SNIFFER_OBS_S7_READ_VAR);
+}
+
 // S7CommPlus frame header (after TPKT/COTP): 72 | version | len(2) |
 // [V3: digestlen(1)=0x20 + 32-byte digest] | opcode | rsv(2) | function(2) |
 // rsv(2) | seq(2) | [session(4) on requests] | flags | body | trailer.
 static inline void netSnifferS7PlusHandleFrame(NetSnifferS7Ctx* ctx,
-                                                const uint8_t* pdu,
-                                                size_t pduLen) {
+                                                const NetSnifferTuple* tuple,
+                                                uint8_t quality, uint32_t ms,
+                                                const uint8_t* pdu, size_t pduLen,
+                                                NetSnifferObsCb cb, void* user) {
     if (!ctx || !pdu || pduLen < 4u) return;
     ctx->s7pTotal++;
     if (!ctx->s7pHasSample) {
@@ -648,7 +860,12 @@ static inline void netSnifferS7PlusHandleFrame(NetSnifferS7Ctx* ctx,
         else ctx->s7pFuncsUnknown++;
         return;
     }
-    if (opcode == 0x33u) { ctx->s7pNotifications++; return; }
+    if (opcode == 0x33u) {
+        ctx->s7pNotifications++;
+        netSnifferS7pHandleNotification(ctx, cb, user, tuple, quality, ms, pdu,
+                                        bodyEnd, off + 1u);
+        return;
+    }
     ctx->s7pContinuation++;
 }
 
@@ -685,7 +902,7 @@ static inline void netSnifferS7HandleFrame(NetSnifferS7Ctx* ctx,
     const uint8_t* pdu = frame + 7;
     size_t pduLen = frameLen - 7u;
     if (pduLen >= 4u && pdu[0] == 0x72u) {
-        netSnifferS7PlusHandleFrame(ctx, pdu, pduLen);
+        netSnifferS7PlusHandleFrame(ctx, tuple, quality, ms, pdu, pduLen, cb, user);
         return;
     }
     if (pduLen < 10u || pdu[0] != NET_SNIFFER_S7_PROTO_ID) {
