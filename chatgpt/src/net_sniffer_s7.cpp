@@ -2,6 +2,7 @@
 #if ENABLE_NET_SNIFFER==1
 // net_sniffer_s7.cpp — PSRAM S7 parser-context pool runtime wrapper.
 
+#include "net_sniffer.h"
 #include "net_sniffer_s7.h"
 #include "net_sniffer_tcp.h"
 #include <esp_heap_caps.h>
