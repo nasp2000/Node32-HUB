@@ -119,6 +119,9 @@ static void apiDispatchRoute(AsyncWebServerRequest* req, const WebRouteContext& 
 // traffic keep flowing through the params path untouched (zero extra RAM).
 static void apiBodyStash(AsyncWebServerRequest* req, uint8_t* data, size_t len,
                          size_t index, size_t total) {
+    // JSON bodies are buffered up to 4 KB; the sniffer config carries rule+symbol
+    // tables (a few KB each) so it gets a 16 KB allowance.
+    const size_t bodyCap = (req && req->url() == F("/api/net-sniffer/config")) ? 16384u : 4096u;
     if (index == 0) {
         if (req->_tempObject) {
             delete (String*)req->_tempObject;
@@ -126,13 +129,13 @@ static void apiBodyStash(AsyncWebServerRequest* req, uint8_t* data, size_t len,
         }
         const String ct = req->contentType();
         if (ct.startsWith(F("application/x-www-form-urlencoded")) || ct.startsWith(F("multipart/"))) return;
-        if (total > 4096) return;  // not ours to buffer; handler reports it
+        if (total > bodyCap) return;  // not ours to buffer; handler reports it
         req->_tempObject = new String();
         if (total > 0) ((String*)req->_tempObject)->reserve(total);
     }
     String* s = (String*)req->_tempObject;
     if (s && data && len > 0) {
-        const size_t room = 4096 - s->length();
+        const size_t room = bodyCap - s->length();
         if (room > 0) s->concat((const char*)data, len < room ? len : room);
     }
 }
