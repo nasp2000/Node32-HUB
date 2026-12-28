@@ -143,7 +143,7 @@ static void apiBodyStash(AsyncWebServerRequest* req, uint8_t* data, size_t len,
                          size_t index, size_t total) {
     if (!req) return;
     const String ct = req->contentType();
-    if (ct.startsWith(F("application/x-www-form-urlencoded")) || ct.startsWith(F("multipart/")) return;
+    if (ct.startsWith(F("application/x-www-form-urlencoded")) || ct.startsWith(F("multipart/"))) return;
     if (total > API_BODY_BIG_CAP) return;   // too large: handler sees an empty body and reports it
     if (index == 0) {
         if (req->_tempObject) { apiBodyBufFree((ApiBodyBuf*)req->_tempObject); req->_tempObject = nullptr; }
