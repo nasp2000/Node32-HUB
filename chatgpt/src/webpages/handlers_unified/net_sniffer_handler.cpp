@@ -467,8 +467,12 @@ void handleNetSnifferConfigGet(HttpRequest& req, HttpResponse& res) {
 }
 
 void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
-    SpiRamJsonDocument in(32768);
-    if (deserializeJson(in, req.body) != DeserializationError::Ok || !in.is<JsonObject>()) {
+    SpiRamJsonDocument in(65536);
+    const char* jbody = req.rawBody ? req.rawBody : req.body.c_str();
+    const size_t jlen = req.rawBody ? req.rawBodyLen : req.body.length();
+    const DeserializationError jerr = (jlen == 0u) ? DeserializationError::EmptyInput
+                                                   : deserializeJson(in, jbody, jlen);
+    if (jerr != DeserializationError::Ok || !in.is<JsonObject>()) {
         res.send(400, "application/json", F("{\"success\":false,\"error\":\"invalid json\"}"));
         return;
     }
@@ -476,7 +480,7 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     const bool curEnabled = cur.is<JsonObject>() ? (bool)(cur["enabled"] | true) : true;
     const bool curAutoRule = cur.is<JsonObject>() ? (bool)(cur["auto_rule_new_symbols"] | false) : false;
     const bool newEnabled = in.containsKey("enabled") ? (bool)(in["enabled"] | curEnabled) : curEnabled;
-    SpiRamJsonDocument out(32768);
+    SpiRamJsonDocument out(65536);
     JsonObject sec = out.createNestedObject("sniffer");
     sec["enabled"] = newEnabled;
     sec["raw_csv"] = in["raw_csv"] | false;

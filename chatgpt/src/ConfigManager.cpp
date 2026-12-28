@@ -1143,7 +1143,7 @@ bool ConfigManager::saveToLittleFS() {
         saveStem(STEM_TDKLAMBDA, stemPath("tdklambda"), config["tdklambda"].as<JsonVariantConst>(), "tdklambda", 4096);
 #if ENABLE_NET_SNIFFER==1
     // --- sniffer.json (own file: CSV toggles + match rules + persisted enabled) ---
-    saveStem(STEM_SNIFFER, stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 16384);
+    saveStem(STEM_SNIFFER, stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 65536);
 #endif
     // --- ftp.json (own file, password masked, real value in NVS cfg_ftp_pwd) ---
     if (config.containsKey("ftp") && config["ftp"].is<JsonObject>()) {
@@ -1383,7 +1383,7 @@ bool ConfigManager::loadFromLittleFS() {
         if (!parseJsonFile(modbusPath, modbusFileDoc, false, "modbus")) return false;
 #if ENABLE_NET_SNIFFER==1
         if (parseJsonFile(snifferPath, snifferFileDoc, false, "sniffer") && snifferFileDoc["sniffer"].is<JsonObject>()) {
-            snifferDoc = SpiRamJsonDocument(32768);
+            snifferDoc = SpiRamJsonDocument(65536);
             snifferDoc["sniffer"] = snifferFileDoc["sniffer"];
         }
 #endif
@@ -2519,7 +2519,7 @@ bool ConfigManager::saveSection(const char* stem) {
     }
 #if ENABLE_NET_SNIFFER==1
     else if (strcmp(stem, "sniffer") == 0) {
-        ok = writeJsonAtomic(stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 16384);
+        ok = writeJsonAtomic(stemPath("sniffer"), snifferDoc.as<JsonVariantConst>(), "sniffer", 65536);
     }
 #endif
     else if (strcmp(stem, "system") == 0) {

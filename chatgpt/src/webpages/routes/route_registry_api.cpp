@@ -1,4 +1,5 @@
 #include "route_registry_api.h"
+#include <esp_heap_caps.h>
 #include "web_route_context.h"
 #include <ESPAsyncWebServer.h>
 #include "../../feature_flags.h"
@@ -19,6 +20,24 @@ struct ApiRouteEntry {
 static ApiRouteEntry s_routes[MAX_API_ROUTES];
 static size_t s_count = 0;
 
+// Raw JSON request bodies are buffered in PSRAM (sniffer configs with rule +
+// symbol tables run to tens of KB). Handlers get pointer + length through
+// HttpRequest::rawBody; small bodies are also mirrored into HttpRequest::body
+// (String) so every existing handler keeps working unchanged.
+struct ApiBodyBuf {
+    char*  data;
+    size_t len;
+    size_t cap;
+};
+static const size_t API_BODY_SMALL_CAP = 4096u;
+static const size_t API_BODY_BIG_CAP   = 65536u;
+
+static void apiBodyBufFree(ApiBodyBuf* b) {
+    if (!b) return;
+    if (b->data) heap_caps_free(b->data);
+    delete b;
+}
+
 void registerApiRoute(const char* method, const char* path, ApiRouteHandler handler) {
     if (s_count >= MAX_API_ROUTES) return;
     s_routes[s_count].method = method;
@@ -37,7 +56,7 @@ static void apiDispatchRoute(AsyncWebServerRequest* req, const WebRouteContext& 
     // Raw-body stash (see apiBodyStash below) must be freed on EVERY exit.
     auto freeRawBody = [&]() {
         if (req->_tempObject) {
-            delete (String*)req->_tempObject;
+            apiBodyBufFree((ApiBodyBuf*)req->_tempObject);
             req->_tempObject = nullptr;
         }
     };
@@ -67,14 +86,16 @@ static void apiDispatchRoute(AsyncWebServerRequest* req, const WebRouteContext& 
     // Raw (non-form) bodies, e.g. JSON APIs: onBody stashed them in
     // _tempObject (form/multipart traffic never touches it). Raw wins
     // over params so handlers see the exact posted document.
+    ApiBodyBuf* rawBuf = nullptr;
     if (req->_tempObject) {
-        String* raw = (String*)req->_tempObject;
+        rawBuf = (ApiBodyBuf*)req->_tempObject;
         req->_tempObject = nullptr;
-        if (raw->length() > 0) {
-            hreq.body = *raw;
+        if (rawBuf->len > 0 && rawBuf->data) {
+            hreq.rawBody = rawBuf->data;
+            hreq.rawBodyLen = rawBuf->len;
             hreq.contentType = req->contentType();
+            if (rawBuf->len <= API_BODY_SMALL_CAP) hreq.body = String(rawBuf->data);
         }
-        delete raw;
     }
     HttpResponse hresp;
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
@@ -93,6 +114,7 @@ static void apiDispatchRoute(AsyncWebServerRequest* req, const WebRouteContext& 
     if (t7hold) touch7PanelSuspend();
 #endif
     handler(hreq, hresp);
+    if (rawBuf) { apiBodyBufFree(rawBuf); rawBuf = nullptr; }
 #if defined(SELECTED_PACK) && (SELECTED_PACK == PACK_S3_TOUCH7)
     if (t7hold) touch7PanelResume();
 #endif
@@ -119,25 +141,29 @@ static void apiDispatchRoute(AsyncWebServerRequest* req, const WebRouteContext& 
 // traffic keep flowing through the params path untouched (zero extra RAM).
 static void apiBodyStash(AsyncWebServerRequest* req, uint8_t* data, size_t len,
                          size_t index, size_t total) {
-    // JSON bodies are buffered up to 4 KB; the sniffer config carries rule+symbol
-    // tables (a few KB each) so it gets a 16 KB allowance.
-    const size_t bodyCap = (req && req->url() == F("/api/net-sniffer/config")) ? 16384u : 4096u;
+    if (!req) return;
+    const String ct = req->contentType();
+    if (ct.startsWith(F("application/x-www-form-urlencoded")) || ct.startsWith(F("multipart/")) return;
+    if (total > API_BODY_BIG_CAP) return;   // too large: handler sees an empty body and reports it
     if (index == 0) {
-        if (req->_tempObject) {
-            delete (String*)req->_tempObject;
-            req->_tempObject = nullptr;
-        }
-        const String ct = req->contentType();
-        if (ct.startsWith(F("application/x-www-form-urlencoded")) || ct.startsWith(F("multipart/"))) return;
-        if (total > bodyCap) return;  // not ours to buffer; handler reports it
-        req->_tempObject = new String();
-        if (total > 0) ((String*)req->_tempObject)->reserve(total);
+        if (req->_tempObject) { apiBodyBufFree((ApiBodyBuf*)req->_tempObject); req->_tempObject = nullptr; }
+        ApiBodyBuf* b = new ApiBodyBuf();
+        b->cap = total > 0 ? total : API_BODY_BIG_CAP;
+        b->data = (char*)heap_caps_malloc(b->cap + 1u, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!b->data) b->data = (char*)heap_caps_malloc(b->cap + 1u, MALLOC_CAP_8BIT);
+        if (!b->data) { delete b; return; }
+        b->len = 0;
+        b->data[0] = '\0';
+        req->_tempObject = b;
     }
-    String* s = (String*)req->_tempObject;
-    if (s && data && len > 0) {
-        const size_t room = bodyCap - s->length();
-        if (room > 0) s->concat((const char*)data, len < room ? len : room);
-    }
+    ApiBodyBuf* b = (ApiBodyBuf*)req->_tempObject;
+    if (!b || !b->data || !data || len == 0) return;
+    const size_t room = (b->cap > b->len) ? (b->cap - b->len) : 0u;
+    if (room == 0u) return;
+    if (len > room) len = room;
+    memcpy(b->data + b->len, data, len);
+    b->len += len;
+    b->data[b->len] = '\0';
 }
 
 void registerApiRoutesToServer(AsyncWebServer& server, const WebRouteContext& context) {

@@ -7,6 +7,8 @@ struct HttpRequest {
     String query;
     String body;
     String contentType;
+    const char* rawBody = nullptr;   // JSON bodies: PSRAM buffer (see route_registry_api)
+    size_t rawBodyLen = 0;
 };
 
 struct HttpResponse {
