@@ -491,13 +491,23 @@ void handleNetSnifferConfigPost(HttpRequest& req, HttpResponse& res) {
     SpiRamJsonDocument out(65536);
     JsonObject sec = out.createNestedObject("sniffer");
     sec["enabled"] = newEnabled;
-    sec["raw_csv"] = in["raw_csv"] | false;
-    sec["daily_csv"] = in["daily_csv"] | true;
+    // CSV-logging options are kept unless the caller sends them: a rules-only
+    // POST (sniffer rules/symbols sync) must never reset raw_csv / daily_csv /
+    // sample intervals that the user saved on the CSV Logging tab.
+    const bool curRawCsv = cur.is<JsonObject>() ? (bool)(cur["raw_csv"] | false) : false;
+    const bool curDailyCsv = cur.is<JsonObject>() ? (bool)(cur["daily_csv"] | true) : true;
+    const uint32_t curRawS = cur.is<JsonObject>() ? (uint32_t)(cur["raw_sample_interval_s"] | 0) : 0u;
+    const uint32_t curDailyS = cur.is<JsonObject>() ? (uint32_t)(cur["daily_sample_interval_s"] | 0) : 0u;
+    sec["raw_csv"] = in.containsKey("raw_csv") ? (bool)(in["raw_csv"] | curRawCsv) : curRawCsv;
+    sec["daily_csv"] = in.containsKey("daily_csv") ? (bool)(in["daily_csv"] | curDailyCsv) : curDailyCsv;
+    const bool hasLegacySample = in.containsKey("sample_interval_s");
     const uint32_t legacySampleS = (uint32_t)(in["sample_interval_s"] | 0);
     JsonVariant rawInV = in["raw_sample_interval_s"];
     JsonVariant dailyInV = in["daily_sample_interval_s"];
-    uint32_t rawSampleS = rawInV.isNull() ? legacySampleS : (uint32_t)(rawInV | 0);
-    uint32_t dailySampleS = dailyInV.isNull() ? legacySampleS : (uint32_t)(dailyInV | 0);
+    uint32_t rawSampleS = rawInV.isNull() ? (hasLegacySample ? legacySampleS : curRawS)
+                                          : (uint32_t)(rawInV | 0);
+    uint32_t dailySampleS = dailyInV.isNull() ? (hasLegacySample ? legacySampleS : curDailyS)
+                                              : (uint32_t)(dailyInV | 0);
     if (rawSampleS > 86400u) rawSampleS = 86400u;
     if (dailySampleS > 86400u) dailySampleS = 86400u;
     sec["raw_sample_interval_s"] = rawSampleS;
