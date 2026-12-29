@@ -1013,12 +1013,12 @@ public:
         for (JsonObject o : syms) {
             if ((uint16_t)(o["db"] | 0) == db && (uint32_t)(o["addr"] | 0u) == lid) return false;
         }
-        JsonObject so = syms.add<JsonObject>();
+        JsonObject so = syms.createNestedObject();
         so["protocol"] = 2; so["db"] = db; so["addr"] = lid; so["addr_word"] = false;
         so["unit_id"] = 0; so["area"] = 132; so["type"] = type; so["log_daily"] = false;
         so["name"] = nm; so["unit"] = ""; so["comment"] = "auto";
         so["scale"] = 1.0; so["bias"] = 0.0;
-        JsonObject ro = rls.add<JsonObject>();
+        JsonObject ro = rls.createNestedObject();
         ro["protocol"] = 2; ro["db"] = db; ro["addr"] = lid; ro["addr_word"] = false;
         ro["unit_id"] = 0; ro["area"] = 132; ro["direction"] = 0;
         ro["label"] = nm; ro["symbol"] = nm; ro["unit"] = "";
