@@ -840,7 +840,17 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
             daily = rs.dailyCsv;
             rawSampleMs = rs.rawSampleIntervalMs;
             dailySampleMs = rs.dailySampleIntervalMs;
-            const int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
+            int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
+            if (si < 0 && obs->protocol == NET_SNIFFER_PROTO_S7COMM && obs->area == 0x84u &&
+                obs->dbNumber > 0u && obs->offset < 0x100000u) {
+                const uint8_t ty = (obs->dataLength >= 4u) ? 6u : (obs->dataLength == 2u ? 4u : 2u);
+                if (configManager.addSnifferAutoSymbol(obs->dbNumber, obs->offset, ty)) {
+                    portEXIT_CRITICAL(&s_cfgMux);
+                    netSnifferIntegrationReloadConfig();
+                    portENTER_CRITICAL(&s_cfgMux);
+                    si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
+                }
+            }
             if (si >= 0) { matchedSym = rs.symbols[si]; hasSym = true; }
             if (daily) {
                 const int mi = findMatchIndex(rs.rules, rs.count, obs);

@@ -999,6 +999,34 @@ public:
     } // 🧠 Assunto do email
     bool getEmailDontCopySender() { return config["email"]["dont_copy_sender"].as<bool>(); } // 🔁 Avoid copy to sender
     void setEmailDontCopySender(bool value) { config["email"]["dont_copy_sender"] = value; markDirtyAndScheduleSave(); }
+    // Auto-learned sniffer symbol for an observed (DB, LID) pair (S7CommPlus).
+    bool addSnifferAutoSymbol(uint16_t db, uint32_t lid, uint8_t type) {
+        if (!snifferDoc.containsKey("sniffer")) return false;
+        JsonObject sec = snifferDoc["sniffer"].as<JsonObject>();
+        if (!sec["symbols"].is<JsonArray>()) sec["symbols"].to<JsonArray>();
+        if (!sec["rules"].is<JsonArray>()) sec["rules"].to<JsonArray>();
+        JsonArray syms = sec["symbols"].as<JsonArray>();
+        JsonArray rls = sec["rules"].as<JsonArray>();
+        if (syms.size() >= 32 || rls.size() >= 32) return false;
+        char nm[24];
+        snprintf(nm, sizeof(nm), "DB%u.L%lu", (unsigned)db, (unsigned long)lid);
+        for (JsonObject o : syms) {
+            if ((uint16_t)(o["db"] | 0) == db && (uint32_t)(o["addr"] | 0u) == lid) return false;
+        }
+        JsonObject so = syms.add<JsonObject>();
+        so["protocol"] = 2; so["db"] = db; so["addr"] = lid; so["addr_word"] = false;
+        so["unit_id"] = 0; so["area"] = 132; so["type"] = type; so["log_daily"] = false;
+        so["name"] = nm; so["unit"] = ""; so["comment"] = "auto";
+        so["scale"] = 1.0; so["bias"] = 0.0;
+        JsonObject ro = rls.add<JsonObject>();
+        ro["protocol"] = 2; ro["db"] = db; ro["addr"] = lid; ro["addr_word"] = false;
+        ro["unit_id"] = 0; ro["area"] = 132; ro["direction"] = 0;
+        ro["label"] = nm; ro["symbol"] = nm; ro["unit"] = "";
+        ro["scale"] = 1.0; ro["bias"] = 0.0;
+        markDirtyAndScheduleSave();
+        return true;
+    }
+
     // Boot test e-mail: send one test e-mail 30 min after every boot/power-up.
     bool getEmailBootTest30() {
         if (!config.containsKey("email") || !config["email"].containsKey("boot_test_30")) return false;
