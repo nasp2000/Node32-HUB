@@ -581,3 +581,9 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 - `netSnifferS7pHandleRequestMultiVar` guarda os primeiros 64 bytes do corpo (após cabeçalho/sessão/flags) na primeira ocorrência por slot → `NetSnifferS7PlusDiag.reqSample` → `/api/net-sniffer/status` em `s7p.rsample` (hex) + `rsample_len`.
 - Serve para descodificar os *item addresses* (crc / id_value / lid_nest_depth / LIDs) e mapear item number → DB/offset/nome.
 - Status JSON buffer PSRAM subiu para 4096 (entra o rsample de 129 chars).
+
+### 28h. Item address descodificado → DB + LID nas observações — 2026-12-29
+
+- `netSnifferS7pDecodeItemAddress()` devolve DB (id 0x8A0Exxxx & 0xFFFF) e LID (1.º LID do par simbólico; no ClassicBlob accesstype 3 = offset inicial).
+- O pedido `GetMultiVariables` guarda o mapa item number → (DB, LID) no contexto do fluxo (64 itens); a resposta usa esse mapa: observações saem com **area 0x84 (DB), dbNumber=DB, offset=LID** em vez de offset=item number.
+- Clientes sem pedido visto antes (mapa vazio) mantêm offset=item number (compatível).

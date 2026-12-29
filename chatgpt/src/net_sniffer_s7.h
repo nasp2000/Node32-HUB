@@ -138,6 +138,9 @@ struct NetSnifferS7Ctx {
     uint8_t  s7pReqSample[64];
     uint8_t  s7pReqSampleLen;
     uint8_t  s7pReqSampleSet;
+    uint32_t s7pItemDb[64];
+    uint32_t s7pItemLid[64];
+    uint8_t  s7pItemMapCount;
 };
 
 static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
@@ -850,9 +853,11 @@ static inline void netSnifferS7pScanStrings(NetSnifferS7Ctx* ctx, const uint8_t*
 static inline void netSnifferS7pEmitValue(NetSnifferS7Ctx* ctx, NetSnifferObsCb cb,
                                            void* user, const NetSnifferTuple* tuple,
                                            uint8_t quality, uint32_t ms, uint8_t kind,
-                                           uint32_t item, const NetSnifferS7pVal* v) {
+                                           uint32_t item, const NetSnifferS7pVal* v,
+                                           uint8_t area = 0u, uint16_t db = 0u,
+                                           uint32_t off = 0u) {
     netSnifferS7EmitObservation(ctx, cb, user, tuple, quality, ms, 0u, 0u, kind,
-                                0u, 0u, 0u, 0u, v->datatype, item, v->len,
+                                0u, 0u, area, db, v->datatype, off, v->len,
                                 v->value32, 0u, 0u, 1u);
     ctx->s7pValues++;
 }
@@ -885,12 +890,18 @@ static inline void netSnifferS7pHandleRequestSetVar(NetSnifferS7Ctx* ctx,
     NetSnifferS7pVal v;
     if (!netSnifferS7pDecodeValue(pdu, bodyEnd, &pos, &v)) return;
     netSnifferS7pEmitValue(ctx, cb, user, tuple, quality, ms,
-                           NET_SNIFFER_OBS_S7_WRITE_VAR, itemId, &v);
+                           NET_SNIFFER_OBS_S7_WRITE_VAR, itemId, &v, 0u, 0u, itemId);
 }
 
 // Skip one item address TLV (crc, area/id, lid_nest_depth, sub-id, LIDs...)
 // as decoded by the reference dissector s7commp_decode_item_address().
-static inline bool netSnifferS7pSkipItemAddress(const uint8_t* pdu, size_t end, size_t* pos) {
+// Decode one item address TLV (crc, area/id, lid_nest_depth, sub-id, LIDs).
+// Writes the DB number (0 when not a DB area) and the LID (symbol-local id, or
+// the start offset for ClassicBlob absolute addressing) into *outDb / *outLid.
+static inline bool netSnifferS7pDecodeItemAddress(const uint8_t* pdu, size_t end, size_t* pos,
+                                                  uint32_t* outDb, uint32_t* outLid) {
+    if (outDb) *outDb = 0u;
+    if (outLid) *outLid = 0u;
     uint64_t crc = 0u, idv = 0u, depth = 0u, sub = 0u;
     if (!netSnifferS7pVarUint(pdu, end, pos, 5u, &crc)) return false;
     if (!netSnifferS7pVarUint(pdu, end, pos, 5u, &idv)) return false;
@@ -900,6 +911,7 @@ static inline bool netSnifferS7pSkipItemAddress(const uint8_t* pdu, size_t end, 
     const bool isDb = (idv >= 0x8a0e0000ull && idv <= 0x8a0effffull);
     const bool isIqmct = (idv >= 80ull && idv <= 84ull);
     const bool classicBlob = (crc == 0u) && (isDb || isIqmct);
+    if (isDb && outDb) *outDb = (uint32_t)(idv & 0xffffull);
     if (depth > 1u) {
         uint64_t lidCnt = 2u;
         if (classicBlob) {
@@ -911,6 +923,7 @@ static inline bool netSnifferS7pSkipItemAddress(const uint8_t* pdu, size_t end, 
                 lidCnt = 3u;
                 uint64_t v = 0u;
                 if (!netSnifferS7pVarUint(pdu, end, pos, 5u, &v)) return false; // start offset
+                if (outLid) *outLid = (uint32_t)v;
                 lidCnt = 4u;
                 if (!netSnifferS7pVarUint(pdu, end, pos, 5u, &v)) return false; // byte count
                 lidCnt = 5u;
@@ -923,9 +936,14 @@ static inline bool netSnifferS7pSkipItemAddress(const uint8_t* pdu, size_t end, 
         for (; lidCnt <= depth; ++lidCnt) {
             uint64_t v = 0u;
             if (!netSnifferS7pVarUint(pdu, end, pos, 5u, &v)) return false;
+            if (lidCnt == 2u && outLid) *outLid = (uint32_t)v;
         }
     }
     return true;
+}
+
+static inline bool netSnifferS7pSkipItemAddress(const uint8_t* pdu, size_t end, size_t* pos) {
+    return netSnifferS7pDecodeItemAddress(pdu, end, pos, nullptr, nullptr);
 }
 
 // Request SetMultiVariables (0x0542): link-id(4) | item_count | n_fields | item addresses
@@ -965,7 +983,8 @@ static inline void netSnifferS7pHandleRequestSetMultiVar(NetSnifferS7Ctx* ctx,
         NetSnifferS7pVal v;
         if (!netSnifferS7pDecodeValue(pdu, end, &pos, &v)) return;
         netSnifferS7pEmitValue(ctx, cb, user, tuple, quality, ms,
-                               NET_SNIFFER_OBS_S7_WRITE_VAR, (uint32_t)itemno, &v);
+                               NET_SNIFFER_OBS_S7_WRITE_VAR, (uint32_t)itemno, &v,
+                               0u, 0u, (uint32_t)itemno);
     }
 }
 
@@ -992,8 +1011,11 @@ static inline void netSnifferS7pHandleRequestMultiVar(NetSnifferS7Ctx* ctx,
         uint64_t nfields = 0u;
         if (!netSnifferS7pVarUint(pdu, end, &pos, 5u, &nfields)) return;
         for (uint64_t i = 0u; i < itemCount; ++i) {
-            if (!netSnifferS7pSkipItemAddress(pdu, end, &pos)) return;
+            uint32_t db = 0u, lid = 0u;
+            if (!netSnifferS7pDecodeItemAddress(pdu, end, &pos, &db, &lid)) return;
+            if (ctx && i < 64u) { ctx->s7pItemDb[i] = db; ctx->s7pItemLid[i] = lid; }
         }
+        if (ctx) ctx->s7pItemMapCount = (uint8_t)(itemCount < 64u ? itemCount : 64u);
     } else {
         uint64_t addrCount = 0u;
         if (!netSnifferS7pVarUint(pdu, end, &pos, 5u, &addrCount)) return;
@@ -1001,7 +1023,9 @@ static inline void netSnifferS7pHandleRequestMultiVar(NetSnifferS7Ctx* ctx,
         for (uint64_t i = 0u; i < addrCount; ++i) {
             uint64_t id = 0u;
             if (!netSnifferS7pVarUint(pdu, end, &pos, 5u, &id)) return;
+            if (ctx && i < 64u) { ctx->s7pItemDb[i] = 0u; ctx->s7pItemLid[i] = (uint32_t)id; }
         }
+        if (ctx) ctx->s7pItemMapCount = (uint8_t)(addrCount < 64u ? addrCount : 64u);
     }
 }
 
@@ -1021,8 +1045,17 @@ static inline void netSnifferS7pHandleResponseMultiVar(NetSnifferS7Ctx* ctx,
         if (item == 0u) break;
         NetSnifferS7pVal v;
         if (!netSnifferS7pDecodeValue(pdu, bodyEnd, &pos, &v)) break;
+        uint8_t area = 0u;
+        uint16_t db = 0u;
+        uint32_t off = (uint32_t)item;
+        if (ctx && item >= 1u && item <= ctx->s7pItemMapCount) {
+            const uint32_t mdb = ctx->s7pItemDb[item - 1u];
+            const uint32_t mlid = ctx->s7pItemLid[item - 1u];
+            if (mdb > 0u && mdb <= 0xFFFFu) { db = (uint16_t)mdb; area = 0x84u; }
+            off = mlid;
+        }
         netSnifferS7pEmitValue(ctx, cb, user, tuple, quality, ms,
-                               NET_SNIFFER_OBS_S7_READ_VAR, (uint32_t)item, &v);
+                               NET_SNIFFER_OBS_S7_READ_VAR, (uint32_t)item, &v, area, db, off);
     }
 }
 
