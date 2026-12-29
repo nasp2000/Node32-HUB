@@ -2477,3 +2477,32 @@ TEST_CASE("S7CommPlus SetMultiVariables request emits values") {
         CHECK(sink.items[0].value32 == 42u);
     }
 }
+
+TEST_CASE("S7CommPlus GetMultiVariables request body sample captured") {
+    NetSnifferS7Ctx ctx;
+    netSnifferS7CtxInit(&ctx);
+    NetSnifferTuple t = {};
+    t.srcIp = 0x0A000001u; t.dstIp = 0x0A000002u;
+    t.srcPort = 49177u; t.dstPort = 102u;
+    std::vector<uint8_t> n;
+    n.push_back(0x72u); n.push_back(0x03u); pushBe16(n, 0x0040u);
+    n.push_back(0x20u);
+    for (int i = 0; i < 32; ++i) n.push_back(0x30u);
+    n.push_back(0x31u);
+    pushBe16(n, 0x0000u);
+    pushBe16(n, 0x054Cu);   // GetMultiVariables
+    pushBe16(n, 0x0000u);
+    pushBe16(n, 0x0009u);
+    n.push_back(0x11u); n.push_back(0x22u); n.push_back(0x33u); n.push_back(0x44u);
+    n.push_back(0x00u);
+    n.push_back(0x00u); n.push_back(0x00u); n.push_back(0x00u); n.push_back(0x00u); // link id 0
+    n.push_back(0x01u);        // item count 1
+    n.push_back(0x04u);        // n fields
+    n.push_back(0xABu); n.push_back(0xCDu);   // fake address bytes (skip fails ok)
+    n.push_back(0x72u); n.push_back(0x03u); n.push_back(0x00u); n.push_back(0x00u);
+    std::vector<uint8_t> f = makeS7Tpkt(n);
+    netSnifferS7Feed(&ctx, &t, 0u, f.data(), f.size(), 5000u, NET_SNIFFER_QUALITY_OK, 0u,
+                     nullptr, nullptr);
+    CHECK(ctx.s7pReqSampleLen > 0u);
+    CHECK(ctx.s7pReqSample[0] == 0x00u);   // body starts at link id 0
+}

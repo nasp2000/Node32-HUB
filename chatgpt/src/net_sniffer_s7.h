@@ -135,6 +135,9 @@ struct NetSnifferS7Ctx {
     uint8_t  s7pHasSample;
     uint8_t  s7pNameCount;
     char     s7pNames[4][24];
+    uint8_t  s7pReqSample[64];
+    uint8_t  s7pReqSampleLen;
+    uint8_t  s7pReqSampleSet;
 };
 
 static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
@@ -971,7 +974,13 @@ static inline void netSnifferS7pHandleRequestSetMultiVar(NetSnifferS7Ctx* ctx,
 static inline void netSnifferS7pHandleRequestMultiVar(NetSnifferS7Ctx* ctx,
                                                       const uint8_t* pdu, size_t end,
                                                       size_t pos) {
-    (void)ctx;
+    if (ctx && !ctx->s7pReqSampleSet && end > pos) {
+        size_t n = end - pos;
+        if (n > sizeof(ctx->s7pReqSample)) n = sizeof(ctx->s7pReqSample);
+        memcpy(ctx->s7pReqSample, pdu + pos, n);
+        ctx->s7pReqSampleLen = (uint8_t)n;
+        ctx->s7pReqSampleSet = 1u;
+    }
     if (pos + 4u > end) return;
     const uint32_t link = ((uint32_t)pdu[pos] << 24) | ((uint32_t)pdu[pos + 1u] << 16) |
                           ((uint32_t)pdu[pos + 2u] << 8) | (uint32_t)pdu[pos + 3u];

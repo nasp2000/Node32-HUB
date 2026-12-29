@@ -575,3 +575,9 @@ None in this phase: no config, no CSV/chart sink; observed values live in PSRAM
 
 - `netSnifferS7pPersistNames()` (chamado em `netSnifferCsvLoop` a cada 10 s): lê `NetSnifferS7PlusDiag.names` e, para cada nome novo, acrescenta `ts,name` a um CSV diário com **source `S7NAMES`** (header `ts,name`) via `modbusCsvAppendBufferForDay` (SD → LittleFS mirror, mesmo caminho dos outros CSVs do sniffer).
 - Assim os nomes que o HMI envia no `Explore`/`GetVarSubStreamed` ao ligar ficam gravados (sobrevivem a reboots) — não se perdem quando a sessão acaba.
+
+### 28g. Amostra do corpo do pedido GetMultiVariables (`s7p.rsample`) — 2026-12-28
+
+- `netSnifferS7pHandleRequestMultiVar` guarda os primeiros 64 bytes do corpo (após cabeçalho/sessão/flags) na primeira ocorrência por slot → `NetSnifferS7PlusDiag.reqSample` → `/api/net-sniffer/status` em `s7p.rsample` (hex) + `rsample_len`.
+- Serve para descodificar os *item addresses* (crc / id_value / lid_nest_depth / LIDs) e mapear item number → DB/offset/nome.
+- Status JSON buffer PSRAM subiu para 4096 (entra o rsample de 129 chars).
