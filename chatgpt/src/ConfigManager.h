@@ -779,23 +779,6 @@ public:
     // instead of saveSection() so the request never does the flash write.
     bool scheduleSaveSection(const char* stem) {
         (void)stem;
-    // Heuristic type for auto-learned symbols: 4-byte values that decode to a
-    // sane non-integral float -> FLOAT32(7), else UINT32(6); 2 -> UINT16(4);
-    // 1 -> BYTE(2).
-    static uint8_t snifferGuessObsType(uint8_t dataLength, uint32_t value32) {
-        if (dataLength >= 4u) {
-            union { uint32_t u; float f; } cvt;
-            cvt.u = value32;
-            const float fv = cvt.f;
-            if (fv == fv && fv > -1e6f && fv < 1e6f &&
-                (fv == 0.0f || fv > 1e-3f || fv < -1e-3f)) {
-                if ((float)(int32_t)fv != fv) return 7u;
-            }
-            return 6u;
-        }
-        if (dataLength == 2u) return 4u;
-        return 2u;
-    }
         markDirtyAndScheduleSave();
         return true;
     }
@@ -1044,6 +1027,24 @@ public:
         ro["scale"] = 1.0; ro["bias"] = 0.0;
         markDirtyAndScheduleSave();
         return true;
+    }
+
+    // Heuristic type for auto-learned symbols: 4-byte values that decode to a
+    // sane non-integral float -> FLOAT32(7), else UINT32(6); 2 -> UINT16(4);
+    // 1 -> BYTE(2).
+    static uint8_t snifferGuessObsType(uint8_t dataLength, uint32_t value32) {
+        if (dataLength >= 4u) {
+            union { uint32_t u; float f; } cvt;
+            cvt.u = value32;
+            const float fv = cvt.f;
+            if (fv == fv && fv > -1e6f && fv < 1e6f &&
+                (fv == 0.0f || fv > 1e-3f || fv < -1e-3f)) {
+                if ((float)(int32_t)fv != fv) return 7u;
+            }
+            return 6u;
+        }
+        if (dataLength == 2u) return 4u;
+        return 2u;
     }
 
     // Boot test e-mail: send one test e-mail 30 min after every boot/power-up.
