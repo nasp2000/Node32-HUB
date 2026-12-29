@@ -141,6 +141,9 @@ struct NetSnifferS7Ctx {
     uint32_t s7pItemDb[64];
     uint32_t s7pItemLid[64];
     uint8_t  s7pItemMapCount;
+    uint8_t  s7pUnkSample[64];
+    uint8_t  s7pUnkSampleLen;
+    uint8_t  s7pUnkSampleSet;
 };
 
 static inline uint16_t netSnifferS7Be16(const uint8_t* p) {
@@ -1101,6 +1104,13 @@ static inline void netSnifferS7PlusHandleFrame(NetSnifferS7Ctx* ctx,
         const int idx = netSnifferS7PFunctionIndex(func);
         if (idx >= 0) ctx->s7pFuncs[idx]++;
         else ctx->s7pFuncsUnknown++;
+        if (idx < 0 && ctx && !ctx->s7pUnkSampleSet && off + 9u <= bodyEnd) {
+            size_t n = bodyEnd - (off + 9u);
+            if (n > sizeof(ctx->s7pUnkSample)) n = sizeof(ctx->s7pUnkSample);
+            memcpy(ctx->s7pUnkSample, pdu + off + 9u, n);
+            ctx->s7pUnkSampleLen = (uint8_t)n;
+            ctx->s7pUnkSampleSet = 1u;
+        }
         size_t bodyPos = off + 9u;
         if (opcode == 0x31u) bodyPos += 4u;   // session id on requests
         bodyPos += 1u;                        // transport flags

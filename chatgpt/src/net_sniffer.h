@@ -62,6 +62,8 @@ struct NetSnifferS7PlusDiag {
     char     names[NET_SNIFFER_S7P_NAME_SLOTS][24];
     uint8_t  reqSample[64];
     uint8_t  reqSampleLen;
+    uint8_t  unkSample[64];
+    uint8_t  unkSampleLen;
 };
 
 struct NetSnifferStatus {

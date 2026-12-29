@@ -779,6 +779,23 @@ public:
     // instead of saveSection() so the request never does the flash write.
     bool scheduleSaveSection(const char* stem) {
         (void)stem;
+    // Heuristic type for auto-learned symbols: 4-byte values that decode to a
+    // sane non-integral float -> FLOAT32(7), else UINT32(6); 2 -> UINT16(4);
+    // 1 -> BYTE(2).
+    static uint8_t snifferGuessObsType(uint8_t dataLength, uint32_t value32) {
+        if (dataLength >= 4u) {
+            union { uint32_t u; float f; } cvt;
+            cvt.u = value32;
+            const float fv = cvt.f;
+            if (fv == fv && fv > -1e6f && fv < 1e6f &&
+                (fv == 0.0f || fv > 1e-3f || fv < -1e-3f)) {
+                if ((float)(int32_t)fv != fv) return 7u;
+            }
+            return 6u;
+        }
+        if (dataLength == 2u) return 4u;
+        return 2u;
+    }
         markDirtyAndScheduleSave();
         return true;
     }
@@ -1000,7 +1017,7 @@ public:
     bool getEmailDontCopySender() { return config["email"]["dont_copy_sender"].as<bool>(); } // 🔁 Avoid copy to sender
     void setEmailDontCopySender(bool value) { config["email"]["dont_copy_sender"] = value; markDirtyAndScheduleSave(); }
     // Auto-learned sniffer symbol for an observed (DB, LID) pair (S7CommPlus).
-    bool addSnifferAutoSymbol(uint16_t db, uint32_t lid, uint8_t type) {
+    bool addSnifferAutoSymbol(uint16_t db, uint32_t lid, uint8_t type, uint8_t area = 132) {
         if (!snifferDoc.containsKey("sniffer")) return false;
         JsonObject sec = snifferDoc["sniffer"].as<JsonObject>();
         if (!sec["symbols"].is<JsonArray>()) sec["symbols"].to<JsonArray>();
@@ -1009,18 +1026,20 @@ public:
         JsonArray rls = sec["rules"].as<JsonArray>();
         if (syms.size() >= 32 || rls.size() >= 32) return false;
         char nm[24];
-        snprintf(nm, sizeof(nm), "DB%u.L%lu", (unsigned)db, (unsigned long)lid);
+        if (area == 132u) snprintf(nm, sizeof(nm), "DB%u.L%lu", (unsigned)db, (unsigned long)lid);
+        else snprintf(nm, sizeof(nm), "A%02X.%lu", (unsigned)area, (unsigned long)lid);
         for (JsonObject o : syms) {
-            if ((uint16_t)(o["db"] | 0) == db && (uint32_t)(o["addr"] | 0u) == lid) return false;
+            if ((uint8_t)(o["area"] | 0) == area && (uint16_t)(o["db"] | 0) == db &&
+                (uint32_t)(o["addr"] | 0u) == lid) return false;
         }
         JsonObject so = syms.createNestedObject();
         so["protocol"] = 2; so["db"] = db; so["addr"] = lid; so["addr_word"] = false;
-        so["unit_id"] = 0; so["area"] = 132; so["type"] = type; so["log_daily"] = false;
+        so["unit_id"] = 0; so["area"] = area; so["type"] = type; so["log_daily"] = false;
         so["name"] = nm; so["unit"] = ""; so["comment"] = "auto";
         so["scale"] = 1.0; so["bias"] = 0.0;
         JsonObject ro = rls.createNestedObject();
         ro["protocol"] = 2; ro["db"] = db; ro["addr"] = lid; ro["addr_word"] = false;
-        ro["unit_id"] = 0; ro["area"] = 132; ro["direction"] = 0;
+        ro["unit_id"] = 0; ro["area"] = area; ro["direction"] = 0;
         ro["label"] = nm; ro["symbol"] = nm; ro["unit"] = "";
         ro["scale"] = 1.0; ro["bias"] = 0.0;
         markDirtyAndScheduleSave();

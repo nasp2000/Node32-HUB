@@ -841,10 +841,11 @@ void netSnifferCsvLogObservation(const NetSnifferObservation* obs) {
             rawSampleMs = rs.rawSampleIntervalMs;
             dailySampleMs = rs.dailySampleIntervalMs;
             int si = findSymbolIndex(rs.symbols, rs.symbolCount, obs);
-            if (si < 0 && obs->protocol == NET_SNIFFER_PROTO_S7COMM && obs->area == 0x84u &&
-                obs->dbNumber > 0u && obs->offset < 0x100000u) {
-                const uint8_t ty = (obs->dataLength >= 4u) ? 6u : (obs->dataLength == 2u ? 4u : 2u);
-                if (configManager.addSnifferAutoSymbol(obs->dbNumber, obs->offset, ty)) {
+            if (si < 0 && obs->protocol == NET_SNIFFER_PROTO_S7COMM &&
+                (obs->area == 0x84u || obs->area == 0x81u || obs->area == 0x82u || obs->area == 0x83u) &&
+                obs->offset < 0x100000u && (obs->area != 0x84u || obs->dbNumber > 0u)) {
+                const uint8_t ty = ConfigManager::snifferGuessObsType((uint8_t)obs->dataLength, obs->value32);
+                if (configManager.addSnifferAutoSymbol(obs->dbNumber, obs->offset, ty, obs->area)) {
                     portEXIT_CRITICAL(&s_cfgMux);
                     netSnifferIntegrationReloadConfig();
                     portENTER_CRITICAL(&s_cfgMux);
