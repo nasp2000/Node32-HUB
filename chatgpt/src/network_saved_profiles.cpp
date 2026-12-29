@@ -34,7 +34,7 @@ void rebuildSavedNetworksCacheFromConfig(bool logResult) {
     }
 
     if (logResult) {
-        logFormatted(INFO, "WiFi carregadas: %u", (unsigned)savedNetworks.size());
+        logFormatted(INFO, "WiFi profiles loaded: %u", (unsigned)savedNetworks.size());
     }
 }
 
@@ -54,7 +54,7 @@ void persistSavedNetworksCacheToConfig(bool logResult) {
     configManager.save(true);
 
     if (logResult) {
-        logFormatted(INFO, "WiFi salvas: %u", (unsigned)savedNetworks.size());
+        logFormatted(INFO, "WiFi profiles saved: %u", (unsigned)savedNetworks.size());
     }
 }
 
@@ -71,6 +71,7 @@ void logFormatted(int level, const char* format, ...) {
 
 extern int performCachedWiFiScan(bool forceNew);
 extern bool getCachedScanResult(int index, String& ssid, int32_t& rssi, wifi_auth_mode_t& encryption);
+extern bool wifiScanInProgress;
 
 void loadSavedNetworks() {
     rebuildSavedNetworksCacheFromConfig(true);
@@ -96,10 +97,11 @@ void addOrUpdateNetwork(const String& networkSSID, const String& networkPassword
 }
 
 String findBestAvailableNetwork() {
-    sendVirtualMessage(F("Scan redes..."), INFO);
+    sendVirtualMessage(F("Scanning networks..."), INFO);
 
+    unsigned long scanStart = millis();
     int n = performCachedWiFiScan(false);
-    while (n == 0) {
+    while (n == 0 && wifiScanInProgress && millis() - scanStart < 8000) {
         delay(100);
         n = performCachedWiFiScan(false);
     }
@@ -141,10 +143,10 @@ String findBestAvailableNetwork() {
 
     if (!bestSSID.isEmpty()) {
         currentNetworkIndex = bestIndex;
-        logFormatted(INFO, "Melhor: %s (score %d)", bestSSID.c_str(), bestScore);
+        logFormatted(INFO, "Best: %s (score %d)", bestSSID.c_str(), bestScore);
     } else {
         currentNetworkIndex = -1;
-        sendVirtualMessage(F("Sem rede salva"), WARN);
+        sendVirtualMessage(F("No saved network"), WARN);
     }
 
     return bestSSID;

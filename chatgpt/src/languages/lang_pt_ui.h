@@ -3130,7 +3130,6 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "apiRefDescACameraStart": "Inicia a câmara assincronamente",
   "apiRefDescACameraStatus": "Estado da câmara (ready, modelo, FPS, heap)",
   "apiRefDescAChartCaps": "Capacidades de gráfico (PSRAM, slots máx.)",
-  "apiRefDescAClearApLock": "Limpa bloqueio AP (reativa tentativa STA)",
   "apiRefDescAClearBuffer": "Limpa o buffer de receção",
   "apiRefDescAConfig": "Lê configuração por secção (obrigatório: ?section=wifi|email|rs232|system|recipients|scheduler); system inclui campos RTC (rtc_configurable, rtc_enabled, rtc_model: 1 DS3231, 2 DS1307, 3 PCF8563); sniffer inclui auto_rule_new_symbols",
   "apiRefDescAConfig02": "Guarda configuração por secção (obrigatório incluir section no payload)",

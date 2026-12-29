@@ -403,7 +403,7 @@ matrixSecs.forEach(function (sec, idx) {
  '/api/modbus/live','/api/grbl/status','/api/radio/status'].forEach(function (p) {
   assert(camRendered.indexOf(p) < 0, 'cam-m rendered page hides ' + p);
 });
-assertEq(camRendered.length, 85, 'cam-m visible API count matches registered routes');
+assertEq(camRendered.length, 84, 'cam-m visible API count matches registered routes');
 assert(camRendered.indexOf('/api/camera/status') >= 0, 'cam-m rendered page shows /api/camera/status');
 assert(camRendered.indexOf('/api/serial-monitor') >= 0, 'cam-m rendered page shows registered /api/serial-monitor');
 assert(camRendered.indexOf('/api/sd/download') >= 0, 'cam-m rendered page shows SD/file APIs');
@@ -454,8 +454,6 @@ var manualPresence = [
   ['/api/modbus/config','web_routes_modbus.cpp'],
   ['/api/grbl/psram-upload','web_routes_monitor.cpp'],
   ['/api/grbl/upload-gcode-stream','web_routes_monitor.cpp'],
-  ['/api/config/saved_networks','web_routes_network.cpp'],
-  ['/api/wifi-disable','web_routes_network.cpp'],
   ['/api/sd-action','web_routes_storage.cpp'],
   ['/api/proximity/save-all','web_routes_proximity.cpp'],
   ['/api/system-command','command_api_handler.cpp'],

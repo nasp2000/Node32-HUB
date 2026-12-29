@@ -196,7 +196,7 @@ void handleDecodedCodepoint(uint32_t codepoint) {
                 lastTriggerFromDb25 = isLPTData;
                 //  LPT: do NOT assert BUSY immediately here — apply hysteresis via FSM
                 // RS232 keeps its own policy (chunk/micro-pause)
-                safeEnviarMensagemVirtual("TRG: limite linhas=%u (fonte:%s)", DEBUG, (unsigned)currentLineCount, isLPTData ? "LPT" : "RS232");
+                sendVirtualMessageFormatted("TRG: limite linhas=%u (fonte:%s)", DEBUG, (unsigned)currentLineCount, isLPTData ? "LPT" : "RS232");
             }
             // RS232 chunk/micro-pause mode disabled; BUSY/XOFF is driven only by buffer high-water.
         }
@@ -295,7 +295,7 @@ void handleDecodedCodepoint(uint32_t codepoint) {
             busyBytesCounter = 0;
             sendVirtualMessage(String(F("BUSY activated: byte discard")), CRITICAL_EVENT);
             if (enableDebugLogs) {
-                safeEnviarMensagemVirtual("DEBUG_BUSY: bufferRx (write/read): %u/%u", DEBUG, (unsigned)writePos, (unsigned)readPos);
+                sendVirtualMessageFormatted("DEBUG_BUSY: bufferRx (write/read): %u/%u", DEBUG, (unsigned)writePos, (unsigned)readPos);
             }
         }
     // If the RS232 emitter supports XON/XOFF, pause immediately to avoid further losses
@@ -311,7 +311,7 @@ void handleDecodedCodepoint(uint32_t codepoint) {
         //  Mirror BUSY to the Nano: send XOFF so it propagates upstream
         nanoBridgeSendXoff();
         // ALWAYS set shouldSendEmailImmediately if the buffer is full, regardless of autoSendEmail
-        safeEnviarMensagemVirtual("Buffer de email cheio! Envio imediato sinalizado.", WARN);
+        sendVirtualMessageFormatted("Buffer de email cheio! Envio imediato sinalizado.", WARN);
         shouldSendEmailImmediately = true; 
         //  Store trigger source (buffer full)
         lastTriggerFromDb25 = lastByteFromDb25;
@@ -326,9 +326,9 @@ void handleDecodedCodepoint(uint32_t codepoint) {
             emulatorShouldBeBusy = true;
             isBusyCounting = true;
             busyBytesCounter = 0;
-            safeEnviarMensagemVirtual("Email buffer reached %u bytes. BUSY activated.", WARN, (unsigned)BUSY_ACTIVATION_THRESHOLD_BYTES);
+            sendVirtualMessageFormatted("Email buffer reached %u bytes. BUSY activated.", WARN, (unsigned)BUSY_ACTIVATION_THRESHOLD_BYTES);
             if (enableDebugLogs) {
-                safeEnviarMensagemVirtual("DEBUG_BUSY: bufferRx (write/read): %u/%u", DEBUG, (unsigned)writePos, (unsigned)readPos);
+                sendVirtualMessageFormatted("DEBUG_BUSY: bufferRx (write/read): %u/%u", DEBUG, (unsigned)writePos, (unsigned)readPos);
             }
         }
         //  RS232: also mirror BUSY on the RS232 channel with XOFF when flow control is engaged

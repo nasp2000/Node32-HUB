@@ -151,7 +151,7 @@ void handleFactoryResetPost(HttpRequest& req, HttpResponse& res) {
     (void)req;
     directLogPrintln(F("Factory reset requested via API"));
     sendVirtualMessage(F("Factory reset..."), WARN);
-    res.sendJson(F("{\"status\":\"ok\",\"message\":\"Defaults repostos. Reiniciando...\"}"));
+    res.sendJson(F("{\"status\":\"ok\",\"message\":\"Defaults restored. Rebooting...\"}"));
 }
 
 void performFactoryResetActions() {
@@ -167,14 +167,19 @@ void performFactoryResetActions() {
     syncGlobalVariables();
 
     WiFi.persistent(true);
-    WiFi.disconnect(true, true);
-    delay(200);
     stopMdns();
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
+    WiFi.disconnect(true, true);
+    delay(200);
     esp_wifi_restore();
-#endif
     WiFi.mode(WIFI_OFF);
     delay(300);
+#else
+    // P4 WiFi runs on the C6 companion over SDIO; disconnect/erase without
+    // switching the driver off (no WIFI_OFF, no native restore).
+    WiFi.disconnect(false, true);
+    delay(200);
+#endif
 
 #if ENABLE_SDCARD==1
     debugWriterFlush();

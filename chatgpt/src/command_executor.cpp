@@ -42,7 +42,6 @@ extern ConfigManager configManager;
 extern volatile bool _rs232PortInitialized;
 #if ENABLE_WIFI == 1
 extern void syncGlobalVariables();
-extern void startHybridWiFiConnection();
 #endif
 
 // =====================================================================
@@ -201,20 +200,8 @@ static bool handleWifiAdd(const String& cmdLine, const String& upperCmd) {
         sendVirtualMessage(F("WIFIADD: SSID cannot be empty"), WARN);
         return true;
     }
-    bool exists = false;
-    for (const auto& n : savedNetworks) {
-        if (n.ssid == ssid) { exists = true; break; }
-    }
-    if (!exists) {
-        WifiNetwork net;
-        net.ssid = ssid;
-        net.password = password;
-        net.rssi = -100;
-        net.lastConnected = millis();
-        net.connectionCount = 1;
-        savedNetworks.push_back(net);
-        saveSavedNetworks();
-    }
+    addOrUpdateNetwork(ssid, password);
+    saveSavedNetworks();
     String msg = String(F("WIFIADD: saved '")) + ssid + String(F("' ("));
     msg += String(password.length() > 0 ? "****" : "open");
     msg += String(F(") - connecting..."));

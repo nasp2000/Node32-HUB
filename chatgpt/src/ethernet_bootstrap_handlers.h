@@ -486,33 +486,6 @@ static void ethernetHandleChartCapsGet(EthernetClient& client) {
     ethernetBootstrapSendResponse(client, "200 OK", "application/json", json);
 }
 
-// GET /api/wifi-runtime-status — current runtime WiFi state (disabled flag + connection)
-static void ethernetHandleWifiRuntimeStatusGet(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiRuntimeStatusGet(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-// POST /api/wifi-disable — stop WiFi immediately and persist the choice
-static void ethernetHandleWifiDisablePost(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiDisablePost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-    // ETH-1: same action as the WiFi adapter (shared, so mDNS/mode guard/stop
-    // cannot drift); inline is safe here — this is not the async_tcp task.
-    networkStopWifiRadio();
-}
-
-// POST /api/wifi-enable — clear the disable flag; reboot required to re-init WiFi driver
-static void ethernetHandleWifiEnablePost(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiEnablePost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
 // GET /api/access-config - lightweight read of access/web settings
 static void ethernetHandleAccessConfigGet(EthernetClient& client) {
     HttpRequest hreq;
@@ -1239,100 +1212,6 @@ static bool ethernetHasSavedNetwork(const String& ssid) {
     (void)ssid;
 #endif
     return false;
-}
-
-static void ethernetHandleSavedNetworksGet(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleSavedNetworksGet(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleSavedNetworksPost(EthernetClient& client, const String& body) {
-    HttpRequest hreq;
-    hreq.body = body;
-    hreq.contentType = (body.length() > 0 && body[0] == '{') ? F("application/json") : F("application/x-www-form-urlencoded");
-    HttpResponse hresp;
-    handleSavedNetworksPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleSavedNetworksDelete(EthernetClient& client, const String& body, const String& query) {
-    HttpRequest hreq;
-    hreq.body = body;
-    hreq.contentType = (body.length() > 0 && body[0] == '{') ? F("application/json") : F("application/x-www-form-urlencoded");
-    // Also pass query params as a body extension for the unified handler to parse
-    if (query.length() > 0) {
-        if (hreq.body.length() > 0 && hreq.body[0] == '{') {
-            // JSON body with query param — pass query as-is for handler to extract
-        } else {
-            if (hreq.body.length() > 0 && !hreq.body.endsWith("&")) hreq.body += "&";
-            hreq.body += query;
-        }
-    }
-    HttpResponse hresp;
-    handleSavedNetworksDelete(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleAccessPointGet(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleAccessPointConfigGet(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleAccessPointPost(EthernetClient& client, const String& body) {
-    HttpRequest hreq;
-    hreq.body = body;
-    hreq.contentType = (body.length() > 0 && body[0] == '{') ? F("application/json") : F("application/x-www-form-urlencoded");
-    HttpResponse hresp;
-    handleAccessPointConfigPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleWifiIntelligentStatusGet(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiIntelligentStatusGet(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleWifiReconnectPost(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiReconnectPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleWifiSwitchNetworkPost(EthernetClient& client, const String& body) {
-    HttpRequest hreq;
-    hreq.body = body;
-    hreq.contentType = (body.length() > 0 && body[0] == '{') ? F("application/json") : F("application/x-www-form-urlencoded");
-    HttpResponse hresp;
-    handleWifiSwitchNetworkPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleWifiForceApPost(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiForceApPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleWifiDisableApPost(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleWifiDisableApPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
-}
-
-static void ethernetHandleClearApLockPost(EthernetClient& client) {
-    HttpRequest hreq;
-    HttpResponse hresp;
-    handleClearApLockPost(hreq, hresp);
-    ethernetBootstrapSendResponse(client, httpStatusToString(hresp.code).c_str(), hresp.contentType.c_str(), hresp.body);
 }
 
 #if ENABLE_SDCARD==1 || ENABLE_FILESYSTEM==1

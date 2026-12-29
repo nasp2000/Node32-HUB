@@ -3,9 +3,9 @@
 //   MODBUS-2  POST /api/modbus/config accepted unbounded devices/registers while
 //             the runtime keeps MODBUS_MAX_DEVICES x MODBUS_MAX_REGISTERS and
 //             dropped the extras silently — a save that was never polled.
-//   ETH-1     /api/wifi-disable had two divergent implementations: the WiFi
-//             adapter stopped the radio from a timer (no mode guard) and the
-//             Ethernet adapter did it inline (no mDNS stop).
+//   ETH-1     /api/wifi-disable had two divergent implementations (WiFi timer
+//             stop vs Ethernet inline stop); now one handler + one registered
+//             route serves both transports and defers the shared radio stop.
 //   RS232-1   the /rs232 page (and the home page) sent `Content-Language: pt`
 //             regardless of the active language; the RS232 API routes must also
 //             stay behind ENABLE_RS232.
@@ -69,7 +69,12 @@ TEST_CASE("ETH-1: both transports stop the radio through one shared action") {
     const std::string action = readSrc("webpages/handlers_unified/network_handler.cpp");
     const size_t fn = action.find("void networkStopWifiRadio()");
     REQUIRE(fn != std::string::npos);
-    const std::string body = action.substr(fn, 400);
+    const size_t timerFn = action.find("void handleWifiDisablePost(");
+    REQUIRE(timerFn != std::string::npos);
+    const std::string disableBody = action.substr(timerFn, 1400);
+    CHECK(disableBody.find("xTimerCreate") != std::string::npos);
+    CHECK(disableBody.find("networkStopWifiRadio()") != std::string::npos);
+    const std::string body = action.substr(fn, 900);
     CHECK(body.find("stopMdns()") != std::string::npos);
     CHECK(body.find("WiFi.getMode() != WIFI_OFF") != std::string::npos);
     CHECK(body.find("WiFi.disconnect(true)") != std::string::npos);
@@ -77,15 +82,15 @@ TEST_CASE("ETH-1: both transports stop the radio through one shared action") {
     CHECK(body.find("esp_wifi_stop()") != std::string::npos);
     CHECK(body.find("TARGET_BOARD_P4") != std::string::npos);
 
-    // WiFi adapter: deferred call to the shared action, no local copy.
+    // One route registered for both transports; no per-transport copy of the stop.
     const std::string wifi = readSrc("webpages/routes/web_routes_network.cpp");
-    CHECK(wifi.find("networkStopWifiRadio()") != std::string::npos);
+    CHECK(wifi.find("registerApiRoute(\"POST\", \"/api/wifi-disable\"") != std::string::npos);
+    CHECK(wifi.find("networkStopWifiRadio()") == std::string::npos);
     CHECK(wifi.find("WiFi.mode(WIFI_OFF);") == std::string::npos);
     CHECK(wifi.find("stopMdns();") == std::string::npos);
 
-    // Ethernet adapter: inline call to the same action, no local copy either.
     const std::string eth = readSrc("ethernet_bootstrap_handlers.h");
-    CHECK(eth.find("networkStopWifiRadio()") != std::string::npos);
+    CHECK(eth.find("networkStopWifiRadio()") == std::string::npos);
     CHECK(eth.find("WiFi.mode(WIFI_OFF);") == std::string::npos);
 }
 

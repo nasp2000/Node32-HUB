@@ -59,7 +59,7 @@ extern bool enviarEmailComAnexosSD(const String &folderPath, const String &subje
 // Day files resolved by the last day-email listing (0 = nothing was listed).
 // Defined in smtp_core_impl.h; persisted as files= in the pipeline events.
 extern int emailDayLastAttachmentCount();
-extern void safeEnviarMensagemVirtual(const char* fmt, int level, ...);
+extern void sendVirtualMessageFormatted(const char* fmt, int level, ...);
 extern bool lastTriggerFromDb25;
 extern bool holdBusyDuringEmail;
 extern bool emulatorShouldBeBusy;
@@ -410,7 +410,7 @@ bool runtimeEmailStateMachineIdle() {
 }
 
 void startEmailSending(const String &content, EmailTriggerSource triggerSource, const String &matchedRules) {
-    safeEnviarMensagemVirtual("DBG: startEmail pre st=%d init=%s", DEBUG, (int)currentEmailSendingState, (emailProcessInitiatedThisCycle ? "1" : "0"));
+    sendVirtualMessageFormatted("DBG: startEmail pre st=%d init=%s", DEBUG, (int)currentEmailSendingState, (emailProcessInitiatedThisCycle ? "1" : "0"));
 
     // ── Global rate-limit: minimum 3 minutes between automatic sample emails ──
     // Prevents email storms from the buffer dumps. A recipient/alert match is NOT
@@ -419,7 +419,7 @@ void startEmailSending(const String &content, EmailTriggerSource triggerSource, 
     const unsigned long MIN_EMAIL_INTERVAL_MS = 180000UL; // 3 minutes
     if (matchedRules.length() == 0 && lastStreamEmailSentTime > 0 &&
         (millis() - lastStreamEmailSentTime) < MIN_EMAIL_INTERVAL_MS) {
-        safeEnviarMensagemVirtual("Email: rate-limited (min 3min between emails). Skipping.", WARN);
+        sendVirtualMessageFormatted("Email: rate-limited (min 3min between emails). Skipping.", WARN);
         return;
     }
 
@@ -434,9 +434,9 @@ void startEmailSending(const String &content, EmailTriggerSource triggerSource, 
         emailNoRecipientFlag = false;
         // T24: body .txt file (STREAM, send time), SD or LittleFS.
         emailArchiveSaveBody(F("STREAM"), content);
-        safeEnviarMensagemVirtual("Email: start NB.", INFO);
-        safeEnviarMensagemVirtual("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
-        safeEnviarMensagemVirtual("ST: -> EMAIL_START_SENDING", DEBUG);
+        sendVirtualMessageFormatted("Email: start NB.", INFO);
+        sendVirtualMessageFormatted("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
+        sendVirtualMessageFormatted("ST: -> EMAIL_START_SENDING", DEBUG);
 
         if (lastTriggerFromDb25) {
             holdBusyDuringEmail = true;
@@ -444,7 +444,7 @@ void startEmailSending(const String &content, EmailTriggerSource triggerSource, 
             setBusyPinState(true);
         }
     } else {
-        safeEnviarMensagemVirtual("Email: ja a enviar (ignorado)", WARN);
+        sendVirtualMessageFormatted("Email: ja a enviar (ignorado)", WARN);
     }
 }
 

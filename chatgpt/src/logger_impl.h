@@ -2,7 +2,7 @@
 // Included only from chatgpt.ino (single TU).
 // Logging and network helpers: setBusyPinState, getEmailTriggerReason,
 // isCriticalDebugLog, sendVirtualMessageInternal, sendVirtualMessage,
-// manageSerialOutput, convertAsciiDecimalString, manageWiFiConnection.
+// manageSerialOutput, convertAsciiDecimalString.
 // DO NOT add #pragma once - this is an impl-include file, not a shared header.
 void setBusyPinState(bool state) {
     // New policy: we do not drive a BUSY pin on the ESP32; we ask the Nano to pause/resume via XOFF/XON.
@@ -598,75 +598,4 @@ String convertAsciiDecimalString(const String &input) {
         result += (char)currentNumStr.toInt();
     }
     return result;
-}
-
-
-void manageWiFiConnection() {
-    // WiFi off by user setting: the driver was never brought up, so any
-    // WiFi.begin() here hits the hosted (C6) RPC with no slave and asserts.
-    if (configManager.getWifiDisabled()) return;
-
-    unsigned long currentMillis = millis();
-
-    switch (currentWifiConnectionState) {
-        case WIFI_IDLE:
-            break;
-
-        case WIFI_CONNECTING:
-            if (WiFi.status() == WL_CONNECTED) {
-                String ipMsg = String(F("WIFI_OK:"));
-                ipMsg += WiFi.localIP().toString();
-                sendVirtualMessage(ipMsg, INFO);
-                currentWifiConnectionState = WIFI_CONNECTED;
-                lastWifiAttemptTime = currentMillis;
-                if (configManager.getTelnetEnabled()) startTelnetServer();
-            } else if (currentMillis - wifiConnectStartTime > WIFI_CONNECT_TIMEOUT) {
-                String wifiErrorMsg = String(F("Falha ao conectar ao WiFi. Status: "));
-                wifiErrorMsg += String(WiFi.status());
-                if (WiFi.status() == WL_NO_SSID_AVAIL) {
-                    wifiErrorMsg += String(F(" (SSID n?o encontrado)"));
-                } else if (WiFi.status() == WL_CONNECT_FAILED) {
-                    wifiErrorMsg += String(F(" (Falha de conex?o, verifique password)"));
-                }
-                sendVirtualMessage(String(F("WIFI_FAIL")), ERROR);
-                currentWifiConnectionState = WIFI_FAILED;
-                lastWifiAttemptTime = currentMillis;
-            } else {
-                if (currentMillis - lastWifiAttemptTime > 1000) {
-                    sendVirtualMessage(String(F("Connecting to WiFi...")), INFO);
-                    lastWifiAttemptTime = currentMillis;
-                }
-            }
-            break;
-
-        case WIFI_CONNECTED:
-            if (currentMillis - lastWifiAttemptTime > WIFI_RETRY_INTERVAL) {
-                if (WiFi.status() != WL_CONNECTED) {
-                    sendVirtualMessage(String(F("WiFi disconnected. Trying to reconnect...")), WARN);
-                    currentWifiConnectionState = WIFI_CONNECTING;
-                    
-                    // CRITICAL: Ensure WiFi mode before reconnect to avoid TCP/IP crash
-                    if (WiFi.getMode() != WIFI_STA && WiFi.getMode() != WIFI_AP_STA) {
-                        WiFi.mode(WIFI_STA);
-                        delay(500);
-                    }
-                    
-                    wifiReconnectCount++; // 📊 Increment reconnection counter
-                    WiFi.begin(ssid.c_str(), password.c_str());
-                    wifiConnectStartTime = currentMillis;
-                }
-                lastWifiAttemptTime = currentMillis;
-            }
-            break;
-
-        case WIFI_FAILED:
-            if (currentMillis - lastWifiAttemptTime > WIFI_RETRY_INTERVAL) {
-                sendVirtualMessage(String(F("Reconnecting to WiFi after failure...")), INFO);
-                wifiReconnectCount++; // 📊 Increment reconnection counter
-                WiFi.begin(ssid.c_str(), password.c_str()); 
-                wifiConnectStartTime = currentMillis;
-                currentWifiConnectionState = WIFI_CONNECTING;
-            }
-            break;
-    }
 }

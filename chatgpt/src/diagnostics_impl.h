@@ -29,15 +29,6 @@ uint32_t deferredDirectLogsMutexDepth = 0;
 // RS232 template dirty flag
 bool rs232TemplateDirty = false;
 
-// ===== LEGACY VARIABLES FOR ACCESS POINT (compatibility) =====
-unsigned long AP_ACTIVATION_DELAY = 10000;     // Delay to activate AP after disconnect.
-unsigned long AP_RETRY_DELAY = 30000;          // Delay between AP attempts.
-int MAX_AP_FAILURES = 5;                       // Maximum failures before pausing.
-unsigned long AP_FAILURE_PAUSE = 300000;       // Pause after many failures (5 min).
-unsigned long lastAPAttemptTime = 0;           // Last AP attempt time.
-int apFailureCount = 0;                        // AP failure counter.
-bool manualNetworkSwitch = false;              // Flag for manual network switch.
-
 // Non-RS232 globals used by shared code (defined regardless of RS232 flag)
 volatile unsigned long bufferDadosSeq = 0; // Sequence number of bytes inserted into bufferDados
 String lastDataSourceForEmail = "RS232"; // Last data source for SD Card logging (RS232 or LPT)
@@ -163,7 +154,6 @@ String ssid, password; // SSID and password for Wi-Fi network
 
 bool apActive = false;                          // Whether the Access Point is active.
 bool forceAPMode = false;                      // Force AP mode via command.
-bool apLockedUntilReboot = false;              // After first stable STA connection, do not re-enable AP until reboot.
 String currentConnectedSSID = "";              // SSID of the currently connected network.
 String lastStaReconnectLoggedIP = "";          // Last IP reported in a reconnect log.
 String lastStaReconnectLoggedSSID = "";        // Last SSID reported in a reconnect log.
@@ -263,10 +253,6 @@ static void logStaReconnectEvent(const char *reason, bool forceLog = false) {
     message += String(F(": ")) + ssidString + String(F(" @ ")) + ipString;
     sendVirtualMessage(message, INFO);
     logCompactBufferedEvent("WIFI_RECONNECT", message.c_str());
-}
-
-void logManualNetworkSwitchReconnect() {
-    logStaReconnectEvent("manual-switch", true);
 }
 
 void logHybridStaReconnectEvent(const char* reason, bool forceLog) {
@@ -1024,29 +1010,6 @@ const unsigned long CRITICAL_EVENT_RATE_LIMIT_MS = 60000; // Rate limit for crit
 
 static String lastSentWifiStatusInfo = ""; // Last Wi-Fi status info sent
 
-// Define the Wi-Fi connection states.
-enum WifiConnectionState {
-    WIFI_IDLE, // Idle.
-    WIFI_CONNECTING, // Connecting.
-    WIFI_CONNECTED, // ? Conectado.
-    WIFI_FAILED // ? Falhou.
-};
-WifiConnectionState currentWifiConnectionState = WIFI_IDLE; // Current Wi-Fi connection state.
-unsigned long wifiConnectStartTime = 0; // Wi-Fi connection start time.
-const unsigned long WIFI_CONNECT_TIMEOUT = 30000; // Wi-Fi connection timeout.
-const unsigned long WIFI_RETRY_INTERVAL = 5000; // Wi-Fi retry interval.
-unsigned long lastWifiAttemptTime = 0; // Time of last Wi-Fi connection attempt.
-
-// 📊 WiFi reconnection counter (incremented on each WiFi.begin() after disconnect)
-unsigned long wifiReconnectCount = 0;
-
-// ===== JOB N?O BLOQUEANTE DE CONEX?O WIFI (evita travar UI) =====
-volatile bool wifiConnectJobPending = false; // Sinaliza job ativo
-int wifiConnectJobPhase = 0;                 // 0=prep,1=begin,2=aguarda,3=finalizado
-unsigned long wifiConnectJobStart = 0;       // Mark start
-String wifiJobSsid = "";                    // SSID alvo
-String wifiJobPass = "";                    // Password alvo
-
 bool enableDebugLogs = false; // Disabled for better performance - was true.
 
 // Startup state management to avoid memory deadlocks.
@@ -1123,7 +1086,6 @@ bool enviarEmailComAnexosSD(const String &folderPath, const String &subject, con
 // References to db25.h removed due to deprecated MCP path
 void manageSerialOutput(); // Manage serial output
 String convertAsciiDecimalString(const String &input); // Convert an ASCII decimal string
-void manageWiFiConnection(); // Manage Wi-Fi connection
 void saveAllConfigs(); // Save all configurations
 void loadAllConfigs(); // Load all configurations
 void syncGlobalVariables(); // NEW: Synchronize global variables with ConfigManager (includes RS232 by default).

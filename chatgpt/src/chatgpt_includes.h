@@ -215,7 +215,7 @@ static inline bool rs232QueueHasPending(unsigned* = nullptr) { return false; }
 #include "logger_impl.h"
 
 // printf-style log helper (declared in coordinator_hooks.h, defined here after sendVirtualMessage is available)
-void safeEnviarMensagemVirtual(const char *fmt, int level, ...) {
+void sendVirtualMessageFormatted(const char *fmt, int level, ...) {
     char buf[192];
     va_list ap;
     va_start(ap, level);

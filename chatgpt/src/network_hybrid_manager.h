@@ -1,14 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
-
-enum WiFiHybridState {
-    HYBRID_BOOT_AP_STA,        // Boot: AP+STA, up to 60s trying to connect
-    HYBRID_STA_ONLY,           // STA connected, AP off
-    HYBRID_RECOVERY_AP_STA,    // STA lost, AP re-enabled, retrying STA every 5min
-    HYBRID_AP_ONLY,            // No STA available, pure AP; retries every 5min
-    HYBRID_AP_RETRY_STA        // Brief STA attempt from AP_ONLY: AP off, 10s to connect
-};
+#include "network_hybrid_logic.h"
 
 extern WiFiHybridState currentHybridState;
 extern unsigned long hybridBootTime;
@@ -16,11 +9,14 @@ extern unsigned long staConnectedTime;
 extern unsigned long staDisconnectedStartTime;
 extern bool staWasConnected;
 extern unsigned long hybridBootTimeout;
-extern unsigned long staStableTime;
 extern unsigned long staRecoveryTimeout;
 extern int staReconnectAttempts;
 extern unsigned long lastStaRetryTime;
+// Total STA (re)connect attempts issued by the hybrid manager.
+extern unsigned long wifiReconnectCount;
 
 int getCurrentHybridStateValue();
 void startHybridWiFiConnection();
 void manageHybridWiFiMode();
+// Non-blocking STA switch: credentials are applied by the manager on the next loop.
+void hybridRequestStaConnect(const String& targetSsid, const String& targetPassword);

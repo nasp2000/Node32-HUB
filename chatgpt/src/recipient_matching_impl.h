@@ -679,7 +679,7 @@ static bool evaluateCountRuleMatch(int slotIdx, int thresholdCount) {
     recipientMatchCount[slotIdx]++;
     int currentCount = recipientMatchCount[slotIdx];
     // Log COUNT progress at WARN level so user can see it without debug mode
-    safeEnviarMensagemVirtual("[COUNT] slot=%d count=%d/%d", WARN, slotIdx, currentCount, thresholdCount);
+    sendVirtualMessageFormatted("[COUNT] slot=%d count=%d/%d", WARN, slotIdx, currentCount, thresholdCount);
     if (currentCount >= thresholdCount) {
         recipientCountTriggered[slotIdx] = true;
         return true;
@@ -1099,7 +1099,7 @@ static void findRecipientsInLowerText(const String &textLower, std::vector<std::
                             // Diagnostic log: show what colN found and whether it matched (rate-limited)
                             static unsigned long _lastColNLog = 0;
                             if (millis() - _lastColNLog > 5000) {
-                                safeEnviarMensagemVirtual("[colN] rule='%s' col%d=%.3f thresh=%.3f op=%d → %s",
+                                sendVirtualMessageFormatted("[colN] rule='%s' col%d=%.3f thresh=%.3f op=%d → %s",
                                     WARN, ruleName.c_str(), targetCol, val2, thresh2, op, matched ? "MATCH" : "no match");
                                 _lastColNLog = millis();
                             }
@@ -1113,7 +1113,7 @@ static void findRecipientsInLowerText(const String &textLower, std::vector<std::
                 if (currentCol < targetCol) {
                     static unsigned long _lastColNMissLog = 0;
                     if (millis() - _lastColNMissLog > 10000) {
-                        safeEnviarMensagemVirtual("[colN] rule='%s' col%d NOT FOUND in: %.35s",
+                        sendVirtualMessageFormatted("[colN] rule='%s' col%d NOT FOUND in: %.35s",
                             WARN, ruleName.c_str(), targetCol, textLower.c_str());
                         _lastColNMissLog = millis();
                     }

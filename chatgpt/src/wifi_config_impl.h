@@ -74,7 +74,12 @@ int performCachedWiFiScan(bool forceNew = false) {
         return cachedScanCount;
     }
     
-    // No scan in progress and no valid results, start new async scan
+    // No scan in progress and no valid results, start new async scan.
+    // A failed scan leaves scanComplete() negative (not RUNNING): clear the
+    // in-progress flag so the next call can start a fresh scan.
+    if (scanResult < 0 && scanResult != WIFI_SCAN_RUNNING) {
+        wifiScanInProgress = false;
+    }
     if (!wifiScanInProgress) {
         WiFi.scanNetworks(true, false, false, 300); // Async, show hidden, all channels, 300ms/ch
         wifiScanInProgress = true;
@@ -98,10 +103,7 @@ bool getCachedScanResult(int index, String& ssid, int32_t& rssi, wifi_auth_mode_
 // void sendChipInfo(); // REMOVED: information now provided in get_all_configs()
 // void sendMemoryInfo(LogLevel level); // REMOVED: information now provided in get_all_configs()
 
-// Definition of connectToWiFi function - Smart Hybrid System
-void connectToWiFi() {
-    startHybridWiFiConnection();
-}
+
 
 // Function to set the printer emulation mode
 void setPrinterEmulationMode(int mode) {
@@ -248,12 +250,12 @@ void atualizarNTPTimezone() {
 
     if (timeValid) {
         if (becameValid || tzChanged || ntpChanged || heartbeatDue) {
-            safeEnviarMensagemVirtual("NTP/TZ synced: %s", INFO, timezone.c_str());
+            sendVirtualMessageFormatted("NTP/TZ synced: %s", INFO, timezone.c_str());
             s_lastInfoLogMs = nowMs;
         }
     } else if (tzChanged || ntpChanged) {
         // Configuration was applied, but SNTP has not produced a valid epoch yet.
-        safeEnviarMensagemVirtual("NTP/TZ applied (awaiting sync): %s", DEBUG, timezone.c_str());
+        sendVirtualMessageFormatted("NTP/TZ applied (awaiting sync): %s", DEBUG, timezone.c_str());
     }
 
     // Persist comparison state for next call.

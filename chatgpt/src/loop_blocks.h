@@ -375,13 +375,15 @@ static void handleLcdUpdate() {
                       forceNextUpdate;
     
     // System busy? Reduce LCD updates further
+    bool wifiConnecting = (currentHybridState == HYBRID_BOOT_AP_STA ||
+                           currentHybridState == HYBRID_AP_RETRY_STA);
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
     bool systemBusy = (currentEmailSendingState != EMAIL_IDLE) || 
                      (currentBufferSize > 100) ||
-                     (currentWifiConnectionState != WIFI_CONNECTED);
+                     wifiConnecting;
 #else
     bool systemBusy = (currentBufferSize > 100) ||
-                     (currentWifiConnectionState != WIFI_CONNECTED);
+                     wifiConnecting;
 #endif
     
     unsigned long lcdInterval = systemBusy ? (LCD_UPDATE_INTERVAL_MS * 2UL) : LCD_UPDATE_INTERVAL_MS;
@@ -425,7 +427,7 @@ static void handleStartupStateMachine() {
                     sendVirtualMessage(String(F("=====")), INFO);
                     sendVirtualMessage(String(F("System initialized")), INFO);
                     sendVirtualMessage(String(F("10s -> WebServer")), INFO);
-                    safeEnviarMensagemVirtual("Heap disponivel: %u bytes", INFO, (unsigned)ESP.getFreeHeap());
+                    sendVirtualMessageFormatted("Heap disponivel: %u bytes", INFO, (unsigned)ESP.getFreeHeap());
                     heapTraceMark("boot_ok");
                     // Remind the user whether firmware-to-SD logging is active.
                     if (configManager.getBootLogEnabled()) {
@@ -576,7 +578,7 @@ static void handleFlowControl() {
 
 static void handleOverflowAndLogs() {
     if (overflowCount > 0) {
-    safeEnviarMensagemVirtual("Buffer de recepcao cheio! Descartados %u bytes.", WARN, (unsigned)overflowCount);
+    sendVirtualMessageFormatted("Buffer de recepcao cheio! Descartados %u bytes.", WARN, (unsigned)overflowCount);
         overflowCount = 0;
     }
 
@@ -660,61 +662,6 @@ static void handleSampleTimer() {
     }
 }
 
-static void handleDeferredWifiConnect() {
-    unsigned long _cur = millis();
-    // ===== Executar job diferido de conex?o WiFi sem bloqueio =====
-    if (wifiConnectJobPending) {
-        switch (wifiConnectJobPhase) {
-            case 0: { // Preparation
-                sendVirtualMessage(String(F("JOB WiFi: ")) + wifiJobSsid, INFO);
-                // If in pure AP mode (minimal config page), disconnect AP immediately
-                // so the client sees the transition to STA. The HTTP response was
-                // already delivered by the time this loop iteration runs.
-                if (WiFi.getMode() == WIFI_AP) {
-                    directLogPrintln("WiFi: AP-only mode, shutting down AP for STA switch");
-                    WiFi.softAPdisconnect(true);
-                    delay(50);
-                }
-                WiFi.mode(WIFI_AP_STA);
-                wifiConnectJobPhase = 1;
-                break;
-            }
-            case 1: { // Iniciar begin()
-                sendVirtualMessage(F("JOB WiFi: begin"), INFO);
-                // ? Reset watchdog before WiFi operations
-                esp_task_wdt_reset();
-                WiFi.disconnect(true);
-                delay(50);
-                WiFi.begin(wifiJobSsid.c_str(), wifiJobPass.c_str());
-                wifiConnectJobStart = _cur;
-                wifiConnectJobPhase = 2;
-                break;
-            }
-            case 2: { // Aguardar at? 8s sem bloquear
-                // ? Reset watchdog during WiFi wait (can take up to 8s)
-                esp_task_wdt_reset();
-                if (WiFi.status() == WL_CONNECTED) {
-                    sendVirtualMessage(String(F("JOB WiFi: IP ")) + WiFi.localIP().toString(), INFO);
-                    // Desliga AP para modo STA puro
-                    WiFi.softAPdisconnect(true);
-                    delay(50);
-                    WiFi.mode(WIFI_STA);
-                    apActive = false;
-                    wifiConnectJobPhase = 3;
-                } else if (_cur - wifiConnectJobStart > 20000) {
-                    sendVirtualMessage(F("JOB WiFi: timeout -> AP"), WARN);
-                    wifiConnectJobPhase = 3; // Finaliza mantendo AP
-                }
-                break;
-            }
-            case 3: { // Finalizar
-                sendVirtualMessage(F("JOB WiFi: ok"), INFO);
-                wifiConnectJobPending = false;
-                break;
-            }
-        }
-    }
-}
 
 static void handleInactivityAlert() {
     // Check for inactivity alerts (periodic check)

@@ -28,12 +28,7 @@ inline void printRs232ModuleRow(Print& out, Rs232ModuleId id, const char* href,
 
 inline bool shouldShowWifiButtonOnHome() {
 #if ENABLE_WIFI==1
-    if (configManager.getWifiDisabled()) return false;
-    JsonVariant wifiHybrid = configManager.getSection("wifi_hybrid");
-    if (!wifiHybrid.isNull() && wifiHybrid.containsKey("enabled")) {
-        return wifiHybrid["enabled"] | true;
-    }
-    return true;
+    return !configManager.getWifiDisabled();
 #else
     return false;
 #endif

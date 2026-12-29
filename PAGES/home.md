@@ -139,7 +139,7 @@ The home page calls **no** `/api/*` endpoint itself (verified: no `fetch` in `pa
 
 - `GET /` (WiFi `web_routes_core.cpp:185`; Ethernet `ethernet_bootstrap_routes.h:155`) — the only route this doc covers.
 - `GET /auto.js`, `GET /core.css` — shared assets referenced by the page.
-- Runtime flags read per request, not via API: `configManager.getChartsPageEnabled()` (`:287`), `getSerialMonitorEnabled()` (`:297`), modbus section `enabled/rtu_enabled/tcp_enabled` (`:264-266`), `getWifiDisabled()` + `wifi_hybrid.enabled` (`:13-24`).
+- Runtime flags read per request, not via API: `configManager.getChartsPageEnabled()` (`:287`), `getSerialMonitorEnabled()` (`:297`), modbus section `enabled/rtu_enabled/tcp_enabled` (`:264-266`), `getWifiDisabled()` (`shouldShowWifiButtonOnHome`). The nonexistent `wifi_hybrid.enabled` flag was removed; the WiFi button is shown whenever WiFi is compiled and not disabled at runtime.
 
 ---
 
@@ -183,7 +183,7 @@ All keys below were confirmed present in `chatgpt/src/languages/lang_en_ui.h` (i
 | # | Finding | Severity | Suggested fix |
 |---|---|---|---|
 | HOME-1 | ~~**`homeAlertsTitle` key does not exist.**~~ **fixed 2026-10-18:** key exists but held an HTML entity (`&#128680;`), rendered literally as `&#128680; Alerts` because `auto.js` applies `data-i18n` via `textContent`. | Medium | ~~Add `homeAlertsTitle` to both language files (EN `"🚨 Alerts"`, PT `"🚨 Alertas"`).~~ Done — both files now use literal `🚨`. |
-| HOME-2 | **WiFi-hybrid flag can never hide the button.** `home_page_renderer.h:18`: `return wifiHybrid["enabled"] \| true;` — bitwise-OR with `true` is always truthy, so disabling WiFi via hybrid config never removes `btn-wifi-cfg`. | Medium | Use `\| false` (missing-key defaults false) or explicit `containsKey` check. |
+| HOME-2 | ~~**WiFi-hybrid flag can never hide the button.**~~ **Fixed 2026-12-29:** dead `wifi_hybrid.enabled` read removed (config key no longer exists). `shouldShowWifiButtonOnHome()` now returns `!configManager.getWifiDisabled()`, the only active runtime switch. | Medium | **fixed** |
 | HOME-3 | **IPG Laser omitted from section-header check.** `kHasAnyModule` (`home_page_renderer.h:133-141`) lists every module flag except `ENABLE_IPG_LASER`, yet `:176-178` emits the button — with only IPG enabled the button renders with no "Modules" header. **Fixed 2026-11-30:** `(ENABLE_IPG_LASER==1)` added. | Low | **fixed** |
 | HOME-4 | **Dead token branches.** `%%MENU_FEATURE_BUTTONS%%` (`:93-99`) and `%%TELNET_SCRIPT%%` (`:393-401`) are handled in the streamer but neither placeholder exists in `page_home_asset.cpp` — unreachable code on every request. | Low | Delete both branches (keep the tokens out of the asset). |
 | HOME-5 | **Unknown-token log bypasses the Web Monitor.** `home_page_renderer.h:411-413` uses `Serial.print` with a PT string (`"DEBUG: Token %% NAO RECONHECIDO"`) instead of `sendVirtualMessage`, so the message never reaches `/monitor` per the project logging rule. | Low | Replace with `sendVirtualMessage(F(...), INFO)` in English. |

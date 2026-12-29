@@ -81,7 +81,7 @@ void saveAllConfigs() {
     jsonBuf[jsonBuf.size() - 1] = '\0';
     preferences.putString("data", jsonBuf.data()); // Use 'preferences' object
     preferences.end(); // Use 'preferences' object
-    safeEnviarMensagemVirtual("Configs saved (%u bytes).", INFO, (unsigned)jsonBytes);
+    sendVirtualMessageFormatted("Configs saved (%u bytes).", INFO, (unsigned)jsonBytes);
     sendVirtualMessage(F("DBG: saveAllConfigs() completed"), DEBUG);
 
     String debugMsg = String(F("Heap after save: "));
@@ -465,10 +465,7 @@ SpiRamJsonDocument get_all_configs() { // Renamed to get_all_configs
     access_point["ssid"] = configManager.getAccessPointSSID();
     access_point["password"] = "********"; // Masked for safety
     access_point["active"] = apActive;
-    access_point["retry_delay_ms"] = AP_RETRY_DELAY;
-    access_point["max_failures"] = MAX_AP_FAILURES;
-    access_point["failure_pause_ms"] = AP_FAILURE_PAUSE;
-    access_point["activation_delay_ms"] = AP_ACTIVATION_DELAY;
+    access_point["max_failures"] = configManager.getAccessPointMaxFailures();
     access_point["current_failure_count"] = apFailureCount;
     access_point["last_attempt_time"] = lastAPAttemptTime;
     if (apActive) {

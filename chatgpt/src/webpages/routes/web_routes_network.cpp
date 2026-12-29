@@ -2,8 +2,6 @@
 #include "route_registry_api.h"
 
 #include <WiFi.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/timers.h>
 
 #include "../../direct_log.h"
 #include "../../feature_flags.h"
@@ -23,34 +21,25 @@
 #include "../../runtime_environment.h"
 #include "../renderers/wifi_page_renderer.h"
 
-namespace {
-
-String reconstructPostBody(AsyncWebServerRequest* request) {
-    String body = "";
-    for (int i = 0; i < request->params(); i++) {
-        const AsyncWebParameter* p = request->getParam(i);
-        if (p->isPost()) {
-            if (body.length() > 0) body += "&";
-            body += p->name() + "=" + p->value();
-        }
-    }
-    return body;
-}
-
-} // anonymous namespace
 
 static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteContext& context) {
     registerApiRoute("GET",  "/api/wifi-runtime-status",    handleWifiRuntimeStatusGet);
     registerApiRoute("POST", "/api/wifi-enable",            handleWifiEnablePost);
     registerApiRoute("POST", "/api/wifi-force-ap",          handleWifiForceApPost);
     registerApiRoute("POST", "/api/wifi-disable-ap",        handleWifiDisableApPost);
-    registerApiRoute("POST", "/api/clear-ap-lock",          handleClearApLockPost);
     registerApiRoute("GET",  "/api/wifi-intelligent-status", handleWifiIntelligentStatusGet);
     registerApiRoute("GET",  "/api/telnet-status",          handleTelnetStatusGet);
     registerApiRoute("POST", "/api/telnet-toggle",          handleTelnetTogglePost);
     registerApiRoute("GET",  "/api/eth-status",             handleEthStatusGet);
     registerApiRoute("POST", "/api/eth-config",             handleEthConfigPost);
+    registerApiRoute("GET",  "/api/config/saved_networks",  handleSavedNetworksGet);
+    registerApiRoute("GET",  "/api/config/access-point",    handleAccessPointConfigGet);
     registerApiRoute("POST", "/api/wifi-reconnect",         handleWifiReconnectPost);
+    registerApiRoute("POST", "/api/wifi-switch-network",    handleWifiSwitchNetworkPost);
+    registerApiRoute("POST", "/api/wifi-disable",           handleWifiDisablePost);
+    registerApiRoute("POST", "/api/config/saved_networks",  handleSavedNetworksPost);
+    registerApiRoute("DELETE", "/api/config/saved_networks", handleSavedNetworksDelete);
+    registerApiRoute("POST", "/api/config/access-point",    handleAccessPointConfigPost);
 #if ENABLE_USBIP_SERVER==1
     registerApiRoute("GET",  "/api/usb-server-status",   handleUsbServerStatusGet);
     registerApiRoute("GET",  "/api/usb-server-config",   handleUsbServerConfigGet);
@@ -83,96 +72,6 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
         request->send(200, "application/json", response);
     });
 
-    // --- GET/POST/DELETE: Saved Networks ---
-    registerPageGet("/api/config/saved_networks", [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        HttpResponse hresp;
-        handleSavedNetworksGet(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    registerRoutePresence("POST", "/api/config/saved_networks");
-    server.on("/api/config/saved_networks", HTTP_POST, [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        hreq.body = reconstructPostBody(request);
-        hreq.contentType = F("application/x-www-form-urlencoded");
-        HttpResponse hresp;
-        handleSavedNetworksPost(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    registerRoutePresence("DELETE", "/api/config/saved_networks");
-    server.on("/api/config/saved_networks", HTTP_DELETE, [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        hreq.body = reconstructPostBody(request);
-        hreq.contentType = F("application/x-www-form-urlencoded");
-        HttpResponse hresp;
-        handleSavedNetworksDelete(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    // --- GET/POST: Access Point Config ---
-    registerPageGet("/api/config/access-point", [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        HttpResponse hresp;
-        handleAccessPointConfigGet(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    registerRoutePresence("POST", "/api/config/access-point");
-    server.on("/api/config/access-point", HTTP_POST, [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        hreq.body = reconstructPostBody(request);
-        hreq.contentType = F("application/x-www-form-urlencoded");
-        HttpResponse hresp;
-        handleAccessPointConfigPost(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    // --- POST: WiFi Reconnect ---
-    server.on("/api/wifi-reconnect", HTTP_POST, [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        HttpResponse hresp;
-        handleWifiReconnectPost(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    // --- POST: WiFi Switch Network ---
-    registerRoutePresence("POST", "/api/wifi-switch-network");
-    server.on("/api/wifi-switch-network", HTTP_POST, [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        hreq.body = reconstructPostBody(request);
-        hreq.contentType = F("application/x-www-form-urlencoded");
-        HttpResponse hresp;
-        handleWifiSwitchNetworkPost(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-    });
-
-    // --- POST: WiFi Disable (deferred driver shutdown via timer) ---
-    registerRoutePresence("POST", "/api/wifi-disable");
-    server.on("/api/wifi-disable", HTTP_POST, [&context](AsyncWebServerRequest* request) {
-        if (!context.ensureBasicAuth(request)) return;
-        HttpRequest hreq;
-        HttpResponse hresp;
-        handleWifiDisablePost(hreq, hresp);
-        request->send(hresp.code, hresp.contentType, hresp.body);
-        // ETH-1: same action as the Ethernet adapter, only deferred — the
-        // AsyncWebServer runs in async_tcp, so tearing the driver down inside the
-        // callback would kill the task that owns the socket.
-        TimerHandle_t t = xTimerCreate("wifi_off", pdMS_TO_TICKS(400), pdFALSE, nullptr,
-            [](TimerHandle_t th) {
-                networkStopWifiRadio();
-                xTimerDelete(th, 0);
-            });
-        if (t) xTimerStart(t, 0);
-    });
 }
 
 void registerNetworkRoutes(AsyncWebServer& server, const WebRouteContext& context) {

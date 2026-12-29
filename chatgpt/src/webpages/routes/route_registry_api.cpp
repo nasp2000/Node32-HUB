@@ -491,7 +491,6 @@ static const LegacyRoute s_legacyRoutes[] = {
     {"POST", "/api/can/config"},
     {"POST", "/api/can/restart"},
     {"POST", "/api/can/send"},
-    {"POST", "/api/clear-ap-lock"},
     {"POST", "/api/clear-buffer"},
     {"POST", "/api/config"},
     {"POST", "/api/config/access-point"},

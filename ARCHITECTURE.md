@@ -27,7 +27,7 @@ Node32-HUB/
 |   |   |   +-- renderers/         # Page shell streaming (header/footer)
 |   |   |   +-- handlers_unified/  # HTTP handlers shared WiFi+Ethernet
 |   |   |   +-- routes/            # RouteRegistry (single registration)
-|   |   +-- interfaces/            # 20 module interfaces (pure virtual)
+|   |   +-- interfaces/            # 19 module interfaces (pure virtual)
 |   |   +-- sensors/               # Sensor drivers + managers
 |   |   +-- languages/             # i18n (EN, PT, PROGMEM JSON)
 |   |   +-- feature_flags.h        # Relay only - do not add flags here
@@ -337,13 +337,12 @@ driver and mount attempt that cannot succeed — which is why the profile keeps
 
 ## 8. Module Interfaces
 
-All 20 interfaces live in `src/interfaces/` as pure virtual classes. Each defines the contract for a subsystem; implementations are selected at compile time via feature flags.
+All 19 interfaces live in `src/interfaces/` as pure virtual classes. Each defines the contract for a subsystem; implementations are selected at compile time via feature flags.
 
 | Interface | Key methods | Used by |
 |---|---|---|
 | `IModule` | `moduleName`, `init`, `deinit`, `loop` | base contract for all modules |
 | `IConfigStore` | `init`, `load`, `save`, `remove`, `setBlob/getBlob` | ConfigManager |
-| `INetworkManager` | `init`, `connectWiFi`, `startAccessPoint`, `getWiFiState` | WiFi + Ethernet |
 | `IWebServer` | `init`, `addRoute`, `serveStatic`, `authenticate` | WebServer |
 | `ISerialPort` | `begin`, `end`, `loop`, `write`, `read`, `available` | RS232, Modbus RTU, GRBL |
 | `IModbusController` | `addDevice`, `readHoldingRegisters`, `writeSingleReg` | Modbus RTU/TCP |

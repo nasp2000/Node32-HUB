@@ -584,10 +584,6 @@ static bool ethernetBootstrapHandleClient() {
         ethernetBootstrapSendResponse(client, "200 OK", "application/json", s);
     } else if (method == F("GET") && path == F("/api/sd/download")) {
         ethernetHandleSdDownloadGet(client, query);
-    } else if (method == F("GET") && path == F("/api/config/saved_networks")) {
-        ethernetHandleSavedNetworksGet(client);
-    } else if (method == F("GET") && path == F("/api/config/access-point")) {
-        ethernetHandleAccessPointGet(client);
     } else if (method == F("GET") && path == F("/api/heap-snapshot")) {
         ethernetHandleHeapSnapshotGet(client);
     } else if (method == F("GET") && path == F("/api/self-test")) {
@@ -691,10 +687,6 @@ static bool ethernetBootstrapHandleClient() {
         ethernetHandleRs232ApplyPost(client, body);
     } else if (method == F("POST") && path == F("/api/config")) {
         ethernetHandleUnifiedConfigPost(client, body);
-    } else if (method == F("POST") && path == F("/api/config/saved_networks")) {
-        ethernetHandleSavedNetworksPost(client, body);
-    } else if (method == F("POST") && path == F("/api/config/access-point")) {
-        ethernetHandleAccessPointPost(client, body);
     } else if (method == F("POST") && path == F("/api/sensor-config")) {
         #if ENABLE_AHT20_BMP280==1 && ENABLE_SENSOR_CONFIG_PAGE==1
         ethernetHandleSensorConfigPost(client, body);
@@ -757,10 +749,6 @@ static bool ethernetBootstrapHandleClient() {
     } else if (method == F("POST") && path == F("/api/ipg-laser-send")) {
         ethernetHandleIpgLaserSendPost(client, body);
     #endif
-    } else if (method == F("POST") && path == F("/api/wifi-switch-network")) {
-        ethernetHandleWifiSwitchNetworkPost(client, body);
-    } else if (method == F("POST") && path == F("/api/wifi-disable")) {
-        ethernetHandleWifiDisablePost(client);
     } else if (method == F("POST") && path == F("/api/access-config")) {
         ethernetHandleAccessConfigPost(client, body);
     #if ENABLE_PROXIMITY==1
@@ -821,8 +809,6 @@ static bool ethernetBootstrapHandleClient() {
         ethernetHandleGrblPsramUploadPost(client, query, contentLength, filenameHeader);
     } else if (method == F("DELETE") && path == F("/api/rs232-templates")) {
         ethernetHandleRs232TemplatesDelete(client, query);
-    } else if (method == F("DELETE") && path == F("/api/config/saved_networks")) {
-        ethernetHandleSavedNetworksDelete(client, body, query);
     } else if (method == F("GET") && path == F("/ui")) {
         String fullUiUrl = ethernetBootstrapGetUiUrl();
         if (fullUiUrl.length() > 0) {

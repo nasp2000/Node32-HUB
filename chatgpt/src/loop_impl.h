@@ -1382,7 +1382,6 @@ skip_suppressed_flush:
 
     handleEmailAndBootLog();
     handleSampleTimer();
-    handleDeferredWifiConnect();
     handleInactivityAlert();
     handleProximity();
     S3MARK("grbl");

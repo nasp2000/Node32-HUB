@@ -1792,7 +1792,7 @@ public:
     }
 
     // WiFi runtime disable switch (persisted; survives reboot).
-    // Disabling: immediate via WiFi.mode(WIFI_OFF) + this flag saved.
+    // Disabling: persists flag; networkStopWifiRadio() stops the radio (P4: links only).
     // Re-enabling: flag cleared + reboot required for clean driver init.
     bool getWifiDisabled() {
         return _cache_wifi_disabled;
@@ -2402,44 +2402,27 @@ public:
         markDirtyAndScheduleSave(); // 💾 Schedule persistence
     }
     
-    // 📥 Setters for Access Point settings (LEGACY - for compatibility)
+    // Access Point settings
     void setAccessPointSSID(const String& value) { config["access_point"]["ssid"] = value; markDirtyAndScheduleSave(); } // 📶 Define o SSID do AP
     void setAccessPointPassword(const String& value) { config["access_point"]["password"] = value; markDirtyAndScheduleSave(); } // 🔑 Define a senha do AP
-    void setAccessPointRetryDelay(unsigned long value) { config["access_point"]["retry_delay"] = value; markDirtyAndScheduleSave(); } // ⏳ Define o delay de retentativa do AP
     void setAccessPointMaxFailures(int value) { config["access_point"]["max_failures"] = value; markDirtyAndScheduleSave(); } // ❌ Set the maximum de falhas do AP
-    void setAccessPointFailurePause(unsigned long value) { config["access_point"]["failure_pause"] = value; markDirtyAndScheduleSave(); } // ⏸️ Define a pausa por falha do AP
-    void setAccessPointActivationDelay(unsigned long value) { config["access_point"]["activation_delay"] = value; markDirtyAndScheduleSave(); } // ⏱️ Set the AP activation delay
-    // 📤 Access Point getters (needed for existing calls in other units)
+    // 📤 Access Point getters
     String getAccessPointSSID() { // 🧠 Return configured SSID (or empty if undefined)
         return config.containsKey("access_point") && config["access_point"].is<JsonObject>() && config["access_point"].containsKey("ssid") ? String(config["access_point"]["ssid"].as<const char*>()) : String(""); // 🧩 Acesso seguro
     }
     String getAccessPointPassword() { // 🧠 Return AP password (may be empty)
         return config.containsKey("access_point") && config["access_point"].is<JsonObject>() && config["access_point"].containsKey("password") ? String(config["access_point"]["password"].as<const char*>()) : String(""); // 🧩 Acesso seguro
     }
-    unsigned long getAccessPointRetryDelay() { // 🧠 Delay between AP attempts
-        return config.containsKey("access_point") && config["access_point"].is<JsonObject>() && config["access_point"].containsKey("retry_delay") ? (unsigned long) config["access_point"]["retry_delay"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
-    }
-    int getAccessPointMaxFailures() { // 🧠 Max failures before pause
+    int getAccessPointMaxFailures() { // 🧠 Max failures before stack reset
         return config.containsKey("access_point") && config["access_point"].is<JsonObject>() && config["access_point"].containsKey("max_failures") ? (int) config["access_point"]["max_failures"].as<int>() : 0; // 🧩 Fallback 0
     }
-    unsigned long getAccessPointFailurePause() { // 🧠 Pause after exceeding failures
-        return config.containsKey("access_point") && config["access_point"].is<JsonObject>() && config["access_point"].containsKey("failure_pause") ? (unsigned long) config["access_point"]["failure_pause"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
-    }
-    unsigned long getAccessPointActivationDelay() { // 🧠 Initial AP activation delay
-        return config.containsKey("access_point") && config["access_point"].is<JsonObject>() && config["access_point"].containsKey("activation_delay") ? (unsigned long) config["access_point"]["activation_delay"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
-    }
     
-    // 📡 NEW: Setters for hybrid WiFi system settings
-    void setWifiHybridEnabled(bool value) { config["wifi_hybrid"]["enabled"] = value; markDirtyAndScheduleSave(); } // ✅ Set hybrid mode status
+    // 📡 Hybrid WiFi system settings
     void setWifiHybridBootTimeout(unsigned long value) { config["wifi_hybrid"]["boot_timeout"] = value; markDirtyAndScheduleSave(); } // ⏱️ Set hybrid mode boot timeout
-    void setWifiHybridStaStableTime(unsigned long value) { config["wifi_hybrid"]["sta_stable_time"] = value; markDirtyAndScheduleSave(); } // ⏳ Set hybrid mode stabilization time
     void setWifiHybridStaRecoveryTimeout(unsigned long value) { config["wifi_hybrid"]["sta_recovery_timeout"] = value; markDirtyAndScheduleSave(); } // 🔄 Set hybrid mode recovery timeout
     // 📤 Hybrid WiFi getters
     unsigned long getWifiHybridBootTimeout() { // 🧠 Hybrid boot timeout
         return config.containsKey("wifi_hybrid") && config["wifi_hybrid"].is<JsonObject>() && config["wifi_hybrid"].containsKey("boot_timeout") ? (unsigned long) config["wifi_hybrid"]["boot_timeout"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
-    }
-    unsigned long getWifiHybridStaStableTime() { // 🧠 STA stabilization time
-        return config.containsKey("wifi_hybrid") && config["wifi_hybrid"].is<JsonObject>() && config["wifi_hybrid"].containsKey("sta_stable_time") ? (unsigned long) config["wifi_hybrid"]["sta_stable_time"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
     }
     unsigned long getWifiHybridStaRecoveryTimeout() { // 🧠 STA recovery timeout
         return config.containsKey("wifi_hybrid") && config["wifi_hybrid"].is<JsonObject>() && config["wifi_hybrid"].containsKey("sta_recovery_timeout") ? (unsigned long) config["wifi_hybrid"]["sta_recovery_timeout"].as<unsigned long>() : 0UL; // 🧩 Fallback 0

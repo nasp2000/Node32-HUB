@@ -13,11 +13,6 @@
 #include "../../telnet_server.h"
 #include "../../web_shared_logic.h"
 
-extern volatile bool wifiConnectJobPending;
-extern int wifiConnectJobPhase;
-extern unsigned long wifiConnectJobStart;
-extern String wifiJobSsid;
-extern String wifiJobPass;
 extern void syncGlobalVariables();
 extern void syncGlobalVariables(bool includeRS232);
 extern void setupLanguage();

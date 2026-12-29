@@ -1475,7 +1475,6 @@ static void runEthWifiCoordinator(){
 }
 
 // ===== FORWARD DECLARATIONS FOR WEBPAGE.H =====
-void connectToWiFi(); // WiFi connect function declaration
 void atualizarNTPTimezone(); // NTP timezone update function
 // Ethernet/WiFi coordinator (declaration of periodic execution function)
 static void runEthWifiCoordinator();

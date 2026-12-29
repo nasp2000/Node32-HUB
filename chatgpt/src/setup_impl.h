@@ -188,7 +188,7 @@ void setup(){ // setup function added (missing caused undefined reference at lin
              psramLogHead = 0;
              psramLogCount = 0;
         } else {
-             safeEnviarMensagemVirtual("LOG: Failed to allocate PSRAM Buffer!", ERROR);
+             sendVirtualMessageFormatted("LOG: Failed to allocate PSRAM Buffer!", ERROR);
         }
     }
 
@@ -231,12 +231,12 @@ void setup(){ // setup function added (missing caused undefined reference at lin
         sdcardLogBuffer_RS232_B.reserve(RAM_BUF_SIZE);
         sdcardLogBuffer_LPT_A.reserve(RAM_BUF_SIZE);
         sdcardLogBuffer_LPT_B.reserve(RAM_BUF_SIZE);
-        safeEnviarMensagemVirtual("PSRAM missing: Reduced SD buffers (4KB limit / 6KB reserved) in internal RAM", WARN);
+        sendVirtualMessageFormatted("PSRAM missing: Reduced SD buffers (4KB limit / 6KB reserved) in internal RAM", WARN);
     }
 
     rs232LiveMutex = xSemaphoreCreateRecursiveMutex();
     if (!rs232LiveMutex || !rs232LiveBuffer.begin()) {
-        safeEnviarMensagemVirtual("RS232 live buffer unavailable", WARN);
+        sendVirtualMessageFormatted("RS232 live buffer unavailable", WARN);
     }
 #endif // ENABLE_SDCARD (pre-alloc SD buffers + rs232LiveMutex)
 
@@ -284,9 +284,9 @@ void setup(){ // setup function added (missing caused undefined reference at lin
             sdCardWriteTaskHandle = NULL;
         }
         if (sdCardWriteTaskHandle != NULL) {
-            safeEnviarMensagemVirtual("SD Write task: OK (double buffering)", INFO);
+            sendVirtualMessageFormatted("SD Write task: OK (double buffering)", INFO);
         } else {
-            safeEnviarMensagemVirtual("SD Write task: FAILED", ERROR);
+            sendVirtualMessageFormatted("SD Write task: FAILED", ERROR);
         }
     }
 #endif // ENABLE_SDCARD (buffer swap mutex + write task)
@@ -295,14 +295,14 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     if (psramFound()) {
         if (psramVFSBegin()) {
             psramVFSInitialized = true;
-            safeEnviarMensagemVirtual("PSRAM VFS: 5MB circular buffer initialized (volatile storage)", INFO);
+            sendVirtualMessageFormatted("PSRAM VFS: 5MB circular buffer initialized (volatile storage)", INFO);
         } else {
             psramVFSInitialized = false;
-            safeEnviarMensagemVirtual("PSRAM VFS: initialization failed", WARN);
+            sendVirtualMessageFormatted("PSRAM VFS: initialization failed", WARN);
         }
     } else {
         psramVFSInitialized = false;
-        safeEnviarMensagemVirtual("PSRAM VFS: disabled (no PSRAM available)", INFO);
+        sendVirtualMessageFormatted("PSRAM VFS: disabled (no PSRAM available)", INFO);
     }
 
     // bufferDadosMutex removed - using bufferDadosBusy atomic flag instead (avoid FreeRTOS priority inheritance bugs)
@@ -312,13 +312,13 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     // CRITICAL: Must be RECURSIVE because pushDeferredDirectLog can be called from nested contexts
     deferredDirectLogsMutex = xSemaphoreCreateRecursiveMutex();
     if (!deferredDirectLogsMutex) {
-        safeEnviarMensagemVirtual("Failed to create direct log mutex", WARN);
+        sendVirtualMessageFormatted("Failed to create direct log mutex", WARN);
     }
 
     // CRITICAL: Must be RECURSIVE because rs232QueueLock implements manual recursion
     rs232SendQueueMutex = xSemaphoreCreateRecursiveMutex();
     if (!rs232SendQueueMutex) {
-        safeEnviarMensagemVirtual("Failed to create RS232 send queue mutex", WARN);
+        sendVirtualMessageFormatted("Failed to create RS232 send queue mutex", WARN);
     }
 
     // Optionally we could log, but keep silent to avoid polluting serial in production.
@@ -330,12 +330,12 @@ void setup(){ // setup function added (missing caused undefined reference at lin
     T7LOG("setup(): LittleFS mount...");
 #endif
     if (littlefsBegin()) {
-        safeEnviarMensagemVirtual("LittleFS: Mounted successfully", INFO);
+        sendVirtualMessageFormatted("LittleFS: Mounted successfully", INFO);
 #if SCREEN_TYPE == 3
         T7LOG("setup(): LittleFS mounted");
 #endif
     } else {
-        safeEnviarMensagemVirtual("ERROR: LittleFS mount failed - configuration persistence unavailable", ERROR);
+        sendVirtualMessageFormatted("ERROR: LittleFS mount failed - configuration persistence unavailable", ERROR);
 #if SCREEN_TYPE == 3
         T7LOG("setup(): LittleFS MOUNT FAILED");
 #endif

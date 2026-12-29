@@ -837,13 +837,7 @@ void processLine(const String &line, unsigned long currentMillis) {
                     bool wifiAlreadyUp = (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0));
                     if (!wifiAlreadyUp) {
                         sendVirtualMessage(String(F("WiFi: connecting after SET_ALL_CONFIGS.")), COMMAND_RESPONSE);
-                        if (WiFi.getMode() != WIFI_STA && WiFi.getMode() != WIFI_AP_STA) {
-                            WiFi.mode(WIFI_STA);
-                            delay(100);
-                        }
-                        WiFi.begin(ssid.c_str(), password.c_str());
-                        wifiConnectStartTime = currentMillis;
-                        currentWifiConnectionState = WIFI_CONNECTING;
+                        hybridRequestStaConnect(ssid, password);
                     }
 #endif
                 }
@@ -949,7 +943,7 @@ void processLine(const String &line, unsigned long currentMillis) {
         clearPrinterDataBufferAndNotifyUI(); // Use the new function
         lastReceptionTime = currentMillis;
         emailProcessInitiatedThisCycle = false;
-    safeEnviarMensagemVirtual("ST: init=0 (CLR)", DEBUG);
+    sendVirtualMessageFormatted("ST: init=0 (CLR)", DEBUG);
     }
     else if (upperCaseCommand.equalsIgnoreCase(String(F("CLEAR_TERMINAL")))) {
         for (int i = 0; i < 50; i++) {

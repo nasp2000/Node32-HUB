@@ -2,6 +2,8 @@
 #include <Arduino.h>
 #include "../../languages/lang_active.h"
 #include <WiFi.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/timers.h>
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
 #include <esp_wifi.h>   // esp_wifi_stop() — the WiFi teardown shared by both transports
 #endif
@@ -28,8 +30,6 @@
 #include "../../web_shared_logic.h"
 
 extern void syncGlobalVariables();
-extern void loadSavedNetworks();
-extern void loadAccessPointConfig();
 
 namespace {
 
@@ -164,7 +164,6 @@ void handleWifiIntelligentStatusGet(HttpRequest& req, HttpResponse& res) {
     doc["sta_ip"] = WiFi.localIP().toString();
     doc["sta_rssi"] = WiFi.RSSI();
     doc["ap_active"] = apActive;
-    doc["ap_lock"] = apLockedUntilReboot;
     doc["ap_ssid"] = configManager.getAccessPointSSID();
     doc["ap_ip"] = WiFi.softAPIP().toString();
     doc["force_ap_mode"] = forceAPMode;
@@ -172,10 +171,7 @@ void handleWifiIntelligentStatusGet(HttpRequest& req, HttpResponse& res) {
 
     int hybridState = getCurrentHybridStateValue();
     doc["hybrid_state"] = hybridState;
-    if (hybridState == 0) doc["hybrid_state_name"] = "BOOT_AP_STA";
-    else if (hybridState == 1) doc["hybrid_state_name"] = "STA_ONLY";
-    else if (hybridState == 2) doc["hybrid_state_name"] = "RECOVERY_AP_STA";
-    else doc["hybrid_state_name"] = "UNKNOWN";
+    doc["hybrid_state_name"] = wifiHybridStateName(hybridState);
 
     String json;
     serializeJson(doc, json);
@@ -204,11 +200,11 @@ void handleWifiReconnectPost(HttpRequest& req, HttpResponse& res) {
     (void)req;
     String bestNetwork = findBestAvailableNetwork();
     if (bestNetwork.isEmpty()) {
-        res.send(400, "application/json", "{\"success\":false,\"message\":\"Nenhuma rede salva disponivel\"}");
+        res.send(400, "application/json", "{\"success\":false,\"message\":\"No saved network available\"}");
         return;
     }
     switchToNetworkManually(bestNetwork);
-    String json = String("{\"success\":true,\"message\":\"Trocando para melhor rede: ") + bestNetwork + "\"}";
+    String json = String("{\"success\":true,\"message\":\"Switching to best network: ") + bestNetwork + "\"}";
     res.send(200, "application/json", json);
 #else
     (void)req;
@@ -222,7 +218,7 @@ void handleWifiSwitchNetworkPost(HttpRequest& req, HttpResponse& res) {
     String targetSsid = bodyValue(req.body, req.contentType, "ssid");
     targetSsid.trim();
     if (targetSsid.isEmpty()) {
-        res.send(400, "application/json", "{\"success\":false,\"message\":\"Parametro obrigatorio: ssid\"}");
+        res.send(400, "application/json", "{\"success\":false,\"message\":\"Required parameter: ssid\"}");
         return;
     }
 
@@ -242,7 +238,7 @@ void handleWifiSwitchNetworkPost(HttpRequest& req, HttpResponse& res) {
     }
 
     switchToNetworkManually(targetSsid);
-    String json = String("{\"success\":true,\"message\":\"Trocando para rede: ") + targetSsid + "\"}";
+    String json = String("{\"success\":true,\"message\":\"Switching to network: ") + targetSsid + "\"}";
     res.send(200, "application/json", json);
 #else
     (void)req;
@@ -255,8 +251,13 @@ void handleWifiForceApPost(HttpRequest& req, HttpResponse& res) {
 #if ENABLE_WIFI==1
     (void)req;
     forceAPMode = true;
-    startAccessPoint();
-    res.send(200, "application/json", "{\"success\":true,\"message\":\"Access Point ativado manualmente\"}");
+    lastAPAttemptTime = 0; // let manageHybridWiFiMode start the AP on next loop tick
+    currentHybridState = HYBRID_AP_ONLY;
+    hybridBootTime = millis();
+    staWasConnected = false;
+    staConnectedTime = 0;
+    staDisconnectedStartTime = 0;
+    res.send(200, "application/json", "{\"success\":true,\"message\":\"Access Point enabled manually\"}");
 #else
     (void)req;
     wifiDisabledResponse(res);
@@ -270,17 +271,23 @@ void handleWifiDisableApPost(HttpRequest& req, HttpResponse& res) {
     forceAPMode = false;
     if (WiFi.status() == WL_CONNECTED) {
         stopAccessPoint();
+        currentHybridState = HYBRID_STA_ONLY;
+        staWasConnected = true;
+        staConnectedTime = 0;
+        staDisconnectedStartTime = 0;
+        staReconnectAttempts = 0;
+        currentConnectedSSID = WiFi.SSID();
         res.send(200, "application/json", String(F("{\"success\":true,\"message\":\"")) + L(activeLang->apiApDisabled) + F("\"}"));
         return;
     }
-    res.send(400, "application/json", "{\"success\":false,\"message\":\"Nao e possivel desativar AP sem conexao WiFi\"}");
+    res.send(400, "application/json", "{\"success\":false,\"message\":\"Cannot disable AP without WiFi connection\"}");
 #else
     (void)req;
     wifiDisabledResponse(res);
 #endif
 }
 
-// === Disable WiFi (persist flag — platform adapter handles driver shutdown) ===
+// === Disable WiFi (persist flag + deferred shared radio stop) ===
 void handleWifiDisablePost(HttpRequest& req, HttpResponse& res) {
     (void)req;
     configManager.setWifiDisabled(true);
@@ -289,6 +296,13 @@ void handleWifiDisablePost(HttpRequest& req, HttpResponse& res) {
         return;
     }
     res.send(200, "application/json", String(F("{\"success\":true,\"message\":\"")) + L(activeLang->apiWifiDisabledHint) + F("\"}"));
+    // Deferred so the response leaves through the owning task first (async_tcp on WiFi).
+    TimerHandle_t t = xTimerCreate("wifi_off", pdMS_TO_TICKS(400), pdFALSE, nullptr,
+        [](TimerHandle_t th) {
+            networkStopWifiRadio();
+            xTimerDelete(th, 0);
+        });
+    if (t) xTimerStart(t, 0);
 }
 
 // ETH-1: one radio-stop sequence for every transport, so the behaviour cannot
@@ -296,11 +310,16 @@ void handleWifiDisablePost(HttpRequest& req, HttpResponse& res) {
 void networkStopWifiRadio() {
 #if ENABLE_WIFI==1
     stopMdns();
+    apActive = false;
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
+    // P4 WiFi runs on the C6 companion over SDIO; never switch the driver off.
+    WiFi.disconnect(false);
+    WiFi.softAPdisconnect(true);
+#else
     if (WiFi.getMode() != WIFI_OFF) {
         WiFi.disconnect(true);
         WiFi.mode(WIFI_OFF);
     }
-#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
     esp_wifi_stop();
 #endif
 #endif
@@ -317,18 +336,6 @@ void handleWifiEnablePost(HttpRequest& req, HttpResponse& res) {
     res.send(200, "application/json", String(F("{\"success\":true,\"message\":\"")) + L(activeLang->apiWifiEnabledHint) + F("\"}"));
 }
 
-// === Clear AP Lock ===
-void handleClearApLockPost(HttpRequest& req, HttpResponse& res) {
-#if ENABLE_WIFI==1
-    (void)req;
-    apLockedUntilReboot = false;
-    res.send(200, "application/json", "{\"success\":true,\"ap_lock\":false}");
-#else
-    (void)req;
-    wifiDisabledResponse(res);
-#endif
-}
-
 // === Access Point Config GET ===
 void handleAccessPointConfigGet(HttpRequest& req, HttpResponse& res) {
 #if ENABLE_WIFI==1
@@ -338,13 +345,9 @@ void handleAccessPointConfigGet(HttpRequest& req, HttpResponse& res) {
     doc["password"] = "********";
     doc["active"] = apActive;
     doc["force_ap_mode"] = forceAPMode;
-    doc["locked_until_reboot"] = apLockedUntilReboot;
     doc["failure_count"] = apFailureCount;
     doc["last_attempt_ms"] = lastAPAttemptTime;
-    doc["retry_delay_ms"] = configManager.getAccessPointRetryDelay();
     doc["max_failures"] = configManager.getAccessPointMaxFailures();
-    doc["failure_pause_ms"] = configManager.getAccessPointFailurePause();
-    doc["activation_delay_ms"] = configManager.getAccessPointActivationDelay();
     doc["has_connectivity"] = hasNetworkConnectivity();
     doc["current_ip"] = getCurrentNetworkIPString();
 
@@ -356,11 +359,7 @@ void handleAccessPointConfigGet(HttpRequest& req, HttpResponse& res) {
         doc["connected_clients"] = 0;
     }
 
-    int hybridState = getCurrentHybridStateValue();
-    if (hybridState == 0) doc["hybrid_state"] = "wifi";
-    else if (hybridState == 1) doc["hybrid_state"] = "ap";
-    else if (hybridState == 2) doc["hybrid_state"] = "hybrid";
-    else doc["hybrid_state"] = "unknown";
+    doc["hybrid_state"] = wifiHybridStateName(getCurrentHybridStateValue());
 
     String json;
     serializeJsonPretty(doc, json);
@@ -380,7 +379,7 @@ void handleAccessPointConfigPost(HttpRequest& req, HttpResponse& res) {
     if (ssid.length() > 0) {
         ssid.trim();
         if (ssid.length() < 1 || ssid.length() > 32) {
-            res.send(400, "application/json", "{\"success\":false,\"message\":\"SSID deve ter 1-32 caracteres\"}");
+            res.send(400, "application/json", "{\"success\":false,\"message\":\"SSID must be 1-32 characters\"}");
             return;
         }
         configManager.setAccessPointSSID(ssid);
@@ -390,24 +389,18 @@ void handleAccessPointConfigPost(HttpRequest& req, HttpResponse& res) {
     String password = bodyValue(req.body, req.contentType, "password");
     if (password.length() > 0) {
         if (!(password.length() == 0 || (password.length() >= 8 && password.length() <= 63))) {
-            res.send(400, "application/json", "{\"success\":false,\"message\":\"Password deve ter 8-63 caracteres ou ser vazia\"}");
+            res.send(400, "application/json", "{\"success\":false,\"message\":\"Password must be 8-63 characters or empty\"}");
             return;
         }
         configManager.setAccessPointPassword(password);
         configChanged = true;
     }
 
-    unsigned long retryDelay = (unsigned long)bodyValue(req.body, req.contentType, "retry_delay_ms").toInt();
-    if (retryDelay > 0) { configManager.setAccessPointRetryDelay(retryDelay); configChanged = true; }
     int maxFailures = bodyValue(req.body, req.contentType, "max_failures").toInt();
     if (maxFailures > 0) { configManager.setAccessPointMaxFailures(maxFailures); configChanged = true; }
-    unsigned long failurePause = (unsigned long)bodyValue(req.body, req.contentType, "failure_pause_ms").toInt();
-    if (failurePause > 0) { configManager.setAccessPointFailurePause(failurePause); configChanged = true; }
-    unsigned long activationDelay = (unsigned long)bodyValue(req.body, req.contentType, "activation_delay_ms").toInt();
-    if (activationDelay > 0) { configManager.setAccessPointActivationDelay(activationDelay); configChanged = true; }
 
     if (!configChanged) {
-        res.send(400, "application/json", "{\"success\":false,\"message\":\"Nenhuma configuracao fornecida\"}");
+        res.send(400, "application/json", "{\"success\":false,\"message\":\"No configuration provided\"}");
         return;
     }
 
@@ -451,7 +444,7 @@ void handleSavedNetworksPost(HttpRequest& req, HttpResponse& res) {
     String ssid = bodyValue(req.body, req.contentType, "ssid");
     String password = bodyValue(req.body, req.contentType, "password");
     if (ssid.length() == 0) {
-        res.send(400, "application/json", "{\"success\":false,\"message\":\"Parametro obrigatorio: ssid\"}");
+        res.send(400, "application/json", "{\"success\":false,\"message\":\"Required parameter: ssid\"}");
         return;
     }
     configManager.addWifiNetwork(ssid, password);
@@ -466,12 +459,7 @@ void handleSavedNetworksPost(HttpRequest& req, HttpResponse& res) {
     loadSavedNetworks();
     syncGlobalVariables();
     if (WiFi.status() != WL_CONNECTED || WiFi.SSID() != ssid) {
-        if (WiFi.status() == WL_CONNECTED) WiFi.disconnect();
-        currentHybridState = HYBRID_BOOT_AP_STA;
-        hybridBootTime = millis();
-        hybridBootTimeout = 60000;
-        WiFi.mode(WIFI_AP_STA);
-        WiFi.begin(ssid, password);
+        hybridRequestStaConnect(ssid, password);
     }
     String json = String("{\"success\":true,\"message\":\"");
     json += L(activeLang->apiNetWifiAdded);
@@ -482,8 +470,11 @@ void handleSavedNetworksPost(HttpRequest& req, HttpResponse& res) {
 
 void handleSavedNetworksDelete(HttpRequest& req, HttpResponse& res) {
     String ssid = bodyValue(req.body, req.contentType, "ssid");
+    if (ssid.length() == 0 && req.query.length() > 0) {
+        ssid = getFormValue(req.query, "ssid");
+    }
     if (ssid.length() == 0) {
-        res.send(400, "application/json", "{\"success\":false,\"message\":\"Parametro obrigatorio: ssid\"}");
+        res.send(400, "application/json", "{\"success\":false,\"message\":\"Required parameter: ssid\"}");
         return;
     }
 

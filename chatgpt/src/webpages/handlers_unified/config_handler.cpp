@@ -668,12 +668,7 @@ void handleConfigPost(HttpRequest& req, HttpResponse& res) {
         loadSavedNetworks();
         syncGlobalVariables();
         if (WiFi.status() != WL_CONNECTED || WiFi.SSID() != newSsid) {
-            if (WiFi.status() == WL_CONNECTED) WiFi.disconnect();
-            currentHybridState = HYBRID_BOOT_AP_STA;
-            hybridBootTime = millis();
-            hybridBootTimeout = 60000;
-            WiFi.mode(WIFI_AP_STA);
-            WiFi.begin(newSsid, newPass);
+            hybridRequestStaConnect(newSsid, newPass);
         }
     }
 

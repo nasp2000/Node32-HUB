@@ -2,6 +2,7 @@
 #include "../../feature_flags.h"
 #include "../../memory_pressure_guard.h"
 #include "../../observability.h"
+#include "../../network_hybrid_manager.h"
 #include "../../lang_gzip_tx.h" // /api/lang gzip truncation counter (SD-11)
 #include <Arduino.h>
 #include <esp_system.h>
@@ -17,7 +18,6 @@ extern unsigned long bootTime;
 extern LangGzipTxStats gLangGzipTx;
 extern uint64_t nvsGetWriteCount();
 extern uint64_t nvsGetBytesWritten();
-extern unsigned long wifiReconnectCount;
 
 void handleHealthGet(HttpRequest& req, HttpResponse& res) {
     (void)req;

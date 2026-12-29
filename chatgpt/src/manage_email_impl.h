@@ -49,7 +49,7 @@ void manageEmailSending() {
     static unsigned long _lastXonxoffReport = 0;
     if (enableDebugLogs && (millis() - _lastXonxoffReport) > 5000UL) {
         if (rs232RemoteSendsXonXoff) {
-            safeEnviarMensagemVirtual("DBG XONXOFF on=%u off=%u dtOn=%u dtOff=%u", DEBUG,
+            sendVirtualMessageFormatted("DBG XONXOFF on=%u off=%u dtOn=%u dtOff=%u", DEBUG,
                 (unsigned)rs232RemoteXonCount, (unsigned)rs232RemoteXoffCount,
                 (unsigned)(millis() - rs232LastRemoteXonMs), (unsigned)(millis() - rs232LastRemoteXoffMs));
         }
@@ -58,7 +58,7 @@ void manageEmailSending() {
 
     // Log curto de entrada de manageEmailSending, apenas se o estado mudou
     if (currentEmailSendingState != lastLoggedEmailState) {
-        safeEnviarMensagemVirtual("ST: enter=%d init=%s", DEBUG,
+        sendVirtualMessageFormatted("ST: enter=%d init=%s", DEBUG,
             (int)currentEmailSendingState, (emailProcessInitiatedThisCycle ? "true" : "false"));
         lastLoggedEmailState = currentEmailSendingState;
     }
@@ -217,7 +217,7 @@ void manageEmailSending() {
 
             // Short log of the final trigger result, only if a trigger fired or the fire state changed to true
             if (triggerEmail && triggerEmail != lastLoggedTriggerAttempt) {
-                safeEnviarMensagemVirtual("TRG: final trig=%s init=%s src=%s", DEBUG,
+                sendVirtualMessageFormatted("TRG: final trig=%s init=%s src=%s", DEBUG,
                     (triggerEmail ? "true" : "false"), (emailProcessInitiatedThisCycle ? "true" : "false"), getEmailTriggerReason(tempTriggerSource).c_str());
                 lastLoggedTriggerAttempt = triggerEmail; // Atualiza o estado do trigger logado
             } else if (!triggerEmail && lastLoggedTriggerAttempt) {
@@ -231,7 +231,7 @@ void manageEmailSending() {
             if (triggerEmail && isInactivityTrigger) {
                 if ((currentMillis - lastInactivityTriggerAt) < INACTIVITY_TRIGGER_COOLDOWN_MS) {
                     //  Inside cooldown — do not fire again
-                    safeEnviarMensagemVirtual("TRG: inatividade suprimida (cooldown)", DEBUG);
+                    sendVirtualMessageFormatted("TRG: inatividade suprimida (cooldown)", DEBUG);
                     triggerEmail = false; // cancels this cycle
                 }
             }
@@ -249,14 +249,14 @@ void manageEmailSending() {
                     unsigned long _db25InactTimeout = autoSendEmail ? (unsigned long)autoEmailEnabledInactivityTimeout : (unsigned long)autoEmailDisabledInactivityTimeout; // Timeout according to current configuration
                     bool hadRecentFullPage = (lastDb25LineLimitAt > 0) && ((currentMillis - lastDb25LineLimitAt) < _db25InactTimeout);
                     if (hadRecentFullPage) {
-                        safeEnviarMensagemVirtual("TRG: DB25 inactivity postponed (partial %u<%u) recent full page", DEBUG,
+                        sendVirtualMessageFormatted("TRG: DB25 inactivity postponed (partial %u<%u) recent full page", DEBUG,
                             (unsigned)bufferDadosLineCount, (unsigned)db25Page);
                         triggerEmail = false; //  Defer this trigger — let the next line-limit break handle it
                     } else {
                         //  "Double timeout" rule for DB25: only accept partial flush after two consecutive windows
                         if (db25PartialInactivityFirstObservedAt == 0) {
                             db25PartialInactivityFirstObservedAt = currentMillis; // First observation
-                            safeEnviarMensagemVirtual("TRG: inatividade DB25 observada (1/2) parcial %u<%u", DEBUG,
+                            sendVirtualMessageFormatted("TRG: inatividade DB25 observada (1/2) parcial %u<%u", DEBUG,
                                 (unsigned)bufferDadosLineCount, (unsigned)db25Page);
                             triggerEmail = false; //  Ignore this 1st window
                         } else if ((currentMillis - db25PartialInactivityFirstObservedAt) < _db25InactTimeout) {
@@ -264,7 +264,7 @@ void manageEmailSending() {
                             triggerEmail = false;
                         } else {
                             // Second window complete — accept flush of the final remainder
-                            safeEnviarMensagemVirtual("TRG: inatividade DB25 (2/2) parcial aceito %u<%u", DEBUG,
+                            sendVirtualMessageFormatted("TRG: inatividade DB25 (2/2) parcial aceito %u<%u", DEBUG,
                                 (unsigned)bufferDadosLineCount, (unsigned)db25Page);
                             db25PartialInactivityFirstObservedAt = 0; //  Reset for next job
                         }
@@ -275,7 +275,7 @@ void manageEmailSending() {
             if (triggerEmail && !emailProcessInitiatedThisCycle) {
                 // Safety: if bufferDados is not allocated (capacity==0) then we cannot do RAM email ? log and skip
                 if (bufferDados.capacity() == 0) {
-                    safeEnviarMensagemVirtual("ERR: bufferDados capacity==0 - cannot start RAM Email; ignoring trigger", ERROR);
+                    sendVirtualMessageFormatted("ERR: bufferDados capacity==0 - cannot start RAM Email; ignoring trigger", ERROR);
                     triggerEmail = false; // cancel trigger
                 }
             }
@@ -285,7 +285,7 @@ void manageEmailSending() {
                 {
                     // Trigger accepted — mark as started
                     emailProcessInitiatedThisCycle = true;
-                    safeEnviarMensagemVirtual("ST: init=1", DEBUG);
+                    sendVirtualMessageFormatted("ST: init=1", DEBUG);
                     lastEmailTriggerSource = tempTriggerSource;
                 // Align the trigger source (DB25 vs RS232) also for non-LINE triggers (BUF/FF/INACTIVITY)
                 //  Reason: previously we only marked in handleDecodedCodepoint() when the trigger was a line limit.
@@ -293,13 +293,13 @@ void manageEmailSending() {
                 // Now we record the source at trigger time: DB25 → 66/90; RS232 → 42/55 per policy.
                 lastTriggerFromDb25 = lastByteFromDb25; // Source of reception when trigger was accepted
 
-                safeEnviarMensagemVirtual("TRG_SRC: db25=%u", DEBUG, (unsigned)(lastTriggerFromDb25 ? 1 : 0));
+                sendVirtualMessageFormatted("TRG_SRC: db25=%u", DEBUG, (unsigned)(lastTriggerFromDb25 ? 1 : 0));
 
                 // Raise the flag when the email sending process starts
                 isEmailSendingActive = true; 
 
                 // Concise trigger message
-                safeEnviarMensagemVirtual("Email: %s. A aguardar.", CRITICAL_EVENT, getEmailTriggerReason(lastEmailTriggerSource).c_str());
+                sendVirtualMessageFormatted("Email: %s. A aguardar.", CRITICAL_EVENT, getEmailTriggerReason(lastEmailTriggerSource).c_str());
 
                 //  If the reason was inactivity, record instant for cooldown
                 if (isInactivityTrigger) { lastInactivityTriggerAt = currentMillis; }
@@ -308,7 +308,7 @@ void manageEmailSending() {
                 {
                     size_t bufSize = 0;
                     if (!bufferDadosTryGetSize(bufSize, 0)) bufSize = 0;
-                    safeEnviarMensagemVirtual("TRG: disparado buf=%u", DEBUG, (unsigned)bufSize);
+                    sendVirtualMessageFormatted("TRG: disparado buf=%u", DEBUG, (unsigned)bufSize);
                 }
 
                 // Reset fire flags immediately after firing
@@ -318,17 +318,17 @@ void manageEmailSending() {
                 formFeedTriggered = false;
 
                     if (enableDebugLogs) {
-                        safeEnviarMensagemVirtual("DEBUG_BUSY: bufferRx (write/read): %u/%u", DEBUG, (unsigned)writePos, (unsigned)readPos);
+                        sendVirtualMessageFormatted("DEBUG_BUSY: bufferRx (write/read): %u/%u", DEBUG, (unsigned)writePos, (unsigned)readPos);
                     }
 
                 currentEmailSendingState = EMAIL_WAITING_FOR_SENDER_STOP;
                 rs232_blockQueueForEmail = false;
-                safeEnviarMensagemVirtual("ST: -> WAIT_SENDER src=%s", DEBUG, getEmailTriggerReason(lastEmailTriggerSource).c_str());
+                sendVirtualMessageFormatted("ST: -> WAIT_SENDER src=%s", DEBUG, getEmailTriggerReason(lastEmailTriggerSource).c_str());
                 //  Detailed telemetry removed (DEBUG_WAIT_ENTER) to reduce noise
                 lastEmailActionTime = currentMillis;
                 }
             } else if (triggerEmail && emailProcessInitiatedThisCycle) {
-                safeEnviarMensagemVirtual("TRG: ignorado init=1", DEBUG);
+                sendVirtualMessageFormatted("TRG: ignorado init=1", DEBUG);
             }
             break;
         }
@@ -342,7 +342,7 @@ void manageEmailSending() {
             if (lastTriggerFromDb25) {
                 const unsigned long DB25_SENDER_STOP_GAP_MS = 15UL;
                 if ((currentMillis - lastReceptionTime) < DB25_SENDER_STOP_GAP_MS) {
-                    if (enableDebugLogs) safeEnviarMensagemVirtual("WAIT: DB25 sender stopping...", DEBUG);
+                    if (enableDebugLogs) sendVirtualMessageFormatted("WAIT: DB25 sender stopping...", DEBUG);
                     break;
                 }
 
@@ -413,13 +413,13 @@ void manageEmailSending() {
             
             if (isLPTEmail) {
                 if (!bufferDadosLPTLock(pdMS_TO_TICKS(200), bufferLocked)) {
-                    safeEnviarMensagemVirtual("ERR: timeout acquiring bufferDadosLPT lock; aborting email prepare", ERROR);
+                    sendVirtualMessageFormatted("ERR: timeout acquiring bufferDadosLPT lock; aborting email prepare", ERROR);
                     abortToIdle(isInactivityTrigger);
                     break;
                 }
             } else {
                 if (!bufferDadosLock(pdMS_TO_TICKS(200), bufferLocked)) {
-                    safeEnviarMensagemVirtual("ERR: timeout acquiring bufferDados lock; aborting email prepare", ERROR);
+                    sendVirtualMessageFormatted("ERR: timeout acquiring bufferDados lock; aborting email prepare", ERROR);
                     abortToIdle(isInactivityTrigger);
                     break;
                 }
@@ -567,10 +567,10 @@ void manageEmailSending() {
                     snprintf(debugMsg, sizeof(debugMsg), "ISQ20: Converted %u raw chars to %u tabular chars", 
                             (unsigned)rawEmailContent.length(), 
                             (unsigned)emailTablesDataCache.length());
-                    safeEnviarMensagemVirtual(debugMsg, DEBUG);
+                    sendVirtualMessageFormatted(debugMsg, DEBUG);
                 } else {
                     //  Conversion failed - fallback to raw
-                    safeEnviarMensagemVirtual("ISQ20: Conversion failed, using raw content", WARN);
+                    sendVirtualMessageFormatted("ISQ20: Conversion failed, using raw content", WARN);
                     emailTablesDataCache = String();
                 }
             } else {
@@ -591,13 +591,13 @@ void manageEmailSending() {
             emailCycleCount = 1;
             emailAttemptCount = 0;
             lastEmailActionTime = currentMillis;
-            safeEnviarMensagemVirtual("ST: -> EMAIL_START_SENDING (prep)", DEBUG);
+            sendVirtualMessageFormatted("ST: -> EMAIL_START_SENDING (prep)", DEBUG);
             break;
         }
 
         case EMAIL_START_SENDING: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_START_SENDING", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_START_SENDING", DEBUG);
             //  Reinforcement: if the source was DB25, keep BUSY/XOFF active during the whole email cycle
             // This covers all paths entering this state (including previous preparations)
             if (lastTriggerFromDb25) {
@@ -607,7 +607,7 @@ void manageEmailSending() {
                     pauseInternalBufferTransfer = true; // avoid extra drains while sending
                     setBusyPinState(true); // translates to XOFF — Nano asserts physical BUSY
                     db25SkipNextLF = false; //  CRLF dedup state reset to start a clean page
-                    safeEnviarMensagemVirtual("EMAIL_START: DB25 BUSY/XOFF assegurado", DEBUG);
+                    sendVirtualMessageFormatted("EMAIL_START: DB25 BUSY/XOFF assegurado", DEBUG);
                 }
             }
             // Preventive cleanup: ensure no pending TLS connection from previous cycle
@@ -628,7 +628,7 @@ void manageEmailSending() {
                 sendVirtualMessage(String(F("EMAIL: All attempts failed")), ERROR);
                 currentEmailSendingState = EMAIL_FINISHED_FAILURE;
                 rs232_blockQueueForEmail = false; //  Ensure unlock
-                safeEnviarMensagemVirtual("ST: -> EMAIL_FINISHED_FAILURE (ciclos)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_FINISHED_FAILURE (ciclos)", DEBUG);
                 break;
             }
             if (emailCycleCount > 1 && currentMillis - lastEmailActionTime < EMAIL_DELAY_BETWEEN_CYCLES) {
@@ -642,55 +642,48 @@ void manageEmailSending() {
             // We keep minimum configuration check (no primary recipient still allowed if there are rules) only after building the attempt
             // Direct transition to EMAIL_PREPARE_CONTENT (pre-scan recipients)
             currentEmailSendingState = EMAIL_PREPARE_CONTENT; //  Next step: detect recipients, only then WiFi
-            safeEnviarMensagemVirtual("ST: -> EMAIL_PREPARE_CONTENT (preTransport)", DEBUG);
+            sendVirtualMessageFormatted("ST: -> EMAIL_PREPARE_CONTENT (preTransport)", DEBUG);
             break;
         }
 
         case EMAIL_CHECK_TRANSPORT: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_CHECK_TRANSPORT", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_CHECK_TRANSPORT", DEBUG);
 
             if (!emailTransportCanSendEmail()) {
                 sendVirtualMessage(String(F("EMAIL_TRANSPORTE: ")) + emailTransportUnavailableReason() + String(F(". A tentar recuperar WiFi...")), WARN);
                 if (!configManager.getWifiDisabled() &&
-                    (currentWifiConnectionState == WIFI_IDLE || currentWifiConnectionState == WIFI_FAILED)) {
-                    // CRITICAL: Ensure WiFi mode before reconnect for email
-                    if (WiFi.getMode() != WIFI_STA && WiFi.getMode() != WIFI_AP_STA) {
-                        WiFi.mode(WIFI_STA);
-                        delay(500);
-                    }
-                    
-                    WiFi.begin(ssid.c_str(), password.c_str());
-                    wifiConnectStartTime = currentMillis;
-                    currentWifiConnectionState = WIFI_CONNECTING;
+                    currentHybridState != HYBRID_BOOT_AP_STA &&
+                    currentHybridState != HYBRID_AP_RETRY_STA) {
+                    hybridRequestStaConnect(ssid, password);
                 }
-                if (currentWifiConnectionState != WIFI_CONNECTED) {
+                if (WiFi.status() != WL_CONNECTED) {
                     return;
                 }
             }
             sendVirtualMessage(String(F("Email transport OK via ")) + emailTransportActiveLabel(), INFO);
-            safeEnviarMensagemVirtual("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
+            sendVirtualMessageFormatted("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
             // Pre-SMTP checks: circuit-breaker and minimum heap
 #if ENABLE_SMTP
             if(emailBreakerUntil && currentMillis < emailBreakerUntil){
                 //  Breaker ativo ? log curto
                 unsigned long waitMs = emailBreakerUntil - currentMillis;
-                safeEnviarMensagemVirtual("EMAIL_BREAKER: wait=%lus", WARN, (unsigned)(waitMs/1000));
+                sendVirtualMessageFormatted("EMAIL_BREAKER: wait=%lus", WARN, (unsigned)(waitMs/1000));
                 return; // ? Aguarda
             }
             size_t freeHeapNow = ESP.getFreeHeap();
             if (freeHeapNow < EMAIL_MIN_HEAP_TO_CONNECT){
-                safeEnviarMensagemVirtual("EMAIL_HEAP_BAIXO: %u", WARN, (unsigned)freeHeapNow);
+                sendVirtualMessageFormatted("EMAIL_HEAP_BAIXO: %u", WARN, (unsigned)freeHeapNow);
                 return; // ? Aguarda acumular heap
             }
 #endif
             currentEmailSendingState = EMAIL_CONNECTING_SMTP; //  Destinat?rios j? validados previamente
-            safeEnviarMensagemVirtual("ST: -> EMAIL_CONNECTING_SMTP", DEBUG);
+            sendVirtualMessageFormatted("ST: -> EMAIL_CONNECTING_SMTP", DEBUG);
             break;
         }
 
         case EMAIL_PREPARE_CONTENT: {
-            safeEnviarMensagemVirtual("ST: EMAIL_PREPARE_CONTENT", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_PREPARE_CONTENT", DEBUG);
             
             //  Decide whether to process data (LOGIC PER dados.txt)
             bool sdEnabled = configManager.getSdcardEnabled();  //  SD Card ativo?
@@ -709,7 +702,7 @@ void manageEmailSending() {
             
             //  If SD=YES, Email=NO → Record SD only, NO email
             if (sdEnabled && !emailSdEnabled) {
-                safeEnviarMensagemVirtual("ST: SD Only mode - SD=YES, Email=NO", INFO);
+                sendVirtualMessageFormatted("ST: SD Only mode - SD=YES, Email=NO", INFO);
                 //  Data was already recorded to SD by logDataToSdcard(), just mark cycle as complete
                 (void)bufferDadosTryClear(pdMS_TO_TICKS(500));
                 bufferDadosLineCount = 0;
@@ -719,7 +712,7 @@ void manageEmailSending() {
                 emailMatchedRulesToFinalize = "";
                 currentEmailSendingState = EMAIL_IDLE;  //  Back to IDLE (without showing "Email Enviado" on OLED)
                 rs232_blockQueueForEmail = false;
-                safeEnviarMensagemVirtual("ST: -> EMAIL_IDLE (SD only, sem email)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_IDLE (SD only, sem email)", DEBUG);
                 return;  // Exit without sending email
             }
             
@@ -750,7 +743,7 @@ void manageEmailSending() {
                 
                 if (!tempRecipients.empty()) {
                     // ✅ MATCHED RECIPIENTS FOUND → Write to SD and delegate to background task
-                    safeEnviarMensagemVirtual("ST: SD+Email mode WITH MATCH (%u recipients) - task background", INFO,
+                    sendVirtualMessageFormatted("ST: SD+Email mode WITH MATCH (%u recipients) - task background", INFO,
                                              (unsigned)tempRecipients.size());
                     
                     // ✅ CRITICAL FIX: Write data to SD BEFORE returning!
@@ -758,7 +751,7 @@ void manageEmailSending() {
                     // emailRawDataCache is only populated later for attachments
                     
                     // 🔍 DEBUG: Log buffer states (INFO level to bypass suppression)
-                    safeEnviarMensagemVirtual("🔍 Buffer states: useAttach=%d, rawCache=%u, contentToSend=%u, tempSearch=%u", INFO,
+                    sendVirtualMessageFormatted("🔍 Buffer states: useAttach=%d, rawCache=%u, contentToSend=%u, tempSearch=%u", INFO,
                                              useAttach ? 1 : 0, 
                                              (unsigned)emailRawDataCache.length(), 
                                              (unsigned)emailContentToSend.length(), 
@@ -767,17 +760,17 @@ void manageEmailSending() {
                     String dataToWrite;
                     if (useAttach && emailRawDataCache.length() > 0) {
                         dataToWrite = emailRawDataCache; // Use raw cache if available
-                        safeEnviarMensagemVirtual("📋 Using emailRawDataCache for SD write", INFO);
+                        sendVirtualMessageFormatted("📋 Using emailRawDataCache for SD write", INFO);
                     } else if (emailContentToSend.length() > 0) {
                         dataToWrite = emailContentToSend; // Use content (from streaming queue)
-                        safeEnviarMensagemVirtual("📋 Using emailContentToSend for SD write", INFO);
+                        sendVirtualMessageFormatted("📋 Using emailContentToSend for SD write", INFO);
                     } else {
                         dataToWrite = tempSearchContent; // Last resort: use temp search buffer
-                        safeEnviarMensagemVirtual("📋 Using tempSearchContent for SD write", INFO);
+                        sendVirtualMessageFormatted("📋 Using tempSearchContent for SD write", INFO);
                     }
                     
                     if (dataToWrite.length() > 0) {
-                        safeEnviarMensagemVirtual("✍️ Writing matched data to SD before background task... (%u bytes)", INFO, (unsigned)dataToWrite.length());
+                        sendVirtualMessageFormatted("✍️ Writing matched data to SD before background task... (%u bytes)", INFO, (unsigned)dataToWrite.length());
                         
                         // ✅ CRITICAL: Write DIRECTLY to SD file, bypassing buffers AND structure filtering
                         // forceRaw=true ensures data is written as-is without MTF1/AWSE processing or line filtering
@@ -786,14 +779,14 @@ void manageEmailSending() {
                         
                         // Note: logDataToSdcard() is void, so we can't check if it failed
                         // If it fails (mutex timeout), it logs "⚠️ SD WRITE FAILED" internally
-                        safeEnviarMensagemVirtual("✅ SD write call completed (check for failure warnings above)", INFO);
+                        sendVirtualMessageFormatted("✅ SD write call completed (check for failure warnings above)", INFO);
                         
                         // ⚠️ NO FORCE FLUSH NEEDED! 
                         // logDataToSdcard() writes DIRECTLY to file via sdcardWriteData()
                         // It does NOT use circular buffers, so forceSwap is irrelevant
                         // The callback is invoked by sdcardWriteData() immediately after write
                     } else {
-                        safeEnviarMensagemVirtual("⚠️ All email buffers empty, nothing to write to SD!", WARN);
+                        sendVirtualMessageFormatted("⚠️ All email buffers empty, nothing to write to SD!", WARN);
                     }
                     
                     //  Task emailTaskFunction() will process emails with matched operators (via onSdcardDataWritten)
@@ -804,11 +797,11 @@ void manageEmailSending() {
                     emailMatchedRulesToFinalize = "";
                     currentEmailSendingState = EMAIL_IDLE;
                     rs232_blockQueueForEmail = false;
-                    safeEnviarMensagemVirtual("ST: -> EMAIL_IDLE (task background ativa)", DEBUG);
+                    sendVirtualMessageFormatted("ST: -> EMAIL_IDLE (task background ativa)", DEBUG);
                     return;  // ? Sair - task background trata os emails
                 } else {
                     // ❌ NO MATCHED RECIPIENTS → Continue with normal email
-                    safeEnviarMensagemVirtual("ST: SD+Email mode NO MATCH - normal email (all recipients)", INFO);
+                    sendVirtualMessageFormatted("ST: SD+Email mode NO MATCH - normal email (all recipients)", INFO);
                     // Continue to the code below (normal email)
                 }
             }
@@ -826,7 +819,7 @@ void manageEmailSending() {
             // This ensures recipient matching works even without SD card.
             
             if (!sdEnabled) {
-                safeEnviarMensagemVirtual("ST: SD INACTIVE - checking RAM recipient matching...", DEBUG);
+                sendVirtualMessageFormatted("ST: SD INACTIVE - checking RAM recipient matching...", DEBUG);
                 
                 // Use cached content OR emailContentToSend
                 bool useAttach = configManager.getEmailAttachTxt();
@@ -914,7 +907,7 @@ void manageEmailSending() {
                                 
                                 matchedJobs.push_back(job);
                                 
-                                safeEnviarMensagemVirtual("📋 RAM Match: [%.30s...] -> %s (rules: %s)", DEBUG,
+                                sendVirtualMessageFormatted("📋 RAM Match: [%.30s...] -> %s (rules: %s)", DEBUG,
                                                          line.c_str(), job.recipients.c_str(), job.matchedRules.c_str());
                             }
                         }
@@ -924,7 +917,7 @@ void manageEmailSending() {
                     
                     // If matches found, enqueue jobs and clear buffer
                     if (!matchedJobs.empty()) {
-                        safeEnviarMensagemVirtual("✅ RAM Mode: Found %u matched line(s), enqueueing jobs...", INFO, 
+                        sendVirtualMessageFormatted("✅ RAM Mode: Found %u matched line(s), enqueueing jobs...", INFO,
                                                  (unsigned)matchedJobs.size());
                         
                         // Acquire mutex and enqueue jobs
@@ -936,7 +929,7 @@ void manageEmailSending() {
                                     bool removed = false;
                                     for (auto it = ramEmailJobQueue.begin(); it != ramEmailJobQueue.end(); ++it) {
                                         if (!it->processed) {
-                                            safeEnviarMensagemVirtual("⚠️ RAM queue full, removing oldest job", WARN);
+                                            sendVirtualMessageFormatted("⚠️ RAM queue full, removing oldest job", WARN);
                                             ramEmailJobQueue.erase(it);
                                             removed = true;
                                             break;
@@ -951,11 +944,11 @@ void manageEmailSending() {
                             }
                             xSemaphoreGiveRecursive(ramEmailQueueMutex);
                             
-                            safeEnviarMensagemVirtual("✅ Enqueued %u RAM email jobs (queue size: %u)", INFO,
+                            sendVirtualMessageFormatted("✅ Enqueued %u RAM email jobs (queue size: %u)", INFO,
                                                      (unsigned)matchedJobs.size(), 
                                                      (unsigned)ramEmailJobQueue.size());
                         } else {
-                            safeEnviarMensagemVirtual("⚠️ RAM queue mutex timeout, continuing with normal email", WARN);
+                            sendVirtualMessageFormatted("⚠️ RAM queue mutex timeout, continuing with normal email", WARN);
                         }
                         
                         // Clear buffer and return to IDLE (background task will process)
@@ -966,10 +959,10 @@ void manageEmailSending() {
                         emailMatchedRulesToFinalize = "";
                         currentEmailSendingState = EMAIL_IDLE;
                         rs232_blockQueueForEmail = false;
-                        safeEnviarMensagemVirtual("ST: -> EMAIL_IDLE (RAM match task background active)", DEBUG);
+                        sendVirtualMessageFormatted("ST: -> EMAIL_IDLE (RAM match task background active)", DEBUG);
                         return; // Exit - background task handles the emails
                     } else {
-                        safeEnviarMensagemVirtual("ST: RAM mode - no matches found, continuing with normal email", DEBUG);
+                        sendVirtualMessageFormatted("ST: RAM mode - no matches found, continuing with normal email", DEBUG);
                         // No matches - continue to normal email flow below
                     }
                 }
@@ -1038,7 +1031,7 @@ void manageEmailSending() {
                 if (fallbackDest.indexOf('@') > 0) {
                     emailDest = fallbackDest;
                     emailNoRecipientFlag = false;
-                    safeEnviarMensagemVirtual("EMAIL_NO_MATCH: fallback dst=%s", INFO, emailDest.c_str());
+                    sendVirtualMessageFormatted("EMAIL_NO_MATCH: fallback dst=%s", INFO, emailDest.c_str());
                 } else {
                     sendVirtualMessage(String(F("EMAIL_DROPPED: no recipients matched and no fallback destination configured.")), WARN);
                     emailNoRecipientFlag = true;
@@ -1048,7 +1041,7 @@ void manageEmailSending() {
                     isPrinterBusy = false;
                     currentEmailSendingState = EMAIL_FINISHED_FAILURE;
                     rs232_blockQueueForEmail = false;
-                    safeEnviarMensagemVirtual("ST: -> EMAIL_FINISHED_FAILURE (no rcpt)", DEBUG);
+                    sendVirtualMessageFormatted("ST: -> EMAIL_FINISHED_FAILURE (no rcpt)", DEBUG);
                     break;
                 }
             }
@@ -1062,7 +1055,7 @@ void manageEmailSending() {
                 if (emailCycleCount > EMAIL_NUM_CYCLES) { //  Exhausted all cycles
                     sendVirtualMessage(String(F("EMAIL: All attempts failed")), ERROR); //  Final failure log
                     currentEmailSendingState = EMAIL_FINISHED_FAILURE; //  End state
-                    safeEnviarMensagemVirtual("ST: -> EMAIL_FINISHED_FAILURE (ciclos)", DEBUG);
+                    sendVirtualMessageFormatted("ST: -> EMAIL_FINISHED_FAILURE (ciclos)", DEBUG);
                     break; //  Exit
                 }
                 String cycleWaitMsg = String(F("Primeiro ciclo de envio de email falhou. A aguardar "));
@@ -1091,17 +1084,17 @@ void manageEmailSending() {
             if (smtpServer.isEmpty() || String(smtpPort).isEmpty() || smtpUser.isEmpty() || smtpPass.isEmpty()) { //  smtpPort handled as String for consistency
                 sendVirtualMessage(String(F("EMAIL_CFG_ERROR: Incomplete email settings. Aborting.")), ERROR); // Configuration failure
                 currentEmailSendingState = EMAIL_FINISHED_FAILURE; //  End flow
-                safeEnviarMensagemVirtual("ST: -> EMAIL_FINISHED_FAILURE (cfg)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_FINISHED_FAILURE (cfg)", DEBUG);
                 break; //  Abort early
             }
             currentEmailSendingState = EMAIL_CHECK_TRANSPORT; //  Next step: ensure email transport
-            safeEnviarMensagemVirtual("ST: -> EMAIL_CHECK_TRANSPORT", DEBUG);
+            sendVirtualMessageFormatted("ST: -> EMAIL_CHECK_TRANSPORT", DEBUG);
             break;
         }
 
         case EMAIL_CONNECTING_SMTP: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_CONNECTING_SMTP", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_CONNECTING_SMTP", DEBUG);
 
             // Acquire SMTP mutex (protects against concurrent operations with EMAILDAY)
             if (!stateMachineHoldsSmtpMutex) {
@@ -1110,7 +1103,7 @@ void manageEmailSending() {
                     return; 
                 }
                 stateMachineHoldsSmtpMutex = true;
-                safeEnviarMensagemVirtual("SMTP mutex acquired by state machine", DEBUG);
+                sendVirtualMessageFormatted("SMTP mutex acquired by state machine", DEBUG);
             }
 
             // Acquire P3 priority lock (blocks EMAILDAY from starting while state machine is sending)
@@ -1129,7 +1122,7 @@ void manageEmailSending() {
             
             // CRITICAL: Verify allocation succeeded
             if (!smtp || !smtpClient) {
-                safeEnviarMensagemVirtual("ST: SMTP allocation failed (heap: %u)", ERROR, (unsigned)ESP.getFreeHeap());
+                sendVirtualMessageFormatted("ST: SMTP allocation failed (heap: %u)", ERROR, (unsigned)ESP.getFreeHeap());
                 // Release mutex and transition to error state
                 if (stateMachineHoldsSmtpMutex) {
                     smtpUnlock();
@@ -1160,7 +1153,7 @@ void manageEmailSending() {
                 emailConsecutiveFailures++;
                 if(emailConsecutiveFailures >= EMAIL_FAILS_BEFORE_BREAKER){
                     emailBreakerUntil = millis() + EMAIL_BREAKER_COOLDOWN_MS;
-                    safeEnviarMensagemVirtual("EMAIL_BREAKER: pause %lus", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
+                    sendVirtualMessageFormatted("EMAIL_BREAKER: pause %lus", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
                 }
 #endif
                 currentEmailSendingState = EMAIL_START_SENDING;
@@ -1168,7 +1161,7 @@ void manageEmailSending() {
                 break;
             }
             sendVirtualMessage(F("SMTP connected"), INFO);
-            safeEnviarMensagemVirtual("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
+            sendVirtualMessageFormatted("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
             // Reset failure counter after success in critical step
 #if ENABLE_SMTP
             emailConsecutiveFailures = 0;
@@ -1192,7 +1185,7 @@ void manageEmailSending() {
                 emailConsecutiveFailures++;
                 if(emailConsecutiveFailures >= EMAIL_FAILS_BEFORE_BREAKER){
                     emailBreakerUntil = millis() + EMAIL_BREAKER_COOLDOWN_MS;
-                    safeEnviarMensagemVirtual("EMAIL_BREAKER: pause %lus", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
+                    sendVirtualMessageFormatted("EMAIL_BREAKER: pause %lus", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
                 }
 #endif
                 currentEmailSendingState = EMAIL_START_SENDING;
@@ -1200,7 +1193,7 @@ void manageEmailSending() {
                 break;
             }
             sendVirtualMessage(F("SMTP: auth OK"), INFO);
-            safeEnviarMensagemVirtual("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
+            sendVirtualMessageFormatted("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
             // ? Reset contador de falhas ap?s sucesso
 #if ENABLE_SMTP
             emailConsecutiveFailures = 0;
@@ -1275,13 +1268,13 @@ void manageEmailSending() {
             //  (Previous filtering block deliberately removed — see git history for reference.)
 
             currentEmailSendingState = EMAIL_SENDING_MAIN_MESSAGE;
-            safeEnviarMensagemVirtual("ST: -> EMAIL_SENDING_MAIN_MESSAGE", DEBUG);
+            sendVirtualMessageFormatted("ST: -> EMAIL_SENDING_MAIN_MESSAGE", DEBUG);
             break;
         }
 
         case EMAIL_SENDING_MAIN_MESSAGE: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_SENDING_MAIN_MESSAGE", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_SENDING_MAIN_MESSAGE", DEBUG);
 
             // ADAPTED: Using smtp.getMessage() to configure the email
             auto &mainMessage = smtp->getMessage();
@@ -1366,7 +1359,7 @@ void manageEmailSending() {
                 }
             } else {
                 // SD card active: do NOT add a sender, only recipients (rules)
-                safeEnviarMensagemVirtual("SD_ACTIVE: Pulando remetente principal, usando apenas destinat%s (regras)", DEBUG, "?rios");
+                sendVirtualMessageFormatted("SD_ACTIVE: Pulando remetente principal, usando apenas destinat%s (regras)", DEBUG, "?rios");
             }
 
             // Configurar Subject
@@ -1518,7 +1511,7 @@ void manageEmailSending() {
                 }
                 // If main send failed but we have individuals, proceed to try individuals
                 currentEmailSendingState = EMAIL_SENDING_INDIVIDUAL_MESSAGES;
-                safeEnviarMensagemVirtual("ST: -> EMAIL_SENDING_INDIVIDUAL_MESSAGES", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_SENDING_INDIVIDUAL_MESSAGES", DEBUG);
             } else if (!sendSuccess && mainRecipientAdded && foundRecipientsForEmail.size() == 0) {
                 // No main recipients were added and no individuals to try -> treat as failure and retry cycle
                 sendVirtualMessage(String(F("SMTP send failed for main recipient: Unknown or unreported error.")), ERROR);
@@ -1532,19 +1525,19 @@ void manageEmailSending() {
                 }
 #endif
                 currentEmailSendingState = EMAIL_START_SENDING;
-                safeEnviarMensagemVirtual("ST: -> EMAIL_START_SENDING (msg fail)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_START_SENDING (msg fail)", DEBUG);
             } else {
                 // No recipients at all
                 if(!emailNoRecipientFlag){ sendVirtualMessage(String(F("DEBUG_EMAIL: No recipient configured. Aborting send.")), WARN); } // Suprime duplicado
                 currentEmailSendingState = EMAIL_START_SENDING;
-                safeEnviarMensagemVirtual("ST: -> EMAIL_START_SENDING (no rcpt)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_START_SENDING (no rcpt)", DEBUG);
             }
             break;
         }
 
         case EMAIL_SENDING_INDIVIDUAL_MESSAGES: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_SENDING_INDIVIDUAL_MESSAGES", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_SENDING_INDIVIDUAL_MESSAGES", DEBUG);
 
             bool allIndividualSent = true;
             bool sdCardActive = configManager.getSdcardEnabled();
@@ -1724,7 +1717,7 @@ void manageEmailSending() {
                     emailConsecutiveFailures++;
                     if(emailConsecutiveFailures >= EMAIL_FAILS_BEFORE_BREAKER){
                         emailBreakerUntil = millis() + EMAIL_BREAKER_COOLDOWN_MS;
-                        safeEnviarMensagemVirtual("EMAIL_BREAKER: pause %lus", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
+                        sendVirtualMessageFormatted("EMAIL_BREAKER: pause %lus", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
                     }
 #endif
                 }
@@ -1732,24 +1725,24 @@ void manageEmailSending() {
 
             if (allIndividualSent) {
                 currentEmailSendingState = EMAIL_FINISHED_SUCCESS;
-                safeEnviarMensagemVirtual("ST: -> EMAIL_FINISHED_SUCCESS (indiv)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_FINISHED_SUCCESS (indiv)", DEBUG);
             } else {
                 currentEmailSendingState = EMAIL_FINISHED_FAILURE;
-                safeEnviarMensagemVirtual("ST: -> EMAIL_FINISHED_FAILURE (indiv)", DEBUG);
+                sendVirtualMessageFormatted("ST: -> EMAIL_FINISHED_FAILURE (indiv)", DEBUG);
             }
             break;
         }
 
         case EMAIL_FINISHED_SUCCESS: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_FINISHED_SUCCESS", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_FINISHED_SUCCESS", DEBUG);
 
             if (emailMatchedRulesToFinalize.length() > 0) {
                 finalizeMatchedRulesResult(emailMatchedRulesToFinalize, true);
                 emailMatchedRulesToFinalize = "";
             }
 
-            safeEnviarMensagemVirtual("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
+            sendVirtualMessageFormatted("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
 
             // Cleanup: avoid calling ReadyMail message clear here.
             // The internal message may hold stale pointers if the body buffer was reused.
@@ -1795,13 +1788,13 @@ void manageEmailSending() {
             }
 
             currentEmailSendingState = EMAIL_DELAY_BUSY_DEACTIVATION;
-            if (enableDebugLogs) safeEnviarMensagemVirtual("ST: -> EMAIL_DELAY_BUSY_DEACTIVATION (ok)", DEBUG);
+            if (enableDebugLogs) sendVirtualMessageFormatted("ST: -> EMAIL_DELAY_BUSY_DEACTIVATION (ok)", DEBUG);
             busyDeactivationStartTime = currentMillis;
             lastEmailTriggerSource = TRIGGER_NONE;
             emailProcessInitiatedThisCycle = false;
             if (stateMachineHoldsSmtpMutex) { smtpUnlock(); stateMachineHoldsSmtpMutex = false; }
             if (stateMachineHoldsPriorityEmail) { priorityManager().endEmail(); stateMachineHoldsPriorityEmail = false; }
-            safeEnviarMensagemVirtual("ST: init=0 (ok)", DEBUG);
+            sendVirtualMessageFormatted("ST: init=0 (ok)", DEBUG);
             //  Cleanup and resume RS232 after cycle
             if (rs232HoldXonUntilEmailDone && isFlowControlEngaged()) {
                 //  FULL-DRAIN: ensure counter cleanup and open XON only now
@@ -1820,7 +1813,7 @@ void manageEmailSending() {
 
         case EMAIL_FINISHED_FAILURE: {
             // State entry log
-            safeEnviarMensagemVirtual("ST: EMAIL_FINISHED_FAILURE", DEBUG);
+            sendVirtualMessageFormatted("ST: EMAIL_FINISHED_FAILURE", DEBUG);
 
             if (emailMatchedRulesToFinalize.length() > 0) {
                 finalizeMatchedRulesResult(emailMatchedRulesToFinalize, false);
@@ -1829,7 +1822,7 @@ void manageEmailSending() {
 
             sendVirtualMessage(String(F("All email sending attempts failed.")), ERROR);
 
-            safeEnviarMensagemVirtual("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
+            sendVirtualMessageFormatted("DBG: heap=%u", DEBUG, (unsigned)ESP.getFreeHeap());
 
             // Cleanup: avoid calling ReadyMail message clear here.
             // The internal message may hold stale pointers if the body buffer was reused.
@@ -1864,7 +1857,7 @@ void manageEmailSending() {
             }
             if(!emailBreakerUntil){
                 emailBreakerUntil = millis() + EMAIL_BREAKER_COOLDOWN_MS;
-                safeEnviarMensagemVirtual("EMAIL_BREAKER: pause %lus (final)", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
+                sendVirtualMessageFormatted("EMAIL_BREAKER: pause %lus (final)", WARN, (unsigned)(EMAIL_BREAKER_COOLDOWN_MS/1000));
             }
 #endif
 
@@ -1882,13 +1875,13 @@ void manageEmailSending() {
             }
 
             currentEmailSendingState = EMAIL_DELAY_BUSY_DEACTIVATION;
-            if (enableDebugLogs) safeEnviarMensagemVirtual("ST: -> EMAIL_DELAY_BUSY_DEACTIVATION (fail)", DEBUG);
+            if (enableDebugLogs) sendVirtualMessageFormatted("ST: -> EMAIL_DELAY_BUSY_DEACTIVATION (fail)", DEBUG);
             busyDeactivationStartTime = currentMillis;
             lastEmailTriggerSource = TRIGGER_NONE;
             emailProcessInitiatedThisCycle = false;
             if (stateMachineHoldsSmtpMutex) { smtpUnlock(); stateMachineHoldsSmtpMutex = false; }
             if (stateMachineHoldsPriorityEmail) { priorityManager().endEmail(); stateMachineHoldsPriorityEmail = false; }
-            safeEnviarMensagemVirtual("ST: init=0 (fail)", DEBUG);
+            sendVirtualMessageFormatted("ST: init=0 (fail)", DEBUG);
             //  Cleanup and resume RS232 after failure (idempotent)
                 if (isFlowControlEngaged()) { sendRs232Xon(); }
                 //  Also resume the Nano (propagate XON upstream)
@@ -1900,7 +1893,7 @@ void manageEmailSending() {
 
         case EMAIL_DELAY_BUSY_DEACTIVATION: {
             // State entry log
-            if (enableDebugLogs) safeEnviarMensagemVirtual("DBG: EMAIL_DELAY_BUSY_DEACTIVATION", DEBUG);
+            if (enableDebugLogs) sendVirtualMessageFormatted("DBG: EMAIL_DELAY_BUSY_DEACTIVATION", DEBUG);
 
             if (currentMillis - busyDeactivationStartTime >= BUSY_DEACTIVATION_DELAY_MS) {
                 // Release holdBusyDuringEmail and lower BUSY
@@ -1915,7 +1908,7 @@ void manageEmailSending() {
                     holdBusyDuringEmail = false;
                     emulatorShouldBeBusy = false;
                     pauseInternalBufferTransfer = false;
-                    safeEnviarMensagemVirtual("BUSY deactivated after %ums. Transfer resumed.", DEBUG, (unsigned)BUSY_DEACTIVATION_DELAY_MS);
+                    sendVirtualMessageFormatted("BUSY deactivated after %ums. Transfer resumed.", DEBUG, (unsigned)BUSY_DEACTIVATION_DELAY_MS);
                 }
                 currentEmailSendingState = EMAIL_IDLE;
                 //  Restore DEBUG suppression when returning to IDLE
@@ -1925,10 +1918,10 @@ void manageEmailSending() {
                 }
                 // Deactivate the flag when the email process ends
                 isEmailSendingActive = false; 
-                if (enableDebugLogs) safeEnviarMensagemVirtual("ST: -> EMAIL_IDLE (BUSY)", DEBUG);
+                if (enableDebugLogs) sendVirtualMessageFormatted("ST: -> EMAIL_IDLE (BUSY)", DEBUG);
                 lastReceptionTime = currentMillis;
                 emailProcessInitiatedThisCycle = false;
-                if (enableDebugLogs) safeEnviarMensagemVirtual("ST: init=0 (BUSY)", DEBUG);
+                if (enableDebugLogs) sendVirtualMessageFormatted("ST: init=0 (BUSY)", DEBUG);
                 //  Also ensure cleanup here in case previous states were skipped
                 // Nothing to do: without flow control we do not send XON/XOFF
                 rs232ChunkPauseActive = false; rs232ForceLines66NextEmail = false; rs232LineCount = 0;

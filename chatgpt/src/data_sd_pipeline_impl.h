@@ -38,7 +38,7 @@ static bool hasRecipientMatchStreaming(const String &data, String &outMatchedRul
             // DEBUG: Log timestamp removal (ALWAYS VISIBLE at WARN level)
             static unsigned long lastTimestampRemovalLog = 0;
             if (millis() - lastTimestampRemovalLog > 30000) { // Every 30s
-                safeEnviarMensagemVirtual("[RECIP_MATCH] Timestamp prefix removed for matching (len: %d -> %d)", WARN,  (int)data.length(), (int)dataToMatch.length());
+                sendVirtualMessageFormatted("[RECIP_MATCH] Timestamp prefix removed for matching (len: %d -> %d)", WARN,  (int)data.length(), (int)dataToMatch.length());
                 lastTimestampRemovalLog = millis();
             }
         }
@@ -2637,7 +2637,7 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
         // DEBUG: Log buffer entry check (ALWAYS VISIBLE at WARN level for diagnosis)
         static unsigned long lastBufferEntryLog = 0;
         if (millis() - lastBufferEntryLog > 10000) {
-            safeEnviarMensagemVirtual("[STREAM] Buffer entry: checking recipients (data len=%u)", WARN, (unsigned)dataLen);
+            sendVirtualMessageFormatted("[STREAM] Buffer entry: checking recipients (data len=%u)", WARN, (unsigned)dataLen);
             lastBufferEntryLog = millis();
         }
         
@@ -2651,7 +2651,7 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
         
         if (currentHasMatch) {
             // DEBUG: Log recipient match at buffer entry (ALWAYS VISIBLE at WARN level)
-            safeEnviarMensagemVirtual("✅ [STREAM] MATCH at buffer entry! Source=%s, Rules='%.40s', Data: %.30s", WARN, 
+            sendVirtualMessageFormatted("✅ [STREAM] MATCH at buffer entry! Source=%s, Rules='%.40s', Data: %.30s", WARN,
                                      isRS232 ? "RS232" : "LPT", lineMatchedRules.c_str(), dataStr.c_str());
             
             // Prepare data for email: add timestamp if enabled (COPY for email, original stays intact for SD)
@@ -2665,11 +2665,11 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
                     char tsBuf[24];
                     strftime(tsBuf, sizeof(tsBuf), "%Y-%m-%d %H:%M:%S", &timeinfo);
                     emailData = String(tsBuf) + "\t" + dataStr;
-                    safeEnviarMensagemVirtual("[STREAM] Timestamp added to EMAIL COPY: %s", DEBUG, tsBuf);
+                    sendVirtualMessageFormatted("[STREAM] Timestamp added to EMAIL COPY: %s", DEBUG, tsBuf);
                 }
             }
             
-            safeEnviarMensagemVirtual("[STREAM] Original data continues to SD/PSRAM: %.40s", DEBUG, dataStr.c_str());
+            sendVirtualMessageFormatted("[STREAM] Original data continues to SD/PSRAM: %.40s", DEBUG, dataStr.c_str());
             
             if (!streamingEmailPending) {
                 // FIRST match: start accumulation window
@@ -2685,7 +2685,7 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
                 }
                 
                 streamingBufferAppend(emailData);
-                safeEnviarMensagemVirtual("📧 [STREAM] First match! Starting 5s accumulation window (rules='%.40s')",
+                sendVirtualMessageFormatted("📧 [STREAM] First match! Starting 5s accumulation window (rules='%.40s')",
                                          INFO, lineMatchedRules.c_str());
             } else {
                 // Subsequent match: accumulate rules and check buffer limit
@@ -2695,11 +2695,11 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
                     // Within limit: accumulate
                     streamingBufferAppend("\n");
                     streamingBufferAppend(emailData);
-                    safeEnviarMensagemVirtual("[STREAM] Match accumulated (buffer=%u/%u bytes)", DEBUG, 
+                    sendVirtualMessageFormatted("[STREAM] Match accumulated (buffer=%u/%u bytes)", DEBUG,
                                              (unsigned)newSize, (unsigned)MAX_STREAMING_BUFFER_SIZE);
                 } else {
                     // LIMIT REACHED: enqueue current buffer and start new cycle
-                    safeEnviarMensagemVirtual("⚠️ [STREAM] 64KB limit! Enqueuing %u bytes (rules='%.40s')", INFO,
+                    sendVirtualMessageFormatted("⚠️ [STREAM] 64KB limit! Enqueuing %u bytes (rules='%.40s')", INFO,
                                              (unsigned)streamingEmailBuffer.size(),
                                              streamingMatchedRulesAccum.c_str());
                     enqueueStreamingEmail(streamingBufferToString(), streamingMatchedRulesAccum);
@@ -2724,7 +2724,7 @@ static void addDataToSdcardBufferTimestampedRaw(bool isRS232, const char* data, 
         // Check if 5s elapsed since first match
         if (streamingEmailPending && (now - firstMatchTimestamp) >= 5000) {
             if (!streamingEmailBuffer.empty()) {
-                safeEnviarMensagemVirtual("⏰ [STREAM] 5s timeout! rules='%.60s' Enqueuing %u bytes", INFO,
+                sendVirtualMessageFormatted("⏰ [STREAM] 5s timeout! rules='%.60s' Enqueuing %u bytes", INFO,
                                          streamingMatchedRulesAccum.c_str(),
                                          (unsigned)streamingEmailBuffer.size());
                 enqueueStreamingEmail(streamingBufferToString(), streamingMatchedRulesAccum);

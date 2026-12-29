@@ -26,8 +26,6 @@ void handleWifiDisablePost(HttpRequest& req, HttpResponse& res);
 void networkStopWifiRadio();
 // Enable WiFi (clear flag)
 void handleWifiEnablePost(HttpRequest& req, HttpResponse& res);
-// Clear AP lock
-void handleClearApLockPost(HttpRequest& req, HttpResponse& res);
 // Access Point config GET
 void handleAccessPointConfigGet(HttpRequest& req, HttpResponse& res);
 // Access Point config POST

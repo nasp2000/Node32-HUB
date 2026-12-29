@@ -51,7 +51,6 @@
   #define SYSTEM_STATUS_HAVE_PSRAM_API 0
 #endif
 
-extern unsigned long wifiReconnectCount;
 extern unsigned long bootTime;
 extern volatile int activeHtmlSessions;
 extern PsramCircularBuffer<uint8_t> bufferDados;
@@ -672,8 +671,8 @@ inline void fillSystemStatusJson(JsonDocument& out, SystemStatusPayloadState& st
     }
 
     out["hybrid_wifi_state"] = getCurrentHybridStateValue();
+    out["hybrid_wifi_state_name"] = wifiHybridStateName(getCurrentHybridStateValue());
     out["ap_active"] = apActive;
-    out["ap_lock"] = apLockedUntilReboot;
     out["telnet_active"] = wifiConnected && configManager.getTelnetEnabled();
 
     out["firmware_version"] = FIRMWARE_VERSION;

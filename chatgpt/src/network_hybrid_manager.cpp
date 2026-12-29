@@ -22,32 +22,78 @@ unsigned long hybridBootTime = 0;
 unsigned long staConnectedTime = 0;
 unsigned long staDisconnectedStartTime = 0;
 bool staWasConnected = false;
-unsigned long hybridBootTimeout;
-unsigned long staStableTime;
-unsigned long staRecoveryTimeout;
+unsigned long hybridBootTimeout = 60000;
+unsigned long staRecoveryTimeout = 10000;
 int staReconnectAttempts = 0;
 unsigned long lastStaRetryTime = 0;
+unsigned long wifiReconnectCount = 0;
 
-extern int performCachedWiFiScan(bool forceNew);
-extern bool getCachedScanResult(int index, String& ssid, int32_t& rssi, wifi_auth_mode_t& encryption);
-extern unsigned long lastScanTime;
-extern const unsigned long WIFI_DISCONNECT_FALLBACK_SCAN_DELAY;
-extern const unsigned long WIFI_RETRY_OTHER_NETWORK_COOLDOWN;
-extern unsigned long lastFallbackScanAttempt;
-extern int lastTriedAltNetworkIndex;
+static bool staConnectPending = false;
+static String pendingStaSsid;
+static String pendingStaPassword;
+static bool staRequestLogPending = false;
 
-static void applyApLatencyTuning() {
-#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
-    // P4 uses the C6 companion for WiFi; disable modem sleep via Arduino facade.
-    WiFi.setSleep(false);
+int getCurrentHybridStateValue() { return (int)currentHybridState; }
+
+void hybridRequestStaConnect(const String& targetSsid, const String& targetPassword) {
+#if ENABLE_WIFI!=1
+    (void)targetSsid;
+    (void)targetPassword;
 #else
-    // Disable modem sleep and force HT20 for stable AP browsing latency.
-    esp_wifi_set_ps(WIFI_PS_NONE);
-    esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20);
+    if (configManager.getWifiDisabled()) return;
+    if (targetSsid.length() == 0) return;
+    pendingStaSsid = targetSsid;
+    pendingStaPassword = targetPassword;
+    staConnectPending = true;
 #endif
 }
 
-int getCurrentHybridStateValue() { return (int)currentHybridState; }
+static bool findSavedCredential(const String& targetSsid, String& outPassword) {
+    for (const auto& net : savedNetworks) {
+        if (net.ssid == targetSsid) {
+            outPassword = net.password;
+            return true;
+        }
+    }
+    if (ssid.length() > 0 && ssid == targetSsid) {
+        outPassword = password;
+        return true;
+    }
+    return false;
+}
+
+static bool beginStaWithCreds(const String& targetSsid, const String& targetPassword, bool countReconnect) {
+    if (targetSsid.length() == 0) return false;
+    sendVirtualMessageFormatted("STA: %s", INFO, targetSsid.c_str());
+    WiFi.begin(targetSsid.c_str(), targetPassword.c_str());
+    if (countReconnect) wifiReconnectCount++;
+    return true;
+}
+
+// Deterministic STA retry: prefer the last connected SSID when asked, else
+// best scanned saved network, first saved profile, or legacy ssid/password.
+static bool hybridRetrySta(bool allowScan, bool preferCurrent, bool countReconnect) {
+    if (preferCurrent && currentConnectedSSID.length() > 0) {
+        String savedPass;
+        if (findSavedCredential(currentConnectedSSID, savedPass)) {
+            return beginStaWithCreds(currentConnectedSSID, savedPass, countReconnect);
+        }
+    }
+    WifiNetwork* bestNetwork = allowScan ? findBestAvailableNetworkPtr() : nullptr;
+    WiFiRetrySource source = wifiSelectRetrySource(bestNetwork != nullptr,
+                                                   (int)savedNetworks.size(),
+                                                   ssid.length() > 0);
+    switch (source) {
+        case WIFI_RETRY_BEST_SCAN:
+            return beginStaWithCreds(bestNetwork->ssid, bestNetwork->password, countReconnect);
+        case WIFI_RETRY_SAVED_FIRST:
+            return beginStaWithCreds(savedNetworks[0].ssid, savedNetworks[0].password, countReconnect);
+        case WIFI_RETRY_LEGACY:
+            return beginStaWithCreds(ssid, password, countReconnect);
+        default:
+            return false;
+    }
+}
 
 void startHybridWiFiConnection() {
 #if ENABLE_WIFI!=1
@@ -61,9 +107,11 @@ void startHybridWiFiConnection() {
         return;
     }
 
+    loadAccessPointConfig();
+
     if (forceAPMode) {
         sendVirtualMessage(F("WiFi hybrid bypassed: forced AP mode"), INFO);
-        startAccessPoint();
+        startAccessPoint(false);
         currentHybridState = HYBRID_AP_ONLY;
         hybridBootTime = millis();
         staConnectedTime = 0;
@@ -96,12 +144,7 @@ void startHybridWiFiConnection() {
     if (!hasSavedNetworks) {
         // No saved networks — pure AP only
         sendVirtualMessage(F("No saved networks; pure AP"), INFO);
-        WiFi.disconnect(false);
-        yield();
-        WiFi.mode(WIFI_AP);
-        yield();
-        applyApLatencyTuning();
-        startAccessPoint();
+        startAccessPoint(false);
         currentHybridState = HYBRID_AP_ONLY;
         hybridBootTime = millis();
         staConnectedTime = 0;
@@ -111,52 +154,34 @@ void startHybridWiFiConnection() {
         return;
     }
 
-    // Start AP
-    String apSSID = configManager.getAccessPointSSID();
-    String apPassword = configManager.getAccessPointPassword();
-    if (apSSID.isEmpty()) apSSID = "NODE32-HUB";
-    if (apPassword.isEmpty()) apPassword = "";
-
-    WiFi.mode(WIFI_AP_STA);   // first driver init (esp_wifi_init + AP/STA netifs)
-    delay(300);
-    heapTraceMark("wifi_mode");   // A5
-
-    bool apResult = WiFi.softAP(apSSID.c_str(), apPassword.c_str(), 6, 0, 4);
-    if (!apResult) {
-        delay(1000);
-        apResult = WiFi.softAP(apSSID.c_str(), apPassword.c_str(), 11, 0, 2);
-    }
-    if (apResult) {
-        apActive = true;
-        applyApLatencyTuning();
-        safeEnviarMensagemVirtual("AP: %s", INFO, apSSID.c_str());
-    } else {
-        sendVirtualMessage(F("AP failed; retry later"), WARN);
-    }
+    startAccessPoint(true);
     heapTraceMark("wifi_ap");   // A5: softAP + DHCP server + beacon buffers
 
     // Start STA connection attempt
     WifiNetwork* bestNetwork = findBestAvailableNetworkPtr();
     heapTraceMark("wifi_scan");   // A5: async scan + PSRAM cache (driver scan buffers)
-    if (bestNetwork != nullptr) {
-        safeEnviarMensagemVirtual("STA: %s", INFO, bestNetwork->ssid.c_str());
-        WiFi.begin(bestNetwork->ssid.c_str(), bestNetwork->password.c_str());
-    } else if (ssid.length() > 0) {
-        safeEnviarMensagemVirtual("Legacy STA: %s", INFO, ssid.c_str());
+    WiFiRetrySource source = wifiSelectRetrySource(bestNetwork != nullptr,
+                                                   (int)savedNetworks.size(),
+                                                   ssid.length() > 0);
+    if (source == WIFI_RETRY_BEST_SCAN) {
+        beginStaWithCreds(bestNetwork->ssid, bestNetwork->password, false);
+    } else if (source == WIFI_RETRY_SAVED_FIRST) {
+        beginStaWithCreds(savedNetworks[0].ssid, savedNetworks[0].password, false);
+    } else if (source == WIFI_RETRY_LEGACY) {
+        sendVirtualMessageFormatted("Legacy STA: %s", INFO, ssid.c_str());
         WiFi.begin(ssid.c_str(), password.c_str());
         addOrUpdateNetwork(ssid, password);
     }
     heapTraceMark("wifi_sta");   // A5: WiFi.begin() — STA connect path
 
-    // Go to boot state — 60s timeout, async
     currentHybridState = HYBRID_BOOT_AP_STA;
     hybridBootTime = millis();
-    hybridBootTimeout = 60000;
     staConnectedTime = 0;
     staDisconnectedStartTime = 0;
     staWasConnected = false;
     staReconnectAttempts = 0;
-    safeEnviarMensagemVirtual("AP+STA: 60s to connect", INFO);
+    staRequestLogPending = false;
+    sendVirtualMessageFormatted("AP+STA: %lu s to connect", INFO, (unsigned long)(hybridBootTimeout / 1000));
 #endif
 }
 
@@ -164,17 +189,45 @@ void manageHybridWiFiMode() {
 #if ENABLE_WIFI!=1
     return;
 #else
+    if (configManager.getWifiDisabled()) return;
     if (WiFi.getMode() == WIFI_OFF) return;
 
-    if (forceAPMode) {
-        if (WiFi.getMode() != WIFI_AP) {
+    unsigned long now = millis();
+
+    if (staConnectPending) {
+        staConnectPending = false;
+        String targetSsid = pendingStaSsid;
+        String targetPassword = pendingStaPassword;
+        pendingStaSsid = "";
+        pendingStaPassword = "";
+        if (targetSsid.length() > 0 && !configManager.getWifiDisabled()) {
+            if (forceAPMode) {
+                forceAPMode = false;
+                sendVirtualMessage(F("Leaving forced AP mode for STA switch"), INFO);
+            }
+            sendVirtualMessage(String(F("STA switch: ")) + targetSsid, INFO);
             WiFi.disconnect(false);
             yield();
-            WiFi.mode(WIFI_AP);
+            WiFi.mode(apActive ? WIFI_AP_STA : WIFI_STA);
             yield();
-            applyApLatencyTuning();
+            WiFi.begin(targetSsid.c_str(), targetPassword.c_str());
+            wifiReconnectCount++;
+            currentHybridState = HYBRID_BOOT_AP_STA;
+            hybridBootTime = now;
+            staConnectedTime = 0;
+            staDisconnectedStartTime = 0;
+            staWasConnected = false;
+            staReconnectAttempts = 0;
+            staRequestLogPending = true;
+            return;
         }
-        apActive = true;
+    }
+
+    if (forceAPMode) {
+        if ((!apActive || WiFi.getMode() != WIFI_AP) &&
+            (lastAPAttemptTime == 0 || now - lastAPAttemptTime >= 60000)) {
+            startAccessPoint(false);
+        }
         currentHybridState = HYBRID_AP_ONLY;
         staConnectedTime = 0;
         staDisconnectedStartTime = 0;
@@ -182,13 +235,12 @@ void manageHybridWiFiMode() {
         return;
     }
 
-    unsigned long now = millis();
     bool staHasIP = (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0,0,0,0));
     yield();
 
     switch (currentHybridState) {
 
-        // ── BOOT: AP+STA, 60s timeout ──────────────────────────────────
+        // ── BOOT: AP+STA, boot_timeout window ─────────────────────────
         case HYBRID_BOOT_AP_STA:
             if (staHasIP) {
                 sendVirtualMessage(String(F("STA ok -> disable AP")), INFO);
@@ -202,15 +254,20 @@ void manageHybridWiFiMode() {
                 staDisconnectedStartTime = 0;
                 staReconnectAttempts = 0;
                 currentConnectedSSID = WiFi.SSID();
+                if (staRequestLogPending) {
+                    logHybridStaReconnectEvent("request", true);
+                    staRequestLogPending = false;
+                }
             } else if (now - hybridBootTime >= hybridBootTimeout) {
                 sendVirtualMessage(F("STA timeout -> AP only"), INFO);
-                WiFi.disconnect(false);
-                WiFi.mode(WIFI_AP);
-                applyApLatencyTuning();
-                apActive = true;
+                startAccessPoint(false);
                 currentHybridState = HYBRID_AP_ONLY;
                 lastStaRetryTime = now;
                 staReconnectAttempts = 0;
+                staConnectedTime = 0;
+                staDisconnectedStartTime = 0;
+                staWasConnected = false;
+                staRequestLogPending = false;
             }
             break;
 
@@ -223,7 +280,9 @@ void manageHybridWiFiMode() {
                     staDisconnectedStartTime = now;
                     staReconnectAttempts = 0;
                     sendVirtualMessage(F("STA lost; retry 1/3"), WARN);
-                    WiFi.begin();
+                    if (!hybridRetrySta(false, true, true)) {
+                        sendVirtualMessage(F("STA retry skipped: no credentials"), WARN);
+                    }
                     break;
                 }
 
@@ -232,20 +291,19 @@ void manageHybridWiFiMode() {
                 if (elapsed >= 60000 && elapsed < 120000 && staReconnectAttempts < 1) {
                     staReconnectAttempts = 1;
                     sendVirtualMessage(F("STA retry 2/3"), INFO);
-                    WiFi.begin();
+                    if (!hybridRetrySta(false, true, true)) {
+                        sendVirtualMessage(F("STA retry skipped: no credentials"), WARN);
+                    }
                 } else if (elapsed >= 120000 && elapsed < 180000 && staReconnectAttempts < 2) {
                     staReconnectAttempts = 2;
                     sendVirtualMessage(F("STA retry 3/3"), INFO);
-                    WiFi.begin();
+                    if (!hybridRetrySta(false, true, true)) {
+                        sendVirtualMessage(F("STA retry skipped: no credentials"), WARN);
+                    }
                 } else if (elapsed >= 180000 && staReconnectAttempts < 3) {
                     staReconnectAttempts = 3;
                     sendVirtualMessage(F("STA failed 3x; enabling AP"), WARN);
-                    WiFi.mode(WIFI_AP_STA);
-                    String as = configManager.getAccessPointSSID();
-                    String ap = configManager.getAccessPointPassword();
-                    if (as.isEmpty()) as = "NODE32-HUB";
-                    WiFi.softAP(as.c_str(), ap.c_str());
-                    apActive = true;
+                    startAccessPoint(true);
                     currentHybridState = HYBRID_RECOVERY_AP_STA;
                     lastStaRetryTime = now;
                 }
@@ -261,33 +319,44 @@ void manageHybridWiFiMode() {
                 WiFi.mode(WIFI_STA);
                 apActive = false;
                 currentHybridState = HYBRID_STA_ONLY;
+                staWasConnected = true;
+                staConnectedTime = 0;
                 staDisconnectedStartTime = 0;
                 staReconnectAttempts = 0;
                 currentConnectedSSID = WiFi.SSID();
             } else if (now - lastStaRetryTime >= 300000) {
                 lastStaRetryTime = now;
                 sendVirtualMessage(F("AP+STA: retrying (5min)"), INFO);
-                WiFi.begin();
+                if (!apActive) {
+                    startAccessPoint(true);
+                }
+                if (!hybridRetrySta(false, true, true)) {
+                    sendVirtualMessage(F("STA retry skipped: no credentials"), WARN);
+                }
             }
             break;
 
         // ── AP ONLY: pure AP, no STA overlap ──────────────────────────
         case HYBRID_AP_ONLY: {
             bool hasNets = (!savedNetworks.empty() || ssid.length() > 0);
+            if (!apActive && (lastAPAttemptTime == 0 || now - lastAPAttemptTime >= 60000)) {
+                sendVirtualMessage(F("AP: retrying AP start"), INFO);
+                startAccessPoint(false);
+            }
             if (!hasNets) break;
 
             if (now - lastStaRetryTime >= 300000) {
                 lastStaRetryTime = now;
                 sendVirtualMessage(F("AP: brief STA check..."), INFO);
-                // AP off, STA only, 10s to connect
+                // AP off, STA only, brief retry window
                 WiFi.softAPdisconnect(true);
                 delay(50);
                 WiFi.mode(WIFI_STA);
                 apActive = false;
-                if (savedNetworks.size() > 0) {
-                    WiFi.begin(savedNetworks[0].ssid.c_str(), savedNetworks[0].password.c_str());
-                } else if (ssid.length() > 0) {
-                    WiFi.begin(ssid.c_str(), password.c_str());
+                if (!hybridRetrySta(true, false, true)) {
+                    sendVirtualMessage(F("AP: no STA credentials; staying AP only"), WARN);
+                    startAccessPoint(false);
+                    break;
                 }
                 currentHybridState = HYBRID_AP_RETRY_STA;
                 hybridBootTime = now;
@@ -295,24 +364,23 @@ void manageHybridWiFiMode() {
             break;
         }
 
-        // ── AP RETRY STA: 10s window, AP off ──────────────────────────
+        // ── AP RETRY STA: sta_recovery_timeout window, AP off ─────────
         case HYBRID_AP_RETRY_STA:
             if (staHasIP) {
                 sendVirtualMessage(F("AP retry: STA OK"), INFO);
                 currentHybridState = HYBRID_STA_ONLY;
                 staWasConnected = true;
+                staConnectedTime = 0;
+                staDisconnectedStartTime = 0;
+                staReconnectAttempts = 0;
                 currentConnectedSSID = WiFi.SSID();
-            } else if (now - hybridBootTime >= 10000) {
+            } else if (now - hybridBootTime >= staRecoveryTimeout) {
                 sendVirtualMessage(F("AP retry: no network"), INFO);
-                WiFi.disconnect(false);
-                WiFi.mode(WIFI_AP);
-                applyApLatencyTuning();
-                String as = configManager.getAccessPointSSID();
-                String ap = configManager.getAccessPointPassword();
-                if (as.isEmpty()) as = "NODE32-HUB";
-                WiFi.softAP(as.c_str(), ap.c_str());
-                apActive = true;
+                startAccessPoint(false);
                 currentHybridState = HYBRID_AP_ONLY;
+                staConnectedTime = 0;
+                staDisconnectedStartTime = 0;
+                staWasConnected = false;
             }
             break;
     }

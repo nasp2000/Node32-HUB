@@ -19,12 +19,12 @@ void setRS232BaudrateByIndex(int idx) {
         rs232_baudrate = RS232_BAUDRATES[idx]; // Set the new baudrate.
         if (rs232_enabled) { // Se o RS232 estiver ativado.
             RS232.updateBaudRate(rs232_baudrate); // Update baudrate.
-            safeEnviarMensagemVirtual("RS232 baud=%d", INFO, rs232_baudrate);
+            sendVirtualMessageFormatted("RS232 baud=%d", INFO, rs232_baudrate);
 
 
         }
     } else { // Se o indice for invalido.
-    safeEnviarMensagemVirtual("RS232 invalid idx: %d", ERROR, idx);
+    sendVirtualMessageFormatted("RS232 invalid idx: %d", ERROR, idx);
     }
 }
 #endif // ENABLE_RS232
@@ -59,9 +59,9 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             size_t psram_free = (size_t)ESP.getFreePsram();
             size_t psram_used = psram_total > psram_free ? (psram_total - psram_free) : 0;
             if (psram_total == 0) {
-                safeEnviarMensagemVirtual("PSRAM: not detected", WARN);
+                sendVirtualMessageFormatted("PSRAM: not detected", WARN);
             } else {
-                safeEnviarMensagemVirtual("PSRAM: %u KB total | %u KB free | %u KB used", INFO, (unsigned)(psram_total/1024), (unsigned)(psram_free/1024), (unsigned)(psram_used/1024));
+                sendVirtualMessageFormatted("PSRAM: %u KB total | %u KB free | %u KB used", INFO, (unsigned)(psram_total/1024), (unsigned)(psram_free/1024), (unsigned)(psram_used/1024));
             }
         }
 #else
@@ -72,20 +72,20 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             if (psram_total > 0) {
                 size_t psram_free = ESP.getFreePsram();
                 size_t psram_used = psram_total > psram_free ? (psram_total - psram_free) : 0;
-                safeEnviarMensagemVirtual("PSRAM: %u KB total | %u KB free | %u KB used (API Arduino)", INFO, (unsigned)(psram_total/1024), (unsigned)(psram_free/1024), (unsigned)(psram_used/1024));
+                sendVirtualMessageFormatted("PSRAM: %u KB total | %u KB free | %u KB used (API Arduino)", INFO, (unsigned)(psram_total/1024), (unsigned)(psram_free/1024), (unsigned)(psram_used/1024));
             } else {
                 // More detailed information to aid diagnostics
                 #if HAVE_PSRAM_FLAG && !HAVE_PSRAM_HEADERS
-                    safeEnviarMensagemVirtual("PSRAM: partial support (using Arduino ESP32 API). ESP-IDF headers missing", INFO);
+                    sendVirtualMessageFormatted("PSRAM: partial support (using Arduino ESP32 API). ESP-IDF headers missing", INFO);
                 #elif !HAVE_PSRAM_FLAG
-                    safeEnviarMensagemVirtual("PSRAM: not detected. Add -DBOARD_HAS_PSRAM to platformio.ini if board has PSRAM", INFO);
+                    sendVirtualMessageFormatted("PSRAM: not detected. Add -DBOARD_HAS_PSRAM to platformio.ini if board has PSRAM", INFO);
                 #else
-                    safeEnviarMensagemVirtual("PSRAM: not detected", INFO);
+                    sendVirtualMessageFormatted("PSRAM: not detected", INFO);
                 #endif
             }
         }
   #else
-        safeEnviarMensagemVirtual("PSRAM: platform not supported", WARN);
+        sendVirtualMessageFormatted("PSRAM: platform not supported", WARN);
   #endif
 #endif
     nanoBridgeBegin(); // Start UART bridge with the Nano
@@ -106,7 +106,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
         
         {
             String systemName = configManager.getSystemName();
-            safeEnviarMensagemVirtual("System: '%s' | SD files: %s_DD-MM-YYYY.txt", INFO, systemName.c_str(), systemName.c_str());
+            sendVirtualMessageFormatted("System: '%s' | SD files: %s_DD-MM-YYYY.txt", INFO, systemName.c_str(), systemName.c_str());
         }
         
         // 📊 Load storage stats from NVS (write counters for NVS/Flash partitions)
@@ -117,7 +117,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             size_t dram_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
             size_t dram_largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
             float frag = (dram_free > 0) ? (100.0f - ((float)dram_largest * 100.0f / (float)dram_free)) : 0.0f;
-            safeEnviarMensagemVirtual("Heap: %u KB free, largest %u KB, frag %.0f%%", INFO,
+            sendVirtualMessageFormatted("Heap: %u KB free, largest %u KB, frag %.0f%%", INFO,
                                      (unsigned)(dram_free/1024), (unsigned)(dram_largest/1024), frag);
         }
 
@@ -202,7 +202,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             mbCfg.stopBits = mbSec["rtu_stop_bits"] | (uint8_t)1;
             mbCfg.dePin    = mbSec["rtu_de_pin"]    | (int8_t)-1;
             modbusRtuBegin(mbCfg);
-            safeEnviarMensagemVirtual("✅ Modbus RTU: UART1 @%u baud 8%c%d (auto-DE)", INFO,
+            sendVirtualMessageFormatted("✅ Modbus RTU: UART1 @%u baud 8%c%d (auto-DE)", INFO,
                                       (unsigned)mbCfg.baud, mbCfg.parity, (int)mbCfg.stopBits);
         }
 
@@ -238,7 +238,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
                     }
                 );
                 modbusPollBegin(g_modbusDevices, devCount);
-                safeEnviarMensagemVirtual("✅ Modbus poll task: %u device(s) (RTU=%s)", INFO,
+                sendVirtualMessageFormatted("✅ Modbus poll task: %u device(s) (RTU=%s)", INFO,
                                          (unsigned)devCount, mbRtuEn ? "yes" : "no");
             } else {
                 sendVirtualMessage(F("ℹ️ Modbus: no devices configured, poll task not started"), INFO);
@@ -257,7 +257,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             int8_t   dePin    = mbSec["rtu_de_pin"]| (int8_t)-1;
             uint32_t slaveBaud= mbSec["rtu_baud"]  | (uint32_t)9600;
             modbusSlaveBegin(slaveId, slaveRtu, slaveTcp, dePin, slaveBaud, 502);
-            safeEnviarMensagemVirtual("✅ Modbus slave started: ID=%u%s%s", INFO,
+            sendVirtualMessageFormatted("✅ Modbus slave started: ID=%u%s%s", INFO,
                                       (unsigned)slaveId,
                                       slaveRtu ? " RTU" : "",
                                       slaveTcp ? " TCP:502" : "");
@@ -305,7 +305,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
 #if SCREEN_TYPE == 3
     T7LOG("boot: wifi...");
 #endif
-    if(fullBoot && ENABLE_WIFI==1){ connectToWiFi(); }
+    if(fullBoot && ENABLE_WIFI==1){ startHybridWiFiConnection(); }
 #if SCREEN_TYPE == 3
     T7LOG("boot: wifi done");
 #endif
@@ -321,7 +321,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
 #endif
         
         // Wait for NTP sync (max 10 seconds)
-        safeEnviarMensagemVirtual("NTP: synchronizing with %s...", INFO, ntpServer.c_str());
+        sendVirtualMessageFormatted("NTP: synchronizing with %s...", INFO, ntpServer.c_str());
         int ntpRetries = 0;
         time_t now = 0;
         while(now < 100000 && ntpRetries < 20) { // Check for valid epoch (>100k = after 1970)
@@ -338,7 +338,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             localtime_r(&now, &timeinfo);
             char buf[64];
             strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S %Z", &timeinfo);
-            safeEnviarMensagemVirtual("NTP OK: %s", INFO, buf);
+            sendVirtualMessageFormatted("NTP OK: %s", INFO, buf);
             
             // ✅ Initialize crash logger AFTER NTP sync (ensures correct log filename)
             // Log file: /Log/YYYY-MM-DD.txt (e.g., /Log/2026-02-08.txt)
@@ -406,7 +406,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             diagBootDumpToLog();
             heapTraceMark("ntp_log");   // A8: crash-logger + log header + boot snapshot + debug writer
         } else {
-            safeEnviarMensagemVirtual("NTP FAILED: invalid time after %d attempts", WARN, ntpRetries);
+            sendVirtualMessageFormatted("NTP FAILED: invalid time after %d attempts", WARN, ntpRetries);
         }
 #if SCREEN_TYPE == 3
         T7LOG("boot: NTP done");
@@ -417,7 +417,7 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
     // Configure RS232 (consolidated immediate application)
     // Redundant applyRS232Config call removed (already applied at startup)
     
-    // connectToWiFi() already called above (before NTP block) so WiFi is up by now.
+    // startHybridWiFiConnection() already called above (before NTP block) so WiFi is up by now.
 
     if(fullBoot){ // Only during full boot
 #if SCREEN_TYPE == 3
@@ -498,12 +498,12 @@ void applyRS232Config() { // Apply RS232 configs or perform startup if first run
             size_t dram_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
             size_t psram_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
             
-            safeEnviarMensagemVirtual("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", INFO);
-            safeEnviarMensagemVirtual("HEAP DIAGNOSTIC (after web server init):", INFO);
-            safeEnviarMensagemVirtual("DRAM Free: %u KB | PSRAM Free: %u KB", INFO, 
+            sendVirtualMessageFormatted("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", INFO);
+            sendVirtualMessageFormatted("HEAP DIAGNOSTIC (after web server init):", INFO);
+            sendVirtualMessageFormatted("DRAM Free: %u KB | PSRAM Free: %u KB", INFO,
                                      (unsigned)(dram_free/1024), 
                                      (unsigned)(psram_free/1024));
-            safeEnviarMensagemVirtual("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", INFO);
+            sendVirtualMessageFormatted("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", INFO);
         }
         if (enableDebugLogs) {
             Serial.print("[DIAG] free_heap after server.begin(): ");
