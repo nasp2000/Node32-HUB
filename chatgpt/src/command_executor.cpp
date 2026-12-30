@@ -28,6 +28,7 @@
 #if ENABLE_WIFI == 1
 #include "network_saved_profiles.h"
 #include "network_hybrid_manager.h"
+#include "network_access_point.h"
 #endif
 
 extern ConfigManager configManager;
