@@ -1,6 +1,7 @@
 #include "network_manual_switch.h"
 
 #include "commands.h"
+#include "coordinator_hooks.h"
 #include "network_hybrid_manager.h"
 #include "network_runtime_state.h"
 #include "network_saved_profiles.h"
