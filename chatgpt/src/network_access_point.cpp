@@ -4,8 +4,9 @@
 #include <WiFi.h>
 // Direct driver calls (stop/deinit/init/set_ps/set_bandwidth) are not available
 // on ESP32-P4 where WiFi is delegated to the C6 companion chip via SDIO.
-#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
 #include <esp_wifi.h>
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
+#include "esp_hosted.h"
 #endif
 
 #include "config_manager_runtime.h"
@@ -35,15 +36,63 @@ static void applyApLatencyTuning() {
 #endif
 }
 
-static void resetWiFiStack() {
+bool resetWiFiStack() {
 #if ENABLE_WIFI!=1
-    return;
+    return true;
 #elif defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
-    // P4 WiFi runs on the C6 companion via SDIO. The Arduino remote-WiFi
-    // WIFI_OFF -> mode() path fails on the second esp_hosted_sdio_set_config()
-    // ("Transport already initialized ... reconfiguring not allowed"); keep
-    // the safe skip until a real C6 reset path is implemented.
-    sendVirtualMessage(F("WiFi stack reset skipped on P4 (C6 SDIO)"), INFO);
+    // P4 WiFi runs on the C6 companion via SDIO. Deinit only the WiFi driver and
+    // esp-hosted transport (keep Arduino's low-level init flag), pulse the C6
+    // reset GPIO, then re-init esp-hosted directly so esp_hosted_sdio_set_config
+    // is not called a second time (it refuses reconfiguration).
+    sendVirtualMessage(F("Full WiFi/C6 stack reset..."), WARN);
+    wifi_mode_t prevMode = WiFi.getMode();
+    WiFi.softAPdisconnect(true);
+    WiFi.disconnect(false);
+    stopMdns();
+    esp_err_t stopErr = esp_wifi_stop();
+    esp_err_t wifiDeinitErr = esp_wifi_deinit();
+    int hostDeinitErr = esp_hosted_deinit();
+
+#ifndef CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE
+#define CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE 54
+#endif
+    pinMode(CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE, OUTPUT);
+    digitalWrite(CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE, HIGH);
+    delay(100);
+    digitalWrite(CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE, LOW);
+    delay(1500);
+
+    int hostInitErr = esp_hosted_init();
+    int connectErr = (hostInitErr == 0) ? esp_hosted_connect_to_slave() : hostInitErr;
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    cfg.nvs_enable = false;
+    if (!WiFi.useStaticBuffers()) {
+        cfg.static_tx_buf_num = 0;
+        cfg.dynamic_tx_buf_num = 32;
+        cfg.tx_buf_type = 1;
+        cfg.cache_tx_buf_num = 4;
+        cfg.static_rx_buf_num = 4;
+        cfg.dynamic_rx_buf_num = 32;
+    }
+    esp_err_t wifiInitErr = (hostInitErr == 0 && connectErr == 0) ? esp_wifi_init(&cfg) : ESP_FAIL;
+    esp_err_t modeErr = ESP_FAIL;
+    esp_err_t startErr = ESP_FAIL;
+    wifi_mode_t restoreMode = (prevMode == WIFI_AP || prevMode == WIFI_AP_STA) ? prevMode : WIFI_STA;
+    if (wifiInitErr == ESP_OK) {
+        esp_wifi_set_storage(WIFI_STORAGE_RAM);
+        modeErr = esp_wifi_set_mode(restoreMode);
+        startErr = esp_wifi_start();
+    }
+    bool ok = (stopErr == ESP_OK || stopErr == ESP_ERR_WIFI_NOT_STARTED) &&
+              (wifiDeinitErr == ESP_OK || wifiDeinitErr == ESP_ERR_WIFI_NOT_INIT) &&
+              hostDeinitErr == ESP_OK && hostInitErr == ESP_OK && connectErr == ESP_OK &&
+              wifiInitErr == ESP_OK && modeErr == ESP_OK && startErr == ESP_OK;
+    sendVirtualMessageFormatted("P4 reset: stop=%d wifideinit=%d hostdeinit=%d hostinit=%d connect=%d wifiinit=%d mode=%d start=%d -> %s",
+        INFO, (int)stopErr, (int)wifiDeinitErr, hostDeinitErr, hostInitErr, connectErr,
+        (int)wifiInitErr, (int)modeErr, (int)startErr, ok ? "OK" : "FAILED");
+    delay(200);
+    return ok;
 #else
     sendVirtualMessage(F("Full WiFi stack reset..."), WARN);
 
@@ -69,6 +118,7 @@ static void resetWiFiStack() {
     }
     delay(1000);
 #endif
+    return true;
 }
 
 void loadAccessPointConfig() {
