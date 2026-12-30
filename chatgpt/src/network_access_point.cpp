@@ -6,6 +6,11 @@
 // on ESP32-P4 where WiFi is delegated to the C6 companion chip via SDIO.
 #if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
 #include <esp_wifi.h>
+#include "esp_arduino_version.h"
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
+#include "esp_hosted.h"
+#include <driver/gpio.h>
+#endif
 #endif
 
 #include "config_manager_runtime.h"
@@ -35,15 +40,71 @@ static void applyApLatencyTuning() {
 #endif
 }
 
-static void resetWiFiStack() {
+bool resetWiFiStack() {
 #if ENABLE_WIFI!=1
-    return;
+    return true;
 #elif defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
-    // P4 WiFi runs on the C6 companion via SDIO. The Arduino remote-WiFi
-    // WIFI_OFF -> mode() path fails on the second esp_hosted_sdio_set_config()
-    // ("Transport already initialized ... reconfiguring not allowed"); keep
-    // the safe skip until a real C6 reset path is implemented.
-    sendVirtualMessage(F("WiFi stack reset skipped on P4 (C6 SDIO)"), INFO);
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 3, 12)
+    // P4 WiFi runs on the C6 companion via SDIO. 3.3.12 fixed RPC teardown
+    // (transport_pserial_close -> rpc_platform_deinit), so we can deinit
+    // WiFi + esp_hosted, pulse C6 reset GPIO, then re-init esp_hosted directly
+    // (avoiding the second esp_hosted_sdio_set_config that refuses reconfigure).
+    sendVirtualMessage(F("Full WiFi/C6 stack reset..."), WARN);
+    wifi_mode_t prevMode = WiFi.getMode();
+    WiFi.softAPdisconnect(true);
+    WiFi.disconnect(false);
+    stopMdns();
+    esp_err_t stopErr = esp_wifi_stop();
+    esp_err_t wifiDeinitErr = esp_wifi_deinit();
+    int hostDeinitErr = esp_hosted_deinit();
+    sendVirtualMessageFormatted("P4 reset: deinit stop=%d wifi=%d host=%d",
+        INFO, (int)stopErr, (int)wifiDeinitErr, hostDeinitErr);
+
+#ifndef CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE
+#define CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE 54
+#endif
+    gpio_set_direction((gpio_num_t)CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE, GPIO_MODE_OUTPUT);
+    gpio_set_level((gpio_num_t)CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE, 1);
+    delay(100);
+    gpio_set_level((gpio_num_t)CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE, 0);
+    delay(1500);
+
+    int hostInitErr = esp_hosted_init();
+    sendVirtualMessageFormatted("P4 reset: host_init=%d", INFO, hostInitErr);
+    int connectErr = (hostInitErr == 0) ? esp_hosted_connect_to_slave() : hostInitErr;
+    sendVirtualMessageFormatted("P4 reset: connect=%d", INFO, connectErr);
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    cfg.nvs_enable = false;
+    if (!WiFi.useStaticBuffers()) {
+        cfg.static_tx_buf_num = 0;
+        cfg.dynamic_tx_buf_num = 32;
+        cfg.tx_buf_type = 1;
+        cfg.cache_tx_buf_num = 4;
+        cfg.static_rx_buf_num = 4;
+        cfg.dynamic_rx_buf_num = 32;
+    }
+    esp_err_t wifiInitErr = (hostInitErr == 0 && connectErr == 0) ? esp_wifi_init(&cfg) : ESP_FAIL;
+    esp_err_t modeErr = ESP_FAIL;
+    esp_err_t startErr = ESP_FAIL;
+    wifi_mode_t restoreMode = (prevMode == WIFI_AP || prevMode == WIFI_AP_STA) ? prevMode : WIFI_STA;
+    if (wifiInitErr == ESP_OK) {
+        esp_wifi_set_storage(WIFI_STORAGE_RAM);
+        modeErr = esp_wifi_set_mode(restoreMode);
+        startErr = esp_wifi_start();
+    }
+    bool ok = (stopErr == ESP_OK || stopErr == ESP_ERR_WIFI_NOT_STARTED) &&
+              (wifiDeinitErr == ESP_OK || wifiDeinitErr == ESP_ERR_WIFI_NOT_INIT) &&
+              hostDeinitErr == ESP_OK && hostInitErr == ESP_OK && connectErr == ESP_OK &&
+              wifiInitErr == ESP_OK && modeErr == ESP_OK && startErr == ESP_OK;
+    sendVirtualMessageFormatted("P4 reset: wifiinit=%d mode=%d start=%d -> %s",
+        INFO, (int)wifiInitErr, (int)modeErr, (int)startErr, ok ? "OK" : "FAILED");
+    delay(200);
+    return ok;
+#else
+    sendVirtualMessage(F("WiFi stack reset skipped on P4 (needs Arduino 3.3.12+)"), INFO);
+    return false;
+#endif
 #else
     sendVirtualMessage(F("Full WiFi stack reset..."), WARN);
 
@@ -69,6 +130,7 @@ static void resetWiFiStack() {
     }
     delay(1000);
 #endif
+    return true;
 }
 
 void loadAccessPointConfig() {
