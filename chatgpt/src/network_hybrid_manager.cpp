@@ -159,7 +159,11 @@ void startHybridWiFiConnection() {
     heapTraceMark("wifi_cfg");   // A5: config read + savedNetworks cache
 
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4 == 1
-    WiFi.setPins(18, 19, 14, 15, 16, 17, 54);
+    static bool wifiPinsConfigured = false;
+    if (!wifiPinsConfigured) {
+        WiFi.setPins(18, 19, 14, 15, 16, 17, 54);
+        wifiPinsConfigured = true;
+    }
 #endif
 
     unsigned long now = millis();
