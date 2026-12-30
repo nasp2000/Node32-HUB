@@ -2679,10 +2679,10 @@ public:
     // 📶 Multiple WiFi network management (with limit)
     void addWifiNetwork(const String& ssid, const String& password) {
         if (!config["saved_networks"].is<JsonArray>()) {
-            config["saved_networks"] = JsonArray();
+            config["saved_networks"].to<JsonArray>();
         }
 
-        JsonArray networks = config["saved_networks"];
+        JsonArray networks = config["saved_networks"].as<JsonArray>();
         for (JsonObject network : networks) {
             if (network["ssid"].as<String>() == ssid) {
                 network["password"] = password;
@@ -2726,13 +2726,13 @@ public:
     
     JsonArray getSavedNetworks() { // 📤 Get the saved network list
         if (!config["saved_networks"].is<JsonArray>()) {
-            config["saved_networks"] = JsonArray();
+            config["saved_networks"].to<JsonArray>();
         }
-        return config["saved_networks"];
+        return config["saved_networks"].as<JsonArray>();
     }
     
     void clearSavedNetworks() { // 🧹 Clear all saved networks
-        config["saved_networks"] = JsonArray(); // 🗑️ Cria uma nova lista vazia
+        config["saved_networks"].to<JsonArray>(); // 🗑️ Cria uma nova lista vazia
         markDirtyAndScheduleSave(); // 💾 Mark for save
     }
     

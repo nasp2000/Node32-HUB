@@ -175,7 +175,7 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["grbl"]["log_enabled"] = false;
 #endif
     config["recipients"] = JsonObject();
-    config["saved_networks"] = JsonArray();
+    config["saved_networks"].to<JsonArray>();
     config["access_point"]["ssid"] = "NODE32-HUB";
     config["access_point"]["password"] = "12345678";
     config["access_point"]["max_failures"] = 3;
@@ -506,7 +506,7 @@ void ConfigManager::ensureAllFieldsExist() {
         }
     }
 #endif // ENABLE_SCHEDULER==1
-    if (!config.containsKey("saved_networks")) config["saved_networks"] = JsonArray();
+    if (!config["saved_networks"].is<JsonArray>()) config["saved_networks"].to<JsonArray>();
     if (!config.containsKey("access_point")) config["access_point"] = JsonObject();
     if (!config["access_point"].containsKey("ssid")) config["access_point"]["ssid"] = "NODE32-HUB";
     if (!config["access_point"].containsKey("password")) config["access_point"]["password"] = "12345678";
