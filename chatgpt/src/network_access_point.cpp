@@ -4,13 +4,11 @@
 #include <WiFi.h>
 // Direct driver calls (stop/deinit/init/set_ps/set_bandwidth) are not available
 // on ESP32-P4 where WiFi is delegated to the C6 companion chip via SDIO.
-#if !defined(TARGET_BOARD_P4) || TARGET_BOARD_P4!=1
 #include <esp_wifi.h>
 #include "esp_arduino_version.h"
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
 #include "esp_hosted.h"
 #include <driver/gpio.h>
-#endif
 #endif
 
 #include "config_manager_runtime.h"
