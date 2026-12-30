@@ -2678,11 +2678,11 @@ public:
     
     // 📶 Multiple WiFi network management (with limit)
     void addWifiNetwork(const String& ssid, const String& password) {
-        if (!config.containsKey("saved_networks")) { // 🤔 If the network list does not exist
-            config["saved_networks"] = JsonArray(); // ➕ Cria a lista
+        if (!config["saved_networks"].is<JsonArray>()) {
+            config["saved_networks"] = JsonArray();
         }
-        
-        JsonArray networks = config["saved_networks"]; // 📶 Get the network list
+
+        JsonArray networks = config["saved_networks"];
         for (JsonObject network : networks) {
             if (network["ssid"].as<String>() == ssid) {
                 network["password"] = password;
@@ -2712,9 +2712,9 @@ public:
     }
     
     void removeWifiNetwork(const String& ssid) { // ➖ Remove uma rede Wi-Fi
-        if (!config.containsKey("saved_networks")) return; // 🤔 If the network list does not exist, do nothing
-        
-        JsonArray networks = config["saved_networks"]; // 📶 Get the network list
+        if (!config["saved_networks"].is<JsonArray>()) return;
+
+        JsonArray networks = config["saved_networks"];
         for (int i = networks.size() - 1; i >= 0; i--) { // 🔄 Iterate networks back to front
             if (networks[i]["ssid"].as<String>() == ssid) { // ✅ Se encontrar a rede
                 networks.remove(i); // 🗑️ Remove a rede
@@ -2725,10 +2725,10 @@ public:
     }
     
     JsonArray getSavedNetworks() { // 📤 Get the saved network list
-        if (!config.containsKey("saved_networks")) { // 🤔 If the network list does not exist
-            config["saved_networks"] = JsonArray(); // ➕ Cria a lista
+        if (!config["saved_networks"].is<JsonArray>()) {
+            config["saved_networks"] = JsonArray();
         }
-        return config["saved_networks"]; // 📤 Retorna a lista de redes
+        return config["saved_networks"];
     }
     
     void clearSavedNetworks() { // 🧹 Clear all saved networks

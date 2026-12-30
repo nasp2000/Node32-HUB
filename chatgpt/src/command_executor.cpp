@@ -27,7 +27,6 @@
 
 #if ENABLE_WIFI == 1
 #include "network_saved_profiles.h"
-#include "network_access_point.h"
 #include "network_hybrid_manager.h"
 #endif
 
@@ -224,14 +223,6 @@ static bool handleWifiList(const String& cmdLine, const String& upperCmd) {
             sendVirtualMessage(s, COMMAND_RESPONSE);
         }
     }
-    return true;
-}
-static bool handleWifiResetStack(const String& cmdLine, const String& upperCmd) {
-    (void)cmdLine; (void)upperCmd;
-    sendVirtualMessage(F("WIFI.RESET: resetting WiFi/C6 stack..."), INFO);
-    resetWiFiStack();
-    sendVirtualMessage(F("WIFI.RESET: stack reset done, reconnecting"), INFO);
-    startHybridWiFiConnection();
     return true;
 }
 #endif
@@ -1135,7 +1126,6 @@ void CommandRegistry::begin() {
 #if ENABLE_WIFI==1
     add("WIFIADD",       handleWifiAdd,  CMD_PREFIX);
     add("WIFILIST",      handleWifiList, CMD_EXACT);
-    add("WIFI.RESET",    handleWifiResetStack, CMD_EXACT);
 #endif
 
     add("GET_CHIP_INFO",         handleChipInfo, CMD_EXACT);

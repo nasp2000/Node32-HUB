@@ -1997,7 +1997,7 @@ bool ConfigManager::loadConfig() {
     String netsJson = nvs.isKey(NVS_KEY_SAVED_NETWORKS) ? nvs.getString(NVS_KEY_SAVED_NETWORKS, "") : String("");
     if (netsJson.length() > 0) {
         SpiRamJsonDocument doc(4096);
-        if (deserializeJson(doc, netsJson) == DeserializationError::Ok) {
+        if (deserializeJson(doc, netsJson) == DeserializationError::Ok && doc.is<JsonArray>()) {
             config["saved_networks"] = doc.as<JsonArray>();
             nvsSectionsLoaded++;
         }

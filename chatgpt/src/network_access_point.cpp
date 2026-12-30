@@ -35,28 +35,15 @@ static void applyApLatencyTuning() {
 #endif
 }
 
-void resetWiFiStack() {
+static void resetWiFiStack() {
 #if ENABLE_WIFI!=1
     return;
 #elif defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
-    // P4 WiFi runs on the C6 companion via SDIO. Use the Arduino remote-WiFi
-    // deinit/init path: WIFI_OFF -> esp_wifi_deinit + hostedDeinitWiFi ->
-    // esp_hosted_deinit; next mode() -> hostedInitWiFi -> esp_hosted_init
-    // (resets C6 via GPIO54 per CONFIG_ESP_HOSTED_SLAVE_RESET_ON_EVERY_HOST_BOOTUP)
-    // + esp_wifi_init.
-    sendVirtualMessage(F("Full WiFi/C6 stack reset..."), WARN);
-    wifi_mode_t prevMode = WiFi.getMode();
-    WiFi.softAPdisconnect(true);
-    WiFi.disconnect(false);
-    stopMdns();
-    bool offOk = WiFi.mode(WIFI_OFF);
-    sendVirtualMessageFormatted("P4 reset: host deinit %s", INFO, offOk ? "OK" : "FAILED");
-    delay(300);
-    wifi_mode_t restoreMode = (prevMode == WIFI_AP || prevMode == WIFI_AP_STA) ? prevMode : WIFI_STA;
-    bool initOk = WiFi.mode(restoreMode);
-    delay(300);
-    sendVirtualMessageFormatted("P4 reset: host init %s (mode=%d status=%d)",
-        INFO, initOk ? "OK" : "FAILED", (int)WiFi.getMode(), (int)WiFi.status());
+    // P4 WiFi runs on the C6 companion via SDIO. The Arduino remote-WiFi
+    // WIFI_OFF -> mode() path fails on the second esp_hosted_sdio_set_config()
+    // ("Transport already initialized ... reconfiguring not allowed"); keep
+    // the safe skip until a real C6 reset path is implemented.
+    sendVirtualMessage(F("WiFi stack reset skipped on P4 (C6 SDIO)"), INFO);
 #else
     sendVirtualMessage(F("Full WiFi stack reset..."), WARN);
 

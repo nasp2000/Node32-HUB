@@ -23,10 +23,10 @@ void rebuildSavedNetworksCacheFromConfig(bool logResult) {
     savedNetworks.shrink_to_fit();
 
     for (JsonObject network : networks) {
-        if (network.containsKey("ssid") && network.containsKey("password")) {
+        if (network.containsKey("ssid")) {
             WifiNetwork wifiNet;
             wifiNet.ssid = network["ssid"].as<String>();
-            wifiNet.password = network["password"].as<String>();
+            wifiNet.password = network["password"] | "";
             wifiNet.rssi = network["rssi"] | -100;
             wifiNet.lastConnected = network["lastConnected"] | 0;
             wifiNet.connectionCount = network["connectionCount"] | 0;
