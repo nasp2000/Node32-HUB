@@ -30,6 +30,11 @@ inline long long wifiNetworkScore(int connectionCount, int rssi) {
     return (long long)connectionCount * 1000000LL + (long long)rssi;
 }
 
+// P4 has no safe runtime C6 re-init; reboot after 2 consecutive failed AP cycles.
+inline bool wifiP4ResetNeedsReboot(unsigned int failedCycles) {
+    return failedCycles >= 2;
+}
+
 inline WiFiRetrySource wifiSelectRetrySource(bool bestScanAvailable, int savedCount, bool legacyAvailable) {
     if (bestScanAvailable) return WIFI_RETRY_BEST_SCAN;
     if (savedCount > 0) return WIFI_RETRY_SAVED_FIRST;

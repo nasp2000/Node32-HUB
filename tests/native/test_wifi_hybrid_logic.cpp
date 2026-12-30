@@ -31,3 +31,10 @@ TEST_CASE("wifiNetworkScore prefers most-used network over signal strength") {
     // Equal score ties exactly.
     CHECK(wifiNetworkScore(4, -60) == wifiNetworkScore(4, -60));
 }
+
+TEST_CASE("wifiP4ResetNeedsReboot waits for the second failed AP cycle") {
+    CHECK(wifiP4ResetNeedsReboot(0) == false);
+    CHECK(wifiP4ResetNeedsReboot(1) == false);
+    CHECK(wifiP4ResetNeedsReboot(2) == true);
+    CHECK(wifiP4ResetNeedsReboot(3) == true);
+}

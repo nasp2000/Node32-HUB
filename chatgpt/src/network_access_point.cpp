@@ -18,6 +18,9 @@
 
 unsigned long lastAPAttemptTime = 0;
 int apFailureCount = 0;
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
+static unsigned int p4ResetCycles = 0;
+#endif
 
 static void applyApLatencyTuning() {
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
@@ -39,11 +42,19 @@ static void resetWiFiStack() {
 #if ENABLE_WIFI!=1
     return;
 #elif defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
-    // P4 WiFi runs on the C6 companion via SDIO. The Arduino remote-WiFi
-    // WIFI_OFF -> mode() path fails on the second esp_hosted_sdio_set_config()
-    // ("Transport already initialized ... reconfiguring not allowed"); keep
-    // the safe skip until a real C6 reset path is implemented.
-    sendVirtualMessage(F("WiFi stack reset skipped on P4 (C6 SDIO)"), INFO);
+    // P4 WiFi runs on the C6 companion via SDIO; no in-process C6 reinit is
+    // safe on this stack (3.3.5 and 3.3.12 both fail on repeated hosted init).
+    // Tolerate one failed AP cycle (transient RF/boot issue); reboot via RWDT
+    // only after the second complete max_failures cycle fails.
+    p4ResetCycles++;
+    if (!wifiP4ResetNeedsReboot(p4ResetCycles)) {
+        sendVirtualMessageFormatted("P4 WiFi/C6 reset deferred (cycle %u/2) - AP still unavailable",
+            WARN, p4ResetCycles);
+        return;
+    }
+    sendVirtualMessage(F("P4 WiFi/C6 reset failed twice - rebooting to recover C6"), ERROR);
+    safeReboot("P4 WiFi/C6 reset failed after 2 cycles");
+    return;
 #else
     sendVirtualMessage(F("Full WiFi stack reset..."), WARN);
 
@@ -189,6 +200,9 @@ bool startAccessPoint(bool withSta) {
     if (apResult && apIsRunning && modeIsCorrect) {
         apActive = true;
         apFailureCount = 0;
+#if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
+        p4ResetCycles = 0;
+#endif
         WiFi.softAPsetHostname(apSSID.c_str());
         WiFi.setHostname(apSSID.c_str());
         applyApLatencyTuning();
