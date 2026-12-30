@@ -6,6 +6,7 @@
 
 #include "commands.h"
 #include "config_manager_runtime.h"
+#include "network_hybrid_logic.h"
 
 std::vector<WifiNetwork> savedNetworks;
 
@@ -112,8 +113,10 @@ String findBestAvailableNetwork() {
     }
 
     String bestSSID = "";
-    int bestScore = -200;
+    long long bestScore = -1;
     int bestIndex = -1;
+    int bestCount = 0;
+    int bestRSSI = -127;
 
     for (int i = 0; i < n; i++) {
         String scannedSSID;
@@ -126,15 +129,13 @@ String findBestAvailableNetwork() {
 
         for (size_t j = 0; j < savedNetworks.size(); ++j) {
             if (savedNetworks[j].ssid == scannedSSID) {
-                int score = scannedRSSI;
-                if (savedNetworks[j].connectionCount > 0) score += 2;
-                unsigned long age = millis() - savedNetworks[j].lastConnected;
-                if (age < 3600000UL) score += 3;
-                else if (age < 86400000UL) score += 1;
+                long long score = wifiNetworkScore(savedNetworks[j].connectionCount, scannedRSSI);
                 if (score > bestScore) {
                     bestScore = score;
                     bestSSID = scannedSSID;
                     bestIndex = (int)j;
+                    bestCount = savedNetworks[j].connectionCount;
+                    bestRSSI = scannedRSSI;
                 }
                 break;
             }
@@ -143,7 +144,7 @@ String findBestAvailableNetwork() {
 
     if (!bestSSID.isEmpty()) {
         currentNetworkIndex = bestIndex;
-        logFormatted(INFO, "Best: %s (score %d)", bestSSID.c_str(), bestScore);
+        logFormatted(INFO, "Best: %s (uses %d, rssi %d)", bestSSID.c_str(), bestCount, bestRSSI);
     } else {
         currentNetworkIndex = -1;
         sendVirtualMessage(F("No saved network"), WARN);

@@ -110,7 +110,7 @@ Inline `<script>` in the asset (auto.js supplies `customAlert`, `disableBtn`, `s
 | `/api/wifi-disable` | POST | `network_handler.cpp` (`handleWifiDisablePost`), registered once via `registerApiRoute` for both transports | persists `wifi_disabled=true`, defers `networkStopWifiRadio()` 400 ms (skips `WIFI_OFF`/driver stop on P4 C6 SDIO) |
 | `/api/wifi-reconnect` | POST | `network_handler.cpp` | switches to best available saved network |
 | `/api/config/saved_networks` | GET/POST/DELETE | `web_routes_network.cpp` → `handleSavedNetworks*` (`network_handler.cpp`) | GET list (masked); POST adds profile and queues non-blocking STA switch; DELETE accepts body or `?ssid=` query |
-| `/api/wifi-intelligent-status`, `/api/wifi-force-ap`, `/api/wifi-disable-ap` | various | `network_handler.cpp` | AP/hybrid diagnostics; `hybrid_state_name` uses all 5 state names from `network_hybrid_logic.h` |
+| `/api/wifi-intelligent-status`, `/api/wifi-force-ap` | various | `network_handler.cpp` | AP/hybrid diagnostics; `hybrid_state_name` uses all 5 state names from `network_hybrid_logic.h` |
 | `/api/config/access-point` | GET/POST | `network_handler.cpp` | active AP fields only: `ssid`, masked `password`, `active`, `force_ap_mode`, `failure_count`, `last_attempt_ms`, `max_failures`, connectivity/IP/clients, `hybrid_state` name. POST accepts `ssid`, `password`, `max_failures`. Removed legacy keys (`retry_delay`, `failure_pause`, `activation_delay`, `wifi_hybrid.enabled`, `wifi_hybrid.sta_stable_time`) are ignored on load; `/api/clear-ap-lock` was removed (no AP lock exists). |
 
 Validation (POST `/api/config` section=wifi): empty/masked values ignored — no length or
@@ -134,15 +134,14 @@ NVS at boot (`ConfigManager.cpp:1444,1463`).
 ## 9. Runtime engine
 
 - Hybrid manager states (`network_hybrid_logic.h`, names via `wifiHybridStateName`):
-  - `BOOT_AP_STA(0)` — boot/switch: AP+STA for `wifi_hybrid.boot_timeout` (default 60 s) to get a STA IP.
-  - `STA_ONLY(1)` — STA connected, AP off; retries same/current credentials at 60 s and 120 s (2/3, 3/3), then enables AP at 180 s.
-  - `RECOVERY_AP_STA(2)` — AP re-enabled after STA loss; retries every 5 min.
-  - `AP_ONLY(3)` — pure AP; every 5 min stops AP, scans/starts a brief STA retry; checks `saved_networks` then legacy `ssid/password`.
-  - `AP_RETRY_STA(4)` — AP off, STA attempt window `wifi_hybrid.sta_recovery_timeout` (default 10 s), then restarts AP.
-- Retry credentials are deterministic (`hybridRetrySta`): current SSID when known, else best scanned saved network, else first saved profile, else legacy `ssid/password`; each STA retry increments `wifiReconnectCount` (`/api/status` `wifi_reconnect_attempts`, `/api/health` `wifi_reconnects`).
+  - `STA_CONNECTING(0)` — a known saved network is nearby: AP is off, STA connects/retries (3 attempts, `wifi_hybrid.boot_timeout` apart, default 60 s).
+  - `STA_ONLY(1)` — STA connected, AP off. On link loss it retries STA; after 3 failed reentries the AP comes back.
+  - `AP_ONLY(2)` — AP active (no saved networks, no known network nearby at boot, or STA reentries exhausted). Every 5 min scans saved networks; if a known one is nearby, AP turns off and STA connects.
+- AP rule: AP is active only when there is no known saved network nearby/connected. It is turned off whenever a known network is in range and STA connects; it only returns at boot (no known network) or after STA loss + 3 failed reentries.
+- Selection: the **most-used saved network** (`connectionCount`) wins whenever it is in range; RSSI only breaks ties between equal usage. A successful STA login increments that counter. Legacy `ssid/password` is migrated into saved networks at boot.
+- Retry credentials are deterministic (`hybridRetrySta`): most-used saved network, then legacy `ssid/password`; each STA retry increments `wifiReconnectCount` (`/api/status` `wifi_reconnect_attempts`, `/api/health` `wifi_reconnects`).
 - AP startup is one helper `startAccessPoint(withSta)` (`network_access_point.cpp`): empty AP password = open AP; empty SSID falls back to `NODE32-HUB`; `access_point.max_failures` (default 3) triggers a WiFi stack reset (P4 skips driver/WIFI_OFF reset).
-- On save/switch/add saved network/`SET_ALL_CONFIGS`/email recovery: `hybridRequestStaConnect(ssid, pass)` queues the change; `manageHybridWiFiMode()` applies `WiFi.disconnect()` + mode + `WiFi.begin()` on the next loop tick (no blocking delay in HTTP handlers). Reconnect listeners log once via `logHybridStaReconnectEvent`.
-- First successful client connection stops the internal AP (reduces RF interference); reboot with no saved client network reactivates AP.
+- On save/switch/add saved network/`SET_ALL_CONFIGS`/email recovery: `hybridRequestStaConnect(ssid, pass)` queues the change; `manageHybridWiFiMode()` disables AP (when active) and applies `WiFi.disconnect()` + `WiFi.mode(WIFI_STA)` + `WiFi.begin()` on the next loop tick (no blocking delay in HTTP handlers). Reconnect listeners log once via `logHybridStaReconnectEvent`.
 - `wifi_disabled` runtime flag: platform adapter stops the radio; on P4 the C6 link is never switched to `WIFI_OFF` (STA/AP links disconnected only); re-enabling requires restart.
 
 ---

@@ -653,8 +653,7 @@ void manageEmailSending() {
             if (!emailTransportCanSendEmail()) {
                 sendVirtualMessage(String(F("EMAIL_TRANSPORTE: ")) + emailTransportUnavailableReason() + String(F(". A tentar recuperar WiFi...")), WARN);
                 if (!configManager.getWifiDisabled() &&
-                    currentHybridState != HYBRID_BOOT_AP_STA &&
-                    currentHybridState != HYBRID_AP_RETRY_STA) {
+                    currentHybridState != HYBRID_STA_CONNECTING) {
                     hybridRequestStaConnect(ssid, password);
                 }
                 if (WiFi.status() != WL_CONNECTED) {

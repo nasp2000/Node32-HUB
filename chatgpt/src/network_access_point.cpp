@@ -71,8 +71,6 @@ static void resetWiFiStack() {
 void loadAccessPointConfig() {
     hybridBootTimeout = configManager.getWifiHybridBootTimeout();
     if (hybridBootTimeout == 0) hybridBootTimeout = 60000;
-    staRecoveryTimeout = configManager.getWifiHybridStaRecoveryTimeout();
-    if (staRecoveryTimeout == 0) staRecoveryTimeout = 10000;
 }
 
 bool startAccessPoint(bool withSta) {

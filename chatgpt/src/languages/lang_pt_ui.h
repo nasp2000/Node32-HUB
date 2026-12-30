@@ -3298,7 +3298,6 @@ static const char LANG_UI_PT[] PROGMEM = R"JSON(
   "apiRefDescAUda1334aTest": "Tone de teste no DAC",
   "apiRefDescAUda1334aTiming": "Teste 60s: mede o relógio I2S real vs esperado",
   "apiRefDescAWifiDisable": "Desativa WiFi em runtime e persiste flag de desativação",
-  "apiRefDescAWifiDisableAp": "Desativa modo AP",
   "apiRefDescAWifiEnable": "Reativa flag WiFi (reboot necessário para aplicar driver)",
   "apiRefDescAWifiForceAp": "Força modo AP",
   "apiRefDescAWifiIntelligentStatus": "Estado do gestor híbrido (STA+AP)",

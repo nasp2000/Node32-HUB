@@ -140,7 +140,7 @@ TEST_CASE("EMAIL-1/EMAIL-3: the /email page fallbacks are English") {
 TEST_CASE("ETH-3: the WiFi/AP replies are localized, the wire codes stay stable") {
     const std::string net = readSrc("webpages/handlers_unified/network_handler.cpp");
     // Prose goes through the language pack...
-    for (const char *key : {"L(activeLang->apiApDisabled)", "L(activeLang->apiWifiDisabledHint)",
+    for (const char *key : {"L(activeLang->apiWifiDisabledHint)",
                             "L(activeLang->apiWifiEnabledHint)"}) {
         INFO("missing: " << key);
         CHECK(net.find(key) != std::string::npos);
@@ -152,7 +152,7 @@ TEST_CASE("ETH-3: the WiFi/AP replies are localized, the wire codes stay stable"
 
     // Both positional initialisers define the new fields.
     const std::string act = readSrc("languages/lang_active.cpp");
-    for (const char *key : {"apiApDisabled", "apiWifiDisabledHint", "apiWifiEnabledHint"}) {
+    for (const char *key : {"apiWifiDisabledHint", "apiWifiEnabledHint"}) {
         INFO("language block missing: " << key);
         const size_t first = act.find(key);
         REQUIRE(first != std::string::npos);

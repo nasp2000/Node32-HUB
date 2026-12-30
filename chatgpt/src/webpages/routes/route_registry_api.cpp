@@ -621,7 +621,6 @@ static const LegacyRoute s_legacyRoutes[] = {
     {"POST", "/api/usb-server-restart-host"},
     {"POST", "/api/usb-server-reset-slot"},
     {"POST", "/api/wifi-disable"},
-    {"POST", "/api/wifi-disable-ap"},
     {"POST", "/api/wifi-enable"},
     {"POST", "/api/wifi-force-ap"},
     {"POST", "/api/wifi-reconnect"},

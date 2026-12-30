@@ -26,7 +26,6 @@ static void registerNetworkApiRoutes(AsyncWebServer& server, const WebRouteConte
     registerApiRoute("GET",  "/api/wifi-runtime-status",    handleWifiRuntimeStatusGet);
     registerApiRoute("POST", "/api/wifi-enable",            handleWifiEnablePost);
     registerApiRoute("POST", "/api/wifi-force-ap",          handleWifiForceApPost);
-    registerApiRoute("POST", "/api/wifi-disable-ap",        handleWifiDisableApPost);
     registerApiRoute("GET",  "/api/wifi-intelligent-status", handleWifiIntelligentStatusGet);
     registerApiRoute("GET",  "/api/telnet-status",          handleTelnetStatusGet);
     registerApiRoute("POST", "/api/telnet-toggle",          handleTelnetTogglePost);

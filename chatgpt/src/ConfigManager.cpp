@@ -180,7 +180,6 @@ config["email"]["subject"] = PACK_EMAIL_SUBJECT;
     config["access_point"]["password"] = "12345678";
     config["access_point"]["max_failures"] = 3;
     config["wifi_hybrid"]["boot_timeout"] = 60000;
-    config["wifi_hybrid"]["sta_recovery_timeout"] = 10000;
     config["structures"]["amada_isq20_mtf1"]["enabled"] = false;
     config["structures"]["amada_isq20_awse"]["enabled"] = false;
     config["structures"]["auto_detect"] = true;
@@ -514,7 +513,6 @@ void ConfigManager::ensureAllFieldsExist() {
     if (!config["access_point"].containsKey("max_failures")) config["access_point"]["max_failures"] = 3;
     if (!config.containsKey("wifi_hybrid")) config["wifi_hybrid"] = JsonObject();
     if (!config["wifi_hybrid"].containsKey("boot_timeout")) config["wifi_hybrid"]["boot_timeout"] = 60000;
-    if (!config["wifi_hybrid"].containsKey("sta_recovery_timeout")) config["wifi_hybrid"]["sta_recovery_timeout"] = 10000;
     if (!config.containsKey("structures")) config["structures"] = JsonObject();
     if (!config["structures"].containsKey("amada_isq20_mtf1")) config["structures"]["amada_isq20_mtf1"] = JsonObject();
     if (!config["structures"]["amada_isq20_mtf1"].containsKey("enabled")) config["structures"]["amada_isq20_mtf1"]["enabled"] = false;

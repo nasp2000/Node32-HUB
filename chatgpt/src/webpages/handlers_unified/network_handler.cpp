@@ -254,9 +254,6 @@ void handleWifiForceApPost(HttpRequest& req, HttpResponse& res) {
     lastAPAttemptTime = 0; // let manageHybridWiFiMode start the AP on next loop tick
     currentHybridState = HYBRID_AP_ONLY;
     hybridBootTime = millis();
-    staWasConnected = false;
-    staConnectedTime = 0;
-    staDisconnectedStartTime = 0;
     res.send(200, "application/json", "{\"success\":true,\"message\":\"Access Point enabled manually\"}");
 #else
     (void)req;
@@ -265,27 +262,6 @@ void handleWifiForceApPost(HttpRequest& req, HttpResponse& res) {
 }
 
 // === Disable AP ===
-void handleWifiDisableApPost(HttpRequest& req, HttpResponse& res) {
-#if ENABLE_WIFI==1
-    (void)req;
-    forceAPMode = false;
-    if (WiFi.status() == WL_CONNECTED) {
-        stopAccessPoint();
-        currentHybridState = HYBRID_STA_ONLY;
-        staWasConnected = true;
-        staConnectedTime = 0;
-        staDisconnectedStartTime = 0;
-        staReconnectAttempts = 0;
-        currentConnectedSSID = WiFi.SSID();
-        res.send(200, "application/json", String(F("{\"success\":true,\"message\":\"")) + L(activeLang->apiApDisabled) + F("\"}"));
-        return;
-    }
-    res.send(400, "application/json", "{\"success\":false,\"message\":\"Cannot disable AP without WiFi connection\"}");
-#else
-    (void)req;
-    wifiDisabledResponse(res);
-#endif
-}
 
 // === Disable WiFi (persist flag + deferred shared radio stop) ===
 void handleWifiDisablePost(HttpRequest& req, HttpResponse& res) {

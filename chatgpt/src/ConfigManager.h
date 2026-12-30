@@ -2419,13 +2419,9 @@ public:
     
     // 📡 Hybrid WiFi system settings
     void setWifiHybridBootTimeout(unsigned long value) { config["wifi_hybrid"]["boot_timeout"] = value; markDirtyAndScheduleSave(); } // ⏱️ Set hybrid mode boot timeout
-    void setWifiHybridStaRecoveryTimeout(unsigned long value) { config["wifi_hybrid"]["sta_recovery_timeout"] = value; markDirtyAndScheduleSave(); } // 🔄 Set hybrid mode recovery timeout
     // 📤 Hybrid WiFi getters
     unsigned long getWifiHybridBootTimeout() { // 🧠 Hybrid boot timeout
         return config.containsKey("wifi_hybrid") && config["wifi_hybrid"].is<JsonObject>() && config["wifi_hybrid"].containsKey("boot_timeout") ? (unsigned long) config["wifi_hybrid"]["boot_timeout"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
-    }
-    unsigned long getWifiHybridStaRecoveryTimeout() { // 🧠 STA recovery timeout
-        return config.containsKey("wifi_hybrid") && config["wifi_hybrid"].is<JsonObject>() && config["wifi_hybrid"].containsKey("sta_recovery_timeout") ? (unsigned long) config["wifi_hybrid"]["sta_recovery_timeout"].as<unsigned long>() : 0UL; // 🧩 Fallback 0
     }
     
     // 👥 Recipient management

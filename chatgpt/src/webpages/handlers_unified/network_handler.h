@@ -15,7 +15,6 @@ void handleWifiSwitchNetworkPost(HttpRequest& req, HttpResponse& res);
 // Force AP activation
 void handleWifiForceApPost(HttpRequest& req, HttpResponse& res);
 // Disable AP (if STA connected)
-void handleWifiDisableApPost(HttpRequest& req, HttpResponse& res);
 // Disable WiFi (persist flag)
 void handleWifiDisablePost(HttpRequest& req, HttpResponse& res);
 

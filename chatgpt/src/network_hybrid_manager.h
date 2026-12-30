@@ -5,13 +5,7 @@
 
 extern WiFiHybridState currentHybridState;
 extern unsigned long hybridBootTime;
-extern unsigned long staConnectedTime;
-extern unsigned long staDisconnectedStartTime;
-extern bool staWasConnected;
 extern unsigned long hybridBootTimeout;
-extern unsigned long staRecoveryTimeout;
-extern int staReconnectAttempts;
-extern unsigned long lastStaRetryTime;
 // Total STA (re)connect attempts issued by the hybrid manager.
 extern unsigned long wifiReconnectCount;
 

@@ -375,8 +375,7 @@ static void handleLcdUpdate() {
                       forceNextUpdate;
     
     // System busy? Reduce LCD updates further
-    bool wifiConnecting = (currentHybridState == HYBRID_BOOT_AP_STA ||
-                           currentHybridState == HYBRID_AP_RETRY_STA);
+    bool wifiConnecting = (currentHybridState == HYBRID_STA_CONNECTING);
 #if ENABLE_SMTP==1 || ENABLE_GOOGLE_EMAIL==1
     bool systemBusy = (currentEmailSendingState != EMAIL_IDLE) || 
                      (currentBufferSize > 100) ||

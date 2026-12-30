@@ -4,6 +4,7 @@
 // enviarTodasConfiguracoesParaUI, sendWifiStatusAndRssi.
 // DO NOT add #pragma once - this is an impl-include file, not a shared header.
 #include "heap_trace.h"
+#include "network_runtime_state.h"
 void saveAllConfigs() {
     // Check memory before creating large JSON documents.
     size_t freeHeap = ESP.getFreeHeap();

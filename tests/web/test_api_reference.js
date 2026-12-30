@@ -403,7 +403,7 @@ matrixSecs.forEach(function (sec, idx) {
  '/api/modbus/live','/api/grbl/status','/api/radio/status'].forEach(function (p) {
   assert(camRendered.indexOf(p) < 0, 'cam-m rendered page hides ' + p);
 });
-assertEq(camRendered.length, 84, 'cam-m visible API count matches registered routes');
+assertEq(camRendered.length, 83, 'cam-m visible API count matches registered routes');
 assert(camRendered.indexOf('/api/camera/status') >= 0, 'cam-m rendered page shows /api/camera/status');
 assert(camRendered.indexOf('/api/serial-monitor') >= 0, 'cam-m rendered page shows registered /api/serial-monitor');
 assert(camRendered.indexOf('/api/sd/download') >= 0, 'cam-m rendered page shows SD/file APIs');
