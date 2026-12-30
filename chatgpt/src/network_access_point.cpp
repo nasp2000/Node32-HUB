@@ -7,6 +7,7 @@
 #include <esp_wifi.h>
 #if defined(TARGET_BOARD_P4) && TARGET_BOARD_P4==1
 #include "esp_hosted.h"
+extern "C" int rpc_platform_deinit(void);
 #endif
 
 #include "config_manager_runtime.h"
@@ -52,6 +53,11 @@ bool resetWiFiStack() {
     esp_err_t stopErr = esp_wifi_stop();
     esp_err_t wifiDeinitErr = esp_wifi_deinit();
     int hostDeinitErr = esp_hosted_deinit();
+    // esp_hosted 3.3.5's rpc_deinit does not call rpc_platform_deinit; without
+    // this the next rpc_platform_init overflows serial_ll connections.
+    int rpcDeinitErr = rpc_platform_deinit();
+    sendVirtualMessageFormatted("P4 reset: deinit stop=%d wifi=%d host=%d rpcplat=%d",
+        INFO, (int)stopErr, (int)wifiDeinitErr, hostDeinitErr, rpcDeinitErr);
 
 #ifndef CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE
 #define CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE 54
@@ -63,7 +69,9 @@ bool resetWiFiStack() {
     delay(1500);
 
     int hostInitErr = esp_hosted_init();
+    sendVirtualMessageFormatted("P4 reset: host_init=%d", INFO, hostInitErr);
     int connectErr = (hostInitErr == 0) ? esp_hosted_connect_to_slave() : hostInitErr;
+    sendVirtualMessageFormatted("P4 reset: connect=%d", INFO, connectErr);
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     cfg.nvs_enable = false;
@@ -86,7 +94,7 @@ bool resetWiFiStack() {
     }
     bool ok = (stopErr == ESP_OK || stopErr == ESP_ERR_WIFI_NOT_STARTED) &&
               (wifiDeinitErr == ESP_OK || wifiDeinitErr == ESP_ERR_WIFI_NOT_INIT) &&
-              hostDeinitErr == ESP_OK && hostInitErr == ESP_OK && connectErr == ESP_OK &&
+              hostDeinitErr == ESP_OK && rpcDeinitErr == 0 && hostInitErr == ESP_OK && connectErr == ESP_OK &&
               wifiInitErr == ESP_OK && modeErr == ESP_OK && startErr == ESP_OK;
     sendVirtualMessageFormatted("P4 reset: stop=%d wifideinit=%d hostdeinit=%d hostinit=%d connect=%d wifiinit=%d mode=%d start=%d -> %s",
         INFO, (int)stopErr, (int)wifiDeinitErr, hostDeinitErr, hostInitErr, connectErr,
